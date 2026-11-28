@@ -82,6 +82,7 @@ const Attendance = lazy(() => import("./attendance"));
 const Slack = lazy(() => import("./slack"));
 const SiteEditor = lazy(() => import("./site"));
 const SiteViewer = lazy(() => import("./site/SiteViewer"));
+const Quests = lazy(() => import("./quest"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
 
 // 화면 코드를 불러오는 짧은 동안 보이는 자리표시. 로그인·index는 공통 배경 화면이라 같은 색
@@ -165,6 +166,14 @@ function Root() {
                 />
                 <Route path="/hr/requests" element={<HrMyRequests />} />
                 <Route path="/hr/admin" element={<HrAdminQueue />} />
+                <Route
+                  path="/hr/quests"
+                  element={
+                    <RequireApp app="quest">
+                      <Quests />
+                    </RequireApp>
+                  }
+                />
                 {/* 프로젝트(백서)는 모든 role이 들어온다 — 본문 열람 범위는 백엔드가 정한다. */}
                 <Route path="/projects" element={<ProjectList />} />
                 <Route

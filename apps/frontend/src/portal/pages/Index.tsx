@@ -4,9 +4,8 @@ import { Link, Navigate } from "react-router-dom";
 import { Alert } from "antd";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import {
-  APP_LABEL,
   APP_PATH,
-  reachableApps,
+  reachableGroups,
   type AppKey,
 } from "@dhbot/ui-shell";
 import { ApiClientError, getMe, type Me } from "../lib/api";
@@ -23,10 +22,11 @@ import { signOut } from "../../lib/supabase";
 // 모양: 짙은 남색 무대 위에 갈 수 있는 곳마다 큼직한 둥근 타일(2026-10-02 브랜드 테마를
 // 되살림). 타일 색은 디자인 시스템 브랜드 램프(--ds-brand-*)에서 앱마다 고정해서, 어느
 // role로 들어와도 같은 앱은 같은 색이다. 설명 문구는 초안이다.
-const TILE: Record<
+// 첫 화면 타일은 팀 묶음(관리자·NUT·대외협력·HR·PR·슬랙 백업)마다 하나, 그 묶음의 첫 화면으로 간다.
+const TILE: Partial<Record<
   AppKey,
   { en: string; desc: string; bg: string; tone: "dark" | "light" }
-> = {
+>> = {
   admin: {
     en: "ADMIN",
     desc: "회원 관리·권한 설정",
@@ -40,20 +40,20 @@ const TILE: Record<
     tone: "dark",
   },
   hr: {
-    en: "GHedIn",
-    desc: "알럼나이 디렉토리·프로필",
+    en: "HR",
+    desc: "그핵드인 디렉토리·퀘스트",
     bg: "var(--ds-brand-400)",
     tone: "dark",
   },
   projects: {
-    en: "PROJECTS",
-    desc: "그핵 프로젝트 백서",
+    en: "PARTNERSHIP",
+    desc: "프로젝트·기업 발굴·재수주·기업 관리",
     bg: "var(--ds-brand-700)",
     tone: "light",
   },
   nut: {
     en: "NUT",
-    desc: "재무·운영 현황",
+    desc: "재무 현황·예산·세금·출석체크",
     bg: "var(--ds-brand-300)",
     tone: "dark",
   },
@@ -64,8 +64,8 @@ const TILE: Record<
     tone: "light",
   },
   siteView: {
-    en: "WEBSITE",
-    desc: "ghsnu.com 복제본 보기",
+    en: "PR",
+    desc: "홈페이지 보기·편집",
     bg: "var(--ds-brand-600)",
     tone: "dark",
   },
@@ -144,7 +144,7 @@ export function Index() {
     );
   }
 
-  const apps = reachableApps(me.role, { slackBackup: me.slackBackup });
+  const groups = reachableGroups(me.role, { slackBackup: me.slackBackup });
 
   return (
     <AuthStage vivid>
@@ -161,14 +161,15 @@ export function Index() {
         </div>
 
         <nav
-          className={`index-tiles index-tiles-${apps.length}`}
+          className={`index-tiles index-tiles-${groups.length}`}
           aria-label="이동할 화면"
         >
-          {apps.map((app, i) => {
-            const tile = TILE[app];
+          {groups.map((group, i) => {
+            const app = group.apps[0]!;
+            const tile = TILE[app] ?? TILE.nut!;
             return (
               <Link
-                key={app}
+                key={group.key}
                 to={APP_PATH[app]}
                 className={`index-tile index-tile-${tile.tone}`}
                 style={{
@@ -182,7 +183,7 @@ export function Index() {
                 </div>
                 <div className="index-tile-bottom">
                   <div>
-                    <div className="index-tile-name">{APP_LABEL[app]}</div>
+                    <div className="index-tile-name">{group.label}</div>
                     <div className="index-tile-desc">{tile.desc}</div>
                   </div>
                   <span className="index-tile-arrow" aria-hidden="true">

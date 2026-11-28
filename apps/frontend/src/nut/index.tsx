@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import type { AppKey } from "@dhbot/ui-shell";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { useSession } from "../lib/useSession";
-import App from "./App";
+import App, { type NutSection } from "./App";
+
+// 사이드바 NUT 묶음의 세 항목. 주소로 나눈다(/nut, /nut/budget, /nut/tax).
+const SECTION_OF_PATH: Record<string, { section: NutSection; app: AppKey }> = {
+  "/nut/budget": { section: "budget", app: "nutBudget" },
+  "/nut/tax": { section: "tax", app: "nutTax" },
+};
 import { fetchMe, type NutMember } from "./api";
 import "./nut.css";
 
@@ -12,6 +19,8 @@ export default function Nut() {
   const role = useAppRole();
   const session = useSession();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { section, app } = SECTION_OF_PATH[pathname.replace(/\/$/, "")] ?? { section: "status" as const, app: "nut" as const };
   const [member, setMember] = useState<NutMember>();
 
   useEffect(() => {
@@ -23,9 +32,9 @@ export default function Nut() {
 
   if (!session) return null;
   return (
-    <AppShell role={member?.role ?? role} current="nut">
+    <AppShell role={member?.role ?? role} current={app}>
       <main>
-        <App />
+        <App key={section} section={section} />
       </main>
     </AppShell>
   );

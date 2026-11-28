@@ -10,7 +10,21 @@
 export type Role = "admin" | "acting" | "alumni";
 
 /** admin.ghsnu.com 아래에서 role별로 오갈 수 있는 화면. */
-export type AppKey = "admin" | "dh" | "hr" | "projects" | "nut" | "attendance" | "site" | "siteView" | "slack";
+export type AppKey =
+  | "admin"
+  | "dh"
+  | "dhRewin"
+  | "dhCompanies"
+  | "hr"
+  | "quest"
+  | "projects"
+  | "nut"
+  | "nutBudget"
+  | "nutTax"
+  | "attendance"
+  | "site"
+  | "siteView"
+  | "slack";
 
 /**
  * 각 화면의 경로. 전부 apps/frontend 한 앱의 라우트다.
@@ -18,9 +32,14 @@ export type AppKey = "admin" | "dh" | "hr" | "projects" | "nut" | "attendance" |
 export const APP_PATH: Record<AppKey, string> = {
   admin: "/admin",
   dh: "/dh",
+  dhRewin: "/dh?view=collaboration-history",
+  dhCompanies: "/dh?view=contact-history",
   hr: "/hr",
+  quest: "/hr/quests",
   projects: "/projects",
   nut: "/nut",
+  nutBudget: "/nut/budget",
+  nutTax: "/nut/tax",
   attendance: "/attendance",
   site: "/pr",
   siteView: "/pr/site",
@@ -29,10 +48,15 @@ export const APP_PATH: Record<AppKey, string> = {
 
 export const APP_LABEL: Record<AppKey, string> = {
   admin: "관리자",
-  dh: "대협봇",
+  dh: "신규 기업 발굴",
+  dhRewin: "재수주",
+  dhCompanies: "기업 관리",
   hr: "그핵드인",
+  quest: "퀘스트",
   projects: "프로젝트",
-  nut: "NUT",
+  nut: "재무 현황",
+  nutBudget: "예산·운영",
+  nutTax: "세금",
   attendance: "출석체크",
   site: "홈페이지 편집",
   siteView: "사이트 보기",
@@ -45,9 +69,9 @@ export const APP_LABEL: Record<AppKey, string> = {
  */
 export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: readonly AppKey[] }> = [
   { key: "admin", label: "관리자", apps: ["admin"] },
-  { key: "nut", label: "NUT", apps: ["nut", "attendance"] },
-  { key: "partnership", label: "대외협력", apps: ["projects", "dh"] },
-  { key: "hr", label: "HR", apps: ["hr"] },
+  { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
+  { key: "partnership", label: "대외협력", apps: ["projects", "dh", "dhRewin", "dhCompanies"] },
+  { key: "hr", label: "HR", apps: ["hr", "quest"] },
   { key: "pr", label: "PR", apps: ["siteView", "site"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
 ];
@@ -69,12 +93,28 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
  * 그래도 이 함수는 모든 role에 대해 항상 값을 돌려주도록 만들어서(부분함수로
  * 안 만듦), "혹시 빠뜨린 role이 있나" 걱정할 필요가 없게 했다.
  */
+const ACTING_APPS: AppKey[] = [
+  "nut",
+  "nutBudget",
+  "nutTax",
+  "attendance",
+  "projects",
+  "dh",
+  "dhRewin",
+  "dhCompanies",
+  "hr",
+  "quest",
+  "siteView",
+  "site",
+  "slack",
+];
+
 export function reachableApps(role: Role, { slackBackup = false }: { slackBackup?: boolean } = {}): AppKey[] {
   const allowed: AppKey[] =
     role === "admin"
-      ? ["admin", "nut", "attendance", "projects", "dh", "hr", "siteView", "site", "slack"]
+      ? ["admin", ...ACTING_APPS]
       : role === "acting"
-        ? ["nut", "attendance", "projects", "dh", "hr", "siteView", "site", "slack"]
+        ? ACTING_APPS
         : slackBackup
           ? ["projects", "hr", "slack"]
           : ["projects", "hr"];

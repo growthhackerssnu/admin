@@ -1,10 +1,15 @@
 import {
   Archive,
+  Building2,
   CalendarCheck,
   FolderKanban,
   Globe,
   Handshake,
   PencilLine,
+  PiggyBank,
+  Receipt,
+  Repeat,
+  ScrollText,
   Settings,
   ShieldCheck,
   UsersRound,
@@ -30,31 +35,27 @@ import {
   SidebarMenuItem,
   SidebarHeader,
   SidebarFooter,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
 } from "./sidebar";
 import type { ReactNode } from "react";
 import { ViewAsMenu } from "./view-as";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
 
-const icons = {
+const icons: Record<AppKey, typeof Wallet> = {
   admin: ShieldCheck,
   dh: Handshake,
+  dhRewin: Repeat,
+  dhCompanies: Building2,
   hr: UsersRound,
+  quest: ScrollText,
   projects: FolderKanban,
   nut: Wallet,
+  nutBudget: PiggyBank,
+  nutTax: Receipt,
   attendance: CalendarCheck,
   site: PencilLine,
   siteView: Globe,
   slack: Archive,
-};
-/** 지금 앱의 하위 메뉴(대협봇의 신규 발굴·과거 컨택·재수주 등). 사이드바에서 그 앱 항목 아래에 붙는다. */
-export type AppSection = {
-  items: readonly { value: string; label: string }[];
-  value: string;
-  onSelect: (value: string) => void;
 };
 
 export function AppNavigationLinks({
@@ -64,7 +65,7 @@ export function AppNavigationLinks({
   iconOnly = false,
   slackBackup = false,
   apps,
-  section,
+  onAppClick,
 }: {
   role: Role;
   current: AppKey;
@@ -73,7 +74,8 @@ export function AppNavigationLinks({
   slackBackup?: boolean;
   /** 이 화면들만 그린다(묶음 하나). 없으면 갈 수 있는 화면 전부. */
   apps?: readonly AppKey[];
-  section?: AppSection;
+  /** 링크 대신 화면이 직접 옮겨 가게 할 때(대협봇: 저장 안 한 내용 확인). false를 돌려주면 링크를 따라가지 않는다. */
+  onAppClick?: (app: AppKey) => boolean | void;
 }) {
   const inRouter = useInRouterContext();
   return (
@@ -102,7 +104,10 @@ export function AppNavigationLinks({
                   to={APP_PATH[app]}
                   aria-label={APP_LABEL[app]}
                   aria-current={current === app ? "page" : undefined}
-                  onClick={onNavigate}
+                  onClick={(event) => {
+                    if (onAppClick?.(app) === false) event.preventDefault();
+                    else onNavigate?.();
+                  }}
                 >
                   {content}
                 </Link>
@@ -116,29 +121,6 @@ export function AppNavigationLinks({
                 </a>
               )}
             </SidebarMenuButton>
-            {section && app === current && !iconOnly && (
-              <SidebarMenuSub>
-                {section.items.map((item) => (
-                  <SidebarMenuSubItem key={item.value}>
-                    <SidebarMenuSubButton
-                      asChild
-                      isActive={section.value === item.value}
-                    >
-                      <button
-                        type="button"
-                        aria-current={section.value === item.value ? "page" : undefined}
-                        onClick={() => {
-                          section.onSelect(item.value);
-                          onNavigate?.();
-                        }}
-                      >
-                        <span>{item.label}</span>
-                      </button>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                ))}
-              </SidebarMenuSub>
-            )}
           </SidebarMenuItem>
         );
       })}
@@ -169,14 +151,14 @@ export function AppSidebar({
   canManageOps = false,
   appearance = "full",
   slackBackup = false,
-  section,
+  onAppClick,
   footer,
 }: {
   role?: Role;
   current: AppKey;
   canManageOps?: boolean;
   appearance?: "full" | "rail";
-  section?: AppSection;
+  onAppClick?: (app: AppKey) => boolean | void;
   /** 지금 앱 전용 링크(대협봇의 자동 제외된 기업·설정). 사이드바 아래쪽에 붙는다. */
   footer?: ReactNode;
   /** 19기 이후 알럼나이면 true — 그핵드인과 슬랙 백업 두 곳이라 패널이 보인다. */
@@ -213,7 +195,7 @@ export function AppSidebar({
             role={role}
             current={current}
             slackBackup={slackBackup}
-            section={section}
+            onAppClick={onAppClick}
           />
         )}
         {canManageOps && (
