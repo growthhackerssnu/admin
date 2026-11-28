@@ -9,7 +9,6 @@ import { LoadingScreen } from "../../lib/LoadingScreen";
 import { PHONE_QUERY, useMediaQuery } from "../../hr/lib/useMediaQuery";
 import { ApiClientError, getMe, peekCached, type Me } from "../../hr/lib/api";
 import { useSession } from "../../lib/useSession";
-import { signOut } from "../../lib/supabase";
 import {
   outcomeLabels,
   type Outcome,
@@ -125,9 +124,8 @@ export function ProjectDetail() {
   return (
     <AppShell role={me.role} current="projects">
       <main>
-        <div className="row section-gap">
+        <div className="section-gap">
           <Link to="/projects">← 프로젝트 목록으로</Link>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
         </div>
 
         <div className="project-hero section-gap">

@@ -51,14 +51,15 @@
   border: 1px solid var(--ds-gray-200);
   border-radius: 8px;
   overflow: hidden;
-  background: #fff;
+  background: var(--background);
 }
 .slk-viewer.slk-with-side {
   grid-template-columns: 240px minmax(0, 1fr) minmax(280px, 380px);
 }
 .slk-sidebar {
   overflow-y: auto;
-  background: var(--ds-gray-900);
+  /* 슬랙처럼 늘 짙은 남색(다크 모드에서 회색 단계가 뒤집혀도 그대로). */
+  background: #172641;
   color: #d6dcea;
   padding: 8px 0 16px;
 }
@@ -168,7 +169,7 @@
   display: block;
   margin: 8px auto;
   border: 1px solid var(--ds-gray-300);
-  background: #fff;
+  background: var(--background);
   border-radius: 999px;
   padding: 2px 12px;
   font-size: 12px;
@@ -209,7 +210,7 @@
   background: var(--ds-gray-100);
 }
 .slk-focused {
-  background: #fff6d6 !important;
+  background: color-mix(in srgb, var(--ds-warning) 22%, var(--background)) !important;
 }
 .slk-avatar {
   width: 36px;
@@ -266,7 +267,7 @@
   padding-left: 10px;
 }
 .slk-mention {
-  background: #e8f0fd;
+  background: var(--ds-surface-selected);
   color: var(--ds-link);
   border-radius: 3px;
   padding: 0 2px;
@@ -443,7 +444,7 @@
   border-radius: 6px;
 }
 .slk-replies:hover {
-  background: #fff;
+  background: var(--background);
   outline: 1px solid var(--ds-gray-200);
 }
 .slk-replies .slk-muted {

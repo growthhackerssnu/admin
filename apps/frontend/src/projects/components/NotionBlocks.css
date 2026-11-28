@@ -298,12 +298,12 @@
   font-weight: 700;
 }
 .notion-retro-label.is-good {
-  color: #0b6b3a;
-  background: #dcf5e7;
+  color: var(--ds-success-foreground);
+  background: color-mix(in srgb, var(--ds-success-foreground) 14%, var(--background));
 }
 .notion-retro-label.is-regret {
-  color: #9a4a00;
-  background: #fdebd3;
+  color: var(--ds-warning-foreground);
+  background: color-mix(in srgb, var(--ds-warning-foreground) 14%, var(--background));
 }
 .notion-retro-item {
   position: relative;

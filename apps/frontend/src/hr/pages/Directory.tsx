@@ -46,6 +46,7 @@ import {
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import "./Directory.css";
+import { PageHeader } from "@/components/ui/page-header";
 
 // 디렉토리(/hr) — 로그인 후 기본 화면. ARCHITECTURE.md §12.2 와이어프레임 그대로:
 // 실시간 검색 + 체크박스 패싯 필터(기수/직무계열/학과/소속팀) + 4열 고정 그리드
@@ -218,18 +219,11 @@ export function Directory() {
   return (
     <AppShell role={me.role} current="hr">
       <main>
-        <div className="row section-gap">
-          <div>
-            <div className="hr-eyebrow">ALUMNI DIRECTORY</div>
-            <Typography.Title level={3} className="hr-page-title">
-              그핵드인
-            </Typography.Title>
-            <Typography.Text type="secondary">
-              알럼나이 디렉토리 · {people.length}명
-            </Typography.Text>
-          </div>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
+        <PageHeader
+          eyebrow="ALUMNI DIRECTORY"
+          title="그핵드인"
+          subtitle={`알럼나이 디렉토리 · ${people.length}명`}
+        />
 
         <HrNav me={me} />
 

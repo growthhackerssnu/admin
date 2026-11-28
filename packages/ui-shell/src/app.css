@@ -154,7 +154,7 @@ fieldset:disabled {
 .skip-link:focus {
   left: 16px;
   top: 8px;
-  background: white;
+  background: var(--color-surface);
   z-index: 100;
   padding: 8px;
 }

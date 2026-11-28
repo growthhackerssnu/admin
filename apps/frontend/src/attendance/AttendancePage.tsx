@@ -28,6 +28,7 @@ import type {
   AttendanceType,
   Excuse,
 } from "../nut/types";
+import { PageHeader } from "@/components/ui/page-header";
 
 // /attendance — Slack '출석핑' 워크플로가 쌓은 기록과 사람별 벌점·벌금(예전 시트의 출석체크·벌점벌금 탭).
 // 반기는 NUT와 같다. 보기는 전원, 고치기는 회장단·총무·관리자만(서버가 canEdit으로 알려준다).
@@ -104,9 +105,9 @@ export default function AttendancePage() {
   ).length;
   return (
     <div className="nut nut-attendance">
-      <header className="nut-header">
-        <div className="nut-header__period">
-          <span className="nut-header__app">출석체크</span>
+      <PageHeader
+        eyebrow="출석체크"
+        title={
           <Select
             className="nut-period-select"
             variant="borderless"
@@ -119,19 +120,23 @@ export default function AttendancePage() {
             }))}
             onChange={setPeriodId}
           />
+        }
+        subtitle={
           <span className="nut-header__dates">
             {data.period.start.replaceAll("-", ".")} –{" "}
             {data.period.end.replaceAll("-", ".")}
           </span>
-        </div>
-        <Button
-          type="text"
-          icon={<Settings size={18} />}
-          aria-label="벌점·벌금 기준"
-          title="벌점·벌금 기준"
-          onClick={() => setRulesOpen(true)}
-        />
-      </header>
+        }
+        actions={
+          <Button
+            type="text"
+            icon={<Settings size={18} />}
+            aria-label="벌점·벌금 기준"
+            title="벌점·벌금 기준"
+            onClick={() => setRulesOpen(true)}
+          />
+        }
+      />
       <Modal
         title="벌점·벌금 기준"
         open={rulesOpen}

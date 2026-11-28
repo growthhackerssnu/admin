@@ -145,7 +145,21 @@ body.portal-theme-active,
   gap: var(--layout-field-gap);
 }
 /* ---------- index(앱 선택): 짙은 남색 무대 + 색 타일 ----------
-   2026-10-02 브랜드 테마(40a53a4)의 무대·타일을 디자인 시스템 브랜드 램프로 되살렸다. */
+   2026-10-02 브랜드 테마(40a53a4)의 무대·타일을 디자인 시스템 브랜드 램프로 되살렸다.
+   브랜드 화면이라 다크 모드에서도 라이트 브랜드 램프를 그대로 쓴다(다크 토큰은 램프를 뒤집는다). */
+[data-theme="dark"] body.portal-theme-active:has(.auth-stage-vivid),
+[data-theme="dark"] .auth-stage-vivid {
+  --ds-brand-0: #000205;
+  --ds-brand-100: #00152e;
+  --ds-brand-200: #012957;
+  --ds-brand-300: #01397c;
+  --ds-brand-400: #0155b8;
+  --ds-brand-500: #1671d9;
+  --ds-brand-600: #498fe0;
+  --ds-brand-700: #7dafe8;
+  --ds-brand-800: #b1cff1;
+  --ds-brand-900: #e5eff9;
+}
 body.portal-theme-active:has(.auth-stage-vivid) {
   background: var(--ds-brand-100);
 }

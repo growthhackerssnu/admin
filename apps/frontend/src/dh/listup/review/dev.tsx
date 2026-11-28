@@ -11,6 +11,11 @@ import { BrowserRouter, useSearchParams } from "react-router-dom";
 import ReviewWorkspace from "./ReviewWorkspace";
 import { SettingsPage } from "./SettingsPage";
 import { createPreviewSettingsRepository } from "./previewSettings";
+import { setThemePreference } from "../../../lib/theme";
+
+// 개발 화면 전용: ?theme=dark|light|system으로 테마를 바로 고른다(스크린샷 확인용).
+const themeParam = new URLSearchParams(window.location.search).get("theme");
+if (themeParam) setThemePreference(themeParam);
 
 // settingsRole=member로 권한 없는 화면을 확인할 수 있다.
 const settingsRepositories = {

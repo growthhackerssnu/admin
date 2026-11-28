@@ -2,7 +2,6 @@ import { App as AntApp, Alert, ConfigProvider, Select, Skeleton } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
-import { signOut } from "../lib/supabase";
 import { fetchOverview } from "./api";
 import { NutContext, today } from "./shared";
 import type { FinanceOverview } from "./types";
@@ -14,6 +13,7 @@ import TeamsView from "./views/TeamsView";
 import SettingsView from "./views/SettingsView";
 import TaxView from "./views/TaxView";
 import RefundAccountsView from "./views/RefundAccountsView";
+import { PageHeader } from "@/components/ui/page-header";
 
 type View =
   | "overview"
@@ -167,9 +167,9 @@ export default function App({ section = "status" }: { section?: NutSection }) {
         )}
       >
         <div className="nut">
-          <header className="nut-header">
-            <div className="nut-header__period">
-              <span className="nut-header__app">NUT 재무</span>
+          <PageHeader
+            eyebrow="NUT 재무"
+            title={
               <Select
                 className="nut-period-select"
                 variant="borderless"
@@ -182,15 +182,14 @@ export default function App({ section = "status" }: { section?: NutSection }) {
                 }))}
                 onChange={(periodId) => void load(periodId)}
               />
+            }
+            subtitle={
               <span className="nut-header__dates">
                 {data.period.start.replaceAll("-", ".")} –{" "}
                 {data.period.end.replaceAll("-", ".")}
               </span>
-            </div>
-            <Button type="text" onClick={() => void signOut()}>
-              로그아웃
-            </Button>
-          </header>
+            }
+          />
 
           {context.isPastPeriod && (
             <Alert

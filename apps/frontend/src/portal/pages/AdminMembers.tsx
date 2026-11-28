@@ -38,6 +38,7 @@ import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import "./AdminMembers.css";
+import { PageHeader } from "@/components/ui/page-header";
 
 const ROLE_LABEL: Record<AdminMember["role"], string> = {
   admin: "admin",
@@ -779,19 +780,11 @@ export function AdminMembers() {
   return (
     <AppShell role="admin" current="admin">
       <main>
-        <div className="row section-gap">
-          <div>
-            <div className="hr-eyebrow">MEMBER ADMIN</div>
-            <Typography.Title level={3} style={{ marginBottom: 4 }}>
-              회원 관리
-            </Typography.Title>
-            <Typography.Text type="secondary">
-              기수, 이름, 이메일, 권한, 가입일, 최근 접속일 · 권한·운영팀·상태
-              칸을 누르면 그 자리에서 고칠 수 있습니다
-            </Typography.Text>
-          </div>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
+        <PageHeader
+          eyebrow="MEMBER ADMIN"
+          title="회원 관리"
+          subtitle="기수, 이름, 이메일, 권한, 가입일, 최근 접속일 · 권한·운영팀·상태 칸을 누르면 그 자리에서 고칠 수 있습니다"
+        />
 
         <AdminNav />
 

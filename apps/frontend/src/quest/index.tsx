@@ -5,6 +5,7 @@ import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../lib/LoadingScreen";
 import { useSession } from "../lib/useSession";
 import { ApiClientError, getQuestFile, getQuests, type QuestFile, type QuestGroup } from "../hr/lib/api";
+import { PageHeader } from "@/components/ui/page-header";
 
 // /hr/quests — HR 과거 퀘스트(리크루팅 과제) 보관함. 원본은 official 계정 드라이브에 있고,
 // 운영 서버 서비스 계정(admin-backend-run)으로 읽어 온다. 지원자 제출물·채점 결과는 서버가
@@ -80,10 +81,10 @@ export default function Quests() {
   return (
     <AppShell role={role} current="quest">
       <main>
-        <h1>퀘스트</h1>
-        <Typography.Paragraph type="secondary">
-          기수별 서류·면접 퀘스트 원본입니다. 공식 드라이브에서 읽어 오며, 지원자 제출물과 채점 결과는 보이지 않습니다.
-        </Typography.Paragraph>
+        <PageHeader
+          title="퀘스트"
+          subtitle="기수별 서류·면접 퀘스트 원본입니다. 공식 드라이브에서 읽어 오며, 지원자 제출물과 채점 결과는 보이지 않습니다."
+        />
 
         {error ? (
           <Alert type="error" showIcon message={error} />

@@ -4,7 +4,8 @@
 @import "./tokens.css";
 @import "./typography.css";
 
-@custom-variant dark (&:is(.dark *));
+/* shadcn의 dark: 변형은 lib/theme.ts가 붙이는 <html data-theme="dark">를 따른다. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* App-wide baseline; imported once by main.tsx. */
 
@@ -57,17 +58,6 @@
   textarea {
     font: inherit;
   }
-}
-
-.dark {
-  --sidebar: hsl(240 5.9% 10%);
-  --sidebar-foreground: hsl(240 4.8% 95.9%);
-  --sidebar-primary: hsl(224.3 76.3% 48%);
-  --sidebar-primary-foreground: hsl(0 0% 100%);
-  --sidebar-accent: hsl(240 3.7% 15.9%);
-  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
-  --sidebar-border: hsl(240 3.7% 15.9%);
-  --sidebar-ring: hsl(217.2 91.2% 59.8%);
 }
 
 /* 학회원 이름 → 그핵드인 프로필 링크(lib/PersonLink). 글자색은 주변을 따르고 밑줄로만 표시한다. */

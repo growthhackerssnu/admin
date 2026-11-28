@@ -25,6 +25,11 @@ import { PaletteDraft } from "./palette-draft";
 import { DataPreview } from "./data-preview";
 import { NavigationPreview } from "./navigation-preview";
 import { Toaster } from "@/components/ui/sonner";
+import { setThemePreference } from "@/lib/theme";
+
+// 미리보기 전용: ?theme=dark|light|system으로 테마를 바로 고른다.
+const themeParam = new URLSearchParams(window.location.search).get("theme");
+if (themeParam) setThemePreference(themeParam);
 
 const brand = ["0", "100", "200", "300", "400", "500", "600", "700", "800", "900"].map(step => [step, `--ds-brand-${step}`]);
 const neutrals = ["100", "200", "300", "400", "500", "600", "700", "800", "900"].map(step => [step, `--ds-gray-${step}`]);

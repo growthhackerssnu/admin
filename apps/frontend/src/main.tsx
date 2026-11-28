@@ -9,7 +9,8 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
-import { adminTheme } from "./design-system/antd-theme";
+import { antdTheme } from "./design-system/antd-theme";
+import { useTheme } from "./lib/theme";
 import { LoadingScreen } from "./lib/LoadingScreen";
 import { RequireApp } from "./portal/components/RequireApp";
 import { ViewAsBar } from "./components/ui/view-as";
@@ -139,9 +140,12 @@ function LegacyDhRedirect() {
 
 installViewAsHeader();
 
+const themes = { light: antdTheme(false), dark: antdTheme(true) };
+
 function Root() {
+  const { resolved } = useTheme();
   return (
-    <ConfigProvider locale={koKR} theme={adminTheme}>
+    <ConfigProvider locale={koKR} theme={themes[resolved]}>
       <AntApp>
         <BrowserRouter>
           <ViewAsBar />

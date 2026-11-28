@@ -28,6 +28,7 @@ import {
 import { ProjectRequests } from "./ProjectRequests";
 import { ProjectsEditor } from "./ProjectsEditor";
 import "./editor.css";
+import { PageHeader } from "@/components/ui/page-header";
 
 // /pr — PR팀이 홈페이지(ghsnu.com 복제본, /site/index.html)를 고치는 탭.
 // 오른쪽에 실제 페이지를 편집 모드(?edit=1)로 띄우고, 그 안에서 글자를 바로 고치거나 이미지를 눌러 바꾼다.
@@ -184,23 +185,25 @@ export default function SiteEditor() {
   return (
     <AppShell role={role} current="site">
       <main className="pr-editor">
-        <header className="pr-editor__head">
-          <div>
-            <h1>홈페이지</h1>
-            <p>
+        <PageHeader
+          title="홈페이지"
+          subtitle={
+            <>
               ghsnu.com 복제본 · 오른쪽 페이지에서 글자를 바로 고치고, 이미지를 눌러 바꿉니다 ·{" "}
               {savedAt ? `마지막 저장 ${new Date(savedAt).toLocaleString("ko-KR")}` : "아직 저장 안 함"}
-            </p>
-          </div>
-          <div className="pr-editor__actions">
-            <Button href={`/site/${file}`} target="_blank">
-              새 창에서 보기
-            </Button>
-            <Button type="primary" loading={saving} disabled={!dirty} onClick={() => void save()}>
-              저장
-            </Button>
-          </div>
-        </header>
+            </>
+          }
+          actions={
+            <>
+              <Button href={`/site/${file}`} target="_blank">
+                새 창에서 보기
+              </Button>
+              <Button type="primary" loading={saving} disabled={!dirty} onClick={() => void save()}>
+                저장
+              </Button>
+            </>
+          }
+        />
         {error && <Alert type="error" showIcon message={error} />}
         {!lists ? (
           !error && <Skeleton active paragraph={{ rows: 10 }} />

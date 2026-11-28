@@ -2,6 +2,7 @@ import { Alert, Skeleton, Tabs } from "antd";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
+import { PageHeader } from "@/components/ui/page-header";
 import { AdminQueue } from "../hr/pages/AdminQueue";
 import { fetchProjectRequests, type ProjectRequest } from "./api";
 import { ProjectRequests } from "./ProjectRequests";
@@ -24,7 +25,7 @@ export default function Approvals() {
   return (
     <AppShell role={role} current="approvals">
       <main>
-        <h1>승인 요청</h1>
+        <PageHeader title="승인 요청" subtitle="그핵드인 프로필 수정과 프로젝트 공개 소개를 PR팀이 검토합니다." />
         <Tabs
           activeKey={params.get("tab") ?? "profiles"}
           onChange={(tab) => setParams({ tab }, { replace: true })}
