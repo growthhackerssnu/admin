@@ -8,7 +8,6 @@ import {
   PencilLine,
   PiggyBank,
   Receipt,
-  Repeat,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -44,7 +43,6 @@ import { BrandLogo } from "./brand-logo";
 const icons: Record<AppKey, typeof Wallet> = {
   admin: ShieldCheck,
   dh: Handshake,
-  dhRewin: Repeat,
   dhCompanies: Building2,
   hr: UsersRound,
   quest: ScrollText,

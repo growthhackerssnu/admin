@@ -16,6 +16,7 @@ import {
   type HistorySend,
   type HistoryWorkSummary,
   type Outcome,
+  collaborationCompany,
 } from "./historyContracts";
 import type { MessageTemplateHint } from "./messageTemplates";
 import { replyRecordBody, type ReplyRecord } from "./replyStatus";
@@ -115,6 +116,8 @@ type ContactRow = {
     outcomeStatus: Outcome | null;
   } | null;
   currentWork: HistoryWorkSummary | null;
+  projectCount?: number;
+  hasWon?: boolean;
 };
 type CollaborationRow = {
   company: Company;
@@ -344,6 +347,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       if (f.outcome !== "all") params.set("outcome", f.outcome);
       if (f.owner !== "all") params.set("previousOwnerId", f.owner);
       params.set("currentWork", f.work);
+      params.set("projects", f.projects ?? "all");
       params.set(
         "sort",
         f.sort === "name"
@@ -375,6 +379,8 @@ export class LiveHistoryRepository implements HistoryRepository {
         c.list = {
           kind: query.kind,
           currentWork: row.currentWork,
+          projectCount: row.projectCount ?? 0,
+          hasWon: row.hasWon ?? false,
           ...(previous
             ? {
                 previousContact: {
@@ -673,10 +679,12 @@ export class LiveHistoryRepository implements HistoryRepository {
       method = "POST";
       body = {
         expectedRoundId: this.data.round.id,
-        entryPoint:
-          this.query.kind === "contact-history"
-            ? "contact_history"
-            : "collaboration_history",
+        // 기업 관리 전체 목록에는 두 경우가 섞여 있어 기업 자체의 이력으로 고른다(서버도 같은 기준으로 검사).
+        entryPoint: (
+          c ? collaborationCompany(c) : this.query.kind === "collaboration-history"
+        )
+          ? "collaboration_history"
+          : "contact_history",
       };
     } else {
       if (

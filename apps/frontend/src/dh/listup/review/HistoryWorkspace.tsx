@@ -370,7 +370,26 @@ export function HistoryWorkspace({
       if (alive.current) setPending(false);
     }
   };
+  // 기업 관리는 두 목록을 "프로젝트 이력" 필터로 묶는다. 있음은 예전 재수주 목록(collaboration-history),
+  // 전체·없음은 contact-history 목록을 projects 범위로 조회한다.
   const collaboration = kind === "collaboration-history";
+  const allScope = !collaboration && filters.projects !== "none";
+  const changeScope = (scope: string) => {
+    if (busy.current) return;
+    if (scope === "with") {
+      if (!collaboration) void onTabChange("collaboration-history");
+      return;
+    }
+    const projects = scope === "none" ? "none" : "all";
+    if (!collaboration) return updateFilter({ projects });
+    memory.filters["contact-history"] = {
+      ...memory.filters["contact-history"],
+      projects,
+      page: 1,
+    };
+    memory.cursors["contact-history"] = [null];
+    void onTabChange("contact-history");
+  };
   const companies = data?.companies ?? [];
   const selected = live
     ? detail?.id === selectedId
@@ -391,7 +410,9 @@ export function HistoryWorkspace({
     : companies.filter((c) =>
         collaboration
           ? collaborationCompany(c)
-          : c.sends.length > 0 && !collaborationCompany(c),
+          : allScope
+            ? c.sends.length > 0 || collaborationCompany(c)
+            : c.sends.length > 0 && !collaborationCompany(c),
       );
   const owners = [
     ...new Set(
@@ -549,6 +570,16 @@ export function HistoryWorkspace({
               </InputGroup>
               <div className="hw-tool-filters">
                 <ListFilter
+                  label="프로젝트 이력 필터"
+                  value={collaboration ? "with" : allScope ? "all" : "none"}
+                  options={[
+                    { value: "all", label: "프로젝트 이력 전체" },
+                    { value: "with", label: "프로젝트 있음" },
+                    { value: "none", label: "프로젝트 없음" },
+                  ]}
+                  onChange={changeScope}
+                />
+                <ListFilter
                   label="분기 필터"
                   value={filters.quarter}
                   options={[
@@ -630,7 +661,7 @@ export function HistoryWorkspace({
                   />
                 )}
               </div>
-              {collaboration && data?.canManage && (
+              {data?.canManage && (
                 <Button
                   size="sm"
                   onClick={() => {
@@ -649,7 +680,7 @@ export function HistoryWorkspace({
               <WorkspaceError message={error} onRetry={() => void retry()} />
             )}
             <WorkspaceTable
-              caption={`${collaboration ? "재수주" : "과거 컨택"} 기업별 목록`}
+              caption={`기업 관리 ${collaboration ? "프로젝트 있는" : allScope ? "전체" : "프로젝트 없는"} 기업 목록`}
               columns={[
                 { key: "company", label: "기업" },
                 {
@@ -664,8 +695,8 @@ export function HistoryWorkspace({
                   key: "status",
                   label: collaboration ? "진행 상태" : "이전 연락 결과",
                 },
-                ...(collaboration
-                  ? [{ key: "count", label: "협업 건수" }]
+                ...(collaboration || allScope
+                  ? [{ key: "count", label: collaboration ? "협업 건수" : "프로젝트" }]
                   : []),
                 {
                   key: "owner",
@@ -809,6 +840,15 @@ export function HistoryWorkspace({
                     {collaboration && (
                       <TableCell>
                         {c.list?.projectCount ?? c.projects.length}건
+                      </TableCell>
+                    )}
+                    {allScope && (
+                      <TableCell>
+                        {(c.list?.projectCount ?? c.projects.length)
+                          ? `${c.list?.projectCount ?? c.projects.length}건`
+                          : collaborationCompany(c)
+                            ? "프로젝트 미입력"
+                            : "—"}
                       </TableCell>
                     )}
                     <TableCell>
@@ -983,7 +1023,11 @@ export function HistoryWorkspace({
                 data={data}
                 forms={memory.forms}
                 mock={repository.mode === "mock"}
-                kind={kind}
+                kind={
+                  collaborationCompany(selected)
+                    ? "collaboration-history"
+                    : "contact-history"
+                }
                 canManage={data.canManage}
                 pending={actionPending}
                 execute={execute}
@@ -1010,7 +1054,7 @@ export function HistoryWorkspace({
                       <p className="hw-muted">아직 시작하지 않았습니다.</p>
                     )}
                   </section>
-                  {collaboration && (
+                  {(collaboration || collaborationCompany(selected)) && (
                     <section>
                       <div className="hw-section-head">
                         <h3>프로젝트 {selected.projects.length}건</h3>

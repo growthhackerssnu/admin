@@ -13,7 +13,6 @@ export type Role = "admin" | "acting" | "alumni";
 export type AppKey =
   | "admin"
   | "dh"
-  | "dhRewin"
   | "dhCompanies"
   | "hr"
   | "quest"
@@ -32,7 +31,6 @@ export type AppKey =
 export const APP_PATH: Record<AppKey, string> = {
   admin: "/admin",
   dh: "/dh",
-  dhRewin: "/dh?view=collaboration-history",
   dhCompanies: "/dh?view=contact-history",
   hr: "/hr",
   quest: "/hr/quests",
@@ -49,7 +47,6 @@ export const APP_PATH: Record<AppKey, string> = {
 export const APP_LABEL: Record<AppKey, string> = {
   admin: "관리자",
   dh: "신규 기업 발굴",
-  dhRewin: "재수주",
   dhCompanies: "기업 관리",
   hr: "그핵드인",
   quest: "퀘스트",
@@ -70,7 +67,7 @@ export const APP_LABEL: Record<AppKey, string> = {
 export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: readonly AppKey[] }> = [
   { key: "admin", label: "관리자", apps: ["admin"] },
   { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
-  { key: "partnership", label: "대외협력", apps: ["projects", "dh", "dhRewin", "dhCompanies"] },
+  { key: "partnership", label: "대외협력", apps: ["projects", "dh", "dhCompanies"] },
   { key: "hr", label: "HR", apps: ["hr", "quest"] },
   { key: "pr", label: "PR", apps: ["siteView", "site"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
@@ -100,7 +97,6 @@ const ACTING_APPS: AppKey[] = [
   "attendance",
   "projects",
   "dh",
-  "dhRewin",
   "dhCompanies",
   "hr",
   "quest",
