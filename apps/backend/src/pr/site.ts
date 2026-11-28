@@ -8,7 +8,9 @@ import { quarterKey } from "@/hr/lib/whitepapers";
 //     백서(Notion 본문·한 줄 설명·참여자 등 내부 문서)는 외부 사이트에 절대 내보내지 않는다.
 //   - 멤버: 그핵드인 명단 전체(Notion People, 서버 캐시 5분) — ghsnu.com MEMBERS처럼 기수 탭·더보기로 다 보인다.
 //     지금 acting인 회원(core.members, 가입 때 인증한 people_directory 항목으로 찾음)이 맨 앞에 온다.
-// 홈페이지 내용(JSON)에는 숨길 항목만 둔다. 멤버는 이름·기수·직책·학과·사진 말고는 내보내지 않는다.
+//   - 회장단: 홈페이지 내용의 "현재 운영 기수"(term.cohort) 회장·부회장 — 인사말 사진·이름과 첫 화면 연락처에 쓴다.
+// 홈페이지 내용(JSON)에는 숨길 항목과 운영 기수만 둔다. 멤버는 이름·기수·직책·학과·사진 말고는 내보내지 않는다
+// (전화번호는 회장단만 — 원본 홈페이지에도 공개돼 있던 연락처다).
 
 export type SiteProject = {
   id: string;
@@ -29,7 +31,10 @@ export type SitePerson = {
   photo: string | null;
   hidden: boolean;
 };
-export type SiteSettings = { hiddenProjects: string[]; hiddenPeople: string[] };
+export type SiteLeader = { name: string; photo: string | null; phone: string | null; email: string | null };
+export type SiteLeaders = { cohort: number; president: SiteLeader | null; vicePresidents: SiteLeader[] };
+// termCohort: /pr에서 정한 현재 운영 기수. 정한 적이 없으면 null(→ defaultTermCohort).
+export type SiteSettings = { hiddenProjects: string[]; hiddenPeople: string[]; termCohort: number | null };
 
 // 직책이 있는 사람을 이 순서로 맨 앞에(ghsnu.com MEMBERS와 같은 순서).
 // 값은 노션 "직책" 그대로(portal/lib/notionOpsRoles.ts의 NOTION_POSITION).
@@ -41,11 +46,13 @@ const positionRank = (position: string | null) => {
 };
 
 export function settingsFrom(content: unknown): SiteSettings {
-  const c = (content ?? {}) as { projects?: { hidden?: unknown }; members?: { hidden?: unknown } };
+  const c = (content ?? {}) as { projects?: { hidden?: unknown }; members?: { hidden?: unknown }; term?: { cohort?: unknown } };
   const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
+  const cohort = c.term?.cohort;
   return {
     hiddenProjects: strings(c.projects?.hidden),
     hiddenPeople: strings(c.members?.hidden),
+    termCohort: typeof cohort === "number" && Number.isInteger(cohort) && cohort > 0 ? cohort : null,
   };
 }
 
@@ -78,6 +85,49 @@ export function toSitePeople(people: PersonSummary[], acting: Set<string>, setti
     }));
 }
 
+// 노션 "직책"의 앞부분이 회장/부회장인지("부회장 / PR팀장" → 부회장).
+const office = (position: string | null) => position?.split("/")[0]!.trim() ?? null;
+const norm = (id: string) => id.replace(/-/g, "");
+
+// 운영 기수를 정한 적이 없으면: acting 중 회장이 있는 가장 최근 기수, 그것도 없으면 19기.
+export function defaultTermCohort(people: PersonSummary[], acting: Set<string>) {
+  const actingIds = new Set([...acting].map(norm));
+  const cohorts = people.filter((p) => actingIds.has(norm(p.notionPageId)) && office(p.position) === "회장").map((p) => p.cohort);
+  return cohorts.length ? Math.max(...cohorts) : 19;
+}
+
+/** 운영 기수(cohort)의 회장·부회장. contacts: People 페이지 ID → people_directory의 전화번호·이메일. */
+export function toSiteLeaders(
+  people: PersonSummary[],
+  cohort: number,
+  contacts: Map<string, { phone: string | null; email: string | null }>,
+): SiteLeaders {
+  // 지난 기수로 정해도 맞게 나오도록 acting 여부는 보지 않는다(노션 직책은 그 사람 기수의 이력).
+  const leader = (p: PersonSummary): SiteLeader => {
+    const contact = contacts.get(norm(p.notionPageId));
+    return { name: p.name, photo: p.profileImageUrl, phone: contact?.phone || null, email: contact?.email || null };
+  };
+  const of = (title: string) =>
+    people.filter((p) => p.cohort === cohort && office(p.position) === title).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  const president = of("회장")[0];
+  return { cohort, president: president ? leader(president) : null, vicePresidents: of("부회장").map(leader) };
+}
+
+async function getSiteLeaders(people: PersonSummary[], acting: Set<string>, settings: SiteSettings) {
+  const cohort = settings.termCohort ?? defaultTermCohort(people, acting);
+  const leaderIds = people
+    .filter((p) => p.cohort === cohort && ["회장", "부회장"].includes(office(p.position) ?? ""))
+    .map((p) => p.notionPageId);
+  const rows = leaderIds.length
+    ? await prisma.peopleDirectory.findMany({
+        where: { notionPageId: { in: leaderIds } },
+        select: { notionPageId: true, phone: true, knownEmail: true },
+      })
+    : [];
+  const contacts = new Map(rows.map((r) => [norm(r.notionPageId), { phone: r.phone, email: r.knownEmail }]));
+  return toSiteLeaders(people, cohort, contacts);
+}
+
 // 라벨 "26-3Q | 워프스페이스", "25-3Q Side | 1SelfWorld"의 분기로 최신순.
 export function toSiteProjects(records: PublicProjectRecord[], settings: SiteSettings): SiteProject[] {
   return [...records]
@@ -102,11 +152,16 @@ async function actingPeopleIds() {
 
 export async function getSiteLists(settings: SiteSettings) {
   const [records, people, acting] = await Promise.all([loadPublicProjects(), getPeopleList(), actingPeopleIds()]);
-  return { records, projects: toSiteProjects(records, settings), people: toSitePeople(people, acting, settings) };
+  return {
+    records,
+    projects: toSiteProjects(records, settings),
+    people: toSitePeople(people, acting, settings),
+    leaders: await getSiteLeaders(people, acting, settings),
+  };
 }
 
-// 멤버 상세(ghsnu.com /MEMBERS/view와 같은 내용): 그핵드인 프로필의 Projects·Careers·Activities와 LinkedIn.
-// 원본 홈페이지는 이메일도 보여 주지만, 그핵드인 명단 전체를 공개 페이지에 올리는 것이라 이메일은 내보내지 않는다.
+// 멤버 상세(ghsnu.com /MEMBERS/view와 같은 내용): 그핵드인 프로필의 Projects·Careers·Activities와 이메일·LinkedIn.
+// 이메일도 원본 홈페이지처럼 보여 준다(PR팀 요청 — 그핵드인 노션 "이메일" 칸 그대로). 숨긴 사람은 /pr에서 목록에서 빼면 상세도 안 나온다.
 // 목록에 보이는 사람(숨기지 않은 사람)만 준다.
 export async function getSitePersonDetail(notionPageId: string, settings: SiteSettings) {
   const [people, acting] = await Promise.all([getPeopleList(), actingPeopleIds()]);
@@ -121,5 +176,6 @@ export async function getSitePersonDetail(notionPageId: string, settings: SiteSe
     careersText: detail.careersText,
     activitiesText: detail.activitiesText,
     linkedin: detail.linkedin,
+    email: detail.email,
   };
 }
