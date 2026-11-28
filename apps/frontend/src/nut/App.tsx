@@ -9,6 +9,7 @@ import OverviewView from "./views/OverviewView";
 import LedgerView from "./views/LedgerView";
 import ClaimsView from "./views/ClaimsView";
 import BudgetView from "./views/BudgetView";
+import ContractsView from "./views/ContractsView";
 import TeamsView from "./views/TeamsView";
 import SettingsView from "./views/SettingsView";
 import TaxView from "./views/TaxView";
@@ -20,6 +21,7 @@ type View =
   | "ledger"
   | "claims"
   | "budget"
+  | "contracts"
   | "teams"
   | "settings"
   | "accounts"
@@ -27,11 +29,11 @@ type View =
   | "vat"
   | "withholding";
 
-// 사이드바의 NUT 세 항목: 재무 현황(요약·거래 내역·청구서) / 예산·운영(예산·팀별 지원비·설정·환급 계좌) / 세금.
+// 사이드바의 NUT 세 항목: 재무 현황(요약·거래 내역·청구서) / 예산·운영(예산·프로젝트 계약·팀별 지원비·설정·환급 계좌) / 세금.
 export type NutSection = "status" | "budget" | "tax";
 const SECTION_VIEWS: Record<NutSection, View[]> = {
   status: ["overview", "ledger", "claims"],
-  budget: ["budget", "teams", "settings", "accounts"],
+  budget: ["budget", "contracts", "teams", "settings", "accounts"],
   tax: ["corporate", "vat", "withholding"],
 };
 
@@ -148,6 +150,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
     { id: "ledger", label: "거래 내역" },
     { id: "claims", label: "청구서", badge: waiting || undefined },
     { id: "budget", label: "예산" },
+    { id: "contracts", label: "프로젝트 계약" },
     { id: "teams", label: "팀별 지원비" },
     { id: "corporate", label: "법인세" },
     { id: "vat", label: "부가세" },
@@ -235,6 +238,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
             {view === "budget" && (
               <BudgetView onPeriodCreated={(id) => void load(id)} />
             )}
+            {view === "contracts" && <ContractsView />}
             {view === "teams" && <TeamsView />}
             {view === "settings" && <SettingsView />}
             {(view === "corporate" || view === "vat" || view === "withholding") && (

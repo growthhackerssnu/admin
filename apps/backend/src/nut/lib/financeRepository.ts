@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { normalizeName } from "@/portal/lib/normalize";
 import { toPayMethod, type PayMethod } from "./payMethod";
+import { contractNumbers, linkedSums, loadRules, projectContracts, toContractInput } from "./contracts";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -432,6 +433,8 @@ export async function getFinanceOverview(
     claims,
     tax,
     refundAccounts,
+    rawContracts,
+    rules,
   ] = await Promise.all([
     db.nutFinancePeriod.findMany({
       orderBy: { periodStart: "desc" },
@@ -456,6 +459,8 @@ export async function getFinanceOverview(
     db.nutClaim.findMany({ where: { periodId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
     db.nutTaxSummary.findUnique({ where: { periodId } }),
     viewer.canEdit ? db.nutRefundAccount.findMany({ orderBy: [{ cohort: "asc" }, { name: "asc" }] }) : Promise.resolve([]),
+    db.nutProjectContract.findMany({ where: { periodId }, orderBy: { createdAt: "asc" } }),
+    loadRules(),
   ]);
   if (!period)
     throw new Error(`NUT finance period ${periodId} was not found`);
@@ -574,6 +579,7 @@ export async function getFinanceOverview(
       note: entry.note ?? undefined,
       source: entry.source,
       taxClass: entry.taxClass,
+      contractId: entry.contractId ?? undefined,
     }));
   const income = ledger.reduce((sum, entry) => sum + entry.income, 0);
   const expense = ledger.reduce((sum, entry) => sum + entry.expense, 0);
@@ -590,10 +596,40 @@ export async function getFinanceOverview(
           amount,
         }))
       : undefined;
+  // 계약에 이은 회계 행은 다른 반기에 있을 수도 있다(잔금이 다음 반기에 들어오는 등).
+  const linked = linkedSums(
+    await db.nutLedgerEntry.findMany({
+      where: { contractId: { in: rawContracts.map((contract) => contract.id) } },
+      select: { contractId: true, income: true, expense: true },
+    }),
+  );
+  const periodEnd = dateOnly(period.periodEnd);
+  const contracts = rawContracts.map((contract) => {
+    const input = toContractInput(contract);
+    return {
+      id: contract.id,
+      name: contract.name,
+      type: input.type,
+      status: input.status,
+      contractDate: input.contractDate ?? undefined,
+      schedule: input.schedule,
+      // 직접 정한 용역비 지급 달(없으면 반기 말 달 — 계산값은 payoutMonth).
+      payoutMonthInput: contract.payoutMonth ?? undefined,
+      memberCount: contract.memberCount ?? undefined,
+      incomeLineId: contract.incomeLineId ?? undefined,
+      note: contract.note ?? undefined,
+      ...contractNumbers(input, rules, linked.get(contract.id) ?? { received: 0, paidOut: 0 }, periodEnd),
+    };
+  });
+  // 계약이 채우는 수입 계획 줄은 계약 쪽에서 센다(같은 돈을 두 번 더하지 않게).
+  const contractLines = new Set(
+    rawContracts.filter((contract) => contract.status !== "cancelled").map((contract) => contract.incomeLineId),
+  );
   const { lines: _lines, ...projection } = projectPeriod({
     currentCash,
     lines: projectionLines,
-    incomes: incomeLines.map((line) => ({
+    contracts: projectContracts(contracts),
+    incomes: incomeLines.filter((line) => !contractLines.has(line.id)).map((line) => ({
       budget: toNumber(line.budget),
       actual: incomeByBucket.get(line.name) ?? 0,
       closed: line.closed,
@@ -653,6 +689,8 @@ export async function getFinanceOverview(
     variance,
     remaining,
     projection,
+    contracts,
+    contractRules: rules,
     budgetTree,
     parameters,
     derivedParameters,
@@ -671,6 +709,7 @@ export async function getFinanceOverview(
         note: line.note ?? undefined,
         taxClass: line.taxClass,
         closed: line.closed,
+        byContract: contractLines.has(line.id),
       };
     }),
     monthlyFlows: monthlyFlows.map((flow) => {
@@ -787,7 +826,10 @@ export function projectPeriod(input: {
   currentCash: number;
   lines: ProjectionLine[];
   incomes: Array<{ budget: number; actual: number; closed: boolean }>;
+  // 프로젝트 계약에서 들어올 돈·나갈 돈(projectContracts). 계약이 채우는 수입 계획 줄은 incomes에서 뺀 채로 넘긴다.
+  contracts?: ReturnType<typeof projectContracts>;
 }) {
+  const contracts = input.contracts ?? projectContracts([]);
   const lines = input.lines.map((line) => ({ id: line.id, ...projectLine(line) }));
   const sum = (basis: ProjectionBasis) =>
     lines.filter((line) => line.basis === basis).reduce((total, line) => total + line.toSpend, 0);
@@ -805,7 +847,8 @@ export function projectPeriod(input: {
     scheduled,
     closedSaved,
     overrun: lines.reduce((total, line) => total + Math.max(0, line.overrun), 0),
-    closing: input.currentCash + incomeToCome - budgetRest - scheduled,
+    contracts,
+    closing: input.currentCash + incomeToCome - budgetRest - scheduled + contracts.toReceive - contracts.toPay,
     lines,
   };
 }

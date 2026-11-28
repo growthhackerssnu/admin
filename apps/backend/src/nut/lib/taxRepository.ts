@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { allContractNumbers, vatForecast, withholdingForecast } from "./contracts";
 import { toPayMethod, type PayMethod } from "./payMethod";
 
 // 세금 탭. 회계연도(사업연도)는 12월 1일 ~ 11월 30일이라 운영팀 반기와 다르다.
@@ -295,6 +296,8 @@ export async function getTaxOverview(requestedFy?: number | null) {
   });
   const extra = new Map(extraRows.map((row) => [row.key, row.value]));
   const steps = extraRows.filter((row) => row.key.includes(":step:")).map((row) => row.key);
+  // 프로젝트 계약에서 낸 예상(발생 기준). 회계 기준 숫자 옆에 비교로 보여준다.
+  const contracts = await allContractNumbers();
 
   const inputTaxRow = (row: (typeof entries)[number]) => {
     const claim = claimByLedger.get(row.id);
@@ -376,6 +379,8 @@ export async function getTaxOverview(requestedFy?: number | null) {
       inputTaxCount: auto.count,
       inputTaxManual: manual !== undefined,
       payable: outputTax - inputTax,
+      // 계약의 청구 일정(공급시기)으로 본 이 기의 매출. 아직 안 들어온 돈까지 들어 있다.
+      contracts: vatForecast(contracts.rows, period.start, period.end),
     };
   });
 
@@ -395,7 +400,11 @@ export async function getTaxOverview(requestedFy?: number | null) {
 
   // 원천세는 지급한 달마다. 예전에 회계연도 합계로 적은 값(fy:<FY>:business-paid)은 달별로 다시 나눠 적도록 보여만 준다.
   const semiannual = extra.get("wh:semiannual") === 1;
-  const months = withholdingByMonth(extra, monthsBetween(range.start, range.end), semiannual);
+  const months = withholdingByMonth(extra, monthsBetween(range.start, range.end), semiannual).map((row) => ({
+    ...row,
+    // 방학·사이드 계약의 용역비를 줄 달 기준 예상(사업소득). 실제 지급액은 위 business.paid에 적는다.
+    forecast: withholdingForecast(contracts.rows, row.month),
+  }));
   const legacy = { business: stored.get(`fy:${fy}:business-paid`) ?? 0, other: stored.get(`fy:${fy}:other-paid`) ?? 0 };
   // 지급명세서는 지급한 해(1~12월) 단위다. 이 회계연도에 걸친 해마다 저장된 모든 달을 모은다.
   const statementYears = [...new Set(months.map((row) => Number(row.month.slice(0, 4))))].map((year) => {
@@ -434,6 +443,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
     },
     vat,
     withholding: {
+      rate: contracts.rules.withholdingRate,
       semiannual,
       months,
       years: statementYears,
