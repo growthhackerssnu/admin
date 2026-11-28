@@ -53,10 +53,13 @@ describe("quarters", () => {
     expect(quarterOfDate("2026-10-03")).toMatchObject({ key: "26-3Q", start: "2026-07-01", end: "2026-10-03" });
     expect(quarterOfDate("2026-10-04")).toMatchObject({ key: "26-4Q", start: "2026-10-04", end: "2026-12-31" });
     expect(quarterOfDate("2026-09-14").key).toBe("26-3Q");
-    // 표에 없는 쿼터: 1Q는 4월 중순까지(겨울+에듀), 3Q는 10월 3일까지.
-    expect(quarterOfDate("2025-04-15")).toMatchObject({ key: "25-1Q", start: "2025-01-01" });
-    expect(quarterOfDate("2025-04-16")).toMatchObject({ key: "25-2Q", end: "2025-06-30" });
-    expect(quarterOfDate("2024-09-30").key).toBe("24-3Q");
+    // 시트로 확인한 끝 날짜: 25-1Q는 4/3(겨울+에듀), 25-3Q는 10/2(여름+에듀).
+    expect(quarterOfDate("2025-04-03")).toMatchObject({ key: "25-1Q", start: "2025-01-01" });
+    expect(quarterOfDate("2025-04-04")).toMatchObject({ key: "25-2Q", end: "2025-06-30" });
+    expect(quarterOfDate("2025-10-02").key).toBe("25-3Q");
+    // 2024년까지는 방학 쿼터가 달력대로: 1Q 2월 말, 3Q 8월 말.
+    expect(quarterOfDate("2024-09-06").key).toBe("24-4Q");
+    expect(quarterOfDate("2024-02-29").key).toBe("24-1Q");
     expect(parseQuarter("26-4Q")).toEqual(quarterOfDate("2026-11-29"));
     expect(parseQuarter("2026-2h")).toBeNull();
   });

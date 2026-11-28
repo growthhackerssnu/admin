@@ -97,12 +97,21 @@ export type QuarterEnds = Record<string, string>;
 // 확인한 쿼터 끝 날짜. 예전 내부운영 시트는 쿼터마다 탭을 새로 썼다('출결(겨울+에듀)'·'출석체크(여름+에듀)' 등).
 // scripts/nut/importPastAttendance.ts 미리보기가 탭마다 첫·마지막 기록 날짜를 출력하니, 확인한 날짜를 여기 넣거나
 // 화면에서 정한다.
+// 2025년부터 방학 쿼터에 에듀세션이 학기 초까지 붙는다(시트 '겨울+에듀'·'여름+에듀' 탭의 마지막 날짜).
 export const DEFAULT_QUARTER_ENDS: QuarterEnds = {
+  "25-1Q": "2025-04-03", // 겨울+에듀 마지막 기록, 정규플젝은 4/8부터
+  "25-3Q": "2025-10-02", // 여름+에듀 마지막 기록, 정규플젝은 10/11부터
+  "26-1Q": "2026-04-02", // 겨울+에듀 마지막 기록, 정규플젝은 4/9부터
   "26-3Q": "2026-10-03", // 여름+에듀, 에듀세션 끝
 };
 
-// 표에 없는 쿼터: 1Q는 4월 중순(겨울+에듀), 2Q는 6월 말, 3Q는 10월 초(여름+에듀), 4Q는 12월 말.
-const FALLBACK_ENDS = ["04-15", "06-30", "10-03", "12-31"] as const;
+// 표에 없는 쿼터. 2024년까지는 에듀세션이 학기 안에 있어 방학 쿼터가 달력대로(1Q 2월 말, 3Q 8월 말) 끝났다.
+// 2025년부터는 1Q가 4월 초(겨울+에듀), 3Q가 10월 초(여름+에듀)까지 — 정확한 날은 화면에서 정한다.
+const lastDayOfFeb = (year: number) => (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? "02-29" : "02-28");
+const fallbackEnd = (year: number, quarter: number) =>
+  year <= 2024
+    ? [lastDayOfFeb(year), "06-30", "08-31", "12-31"][quarter - 1]!
+    : ["04-03", "06-30", "10-03", "12-31"][quarter - 1]!;
 
 export type Quarter = { key: string; year: number; quarter: number; start: string; end: string };
 
@@ -116,7 +125,7 @@ const shift = (year: number, quarter: number, by: number) => {
 };
 const endOf = (year: number, quarter: number, ends: QuarterEnds) => {
   const key = keyOf(year, quarter);
-  return ends[key] ?? DEFAULT_QUARTER_ENDS[key] ?? `${year}-${FALLBACK_ENDS[quarter - 1]}`;
+  return ends[key] ?? DEFAULT_QUARTER_ENDS[key] ?? `${year}-${fallbackEnd(year, quarter)}`;
 };
 
 function quarterFrom(year: number, quarter: number, ends: QuarterEnds): Quarter {
