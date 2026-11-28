@@ -1,14 +1,9 @@
 /* 설정·자동 제외 페이지의 배치. 색·간격·글씨는 공통 토큰만 참조한다. */
 
 /* 페이지 틀 */
-.uw-ops { width: 100%; min-height: 100dvh; max-width: none; margin: 0; padding: 0; container-type: inline-size; }
+/* 설정·자동 제외된 기업은 다른 앱 화면처럼 AppShell 안의 main(폭·여백)과 PageHeader를 쓴다. */
+.uw-ops { container-type: inline-size; }
 .uw-ops a { color: var(--ds-link); }
-.uw-ops-head { height: var(--layout-header-height); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--layout-inset); background: var(--background); border-bottom: 1px solid var(--border); }
-.uw-ops-head a { display: inline-flex; align-items: center; gap: var(--layout-label-gap); color: var(--ds-text-strong); }
-.uw-ops-body { width: min(100%, 960px); margin-inline: auto; padding: var(--layout-section-gap) var(--layout-inset); }
-.uw-ops-intro { margin-bottom: var(--layout-section-gap); color: var(--ds-gray-700); }
-.uw-ops-intro h1 { margin-bottom: var(--layout-label-gap); }
-.uw-ops-intro p { margin: 0 0 var(--layout-label-gap); font-size: var(--ds-type-caption); }
 .uw-ops .ds-workspace-error[data-slot="alert"] { margin-bottom: var(--layout-field-gap); border: 1px solid var(--border); border-radius: var(--radius); }
 
 /* 구역 */
@@ -44,7 +39,6 @@
 .uw-ops .ds-data-table-scroll:has(.uw-ops-preview-table) { max-height: 360px; margin-top: var(--layout-field-gap); }
 
 /* 설정 페이지: 구역 탭. 메일 양식만 넓은 폭을 쓴다. */
-.uw-settings .uw-ops-body { width: min(100%, var(--layout-page-max)); }
 .uw-settings-tabs { gap: var(--layout-group-gap); }
 .uw-settings-tabs [data-slot="tabs-list"] { max-width: 100%; overflow-x: auto; justify-content: flex-start; }
 .uw-settings-tabs [data-slot="tabs-trigger"] { flex: 0 0 auto; padding-inline: var(--layout-control-gap); color: var(--ds-gray-800); font-family: var(--ds-font-family); font-size: var(--ds-type-body-2); }

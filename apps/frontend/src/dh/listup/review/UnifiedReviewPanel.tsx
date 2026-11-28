@@ -2,7 +2,7 @@ import { PersonName } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, Plus, UserRound } from "lucide-react";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
-import { WorkspaceSidebar } from "@/components/ui/workspace-sidebar";
+import { ShellToolbar } from "@/components/ui/app-shell";
 import { DhWorkspaceNavigation } from "./DhWorkspaceNavigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ListFilter } from "@/components/ui/list-filter";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceIconButton } from "@/components/ui/workspace-icon-button";
@@ -43,11 +43,6 @@ const blankContact: Recipient = { name: "", title: "", channel: "linkedin", addr
 function StatusBadge({ candidate }: { candidate: Candidate }) {
   const { label, tone } = stageBadge(candidate);
   return <WorkspaceStatus tone={tone}>{label}</WorkspaceStatus>;
-}
-
-function RailToggle() {
-  const { toggleSidebar } = useSidebar();
-  return <WorkspaceIconButton icon="menu" label="주 메뉴 열기 또는 닫기" onClick={toggleSidebar} />;
 }
 
 function ContactWork({ candidate, actor, pending, change, onDirty, currentRound, roundError, retryRound, canManageOps }: { candidate: Candidate; actor: Actor; pending: boolean; change: Change; onDirty: (dirty: boolean) => void; currentRound?: AcquisitionRound | null; roundError?: string; retryRound?: () => void; canManageOps?: boolean }) {
@@ -193,10 +188,11 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
   currentRound?: AcquisitionRound | null;
   roundError?: string;
   retryRound?: () => void;
-  onTabChange?: (tab: HistoryTab) => void | boolean | Promise<void | boolean>;
+  onTabChange: (tab: HistoryTab) => void | boolean | Promise<void | boolean>;
 }) {
   const queueScrollRef = useAlignedScroll();
-  const [status, setStatus] = useState<StatusFilter>("all");
+  // 기본은 아직 판단하지 않은 '검토 중' 기업만. 이미 판단한 기업(부적합·승인 등)은 상태 필터로 본다.
+  const [status, setStatus] = useState<StatusFilter>("in_review");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 900px)").matches);
@@ -215,9 +211,10 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
   }, []);
   const visible = useMemo(() => candidates.filter((candidate) =>
     (owner === "all" || candidate.owner?.id === actor.id) &&
-    (status === "all" || candidateStage(candidate).stage === status) &&
+    // 지금 열어 둔 기업은 필터와 상관없이 목록에 남긴다 — 방금 판단했거나 링크로 연 기업이 사라지지 않게.
+    (status === "all" || candidateStage(candidate).stage === status || candidate.id === selectedId) &&
     `${candidate.name} ${candidate.summary}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())
-  ), [candidates, actor.id, owner, status, query]);
+  ), [candidates, actor.id, owner, status, query, selectedId]);
   useEffect(() => { if (!selectedId && visible[0]) onSelect(visible[0].id); }, [selectedId, visible, onSelect]);
   const selectedCandidate = candidates.find((candidate) => candidate.id === selectedId);
   const focused = visible.find((candidate) => candidate.id === selectedId) ?? (dirty ? selectedCandidate : undefined) ?? visible[0];
@@ -229,7 +226,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
   };
   const queueContent = (
           <aside className="uw-queue" aria-label="기업 목록">
-            <div className="uw-queue-tools"><div className="uw-filter-row"><div className="uw-filter-leading">{!onTabChange && <RailToggle />}<WorkspaceIconButton className="uw-search-toggle" icon={searchOpen ? "close" : "search"} label={searchOpen ? "검색 닫기" : "검색 열기"} onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) setQuery(""); }} /><span>{visible.length}건</span></div><div className="uw-filter-actions">
+            <div className="uw-queue-tools"><div className="uw-filter-row"><div className="uw-filter-leading"><WorkspaceIconButton className="uw-search-toggle" icon={searchOpen ? "close" : "search"} label={searchOpen ? "검색 닫기" : "검색 열기"} onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) setQuery(""); }} /><span>{visible.length}건</span></div><div className="uw-filter-actions">
               <ListFilter label="담당 필터" value={owner} options={[{ value: "mine", label: "내 담당" }, { value: "all", label: "전체 담당" }]} onChange={(value) => onOwnerChange(value as OwnerFilter)} />
               <ListFilter label="상태 필터" value={status} options={statusOptions} onChange={changeStatus} />
               {compact && <WorkspaceIconButton icon="close" label="목록 닫기" onClick={() => setQueueOpen(false)} />}
@@ -242,21 +239,24 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
               {loadingRest && owner === "all" && <p className="uw-empty" role="status">다른 담당자의 기업을 불러오는 중…</p>}
               {!visible.length && !(loadingRest && owner === "all") && <p className="uw-empty">{candidates.length === 0 && !loadingRest
                 ? "아직 수집된 기업이 없습니다. 수집·조사가 완료되면 이 목록에 표시됩니다."
-                : owner === "mine"
+                : owner === "mine" && !candidates.some((candidate) => candidate.owner?.id === actor.id)
                   ? "내게 배정된 기업이 없습니다. 전체 담당 필터에서 다른 기업을 볼 수 있습니다."
-                  : "조건에 맞는 기업이 없습니다."}</p>}</div>
+                  : status === "in_review"
+                    ? "검토 중인 기업이 없습니다. 상태 필터를 '전체 단계'로 바꾸면 판단을 마친 기업도 볼 수 있습니다."
+                    : "조건에 맞는 기업이 없습니다."}</p>}</div>
           </aside>
   );
-  return <SidebarProvider defaultOpen data-queue-open={queueOpen} className={`ds-workspace uw-shell${onTabChange ? " dw-section-workspace" : ""}`}>
+  return <SidebarProvider defaultOpen data-queue-open={queueOpen} className="ds-workspace uw-shell dw-section-workspace">
     {dialog}
-    {onTabChange ? <DhWorkspaceNavigation value="review" onChange={onTabChange} canManageOps={canManageOps} /> : <WorkspaceSidebar canManageOps={canManageOps} />}
+    <DhWorkspaceNavigation value="review" onChange={onTabChange} canManageOps={canManageOps} />
     <SidebarInset className="uw-inset">
+      <ShellToolbar><h1 className="ds-section-page-title">신규 기업 발굴</h1></ShellToolbar>
       {error && <div className={`uw-error${reload ? " uw-refresh-notice" : ""}`} role={reload ? "status" : "alert"}><span>{error}</span>{reload && <Button variant="outline" size="sm" disabled={reloading} onClick={reload}>다시 불러오기</Button>}</div>}
       <div className="uw-workspace-body">
         {queueOpen && !compact && <div className="uw-fixed-queue">{queueContent}</div>}
       <ResizablePanelGroup orientation="horizontal" className="uw-panels">
         {<ResizablePanel defaultSize={compact || !detailsOpen ? "100%" : "70%"} minSize={compact ? "100%" : "55%"}>
-          <div aria-hidden={compact && (queueOpen || detailsOpen) ? true : undefined} {...(compact && (queueOpen || detailsOpen) ? { inert: "" } : {})} className={`uw-center ${!queueOpen && !onTabChange ? "uw-center-with-menu" : ""}`}>{!queueOpen && !onTabChange && <div className="uw-center-menu"><RailToggle /></div>}{focused ? <ContactWork key={`${focused.id}-${editorEpoch}`} candidate={focused} actor={actor} pending={pending} change={change} onDirty={reportDirty} currentRound={currentRound} roundError={roundError} retryRound={retryRound} canManageOps={canManageOps} /> : <div className="uw-empty-main">기업을 선택하세요.</div>}
+          <div aria-hidden={compact && (queueOpen || detailsOpen) ? true : undefined} {...(compact && (queueOpen || detailsOpen) ? { inert: "" } : {})} className="uw-center">{focused ? <ContactWork key={`${focused.id}-${editorEpoch}`} candidate={focused} actor={actor} pending={pending} change={change} onDirty={reportDirty} currentRound={currentRound} roundError={roundError} retryRound={retryRound} canManageOps={canManageOps} /> : <div className="uw-empty-main">기업을 선택하세요.</div>}
             <div className="uw-pane-controls"><WorkspaceIconButton icon={queueOpen ? "leftClose" : "leftOpen"} label={queueOpen ? "목록 닫기" : "목록 열기"} onClick={() => { setQueueOpen(!queueOpen); if (compact) setDetailsOpen(false); }} />
               <WorkspaceIconButton icon={detailsOpen ? "rightClose" : "rightOpen"} label={detailsOpen ? "기업 정보 닫기" : "기업 정보 열기"} onClick={() => setDetailsOpen(!detailsOpen)} />
               </div>

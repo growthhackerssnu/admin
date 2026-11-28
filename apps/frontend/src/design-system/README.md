@@ -26,6 +26,7 @@
 - antd는 같은 토큰으로 `antdTheme(dark)`를 만들고 `theme.darkAlgorithm`을 얹는다. shadcn의 `dark:` 변형도 `data-theme="dark"`를 따른다.
 - index 무대(브랜드 화면)는 다크 모드에서도 라이트 브랜드 램프를 유지한다. 개발 화면(`review-workspace-dev.html`, `design-system.html`)은 `?theme=dark`로 바로 확인할 수 있다.
 - 화면 제목 줄은 `PageHeader`(eyebrow·제목·설명·오른쪽 actions), 계정·테마·로그아웃은 `AppSidebar` 아래 `SidebarAccount` 한 곳에만 둔다.
+- 사이드바 접기 버튼(햄버거)은 모든 화면이 `ShellToolbar`(app-shell.tsx) 하나로 본문 맨 위 줄 같은 자리에 그린다. 대협처럼 화면 전체를 쓰는 작업 화면은 `PageHeader` 대신 이 줄 안에 제목을 넣는다.
 
 ### 선택한 팔레트와 역할
 
@@ -240,7 +241,7 @@ Table에 `containerProps`를 추가해 ref·스크롤 기록·키보드 접근�
 
 - 근거: [Intercom 패널 접기](https://www.intercom.com/help/en/articles/7911926-customize-the-inbox-to-suit-you-and-how-you-work-best), [Slack 전역/내부 메뉴 구분](https://slack.com/help/articles/212596808-Adjust-your-sidebar-preferences), [shadcn 중첩 Sidebar 예제](https://ui.shadcn.com/blocks/sidebar#sidebar-09). 가져오는 것은 전역/내부 메뉴의 역할 구분과 내부 메뉴를 접어 본문 공간을 확보하는 방식이다. 메일 목록을 우리 내부 메뉴로 그대로 복사하지 않는다.
 - `AppSidebar`의 `appearance="rail"`은 같은 앱 목록과 역할별 접근 경로를 아이콘으로 표시한다. 커서 또는 키보드 포커스가 들어오면 52→228px로 겹쳐 펼치고 나가면 접는다. 전역 메뉴에는 토글 버튼이 없고, 내부 메뉴의 접힘 상태와 독립적으로 동작한다. 다른 앱에서 사용하는 기본 Sidebar와 hover 펼침은 유지한다.
-- `WorkspaceSectionSidebar`는 내부 메뉴·현재 페이지·접기·모바일 앱 이동을 표시한다. 화면은 항목과 이동 콜백을 전달한다. `DhWorkspaceNavigation`은 대협의 세 페이지와 기존 권한에 따른 운영 링크를 조합한다.
+- `WorkspaceSectionSidebar`는 내부 메뉴·현재 페이지·모바일 앱 이동을 표시한다(접기 버튼은 `ShellToolbar`). 화면은 항목과 이동 콜백을 전달한다. `DhWorkspaceNavigation`은 대협의 세 페이지와 기존 권한에 따른 운영 링크를 조합한다.
 - 내부 메뉴는 왼쪽에 고정한 버튼 하나로 접고 펼친다. 버튼은 메뉴 안쪽이 아닌 `WorkspaceSectionSidebar`의 고정 chrome에 속하며 화면별로 복제하지 않는다. 축소된 메뉴 링크는 숨김과 함께 키보드 접근도 막는다. 전역 앱 링크는 항상 accessible name과 shadcn Tooltip을 제공한다. 내부 페이지 선택에는 `aria-current="page"`를 표시한다. 이동 콜백이 false를 반환하면 모바일 메뉴도 유지한다. 모바일 Sheet를 열었을 때는 같은 왼쪽 위치의 닫기 버튼을 패널 안에 제공한다.
 - 너비 52/176px과 66px 헤더는 우리 제품의 적용값이며 공식 수치가 아니다. 내부 메뉴를 접으면 본문 왼쪽 시작점은 52px이다. 모바일 메뉴는 shadcn 기본 Sheet 너비를 사용한다.
 - 내부 메뉴의 제목 노출은 `showTitle`로 관리한다. 대협에서는 false를 전달한다. 신규 발굴은 별도 페이지 제목/목록 제목 칸을 제거하며 가운데·기업 정보 헤더만 유지한다. 목록 도구 아래 구분선은 사용하지 않는다.

@@ -61,28 +61,6 @@
   padding-inline: var(--layout-control-gap);
   gap: var(--layout-control-gap);
 }
-.ds-section-menu-toggle {
-  position: fixed;
-  top: 17px;
-  left: var(--ds-space-2);
-  z-index: 21;
-}
-/* 대협봇도 다른 화면과 같은 팀별 사이드바를 쓴다. 접기 버튼은 펼쳤을 때 사이드바 머리 오른쪽,
-   접었을 때 아이콘 줄 바로 옆(본문 머리 왼쪽 여백 자리)에 둔다. */
-@media (min-width: 768px) {
-  .ds-section-navigation:has(> [data-state="expanded"]) > .ds-section-menu-toggle {
-    left: calc(var(--sidebar-width) - 44px);
-  }
-  .ds-section-navigation:has(> [data-state="collapsed"]) > .ds-section-menu-toggle {
-    left: calc(var(--sidebar-width-icon) + var(--ds-space-2));
-  }
-}
-.ds-section-navigation[data-global-rail="true"] > .ds-section-menu-toggle {
-  left: calc(var(--ds-app-rail-width) + var(--ds-space-2));
-}
-.dw-section-workspace:has(.ds-section-navigation > [data-state="collapsed"]) .uw-filter-leading { padding-left: 40px; }
-.dw-section-workspace:has(.ds-section-navigation > [data-state="collapsed"]) .hw-topbar,
-.dw-section-workspace[data-queue-open="false"]:has(.ds-section-navigation > [data-state="collapsed"]) .uw-focus > .uw-pane-head { padding-left: 56px; }
 .ds-section-navigation[data-global-rail="true"]
   .ds-section-sidebar[data-slot="sidebar-container"] {
   left: var(--ds-app-rail-width);
@@ -149,10 +127,6 @@
   .ds-workspace .ds-app-rail[data-slot="sidebar"] {
     display: none;
   }
-  .ds-section-navigation[data-global-rail="true"] > .ds-section-menu-toggle { left: var(--ds-space-2); }
-  .dw-section-workspace .uw-filter-leading { padding-left: 40px; }
-  .dw-section-workspace .hw-topbar,
-  .dw-section-workspace[data-queue-open="false"] .uw-focus > .uw-pane-head { padding-left: 56px; }
   .ds-section-sidebar-head { padding-inline: var(--ds-space-2); }
 }
 @media (prefers-reduced-motion: reduce) { .ds-app-rail-content { transition: none; } }

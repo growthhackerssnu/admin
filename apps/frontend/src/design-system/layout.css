@@ -19,6 +19,8 @@ body {
   padding: 0 var(--layout-inset);
   display: flex;
   align-items: center;
+  gap: var(--layout-control-gap);
+  flex-shrink: 0;
   background: var(--background);
   border-bottom: 1px solid var(--border);
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { ShellToolbar } from "@/components/ui/app-shell";
 import {
   WorkspaceSectionSidebar,
 } from "@/components/ui/workspace-section-sidebar";
@@ -17,8 +18,8 @@ export function NavigationPreview() {
       <p className="ds-overline">Navigation / B</p>
       <h2 className="ds-headline-5">전역 메뉴와 내부 메뉴</h2>
       <p className="ds-body-2 ds-muted">
-        전역 아이콘 바 52px · 내부 메뉴 176px · 공통 헤더 66px. 내부 메뉴만 접고
-        펼칩니다.
+        모든 화면의 맨 위 줄(ShellToolbar)은 같은 자리에 접기 버튼을 둡니다. 작업
+        화면은 이 줄에 제목을 함께 넣습니다.
       </p>
       <SidebarProvider
         defaultOpen
@@ -30,13 +31,13 @@ export function NavigationPreview() {
           onChange={(next: HistoryTab) => setView(next)}
         />
         <SidebarInset>
-          <header className="ds-navigation-demo-head">
+          <ShellToolbar>
             <h1 className="ds-section-page-title">
-              {view === "review" ? "모닝루프" : historyTabs.find((item) => item.value === view)?.label}
+              {historyTabs.find((item) => item.value === view)?.label}
             </h1>
-          </header>
+          </ShellToolbar>
           <div className="ds-navigation-demo-content">
-            {view !== "review" && <h2>모닝루프</h2>}
+            <h2>모닝루프</h2>
             <p>팀의 반복 업무를 정리하고 자동화하는 B2B 협업 서비스</p>
             <span>제목 16px · 섹션 제목과 본문 14px · 보조 정보 12px</span>
           </div>
