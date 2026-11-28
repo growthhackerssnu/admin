@@ -19,7 +19,7 @@
 //     만들 때 아직 안 만든 상세 몇 개를 뒤에서 미리 만들어 둔다(prewarm).
 import { prisma } from "@/lib/prisma";
 import { readThrough } from "./dbCache";
-import { memoryGet, memorySet, singleFlight } from "./memoryCache";
+import { memoryDelete, memoryGet, memorySet, singleFlight } from "./memoryCache";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { callNotionRateLimited, extractMultiSelect, extractPropertyText, getNotionClient } from "./notion";
 import { getPeopleList } from "./peopleCache";
@@ -31,7 +31,7 @@ import { companyLogoUrl } from "./companyLogos";
 import { getThumbnailUrls, scheduleThumbnailSync, type ThumbnailCandidate } from "./whitepaperThumbnails";
 import { copyWhitepaperImages, NOTION_URL_SAFE_MS, signWhitepaperImages } from "./whitepaperImages";
 
-const PROPERTY = {
+export const PROPERTY = {
   title: "Name",
   quarter: "분기",
   oneLiner: "한줄설명",
@@ -43,7 +43,7 @@ const PROPERTY = {
 } as const;
 
 // 새 백서를 만들 때 복제하는 원본 행. 실제 프로젝트가 아니라 목록에서 뺀다.
-const TEMPLATE_TITLE = "백서 템플릿";
+export const TEMPLATE_TITLE = "백서 템플릿";
 
 export type WhitepaperMember = {
   notionPageId: string;
@@ -219,14 +219,24 @@ function resolveThumbnails(
   return resolved;
 }
 
-function projectsDatabaseId(): string {
+export function projectsDatabaseId(): string {
   const id = process.env.NOTION_PROJECTS_DATABASE_ID;
   if (!id) throw new Error("NOTION_PROJECTS_DATABASE_ID가 설정되지 않았습니다.");
   return id;
 }
 
+const LIST_KEY = "whitepapers";
+
 export async function getWhitepaperList(): Promise<WhitepaperSummary[]> {
-  return (await readThrough("whitepapers", buildWhitepaperList)) ?? [];
+  return (await readThrough(LIST_KEY, buildWhitepaperList)) ?? [];
+}
+
+// 앱에서 프로젝트를 만들거나 고친 직후 부른다. 다음 요청이 Notion에서 목록을 다시 만든다
+// (상세는 목록의 수정 시각이 바뀌어 저절로 다시 만들어지고, 프로필 Projects 링크도 이 목록에서 나온다).
+// ponytail: 다른 Cloud Run 인스턴스의 메모리 캐시는 최대 5분(TTL) 늦게 반영된다.
+export async function invalidateWhitepaperList(): Promise<void> {
+  memoryDelete(LIST_KEY);
+  await prisma.peopleCache.deleteMany({ where: { key: LIST_KEY } });
 }
 
 // --- 상세 캐시 ---
@@ -417,7 +427,8 @@ async function peopleById(): Promise<Map<string, { name: string; cohort: number 
   return new Map(people.map((p) => [p.notionPageId, { name: p.name, cohort: p.cohort }]));
 }
 
-// 템플릿 행과 참여인원이 아직 없는 행(분기 초에 만들어만 둔 빈 백서)은 목록에서 뺀다.
+// 템플릿 행과 참여인원·한줄설명이 둘 다 없는 행(분기 초에 만들어만 둔 빈 백서)은 목록에서 뺀다.
+// 한줄설명이 있으면 참여인원이 아직 없어도 보여준다 — 앱에서 막 만든 프로젝트에 사람을 연결하려면 상세에 들어가야 한다.
 function toSummary(
   notionPageId: string,
   props: Record<string, unknown>,
@@ -428,7 +439,8 @@ function toSummary(
   if (!title || title === TEMPLATE_TITLE) return null;
 
   const memberIds = relationIds(props[PROPERTY.members]);
-  if (memberIds.length === 0) return null;
+  const oneLiner = extractPropertyText(props[PROPERTY.oneLiner]);
+  if (memberIds.length === 0 && !oneLiner) return null;
   const pmIds = new Set(relationIds(props[PROPERTY.pm]));
 
   const members = memberIds.flatMap((id) => {
@@ -444,7 +456,7 @@ function toSummary(
     notionPageId,
     title,
     quarter: extractPropertyText(props[PROPERTY.quarter]),
-    oneLiner: extractPropertyText(props[PROPERTY.oneLiner]),
+    oneLiner,
     technology: extractMultiSelect(props[PROPERTY.technology]),
     industry: extractRollupMultiSelect(props[PROPERTY.industry]),
     members,
@@ -452,7 +464,7 @@ function toSummary(
   };
 }
 
-function relationIds(property: unknown): string[] {
+export function relationIds(property: unknown): string[] {
   const p = property as { type?: string; relation?: Array<{ id: string }> } | undefined;
   return p?.type === "relation" ? (p.relation ?? []).map((r) => r.id) : [];
 }
@@ -485,7 +497,7 @@ export function quarterKey(quarter: string | null): number {
   return match ? Number(match[1]) * 100 + Number(match[2]) : -1;
 }
 
-function sameNotionId(a: string | undefined, b: string): boolean {
+export function sameNotionId(a: string | undefined, b: string): boolean {
   return a?.replace(/-/g, "") === b.replace(/-/g, "");
 }
 
@@ -495,12 +507,12 @@ function sameNotionId(a: string | undefined, b: string): boolean {
 // column_list → column → 내용 정도라 깊이 3이면 충분하지만 여유를 둔다.
 const MAX_DEPTH = 5;
 
-type NotionBlock = { id: string; type: string; has_children?: boolean; last_edited_time?: string } & Record<
+export type NotionBlock = { id: string; type: string; has_children?: boolean; last_edited_time?: string } & Record<
   string,
   unknown
 >;
 
-async function listChildren(blockId: string): Promise<NotionBlock[]> {
+export async function listChildren(blockId: string): Promise<NotionBlock[]> {
   const notion = getNotionClient();
   const blocks: NotionBlock[] = [];
   let cursor: string | undefined;

@@ -32,6 +32,7 @@ import { PublicBlocks } from "../components/PublicBlocks";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
+import { ProjectEditModal } from "../components/ProjectForm";
 
 // 프로젝트 상세(/projects/:notionPageId) — 개요(분기·산업·기술·PM·참여인원)와 홈페이지
 // 공개 소개는 누구나, 백서(내부 문서) 본문은 볼 수 있는 사람(canRead)에게만 보여준다. 못 보는 경우 서버가 본문을
@@ -53,6 +54,8 @@ export function ProjectDetail() {
   const [project, setProject] = useState<Detail>();
   const [error, setError] = useState<string>();
   const [dh, setDh] = useState<DhCompanyLink | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (session === undefined) return;
@@ -82,7 +85,7 @@ export function ProjectDetail() {
         );
       }
     })();
-  }, [session, notionPageId]);
+  }, [session, notionPageId, reload]);
 
   // 대협봇 연락 이력은 대협 권한(admin·대협 팀원)만 받는다. alumni는 부르지도 않고,
   // 권한 없는 acting은 서버가 403을 주므로 조용히 안 보여준다.
@@ -148,8 +151,27 @@ export function ProjectDetail() {
                 <span className="hr-badge">내 프로젝트</span>
               </div>
             )}
+            {project?.canEdit && (
+              <div>
+                <Button size="small" onClick={() => setEditing(true)}>
+                  정보·사람 연결 수정
+                </Button>
+              </div>
+            )}
           </div>
         </div>
+        {editing && project && (
+          <ProjectEditModal
+            project={project}
+            token={session.access_token}
+            userId={session.user.id}
+            onClose={() => setEditing(false)}
+            onSaved={() => {
+              setEditing(false);
+              setReload((n) => n + 1);
+            }}
+          />
+        )}
 
         <Descriptions
           column={1}

@@ -20,6 +20,7 @@ import {
 import { groupByQuarter, matchesProject } from "../lib/filter";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import { MemberStack } from "../components/MemberAvatars";
+import { ProjectCreateModal } from "../components/ProjectForm";
 import "./ProjectList.css";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -32,6 +33,8 @@ export function ProjectList() {
   const [me, setMe] = useState<Me>();
   const [projects, setProjects] = useState<Project[]>();
   const [error, setError] = useState<string>();
+  const [canCreate, setCanCreate] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const [search, setSearch] = useState("");
   const [quarters, setQuarters] = useState<string[]>([]);
@@ -61,7 +64,8 @@ export function ProjectList() {
           getProjects(userId),
         ]);
         setMe(meResult);
-        setProjects(list);
+        setProjects(list.projects);
+        setCanCreate(list.canCreate);
       } catch (e) {
         if (!cached) {
           setError(
@@ -131,7 +135,22 @@ export function ProjectList() {
           eyebrow="PROJECTS"
           title="프로젝트"
           subtitle={`그핵 프로젝트 백서 · ${projects.length}건`}
+          actions={
+            canCreate && (
+              <Button type="primary" onClick={() => setCreating(true)}>
+                프로젝트 만들기
+              </Button>
+            )
+          }
         />
+        {creating && (
+          <ProjectCreateModal
+            token={session.access_token}
+            userId={session.user.id}
+            onClose={() => setCreating(false)}
+            onCreated={(id) => navigate(projectPath(id))}
+          />
+        )}
 
         {hasLocked && (
           <Typography.Paragraph

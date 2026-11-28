@@ -105,6 +105,8 @@ export interface PublicRequest {
 export interface ProjectDetail extends Project {
   publicInfo: PublicInfo | null;
   publicRequest: PublicRequest | null;
+  /** PM·참여인원·한줄설명·분류·분기를 고칠 수 있는지(관리자·대외협력 팀장·이 프로젝트의 운영진 참여자) */
+  canEdit?: boolean;
   notionUrl?: string;
   blocks?: WhitepaperBlock[];
 }
@@ -116,12 +118,16 @@ export function peekProjects(userId: string): Project[] | undefined {
   return lastLists.get(userId);
 }
 
-export async function getProjects(userId: string): Promise<Project[]> {
-  const { whitepapers } = await request<{ whitepapers: Project[] }>(
-    "/api/v1/whitepapers",
-  );
+/** canCreate: "프로젝트 만들기"를 보여줄지(관리자·대외협력 팀장). */
+export async function getProjects(
+  userId: string,
+): Promise<{ projects: Project[]; canCreate: boolean }> {
+  const { whitepapers, canCreate } = await request<{
+    whitepapers: Project[];
+    canCreate?: boolean;
+  }>("/api/v1/whitepapers");
   lastLists.set(userId, whitepapers);
-  return whitepapers;
+  return { projects: whitepapers, canCreate: Boolean(canCreate) };
 }
 
 // 목록에서 받아둔 개요 — 상세를 받기 전에 머리 부분을 바로 그리는 데 쓴다.
@@ -169,6 +175,79 @@ export async function submitPublicIntro(
   );
   details.delete(`${userId}:${notionPageId}`);
   return result;
+}
+
+// --- 프로젝트 만들기·고치기 ---
+// 만드는 경로는 서버의 createProject() 하나다(대협 "협업 추가"도 같은 함수). Notion 백서 페이지와
+// 대협 프로젝트 행이 함께 생기고, 고친 값은 Notion에 바로 역반영된다.
+
+export interface CompanyOption {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+/** 대협의 기존 기업 검색(/api/v1/company-options)을 그대로 쓴다. */
+export function searchCompanies(query: string): Promise<CompanyOption[]> {
+  return request<CompanyOption[]>(
+    `/api/v1/company-options?${new URLSearchParams({ query })}`,
+  );
+}
+
+export interface ProjectOptions {
+  technology: string[];
+  industry: string[];
+}
+
+export function getProjectOptions(): Promise<ProjectOptions> {
+  return request<ProjectOptions>("/api/v1/whitepapers/options");
+}
+
+export interface CreateProjectInput {
+  company: { id: string } | { name: string };
+  pageName?: string;
+  title: string;
+  year: number;
+  quarter: number;
+  side?: boolean;
+  technology?: string[];
+  industry?: string[];
+  pmIds?: string[];
+  memberIds?: string[];
+}
+
+export async function createProject(
+  input: CreateProjectInput,
+): Promise<{ notionPageId: string; templateCopied: boolean }> {
+  const result = await request<{ notionPageId: string; templateCopied: boolean }>(
+    "/api/v1/whitepapers",
+    { method: "POST", body: JSON.stringify(input) },
+  );
+  lastLists.clear();
+  return result;
+}
+
+export interface UpdateProjectInput {
+  pmIds?: string[];
+  memberIds?: string[];
+  oneLiner?: string;
+  technology?: string[];
+  year?: number;
+  quarter?: number;
+  side?: boolean;
+}
+
+export async function updateProject(
+  notionPageId: string,
+  userId: string,
+  input: UpdateProjectInput,
+): Promise<void> {
+  await request(`/api/v1/whitepapers/${notionPageId}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  details.delete(`${userId}:${notionPageId}`);
+  lastLists.clear();
 }
 
 // 프로필 등 다른 앱에서 백서로 잇는 주소.

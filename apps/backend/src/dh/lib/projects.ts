@@ -1,6 +1,21 @@
 import { z } from "zod";
-import type { PastProject, Prisma } from "@/generated/prisma";
+import { Prisma, type OpsRole, type PastProject } from "@/generated/prisma";
 import { ApiError } from "@/dh/lib/errors";
+import { prisma } from "@/lib/prisma";
+import { hasOpsRole } from "@/portal/lib/opsRoles";
+import { getPeopleList } from "@/hr/lib/peopleCache";
+import { invalidateWhitepaperList } from "@/hr/lib/whitepapers";
+import {
+  archiveProjectPage,
+  createProjectPage,
+  isSideName,
+  notionErrorMessage,
+  projectPageName,
+  quarterLabel,
+  readProjectPage,
+  renamePageQuarter,
+  updateProjectPage,
+} from "@/hr/lib/projectNotion";
 
 type Tx = Prisma.TransactionClient;
 
@@ -82,4 +97,251 @@ export function assertQuarterMatchesSource(
     throw new ApiError("VALIDATION_ERROR", "수주 작업의 목표 분기와 다른 진행 분기는 근거 없이 입력할 수 없습니다.", {
       details: { expectedYear: expected.year, expectedQuarter: expected.quarter },
     });
+}
+
+// ---------------------------------------------------------------------------
+// 프로젝트를 새로 만드는 경로는 이 함수 하나뿐이다. 프로젝트 = Notion Projects DB 한 페이지 =
+// dh.past_projects 한 행(notionPageId로 1:1). 대협 "협업 추가"(POST /api/v1/projects)와
+// 프로젝트 탭 "프로젝트 만들기"(POST /api/v1/whitepapers)가 모두 이걸 부른다.
+//
+// 순서: 확인(읽기만) → Notion 페이지 생성(백서 템플릿 본문 복사) → DB 트랜잭션(다시 확인 +
+// 새 기업 + 프로젝트 행). DB가 실패하거나(멱등 재생 경합 포함) 행이 남지 않았으면 방금 만든
+// Notion 페이지를 휴지통으로 보내 반쪽 상태를 남기지 않는다. 끝나면 백서 목록 캐시를 비운다.
+// ---------------------------------------------------------------------------
+
+export type CreateProjectInput = {
+  company: { id: string } | { name: string; description?: string };
+  title: string; // 한줄설명. past_projects.title과 Notion "한줄설명"
+  year: number;
+  quarter: number;
+  side?: boolean;
+  pageName?: string; // Notion 제목. 없으면 "기업 (26.4Q)"
+  technology?: string[];
+  industry?: string[]; // Notion에선 기업 DB rollup이라 못 쓴다 — DB에만 남는다
+  pmIds?: string[];
+  memberIds?: string[];
+  status?: z.infer<typeof projectStatus> | null;
+  summary?: string | null;
+  ownerId?: string | null;
+  contactId?: string | null;
+  resultUrl?: string | null;
+  sourceOutreachId?: string;
+  expectedSourceOutreachVersion?: number;
+};
+
+const duplicateSource = (projectId: string) =>
+  new ApiError("ALREADY_EXISTS", "이 수주 작업에서 이미 프로젝트가 등록됐습니다.", { details: { projectId } });
+
+// 기업·수주 출처·담당자 확인. Notion을 만들기 전(prisma)과 트랜잭션 안(tx)에서 두 번 부른다.
+// 새 기업이면 companyId 없이 이름만 돌려준다(만들기는 트랜잭션 안에서만).
+async function checkCreateInput(db: Tx, input: CreateProjectInput): Promise<{ companyId: string | null; companyName: string }> {
+  let companyId: string | null = null;
+  let companyName: string;
+  if ("id" in input.company) {
+    const company = await db.company.findUnique({ where: { id: input.company.id }, select: { id: true, name: true } });
+    if (!company) throw new ApiError("VALIDATION_ERROR", "기업을 찾지 못했습니다.", { fieldErrors: { company: "없는 기업" } });
+    companyId = company.id;
+    companyName = company.name;
+  } else {
+    // 이름이 같은 기업을 자동으로 합치지 않는다. 후보를 돌려주고 사람이 고르게 한다.
+    const same = await db.company.findMany({
+      where: { name: { equals: input.company.name, mode: "insensitive" } },
+      select: { id: true, name: true },
+      orderBy: { createdAt: "asc" },
+      take: 10,
+    });
+    if (same.length)
+      throw new ApiError("ALREADY_EXISTS", "같은 이름의 기업이 이미 있습니다. 기존 기업을 선택하세요.", {
+        details: { candidateCompanyIds: same.map((company) => company.id) },
+      });
+    if (input.contactId)
+      throw new ApiError("VALIDATION_ERROR", "이 기업의 관계자가 아닙니다.", { fieldErrors: { contactId: "다른 기업의 관계자" } });
+    companyName = input.company.name;
+  }
+
+  if (input.sourceOutreachId) {
+    const source = await db.outreach.findUnique({
+      where: { id: input.sourceOutreachId },
+      select: {
+        id: true, companyId: true, version: true, outcomeStatus: true,
+        acquisitionRound: { select: { targetQuarter: { select: { year: true, quarter: true } } } },
+        sourcedProject: { select: { id: true } },
+      },
+    });
+    if (!source) throw new ApiError("VALIDATION_ERROR", "수주 작업을 찾지 못했습니다.", { fieldErrors: { sourceOutreachId: "없는 작업" } });
+    if (source.sourcedProject) throw duplicateSource(source.sourcedProject.id);
+    if (source.outcomeStatus !== "won")
+      throw new ApiError("STATE_CONFLICT", "수주 완료로 기록된 작업만 출처로 쓸 수 있습니다.");
+    if (source.companyId !== companyId)
+      throw new ApiError("VALIDATION_ERROR", "수주 작업의 기업과 다른 기업입니다.", { fieldErrors: { company: "수주 기업과 다름" } });
+    if (source.version !== input.expectedSourceOutreachVersion)
+      throw new ApiError("VERSION_CONFLICT", "수주 작업이 변경됐습니다. 다시 조회하세요.");
+    assertQuarterMatchesSource(source, input.year, input.quarter);
+  }
+  await assertProjectRefs(db, companyId ?? "", input);
+  return { companyId, companyName };
+}
+
+const sameIdKey = (id: string) => id.replace(/-/g, "");
+
+// PM·참여인원은 그핵드인 명단(Notion People DB)에 있는 사람만 연결한다.
+export async function assertKnownPeople(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const known = new Set((await getPeopleList()).map((p) => sameIdKey(p.notionPageId)));
+  if (ids.some((id) => !known.has(sameIdKey(id))))
+    throw new ApiError("VALIDATION_ERROR", "그핵드인 명단에 없는 사람이 있습니다. 목록에서 다시 골라 주세요.");
+}
+
+const joinOrNull = (values?: string[]) => (values?.length ? values.join(", ") : null);
+
+/**
+ * commit: DB 쓰기(write)를 트랜잭션으로 감싸 실행하는 호출부의 방법. 대협 경로는 멱등 키
+ * 저장과 같은 트랜잭션(withIdempotency), 프로젝트 탭은 prisma.$transaction을 넘긴다.
+ */
+export async function createProject<R>(
+  input: CreateProjectInput,
+  actor: { id: string },
+  commit: (write: (tx: Tx) => Promise<PastProject>) => Promise<R>,
+): Promise<{ result: R; templateCopied: boolean }> {
+  const people = [...(input.pmIds ?? []), ...(input.memberIds ?? [])];
+  const [{ companyName }] = await Promise.all([checkCreateInput(prisma, input), assertKnownPeople(people)]);
+
+  let page: Awaited<ReturnType<typeof createProjectPage>>;
+  try {
+    page = await createProjectPage({
+      name: input.pageName?.trim() || projectPageName(companyName, input.year, input.quarter, input.side),
+      quarter: quarterLabel(input.year, input.quarter),
+      oneLiner: input.title,
+      technology: input.technology ?? [],
+      pmIds: input.pmIds ?? [],
+      memberIds: input.memberIds ?? [],
+    });
+  } catch (err) {
+    throw new ApiError("SERVICE_UNAVAILABLE", notionErrorMessage(err, "프로젝트 페이지를 만들"));
+  }
+
+  const write = async (tx: Tx) => {
+    const { companyId: existingId } = await checkCreateInput(tx, input);
+    const companyId =
+      existingId ??
+      (await tx.company.create({
+        data: { name: companyName, product: "description" in input.company ? (input.company.description ?? null) : null },
+      })).id;
+    return tx.pastProject.create({
+      data: {
+        companyId,
+        notionPageId: page.id,
+        notionUrl: page.url || null,
+        title: input.title,
+        year: input.year,
+        quarter: input.quarter,
+        technologyCategory: joinOrNull(input.technology),
+        industryCategory: joinOrNull(input.industry),
+        status: input.status ?? null,
+        summary: input.summary ?? null,
+        ownerId: input.ownerId ?? null,
+        contactId: input.contactId ?? null,
+        resultUrl: input.resultUrl ?? null,
+        sourceOutreachId: input.sourceOutreachId ?? null,
+        createdById: actor.id,
+        updatedById: actor.id,
+      },
+    });
+  };
+
+  const discardPage = () =>
+    archiveProjectPage(page.id).catch((err) => console.error("[createProject] 노션 페이지 되돌리기 실패", page.id, err));
+  let result: R;
+  try {
+    result = await commit(write);
+  } catch (err) {
+    await discardPage();
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002" && input.sourceOutreachId) {
+      // 같은 수주 작업으로 동시에 두 번 등록하면 늦은 쪽이 unique에 걸린다. 먼저 만든 프로젝트를 알려 준다.
+      const existing = await prisma.pastProject.findUnique({ where: { sourceOutreachId: input.sourceOutreachId }, select: { id: true } });
+      if (existing) throw duplicateSource(existing.id);
+    }
+    throw err;
+  }
+  // 멱등 재생 경합이면 commit이 먼저 끝난 요청의 응답을 돌려주고 우리 행은 롤백됐을 수 있다.
+  const saved = await prisma.pastProject.findUnique({ where: { notionPageId: page.id }, select: { id: true } });
+  if (!saved) await discardPage();
+  await invalidateWhitepaperList().catch((err) => console.error("[createProject] 백서 캐시 비우기 실패", err));
+  return { result, templateCopied: page.templateCopied };
+}
+
+// 프로젝트 상세에서 고치는 값. 분기는 year·quarter를 함께 보낸다.
+export type UpdateProjectInput = {
+  pmIds?: string[];
+  memberIds?: string[];
+  oneLiner?: string;
+  technology?: string[];
+  year?: number;
+  quarter?: number;
+  side?: boolean;
+};
+
+type Actor = { id: string; role: string; opsRoles: readonly { opsRole: OpsRole }[] };
+
+// 누가 고칠 수 있나: 관리자, 대외협력 팀장(프로젝트·기업 정보 담당), 그 프로젝트의 PM·참여인원인
+// 운영진(acting). 알럼나이는 본인 프로젝트여도 못 고친다 — 지난 기수 기록은 운영진이 관리한다.
+export function canEditProject(member: Omit<Actor, "id">, viewerPersonId: string | null, page: { pmIds: string[]; memberIds: string[] }): boolean {
+  if (member.role === "admin") return true;
+  if (member.role !== "acting") return false;
+  if (hasOpsRole(member, "external_lead")) return true;
+  return Boolean(viewerPersonId && [...page.pmIds, ...page.memberIds].some((id) => sameIdKey(id) === sameIdKey(viewerPersonId)));
+}
+
+// 만들기는 대협 경로와 같은 권한(관리자·대외협력 팀장)이다 — 경로가 하나이니 권한도 하나.
+export function canCreateProject(member: Omit<Actor, "id">): boolean {
+  return member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "external_lead"));
+}
+
+export async function updateProject(notionPageId: string, input: UpdateProjectInput, actor: Actor, viewerPersonId: string | null): Promise<void> {
+  if ((input.year === undefined) !== (input.quarter === undefined))
+    throw new ApiError("VALIDATION_ERROR", "분기는 연도와 분기를 함께 보내야 합니다.");
+  let page: Awaited<ReturnType<typeof readProjectPage>>;
+  try {
+    page = await readProjectPage(notionPageId);
+  } catch (err) {
+    throw new ApiError("SERVICE_UNAVAILABLE", notionErrorMessage(err, "프로젝트를 읽"));
+  }
+  if (!page) throw new ApiError("NOT_FOUND", "프로젝트를 찾지 못했습니다.");
+  if (!canEditProject(actor, viewerPersonId, page))
+    throw new ApiError("FORBIDDEN", "이 프로젝트의 PM·참여인원(운영진), 대외협력 팀장, 관리자만 고칠 수 있습니다.");
+  await assertKnownPeople([...(input.pmIds ?? []), ...(input.memberIds ?? [])]);
+
+  const year = input.year;
+  const quarter = input.quarter;
+  const quarterChanged = year !== undefined && quarter !== undefined;
+  try {
+    await updateProjectPage(page.id, {
+      ...(quarterChanged
+        ? {
+            quarter: quarterLabel(year, quarter),
+            name: renamePageQuarter(page.name, year, quarter, input.side ?? isSideName(page.name)),
+          }
+        : {}),
+      oneLiner: input.oneLiner,
+      technology: input.technology,
+      pmIds: input.pmIds,
+      // PM만 바꿔도 참여인원에 PM이 들어가게 지금 참여인원을 기준으로 맞춘다.
+      memberIds: input.memberIds ?? (input.pmIds ? page.memberIds : undefined),
+    });
+  } catch (err) {
+    throw new ApiError("SERVICE_UNAVAILABLE", notionErrorMessage(err, "프로젝트를 고치"));
+  }
+
+  // 대협 쪽 행도 같은 값으로 맞춘다. 아직 가져오지 않은(행이 없는) 옛 프로젝트면 건너뛴다.
+  const data: Prisma.PastProjectUpdateManyMutationInput = {
+    ...(input.oneLiner !== undefined ? { title: input.oneLiner } : {}),
+    ...(input.technology !== undefined ? { technologyCategory: joinOrNull(input.technology) } : {}),
+    ...(quarterChanged ? { year, quarter } : {}),
+  };
+  if (Object.keys(data).length)
+    await prisma.pastProject.updateMany({
+      where: { notionPageId: page.id },
+      data: { ...data, updatedById: actor.id, version: { increment: 1 } },
+    });
+  await invalidateWhitepaperList().catch((err) => console.error("[updateProject] 백서 캐시 비우기 실패", err));
 }
