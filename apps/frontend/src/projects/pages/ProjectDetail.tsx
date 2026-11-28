@@ -387,7 +387,7 @@ function MemberLinks({ members }: { members: ProjectMember[] }) {
   );
 }
 
-// 이 백서의 기업이 대협봇에서 어떻게 연락됐는지 한 줄로 보여주고 재수주 화면으로 잇는다.
+// 이 백서의 기업이 대협봇에서 어떻게 연락됐는지 한 줄로 보여주고 기업 관리(프로젝트 있음)로 잇는다.
 function DhCompanySummary({ link }: { link: DhCompanyLink }) {
   const last = link.lastContact;
   const outcome =

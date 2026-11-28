@@ -9,6 +9,7 @@ import {
 } from "./humanReviewApi";
 import {
   SavedHistoryRefreshError,
+  collaborationCompany,
   type HistoryCommand,
   type HistoryQuery,
 } from "./historyContracts";
@@ -300,6 +301,7 @@ describe("live history API contract", () => {
       outcome: "pending",
       previousOwnerId: "member-2",
       currentWork: "mine",
+      projects: "all",
       sort: "name_asc",
     });
     expect(data.page).toEqual({ hasMore: true, nextCursor: "next-page" });
@@ -307,6 +309,35 @@ describe("live history API contract", () => {
     expect(request.mock.calls.some(([p]) => p.includes("/companies/"))).toBe(
       false,
     );
+  });
+  it("narrows 기업 관리 to companies without projects only when asked, and keeps project flags on rows", async () => {
+    const r = repo();
+    const q = query();
+    q.filters = { ...q.filters, projects: "none" };
+    await r.load(q);
+    const call = request.mock.calls.find(([p]) => p.startsWith("/contact-history"))!;
+    expect(new URL(call[0], "https://test").searchParams.get("projects")).toBe("none");
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (path: string, ...rest: unknown[]) =>
+      path.startsWith("/contact-history")
+        ? {
+            data: [{ company, previousContact: null, currentWork: null, projectCount: 0, hasWon: true }],
+            page,
+          }
+        : base(path, ...rest),
+    );
+    const data = await r.load(query());
+    expect(data.companies[0].list).toMatchObject({ projectCount: 0, hasWon: true });
+    expect(collaborationCompany(data.companies[0])).toBe(true);
+  });
+  it("starts a collaboration company from the 기업 관리 전체 list with the collaboration entry point", async () => {
+    const r = await loaded();
+    await r.execute(company.id, null, { type: "start" });
+    expect(request.mock.calls[0].slice(0, 3)).toEqual([
+      "/companies/company-1/outreaches",
+      "POST",
+      { expectedRoundId: "round-4", entryPoint: "collaboration_history" },
+    ]);
   });
   it("maps project summaries and omits filters the collaboration API does not support", async () => {
     const q = query("collaboration-history");

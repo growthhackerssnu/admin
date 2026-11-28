@@ -68,7 +68,7 @@ npm run members:remove -w apps/backend -- person@ghsnu.com                  # �
 | 라우트 | 권한 | 내용 |
 |---|---|---|
 | `GET /acquisition-rounds/current`, `POST /acquisition-rounds` | 조회 / 팀장·관리자 | 현재 회차, 분기 변경(`expectedActiveRoundId`) |
-| `GET /contact-history` | 대외협력 | 기업당 한 행: 이전 연락 요약 + 현재 회차 작업. 검색·필터·정렬은 SQL, 커서는 정렬값+companyId |
+| `GET /contact-history` | 대외협력 | 기업당 한 행: 이전 연락 요약 + 현재 회차 작업 + `projectCount`·`hasWon`. 기본(`projects=none`)은 수주·프로젝트 이력 없는 기업만, `projects=all`은 협업 이력 기업까지 전부(기업 관리 화면). 검색·필터·정렬은 SQL, 커서는 정렬값(발송 없으면 epoch)+companyId |
 | `GET /companies/{id}/history` | 대외협력 | drawer: 기업·관계자·저장 조사 요약·전 회차 발송/응답/결과 이력 |
 | `POST /companies/{id}/outreaches` | 대외협력 | 현재 회차 작업을 만들거나(201) 기존 것을 그대로 반환(200). 후보·승인 이력을 만들지 않는다 |
 | `PATCH /review-outreaches/{id}`, `PUT …/recipient` | 담당자 | 연락 목적, 후보 없이 수신자 선택·직접 입력 |

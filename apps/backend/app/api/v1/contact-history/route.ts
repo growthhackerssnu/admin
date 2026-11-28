@@ -15,6 +15,8 @@ const queryInput = z.object({
   previousOwnerId: z.string().min(1).optional(),
   currentWork: z.enum(["all", "none", "mine", "others", "sent"]).default("all"),
   sort: z.enum(["lastSentAt_desc", "lastSentAt_asc", "name_asc"]).default("lastSentAt_desc"),
+  // none: 수주·프로젝트 이력이 없는 기업만(예전 과거 컨택). all: 이력이 있는 모든 기업(기업 관리 전체).
+  projects: z.enum(["none", "all"]).default("none"),
 });
 const sentCursor = z.object({ k: z.string().datetime(), id: z.string().min(1) });
 const nameCursor = z.object({ k: z.string(), id: z.string().min(1) });
@@ -30,9 +32,13 @@ type Row = {
   prev_owner_id: string | null;
   prev_outcome: string | null;
   cur_id: string | null;
+  project_count: number;
+  has_won: boolean;
 };
 
 // 연락 이력: 발송 이력이 있고 수주 완료·프로젝트 이력이 없는 기업을 기업당 한 행으로 돌려준다.
+// projects=all이면 협업 이력(수주·프로젝트) 기업도 함께 돌려준다. 발송 없이 프로젝트만 있는 기업도
+// 빠지지 않도록 발송 시각이 없으면 epoch로 정렬해 커서가 끊기지 않게 한다.
 // previousContact는 현재 회차를 제외한 가장 최근 발송 작업이고 currentWork는 현재 회차 작업이다.
 // 필터·정렬·커서를 SQL에서 적용한 뒤 페이지를 자른다.
 export const GET = withListupApiHandler(async (req, { member }) => {
@@ -47,10 +53,11 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const round = await getActiveRound(prisma);
   const roundId = round?.id ?? null;
 
-  const where: Prisma.Sql[] = [
-    Prisma.sql`NOT EXISTS (SELECT 1 FROM "dh"."outreaches" w WHERE w.company_id = c.id AND w.outcome_status = 'won')`,
-    Prisma.sql`NOT EXISTS (SELECT 1 FROM "dh"."past_projects" pp WHERE pp.company_id = c.id)`,
-  ];
+  const won = Prisma.sql`EXISTS (SELECT 1 FROM "dh"."outreaches" w WHERE w.company_id = c.id AND w.outcome_status = 'won')`;
+  const where: Prisma.Sql[] = q.projects === "all"
+    ? [Prisma.sql`(ls.sent_at IS NOT NULL OR ${won} OR COALESCE(pc.cnt, 0) > 0)`]
+    : [Prisma.sql`ls.sent_at IS NOT NULL`, Prisma.sql`NOT ${won}`, Prisma.sql`COALESCE(pc.cnt, 0) = 0`];
+  const sortAt = Prisma.sql`COALESCE(ls.sent_at, TIMESTAMP 'epoch')`;
   if (q.query) {
     const like = `%${q.query.replace(/[\\%_]/g, "\\$&")}%`;
     where.push(Prisma.sql`(c.name ILIKE ${like} OR c.product ILIKE ${like})`);
@@ -73,12 +80,12 @@ export const GET = withListupApiHandler(async (req, { member }) => {
     }
   } else {
     const desc = q.sort === "lastSentAt_desc";
-    orderBy = desc ? Prisma.sql`ls.sent_at DESC, c.id DESC` : Prisma.sql`ls.sent_at ASC, c.id ASC`;
+    orderBy = desc ? Prisma.sql`${sortAt} DESC, c.id DESC` : Prisma.sql`${sortAt} ASC, c.id ASC`;
     if (cursorRaw) {
       const cursor = decodeSortCursor(cursorRaw, sentCursor);
       where.push(desc
-        ? Prisma.sql`(ls.sent_at, c.id) < (${cursor.k}::timestamp, ${cursor.id})`
-        : Prisma.sql`(ls.sent_at, c.id) > (${cursor.k}::timestamp, ${cursor.id})`);
+        ? Prisma.sql`(${sortAt}, c.id) < (${cursor.k}::timestamp, ${cursor.id})`
+        : Prisma.sql`(${sortAt}, c.id) > (${cursor.k}::timestamp, ${cursor.id})`);
     }
   }
 
@@ -98,12 +105,16 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       FROM "dh"."outreaches" o
       JOIN "dh"."sent_messages" s ON s.outreach_id = o.id
       GROUP BY o.company_id
+    ), pc AS (
+      SELECT company_id, COUNT(*)::int AS cnt FROM "dh"."past_projects" GROUP BY company_id
     )
-    SELECT c.id AS company_id, c.name, c.product AS description, ls.sent_at AS last_sent_at,
+    SELECT c.id AS company_id, c.name, c.product AS description, ${sortAt} AS last_sent_at,
            p.outreach_id AS prev_outreach_id, p.sent_at AS prev_sent_at, p.target_quarter_id AS prev_quarter_id,
-           p.owner_id AS prev_owner_id, p.outcome_status::text AS prev_outcome, cur.id AS cur_id
+           p.owner_id AS prev_owner_id, p.outcome_status::text AS prev_outcome, cur.id AS cur_id,
+           COALESCE(pc.cnt, 0) AS project_count, ${won} AS has_won
     FROM "dh"."companies" c
-    JOIN last_sent ls ON ls.company_id = c.id
+    LEFT JOIN last_sent ls ON ls.company_id = c.id
+    LEFT JOIN pc ON pc.company_id = c.id
     LEFT JOIN prev p ON p.company_id = c.id
     LEFT JOIN "dh"."outreaches" cur ON cur.company_id = c.id AND ${currentJoin}
     WHERE ${Prisma.join(where, " AND ")}
@@ -138,6 +149,8 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         const work = row.cur_id ? workById.get(row.cur_id) : undefined;
         return {
           company: { id: row.company_id, name: row.name, description: row.description },
+          projectCount: row.project_count ?? 0,
+          hasWon: Boolean(row.has_won),
           previousContact: row.prev_outreach_id && row.prev_sent_at && row.prev_quarter_id && row.prev_owner_id
             ? {
                 outreachId: row.prev_outreach_id,

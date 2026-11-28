@@ -25,8 +25,8 @@ export function NavigationPreview() {
         className="ds-workspace dw-section-workspace ds-navigation-demo"
       >
         <WorkspaceSectionSidebar
-          current={view === "review" ? "dh" : view === "collaboration-history" ? "dhRewin" : "dhCompanies"}
-          views={{ dh: "review", dhRewin: "collaboration-history", dhCompanies: "contact-history" }}
+          current={view === "review" ? "dh" : "dhCompanies"}
+          views={{ dh: "review", dhCompanies: "contact-history" }}
           onChange={(next: HistoryTab) => setView(next)}
         />
         <SidebarInset>

@@ -90,6 +90,8 @@ export interface HistoryListSummary {
   latestProject?: HistoryProject;
   projectCount?: number;
   wonWithoutProjectCount?: number;
+  /** 기업 관리 전체 목록에서 수주 기록이 있는 기업. 프로젝트 건수만으로는 수주 기업을 알 수 없다. */
+  hasWon?: boolean;
   currentWork: HistoryWorkSummary | null;
 }
 export interface HistoryCompany {
@@ -130,6 +132,8 @@ export interface HistoryFilters {
   work: string;
   sort: string;
   page: number;
+  /** contact-history 목록 범위. all(기본): 이력 있는 모든 기업, none: 수주·프로젝트 이력 없는 기업만. */
+  projects?: "all" | "none";
 }
 export interface HistoryQuery {
   kind: HistoryKind;
@@ -190,6 +194,8 @@ export function collaborationCompany(company: HistoryCompany) {
   return (
     company.projects.length > 0 ||
     company.wonQuarter !== null ||
+    Boolean(company.wonSources?.length) ||
+    Boolean(company.list?.projectCount || company.list?.hasWon) ||
     company.sends.some((send) => send.outcome === "won")
   );
 }
