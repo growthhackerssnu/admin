@@ -11,6 +11,8 @@ import { BrowserRouter, useSearchParams } from "react-router-dom";
 import ReviewWorkspace from "./ReviewWorkspace";
 import { SettingsPage } from "./SettingsPage";
 import { createPreviewSettingsRepository } from "./previewSettings";
+import { AutoExcludedPage } from "./AutoExcludedPage";
+import type { LiveReviewRepository } from "./liveRepository";
 import { setThemePreference } from "../../../lib/theme";
 
 // 개발 화면 전용: ?theme=dark|light|system으로 테마를 바로 고른다(스크린샷 확인용).
@@ -22,6 +24,14 @@ const settingsRepositories = {
   lead: createPreviewSettingsRepository(true),
   member: createPreviewSettingsRepository(false),
 };
+// 자동 제외된 기업 화면 확인용 예시 목록(복원은 화면에서만 사라진다).
+const autoExcludedPreview = {
+  loadAutoExcluded: async () => [
+    { id: "ex-1", name: "바이오젠랩", summary: "항체 신약 후보물질 개발", category: "신약 개발", source: "TIPS", reason: "업종 제외" },
+    { id: "ex-2", name: "나노칩스", summary: "차세대 반도체 소자 설계", category: "반도체", source: "TIPS", reason: "업종 제외" },
+  ],
+  restoreAutoExcluded: async () => {},
+} as unknown as LiveReviewRepository;
 function DevRoot() {
   const [params] = useSearchParams();
   if (["settings", "operations"].includes(params.get("view") ?? ""))
@@ -34,6 +44,7 @@ function DevRoot() {
         }
       />
     );
+  if (params.get("view") === "auto-excluded") return <AutoExcludedPage repository={autoExcludedPreview} />;
   return <ReviewWorkspace />;
 }
 

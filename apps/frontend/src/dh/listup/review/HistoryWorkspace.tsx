@@ -30,6 +30,7 @@ import {
 import { WorkspaceIconButton } from "@/components/ui/workspace-icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { ShellToolbar } from "@/components/ui/app-shell";
 import { DhWorkspaceNavigation } from "./DhWorkspaceNavigation";
 import { safeUrl } from "./contracts";
 import {
@@ -564,7 +565,7 @@ export function HistoryWorkspace({
         canManageOps={data?.canManage}
       />
       <SidebarInset className="uw-inset hw-inset">
-        <header className="hw-topbar">
+        <ShellToolbar>
           <h1 className="ds-section-page-title">
             {historyTabs.find((tab) => tab.value === kind)?.label}
           </h1>
@@ -577,7 +578,7 @@ export function HistoryWorkspace({
             {repository.mode === "preview" ? "개발용 예시 데이터" : ""}
             {data?.round && <span>{quarterLabel(data.round.quarter)}</span>}
           </span>
-        </header>
+        </ShellToolbar>
         {repository.mode === "unavailable" ? (
           <div className="hw-unavailable">
             <Empty>

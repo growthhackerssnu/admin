@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { AppShell, useAppRole } from "@/components/ui/app-shell";
+import { PageHeader } from "@/components/ui/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkspaceError } from "@/components/ui/workspace-error";
@@ -78,6 +79,7 @@ function SenderInfoSettings({ sender }: { sender: SenderInfo }) {
 
 /** 대외협력 설정. 관리자와 대외협력 팀장만 내용을 본다(서버의 canManage 기준). */
 export function SettingsPage({ repository }: { repository: SettingsRepository }) {
+  const role = useAppRole();
   const [params, setParams] = useSearchParams();
   const section = settingsSection(params.get("section"));
   const [operations, setOperations] = useState<{
@@ -119,20 +121,12 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
     </p>
   );
   return (
-    <main className="ds-workspace uw-ops uw-settings">
-      <header className="uw-ops-head">
-        <Link to={{ search: "" }}>
-          <ArrowLeft size={16} /> 기업 검토
-        </Link>
-      </header>
-      <div className="uw-ops-body">
-        <div className="uw-ops-intro">
-          <p>대외협력</p>
-          <h1>설정</h1>
-          <span>
-            수주 분기, 검토 큐와 배정, 메일 양식, 발신 정보를 관리합니다.
-          </span>
-        </div>
+    <AppShell role={role} current="dhSettings">
+    <main className="uw-ops uw-settings">
+        <PageHeader
+          title="대협 설정"
+          subtitle="수주 분기, 검토 큐와 배정, 메일 양식, 발신 정보를 관리합니다."
+        />
         {error && (
           <WorkspaceError
             message={error}
@@ -206,7 +200,7 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
             </TabsContent>
           </Tabs>
         )}
-      </div>
     </main>
+    </AppShell>
   );
 }

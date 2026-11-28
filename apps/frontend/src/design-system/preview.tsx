@@ -14,7 +14,8 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { WorkspaceIconButton } from "@/components/ui/workspace-icon-button";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { ShellToolbar } from "@/components/ui/app-shell";
 import { WorkspaceSidebar } from "@/components/ui/workspace-sidebar";
 import { Search } from "lucide-react";
 import "./globals.css";
@@ -56,7 +57,7 @@ function App() {
   return <SidebarProvider className="ds-preview-layout">
     <WorkspaceSidebar />
     <SidebarInset className="ds-preview-inset">
-      <div className="ds-preview-toolbar"><SidebarTrigger aria-label="사이드 네비게이션 열기 또는 닫기" /><span>디자인 시스템</span><nav className="ds-preview-section-links"><a href="#brand-assets">로고</a><a href="#layout-draft">레이아웃 규칙</a><a href="#palette-draft">색상 초안</a><a href="#data-components">표·피드백</a></nav></div>
+      <ShellToolbar><span className="ds-section-page-title">디자인 시스템</span><nav className="ds-preview-section-links"><a href="#brand-assets">로고</a><a href="#layout-draft">레이아웃 규칙</a><a href="#palette-draft">색상 초안</a><a href="#data-components">표·피드백</a></nav></ShellToolbar>
       <div className="ds-preview">
     <header className="ds-preview-header">
       <div><p className="ds-overline">Growth Hackers / DH BOT</p><h1 className="ds-headline-4">디자인 시스템</h1><p className="ds-body-1">색상, 글씨 위계, shadcn/ui 기본 컴포넌트의 시작점</p></div>

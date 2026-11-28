@@ -40,10 +40,8 @@
 .uw-item-summary { display: block; flex: 1 1 auto; max-width: var(--layout-summary-max); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ds-type-caption); line-height: 1.5; color: var(--ds-gray-700); }
 .uw-item-owner { flex: 0 0 auto; margin-left: auto; color: var(--ds-gray-700); font-size: var(--ds-type-caption); white-space: nowrap; }
 .uw-center { position: relative; container-type: inline-size; }
-.uw-center-menu { position: absolute; z-index: 1; top: 17px; left: 12px; }
 .uw-focus { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .uw-focus > .uw-pane-head { padding-right: calc(98px + var(--layout-scrollbar-size, 0px) / 2); }
-.uw-center-with-menu .uw-focus > .uw-pane-head { padding-left: 56px; }
 .uw-focus-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges; }
 .uw-contact-area { width: 100%; padding: var(--layout-section-gap) var(--layout-inset); }
 .uw-section-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--layout-field-gap); }
@@ -102,4 +100,5 @@
 .uw-form-actions { gap: var(--layout-control-gap); }
 .uw-action-reason { display: flex; width: 100%; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--layout-label-gap); color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 
-.uw-mobile-details, .uw-mobile-queue { position: absolute; inset: 0; z-index: 10; background: var(--background); }
+/* 맨 위 줄(사이드바 접기 버튼·제목)은 가리지 않는다. */
+.uw-mobile-details, .uw-mobile-queue { position: absolute; inset: var(--layout-header-height) 0 0; z-index: 10; background: var(--background); }

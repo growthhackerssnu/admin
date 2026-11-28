@@ -1,14 +1,4 @@
 /* History screens consume the app palette and layout tokens. No parallel design system. */
-.hw-topbar {
-  display: flex;
-  align-items: center;
-  gap: var(--layout-control-gap);
-  height: var(--layout-header-height);
-  min-height: var(--layout-header-height);
-  padding-inline: var(--layout-inset);
-  border-bottom: 1px solid var(--border);
-  background: var(--background);
-}
 .hw-top-meta {
   display: flex;
   flex-wrap: wrap;
@@ -586,10 +576,6 @@
   }
 }
 @media (max-width: 700px) {
-  .hw-topbar {
-    padding-inline: var(--layout-control-gap);
-    gap: var(--ds-space-1);
-  }
   .hw-top-meta {
     display: none;
   }
