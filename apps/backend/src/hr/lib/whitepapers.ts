@@ -18,7 +18,8 @@
 //     버킷으로 옮겨 Notion URL 만료와 상관없게 한다(whitepaperImages.ts). 목록을 다시
 //     만들 때 아직 안 만든 상세 몇 개를 뒤에서 미리 만들어 둔다(prewarm).
 import { prisma } from "@/lib/prisma";
-import { CACHE_TTL_MS, memoryGet, memorySet, singleFlight } from "./memoryCache";
+import { readThrough } from "./dbCache";
+import { memoryGet, memorySet, singleFlight } from "./memoryCache";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { callNotionRateLimited, extractMultiSelect, extractPropertyText, getNotionClient } from "./notion";
 import { getPeopleList } from "./peopleCache";
@@ -222,36 +223,6 @@ function projectsDatabaseId(): string {
   const id = process.env.NOTION_PROJECTS_DATABASE_ID;
   if (!id) throw new Error("NOTION_PROJECTS_DATABASE_ID가 설정되지 않았습니다.");
   return id;
-}
-
-// peopleCache.ts와 같은 순서로 캐시를 읽는다. DB에 낡은 값이라도 있으면 일단 그걸 돌려주고
-// 뒤에서 새로 만든다(만료 직후 첫 사람이 Notion을 기다리지 않게). 아예 없을 때만 기다린다.
-async function readThrough<T>(key: string, build: () => Promise<T | null>): Promise<T | null> {
-  const inMemory = memoryGet<T>(key);
-  if (inMemory) return inMemory;
-
-  const refresh = () =>
-    singleFlight(`${key}:build`, async () => {
-      const data = await build();
-      if (data === null) return null;
-      await prisma.peopleCache.upsert({
-        where: { key },
-        create: { key, data: data as unknown as object, fetchedAt: new Date() },
-        update: { data: data as unknown as object, fetchedAt: new Date() },
-      });
-      memorySet(key, data);
-      return data;
-    });
-
-  const row = await singleFlight(key, () => prisma.peopleCache.findUnique({ where: { key } }));
-  if (!row) return refresh();
-  const data = row.data as unknown as T;
-  if (Date.now() - row.fetchedAt.getTime() >= CACHE_TTL_MS) {
-    void refresh().catch((err) => console.error(`[whitepapers] ${key} 재생성 실패`, err));
-  } else {
-    memorySet(key, data, row.fetchedAt.getTime());
-  }
-  return data;
 }
 
 export async function getWhitepaperList(): Promise<WhitepaperSummary[]> {

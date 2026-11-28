@@ -217,7 +217,25 @@ export interface QuestFile {
   modifiedTime: string;
   /** 기수 폴더 아래 경로("지원서 퀘스트_배포용 / DS"). 기수 폴더 바로 아래면 빈 문자열. */
   path: string;
+  /** 서버가 폴더·파일 이름으로 정한 분류(apps/backend/src/hr/lib/quests.ts). */
+  track: QuestTrack;
+  type: QuestType;
+  /** 확장자·기수 표시를 걷어낸 읽기 쉬운 제목. */
+  title: string;
 }
+
+export type QuestTrack = "DA" | "DS" | "공통";
+export type QuestType = "서류 문제" | "면접 문제" | "모범답안·풀이" | "면접 대본" | "채점 기준" | "지원서 양식" | "데이터·코드" | "기타";
+
+export type NotebookCell = { kind: "markdown" | "code"; source: string; output?: string };
+
+/** 앱 안에서 읽을 내용. url이 null이면 getQuestFile(프록시)로 원본을 받는다. */
+export type QuestContent =
+  | { format: "markdown"; markdown: string }
+  /** docx를 mammoth로 바꾼 HTML. 반드시 DOMPurify로 거른 뒤 그린다. */
+  | { format: "html"; html: string }
+  | { format: "notebook"; cells: NotebookCell[] }
+  | { format: "pdf" | "image" | "download"; url: string | null; filename: string };
 
 export interface QuestGroup {
   cohort: number;
@@ -227,6 +245,10 @@ export interface QuestGroup {
 
 export async function getQuests(token: string) {
   return (await request<{ quests: QuestGroup[] }>("/api/v1/quests", { token })).quests;
+}
+
+export async function getQuestContent(id: string, token: string) {
+  return request<QuestContent>(`/api/v1/quests/files/${encodeURIComponent(id)}/content`, { token });
 }
 
 // 파일 응답이라 request(JSON)를 못 쓴다. Authorization을 붙여 받아 blob으로 돌려주고,

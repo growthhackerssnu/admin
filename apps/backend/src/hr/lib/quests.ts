@@ -1,5 +1,5 @@
 import { ApiError } from "./errors";
-import { memoryGet, memorySet, singleFlight } from "./memoryCache";
+import { readThrough } from "./dbCache";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // HR 퀘스트 보관함(/hr/quests). 공식 드라이브 "Growth Hackers"에서 기수별 리크루팅 퀘스트
@@ -17,7 +17,18 @@ export const QUEST_ROOTS = [
 ] as const;
 
 export type QuestKind = "서류" | "면접";
-export type QuestFile = { id: string; name: string; mimeType: string; modifiedTime: string; path: string };
+export type QuestTrack = "DA" | "DS" | "공통";
+export type QuestType = "서류 문제" | "면접 문제" | "모범답안·풀이" | "면접 대본" | "채점 기준" | "지원서 양식" | "데이터·코드" | "기타";
+export type QuestFile = {
+  id: string;
+  name: string;
+  mimeType: string;
+  modifiedTime: string;
+  path: string;
+  track: QuestTrack;
+  type: QuestType;
+  title: string;
+};
 export type QuestGroup = { cohort: number; kind: QuestKind; files: QuestFile[] };
 
 // 폴더 이름에 이 단어가 있으면 그 아래로 내려가지 않는다.
@@ -70,7 +81,17 @@ export function shapeQuests(entries: RawEntry[]): QuestGroup[] {
     const kind: QuestKind = e.rootKind === "면접" || [...sub, e.name].some((s) => s.includes("면접")) ? "면접" : "서류";
     const key = `${cohort}:${kind}`;
     const group = groups.get(key) ?? { cohort, kind, files: [] };
-    group.files.push({ id: e.id, name: e.name, mimeType: e.mimeType, modifiedTime: e.modifiedTime, path: sub.join(" / ") });
+    const path = sub.join(" / ");
+    group.files.push({
+      id: e.id,
+      name: e.name,
+      mimeType: e.mimeType,
+      modifiedTime: e.modifiedTime,
+      path,
+      track: questTrack(e.name, sub),
+      type: questType(e.name, path, kind),
+      title: questTitle(e.name, sub, cohort),
+    });
     groups.set(key, group);
   }
   const kindOrder = { 서류: 0, 면접: 1 };
@@ -78,6 +99,80 @@ export function shapeQuests(entries: RawEntry[]): QuestGroup[] {
     g.files.sort((a, b) => a.path.localeCompare(b.path, "ko") || a.name.localeCompare(b.name, "ko"));
   }
   return [...groups.values()].sort((a, b) => b.cohort - a.cohort || kindOrder[a.kind] - kindOrder[b.kind]);
+}
+
+// --- 분류: 트랙(DA/DS/공통)·유형·읽기 쉬운 제목 ---
+// 규칙은 9~20기 실제 드라이브 이름을 보고 맞췄다. 새 기수 이름이 엉뚱하게 잡히면 여기만 고친다.
+
+// 영문자에 붙지 않은 "DA"/"DS"만 본다("DA_Quest", "_DS_", "DA면접실"은 맞고 "DATA", "DSS"는 아님).
+const DA_TOKEN = /(^|[^A-Za-z])DA(?![A-Za-z])|DataAnalysis/;
+const DS_TOKEN = /(^|[^A-Za-z])DS(?![A-Za-z])/;
+// 트랙 표시가 없을 때만 쓰는 주제어. 옛 기수(10·11·13·15기)는 DS 쪽 코딩 과제 폴더 이름이 이렇다.
+const DA_HINT = /비즈니스 인사이트/;
+const DS_HINT = /algorithm|programming|pandas|모델링|알고리즘|추천 시스템/i;
+
+function explicitTrack(text: string): QuestTrack | null {
+  const da = DA_TOKEN.test(text);
+  const ds = DS_TOKEN.test(text);
+  if (da && ds) return "공통"; // "면접문제(대기실,DA,DS)"
+  if (da) return "DA";
+  if (ds) return "DS";
+  return text.includes("공통") ? "공통" : null;
+}
+
+// 파일 이름 → 가까운 폴더부터 거슬러 올라가며 DA/DS/공통 표시를 찾는다
+// ("16기_퀘스트 / DA / Programming / quest-1 / solution.ipynb"는 DA). 표시가 없으면 주제어, 그래도 없으면 공통.
+export function questTrack(name: string, folders: string[]): QuestTrack {
+  for (const text of [name, ...[...folders].reverse()]) {
+    const track = explicitTrack(text);
+    if (track) return track;
+  }
+  const all = [...folders, name].join(" / ");
+  if (DA_HINT.test(all)) return "DA";
+  if (DS_HINT.test(all)) return "DS";
+  return "공통";
+}
+
+const DATA_EXT = new Set(["py", "txt", "cpp", "c", "java", "js", "r", "sql", "json", "csv", "xlsx", "xls", "zip", "png", "jpg", "jpeg", "gif"]);
+
+function splitExt(name: string): { base: string; ext: string } {
+  const m = /^(.*)\.([A-Za-z0-9]{1,5})$/.exec(name);
+  return m ? { base: m[1]!, ext: m[2]!.toLowerCase() } : { base: name, ext: "" };
+}
+
+export function questType(name: string, path: string, kind: QuestKind): QuestType {
+  const { base, ext } = splitExt(name);
+  if (name.includes("채점")) return "채점 기준"; // 채점표는 제외 규칙에서 이미 빠졌다
+  if (`${path} / ${name}`.includes("대본")) return "면접 대본"; // "면접대본/문제풀이실_2차 리허설 수정"도 대본
+  if (name.includes("지원서") && !/퀘스트|문제/.test(name)) return "지원서 양식";
+  if (/모범|답안|풀이\s*O|^sol(ution)?$/i.test(base)) return "모범답안·풀이";
+  if (/수정사항|후보|구상/.test(name)) return "기타";
+  if (DATA_EXT.has(ext)) return "데이터·코드"; // answer.txt·testcase.txt는 채점용 입출력
+  return kind === "면접" ? "면접 문제" : "서류 문제";
+}
+
+// 확장자·"(1)" 사본 꼬리표·이 기수 표시("20기_", "[19기 리크루팅]", "GH_", "(9기)")를 걷어낸다.
+// 다른 기수 표시("18기 퀘스트 모음")는 정보라 남긴다. "Quest_1"·"solution"처럼 이름만으론
+// 알 수 없으면 바로 위 폴더 이름을 앞에 붙인다("quest 2 · sol").
+const GENERIC_TITLE = /^(quest\s*\d+|solution|sol|answer\s*\d*|testcase\s*\d*|grader|testcase generator)$/i;
+
+function cleanTitle(text: string, cohort: number): string {
+  return splitExt(text)
+    .base.replace(/\s\(\d{1,2}\)$/, "")
+    .replace(new RegExp(`^\\[\\s*${cohort}기[^\\]]*\\]`), "")
+    .replace(/^(GH|Growth\s?Hackers)(?=[\s_\d])[\s_]*/i, "")
+    .replace(new RegExp(`\\(?(?<!\\d)${cohort}기\\)?`, "g"), " ")
+    .replace(/[\s_]\d{10,}$/, "") // "…_ver1_260131185342" 내보내기 시각
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function questTitle(name: string, folders: string[], cohort: number): string {
+  const title = cleanTitle(name, cohort) || name;
+  if (!GENERIC_TITLE.test(title)) return title;
+  const parent = folders.length > 0 ? cleanTitle(folders[folders.length - 1]!, cohort) : "";
+  return parent && parent.toLowerCase() !== title.toLowerCase() ? `${parent} · ${title}` : title;
 }
 
 // --- 접근 권한 ---
@@ -90,12 +185,12 @@ export function requireQuestAccess(member: MemberWithOpsRoles): void {
 
 // --- 드라이브 ---
 
-const DRIVE = "https://www.googleapis.com/drive/v3/files";
+export const DRIVE = "https://www.googleapis.com/drive/v3/files";
 const FOLDER = "application/vnd.google-apps.folder";
 
 // Cloud Run에서는 메타데이터 서버가 실행 서비스 계정의 drive.readonly 토큰을 준다. 로컬에서는
 // DRIVE_ACCESS_TOKEN에 서비스 계정을 가장한 토큰을 넣는다(.env.example 참고).
-async function driveToken(): Promise<string> {
+export async function driveToken(): Promise<string> {
   if (process.env.DRIVE_ACCESS_TOKEN) return process.env.DRIVE_ACCESS_TOKEN;
   const res = await fetch(
     "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token?scopes=https://www.googleapis.com/auth/drive.readonly",
@@ -122,7 +217,7 @@ async function listChildren(token: string, parent: string): Promise<DriveItem[]>
     const res = await fetch(`${DRIVE}?${params}`, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) throw new Error(`drive files.list: HTTP ${res.status}`);
     const json = (await res.json()) as { files: DriveItem[]; nextPageToken?: string };
-    items.push(...json.files);
+    items.push(...json.files.map((f) => ({ ...f, name: f.name.normalize("NFC") }))); // 맥에서 올린 이름은 NFD라 규칙이 안 맞는다
     pageToken = json.nextPageToken;
   } while (pageToken);
   return items;
@@ -141,36 +236,43 @@ async function walk(token: string, folderId: string, rootKind: QuestKind, folder
   return nested.flat();
 }
 
-// 드라이브는 자주 바뀌지 않아 10분 캐시. 인스턴스마다 따로 갖는다.
-const CACHE_KEY = "hr:quests";
-const CACHE_TTL_MS = 10 * 60 * 1000;
+// 드라이브는 자주 바뀌지 않아 10분 캐시. 메모리 → hr.people_cache 순으로 읽고, 낡았으면 일단
+// 낡은 목록을 주고 뒤에서 다시 걷는다(콜드 스타트마다 드라이브를 4초씩 걷지 않게).
+// 제외 규칙이나 목록 모양을 바꾸면 키 버전을 올린다 — 옛 규칙으로 만든 목록이 남지 않게.
+const LIST_CACHE_KEY = "quests:list:v3";
+const LIST_TTL_MS = 10 * 60 * 1000;
 
 export async function listQuests(): Promise<QuestGroup[]> {
-  const cached = memoryGet<QuestGroup[]>(CACHE_KEY, CACHE_TTL_MS);
-  if (cached) return cached;
-  return singleFlight(CACHE_KEY, async () => {
-    const token = await driveToken();
-    const entries = (await Promise.all(QUEST_ROOTS.map((r) => walk(token, r.id, r.kind, [])))).flat();
-    const groups = shapeQuests(entries);
-    memorySet(CACHE_KEY, groups);
-    return groups;
-  });
+  const groups = await readThrough(
+    LIST_CACHE_KEY,
+    async () => {
+      const token = await driveToken();
+      return shapeQuests((await Promise.all(QUEST_ROOTS.map((r) => walk(token, r.id, r.kind, [])))).flat());
+    },
+    LIST_TTL_MS,
+  );
+  return groups ?? [];
+}
+
+// 목록에 있는(=규칙을 통과한) 파일만 연다 — 임의의 드라이브 id를 프록시하지 않는다.
+export async function findQuestFile(id: string): Promise<QuestFile> {
+  const file = (await listQuests()).flatMap((g) => g.files).find((f) => f.id === id);
+  if (!file) throw new ApiError("NOT_FOUND", "퀘스트 파일을 찾을 수 없습니다.");
+  return file;
 }
 
 // 구글 문서·슬라이드·시트·드로잉은 PDF로 내보낸다.
-const EXPORT_AS_PDF = new Set([
+export const EXPORT_AS_PDF = new Set([
   "application/vnd.google-apps.document",
   "application/vnd.google-apps.presentation",
   "application/vnd.google-apps.spreadsheet",
   "application/vnd.google-apps.drawing",
 ]);
 
-// 파일 하나를 받아 브라우저로 흘려준다. 목록에 있는(=규칙을 통과한) id만 허용한다 —
-// 임의의 드라이브 id를 프록시하지 않는다.
+// 원본 파일 하나를 받아 브라우저로 흘려준다("원본 받기"와 Storage를 못 쓸 때의 대체 경로).
+// 앱 안에서 읽기는 questContent.ts.
 export async function fetchQuestFile(id: string): Promise<Response> {
-  const file = (await listQuests()).flatMap((g) => g.files).find((f) => f.id === id);
-  if (!file) throw new ApiError("NOT_FOUND", "퀘스트 파일을 찾을 수 없습니다.");
-
+  const file = await findQuestFile(id);
   const token = await driveToken();
   const pdf = EXPORT_AS_PDF.has(file.mimeType);
   const url = pdf
