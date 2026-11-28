@@ -31,6 +31,7 @@ import { NotionBlocks } from "../components/NotionBlocks";
 import { PublicBlocks } from "../components/PublicBlocks";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import "./ProjectDetail.css";
+import { MemberChips } from "../components/MemberAvatars";
 
 // 프로젝트 상세(/projects/:notionPageId) — 개요(분기·산업·기술·PM·참여인원)와 홈페이지
 // 공개 소개는 누구나, 백서(내부 문서) 본문은 볼 수 있는 사람(canRead)에게만 보여준다. 못 보는 경우 서버가 본문을
@@ -169,12 +170,12 @@ export function ProjectDetail() {
           )}
           {pms.length > 0 && (
             <Descriptions.Item label="PM">
-              <MemberLinks members={pms} />
+              <MemberChips members={pms} />
             </Descriptions.Item>
           )}
           {members.length > 0 && (
             <Descriptions.Item label="참여인원">
-              <MemberLinks members={members} />
+              <MemberChips members={members} />
             </Descriptions.Item>
           )}
           {dh && (
@@ -372,18 +373,6 @@ function TagList({ values, color }: { values: string[]; color?: string }) {
   );
 }
 
-function MemberLinks({ members }: { members: ProjectMember[] }) {
-  return (
-    <span className="project-members">
-      {members.map((m) => (
-        <Link key={m.notionPageId} to={`/hr/people/${m.notionPageId}`}>
-          {m.name}
-          <span className="project-member-cohort">{m.cohort}기</span>
-        </Link>
-      ))}
-    </span>
-  );
-}
 
 // 이 백서의 기업이 대협봇에서 어떻게 연락됐는지 한 줄로 보여주고 기업 관리(프로젝트 있음)로 잇는다.
 function DhCompanySummary({ link }: { link: DhCompanyLink }) {

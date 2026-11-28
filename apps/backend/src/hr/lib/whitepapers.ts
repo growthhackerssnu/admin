@@ -44,7 +44,14 @@ const PROPERTY = {
 // 새 백서를 만들 때 복제하는 원본 행. 실제 프로젝트가 아니라 목록에서 뺀다.
 const TEMPLATE_TITLE = "백서 템플릿";
 
-export type WhitepaperMember = { notionPageId: string; name: string; cohort: number; isPm: boolean };
+export type WhitepaperMember = {
+  notionPageId: string;
+  name: string;
+  cohort: number;
+  isPm: boolean;
+  // 그핵드인 프로필 사진(응답할 때 붙인다 — 목록 캐시엔 없다). 없으면 null.
+  photo?: string | null;
+};
 
 export type WhitepaperSummary = {
   notionPageId: string;
@@ -123,23 +130,44 @@ export async function getViewer(member: MemberWithOpsRoles): Promise<Viewer> {
   };
 }
 
+// 참여자 이름 옆 동그란 사진(노션 people 속성처럼). 그핵드인 명단(서버 캐시)에서 찾는다.
+async function memberPhotos() {
+  const people = await getPeopleList().catch(() => []);
+  const photos = new Map(people.map((p) => [sameIdKey(p.notionPageId), p.profileImageUrl]));
+  return <T extends { members: WhitepaperMember[] }>(item: T): T => ({
+    ...item,
+    members: item.members.map((m) => ({ ...m, photo: photos.get(sameIdKey(m.notionPageId)) ?? null })),
+  });
+}
+const sameIdKey = (id: string) => id.replace(/-/g, "");
+
 export async function listWhitepapersFor(viewer: Viewer): Promise<WhitepaperListItem[]> {
-  const [list, thumbnails, publics] = await Promise.all([getWhitepaperList(), getThumbnailUrls(), loadPublicProjects()]);
+  const [list, thumbnails, publics, withPhotos] = await Promise.all([
+    getWhitepaperList(),
+    getThumbnailUrls(),
+    loadPublicProjects(),
+    memberPhotos(),
+  ]);
   const getPublicProject = publicProjectLookup(publics);
   const resolved = resolveThumbnails(list, thumbnails, getPublicProject);
-  return list.map((w) => toListItem(w, viewer, resolved, getPublicProject));
+  return list.map((w) => withPhotos(toListItem(w, viewer, resolved, getPublicProject)));
 }
 
 export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Promise<WhitepaperView | null> {
-  const [list, thumbnails, publics] = await Promise.all([getWhitepaperList(), getThumbnailUrls(), loadPublicProjects()]);
+  const [list, thumbnails, publics, withPhotos] = await Promise.all([
+    getWhitepaperList(),
+    getThumbnailUrls(),
+    loadPublicProjects(),
+    memberPhotos(),
+  ]);
   const getPublicProject = publicProjectLookup(publics);
   const summary = list.find((w) => sameNotionId(w.notionPageId, notionPageId));
   if (!summary) return null;
   const pub = getPublicProject(summary.notionPageId);
-  const item: WhitepaperView = {
+  const item: WhitepaperView = withPhotos({
     ...toListItem(summary, viewer, resolveThumbnails(list, thumbnails, getPublicProject), getPublicProject),
     publicInfo: pub ?? null,
-  };
+  });
   // 본문을 못 보는 사람에겐 Notion 본문을 읽지도 않고 개요·공개 소개만 준다.
   if (!item.canRead) return item;
   const detail = await getWhitepaperDetail(summary);
