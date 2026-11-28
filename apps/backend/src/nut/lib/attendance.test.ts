@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/hr/lib/peopleCache", () => ({ getPeopleList: async () => [] }));
-const { DEFAULT_RULES, penalty, quarterOfDate, parseQuarter, quarterRange, cohortsInQuarter, fallbackOperatingCohort, resetsInQuarter, rosterFor } =
+const { DEFAULT_RULES, penalty, quarterOfDate, parseQuarter, quarterRange, checkQuarterEnd, cohortsInQuarter, fallbackOperatingCohort, resetsInQuarter, rosterFor } =
   await import("./attendance");
 
 const late = (excuse: "partial" | "unexcused", minutesLate: number | null) => penalty({ type: "late", excuse, minutesLate });
@@ -48,14 +48,33 @@ describe("penalty", () => {
 });
 
 describe("quarters", () => {
-  it("buckets dates into 그핵 quarters (1Q 1~2월, 2Q 3~6월, 3Q 7~8월, 4Q 9~12월)", () => {
-    expect(quarterOfDate("2026-02-28")).toMatchObject({ key: "26-1Q", start: "2026-01-01", end: "2026-02-28" });
-    expect(quarterOfDate("2028-02-10").end).toBe("2028-02-29");
-    expect(quarterOfDate("2026-03-01")).toMatchObject({ key: "26-2Q", end: "2026-06-30" });
-    expect(quarterOfDate("2026-08-31")).toMatchObject({ key: "26-3Q", start: "2026-07-01" });
-    expect(quarterOfDate("2026-09-01")).toMatchObject({ key: "26-4Q", end: "2026-12-31" });
+  it("buckets dates by quarter periods that run vacation quarters through the 에듀세션", () => {
+    // 26-3Q(여름+에듀)는 에듀세션이 끝난 10월 3일까지, 26-4Q는 그다음 날부터.
+    expect(quarterOfDate("2026-10-03")).toMatchObject({ key: "26-3Q", start: "2026-07-01", end: "2026-10-03" });
+    expect(quarterOfDate("2026-10-04")).toMatchObject({ key: "26-4Q", start: "2026-10-04", end: "2026-12-31" });
+    expect(quarterOfDate("2026-09-14").key).toBe("26-3Q");
+    // 표에 없는 쿼터: 1Q는 4월 중순까지(겨울+에듀), 3Q는 10월 3일까지.
+    expect(quarterOfDate("2025-04-15")).toMatchObject({ key: "25-1Q", start: "2025-01-01" });
+    expect(quarterOfDate("2025-04-16")).toMatchObject({ key: "25-2Q", end: "2025-06-30" });
+    expect(quarterOfDate("2024-09-30").key).toBe("24-3Q");
     expect(parseQuarter("26-4Q")).toEqual(quarterOfDate("2026-11-29"));
     expect(parseQuarter("2026-2h")).toBeNull();
+  });
+
+  it("uses saved end dates and keeps quarters contiguous", () => {
+    const ends = { "26-1Q": "2026-04-11", "25-4Q": "2025-12-20" };
+    expect(parseQuarter("26-1Q", ends)).toMatchObject({ start: "2025-12-21", end: "2026-04-11" });
+    expect(parseQuarter("26-2Q", ends)).toMatchObject({ start: "2026-04-12" });
+    expect(quarterOfDate("2025-12-25", ends).key).toBe("26-1Q"); // 해를 넘겨 시작한 쿼터
+    expect(quarterOfDate("2026-04-12", ends).key).toBe("26-2Q");
+  });
+
+  it("refuses an end that empties this quarter or swallows the next", () => {
+    const q3 = parseQuarter("26-3Q")!;
+    expect(checkQuarterEnd(q3, "2026-10-10")).toBeNull();
+    expect(checkQuarterEnd(q3, "2026-07-01")).toBeNull(); // 하루짜리는 된다
+    expect(checkQuarterEnd(q3, "2026-06-30")).toContain("2026-07-01에 시작");
+    expect(checkQuarterEnd(q3, "2026-12-31")).toContain("26-4Q");
   });
 
   it("lists quarters newest first across a year boundary", () => {
@@ -87,7 +106,7 @@ describe("resetsInQuarter", () => {
   });
 
   it("ignores a reset through the quarter's last day so past totals stay visible", () => {
-    const result = resetsInQuarter([reset("2026-08-31", "2026-09-01")], parseQuarter("26-3Q")!);
+    const result = resetsInQuarter([reset("2026-10-03", "2026-10-04")], parseQuarter("26-3Q")!);
     expect(result.clearedThrough).toBeNull();
     expect(result.resets).toHaveLength(1);
   });

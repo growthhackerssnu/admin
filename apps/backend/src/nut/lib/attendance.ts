@@ -87,57 +87,118 @@ const dateOnly = (value: Date) => value.toISOString().slice(0, 10);
 
 // ---------- 쿼터 ----------
 // 출석체크 벌점·벌금은 쿼터마다 새로 시작한다. 쿼터는 그핵 분기(프로젝트·백서와 같은 "26-4Q" 표기)이고
-// 날짜로 정한다(src/hr/lib/projectTextMatch.ts): 1Q=1~2월(겨울), 2Q=3~6월(1학기), 3Q=7~8월(여름), 4Q=9~12월(2학기).
 // 기록에 쿼터를 따로 저장하지 않고 날짜로 묶는다.
-const QUARTER_MONTHS = [
-  [1, 2],
-  [3, 6],
-  [7, 8],
-  [9, 12],
-] as const;
+// 벌금 기간은 달력과 다르다: 방학 쿼터(1Q 겨울·3Q 여름)는 학기 초 에듀세션까지 이어진다(26-3Q는 에듀세션이
+// 끝난 2026-10-03까지). 그래서 쿼터마다 끝 날짜를 두고, 시작은 언제나 앞 쿼터 끝 다음 날이다(빈틈·겹침이 없다).
+// 끝 날짜는 회장단·총무·admin이 화면에서 정한다(attendance_settings, period_id 'quarters', key '26-3Q.end',
+// value 20261003). 정하지 않은 쿼터는 아래 표, 표에도 없으면 기본 규칙을 쓴다.
+export type QuarterEnds = Record<string, string>;
+
+// 확인한 쿼터 끝 날짜. 예전 내부운영 시트는 쿼터마다 탭을 새로 썼다('출결(겨울+에듀)'·'출석체크(여름+에듀)' 등).
+// scripts/nut/importPastAttendance.ts 미리보기가 탭마다 첫·마지막 기록 날짜를 출력하니, 확인한 날짜를 여기 넣거나
+// 화면에서 정한다.
+export const DEFAULT_QUARTER_ENDS: QuarterEnds = {
+  "26-3Q": "2026-10-03", // 여름+에듀, 에듀세션 끝
+};
+
+// 표에 없는 쿼터: 1Q는 4월 중순(겨울+에듀), 2Q는 6월 말, 3Q는 10월 초(여름+에듀), 4Q는 12월 말.
+const FALLBACK_ENDS = ["04-15", "06-30", "10-03", "12-31"] as const;
 
 export type Quarter = { key: string; year: number; quarter: number; start: string; end: string };
 
-function quarterFrom(year: number, quarter: number): Quarter {
-  const [first, last] = QUARTER_MONTHS[quarter - 1]!;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const lastDay = new Date(Date.UTC(year, last, 0)).getUTCDate();
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const keyOf = (year: number, quarter: number) => `${pad2(year % 100)}-${quarter}Q`;
+export const addDays = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const shift = (year: number, quarter: number, by: number) => {
+  const index = year * 4 + quarter - 1 + by;
+  return [Math.floor(index / 4), (index % 4) + 1] as const;
+};
+const endOf = (year: number, quarter: number, ends: QuarterEnds) => {
+  const key = keyOf(year, quarter);
+  return ends[key] ?? DEFAULT_QUARTER_ENDS[key] ?? `${year}-${FALLBACK_ENDS[quarter - 1]}`;
+};
+
+function quarterFrom(year: number, quarter: number, ends: QuarterEnds): Quarter {
+  const [prevYear, prevQuarter] = shift(year, quarter, -1);
   return {
-    key: `${pad(year % 100)}-${quarter}Q`,
+    key: keyOf(year, quarter),
     year,
     quarter,
-    start: `${year}-${pad(first)}-01`,
-    end: `${year}-${pad(last)}-${lastDay}`,
+    start: addDays(endOf(prevYear, prevQuarter, ends), 1),
+    end: endOf(year, quarter, ends),
   };
 }
 
-// "2026-10-03" → 26-4Q
-export function quarterOfDate(date: string): Quarter {
-  const month = Number(date.slice(5, 7));
-  return quarterFrom(Number(date.slice(0, 4)), QUARTER_MONTHS.findIndex(([, last]) => month <= last) + 1);
+// "2026-10-03" → 26-3Q. ends: 저장된 끝 날짜(getQuarterEnds). 쿼터 끝이 해를 넘길 수도 있어서 앞뒤 해까지 본다.
+export function quarterOfDate(date: string, ends: QuarterEnds = {}): Quarter {
+  const year = Number(date.slice(0, 4));
+  for (let index = (year - 1) * 4; index < (year + 2) * 4; index++) {
+    const quarter = quarterFrom(Math.floor(index / 4), (index % 4) + 1, ends);
+    if (quarter.start <= date && date <= quarter.end) return quarter;
+  }
+  // ponytail: 저장된 끝 날짜가 꼬였을 때만 온다(저장할 때 막는다). 달력 쿼터로 둔다.
+  return quarterFrom(year, [2, 6, 8, 12].findIndex((last) => Number(date.slice(5, 7)) <= last) + 1, ends);
 }
 
 // "26-4Q" → 26-4Q. 형식이 틀리면 null.
-export function parseQuarter(key: string): Quarter | null {
+export function parseQuarter(key: string, ends: QuarterEnds = {}): Quarter | null {
   const match = key.match(/^(\d{2})-([1-4])Q$/);
-  return match ? quarterFrom(2000 + Number(match[1]), Number(match[2])) : null;
+  return match ? quarterFrom(2000 + Number(match[1]), Number(match[2]), ends) : null;
 }
 
+export const nextQuarter = (quarter: Quarter, ends: QuarterEnds = {}) =>
+  quarterFrom(...shift(quarter.year, quarter.quarter, 1), ends);
+export const previousQuarter = (quarter: Quarter, ends: QuarterEnds = {}) =>
+  quarterFrom(...shift(quarter.year, quarter.quarter, -1), ends);
+
 // from부터 to까지, 최근 쿼터가 위로.
-export function quarterRange(from: Quarter, to: Quarter): Quarter[] {
+export function quarterRange(from: Quarter, to: Quarter, ends: QuarterEnds = {}): Quarter[] {
   const list: Quarter[] = [];
   for (let { year, quarter } = to; year * 4 + quarter >= from.year * 4 + from.quarter; ) {
-    list.push(quarterFrom(year, quarter));
+    list.push(quarterFrom(year, quarter, ends));
     if (--quarter === 0) [year, quarter] = [year - 1, 4];
   }
   return list;
+}
+
+// 쿼터 끝 날짜를 end로 바꿔도 되는지. 그 쿼터가 시작 전에 끝나거나 다음 쿼터가 없어지면 안 된다. 되면 null, 아니면 이유.
+export function checkQuarterEnd(quarter: Quarter, end: string, ends: QuarterEnds = {}): string | null {
+  const next = nextQuarter(quarter, ends);
+  if (end < quarter.start) return `${quarter.key}는 ${quarter.start}에 시작해서 그 전에 끝날 수 없습니다.`;
+  if (end >= next.end) return `다음 쿼터(${next.key})가 ${next.end}에 끝나서 ${quarter.key}는 그 전에 끝나야 합니다.`;
+  return null;
+}
+
+const QUARTER_SETTINGS = "quarters";
+const toInt = (date: string) => Number(date.replaceAll("-", ""));
+const fromInt = (value: number) => String(value).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+
+export async function getQuarterEnds(): Promise<QuarterEnds> {
+  const rows = await prisma.nutAttendanceSetting.findMany({ where: { periodId: QUARTER_SETTINGS } });
+  return Object.fromEntries(rows.map((row) => [row.key.replace(/\.end$/, ""), fromInt(row.value)]));
+}
+
+// 쿼터 기간을 바꾼다. 끝을 바꾸면 다음 쿼터 시작이, 시작을 바꾸면 앞 쿼터 끝이 따라 바뀐다. 되면 null, 아니면 이유.
+export async function saveQuarterDates(key: string, change: { start: string } | { end: string }) {
+  const ends = await getQuarterEnds();
+  const quarter = parseQuarter(key, ends);
+  if (!quarter) return "쿼터 형식이 틀렸습니다.";
+  const date = "start" in change ? change.start : change.end;
+  if (Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) return `${date}는 없는 날짜입니다.`;
+  const [target, end] = "start" in change ? [previousQuarter(quarter, ends), addDays(change.start, -1)] : [quarter, change.end];
+  const problem = checkQuarterEnd(target, end, ends);
+  if (problem) return problem;
+  await saveRule(QUARTER_SETTINGS, `${target.key}.end`, toInt(end));
+  return null;
 }
 
 // 한국 시간 오늘.
 const todayKst = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 // 고른 쿼터(없거나 형식이 틀리면 지금 쿼터).
-export const quarterOrCurrent = (key: string | null | undefined) => (key && parseQuarter(key)) || quarterOfDate(todayKst());
+export const quarterOrCurrent = (key: string | null | undefined, ends: QuarterEnds = {}) =>
+  (key && parseQuarter(key, ends)) || quarterOfDate(todayKst(), ends);
 
 // 그 쿼터에 활동하던 기수. 반기(1H=1~6월, 2H=7~12월)마다 운영 기수(N, NUT 반기의 operating_cohort)와
 // 학기 초에 들어오는 신입 기수(N+1)가 있다. 신입은 학기 쿼터(2Q·4Q)에 들어오므로 방학 쿼터(1Q·3Q)는
@@ -191,7 +252,7 @@ const periodContaining = (quarter: Quarter) => {
 
 // 벌점·벌금 기준을 고칠 반기: 쿼터가 속한 NUT 반기. 없으면 null.
 export async function periodForQuarter(quarterKey: string | null | undefined) {
-  return (await periodContaining(quarterOrCurrent(quarterKey)))?.id ?? null;
+  return (await periodContaining(quarterOrCurrent(quarterKey, await getQuarterEnds())))?.id ?? null;
 }
 
 // 쿼터 안의 기록과 명단을 돌려준다. 기록이 없는 사람도 0점으로 보인다.
@@ -200,8 +261,9 @@ export async function periodForQuarter(quarterKey: string | null | undefined) {
 // former: 그 쿼터 명단에 없는 회원(지금 쿼터에서 acting이 아니게 된 회원)의 기록. 화면이 합계에서 뺀다.
 // 벌점·벌금 기준은 반기별 설정이라 쿼터가 속한 NUT 반기의 것을 쓴다.
 export async function getAttendance(quarterKey: string | null | undefined, canEdit: boolean) {
-  const current = quarterOfDate(todayKst());
-  const quarter = quarterOrCurrent(quarterKey);
+  const ends = await getQuarterEnds();
+  const current = quarterOfDate(todayKst(), ends);
+  const quarter = quarterOrCurrent(quarterKey, ends);
   const [period, first, records, members, resetRows, people] = await Promise.all([
     periodContaining(quarter),
     prisma.nutAttendanceRecord.aggregate({ _min: { date: true } }),
@@ -248,7 +310,7 @@ export async function getAttendance(quarterKey: string | null | undefined, canEd
   return {
     quarter: { key: quarter.key, start: quarter.start, end: quarter.end, current: isCurrent },
     // 첫 기록의 쿼터부터 지금 쿼터까지(최근 것이 위로).
-    quarters: quarterRange(first._min.date ? quarterOfDate(dateOnly(first._min.date)) : current, current).map((q) => q.key),
+    quarters: quarterRange(first._min.date ? quarterOfDate(dateOnly(first._min.date), ends) : current, current, ends).map((q) => q.key),
     // 벌점·벌금 기준을 가져온 반기. 없으면 기본값이고 기준을 고칠 수 없다.
     period: period ? { id: period.id, label: period.label } : null,
     cohorts: cohorts.map((cohort) => `${cohort}기`),
@@ -372,7 +434,7 @@ export async function clearPenalties(through: string) {
 
 // 그 쿼터 중 가장 최근 초기화를 취소한다. 그 전 초기화가 있으면 그것이 다시 기준이 된다.
 export async function undoLastClear(quarterKey: string | null | undefined) {
-  const quarter = quarterOrCurrent(quarterKey);
+  const quarter = quarterOrCurrent(quarterKey, await getQuarterEnds());
   const last = await prisma.nutAttendanceReset.findFirst({
     where: { clearedThrough: { gte: new Date(`${quarter.start}T00:00:00Z`), lte: new Date(`${quarter.end}T00:00:00Z`) } },
     orderBy: { createdAt: "desc" },

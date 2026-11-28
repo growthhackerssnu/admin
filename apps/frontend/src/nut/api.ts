@@ -311,6 +311,13 @@ export const attendanceApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ quarter }),
     }),
+  // 쿼터 기간(벌금 기간). 끝을 바꾸면 다음 쿼터 시작이, 시작을 바꾸면 앞 쿼터 끝이 따라 바뀐다.
+  saveQuarter: (quarter: string, change: { start: string } | { end: string }) =>
+    request<AttendanceData>("/api/v1/attendance/quarters", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quarter, ...change }),
+    }),
   // key: '<규칙 id>.points'·'<규칙 id>.fine'·'session-minutes'
   saveRule: (quarter: string, key: string, value: number) =>
     request<AttendanceData>("/api/v1/attendance/rules", {
