@@ -11,10 +11,16 @@ import { ApiClientError, getMe, peekCached, type Me } from "../../hr/lib/api";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import {
+  outcomeLabels,
+  type Outcome,
+} from "../../dh/listup/review/historyContracts";
+import {
+  getDhCompanyLink,
   getProject,
   peekProject,
   ProjectsApiError,
   type Project,
+  type DhCompanyLink,
   type ProjectDetail as Detail,
   type ProjectMember,
   type PublicInfo,
@@ -42,6 +48,7 @@ export function ProjectDetail() {
   );
   const [project, setProject] = useState<Detail>();
   const [error, setError] = useState<string>();
+  const [dh, setDh] = useState<DhCompanyLink | null>(null);
 
   useEffect(() => {
     if (session === undefined) return;
@@ -72,6 +79,21 @@ export function ProjectDetail() {
       }
     })();
   }, [session, notionPageId]);
+
+  // 대협봇 연락 이력은 대협 권한(admin·대협 팀원)만 받는다. alumni는 부르지도 않고,
+  // 권한 없는 acting은 서버가 403을 주므로 조용히 안 보여준다.
+  const canSeeDh = me !== undefined && me.role !== "alumni";
+  useEffect(() => {
+    setDh(null);
+    if (!canSeeDh || !notionPageId) return;
+    let alive = true;
+    getDhCompanyLink(notionPageId)
+      .then((link) => alive && setDh(link))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [canSeeDh, notionPageId]);
 
   const view: Project | undefined = project ?? summary;
   if (session === undefined || session === null || (!error && (!view || !me))) {
@@ -151,6 +173,11 @@ export function ProjectDetail() {
           {members.length > 0 && (
             <Descriptions.Item label="참여인원">
               <MemberLinks members={members} />
+            </Descriptions.Item>
+          )}
+          {dh && (
+            <Descriptions.Item label="대협봇">
+              <DhCompanySummary link={dh} />
             </Descriptions.Item>
           )}
         </Descriptions>
@@ -255,6 +282,30 @@ function MemberLinks({ members }: { members: ProjectMember[] }) {
           <span className="project-member-cohort">{m.cohort}기</span>
         </Link>
       ))}
+    </span>
+  );
+}
+
+// 이 백서의 기업이 대협봇에서 어떻게 연락됐는지 한 줄로 보여주고 재수주 화면으로 잇는다.
+function DhCompanySummary({ link }: { link: DhCompanyLink }) {
+  const last = link.lastContact;
+  const outcome =
+    last?.outcomeStatus && last.outcomeStatus in outcomeLabels
+      ? outcomeLabels[last.outcomeStatus as Outcome]
+      : "결과 미기록";
+  return (
+    <span className="project-members">
+      <span>
+        {link.company.name} · 프로젝트 {link.projectCount}건 ·{" "}
+        {last
+          ? `마지막 연락 ${last.sentAt.slice(0, 10)} (${outcome}, ${last.ownerName} 담당)`
+          : "발송 기록 없음"}
+      </span>
+      <Link
+        to={`/dh?${new URLSearchParams({ view: "collaboration-history", historyCompany: link.company.id })}`}
+      >
+        대협봇에서 보기
+      </Link>
     </span>
   );
 }

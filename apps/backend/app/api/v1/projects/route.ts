@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
-import { requireExternalLead } from "@/dh/lib/humanReview/access";
+import { requireExternalLead, requireExternalReader } from "@/dh/lib/humanReview/access";
 import { withIdempotency } from "@/dh/lib/idempotency";
 import { assertProjectRefs, assertQuarterMatchesSource, httpUrl, projectFields, serializeProject } from "@/dh/lib/projects";
 import { ApiError } from "@/dh/lib/errors";
@@ -23,6 +23,41 @@ const createInput = z.object({
   sourceOutreachId: z.string().min(1).optional(),
   expectedSourceOutreachVersion: z.number().int().positive().optional(),
 }).strict();
+
+// GET /projects?notionPageId= — Projects 앱 백서(Notion Projects DB 행)에 이어진 대협 기업과
+// 그 기업의 마지막 연락. 가져온 프로젝트 행의 notionPageId로만 잇고 이름으로 추측하지 않는다.
+// 이어진 행이 없으면 data는 null이다.
+export const GET = withListupApiHandler(async (req, { member }) => {
+  requireExternalReader(member);
+  const notionPageId = new URL(req.url).searchParams.get("notionPageId")?.trim();
+  if (!notionPageId) throw new ApiError("VALIDATION_ERROR", "notionPageId가 필요합니다.");
+  const project = await prisma.pastProject.findUnique({
+    where: { notionPageId },
+    select: { company: { select: { id: true, name: true, _count: { select: { pastProjects: true } } } } },
+  });
+  if (!project) return { body: { data: null } };
+  const { company } = project;
+  const last = await prisma.sentMessage.findFirst({
+    where: { outreach: { companyId: company.id } },
+    orderBy: [{ sentAt: "desc" }, { id: "desc" }],
+    select: { sentAt: true, outreach: { select: { outcomeStatus: true, owner: { select: { displayName: true } } } } },
+  });
+  return {
+    body: {
+      data: {
+        company: { id: company.id, name: company.name },
+        projectCount: company._count.pastProjects,
+        lastContact: last
+          ? {
+              sentAt: last.sentAt.toISOString(),
+              outcomeStatus: last.outreach.outcomeStatus,
+              ownerName: last.outreach.owner.displayName,
+            }
+          : null,
+      },
+    },
+  };
+});
 
 const duplicateSource = (projectId: string) =>
   new ApiError("ALREADY_EXISTS", "이 수주 작업에서 이미 프로젝트가 등록됐습니다.", { details: { projectId } });

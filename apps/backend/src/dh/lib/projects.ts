@@ -29,6 +29,8 @@ export function serializeProject(row: PastProject) {
   return {
     id: row.id,
     companyId: row.companyId,
+    // Projects 앱(/projects/:notionPageId) 백서와 같은 Notion Projects DB 행이다. 직접 등록한 행은 null.
+    notionPageId: row.notionPageId,
     title: row.title,
     year: row.year,
     quarter: row.quarter,

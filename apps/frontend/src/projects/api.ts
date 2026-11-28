@@ -157,3 +157,24 @@ export function prefetchProject(notionPageId: string, userId: string): void {
 export function projectPath(notionPageId: string): string {
   return `/projects/${notionPageId}`;
 }
+
+/** 이 백서에 이어진 대협봇 기업과 마지막 연락(대협 권한이 있는 사람만 받는다). */
+export interface DhCompanyLink {
+  company: { id: string; name: string };
+  projectCount: number;
+  lastContact: {
+    sentAt: string;
+    outcomeStatus: string | null;
+    ownerName: string;
+  } | null;
+}
+
+// dh의 /api/v1/projects?notionPageId= — 대협이 가져온 프로젝트 행의 Notion ID로 잇는다.
+// 이어진 기업이 없으면 null.
+export function getDhCompanyLink(
+  notionPageId: string,
+): Promise<DhCompanyLink | null> {
+  return request<DhCompanyLink | null>(
+    `/api/v1/projects?${new URLSearchParams({ notionPageId })}`,
+  );
+}
