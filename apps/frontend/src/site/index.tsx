@@ -81,6 +81,7 @@ export default function SiteEditor() {
   const [content, setContent] = useState<SiteContent>(EMPTY_CONTENT);
   const [lists, setLists] = useState<SiteLists | null>(null);
   const [records, setRecords] = useState<PublicProject[]>([]);
+  const [recordsDirty, setRecordsDirty] = useState(false);
   const [whitepapers, setWhitepapers] = useState<WhitepaperOption[]>([]);
   // null: 못 받았거나 승인 권한이 없음(관리자·PR팀만) — 그 구역을 안 보여준다.
   const [requests, setRequests] = useState<ProjectRequest[] | null>(null);
@@ -155,10 +156,11 @@ export default function SiteEditor() {
   async function save() {
     setSaving(true);
     try {
-      const saved = await saveSite(content, records);
+      const saved = await saveSite(content, recordsDirty ? records : undefined);
       setSavedAt(saved.updatedAt);
       setLists(saved);
       setRecords(saved.publicProjects);
+      setRecordsDirty(false);
       setDirty(false);
       message.success("저장했습니다. 홈페이지에 반영됐습니다.");
     } catch (err) {
@@ -267,6 +269,7 @@ export default function SiteEditor() {
                       hidden={content.projects.hidden}
                       onChange={(next) => {
                         setRecords(next);
+                        setRecordsDirty(true);
                         setDirty(true);
                       }}
                       onHiddenChange={(hidden) => {

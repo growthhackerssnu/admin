@@ -23,18 +23,22 @@ type View =
   | "teams"
   | "settings"
   | "accounts"
-  | "tax";
+  | "corporate"
+  | "vat"
+  | "withholding";
 
 // 사이드바의 NUT 세 항목: 재무 현황(요약·거래 내역·청구서) / 예산·운영(예산·팀별 지원비·설정·환급 계좌) / 세금.
 export type NutSection = "status" | "budget" | "tax";
 const SECTION_VIEWS: Record<NutSection, View[]> = {
   status: ["overview", "ledger", "claims"],
   budget: ["budget", "teams", "settings", "accounts"],
-  tax: ["tax"],
+  tax: ["corporate", "vat", "withholding"],
 };
 
 function initialView(section: NutSection): View {
-  const saved = new URLSearchParams(window.location.search).get("tab") as View | null;
+  const tab = new URLSearchParams(window.location.search).get("tab");
+  // 세금이 한 화면이던 때의 링크(?tab=tax)는 첫 탭(법인세)으로 연다.
+  const saved = (tab === "tax" ? "corporate" : tab) as View | null;
   return saved && SECTION_VIEWS[section].includes(saved) ? saved : SECTION_VIEWS[section][0]!;
 }
 
@@ -145,7 +149,9 @@ export default function App({ section = "status" }: { section?: NutSection }) {
     { id: "claims", label: "청구서", badge: waiting || undefined },
     { id: "budget", label: "예산" },
     { id: "teams", label: "팀별 지원비" },
-    { id: "tax", label: "세금" },
+    { id: "corporate", label: "법인세" },
+    { id: "vat", label: "부가세" },
+    { id: "withholding", label: "원천징수세" },
     { id: "settings", label: "설정" },
     ...(data.viewer.canEdit
       ? [{ id: "accounts" as const, label: "환급 계좌" }]
@@ -231,7 +237,9 @@ export default function App({ section = "status" }: { section?: NutSection }) {
             )}
             {view === "teams" && <TeamsView />}
             {view === "settings" && <SettingsView />}
-            {view === "tax" && <TaxView />}
+            {(view === "corporate" || view === "vat" || view === "withholding") && (
+              <TaxView kind={view} />
+            )}
             {view === "accounts" && data.viewer.canEdit && (
               <RefundAccountsView />
             )}
