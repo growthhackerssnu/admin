@@ -1,5 +1,6 @@
 import { App as AntApp, Alert, ConfigProvider, Select, Skeleton } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { signOut } from "../lib/supabase";
 import { fetchOverview } from "./api";
@@ -24,27 +25,22 @@ type View =
   | "accounts"
   | "tax";
 
-function initialView(): View {
-  const saved = new URLSearchParams(window.location.search).get(
-    "tab",
-  ) as View | null;
-  return saved &&
-    [
-      "overview",
-      "ledger",
-      "claims",
-      "budget",
-      "teams",
-      "settings",
-      "accounts",
-      "tax",
-    ].includes(saved)
-    ? saved
-    : "overview";
+// 사이드바의 NUT 세 항목: 재무 현황(요약·거래 내역·청구서) / 예산·운영(예산·팀별 지원비·설정·환급 계좌) / 세금.
+export type NutSection = "status" | "budget" | "tax";
+const SECTION_VIEWS: Record<NutSection, View[]> = {
+  status: ["overview", "ledger", "claims"],
+  budget: ["budget", "teams", "settings", "accounts"],
+  tax: ["tax"],
+};
+
+function initialView(section: NutSection): View {
+  const saved = new URLSearchParams(window.location.search).get("tab") as View | null;
+  return saved && SECTION_VIEWS[section].includes(saved) ? saved : SECTION_VIEWS[section][0]!;
 }
 
-export default function App() {
+export default function App({ section = "status" }: { section?: NutSection }) {
   const { message } = AntApp.useApp();
+  const navigate = useNavigate();
   const [data, setData] = useState<FinanceOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -54,7 +50,7 @@ export default function App() {
     try {
       const next = await fetchOverview(periodId);
       setData(next);
-      setView((current) => current ?? initialView());
+      setView((current) => current ?? initialView(section));
     } catch (err) {
       setError(
         err instanceof Error
@@ -62,7 +58,7 @@ export default function App() {
           : "NUT 데이터를 불러오지 못했습니다.",
       );
     }
-  }, []);
+  }, [section]);
 
   useEffect(() => {
     void load(
@@ -143,7 +139,7 @@ export default function App() {
       ? claim.status === "review" || claim.status === "approved"
       : claim.mine && claim.status === "review",
   ).length;
-  const tabs: Array<{ id: View; label: string; badge?: number }> = [
+  const allTabs: Array<{ id: View; label: string; badge?: number }> = [
     { id: "overview", label: "요약" },
     { id: "ledger", label: "거래 내역" },
     { id: "claims", label: "청구서", badge: waiting || undefined },
@@ -155,6 +151,7 @@ export default function App() {
       ? [{ id: "accounts" as const, label: "환급 계좌" }]
       : []),
   ];
+  const tabs = allTabs.filter((tab) => SECTION_VIEWS[section].includes(tab.id));
 
   return (
     <NutContext.Provider value={context}>
@@ -198,7 +195,7 @@ export default function App() {
             />
           )}
 
-          <nav className="nut-tabs" aria-label="NUT 화면">
+          {tabs.length > 1 && <nav className="nut-tabs" aria-label="NUT 화면">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -215,10 +212,19 @@ export default function App() {
                 ) : null}
               </button>
             ))}
-          </nav>
+          </nav>}
 
           <section className="nut-body">
-            {view === "overview" && <OverviewView onOpen={setView} />}
+            {view === "overview" && (
+              <OverviewView
+                onOpen={(next) => {
+                  // 요약에서 다른 항목(예산 등)으로 가는 링크는 그 항목 주소로 옮긴다.
+                  const target = (Object.keys(SECTION_VIEWS) as NutSection[]).find((key) => SECTION_VIEWS[key].includes(next));
+                  if (!target || target === section) setView(next);
+                  else navigate(`${target === "status" ? "/nut" : `/nut/${target}`}?tab=${next}&period=${data.period.id}`);
+                }}
+              />
+            )}
             {view === "ledger" && <LedgerView />}
             {view === "claims" && <ClaimsView />}
             {view === "budget" && (

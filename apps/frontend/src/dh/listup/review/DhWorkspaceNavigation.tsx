@@ -6,7 +6,15 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { WorkspaceSectionSidebar } from "@/components/ui/workspace-section-sidebar";
-import { historyTabs, type HistoryTab } from "./historyNavigation";
+import type { AppKey } from "@dhbot/ui-shell";
+import type { HistoryTab } from "./historyNavigation";
+
+// 대협봇 보기 → 사이드바 항목(신규 기업 발굴 / 재수주 / 기업 관리)
+const APP_OF: Record<HistoryTab, AppKey> = {
+  review: "dh",
+  "collaboration-history": "dhRewin",
+  "contact-history": "dhCompanies",
+};
 
 export function DhWorkspaceNavigation({
   value,
@@ -19,10 +27,8 @@ export function DhWorkspaceNavigation({
 }) {
   return (
     <WorkspaceSectionSidebar
-      title="대협봇"
-      showTitle={false}
-      value={value}
-      items={historyTabs}
+      current={APP_OF[value]}
+      views={{ dh: "review", dhRewin: "collaboration-history", dhCompanies: "contact-history" }}
       onChange={onChange}
       footer={
         <SidebarMenu>
