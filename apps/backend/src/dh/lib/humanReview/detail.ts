@@ -4,12 +4,15 @@ import {
   reviewCandidateInclude,
   serializeReviewCandidate,
   serializeReviewDecision,
+  type PhotoFinder,
 } from "./serializers";
 
 export async function getReviewCandidateDetail(
   tx: Prisma.TransactionClient,
   candidateId: string,
   viewerId: string,
+  // 트랜잭션 안에서 노션 명단을 기다리지 않도록 호출하는 쪽이 미리 불러 넘긴다.
+  photo?: PhotoFinder,
 ) {
   const row = await tx.candidate.findUnique({
     where: { id: candidateId },
@@ -25,7 +28,7 @@ export async function getReviewCandidateDetail(
     where: { id: { in: ids }, companyId: row.companyId },
   }) : [];
   return {
-    ...serializeReviewCandidate(row, viewerId),
+    ...serializeReviewCandidate(row, viewerId, photo),
     research: row.currentResearch ? {
       id: row.currentResearch.id,
       createdAt: row.currentResearch.createdAt.toISOString(),
@@ -47,7 +50,7 @@ export async function getReviewCandidateDetail(
       missingInformation: row.currentResearch.missingInformation,
     } : null,
     latestDecision: row.activeReviewDecision
-      ? serializeReviewDecision(row.activeReviewDecision)
+      ? serializeReviewDecision(row.activeReviewDecision, photo)
       : null,
   };
 }

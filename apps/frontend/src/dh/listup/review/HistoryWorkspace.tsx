@@ -1,3 +1,4 @@
+import { PersonName } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Search, ArrowLeft } from "lucide-react";
@@ -918,9 +919,13 @@ export function HistoryWorkspace({
                       </TableCell>
                     )}
                     <TableCell>
-                      {collaboration
-                        ? p?.ownerName || "미기록"
-                        : (previous?.owner.name ?? "—")}
+                      {collaboration ? (
+                        p?.ownerName ? <PersonName name={p.ownerName} photo={p.ownerPhoto} /> : "미기록"
+                      ) : previous ? (
+                        <PersonName name={previous.owner.name} photo={previous.owner.photo} />
+                      ) : (
+                        "—"
+                      )}
                     </TableCell>
                     <TableCell>
                       {work ? (
@@ -944,7 +949,7 @@ export function HistoryWorkspace({
                             }
                           />
                           <small className="ds-table-secondary">
-                            {work.owner.name}
+                            <PersonName name={work.owner.name} photo={work.owner.photo} size={16} />
                           </small>
                         </div>
                       ) : (
@@ -1126,8 +1131,13 @@ export function HistoryWorkspace({
                       )}
                       <dt>담당</dt>
                       <dd>
-                        {selected.sends[0]?.owner.name ??
-                          (latestProject(selected)?.ownerName || "미기록")}
+                        {selected.sends[0] ? (
+                          <PersonName name={selected.sends[0].owner.name} photo={selected.sends[0].owner.photo} />
+                        ) : latestProject(selected)?.ownerName ? (
+                          <PersonName name={latestProject(selected)!.ownerName} photo={latestProject(selected)!.ownerPhoto} />
+                        ) : (
+                          "미기록"
+                        )}
                       </dd>
                       <dt>관계자</dt>
                       <dd>
@@ -1167,7 +1177,7 @@ export function HistoryWorkspace({
                           label={selected.work.sent ? "발송 완료" : "작성 중"}
                           tone={selected.work.sent ? "success" : "neutral"}
                         />
-                        <p>{selected.work.owner.name} 담당</p>
+                        <p><PersonName name={selected.work.owner.name} photo={selected.work.owner.photo} /> 담당</p>
                       </>
                     ) : (
                       <p className="hw-muted">아직 시작하지 않았습니다.</p>
@@ -1346,7 +1356,12 @@ function ProjectItem({
       <strong>{p.title}</strong>
       <p className="hw-muted">
         {p.status ? projectLabels[p.status] : "상태 미기록"}
-        {p.ownerName && ` · 담당 ${p.ownerName}`}
+        {p.ownerName && (
+          <>
+            {" · 담당 "}
+            <PersonName name={p.ownerName} photo={p.ownerPhoto} size={16} />
+          </>
+        )}
         {p.contactName && ` · 관계자 ${p.contactName}`}
       </p>
       {p.summary && <p>{p.summary}</p>}
@@ -1392,7 +1407,7 @@ function SendItem({
         />
       </div>
       <p className="hw-muted">
-        {dateLabel(s.at)} · {s.owner.name} → {s.recipient.name} (
+        {dateLabel(s.at)} · <PersonName name={s.owner.name} photo={s.owner.photo} size={16} /> → {s.recipient.name} (
         {s.recipient.channel === "linkedin" ? "LinkedIn" : "이메일"})
       </p>
       {s.response ? (

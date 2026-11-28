@@ -13,6 +13,18 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-    transform: scale(2.6);
+  transform: scale(2.6);
   transform-origin: 50% 25%;
+}
+.person-avatar--initial {
+  background: var(--ds-brand-100);
+  color: var(--ds-brand-700);
+  font-weight: 600;
+}
+.person-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  vertical-align: middle;
 }
