@@ -33,9 +33,11 @@ export interface BudgetNode {
   formulaKey?: string;
   formulaExpression?: string;
   note?: string;
-  // 아래 값은 가장 아래 지출 항목에만 있다.
-  // 종료 = 이번 반기에 이 항목으로 더 나갈 돈 없음.
+  // 종료 = 이번 반기에 이 항목으로 더 나갈 돈 없음. 지출 항목이면 어느 단계에나 있다.
+  // closed는 자기 표시, closedByParent는 상위 항목이 종료돼서 종료로 보는지.
   closed?: boolean;
+  closedByParent?: boolean;
+  // 아래 값은 가장 아래 지출 항목에만 있다.
   // 정기 지출: 회당 금액 × 이번 반기 총 횟수. paidCount는 이 항목으로 기록된 지출 건수.
   recurringAmount?: number;
   recurringCount?: number;

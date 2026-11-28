@@ -534,6 +534,14 @@
 .nut-inline-form label {
   min-width: 180px;
 }
+/* 체크박스는 위 label 규칙(세로 쌓기)에서 뺀다. */
+.nut-inline-form label.ant-checkbox-wrapper {
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+  font-size: var(--ds-type-body-2);
+  font-weight: 400;
+}
 .nut-entry-editor label small,
 .nut-inline-form label small,
 .nut-form-grid label small {
@@ -631,7 +639,7 @@
 /* ---------- 예산 ---------- */
 .nut-tree__row {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) repeat(3, 124px) 240px;
+  grid-template-columns: minmax(200px, 1fr) repeat(3, 124px) 280px;
   align-items: center;
   gap: var(--ds-space-3);
   padding: var(--ds-space-2) 0;
@@ -730,6 +738,129 @@ button.nut-tree__toggle:hover {
 .nut-recurring .ant-input-number-group-wrapper {
   width: 160px;
 }
+/* 종료 표시. 상위 항목이 종료되면 아래 줄은 흐리게. */
+.nut-tag {
+  display: inline-block;
+  margin-left: var(--ds-space-2);
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--ds-gray-100);
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.nut-tag--muted {
+  font-weight: 400;
+}
+.nut-tree__row--dim > :not(.nut-tree__actions) {
+  opacity: 0.55;
+}
+
+/* 항목 수정: 이름 → 예산 정하는 방법 → 더보기 순서로 한 줄씩. */
+.nut-node-editor {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ds-space-4);
+}
+.nut-node-editor__name {
+  max-width: 420px;
+}
+.nut-node-editor__budget {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+}
+.nut-node-editor__label {
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+}
+.nut-unit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ds-space-3);
+}
+.nut-unit__times {
+  padding-bottom: 6px;
+  color: var(--nut-muted);
+  font-size: 18px;
+}
+.nut-unit__quantity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-label-gap);
+}
+.nut-term {
+  display: inline-flex;
+  gap: var(--ds-space-1);
+}
+.nut-term .ant-select {
+  min-width: 88px;
+}
+.nut-term .ant-input-number {
+  width: 120px;
+}
+.nut-formula {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-1);
+  width: 100%;
+}
+.nut-formula > label {
+  width: 100%;
+}
+.nut-formula__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.nut-formula__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+}
+.nut-formula__op {
+  width: 64px;
+}
+.nut-formula__readonly {
+  margin: 0;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-radius: var(--radius);
+  background: var(--ds-surface-canvas);
+}
+.nut-formula__preview {
+  margin: 0;
+  color: var(--nut-muted);
+  font-variant-numeric: tabular-nums;
+}
+.nut-formula__preview strong {
+  color: var(--ds-text-strong);
+}
+.nut-more summary {
+  cursor: pointer;
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+}
+.nut-more summary small {
+  margin-left: var(--ds-space-1);
+  color: var(--nut-muted);
+  font-weight: 400;
+}
+.nut-more__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+  margin-top: var(--ds-space-3);
+}
+.nut-more__body .nut-projection-fields {
+  flex: 1 1 100%;
+}
+
 .nut-tree__actions {
   display: flex;
   justify-content: flex-end;

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { carryOverLine, projectPeriod, type ProjectionLine } from "./financeRepository";
+import {
+  carryOverLine,
+  checkFormula,
+  closedByAncestor,
+  FormulaError,
+  projectPeriod,
+  type ProjectionLine,
+} from "./financeRepository";
 
 const line = (overrides: Partial<ProjectionLine>): ProjectionLine => ({
   id: "x",
@@ -103,5 +110,50 @@ describe("다음 반기로 이월", () => {
 
   it("없으면 이전 반기 이름으로 잔금 줄을 만들고, 음수는 0원", () => {
     expect(carryOverLine(["프로젝트 수입"], source, -10)).toMatchObject({ name: "26-2 잔금", budget: 0 });
+  });
+});
+
+describe("상위 항목 종료", () => {
+  const nodes = [
+    { id: "major", parentId: null, closed: true },
+    { id: "middle", parentId: "major", closed: false },
+    { id: "minor", parentId: "middle", closed: false },
+    { id: "other", parentId: null, closed: false },
+    { id: "other-minor", parentId: "other", closed: true },
+  ];
+
+  it("대분류를 종료하면 아래 중분류·소분류가 모두 종료로 잡힌다", () => {
+    expect([...closedByAncestor(nodes)].sort()).toEqual(["middle", "minor"]);
+  });
+
+  it("자기만 종료한 항목은 상위 종료가 아니고, 상위 표시가 없으면 아무것도 물려받지 않는다", () => {
+    const inherited = closedByAncestor(nodes);
+    expect(inherited.has("other-minor")).toBe(false);
+    expect(inherited.has("major")).toBe(false);
+    expect(closedByAncestor(nodes.map((node) => ({ ...node, closed: false }))).size).toBe(0);
+  });
+});
+
+describe("계산식 확인", () => {
+  const values = new Map([
+    ["summer-participants", 13],
+    ["unit", 20_000],
+  ]);
+
+  it("설정에 있는 이름과 함수는 통과한다", () => {
+    expect(() => checkFormula("80000 * summer-participants", values)).not.toThrow();
+    expect(() => checkFormula("round(unit * 1.5) + max(1, 2)", values)).not.toThrow();
+  });
+
+  it("없는 이름은 한글 메시지로 모두 알려준다", () => {
+    expect(() => checkFormula("summer-participant * unitt + unitt", values)).toThrow(
+      /설정에 없는 이름이 있습니다: summer-participant, unitt\./,
+    );
+    expect(() => checkFormula("summer-participant", values)).toThrow(FormulaError);
+  });
+
+  it("문법 오류도 FormulaError로 돌려준다", () => {
+    expect(() => checkFormula("unit * (2 + 3", values)).toThrow(FormulaError);
+    expect(() => checkFormula("unit / 0", values)).toThrow(/0으로 나눌 수 없습니다/);
   });
 });

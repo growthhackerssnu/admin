@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getAuthenticatedMember } from "./auth";
 import { Prisma } from "@/generated/prisma";
 import { ApiError, errorBody } from "./errors";
-import { ClaimStateError, ParameterInUseError } from "./financeRepository";
+import { ClaimStateError, FormulaError, ParameterInUseError } from "./financeRepository";
 import { canEditFinance } from "./respond";
 
 type AuthedMember = Awaited<ReturnType<typeof getAuthenticatedMember>>;
@@ -29,7 +29,7 @@ export function withApiHandler(
       if (error instanceof ApiError) return NextResponse.json(errorBody(error, requestId), { status: error.status });
       // 업무 규칙 위반은 화면에 그대로 보여줄 메시지라 400으로 돌려준다.
       const known =
-        error instanceof ClaimStateError || error instanceof ParameterInUseError
+        error instanceof ClaimStateError || error instanceof ParameterInUseError || error instanceof FormulaError
           ? new ApiError("BAD_REQUEST", error.message)
           : error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025"
             ? new ApiError("NOT_FOUND", "대상을 찾을 수 없습니다. 새로고침 후 다시 시도하세요.")

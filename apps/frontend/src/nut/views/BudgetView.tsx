@@ -1,7 +1,17 @@
-import { Checkbox, Input, InputNumber, Popconfirm, Radio, Select } from "antd";
+import { Checkbox, Input, InputNumber, Popconfirm, Segmented, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { budgetApi, createPeriod, incomeApi } from "../api";
+import {
+  asUnitPrice,
+  chainToExpression,
+  checkFormula,
+  opLabel,
+  parseChain,
+  type Chain,
+  type Op,
+  type Term,
+} from "../formula";
 import { Meter, money, taxClassFor, useNut } from "../shared";
 import type {
   Billing,
@@ -29,16 +39,19 @@ function readableFormula(data: FinanceOverview, expression: string) {
     max: "최대",
     abs: "절댓값",
   };
+  // 이름을 먼저 맞추므로 "hr-19"의 19는 숫자로 읽지 않는다. 숫자는 천 단위로 끊는다.
   return expression
-    .replace(
-      /[a-z][a-z0-9-]*/g,
-      (name) => labels.get(name) ?? functions[name] ?? name,
+    .replace(/[a-z][a-z0-9-]*|\d+(?:\.\d+)?/g, (token) =>
+      /^\d/.test(token)
+        ? Number(token).toLocaleString("ko-KR")
+        : (labels.get(token) ?? functions[token] ?? token),
     )
     .replaceAll("*", "×")
     .replaceAll("/", "÷");
 }
 
-// 같은 계산식에 지금 설정 값을 넣어 보여준다: "20,000원 × 올림((13명 + 13명) ÷ 2)".
+// 같은 계산식에 지금 설정 값을 넣어 보여준다: "20,000 × 올림((13명 + 13명) ÷ 2)".
+// 값의 "1,400"은 readableFormula가 다시 끊어도 그대로다.
 // 메모에 숫자를 따로 적지 않아도 설정을 바꾸면 바로 맞는 계산 내역이 나온다.
 function formulaWithValues(data: FinanceOverview, expression: string) {
   const values = new Map<string, string>([
@@ -295,7 +308,9 @@ function ProjectedBalance() {
             </span>
           )}
           '종료'나 '정기 지출'을 적지 않은 항목은 남은 예산을 모두 쓴다고 보고
-          계산합니다. 항목의 '수정'에서 적을 수 있습니다.
+          계산합니다. 종료는 항목 줄의 '종료' 버튼으로(대분류·중분류를 종료하면 아래
+          항목도 모두 종료로 봅니다), 정기 지출은 '수정 → 더보기'에서 적을 수
+          있습니다.
         </p>
       )}
     </section>
@@ -354,7 +369,14 @@ function TreeRow({
 
   return (
     <>
-      <div className={"nut-tree__row nut-tree__row--" + node.level} role="row">
+      <div
+        className={
+          "nut-tree__row nut-tree__row--" +
+          node.level +
+          (node.closedByParent ? " nut-tree__row--dim" : "")
+        }
+        role="row"
+      >
         <span
           className="nut-tree__name"
           role="gridcell"
@@ -374,7 +396,13 @@ function TreeRow({
             <span className="nut-tree__toggle" aria-hidden />
           )}
           <span>
-            <strong>{node.name}</strong>
+            <strong>
+              {node.name}
+              {node.closed && <span className="nut-tag">종료</span>}
+              {node.closedByParent && (
+                <span className="nut-tag nut-tag--muted">상위 종료</span>
+              )}
+            </strong>
             {node.billing !== "every" && (
               <small className="nut-billing">
                 {billingLabel[node.billing]}
@@ -447,6 +475,31 @@ function TreeRow({
                   {levelName[levelBelow[node.level]]} 추가
                 </Button>
               )}
+              {node.kind === "expense" && !node.closedByParent && (
+                <Button
+                  type="text"
+                  size="small"
+                  aria-pressed={!!node.closed}
+                  title={
+                    node.closed
+                      ? "다시 남은 예산을 쓴다고 보고 계산합니다."
+                      : hasChildren
+                        ? "이번 반기에 이 항목과 아래 항목으로 더 나갈 돈이 없습니다."
+                        : "이번 반기에 이 항목으로 더 나갈 돈이 없습니다."
+                  }
+                  onClick={() =>
+                    void run(
+                      () =>
+                        budgetApi.updateNode(node.id, { closed: !node.closed }),
+                      node.closed
+                        ? `${node.name} 종료를 취소했습니다.`
+                        : `${node.name}을 종료했습니다.`,
+                    )
+                  }
+                >
+                  {node.closed ? "종료 취소" : "종료"}
+                </Button>
+              )}
               <Button
                 type="text"
                 size="small"
@@ -470,6 +523,218 @@ function TreeRow({
   );
 }
 
+type BudgetMode = "amount" | "unit" | "formula";
+const NUMBER = "__number";
+
+// 설정 탭의 기준(입력값 + 자동 계산값)을 드롭다운 옵션과 값 표로.
+function useParameters() {
+  const { data } = useNut();
+  const all = [...data.parameters, ...data.derivedParameters];
+  const groups = new Map<string, Array<{ value: string; label: string }>>();
+  all.forEach((parameter) =>
+    groups.set(parameter.category || "기타", [
+      ...(groups.get(parameter.category || "기타") ?? []),
+      {
+        value: parameter.id,
+        label: `${parameter.label} · ${withUnit(parameter.value, parameter.unit)}`,
+      },
+    ]),
+  );
+  return {
+    values: new Map(all.map((parameter) => [parameter.id, parameter.value])),
+    options: [...groups].map(([label, options]) => ({ label, options })),
+  };
+}
+
+// 값 하나: 설정에서 고르거나 숫자를 넣는다. 영문 이름은 보이지 않는다.
+function TermPicker({
+  term,
+  onChange,
+  label,
+}: {
+  term: Term;
+  onChange: (term: Term) => void;
+  label: string;
+}) {
+  const { options } = useParameters();
+  return (
+    <span className="nut-term">
+      <Select
+        showSearch
+        aria-label={label}
+        optionFilterProp="label"
+        popupMatchSelectWidth={false}
+        value={term.type === "param" ? term.id : NUMBER}
+        options={[{ value: NUMBER, label: "숫자" }, ...options]}
+        onChange={(picked: string) =>
+          onChange(
+            picked === NUMBER
+              ? { type: "number", value: term.type === "number" ? term.value : 1 }
+              : { type: "param", id: picked },
+          )
+        }
+      />
+      {term.type === "number" && (
+        <InputNumber
+          min={0}
+          aria-label={`${label} 숫자`}
+          value={term.value}
+          // 소수(4.5배 등)를 치는 중에도 점이 사라지지 않게 정수 부분만 끊는다.
+          formatter={(input) => {
+            const [whole = "", fraction] = String(input ?? "").split(".");
+            return (
+              whole.replace(/\B(?=(\d{3})+$)/g, ",") +
+              (fraction === undefined ? "" : `.${fraction}`)
+            );
+          }}
+          parser={(input) => Number((input ?? "").replace(/[^\d.]/g, ""))}
+          onChange={(value) => onChange({ type: "number", value: value ?? 0 })}
+        />
+      )}
+    </span>
+  );
+}
+
+// 계산식 만들기: [값] [× ÷ + −] [값] …. 저장은 서버가 읽는 글자 식 그대로.
+// 괄호·함수가 든 식은 만들기로 못 나타내서 읽기 전용으로 보여주고 '고급 편집'에서 고친다.
+function FormulaBuilder({
+  expression,
+  onChange,
+}: {
+  expression: string;
+  onChange: (expression: string) => void;
+}) {
+  const { data } = useNut();
+  const chain = parseChain(expression);
+  const [raw, setRaw] = useState(false);
+  if (raw)
+    return (
+      <div className="nut-formula">
+        <label>
+          고급 편집
+          <Input.TextArea
+            autoSize
+            value={expression}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          <small>
+            설정 이름(영문)과 숫자, + − × ÷(* /), 괄호, round·ceil·floor·min·max를
+            쓸 수 있습니다.
+          </small>
+        </label>
+        {chain && (
+          <Button type="link" size="small" onClick={() => setRaw(false)}>
+            드롭다운으로 편집
+          </Button>
+        )}
+      </div>
+    );
+  if (!chain)
+    return (
+      <div className="nut-formula">
+        <p className="nut-formula__readonly">
+          {readableFormula(data, expression)}
+        </p>
+        <Button type="link" size="small" onClick={() => setRaw(true)}>
+          고급 편집
+        </Button>
+      </div>
+    );
+  const update = (next: Chain) => onChange(chainToExpression(next));
+  return (
+    <div className="nut-formula">
+      <div className="nut-formula__chips">
+        <TermPicker
+          label="첫 번째 값"
+          term={chain.first}
+          onChange={(first) => update({ ...chain, first })}
+        />
+        {chain.rest.map(({ op, term }, index) => (
+          <span className="nut-formula__step" key={index}>
+            <Select
+              aria-label={`${index + 2}번째 연산`}
+              className="nut-formula__op"
+              value={op}
+              options={(Object.keys(opLabel) as Op[]).map((value) => ({
+                value,
+                label: opLabel[value],
+              }))}
+              onChange={(next: Op) =>
+                update({
+                  ...chain,
+                  rest: chain.rest.map((step, at) =>
+                    at === index ? { ...step, op: next } : step,
+                  ),
+                })
+              }
+            />
+            <TermPicker
+              label={`${index + 2}번째 값`}
+              term={term}
+              onChange={(next) =>
+                update({
+                  ...chain,
+                  rest: chain.rest.map((step, at) =>
+                    at === index ? { ...step, term: next } : step,
+                  ),
+                })
+              }
+            />
+            <Button
+              type="text"
+              size="small"
+              aria-label={`${index + 2}번째 값 빼기`}
+              onClick={() =>
+                update({
+                  ...chain,
+                  rest: chain.rest.filter((_, at) => at !== index),
+                })
+              }
+            >
+              ✕
+            </Button>
+          </span>
+        ))}
+        <Button
+          size="small"
+          onClick={() =>
+            update({
+              ...chain,
+              rest: [...chain.rest, { op: "*", term: { type: "number", value: 1 } }],
+            })
+          }
+        >
+          + 이어서 계산
+        </Button>
+      </div>
+      <Button type="link" size="small" onClick={() => setRaw(true)}>
+        고급 편집
+      </Button>
+    </div>
+  );
+}
+
+// 계산 결과 미리보기: "80,000 × 13명 = 1,040,000원", 틀리면 이유.
+function FormulaPreview({ expression }: { expression: string }) {
+  const { data } = useNut();
+  const { values } = useParameters();
+  const result = checkFormula(expression, values);
+  if ("error" in result)
+    return (
+      <p className="nut-formula__preview nut-negative" role="alert">
+        {result.error}
+      </p>
+    );
+  return (
+    <p className="nut-formula__preview">
+      {formulaWithValues(data, expression)} = <strong>{money(result.value)}</strong>
+    </p>
+  );
+}
+
+const termExpression = (price: number, quantity: Term) =>
+  chainToExpression({ first: { type: "number", value: price }, rest: [{ op: "*", term: quantity }] });
+
 function NodeEditor({
   node,
   hasChildren,
@@ -480,23 +745,44 @@ function NodeEditor({
   onDone: () => void;
 }) {
   const { run } = useNut();
-  const [mode, setMode] = useState<"amount" | "formula">(
-    node.formulaExpression ? "formula" : "amount",
+  const { values } = useParameters();
+  const saved = node.formulaExpression ?? "";
+  const savedUnit = asUnitPrice(parseChain(saved));
+  const [mode, setMode] = useState<BudgetMode>(
+    !saved ? "amount" : savedUnit ? "unit" : "formula",
   );
+  const [unit, setUnit] = useState(
+    savedUnit ?? { price: node.amount, quantity: { type: "number", value: 1 } as Term },
+  );
+  const [formula, setFormula] = useState(saved || String(node.amount));
   const [value, setValue] = useState({
     name: node.name,
     budget: node.amount,
-    formulaExpression: node.formulaExpression ?? "",
     note: node.note ?? "",
     billing: node.billing,
     closed: node.closed ?? false,
     recurringAmount: node.recurringAmount ?? null,
     recurringCount: node.recurringCount ?? null,
   });
-  const leafExpense = !hasChildren && node.kind === "expense";
+  const expense = node.kind === "expense";
+  const leafExpense = !hasChildren && expense;
+  const expression = hasChildren
+    ? null
+    : mode === "unit"
+      ? termExpression(unit.price, unit.quantity)
+      : mode === "formula"
+        ? formula.trim()
+        : null;
+  const formulaError =
+    expression !== null && "error" in checkFormula(expression, values);
+  const hasExtras =
+    value.billing !== "every" ||
+    !!value.note ||
+    value.closed ||
+    !!value.recurringAmount;
   return (
-    <div className="nut-inline-form">
-      <label>
+    <div className="nut-inline-form nut-node-editor">
+      <label className="nut-node-editor__name">
         이름
         <Input
           value={value.name}
@@ -504,17 +790,23 @@ function NodeEditor({
         />
       </label>
       {hasChildren ? (
-        <p className="nut-hint">예산은 하위 항목의 합계입니다.</p>
+        <p className="nut-hint">예산은 아래 항목을 더한 값입니다.</p>
       ) : (
-        <>
-          <Radio.Group
+        <div className="nut-node-editor__budget">
+          <span className="nut-node-editor__label" id={`mode-${node.id}`}>
+            예산 정하는 방법
+          </span>
+          <Segmented<BudgetMode>
+            aria-labelledby={`mode-${node.id}`}
             value={mode}
-            onChange={(event) => setMode(event.target.value)}
-          >
-            <Radio value="amount">금액 직접 입력</Radio>
-            <Radio value="formula">계산식</Radio>
-          </Radio.Group>
-          {mode === "amount" ? (
+            onChange={setMode}
+            options={[
+              { value: "amount", label: "직접 입력" },
+              { value: "unit", label: "단가 × 수량" },
+              { value: "formula", label: "계산식" },
+            ]}
+          />
+          {mode === "amount" && (
             <label>
               예산
               <InputNumber
@@ -532,97 +824,138 @@ function NodeEditor({
                 }
               />
             </label>
-          ) : (
-            <label>
-              계산식
-              <Input
-                placeholder="예: 80000 * summer-participants"
-                value={value.formulaExpression}
-                onChange={(event) =>
-                  setValue({ ...value, formulaExpression: event.target.value })
-                }
-              />
-              <small>'설정' 탭의 영문 이름을 쓸 수 있습니다.</small>
-            </label>
           )}
-        </>
-      )}
-      <label>
-        결제 시기
-        <Select
-          value={value.billing}
-          options={(Object.keys(billingLabel) as Billing[]).map((billing) => ({
-            value: billing,
-            label: billingLabel[billing],
-          }))}
-          onChange={(billing) => setValue({ ...value, billing })}
-        />
-        <small>
-          {value.billing === "once"
-            ? "새 반기를 시작할 때 복사하지 않습니다."
-            : value.billing === "every"
-              ? "매 반기 예산에 잡힙니다."
-              : "다른 반기에는 0원으로 잡히고 금액은 남겨 둡니다."}
-        </small>
-      </label>
-      <label className="nut-inline-form__wide">
-        메모
-        <Input
-          value={value.note}
-          onChange={(event) => setValue({ ...value, note: event.target.value })}
-        />
-      </label>
-      {leafExpense && (
-        <fieldset className="nut-inline-form__wide nut-projection-fields">
-          <legend>예상 잔액 계산</legend>
-          <Checkbox
-            checked={value.closed}
-            onChange={(event) =>
-              setValue({ ...value, closed: event.target.checked })
-            }
-          >
-            종료 — 이번 반기에 더 나갈 돈 없음
-          </Checkbox>
-          {!value.closed && (
-            <div className="nut-recurring">
-              <span>남은 정기 지출: 회당</span>
-              <InputNumber
-                min={0}
-                addonAfter="원"
-                aria-label="회당 금액"
-                value={value.recurringAmount}
-                formatter={(amount) =>
-                  amount ? Number(amount).toLocaleString("ko-KR") : ""
-                }
-                parser={(amount) =>
-                  Number((amount ?? "").replace(/[^\d]/g, ""))
-                }
-                onChange={(recurringAmount) =>
-                  setValue({ ...value, recurringAmount })
-                }
-              />
-              <span>× 이번 반기 총</span>
-              <InputNumber
-                min={0}
-                precision={0}
-                addonAfter="회"
-                aria-label="이번 반기 총 횟수"
-                value={value.recurringCount}
-                onChange={(recurringCount) =>
-                  setValue({ ...value, recurringCount })
-                }
-              />
+          {mode === "unit" && (
+            <div className="nut-unit">
+              <label>
+                단가
+                <InputNumber
+                  min={0}
+                  addonAfter="원"
+                  value={unit.price}
+                  formatter={(amount) =>
+                    amount ? Number(amount).toLocaleString("ko-KR") : ""
+                  }
+                  parser={(amount) =>
+                    Number((amount ?? "").replace(/[^\d.]/g, ""))
+                  }
+                  onChange={(price) => setUnit({ ...unit, price: price ?? 0 })}
+                />
+              </label>
+              <span className="nut-unit__times" aria-hidden>
+                ×
+              </span>
+              <div className="nut-unit__quantity">
+                <span className="nut-node-editor__label">수량</span>
+                <TermPicker
+                  label="수량"
+                  term={unit.quantity}
+                  onChange={(quantity) => setUnit({ ...unit, quantity })}
+                />
+              </div>
             </div>
           )}
-          <small>
-            {value.closed
-              ? "남은 예산은 예상 잔액에 그대로 남고, 넘긴 돈은 확정됩니다."
-              : value.recurringAmount && value.recurringCount
-                ? `지금까지 ${node.paidCount ?? 0}회 냈으니 ${Math.max(0, value.recurringCount - (node.paidCount ?? 0))}회 더 나간다고 봅니다(이 항목의 지출 건수로 셉니다).`
-                : "비워 두면 남은 예산을 모두 쓴다고 보고 계산합니다."}
-          </small>
-        </fieldset>
+          {mode === "formula" && (
+            <FormulaBuilder expression={formula} onChange={setFormula} />
+          )}
+          {expression !== null && <FormulaPreview expression={expression} />}
+        </div>
       )}
+      <details className="nut-more" open={hasExtras}>
+        <summary>
+          더보기 <small>결제 시기 · 메모{expense ? " · 종료" : ""}{leafExpense ? " · 정기 지출" : ""}</small>
+        </summary>
+        <div className="nut-more__body">
+          <label>
+            결제 시기
+            <Select
+              value={value.billing}
+              options={(Object.keys(billingLabel) as Billing[]).map(
+                (billing) => ({
+                  value: billing,
+                  label: billingLabel[billing],
+                }),
+              )}
+              onChange={(billing) => setValue({ ...value, billing })}
+            />
+            <small>
+              {value.billing === "once"
+                ? "새 반기를 시작할 때 복사하지 않습니다."
+                : value.billing === "every"
+                  ? "매 반기 예산에 잡힙니다."
+                  : "다른 반기에는 0원으로 잡히고 금액은 남겨 둡니다."}
+            </small>
+          </label>
+          <label className="nut-inline-form__wide">
+            메모
+            <Input
+              value={value.note}
+              onChange={(event) =>
+                setValue({ ...value, note: event.target.value })
+              }
+            />
+          </label>
+          {expense && (
+            <div className="nut-projection-fields">
+              <Checkbox
+                checked={value.closed}
+                onChange={(event) =>
+                  setValue({ ...value, closed: event.target.checked })
+                }
+              >
+                종료 — 이번 반기에 더 나갈 돈 없음
+                {hasChildren && " (아래 항목도 모두 종료로 봅니다)"}
+              </Checkbox>
+              {node.closedByParent && (
+                <small>상위 항목이 종료돼서 이 항목도 종료로 봅니다.</small>
+              )}
+              {leafExpense && !value.closed && !node.closedByParent && (
+                <>
+                  <div className="nut-recurring">
+                    <span>매번 같은 돈이 나가면(구독료 등) 한 번에</span>
+                    <InputNumber
+                      min={0}
+                      addonAfter="원"
+                      aria-label="한 번에 나가는 돈"
+                      value={value.recurringAmount}
+                      formatter={(amount) =>
+                        amount ? Number(amount).toLocaleString("ko-KR") : ""
+                      }
+                      parser={(amount) =>
+                        Number((amount ?? "").replace(/[^\d]/g, ""))
+                      }
+                      onChange={(recurringAmount) =>
+                        setValue({ ...value, recurringAmount })
+                      }
+                    />
+                    <span>× 이번 반기 총</span>
+                    <InputNumber
+                      min={0}
+                      precision={0}
+                      addonAfter="번"
+                      aria-label="이번 반기 총 횟수"
+                      value={value.recurringCount}
+                      onChange={(recurringCount) =>
+                        setValue({ ...value, recurringCount })
+                      }
+                    />
+                  </div>
+                  <small>
+                    {value.recurringAmount && value.recurringCount
+                      ? `지금까지 ${node.paidCount ?? 0}번 냈으니 ${Math.max(0, value.recurringCount - (node.paidCount ?? 0))}번 더 나간다고 봅니다(이 항목의 지출 건수로 셉니다).`
+                      : "비워 두면 남은 예산을 모두 쓴다고 보고 예상 잔액을 계산합니다."}
+                  </small>
+                </>
+              )}
+              {value.closed && (
+                <small>
+                  남은 예산은 예상 잔액에 그대로 남고, 넘긴 돈은 확정됩니다.
+                </small>
+              )}
+            </div>
+          )}
+        </div>
+      </details>
       <div className="nut-form-actions">
         <Popconfirm
           title={`'${node.name}'을 예산에서 뺄까요?`}
@@ -652,7 +985,7 @@ function NodeEditor({
         <Button onClick={onDone}>취소</Button>
         <Button
           type="primary"
-          disabled={!value.name.trim()}
+          disabled={!value.name.trim() || formulaError}
           onClick={async () => {
             const ok = await run(
               () =>
@@ -660,17 +993,17 @@ function NodeEditor({
                   name: value.name.trim(),
                   note: value.note || null,
                   billing: value.billing,
+                  ...(expense ? { closed: value.closed } : {}),
                   ...(leafExpense
                     ? {
-                        closed: value.closed,
                         recurringAmount: value.recurringAmount || null,
                         recurringCount: value.recurringCount || null,
                       }
                     : {}),
                   ...(hasChildren
                     ? {}
-                    : mode === "formula"
-                      ? { formulaExpression: value.formulaExpression || null }
+                    : expression !== null
+                      ? { formulaExpression: expression }
                       : { budget: value.budget, formulaExpression: null }),
                 }),
               "예산을 고쳤습니다.",
