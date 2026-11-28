@@ -12,6 +12,7 @@ import type {
 } from "./types";
 import { supabase } from "../lib/supabase";
 import type { RefundCandidate } from "./refundAccounts";
+import { refreshNotifications } from "@/components/ui/use-notifications";
 
 const baseUrl = (
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000"
@@ -72,6 +73,10 @@ function send(
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  }).then((overview) => {
+    // 청구서 상태가 바뀌었을 수 있다 — 사이드바 알림 숫자를 다시 읽는다.
+    void refreshNotifications();
+    return overview;
   });
 }
 

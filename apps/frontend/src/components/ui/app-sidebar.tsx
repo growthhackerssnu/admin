@@ -31,6 +31,7 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarHeader,
@@ -41,6 +42,7 @@ import { ViewAsMenu } from "./view-as";
 import { SidebarAccount } from "./sidebar-account";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
+import { useNotifications } from "./use-notifications";
 
 const icons: Record<AppKey, typeof Wallet> = {
   admin: ShieldCheck,
@@ -79,10 +81,14 @@ export function AppNavigationLinks({
   onAppClick?: (app: AppKey) => boolean | void;
 }) {
   const inRouter = useInRouterContext();
+  const notifications = useNotifications();
   return (
     <SidebarMenu>
       {(apps ?? reachableApps(role, { slackBackup })).map((app) => {
         const Icon = icons[app];
+        // 이 화면에서 처리할 일(청구서·승인 요청·배정된 기업). 펼치면 숫자, 아이콘만 보일 땐 점.
+        const count = notifications[app] ?? 0;
+        const label = count ? `${APP_LABEL[app]}, 처리할 일 ${count}건` : APP_LABEL[app];
         const content = (
           <>
             <Icon />
@@ -103,7 +109,7 @@ export function AppNavigationLinks({
               {inRouter ? (
                 <Link
                   to={APP_PATH[app]}
-                  aria-label={APP_LABEL[app]}
+                  aria-label={label}
                   aria-current={current === app ? "page" : undefined}
                   onClick={(event) => {
                     if (onAppClick?.(app) === false) event.preventDefault();
@@ -115,13 +121,26 @@ export function AppNavigationLinks({
               ) : (
                 <a
                   href={APP_PATH[app]}
-                  aria-label={APP_LABEL[app]}
+                  aria-label={label}
                   onClick={onNavigate}
                 >
                   {content}
                 </a>
               )}
             </SidebarMenuButton>
+            {count > 0 && (
+              <>
+                {!iconOnly && (
+                  <SidebarMenuBadge className="dw-sidebar-badge" aria-hidden>
+                    {count > 99 ? "99+" : count}
+                  </SidebarMenuBadge>
+                )}
+                <span
+                  className={`dw-sidebar-dot${iconOnly ? " dw-sidebar-dot--always" : ""}`}
+                  aria-hidden
+                />
+              </>
+            )}
           </SidebarMenuItem>
         );
       })}

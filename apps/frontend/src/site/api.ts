@@ -1,3 +1,4 @@
+import { refreshNotifications } from "@/components/ui/use-notifications";
 import { supabase } from "../lib/supabase";
 import {
   withDefaults,
@@ -78,4 +79,4 @@ export const reviewProjectRequest = async (
   action: "approve" | "reject",
   note?: string,
 ): Promise<ProjectRequest> =>
-  (await send(`/project-requests/${id}/${action}`, { method: "POST", body: JSON.stringify({ note }) })).data;
+  (await send(`/project-requests/${id}/${action}`, { method: "POST", body: JSON.stringify({ note }) }).finally(() => void refreshNotifications())).data;

@@ -1,3 +1,5 @@
+import { refreshNotifications } from "@/components/ui/use-notifications";
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 export class ApiClientError extends Error {
@@ -184,7 +186,7 @@ export function approveEditRequest(id: string, reviewNote: string | undefined, t
     method: "POST",
     body: JSON.stringify({ reviewNote }),
     token,
-  });
+  }).finally(() => void refreshNotifications());
 }
 
 export function rejectEditRequest(id: string, reviewNote: string, token: string) {
@@ -192,7 +194,7 @@ export function rejectEditRequest(id: string, reviewNote: string, token: string)
     method: "POST",
     body: JSON.stringify({ reviewNote }),
     token,
-  });
+  }).finally(() => void refreshNotifications());
 }
 
 // --- 수정 폼 드롭다운 옵션 (Notion 실제 select 값 그대로) ---
