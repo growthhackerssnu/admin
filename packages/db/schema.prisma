@@ -1865,6 +1865,9 @@ model NutAccountingSummary {
   technicalSpent BigInt             @map("technical_spent")
   entryCount     Int                @map("entry_count")
   note           String?
+  // 이 팀 지원비의 프로젝트(dh.past_projects.id). 프로젝트 팀만 잇는다 — 운영팀은 null.
+  // 프로젝트 하나에 팀 지원비 하나. 예전에 이름으로만 만든 프로젝트 팀은 null로 남아 화면에서 연결한다.
+  pastProjectId  String?            @unique @map("past_project_id")
 
   @@unique([periodId, scope, term, name])
   @@map("accounting_summaries")
@@ -1926,7 +1929,8 @@ model NutProjectContract {
   memberCount  Int?      @map("member_count")
   // 이 계약이 채우는 수입 계획 줄. 있으면 그 줄의 '들어올 돈'은 예상 잔액에서 계약으로 대신 센다(이중 계산 방지).
   incomeLineId String?   @map("income_line_id")
-  // 이 계약의 DH 프로젝트(dh.past_projects.id). 프로젝트 하나에 계약 하나 — 반기 프로젝트 목록에서 다시 권하지 않는다.
+  // 이 계약의 DH 프로젝트(dh.past_projects.id). 프로젝트 하나에 계약 하나 — 계약은 프로젝트의 '재무' 면이다.
+  // 새 행은 API가 필수로 받는다. nullable은 예전에 이름으로만 만든 행 때문이다(화면 '프로젝트 연결 필요').
   pastProjectId String?  @unique @map("past_project_id")
   note         String?
   createdAt    DateTime  @default(now()) @map("created_at")

@@ -4,7 +4,8 @@ import { CONTRACT_STATUSES, CONTRACT_TYPES, RULE_KEY, deleteContract, saveContra
 import { setTaxInput } from "@/nut/lib/taxRepository";
 import { dateString, overviewBody, parseBody, periodFrom } from "@/nut/lib/respond";
 
-// 프로젝트 계약. 쓰기는 apiHandler가 총무·admin만 통과시킨다.
+// 프로젝트 금액(계약). 프로젝트(dh.past_projects)의 재무 면이라 새로 만들 때 pastProjectId가 꼭 있어야 한다
+// (saveContract가 확인한다). 쓰기는 apiHandler가 총무·admin만 통과시킨다.
 const amount = z.number().int().nonnegative("금액은 0 이상이어야 합니다.");
 const contract = z.object({
   periodId: z.string().optional(),

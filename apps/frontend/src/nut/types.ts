@@ -169,7 +169,7 @@ export interface ProjectContract {
   installments: Array<{ date: string; supply: number; vat: number }>;
 }
 
-// 이 반기 분기의 DH 프로젝트와 계약 연결 상태. 계약이 없으면 draft(계약 초안)가 온다.
+// 이 반기 분기의 DH 프로젝트와, 거기 붙은 금액(계약)·팀 지원비. 금액이 없으면 draft(금액 초안)가 온다.
 export interface ProjectSuggestion {
   id: string;
   notionPageId: string | null;
@@ -181,6 +181,9 @@ export interface ProjectSuggestion {
   label: string;
   memberCount: number | null;
   contractId: string | null;
+  // 이 프로젝트의 팀 지원비(AccountingSummary.id)와, 없을 때 만들 팀의 이름·학기.
+  teamId: string | null;
+  team: { name: string; term: "summer" | "regular" };
   draft: {
     name: string;
     type: ContractType;
@@ -220,6 +223,8 @@ export interface AccountingSummary {
   technicalSpent: number;
   entryCount: number;
   note?: string;
+  // 프로젝트 팀의 DH 프로젝트(dh.past_projects.id). 운영팀·예전 팀은 없다.
+  pastProjectId?: string;
 }
 
 export interface Claim {

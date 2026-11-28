@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { assertContractProject, assertProjectExists } from "./contractProjects";
 import { ApiError } from "./errors";
 
 // 프로젝트 계약(발생 기준). 회계 내역은 현금 기준이라 들어온 돈만 안다. 계약은 '받기로 한 돈'을 적어서
@@ -207,13 +208,14 @@ export type ContractSave = ContractInput & {
   memberCount: number | null;
   incomeLineId: string | null;
   note: string | null;
-  // 이은 DH 프로젝트(dh.past_projects.id). null이면 연결을 푼다. undefined면 그대로 둔다.
+  // 이은 DH 프로젝트(dh.past_projects.id). 새 행은 필수, 고칠 때 undefined면 그대로(null로 풀 수는 없다).
   pastProjectId?: string | null;
   // 이 계약에 이을 회계 행 전부. 빠진 행은 연결을 푼다. undefined면 그대로 둔다.
   ledgerIds?: string[];
 };
 
 export async function saveContract(periodId: string, input: ContractSave) {
+  assertContractProject(!input.id, input.pastProjectId);
   return prisma.$transaction(async (tx) => {
     const data = {
       name: input.name,
@@ -230,11 +232,12 @@ export async function saveContract(periodId: string, input: ContractSave) {
     };
     const id = input.id ?? `contract-${crypto.randomUUID()}`;
     if (input.pastProjectId) {
+      await assertProjectExists(tx, input.pastProjectId);
       const taken = await tx.nutProjectContract.findFirst({
         where: { pastProjectId: input.pastProjectId, id: { not: id } },
         select: { name: true },
       });
-      if (taken) throw new ApiError("BAD_REQUEST", `이 프로젝트는 이미 '${taken.name}' 계약에 이어져 있습니다.`);
+      if (taken) throw new ApiError("BAD_REQUEST", `이 프로젝트에는 이미 금액('${taken.name}')이 있습니다.`);
     }
     const saved = input.id
       ? await tx.nutProjectContract.update({ where: { id }, data })
