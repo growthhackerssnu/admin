@@ -20,8 +20,9 @@ import {
 import { Settings } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { PersonLink } from "../lib/PersonLink";
+import { RoundAvatar } from "../projects/components/MemberAvatars";
 import { attendanceApi, type AttendanceInput } from "../nut/api";
-import { dateLabel, defaultDate, money, today } from "../nut/shared";
+import { dateLabel, defaultDate, money } from "../nut/shared";
 import type {
   AttendanceData,
   AttendanceRecord,
@@ -31,12 +32,13 @@ import type {
 import { PageHeader } from "@/components/ui/page-header";
 
 // /attendance — Slack '출석핑' 워크플로가 쌓은 기록과 사람별 벌점·벌금(예전 시트의 출석체크·벌점벌금 탭).
-// 반기는 NUT와 같다. 보기는 전원, 고치기는 회장단·총무·관리자만(서버가 canEdit으로 알려준다).
+// 벌점·벌금이 쿼터마다 새로 시작해서 쿼터(그핵 분기, "26-4Q")별로 본다. 지난 쿼터는 그때 활동하던 기수가 명단이다.
+// 보기는 전원, 고치기는 회장단·총무·관리자만(서버가 canEdit으로 알려준다).
 export default function AttendancePage() {
   const { message } = AntApp.useApp();
-  // 반기를 주소에 남겨서 새로고침·링크 공유에도 같은 반기가 열리게 한다. 없으면 서버가 오늘의 반기를 고른다.
-  const [periodId, setPeriodId] = useState(
-    () => new URLSearchParams(window.location.search).get("period") ?? "",
+  // 쿼터를 주소에 남겨서 새로고침·링크 공유에도 같은 쿼터가 열리게 한다. 없으면 서버가 지금 쿼터를 고른다.
+  const [quarter, setQuarter] = useState(
+    () => new URLSearchParams(window.location.search).get("quarter") ?? "",
   );
   const [data, setData] = useState<AttendanceData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,11 +49,12 @@ export default function AttendancePage() {
     setData(null);
     setError(null);
     attendanceApi
-      .fetch(periodId)
+      .fetch(quarter)
       .then((next) => {
         setData(next);
         const params = new URLSearchParams(window.location.search);
-        params.set("period", next.period.id);
+        params.delete("period");
+        params.set("quarter", next.quarter.key);
         window.history.replaceState(
           null,
           "",
@@ -65,7 +68,7 @@ export default function AttendancePage() {
             : "출석 기록을 불러오지 못했습니다.",
         ),
       );
-  }, [periodId]);
+  }, [quarter]);
 
   const save = useCallback(
     async (action: () => Promise<AttendanceData>, success: string) => {
@@ -96,9 +99,7 @@ export default function AttendancePage() {
     );
   if (!data) return <Skeleton active paragraph={{ rows: 8 }} />;
   const canEdit = data.canEdit;
-  const cohortOf = new Map(
-    data.roster.map((person) => [person.email, person.cohort]),
-  );
+  const personOf = new Map(data.roster.map((person) => [person.email, person]));
 
   const missing = data.records.filter(
     (record) => record.penalty.needsMinutes,
@@ -111,20 +112,17 @@ export default function AttendancePage() {
           <Select
             className="nut-period-select"
             variant="borderless"
-            value={data.period.id}
+            value={data.quarter.key}
             popupMatchSelectWidth={false}
-            aria-label="반기 선택"
-            options={data.periods.map((period) => ({
-              value: period.id,
-              label: period.label,
-            }))}
-            onChange={setPeriodId}
+            aria-label="쿼터 선택"
+            options={data.quarters.map((key) => ({ value: key, label: key }))}
+            onChange={setQuarter}
           />
         }
         subtitle={
           <span className="nut-header__dates">
-            {data.period.start.replaceAll("-", ".")} –{" "}
-            {data.period.end.replaceAll("-", ".")}
+            {data.quarter.start.replaceAll("-", ".")} –{" "}
+            {data.quarter.end.replaceAll("-", ".")} · {data.cohorts.join(" · ")}
           </span>
         }
         actions={
@@ -137,6 +135,16 @@ export default function AttendancePage() {
           />
         }
       />
+      {!data.quarter.current && (
+        <Alert
+          className="nut-past-banner"
+          type="info"
+          showIcon
+          message={`지난 쿼터(${data.quarter.key})를 보고 있습니다. 명단은 그때 활동하던 ${data.cohorts.join("·")}와 이 쿼터에 기록이 있는 사람입니다.${
+            canEdit ? " 여기서 고치면 이 쿼터의 기록과 합계가 바뀝니다." : ""
+          }`}
+        />
+      )}
       <Modal
         title="벌점·벌금 기준"
         open={rulesOpen}
@@ -146,10 +154,10 @@ export default function AttendancePage() {
       >
         <Rules
           data={data}
-          canEdit={canEdit}
+          canEdit={canEdit && data.period !== null}
           onSave={(key, value, label) =>
             save(
-              () => attendanceApi.saveRule(data.period.id, key, value),
+              () => attendanceApi.saveRule(data.quarter.key, key, value),
               `${label} 기준을 바꿨습니다. 벌점이 다시 계산됐습니다.`,
             )
           }
@@ -179,13 +187,13 @@ export default function AttendancePage() {
               data={data}
               onClear={(through) =>
                 save(
-                  () => attendanceApi.clear(data.period.id, through),
+                  () => attendanceApi.clear(data.quarter.key, through),
                   `${dateLabel(through)}까지의 벌점·벌금을 초기화했습니다.`,
                 )
               }
               onUndo={() =>
                 save(
-                  () => attendanceApi.undoClear(data.period.id),
+                  () => attendanceApi.undoClear(data.quarter.key),
                   "마지막 초기화를 되돌렸습니다.",
                 )
               }
@@ -202,12 +210,12 @@ export default function AttendancePage() {
         </header>
         {adding && (
           <RecordForm
-            period={data.period}
+            period={data.quarter}
             roster={data.roster}
             rules={data.rules}
             onSave={(input) =>
               save(
-                () => attendanceApi.save(data.period.id, input),
+                () => attendanceApi.save(data.quarter.key, input),
                 `${input.name} 기록을 저장했습니다.`,
               )
             }
@@ -215,27 +223,27 @@ export default function AttendancePage() {
           />
         )}
         {data.records.length === 0 ? (
-          <p className="nut-empty">이 반기의 출석 기록이 없습니다.</p>
+          <p className="nut-empty">이 쿼터의 출석 기록이 없습니다.</p>
         ) : (
           <ul className="nut-list">
             {data.records.map((record) => (
               <RecordRow
                 key={record.id}
                 record={record}
-                cohort={record.email ? cohortOf.get(record.email) : null}
-                period={data.period}
+                person={record.email ? personOf.get(record.email) : undefined}
+                period={data.quarter}
                 canEdit={canEdit}
                 roster={data.roster}
                 rules={data.rules}
                 onSave={(input) =>
                   save(
-                    () => attendanceApi.save(data.period.id, input),
+                    () => attendanceApi.save(data.quarter.key, input),
                     `${input.name} 기록을 고쳤습니다.`,
                   )
                 }
                 onRemove={() =>
                   save(
-                    () => attendanceApi.remove(data.period.id, record.id),
+                    () => attendanceApi.remove(data.quarter.key, record.id),
                     "기록을 지웠습니다.",
                   )
                 }
@@ -248,7 +256,7 @@ export default function AttendancePage() {
   );
 }
 
-// 벌점·벌금 기준(반기별). 바꾸면 이 반기의 모든 기록이 새 기준으로 다시 계산된다.
+// 벌점·벌금 기준(NUT 반기별). 쿼터가 속한 반기의 기준을 쓰고, 바꾸면 그 반기의 모든 기록이 다시 계산된다.
 function Rules({
   data,
   canEdit,
@@ -261,9 +269,14 @@ function Rules({
   return (
     <section aria-label="벌점·벌금 기준">
       <p className="nut-panel__sub">
-        이 반기에만 적용됩니다. 사유(전부 인정)는 벌점이 없습니다. 지각 비율은
-        지각 분 ÷ 세션 길이입니다.
-        {canEdit ? "" : " 수정은 회장단·총무·관리자만 할 수 있습니다."}
+        {data.period
+          ? `${data.period.label} 반기(이 쿼터가 속한 반기)에 적용됩니다.`
+          : "이 쿼터가 속한 NUT 반기가 없어 기본값을 씁니다. 바꿀 수 없습니다."}{" "}
+        사유(전부 인정)는 벌점이 없습니다. 지각 비율은 지각 분 ÷ 세션
+        길이입니다.
+        {canEdit || !data.period
+          ? ""
+          : " 수정은 회장단·총무·관리자만 할 수 있습니다."}
       </p>
       <table className="nut-headcount nut-attendance__table">
         <thead>
@@ -376,6 +389,7 @@ type PersonRow = {
   email: string | null;
   name: string;
   cohort: string | null;
+  photo: string | null;
   points: number;
   fine: number;
   records: AttendanceRecord[];
@@ -407,6 +421,7 @@ function Summary({
         email: record.email,
         name: record.name,
         cohort: null,
+        photo: null,
         points: 0,
         fine: 0,
         records: [],
@@ -446,10 +461,27 @@ function Summary({
           <p className="nut-panel__sub">
             {data.clearedThrough
               ? `${dateLabel(data.clearedThrough)} 초기화 이후 합계`
-              : "이 반기 합계"}
-            . 벌금 총액 {money(totalFine)}. 기수를 눌러 접고, 기록 수를 눌러
-            종류별로 봅니다.
+              : `${data.quarter.key} 합계`}
+            . 벌금 총액 {money(totalFine)}. 벌점·벌금은 쿼터마다 새로
+            시작합니다. 기수를 눌러 접고, 기록 수를 눌러 종류별로 봅니다.
           </p>
+          {data.resets.length > 0 && (
+            <p className="nut-hint">
+              이 쿼터 중 초기화 기록:{" "}
+              {data.resets
+                .map(
+                  (reset) =>
+                    `${dateLabel(reset.clearedThrough)}까지${
+                      reset.clearedThrough === data.clearedThrough
+                        ? "(지금 기준)"
+                        : reset.clearedThrough >= data.quarter.end
+                          ? "(쿼터 끝, 합계에 영향 없음)"
+                          : ""
+                    }`,
+                )
+                .join(" · ")}
+            </p>
+          )}
         </div>
         {actions}
       </header>
@@ -487,7 +519,11 @@ function Summary({
               {group.rows.map((row) => (
                 <tr key={row.email ?? row.name}>
                   <th scope="row">
-                    <PersonLink name={row.name} cohort={row.cohort} />
+                    <Person
+                      name={row.name}
+                      cohort={row.cohort}
+                      photo={row.photo}
+                    />
                   </th>
                   <td>
                     <Breakdown records={row.records} />
@@ -504,7 +540,8 @@ function Summary({
   );
 }
 
-// 벌점 초기화(분기마다). 고른 날짜까지의 기록은 남겨두고 합계에서만 뺀다. 가장 최근 초기화는 되돌릴 수 있다.
+// 쿼터 중 벌점 초기화. 쿼터가 바뀌면 저절로 새로 시작하므로 쿼터 중간에 다시 셀 때만 쓴다.
+// 고른 날짜까지의 기록은 남겨두고 합계에서만 뺀다. 이 쿼터의 가장 최근 초기화는 되돌릴 수 있다.
 function ClearPenalties({
   data,
   onClear,
@@ -514,14 +551,14 @@ function ClearPenalties({
   onClear: (through: string) => Promise<boolean>;
   onUndo: () => Promise<boolean>;
 }) {
-  const [through, setThrough] = useState(today());
+  const [through, setThrough] = useState(() => defaultDate(data.quarter));
   const [open, setOpen] = useState(false);
   return (
     <div className="nut-panel__tools">
-      {data.clearedThrough && (
+      {data.resets.length > 0 && (
         <Popconfirm
           title="마지막 초기화를 되돌릴까요?"
-          description={`${dateLabel(data.clearedThrough)}까지의 기록이 다시 합계에 들어갑니다.`}
+          description={`${dateLabel(data.resets[0]!.clearedThrough)}까지 초기화한 것을 되돌립니다.`}
           okText="되돌리기"
           cancelText="그대로 두기"
           onConfirm={() => void onUndo()}
@@ -547,11 +584,14 @@ function ClearPenalties({
               <Input
                 type="date"
                 value={through}
+                min={data.quarter.start}
+                max={data.quarter.end}
                 onChange={(event) => setThrough(event.target.value)}
               />
             </label>
             <p className="nut-hint">
-              기록은 지우지 않고 벌점·벌금 합계에서만 뺍니다.
+              기록은 지우지 않고 이 쿼터({data.quarter.key}) 벌점·벌금
+              합계에서만 뺍니다. 쿼터가 바뀌면 저절로 새로 시작합니다.
             </p>
             <Button type="primary" danger htmlType="submit" disabled={!through}>
               초기화
@@ -562,6 +602,24 @@ function ClearPenalties({
         <Button danger>벌점 초기화</Button>
       </Popover>
     </div>
+  );
+}
+
+// 노션 people 칩처럼 동그란 프로필 사진(그핵드인) + 이름(그핵드인 프로필 링크).
+function Person({
+  name,
+  cohort,
+  photo,
+}: {
+  name: string;
+  cohort?: string | null;
+  photo?: string | null;
+}) {
+  return (
+    <span className="nut-attendance__person">
+      <RoundAvatar photo={photo} size={20} />
+      <PersonLink name={name} cohort={cohort} />
+    </span>
   );
 }
 
@@ -611,7 +669,7 @@ function Breakdown({ records }: { records: AttendanceRecord[] }) {
 
 function RecordRow({
   record,
-  cohort,
+  person,
   period,
   canEdit,
   roster,
@@ -620,8 +678,8 @@ function RecordRow({
   onRemove,
 }: {
   record: AttendanceRecord;
-  cohort?: string | null;
-  period: AttendanceData["period"];
+  person?: AttendanceData["roster"][number];
+  period: AttendanceData["quarter"];
   canEdit: boolean;
   roster: AttendanceData["roster"];
   rules: AttendanceData["rules"];
@@ -648,7 +706,12 @@ function RecordRow({
     <>
       <span className="nut-entry__main">
         <strong>
-          <PersonLink name={record.name} cohort={cohort} /> · {penalty.label}
+          <Person
+            name={record.name}
+            cohort={person?.cohort}
+            photo={person?.photo}
+          />{" "}
+          · {penalty.label}
           {record.minutesLate != null ? ` ${record.minutesLate}분` : ""}
           {penalty.manual ? " (구간 직접 지정)" : ""}
         </strong>
@@ -705,7 +768,7 @@ function RecordForm({
   onDone,
 }: {
   record?: AttendanceRecord;
-  period: AttendanceData["period"];
+  period: AttendanceData["quarter"];
   roster: AttendanceData["roster"];
   rules: AttendanceData["rules"];
   onSave: (input: AttendanceInput) => Promise<boolean>;

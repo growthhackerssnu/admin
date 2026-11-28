@@ -279,42 +279,42 @@ export type AttendanceInput = {
   note?: string | null;
 };
 
-// 출석체크는 재무 화면과 따로 불러온다. 쓰기는 그 반기의 출석 데이터를 돌려준다.
+// 출석체크는 재무 화면과 따로 불러온다(쿼터별, 예: "26-4Q"). 쓰기는 그 쿼터의 출석 데이터를 돌려준다.
 export const attendanceApi = {
-  fetch: (periodId: string) =>
+  fetch: (quarter: string) =>
     request<AttendanceData>(
-      `/api/v1/attendance?period=${encodeURIComponent(periodId)}`,
+      `/api/v1/attendance?quarter=${encodeURIComponent(quarter)}`,
     ),
-  save: (periodId: string, input: AttendanceInput) =>
+  save: (quarter: string, input: AttendanceInput) =>
     request<AttendanceData>("/api/v1/attendance", {
       method: input.id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId, ...input }),
+      body: JSON.stringify({ quarter, ...input }),
     }),
-  // 그 날짜까지의 기록을 벌점·벌금 합계에서 뺀다(분기마다). undoClear는 가장 최근 초기화를 되돌린다.
-  clear: (periodId: string, through: string) =>
+  // 그 날짜까지의 기록을 벌점·벌금 합계에서 뺀다(쿼터 중). undoClear는 그 쿼터의 가장 최근 초기화를 되돌린다.
+  clear: (quarter: string, through: string) =>
     request<AttendanceData>("/api/v1/attendance/resets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId, through }),
+      body: JSON.stringify({ quarter, through }),
     }),
-  undoClear: (periodId: string) =>
+  undoClear: (quarter: string) =>
     request<AttendanceData>("/api/v1/attendance/resets", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId }),
+      body: JSON.stringify({ quarter }),
     }),
   // key: '<규칙 id>.points'·'<규칙 id>.fine'·'session-minutes'
-  saveRule: (periodId: string, key: string, value: number) =>
+  saveRule: (quarter: string, key: string, value: number) =>
     request<AttendanceData>("/api/v1/attendance/rules", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId, key, value }),
+      body: JSON.stringify({ quarter, key, value }),
     }),
-  remove: (periodId: string, id: string) =>
+  remove: (quarter: string, id: string) =>
     request<AttendanceData>("/api/v1/attendance", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId, id }),
+      body: JSON.stringify({ quarter, id }),
     }),
 };

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
-const { DEFAULT_RULES, penalty } = await import("./attendance");
+vi.mock("@/hr/lib/peopleCache", () => ({ getPeopleList: async () => [] }));
+const { DEFAULT_RULES, penalty, quarterOfDate, parseQuarter, quarterRange, cohortsInQuarter, fallbackOperatingCohort, resetsInQuarter, rosterFor } =
+  await import("./attendance");
 
 const late = (excuse: "partial" | "unexcused", minutesLate: number | null) => penalty({ type: "late", excuse, minutesLate });
 
@@ -42,5 +44,72 @@ describe("penalty", () => {
     expect(penalty({ type: "late", excuse: "unexcused", minutesLate: null, tier: "late-unexcused-5to30" })).toMatchObject({ points: 2, fine: 10000 });
     // 사유를 부분사유로 바꾸면 무단지각 구간은 무시하고 자동으로 돌아간다.
     expect(penalty({ type: "late", excuse: "partial", minutesLate: 6, tier: "late-unexcused-over30" })).toMatchObject({ points: 1, fine: 0, tier: "late-partial-under30" });
+  });
+});
+
+describe("quarters", () => {
+  it("buckets dates into 그핵 quarters (1Q 1~2월, 2Q 3~6월, 3Q 7~8월, 4Q 9~12월)", () => {
+    expect(quarterOfDate("2026-02-28")).toMatchObject({ key: "26-1Q", start: "2026-01-01", end: "2026-02-28" });
+    expect(quarterOfDate("2028-02-10").end).toBe("2028-02-29");
+    expect(quarterOfDate("2026-03-01")).toMatchObject({ key: "26-2Q", end: "2026-06-30" });
+    expect(quarterOfDate("2026-08-31")).toMatchObject({ key: "26-3Q", start: "2026-07-01" });
+    expect(quarterOfDate("2026-09-01")).toMatchObject({ key: "26-4Q", end: "2026-12-31" });
+    expect(parseQuarter("26-4Q")).toEqual(quarterOfDate("2026-11-29"));
+    expect(parseQuarter("2026-2h")).toBeNull();
+  });
+
+  it("lists quarters newest first across a year boundary", () => {
+    expect(quarterRange(parseQuarter("25-3Q")!, parseQuarter("26-2Q")!).map((q) => q.key)).toEqual(["26-2Q", "26-1Q", "25-4Q", "25-3Q"]);
+  });
+
+  it("maps quarters to the cohorts active then", () => {
+    // 2026 2H 운영 기수 = 19기: 여름(3Q)은 19기만, 2학기(4Q)는 신입 20기도.
+    expect(cohortsInQuarter(parseQuarter("26-3Q")!, 19)).toEqual([19]);
+    expect(cohortsInQuarter(parseQuarter("26-4Q")!, 19)).toEqual([19, 20]);
+    expect(fallbackOperatingCohort(parseQuarter("26-4Q")!)).toBe(19);
+    expect(fallbackOperatingCohort(parseQuarter("26-2Q")!)).toBe(18);
+    expect(fallbackOperatingCohort(parseQuarter("25-1Q")!)).toBe(16);
+  });
+});
+
+describe("resetsInQuarter", () => {
+  const reset = (clearedThrough: string, createdAt: string) => ({ clearedThrough, createdAt });
+
+  it("only counts resets made within the quarter, latest first", () => {
+    const result = resetsInQuarter(
+      [reset("2026-08-31", "2026-09-01"), reset("2026-10-10", "2026-10-11"), reset("2026-11-01", "2026-11-02")],
+      parseQuarter("26-4Q")!,
+    );
+    expect(result.clearedThrough).toBe("2026-11-01");
+    expect(result.resets.map((r) => r.clearedThrough)).toEqual(["2026-11-01", "2026-10-10"]);
+    // 지난 쿼터의 초기화는 이 쿼터와 상관없다.
+    expect(resetsInQuarter([reset("2026-08-31", "2026-09-01")], parseQuarter("26-4Q")!).clearedThrough).toBeNull();
+  });
+
+  it("ignores a reset through the quarter's last day so past totals stay visible", () => {
+    const result = resetsInQuarter([reset("2026-08-31", "2026-09-01")], parseQuarter("26-3Q")!);
+    expect(result.clearedThrough).toBeNull();
+    expect(result.resets).toHaveLength(1);
+  });
+});
+
+describe("rosterFor", () => {
+  const member = (email: string, cohort: string | null, role = "acting", active = true) => ({
+    email,
+    displayName: email,
+    role,
+    active,
+    claimedPersonEntry: cohort ? { cohort } : null,
+  });
+  const members = [member("a19", "19"), member("b20", "20"), member("c18", "18", "alumni"), member("d17", "17", "alumni"), member("e19", "19", "acting", false)];
+
+  it("uses today's acting members for the current quarter", () => {
+    expect(rosterFor(members, { current: true, cohorts: [19, 20], recordEmails: new Set() }).map((m) => m.email)).toEqual(["a19", "b20"]);
+  });
+
+  it("uses the cohorts active then plus anyone with a record for a past quarter", () => {
+    // 26-2Q(운영 18기, 신입 19기): 지금 alumni인 18기도, 나간 19기도 그때 명단이다. 20기는 아직 없다.
+    const roster = rosterFor(members, { current: false, cohorts: [18, 19], recordEmails: new Set(["d17"]) });
+    expect(roster.map((m) => m.email)).toEqual(["a19", "c18", "d17", "e19"]);
   });
 });

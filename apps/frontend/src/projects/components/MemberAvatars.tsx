@@ -4,12 +4,12 @@ import { Link } from "react-router-dom";
 import type { ProjectMember } from "../api";
 import "./MemberAvatars.css";
 
-// 노션 people 속성처럼 동그란 사진 + 이름. 사진이 없거나 못 불러오면 실루엣.
-function Avatar({ member, size }: { member: ProjectMember; size: number }) {
+// 노션 people 속성처럼 동그란 사진. 사진이 없거나 못 불러오면 실루엣. 출석체크에서도 쓴다.
+export function RoundAvatar({ photo, size }: { photo: string | null | undefined; size: number }) {
   const [failed, setFailed] = useState(false);
   const style = { width: size, height: size };
-  return member.photo && !failed ? (
-    <img className="member-avatar" style={style} src={member.photo} alt="" loading="lazy" onError={() => setFailed(true)} />
+  return photo && !failed ? (
+    <img className="member-avatar" style={style} src={photo} alt="" loading="lazy" onError={() => setFailed(true)} />
   ) : (
     <span className="member-avatar member-avatar--blank" style={style} aria-hidden>
       <UserOutlined style={{ fontSize: Math.round(size * 0.55) }} />
@@ -23,7 +23,7 @@ export function MemberChips({ members }: { members: ProjectMember[] }) {
     <span className="member-chips">
       {members.map((m) => (
         <Link key={m.notionPageId} to={`/hr/people/${m.notionPageId}`} className="member-chip">
-          <Avatar member={m} size={22} />
+          <RoundAvatar photo={m.photo} size={22} />
           <span>{m.name}</span>
           <small>{m.cohort}기</small>
         </Link>
@@ -38,7 +38,7 @@ export function MemberStack({ members, max = 5 }: { members: ProjectMember[]; ma
   return (
     <span className="member-stack" title={members.map((m) => m.name).join(", ")}>
       {shown.map((m) => (
-        <Avatar key={m.notionPageId} member={m} size={24} />
+        <RoundAvatar key={m.notionPageId} photo={m.photo} size={24} />
       ))}
       {members.length > max && <span className="member-stack__more">+{members.length - max}</span>}
     </span>
