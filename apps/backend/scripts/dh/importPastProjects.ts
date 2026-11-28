@@ -222,8 +222,9 @@ async function main() {
       if (limit && processed >= limit) break;
       processed++;
       const rowProperties = row.properties ?? {};
-      const title = propertyText(rowProperties[env.titleProperty]);
       const pageName = propertyText(rowProperties.Name);
+      // 한줄설명이 아직 비어 있는 새 프로젝트(진행 중인 분기)도 빠지지 않게, 없으면 페이지 이름을 제목으로 쓴다.
+      const title = propertyText(rowProperties[env.titleProperty]) || pageName;
       const companyName =
         (await relatedCompanyName(propertyWithFallback(rowProperties, env.companyProperty, ["기업"]))) ??
         companyNameFromPageTitle(pageName);
