@@ -23,7 +23,8 @@
     "public-projects:import": "dotenv -e .env.local -- tsx scripts/hr/importPublicProjects.ts",
     "site:mirror-images": "dotenv -e .env.local -- tsx scripts/pr/mirrorSiteImages.ts",
     "whitepapers:warm": "dotenv -e .env.local -- tsx scripts/hr/warmWhitepapers.ts",
-    "nut:import-past": "dotenv -e .env.local -- tsx scripts/nut/importPastLedgers.ts"
+    "nut:import-past": "dotenv -e .env.local -- tsx scripts/nut/importPastLedgers.ts",
+    "nut:import-attendance": "dotenv -e .env.local -- tsx scripts/nut/importPastAttendance.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^7.3.4",

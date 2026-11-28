@@ -225,31 +225,66 @@ export default function AttendancePage() {
         {data.records.length === 0 ? (
           <p className="nut-empty">이 쿼터의 출석 기록이 없습니다.</p>
         ) : (
-          <ul className="nut-list">
-            {data.records.map((record) => (
-              <RecordRow
-                key={record.id}
-                record={record}
-                person={record.email ? personOf.get(record.email) : undefined}
-                period={data.quarter}
-                canEdit={canEdit}
-                roster={data.roster}
-                rules={data.rules}
-                onSave={(input) =>
-                  save(
-                    () => attendanceApi.save(data.quarter.key, input),
-                    `${input.name} 기록을 고쳤습니다.`,
-                  )
-                }
-                onRemove={() =>
-                  save(
-                    () => attendanceApi.remove(data.quarter.key, record.id),
-                    "기록을 지웠습니다.",
-                  )
-                }
-              />
-            ))}
-          </ul>
+          // 줄마다 열 너비가 같도록 표로 그린다. 좁은 화면에서는 표만 옆으로 넘긴다.
+          <div className="nut-attendance__records-wrap">
+            <table className="nut-attendance__records">
+              <colgroup>
+                <col className="nut-attendance__col-date" />
+                <col className="nut-attendance__col-name" />
+                <col className="nut-attendance__col-type" />
+                <col className="nut-attendance__col-excuse" />
+                <col className="nut-attendance__col-num" />
+                <col className="nut-attendance__col-fine" />
+                <col />
+                <col className="nut-attendance__col-action" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">날짜</th>
+                  <th scope="col">이름</th>
+                  <th scope="col">유형</th>
+                  <th scope="col">사유·인정</th>
+                  <th scope="col" className="nut-attendance__num">
+                    벌점
+                  </th>
+                  <th scope="col" className="nut-attendance__num">
+                    벌금
+                  </th>
+                  <th scope="col">메모</th>
+                  <th scope="col">
+                    <span className="sr-only">작업</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.records.map((record) => (
+                  <RecordRow
+                    key={record.id}
+                    record={record}
+                    person={
+                      record.email ? personOf.get(record.email) : undefined
+                    }
+                    period={data.quarter}
+                    canEdit={canEdit}
+                    roster={data.roster}
+                    rules={data.rules}
+                    onSave={(input) =>
+                      save(
+                        () => attendanceApi.save(data.quarter.key, input),
+                        `${input.name} 기록을 고쳤습니다.`,
+                      )
+                    }
+                    onRemove={() =>
+                      save(
+                        () => attendanceApi.remove(data.quarter.key, record.id),
+                        "기록을 지웠습니다.",
+                      )
+                    }
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>
@@ -689,60 +724,66 @@ function RecordRow({
   const [editing, setEditing] = useState(false);
   if (editing)
     return (
-      <li>
-        <RecordForm
-          record={record}
-          period={period}
-          roster={roster}
-          rules={rules}
-          onSave={onSave}
-          onRemove={onRemove}
-          onDone={() => setEditing(false)}
-        />
-      </li>
+      <tr>
+        <td colSpan={8}>
+          <RecordForm
+            record={record}
+            period={period}
+            roster={roster}
+            rules={rules}
+            onSave={onSave}
+            onRemove={onRemove}
+            onDone={() => setEditing(false)}
+          />
+        </td>
+      </tr>
     );
   const { penalty } = record;
-  const content = (
-    <>
-      <span className="nut-entry__main">
-        <strong>
-          <Person
-            name={record.name}
-            cohort={person?.cohort}
-            photo={person?.photo}
-          />{" "}
-          · {penalty.label}
-          {record.minutesLate != null ? ` ${record.minutesLate}분` : ""}
-          {penalty.manual ? " (구간 직접 지정)" : ""}
-        </strong>
-        <span>
-          {record.cleared ? "초기화됨 · " : ""}
-          {dateLabel(record.date)}
-          {record.note ? ` · ${record.note}` : ""}
-          {record.source === "Slack" ? " · Slack" : ""}
-        </span>
-      </span>
-      <span className="nut-entry__end">
-        {penalty.needsMinutes ? (
-          <span className="nut-status nut-status--review">지각 시간 필요</span>
-        ) : (
-          <span>
-            {penalty.points}점 · {money(penalty.fine)}
+  const memo = [
+    record.cleared ? "초기화됨" : null,
+    record.project,
+    record.note,
+    record.source === "Slack" ? "Slack" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <tr className={record.cleared ? "nut-attendance__cleared" : undefined}>
+      <td className="nut-attendance__date">{dateLabel(record.date)}</td>
+      <td>
+        <Person
+          name={record.name}
+          cohort={person?.cohort}
+          photo={person?.photo}
+        />
+      </td>
+      <td title={penalty.label}>
+        {TYPE_LABEL[record.type]}
+        {record.minutesLate != null && (
+          <span className="nut-attendance__minutes">
+            {record.minutesLate}분
           </span>
         )}
-      </span>
-    </>
-  );
-  // 이름이 그핵드인 링크라서 줄 전체를 버튼으로 만들지 않고 '수정' 버튼을 따로 둔다.
-  return (
-    <li>
-      <div
-        className={
-          "nut-entry nut-entry--static" +
-          (record.cleared ? " nut-attendance__cleared" : "")
-        }
-      >
-        {content}
+      </td>
+      <td title={penalty.label}>
+        {EXCUSE_LABEL[record.excuse]}
+        {penalty.manual ? " · 구간 지정" : ""}
+      </td>
+      {penalty.needsMinutes ? (
+        <td colSpan={2} className="nut-attendance__num">
+          <span className="nut-status nut-status--review">지각 시간 필요</span>
+        </td>
+      ) : (
+        <>
+          <td className="nut-attendance__num">{penalty.points}점</td>
+          <td className="nut-attendance__num">{money(penalty.fine)}</td>
+        </>
+      )}
+      <td className="nut-attendance__memo" title={memo || undefined}>
+        {memo}
+      </td>
+      <td className="nut-attendance__action">
+        {/* 이름이 그핵드인 링크라서 줄 전체를 버튼으로 만들지 않고 '수정' 버튼을 따로 둔다. */}
         {canEdit && (
           <Button
             type="text"
@@ -753,10 +794,21 @@ function RecordRow({
             수정
           </Button>
         )}
-      </div>
-    </li>
+      </td>
+    </tr>
   );
 }
+
+const TYPE_LABEL: Record<AttendanceType, string> = {
+  late: "지각",
+  absent: "결석",
+  quest: "퀘스트 미제출",
+};
+const EXCUSE_LABEL: Record<Excuse, string> = {
+  unexcused: "무단",
+  partial: "부분 사유",
+  excused: "사유",
+};
 
 function RecordForm({
   record,

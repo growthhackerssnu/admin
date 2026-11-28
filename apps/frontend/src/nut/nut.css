@@ -1216,8 +1216,90 @@ button.nut-tree__toggle:hover {
 .nut-attendance__cleared {
   opacity: 0.55;
 }
-.nut-attendance .nut-entry--static {
-  align-items: center;
+/* 사람별 합계 표: 이름 칸을 넓게(좁은 화면에서 이름이 한 글자씩 꺾이지 않게), 벌점·벌금은 오른쪽 정렬. */
+.nut-attendance__cohort .nut-attendance__table thead th:first-child {
+  width: 36%;
+}
+.nut-attendance__cohort .nut-attendance__table :is(th, td):nth-child(n + 2) {
+  white-space: nowrap;
+}
+.nut-attendance__cohort .nut-attendance__table :is(th, td):nth-child(n + 3) {
+  text-align: right;
+}
+.nut-attendance__cohort .nut-attendance__person {
+  max-width: 100%;
+  white-space: nowrap;
+}
+/* 기록 표: 열 너비를 고정해서 이름(사진) 길이와 상관없이 줄마다 칸이 맞는다. */
+.nut-attendance__records-wrap {
+  overflow-x: auto;
+}
+.nut-attendance__records {
+  width: 100%;
+  min-width: 800px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.nut-attendance__records th,
+.nut-attendance__records td {
+  height: 44px;
+  padding: 0 var(--ds-space-2);
+  border-bottom: 1px solid var(--nut-line);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nut-attendance__records thead th {
+  height: 36px;
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+}
+.nut-attendance__records td[colspan="8"] {
+  height: auto;
+  padding: var(--ds-space-3) 0;
+  white-space: normal;
+  overflow: visible;
+}
+.nut-attendance__col-date {
+  width: 112px;
+}
+.nut-attendance__col-name {
+  width: 150px;
+}
+.nut-attendance__col-type {
+  width: 132px;
+}
+.nut-attendance__col-excuse {
+  width: 140px;
+}
+.nut-attendance__col-num {
+  width: 64px;
+}
+.nut-attendance__col-fine {
+  width: 92px;
+}
+.nut-attendance__col-action {
+  width: 76px;
+}
+.nut-attendance__records .nut-attendance__num {
+  text-align: right;
+}
+.nut-attendance__date,
+.nut-attendance__memo {
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+}
+.nut-attendance__minutes {
+  margin-left: 6px;
+  color: var(--nut-muted);
+}
+.nut-attendance__records .nut-attendance__action {
+  overflow: visible;
+  text-align: right;
 }
 
 /* ---------- 환급 계좌 ---------- */
