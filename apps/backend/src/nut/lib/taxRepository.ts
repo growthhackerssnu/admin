@@ -252,7 +252,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
   // 청구서로 들어온 지출은 법인카드인지 개인 카드인지, 영수증 Slack 스레드가 어딘지 안다(직접 적은 행은 모른다).
   const claims = await prisma.nutClaim.findMany({
     where: { ledgerEntryId: { in: entries.map((entry) => entry.id) } },
-    select: { ledgerEntryId: true, payMethod: true, taxInvoice: true, slackLink: true },
+    select: { id: true, ledgerEntryId: true, payMethod: true, taxInvoice: true, slackLink: true },
   });
   const claimByLedger = new Map(claims.map((claim) => [claim.ledgerEntryId!, claim]));
   const deferredRows = await prisma.nutTaxInput.findMany({ where: { key: { startsWith: "deferred:" } }, select: { key: true } });
@@ -262,9 +262,10 @@ export async function getTaxOverview(requestedFy?: number | null) {
   const inFy = entries.filter((entry) => counts(entry, fy, deferred.has(entry.id)));
   // 이 회계연도에 들어왔지만 선수금으로 다음 회계연도에 넘긴 거래. 계산엔 안 넣고 목록에서 되돌릴 수 있게 보여준다.
   const deferredOut = entries.filter((entry) => deferred.has(entry.id) && counts(entry, fy, false));
-  const cardOf = (claim?: { payMethod: string; taxInvoice: boolean; slackLink: string | null }) =>
+  // 증빙 확인용: 청구서 id(세금계산서 받음 토글)와 반기(거래 내역으로 가는 링크)도 같이 내려준다.
+  const cardOf = (claim?: { id: string; payMethod: string; taxInvoice: boolean; slackLink: string | null }) =>
     claim
-      ? { payMethod: toPayMethod(claim.payMethod), taxInvoice: claim.taxInvoice, slackLink: claim.slackLink ?? undefined }
+      ? { claimId: claim.id, payMethod: toPayMethod(claim.payMethod), taxInvoice: claim.taxInvoice, slackLink: claim.slackLink ?? undefined }
       : {};
 
   const sum = (rows: typeof entries, taxClass: string, field: "income" | "expense") =>
@@ -347,6 +348,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
     const listed = (row: (typeof entries)[number]) => ({
       ...cardOf(claimByLedger.get(row.id)),
       id: row.id,
+      periodId: row.periodId,
       date: dateOnly(row.transactionDate),
       detail: row.detail,
       bucket: row.bucket,
@@ -369,6 +371,8 @@ export async function getTaxOverview(requestedFy?: number | null) {
       // 매출(세금계산서 발급 확인용)과 매입세액 공제 대상 지출(내려받기용).
       salesRows: rows.filter((row) => row.taxClass === "taxable_gain").map(listed),
       inputRows: rows.filter((row) => inputTaxEligible(inputTaxRow(row))).map(listed),
+      // 매입 증빙 확인용: 이 기의 손금 지출 전부(증빙이 없어 공제에서 빠진 것 포함).
+      expenseRows: rows.filter((row) => row.taxClass === "tax_deductible_expense").map(listed),
       receipts,
       included,
       supply,
@@ -453,6 +457,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
       ...cardOf(claimByLedger.get(entry.id)),
       deferred: deferred.has(entry.id) ? (inFyIds.has(entry.id) ? ("in" as const) : ("out" as const)) : undefined,
       id: entry.id,
+      periodId: entry.periodId,
       date: dateOnly(entry.transactionDate),
       type: entry.type,
       bucket: entry.bucket,

@@ -74,8 +74,18 @@ describe("프로젝트 계약", () => {
       { name: "사이드", ...contractNumbers(contract({ type: "side" }), DEFAULT_RULES, none, PERIOD_END) },
       { name: "정규", ...contractNumbers(contract({}), DEFAULT_RULES, none, PERIOD_END) },
     ];
-    expect(withholdingForecast(rows, "2026-09")).toEqual({ paid: 5_000_000, tax: 165_000, names: ["방학"] });
-    expect(withholdingForecast(rows, "2026-12")).toEqual({ paid: 7_500_000, tax: 247_500, names: ["사이드"] });
+    expect(withholdingForecast(rows, "2026-09")).toEqual({
+      paid: 5_000_000,
+      tax: 165_000,
+      names: ["방학"],
+      lines: [{ name: "방학", paid: 5_000_000, tax: 165_000 }],
+    });
+    expect(withholdingForecast(rows, "2026-12")).toEqual({
+      paid: 7_500_000,
+      tax: 247_500,
+      names: ["사이드"],
+      lines: [{ name: "사이드", paid: 7_500_000, tax: 247_500 }],
+    });
   });
 
   it("예상 잔액: 계약에서 받을 돈을 더하고 부가세·용역비를 빼면 학회 몫만 남는다", () => {

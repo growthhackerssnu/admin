@@ -13,20 +13,13 @@ import {
   payMethodOptions,
   defaultTeamId,
   signed,
+  taxClassLabel,
   taxClassFor,
   teamsFor,
   teamTarget,
   useNut,
 } from "../shared";
 import type { LedgerEntry, PayMethod, TaxClass } from "../types";
-
-export const taxClassLabel: Record<TaxClass, string> = {
-  taxable_gain: "과세 수익",
-  non_taxable_gain: "비과세 수익",
-  tax_deductible_expense: "손금 비용",
-  non_tax_deductible_expense: "손금불산입 비용",
-  tax: "세금",
-};
 
 type Draft = Omit<LedgerInput, "taxClass" | "amount"> & {
   amount: number | null;

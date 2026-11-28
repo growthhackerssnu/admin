@@ -132,6 +132,8 @@ export function withholdingForecast(rows: Array<{ name: string } & ContractNumbe
     paid: due.reduce((total, row) => total + row.payout, 0),
     tax: due.reduce((total, row) => total + row.withholding, 0),
     names: due.map((row) => row.name),
+    // 계약별 용역비. 간이지급명세서 초안의 줄이 된다(받는 사람별로는 화면에서 나눠 적는다).
+    lines: due.map((row) => ({ name: row.name, paid: row.payout, tax: row.withholding })),
   };
 }
 

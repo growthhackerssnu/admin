@@ -351,6 +351,8 @@ export interface TaxOverview {
     } | null;
     salesRows: TaxRow[];
     inputRows: TaxRow[];
+    // 이 기의 손금 지출 전부. 매입 증빙(세금계산서·카드 전표·영수증) 확인용.
+    expenseRows: TaxRow[];
     receipts: number;
     included: boolean;
     supply: number;
@@ -380,7 +382,12 @@ export interface TaxOverview {
       business: WithheldTax;
       other: WithheldTax;
       // 방학·사이드 계약의 용역비를 이 달에 준다고 본 예상.
-      forecast: { paid: number; tax: number; names: string[] };
+      forecast: {
+        paid: number;
+        tax: number;
+        names: string[];
+        lines: Array<{ name: string; paid: number; tax: number }>;
+      };
     }>;
     // 지급명세서는 지급한 해 단위. 그 해에 저장된 모든 달의 합계와 제출 기한.
     years: Array<{ year: number; businessPaid: number; otherPaid: number; business: string; other: string }>;
@@ -389,6 +396,7 @@ export interface TaxOverview {
   };
   entries: Array<{
     id: string;
+    periodId: string;
     date: string;
     type: LedgerType;
     bucket: string;
@@ -399,6 +407,7 @@ export interface TaxOverview {
     payMethod?: PayMethod;
     taxInvoice?: boolean;
     slackLink?: string;
+    claimId?: string;
     // 선수금: in = 지난 회계연도에 들어와 이번 수익, out = 이번에 들어와 다음 회계연도 수익(계산에서 빠짐).
     deferred?: "in" | "out";
   }>;
@@ -408,6 +417,7 @@ export type TaxDeadline = { label: string; date: string; note?: string };
 export type WithheldTax = { paid: number; national: number; local: number };
 export type TaxRow = {
   id: string;
+  periodId: string;
   date: string;
   detail: string;
   bucket: string;
@@ -415,6 +425,8 @@ export type TaxRow = {
   payMethod?: PayMethod;
   taxInvoice?: boolean;
   slackLink?: string;
+  // 청구서로 들어온 행만. 세금계산서 받음 토글에 쓴다.
+  claimId?: string;
 };
 
 export type PayMethod = "biz_card" | "personal_card" | "biz_transfer";

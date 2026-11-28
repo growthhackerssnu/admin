@@ -163,6 +163,15 @@ export function Meter({
   );
 }
 
+// 세금 탭 분류 라벨. 문서(엑셀) 생성 코드도 쓰므로 화면 파일이 아니라 여기 둔다.
+export const taxClassLabel: Record<TaxClass, string> = {
+  taxable_gain: "과세 수익",
+  non_taxable_gain: "비과세 수익",
+  tax_deductible_expense: "손금 비용",
+  non_tax_deductible_expense: "손금불산입 비용",
+  tax: "세금",
+};
+
 export const payMethodLabel: Record<PayMethod, string> = {
   biz_card: "법인카드",
   personal_card: "개인카드",

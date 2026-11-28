@@ -1337,6 +1337,42 @@ button.nut-tree__toggle:hover {
   color: var(--nut-muted);
   font-size: var(--ds-type-caption);
 }
+.nut-steps__links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0 24px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ds-type-caption);
+}
+.nut-steps__links span {
+  color: var(--nut-muted);
+}
+.nut-steps__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin: 6px 0 0 24px;
+}
+.nut-steps--compact .nut-steps__actions {
+  margin-left: 0;
+}
+.nut-steps__ready {
+  margin-left: var(--ds-space-2);
+  color: var(--ds-action-primary);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+}
+.nut-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin-top: 4px;
+  font-size: var(--ds-type-caption);
+}
 .nut-tax__periods {
   margin-bottom: var(--layout-group-gap);
 }
