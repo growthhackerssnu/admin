@@ -1,8 +1,10 @@
 import { Button, Checkbox, Collapse, Input, Select } from "antd";
 import type { PublicProject, SiteProjectBlock, WhitepaperOption } from "./content";
+import "./editor.css";
 
 // 프로젝트 공개 소개 편집. 여기서 고친 내용은 홈페이지(/site)와 프로젝트 앱의 "공개 소개"에 같이 쓰인다.
 // 백서(Notion) 내용은 여기에 불러오지도 보여주지도 않는다 — 연결은 제목으로 고르기만 한다.
+// 한 건 양식(PublicProjectFields)은 프로젝트 앱의 수정 요청 창에서도 같이 쓴다(projects/pages/ProjectDetail.tsx).
 
 const BLOCK_TYPES = [
   { value: "heading", label: "소제목" },
@@ -51,6 +53,27 @@ function BlocksEditor({ blocks, onChange }: { blocks: SiteProjectBlock[]; onChan
       ))}
       <Button size="small" onClick={() => onChange([...blocks, { type: "text", text: "" }])}>+ 문단 추가</Button>
     </fieldset>
+  );
+}
+
+/** 공개 소개 한 건의 내용(목록 이름·제목·썸네일·본문). 백서 연결·숨김은 /pr 목록에서만 고른다. */
+export function PublicProjectFields({ record, onChange }: { record: PublicProject; onChange: (next: PublicProject) => void }) {
+  return (
+    <>
+      <label className="pr-field">
+        <span>목록 이름 (분기 | 회사, 예: 26-3Q | 워프스페이스)</span>
+        <Input value={record.label} onChange={(e) => onChange({ ...record, label: e.target.value })} />
+      </label>
+      <label className="pr-field">
+        <span>프로젝트 제목</span>
+        <Input value={record.headline.join(" ")} onChange={(e) => onChange({ ...record, headline: [e.target.value] })} />
+      </label>
+      <label className="pr-field">
+        <span>썸네일 이미지 URL</span>
+        <Input value={record.thumbnailUrl ?? ""} onChange={(e) => onChange({ ...record, thumbnailUrl: e.target.value || null })} />
+      </label>
+      <BlocksEditor blocks={record.blocks} onChange={(blocks) => onChange({ ...record, blocks })} />
+    </>
   );
 }
 
@@ -115,18 +138,6 @@ export function ProjectsEditor({
                   </Button>
                 </div>
                 <label className="pr-field">
-                  <span>목록 이름 (분기 | 회사, 예: 26-3Q | 워프스페이스)</span>
-                  <Input value={record.label} onChange={(e) => set(index, { ...record, label: e.target.value })} />
-                </label>
-                <label className="pr-field">
-                  <span>프로젝트 제목</span>
-                  <Input value={record.headline.join(" ")} onChange={(e) => set(index, { ...record, headline: [e.target.value] })} />
-                </label>
-                <label className="pr-field">
-                  <span>썸네일 이미지 URL</span>
-                  <Input value={record.thumbnailUrl ?? ""} onChange={(e) => set(index, { ...record, thumbnailUrl: e.target.value || null })} />
-                </label>
-                <label className="pr-field">
                   <span>연결할 백서 (프로젝트 앱에서 이 소개를 보여줄 프로젝트)</span>
                   <Select
                     showSearch
@@ -148,7 +159,7 @@ export function ProjectsEditor({
                     }}
                   />
                 </label>
-                <BlocksEditor blocks={record.blocks} onChange={(blocks) => set(index, { ...record, blocks })} />
+                <PublicProjectFields record={record} onChange={(next) => set(index, next)} />
               </div>
             ),
           };

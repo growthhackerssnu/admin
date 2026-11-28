@@ -2,7 +2,7 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Descriptions, Skeleton, Typography } from "antd";
+import { Alert, App as AntApp, Descriptions, Modal, Skeleton, Typography } from "antd";
 import { LockOutlined } from "@ant-design/icons";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
@@ -19,12 +19,15 @@ import {
   getProject,
   peekProject,
   ProjectsApiError,
+  submitPublicIntro,
   type Project,
   type DhCompanyLink,
   type ProjectDetail as Detail,
   type ProjectMember,
   type PublicInfo,
+  type PublicRequest,
 } from "../api";
+import { PublicProjectFields } from "../../site/ProjectsEditor";
 import { NotionBlocks } from "../components/NotionBlocks";
 import { PublicBlocks } from "../components/PublicBlocks";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
@@ -34,6 +37,7 @@ import "./ProjectDetail.css";
 // 공개 소개는 누구나, 백서(내부 문서) 본문은 볼 수 있는 사람(canRead)에게만 보여준다. 못 보는 경우 서버가 본문을
 // 아예 안 보내므로(blocks 없음) 여기선 안내만 한다. 참여인원은 각자의 그핵드인 프로필로 잇는다.
 // 목록에서 들어오면 받아둔 개요로 머리 부분을 바로 그리고, 본문 자리는 받을 때까지 뼈대만 보인다.
+// 공개 소개는 canRead인 사람이 여기서 작성·수정 요청을 올리고, PR팀이 /pr에서 승인하면 공개된다.
 export function ProjectDetail() {
   const { notionPageId } = useParams<{ notionPageId: string }>();
   const session = useSession();
@@ -185,6 +189,13 @@ export function ProjectDetail() {
         {project ? (
           <>
             {project.publicInfo && <PublicSection info={project.publicInfo} />}
+            {project.canRead && userId && (
+              <PublicIntroRequest
+                project={project}
+                userId={userId}
+                onSubmitted={(publicRequest) => setProject({ ...project, publicRequest })}
+              />
+            )}
 
             <h2 className="project-section-title">
               백서 <span className="project-section-note">내부 문서</span>
@@ -250,14 +261,104 @@ function PublicSection({ info }: { info: PublicInfo }) {
           </div>
         )}
         <PublicBlocks blocks={info.blocks} />
-        <p className="project-public-source">
-          출처:{" "}
-          <a href={info.sourceUrl} target="_blank" rel="noreferrer">
-            그로스해커스 홈페이지
-          </a>
-        </p>
+        {/* 프로젝트 앱에서 새로 쓴 소개는 원본 페이지가 없다. */}
+        {info.sourceUrl && (
+          <p className="project-public-source">
+            출처:{" "}
+            <a href={info.sourceUrl} target="_blank" rel="noreferrer">
+              그로스해커스 홈페이지
+            </a>
+          </p>
+        )}
       </section>
     </>
+  );
+}
+
+// 공개 소개 작성·수정 요청. 내가 올린 대기 요청이 있으면 그걸, 없으면 지금 공개 소개를, 그것도 없으면
+// 빈 양식("프로젝트 소개" 소제목 + 문단)을 채워 연다. 새로 올리면 누가 올렸든 대기 중인 요청을 대신한다.
+function PublicIntroRequest({
+  project,
+  userId,
+  onSubmitted,
+}: {
+  project: Detail;
+  userId: string;
+  onSubmitted: (request: PublicRequest) => void;
+}) {
+  const { message } = AntApp.useApp();
+  const [draft, setDraft] = useState<PublicInfo | null>(null);
+  const [saving, setSaving] = useState(false);
+  const pending = project.publicRequest;
+
+  const open = () =>
+    setDraft(
+      pending?.record ??
+        project.publicInfo ?? {
+          notionPageId: project.notionPageId,
+          sourceUrl: "",
+          label: [project.quarter, project.title].filter(Boolean).join(" | "),
+          nameKo: null,
+          nameEn: null,
+          headline: [project.publicTitle ?? ""],
+          thumbnailUrl: null,
+          blocks: [
+            { type: "heading", text: "프로젝트 소개" },
+            { type: "text", text: "" },
+          ],
+        },
+    );
+
+  async function submit() {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      onSubmitted(await submitPublicIntro(project.notionPageId, userId, draft));
+      setDraft(null);
+      message.success("요청했습니다. PR팀이 승인하면 공개됩니다.");
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : "요청하지 못했습니다.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="section-gap">
+      {pending && (
+        <Alert
+          type="info"
+          showIcon
+          className="section-gap"
+          message="공개 소개 PR팀 승인 대기 중"
+          description={`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${new Date(pending.requestedAt).toLocaleString("ko-KR")}에 요청했습니다. 승인되면 홈페이지와 이 화면에 보입니다.`}
+        />
+      )}
+      <Button onClick={open}>
+        {pending?.mine ? "대기 중인 요청 고치기" : project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}
+      </Button>
+      <Modal
+        open={!!draft}
+        title={project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}
+        okText="PR팀에 승인 요청"
+        cancelText="취소"
+        width={720}
+        confirmLoading={saving}
+        onCancel={() => setDraft(null)}
+        onOk={() => void submit()}
+      >
+        <Typography.Paragraph type="secondary">
+          홈페이지(그로스해커스 PROJECT)와 프로젝트 앱에 누구나 보는 소개입니다. 백서 내부 내용은 빼고 써 주세요.
+          PR팀이 승인하면 공개됩니다.
+          {pending && !pending.mine && ` 지금 ${pending.requestedBy} 님의 요청이 대기 중이고, 새로 올리면 그 요청을 대신합니다.`}
+        </Typography.Paragraph>
+        {draft && (
+          <div className="pr-group">
+            <PublicProjectFields record={draft} onChange={setDraft} />
+          </div>
+        )}
+      </Modal>
+    </div>
   );
 }
 

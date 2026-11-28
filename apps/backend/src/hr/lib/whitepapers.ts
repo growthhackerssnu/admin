@@ -100,8 +100,9 @@ export type WhitepaperListItem = WhitepaperSummary & {
   canRead: boolean;
 };
 
-// 홈페이지 공개 소개(누구나 봄). 홈페이지에 없는 프로젝트(24-3Q 이전 등)는 null.
-export type PublicInfo = Pick<PublicProjectRecord, "sourceUrl" | "nameKo" | "nameEn" | "headline" | "blocks">;
+// 홈페이지 공개 소개(누구나 봄 — 라벨·썸네일도 홈페이지에 그대로 나간다). 홈페이지에 없는 프로젝트(24-3Q 이전 등)는 null.
+// 참여자가 수정 요청을 쓸 때 이걸 그대로 고쳐 올린다(src/pr/projectRequests.ts).
+export type PublicInfo = PublicProjectRecord;
 
 // canRead가 false면 notionUrl·blocks가 없다.
 export type WhitepaperView = WhitepaperListItem & {
@@ -137,9 +138,7 @@ export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Pr
   const pub = getPublicProject(summary.notionPageId);
   const item: WhitepaperView = {
     ...toListItem(summary, viewer, resolveThumbnails(list, thumbnails, getPublicProject), getPublicProject),
-    publicInfo: pub
-      ? { sourceUrl: pub.sourceUrl, nameKo: pub.nameKo, nameEn: pub.nameEn, headline: pub.headline, blocks: pub.blocks }
-      : null,
+    publicInfo: pub ?? null,
   };
   // 본문을 못 보는 사람에겐 Notion 본문을 읽지도 않고 개요·공개 소개만 준다.
   if (!item.canRead) return item;
