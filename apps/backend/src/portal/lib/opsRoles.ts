@@ -97,3 +97,18 @@ export function nextTeams(
   const kept = current.map((r) => r.opsRole).filter((role) => !isOfficeOpsRole(role) && !removeTeams.includes(role));
   return [...new Set([...kept, ...addTeams])];
 }
+
+// admin의 "다른 권한으로 보기"(X-View-As 헤더) 값: "alumni", "acting", "acting:treasurer,pr_member".
+// 직책은 acting에게만 붙는다. 알 수 없는 값이면 null(그대로 admin). 네 도메인 인증이 모두 이걸 쓴다.
+export function applyViewAs<M extends MemberWithOpsRoles>(member: M, value: string): M | null {
+  const [role, list = ""] = value.split(":");
+  if (role !== "acting" && role !== "alumni") return null;
+  const roles = list ? list.split(",") : [];
+  if (role === "alumni" && roles.length) return null;
+  if (!roles.every((r): r is OpsRole => (OPS_ROLES as readonly string[]).includes(r))) return null;
+  return {
+    ...member,
+    role,
+    opsRoles: roles.map((opsRole) => ({ memberId: member.id, opsRole, cohort: null, createdAt: new Date(0) })),
+  };
+}

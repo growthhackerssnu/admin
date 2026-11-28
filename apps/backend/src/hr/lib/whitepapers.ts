@@ -23,7 +23,9 @@ import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { callNotionRateLimited, extractMultiSelect, extractPropertyText, getNotionClient } from "./notion";
 import { getPeopleList } from "./peopleCache";
 import { companyName, matchProjectLines } from "./projectTextMatch";
-import { getPublicProject, type PublicProjectRecord } from "./publicProjects";
+import { loadPublicProjects, publicProjectLookup, type PublicProjectRecord } from "./publicProjects";
+
+type PublicLookup = ReturnType<typeof publicProjectLookup>;
 import { companyLogoUrl } from "./companyLogos";
 import { getThumbnailUrls, scheduleThumbnailSync, type ThumbnailCandidate } from "./whitepaperThumbnails";
 import { copyWhitepaperImages, NOTION_URL_SAFE_MS, signWhitepaperImages } from "./whitepaperImages";
@@ -121,18 +123,20 @@ export async function getViewer(member: MemberWithOpsRoles): Promise<Viewer> {
 }
 
 export async function listWhitepapersFor(viewer: Viewer): Promise<WhitepaperListItem[]> {
-  const [list, thumbnails] = await Promise.all([getWhitepaperList(), getThumbnailUrls()]);
-  const resolved = resolveThumbnails(list, thumbnails);
-  return list.map((w) => toListItem(w, viewer, resolved));
+  const [list, thumbnails, publics] = await Promise.all([getWhitepaperList(), getThumbnailUrls(), loadPublicProjects()]);
+  const getPublicProject = publicProjectLookup(publics);
+  const resolved = resolveThumbnails(list, thumbnails, getPublicProject);
+  return list.map((w) => toListItem(w, viewer, resolved, getPublicProject));
 }
 
 export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Promise<WhitepaperView | null> {
-  const [list, thumbnails] = await Promise.all([getWhitepaperList(), getThumbnailUrls()]);
+  const [list, thumbnails, publics] = await Promise.all([getWhitepaperList(), getThumbnailUrls(), loadPublicProjects()]);
+  const getPublicProject = publicProjectLookup(publics);
   const summary = list.find((w) => sameNotionId(w.notionPageId, notionPageId));
   if (!summary) return null;
   const pub = getPublicProject(summary.notionPageId);
   const item: WhitepaperView = {
-    ...toListItem(summary, viewer, resolveThumbnails(list, thumbnails)),
+    ...toListItem(summary, viewer, resolveThumbnails(list, thumbnails, getPublicProject), getPublicProject),
     publicInfo: pub
       ? { sourceUrl: pub.sourceUrl, nameKo: pub.nameKo, nameEn: pub.nameEn, headline: pub.headline, blocks: pub.blocks }
       : null,
@@ -144,7 +148,12 @@ export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Pr
   return { ...item, notionUrl: detail.notionUrl, blocks: await signWhitepaperImages(detail.blocks) };
 }
 
-function toListItem(w: WhitepaperSummary, viewer: Viewer, thumbnails: Map<string, string>): WhitepaperListItem {
+function toListItem(
+  w: WhitepaperSummary,
+  viewer: Viewer,
+  thumbnails: Map<string, string>,
+  getPublicProject: PublicLookup,
+): WhitepaperListItem {
   const isMine = Boolean(viewer.notionPageId && w.members.some((m) => sameNotionId(m.notionPageId, viewer.notionPageId!)));
   const pub = getPublicProject(w.notionPageId);
   return {
@@ -159,7 +168,11 @@ function toListItem(w: WhitepaperSummary, viewer: Viewer, thumbnails: Map<string
 // 프로젝트 ID → 썸네일 URL. 자기 이미지(홈페이지 로고 복사본 → Notion에서 옮긴 이미지)가 없으면
 // 같은 기업의 다른 프로젝트(재수주) 썸네일을 최신 분기 것부터 빌려 쓰고, 그것도 없으면 따로
 // 올려둔 기업 로고(companyLogos.ts)를 쓴다.
-function resolveThumbnails(list: WhitepaperSummary[], thumbnails: Record<string, string>): Map<string, string> {
+function resolveThumbnails(
+  list: WhitepaperSummary[],
+  thumbnails: Record<string, string>,
+  getPublicProject: PublicLookup,
+): Map<string, string> {
   const own = new Map<string, string>();
   const byCompany = new Map<string, string>();
   for (const w of list) {

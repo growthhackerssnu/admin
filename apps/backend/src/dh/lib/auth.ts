@@ -1,7 +1,7 @@
 import type { Member, Role } from "@/generated/prisma";
 import { createGetAuthenticatedMember, getSupabaseAuthClient } from "@dhbot/auth";
 import { prisma } from "@/lib/prisma";
-import { memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { applyViewAs, memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError } from "./errors";
 
 // ⚠️ 이 capability 시스템은 **아직 어떤 라우트에도 연결돼 있지 않다.**
@@ -51,6 +51,7 @@ export const getAuthenticatedMember = createGetAuthenticatedMember<MemberWithOps
     prisma.member.update({ where: { id }, data: { supabaseUserId, lastLoginAt: new Date() }, include: memberWithOpsRoles }),
   toError: (code, message) => new ApiError(code, message),
   getSupabaseClient: getSupabaseAuthClient,
+  viewAs: applyViewAs,
   deny: ["alumni"],
   messages: {
     notMember: "이 계정은 대협봇 접근 권한이 없습니다. 관리자에게 문의하세요.",

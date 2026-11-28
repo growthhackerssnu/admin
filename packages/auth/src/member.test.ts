@@ -166,4 +166,30 @@ describe("createGetAuthenticatedMember", () => {
     expect(await codeOf(get(req("Bearer x")))).toBe("FORBIDDEN");
     expect(markLogin).not.toHaveBeenCalled();
   });
+
+  describe("X-View-As", () => {
+    const ADMIN: FakeMember = { ...ACTING, id: "m9", role: "admin", supabaseUserId: "sb-1", lastLoginAt: new Date() };
+    const headers = (viewAs?: string) => ({
+      headers: { get: (name: string) => (name === "authorization" ? "Bearer x" : name === "x-view-as" ? viewAs ?? null : null) },
+    });
+    const withViewAs = (member: FakeMember, deny?: AuthRole[]) =>
+      createGetAuthenticatedMember<FakeMember>({
+        findByEmail: async () => member,
+        markLogin: async () => member,
+        toError: (code, message) => new FakeError(code, message),
+        getSupabaseClient: () => ({ auth: { getClaims: async () => ({ data: { claims: { sub: "sb-1", email: "a@ghsnu.com" } }, error: null }) } }),
+        deny,
+        viewAs: (m, value) => (value === "alumni" || value === "acting" ? { ...m, role: value } : null),
+      });
+
+    it("admin은 헤더의 role로 바뀌고 deny도 그 role로 판단한다", async () => {
+      expect(((await withViewAs(ADMIN)(headers("acting"))) as FakeMember).role).toBe("acting");
+      expect(await codeOf(withViewAs(ADMIN, ["alumni"])(headers("alumni")))).toBe("FORBIDDEN");
+    });
+
+    it("admin이 아니거나 값이 이상하면 무시한다", async () => {
+      expect(((await withViewAs(ACTING)(headers("alumni"))) as FakeMember).role).toBe("acting");
+      expect(((await withViewAs(ADMIN)(headers("superuser"))) as FakeMember).role).toBe("admin");
+    });
+  });
 });

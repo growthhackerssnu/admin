@@ -1,7 +1,7 @@
 import type { Member } from "@/generated/prisma";
 import { createGetAuthenticatedMember, getSupabaseAuthClient } from "@dhbot/auth";
 import { prisma } from "@/lib/prisma";
-import { memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { applyViewAs, memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError } from "./errors";
 
 // 인증 정책(검사 순서, 거부 조건, 최근 접속 갱신 시점)은 @dhbot/auth에 한 벌만
@@ -18,6 +18,7 @@ export const getAuthenticatedMember = createGetAuthenticatedMember<MemberWithOps
     prisma.member.update({ where: { id }, data: { supabaseUserId, lastLoginAt: new Date() }, include: memberWithOpsRoles }),
   toError: (code, message) => new ApiError(code, message),
   getSupabaseClient: getSupabaseAuthClient,
+  viewAs: applyViewAs,
   messages: {
     notMember: "이 계정은 admin.ghsnu.com 접근 권한이 없습니다. 관리자에게 문의하세요.",
   },

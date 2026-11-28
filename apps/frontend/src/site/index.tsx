@@ -1,0 +1,315 @@
+import {
+  App as AntApp,
+  Alert,
+  Button,
+  Checkbox,
+  Collapse,
+  Input,
+  Modal,
+  Popconfirm,
+  Select,
+  Skeleton,
+} from "antd";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { AppShell, useAppRole } from "@/components/ui/app-shell";
+import { useSession } from "../lib/useSession";
+import { fetchSite, saveSite } from "./api";
+import {
+  EMPTY_CONTENT,
+  projectsFromRecords,
+  SITE_PAGES,
+  visibleLists,
+  type PublicProject,
+  type SiteContent,
+  type SiteLists,
+  type WhitepaperOption,
+} from "./content";
+import { ProjectsEditor } from "./ProjectsEditor";
+import "./editor.css";
+
+// /pr — PR팀이 홈페이지(ghsnu.com 복제본, /site/index.html)를 고치는 탭.
+// 오른쪽에 실제 페이지를 편집 모드(?edit=1)로 띄우고, 그 안에서 글자를 바로 고치거나 이미지를 눌러 바꾼다.
+// 페이지 안 스크립트(public/site/assets/site.js)와는 postMessage로 주고받는다:
+//   페이지 → 여기: ghs-ready(떴음) · ghs-edit(블록 HTML이 바뀜) · ghs-image(이 이미지 바꿔 줘)
+//   여기 → 페이지: ghs-data(고친 내용·연동 목록, 저장 전 상태) · ghs-image-set(새 이미지 주소)
+// 프로젝트(공개 소개)·멤버 목록은 왼쪽 패널에서 고치고, '저장'을 눌러야 /site에 반영된다.
+
+// 연동 목록 체크박스(멤버 숨기기).
+function LinkedList({
+  source,
+  items,
+  hidden,
+  onChange,
+}: {
+  source: string;
+  items: { id: string; label: string; sub?: string }[];
+  hidden: string[];
+  onChange: (hidden: string[]) => void;
+}) {
+  return (
+    <fieldset className="pr-list">
+      <legend>
+        {source} ({items.length - items.filter((i) => hidden.includes(i.id)).length}/{items.length} 보임)
+      </legend>
+      <div className="pr-linked">
+        {items.map((item) => (
+          <Checkbox
+            key={item.id}
+            checked={!hidden.includes(item.id)}
+            onChange={(event) =>
+              onChange(event.target.checked ? hidden.filter((id) => id !== item.id) : [...hidden, item.id])
+            }
+          >
+            {item.label}
+            {item.sub && <small> {item.sub}</small>}
+          </Checkbox>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export default function SiteEditor() {
+  const role = useAppRole();
+  const session = useSession();
+  const navigate = useNavigate();
+  const { message } = AntApp.useApp();
+  const [content, setContent] = useState<SiteContent>(EMPTY_CONTENT);
+  const [lists, setLists] = useState<SiteLists | null>(null);
+  const [records, setRecords] = useState<PublicProject[]>([]);
+  const [whitepapers, setWhitepapers] = useState<WhitepaperOption[]>([]);
+  const [savedAt, setSavedAt] = useState<string>();
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // file: 지금 iframe에 떠 있는 페이지(안에서 메뉴로 옮겨 가도 따라온다). frameSrc는 고를 때만 바꾼다 —
+  // 따라온 file로 src를 바꾸면 같은 페이지를 다시 불러오기 때문.
+  const [file, setFile] = useState<string>(SITE_PAGES[0].file);
+  const [frameSrc, setFrameSrc] = useState<string>(SITE_PAGES[0].file);
+  const [frameKey, setFrameKey] = useState(0);
+  const [image, setImage] = useState<{ id: string; index: number; src: string } | null>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    if (session === null) navigate("/login", { replace: true });
+    if (!session) return;
+    fetchSite(true).then(
+      (saved) => {
+        setContent(saved.content);
+        setLists(saved);
+        setRecords(saved.publicProjects);
+        setWhitepapers(saved.whitepapers);
+        setSavedAt(saved.updatedAt);
+      },
+      (err: Error) => setError(err.message),
+    );
+  }, [session, navigate]);
+
+  // 페이지에 보낼 데이터(저장 전 상태 그대로).
+  const sendData = useCallback(() => {
+    if (!lists) return;
+    const visible = visibleLists(content, {
+      ...lists,
+      projects: projectsFromRecords(records, content.projects.hidden),
+    });
+    frame.current?.contentWindow?.postMessage(
+      { type: "ghs-data", content, projects: visible.projects, people: visible.people },
+      window.location.origin,
+    );
+  }, [content, lists, records]);
+
+  useEffect(() => {
+    sendData();
+  }, [sendData]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
+      const data = event.data as { type?: string; page?: string; id?: string; html?: string; index?: number; src?: string };
+      if (data.type === "ghs-ready") {
+        const shown = SITE_PAGES.find((p) => p.page === data.page);
+        if (shown) setFile(shown.file);
+        sendData();
+      }
+      else if (data.type === "ghs-edit" && data.page && data.id && typeof data.html === "string") {
+        const { page, id, html } = data;
+        setContent((current) => ({
+          ...current,
+          pages: { ...current.pages, [page]: { ...current.pages[page], [id]: html } },
+        }));
+        setDirty(true);
+      } else if (data.type === "ghs-image" && data.id && typeof data.index === "number")
+        setImage({ id: data.id, index: data.index, src: data.src ?? "" });
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [sendData]);
+
+  async function save() {
+    setSaving(true);
+    try {
+      const saved = await saveSite(content, records);
+      setSavedAt(saved.updatedAt);
+      setLists(saved);
+      setRecords(saved.publicProjects);
+      setDirty(false);
+      message.success("저장했습니다. 홈페이지에 반영됐습니다.");
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : "저장하지 못했습니다.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const current = SITE_PAGES.find((p) => p.file === file) ?? SITE_PAGES[0];
+  const editedBlocks = Object.keys(content.pages[current.page] ?? {});
+  const resetPage = () => {
+    const pages = { ...content.pages };
+    delete pages[current.page];
+    setContent({ ...content, pages });
+    setDirty(true);
+    setFrameSrc(file);
+    setFrameKey((key) => key + 1);
+  };
+
+  if (!session) return null;
+  return (
+    <AppShell role={role} current="site">
+      <main className="pr-editor">
+        <header className="pr-editor__head">
+          <div>
+            <h1>홈페이지</h1>
+            <p>
+              ghsnu.com 복제본 · 오른쪽 페이지에서 글자를 바로 고치고, 이미지를 눌러 바꿉니다 ·{" "}
+              {savedAt ? `마지막 저장 ${new Date(savedAt).toLocaleString("ko-KR")}` : "아직 저장 안 함"}
+            </p>
+          </div>
+          <div className="pr-editor__actions">
+            <Button href={`/site/${file}`} target="_blank">
+              새 창에서 보기
+            </Button>
+            <Button type="primary" loading={saving} disabled={!dirty} onClick={() => void save()}>
+              저장
+            </Button>
+          </div>
+        </header>
+        {error && <Alert type="error" showIcon message={error} />}
+        {!lists ? (
+          !error && <Skeleton active paragraph={{ rows: 10 }} />
+        ) : (
+          <div className="pr-editor__body">
+            <Collapse
+              className="pr-editor__form"
+              size="small"
+              defaultActiveKey={["page"]}
+              items={[
+                {
+                  key: "page",
+                  label: "페이지 글자·이미지",
+                  children: (
+                    <div className="pr-group">
+                      <p className="pr-hint">
+                        오른쪽에서 점선 테두리가 생기는 글자는 눌러서 바로 고칩니다. 이미지는 누르면 새 주소를 넣을 수 있습니다.
+                        메뉴 링크를 누르면 다른 페이지로 옮겨 갑니다.
+                      </p>
+                      <p className="pr-hint">
+                        이 페이지에서 고친 블록 {editedBlocks.length}개
+                        {editedBlocks.length > 0 && (
+                          <Popconfirm title="이 페이지에서 고친 내용을 모두 원본으로 되돌릴까요? 저장해야 반영됩니다." onConfirm={resetPage}>
+                            <Button size="small" type="link">
+                              원본으로 되돌리기
+                            </Button>
+                          </Popconfirm>
+                        )}
+                      </p>
+                    </div>
+                  ),
+                },
+                {
+                  key: "projects",
+                  label: "프로젝트 (공개 소개)",
+                  children: (
+                    <ProjectsEditor
+                      records={records}
+                      whitepapers={whitepapers}
+                      hidden={content.projects.hidden}
+                      onChange={(next) => {
+                        setRecords(next);
+                        setDirty(true);
+                      }}
+                      onHiddenChange={(hidden) => {
+                        setContent({ ...content, projects: { hidden } });
+                        setDirty(true);
+                      }}
+                    />
+                  ),
+                },
+                {
+                  key: "members",
+                  label: "멤버 (그핵드인)",
+                  children: (
+                    <LinkedList
+                      source="그핵드인 명단 — acting이 맨 앞"
+                      items={lists.people.map((p) => ({
+                        id: p.id,
+                        label: p.name,
+                        sub: `${p.cohort}기${p.position ? ` ${p.position}` : ""}${p.acting ? " · acting" : ""}`,
+                      }))}
+                      hidden={content.members.hidden}
+                      onChange={(hidden) => {
+                        setContent({ ...content, members: { hidden } });
+                        setDirty(true);
+                      }}
+                    />
+                  ),
+                },
+              ]}
+            />
+            <section className="pr-editor__preview-wrap">
+              <Select
+                className="pr-editor__page"
+                value={file}
+                options={SITE_PAGES.map((p) => ({ value: p.file, label: p.label }))}
+                onChange={(next) => {
+                  setFile(next);
+                  setFrameSrc(next);
+                  setFrameKey((key) => key + 1);
+                }}
+              />
+              <iframe
+                key={`${frameSrc}:${frameKey}`}
+                ref={frame}
+                className="pr-editor__preview"
+                title="홈페이지 편집"
+                src={`/site/${frameSrc}?edit=1`}
+              />
+            </section>
+          </div>
+        )}
+        <Modal
+          open={!!image}
+          title="이미지 바꾸기"
+          okText="바꾸기"
+          cancelText="취소"
+          onCancel={() => setImage(null)}
+          onOk={() => {
+            if (image)
+              frame.current?.contentWindow?.postMessage(
+                { type: "ghs-image-set", id: image.id, index: image.index, src: image.src },
+                window.location.origin,
+              );
+            setImage(null);
+          }}
+        >
+          <Input
+            placeholder="https://…"
+            value={image?.src}
+            onChange={(event) => setImage((current) => current && { ...current, src: event.target.value })}
+          />
+          {image?.src && <img className="pr-image-preview" src={image.src} alt="" />}
+        </Modal>
+      </main>
+    </AppShell>
+  );
+}

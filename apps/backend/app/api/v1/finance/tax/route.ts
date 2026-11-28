@@ -10,7 +10,7 @@ export const GET = withApiHandler(async (req, { requestId }) => {
   return { body: successBody(await getTaxOverview(fy), requestId) };
 });
 
-const key = z.string().regex(/^(fy:\d{4}:(reserve-rate|business-paid|other-paid)|vat:\d{4}-[12]:(input-tax|vat-included))$/);
+const key = z.string().regex(/^(fy:\d{4}:(reserve-rate|business-paid|other-paid)|vat:\d{4}-[12]:(input-tax|vat-included)|deferred:[A-Za-z0-9_-]+)$/);
 
 export const POST = withApiHandler(async (req, { requestId }) => {
   const body = await parseBody(req, z.object({ fy: z.number().int(), key, value: z.number().finite().nonnegative().nullable() }));

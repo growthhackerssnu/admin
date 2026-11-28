@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy, Suspense, useEffect } from "react";
 import ReactDOM from "react-dom/client";
 import { App as AntApp, ConfigProvider, Skeleton } from "antd";
 import koKR from "antd/locale/ko_KR";
@@ -12,6 +12,8 @@ import {
 import { adminTheme } from "./design-system/antd-theme";
 import { LoadingScreen } from "./lib/LoadingScreen";
 import { RequireApp } from "./portal/components/RequireApp";
+import { ViewAsBar } from "./components/ui/view-as";
+import { installViewAsHeader } from "./lib/viewAs";
 import "antd/dist/reset.css";
 import "@dhbot/ui-shell/src/app.css";
 import "./design-system/globals.css";
@@ -78,6 +80,7 @@ const HrAdminQueue = lazy(() =>
 const Nut = lazy(() => import("./nut"));
 const Attendance = lazy(() => import("./attendance"));
 const Slack = lazy(() => import("./slack"));
+const SiteEditor = lazy(() => import("./site"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
 
 // 화면 코드를 불러오는 짧은 동안 보이는 자리표시. 로그인·index는 공통 배경 화면이라 같은 색
@@ -95,6 +98,7 @@ function isAppScreenPath(pathname: string) {
     pathname === "/nut" ||
     pathname.startsWith("/nut/") ||
     pathname === "/attendance" ||
+    pathname === "/pr" ||
     pathname === "/slack"
   );
 }
@@ -116,6 +120,11 @@ function RouteFallback() {
   return <Skeleton active style={{ padding: 24 }} />;
 }
 
+function SiteHome() {
+  useEffect(() => window.location.replace("/site/index.html"), []);
+  return null;
+}
+
 function LegacyDhRedirect() {
   const location = useLocation();
   return (
@@ -126,11 +135,14 @@ function LegacyDhRedirect() {
   );
 }
 
+installViewAsHeader();
+
 function Root() {
   return (
     <ConfigProvider locale={koKR} theme={adminTheme}>
       <AntApp>
         <BrowserRouter>
+          <ViewAsBar />
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               {/* portal: "/"는 Google OAuth redirectTo(origin) 착지점이기도 하다 */}
@@ -194,6 +206,14 @@ function Root() {
                   }
                 />
                 <Route
+                  path="/pr"
+                  element={
+                    <RequireApp app="site">
+                      <SiteEditor />
+                    </RequireApp>
+                  }
+                />
+                <Route
                   path="/slack"
                   element={
                     <RequireApp app="slack">
@@ -205,6 +225,9 @@ function Root() {
 
               {/* 슬랙 로그인 팝업이 돌아오는 곳. code를 부모 창(/slack)에 넘기고 닫힌다. */}
               <Route path="/slack/callback" element={<SlackCallback />} />
+
+              {/* PR 홈페이지(ghsnu.com 복제본)는 public/site/의 정적 페이지다. /site만 치면 첫 화면으로. 편집은 /pr. */}
+              <Route path="/site" element={<SiteHome />} />
 
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

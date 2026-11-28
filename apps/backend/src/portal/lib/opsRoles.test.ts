@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OpsRole } from "@/generated/prisma";
-import { hasOpsRole, nextTeams, OFFICE_ROLES, opsRoleTitle, sortOpsRoles, TEAM_ROLES } from "./opsRoles";
+import { applyViewAs, hasOpsRole, nextTeams, OFFICE_ROLES, opsRoleTitle, sortOpsRoles, TEAM_ROLES } from "./opsRoles";
 import { bulkRoleChangeSchema } from "./validation/admin";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
@@ -82,5 +82,21 @@ describe("PATCH /admin/members/role 입력", () => {
     expect(bulkRoleChangeSchema.safeParse({ ...base, office: "pr_member" }).success).toBe(false);
     expect(bulkRoleChangeSchema.safeParse({ ...base, teams: ["president"] }).success).toBe(false);
     expect(bulkRoleChangeSchema.safeParse({ ...base, teams: ["pr_member", "pr_member"] }).success).toBe(false);
+  });
+});
+
+describe("applyViewAs", () => {
+  const admin = { id: "a", role: "admin", opsRoles: [] } as unknown as Parameters<typeof applyViewAs>[0];
+  it("turns admin into the chosen role and ops roles", () => {
+    const treasurer = applyViewAs(admin, "acting:treasurer,pr_member")!;
+    expect(treasurer.role).toBe("acting");
+    expect(hasOpsRole(treasurer, "treasurer")).toBe(true);
+    expect(hasOpsRole(treasurer, "pr_member")).toBe(true);
+    expect(applyViewAs(admin, "alumni")!.opsRoles).toEqual([]);
+  });
+  it("rejects unknown roles, admin, and ops roles on alumni", () => {
+    expect(applyViewAs(admin, "admin")).toBeNull();
+    expect(applyViewAs(admin, "acting:king")).toBeNull();
+    expect(applyViewAs(admin, "alumni:treasurer")).toBeNull();
   });
 });
