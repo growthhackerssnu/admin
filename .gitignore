@@ -17,3 +17,7 @@ prisma/*.db
 
 # Slack CLI 로컬 캐시
 apps/backend/slack-app*/.slack/cache/
+
+# macOS Finder가 만드는 중복 사본("파일 2.ts", "폴더 2")은 커밋하지 않는다.
+* [0-9].*
+* [0-9]
