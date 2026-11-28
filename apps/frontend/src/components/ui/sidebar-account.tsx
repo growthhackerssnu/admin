@@ -56,29 +56,15 @@ async function logout() {
   }
 }
 
-/** 사이드바 맨 아래: 화면 테마, 로그인한 계정, 로그아웃. 모든 앱 화면이 같은 자리에서 쓴다. */
+/** 사이드바 맨 아래 한 줄: 로그인한 계정 · 화면 테마 · 로그아웃. 모든 앱 화면이 같은 자리에서 쓴다. */
 export function SidebarAccount({ role }: { role: Role }) {
   const account = useAccount();
   const { preference, setPreference } = useTheme();
+  const index = Math.max(0, THEMES.findIndex((t) => t.value === preference));
+  const current = THEMES[index]!;
+  const next = THEMES[(index + 1) % THEMES.length]!;
   return (
     <SidebarMenu className="ds-sidebar-account">
-      <SidebarMenuItem className="ds-theme-row group-data-[collapsible=icon]:hidden">
-        <div className="ds-theme-switch" role="radiogroup" aria-label="화면 테마">
-          {THEMES.map(({ value, label, Icon }) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={preference === value}
-              title={label}
-              onClick={() => setPreference(value)}
-            >
-              <Icon aria-hidden />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-      </SidebarMenuItem>
       <SidebarMenuItem>
         <div className="ds-account" title={account?.email}>
           <span className="ds-account__avatar" aria-hidden>
@@ -88,13 +74,24 @@ export function SidebarAccount({ role }: { role: Role }) {
             <strong>{account?.name ?? "내 계정"}</strong>
             <small>{ROLE_LABEL[role]}</small>
           </span>
+          {/* 사이드바 아래쪽 자리를 아끼려고 테마·로그아웃은 아이콘 버튼 두 개로 둔다. 테마는 누를 때마다 라이트 → 다크 → 시스템. */}
           <button
             type="button"
-            className="ds-account__logout group-data-[collapsible=icon]:hidden"
+            className="ds-account__icon group-data-[collapsible=icon]:hidden"
+            title={`화면 테마: ${current.label} (눌러서 바꾸기)`}
+            aria-label={`화면 테마 ${current.label}, 눌러서 ${next.label}로 바꾸기`}
+            onClick={() => setPreference(next.value)}
+          >
+            <current.Icon aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="ds-account__icon group-data-[collapsible=icon]:hidden"
+            title="로그아웃"
+            aria-label="로그아웃"
             onClick={() => void logout()}
           >
             <LogOut aria-hidden />
-            <span>로그아웃</span>
           </button>
         </div>
       </SidebarMenuItem>

@@ -79,3 +79,19 @@
   color: var(--sidebar-foreground);
 }
 .ds-account__text small { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+
+.ds-account__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--ds-gray-700);
+  cursor: pointer;
+}
+.ds-account__icon svg { width: 16px; height: 16px; }
+.ds-account__icon:hover { color: var(--sidebar-foreground); background: var(--sidebar-accent); }
+.ds-account__icon:focus-visible { outline: 2px solid var(--sidebar-ring); outline-offset: 1px; }
