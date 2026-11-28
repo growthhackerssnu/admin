@@ -214,6 +214,51 @@ function formulaUsesParameter(expression: string | null, id: string) {
   );
 }
 
+// 계산식 오류(없는 설정 이름·문법). 화면에 그대로 보여줄 메시지라 400으로 돌려준다.
+export class FormulaError extends Error {}
+
+// 저장 전에 계산식을 확인한다. 없는 이름은 한 번에 모두 알려준다.
+export function checkFormula(expression: string, values: Map<string, number>) {
+  try {
+    const tokens = tokenizeFormula(expression);
+    const isCall = (index: number) => {
+      const next = tokens[index + 1];
+      return next?.type === "punctuation" && next.value === "(";
+    };
+    const unknown = [
+      ...new Set(
+        tokens.flatMap((token, index) =>
+          token.type === "identifier" && !isCall(index) && !values.has(token.value) ? [token.value] : [],
+        ),
+      ),
+    ];
+    if (unknown.length)
+      throw new FormulaError(
+        `설정에 없는 이름이 있습니다: ${unknown.join(", ")}. '설정' 탭에 있는 기준만 쓸 수 있습니다.`,
+      );
+    evaluateFormula(expression, values);
+  } catch (error) {
+    if (error instanceof FormulaError) throw error;
+    throw new FormulaError(error instanceof Error ? error.message : "계산식을 해석할 수 없습니다.");
+  }
+}
+
+// 상위 항목(대분류·중분류)을 종료하면 그 아래 항목도 모두 종료로 본다.
+// 하위 항목 자신의 표시는 덮어쓰지 않는다 — 상위 종료를 풀면 원래대로 돌아간다.
+export function closedByAncestor(nodes: Array<{ id: string; parentId: string | null; closed: boolean }>) {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const result = new Set<string>();
+  for (const node of nodes) {
+    for (let parent = byId.get(node.parentId ?? ""); parent; parent = byId.get(parent.parentId ?? "")) {
+      if (parent.closed) {
+        result.add(node.id);
+        break;
+      }
+    }
+  }
+  return result;
+}
+
 type NodeSnapshot = {
   id: string;
   name: string;
@@ -512,6 +557,7 @@ export async function getFinanceOverview(
     if (entry.expense > 0n) paidCountByBucket.set(entry.bucket, (paidCountByBucket.get(entry.bucket) ?? 0) + 1);
   });
   const rawById = new Map(rawNodes.map((node) => [node.id, node]));
+  const inheritedClosed = closedByAncestor(rawNodes);
   const parentIds = new Set(rawNodes.map((node) => node.parentId));
   const projectionLines: ProjectionLine[] = nodes
     .filter((node) => node.kind === "expense" && !parentIds.has(node.id))
@@ -521,7 +567,7 @@ export async function getFinanceOverview(
         id: node.id,
         budget: node.budget,
         actual: node.spent,
-        closed: raw.closed,
+        closed: raw.closed || inheritedClosed.has(node.id),
         recurringAmount: raw.recurringAmount === null ? null : toNumber(raw.recurringAmount),
         recurringCount: raw.recurringCount,
         paidCount: paidCountByBucket.get(node.name) ?? 0,
@@ -530,11 +576,13 @@ export async function getFinanceOverview(
   const projectionInput = new Map(projectionLines.map((line) => [line.id, line]));
   const budgetTree = nodes.map((node) => {
     const line = projectionInput.get(node.id);
+    const raw = rawById.get(node.id)!;
     return {
       ...serializeNode(node),
-      // 가장 아래 지출 항목에만 있다(상위 항목은 합계라 종료·정기 지출을 따로 두지 않는다).
+      // 종료는 어느 단계의 지출 항목에나 둘 수 있다. closed는 자기 표시, closedByParent는 상위 항목이 종료돼서 종료로 보는지.
+      ...(node.kind === "expense" && { closed: raw.closed, closedByParent: inheritedClosed.has(node.id) }),
+      // 아래 값은 가장 아래 지출 항목에만 있다(상위 항목은 합계라 정기 지출을 따로 두지 않는다).
       ...(line && {
-        closed: line.closed,
         recurringAmount: line.recurringAmount ?? undefined,
         recurringCount: line.recurringCount ?? undefined,
         paidCount: line.paidCount,
@@ -981,6 +1029,8 @@ export async function createBudgetNode(
   },
 ) {
   return prisma.$transaction(async (tx) => {
+    if (input.formulaExpression)
+      checkFormula(input.formulaExpression, parameterValues(await tx.nutBudgetParameter.findMany({ where: { periodId } })));
     const last = await tx.nutBudgetNode.findFirst({
       where: { periodId, active: true, parentId: input.parentId, level: input.level },
       orderBy: { sortOrder: "desc" },
@@ -1033,6 +1083,11 @@ export async function updateBudgetNode(
 ) {
   return prisma.$transaction(async (tx) => {
     const before = await tx.nutBudgetNode.findUniqueOrThrow({ where: { id } });
+    if (input.formulaExpression)
+      checkFormula(
+        input.formulaExpression,
+        parameterValues(await tx.nutBudgetParameter.findMany({ where: { periodId: before.periodId } })),
+      );
     await tx.nutBudgetNode.update({
       where: { id },
       data: {
