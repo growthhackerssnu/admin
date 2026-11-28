@@ -7,6 +7,7 @@ import { ApiError } from "@/dh/lib/errors";
 import { upsertRecipient, validAddress } from "@/dh/lib/humanReview/recipientUpsert";
 import { isRoundOpen } from "@/dh/lib/rounds";
 import { prisma } from "@/lib/prisma";
+import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 
 const recipientInput = z.object({
   expectedRevision: z.number().int().positive(),
@@ -29,6 +30,8 @@ export const PUT = withListupApiHandler<{ candidateId: string }>(async (req, { m
   requireReviewOwner(member, current.reviewOwnerId);
 
   const input = parsed.data;
+  // 담당자 사진(노션 명단)은 트랜잭션 밖에서 미리 불러 둔다.
+  const photo = await loadPhotoFinder();
   return withIdempotency(req, member, `/review-candidates/${params.candidateId}/recipient`, input, async (tx) => {
     const candidate = await tx.candidate.findUniqueOrThrow({
       where: { id: params.candidateId },
@@ -112,7 +115,7 @@ export const PUT = withListupApiHandler<{ candidateId: string }>(async (req, { m
     }
     return {
       status: 200,
-      body: { data: await getReviewCandidateDetail(tx, params.candidateId, member.id) },
+      body: { data: await getReviewCandidateDetail(tx, params.candidateId, member.id, photo) },
     };
   }, { maxWait: 10_000, timeout: 15_000 });
 });

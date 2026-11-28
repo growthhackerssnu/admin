@@ -1,3 +1,4 @@
+import { PersonName } from "@/components/ui/person-avatar";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { ListFilter } from "@/components/ui/list-filter";
@@ -644,7 +645,7 @@ export default function ReviewWorkspace({
                           {c.summary}
                         </span>
                         <small>
-                          {c.owner?.name ?? "미배정"} ·{" "}
+                          {c.owner ? <PersonName name={c.owner.name} photo={c.owner.photo} size={16} /> : "미배정"} ·{" "}
                           {researchLabels[c.researchStatus]}
                         </small>
                       </Button>
@@ -750,7 +751,9 @@ export default function ReviewWorkspace({
                               )}
                             </td>
                             <td>
-                              {c.owner?.name ?? (
+                              {c.owner ? (
+                                <PersonName name={c.owner.name} photo={c.owner.photo} />
+                              ) : (
                                 <span className="rv-muted">미배정</span>
                               )}
                             </td>
