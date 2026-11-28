@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isExcludedFile, isExcludedFolder, questTitle, questTrack, questType, shapeQuests, type RawEntry } from "./quests";
+import { isExcludedFile, isExcludedFolder, questTitle, questTrack, questType, shapeQuests, versionKey, type RawEntry } from "./quests";
 
 const PDF = "application/pdf";
 
@@ -122,5 +122,78 @@ describe("분류: 트랙·유형·제목", () => {
     expect(questTitle("sol.py", ["15기_퀘스트", "Programming", "quest-2"], 15)).toBe("quest 2 · sol");
     expect(questTitle("Quest_1.ipynb", ["지원서 퀘스트", "공통"], 20)).toBe("공통 · Quest 1");
     expect(questTitle("Quest_1.ipynb", ["지원서 퀘스트_배포용", "DA", "Quest 1"], 20)).toBe("Quest 1");
+  });
+});
+
+describe("최종본 고르기", () => {
+  // 실제 드라이브 이름을 줄여 옮긴 것. 기본 화면에 남는(final) 파일 이름만 비교한다.
+  const at = (name: string, folders: string[], modifiedTime: string, rootKind: RawEntry["rootKind"] = "서류"): RawEntry => ({
+    id: `${folders.join("/")}/${name}`,
+    name,
+    mimeType: PDF,
+    modifiedTime,
+    rootKind,
+    folders,
+  });
+  const finals = (entries: RawEntry[]) =>
+    shapeQuests(entries).flatMap((g) => g.files.filter((f) => f.final).map((f) => [f.path, f.name].filter(Boolean).join(" / ")))
+      .sort();
+
+  it("판 표시를 뗀 제목으로 같은 문서를 묶는다", () => {
+    expect(versionKey("서류 퀘스트 DA ver1")).toBe(versionKey("서류 퀘스트 DA"));
+    expect(versionKey("서류 퀘스트 DA ver2")).toBe(versionKey("서류 퀘스트 DA"));
+    expect(versionKey("대기실 퀘스트 (260306 수정)")).toBe("대기실 퀘스트");
+    expect(versionKey("리크루팅 대본 [26. 3. 6. 수정]")).toBe("리크루팅 대본");
+    expect(versionKey("면접 퀘스트 최종")).toBe("면접 퀘스트");
+    expect(versionKey("DS QUEST 20260124")).toBe("ds quest");
+    // 번호가 다른 문제는 다른 문서다
+    expect(versionKey("면접 알고리즘1(369)")).not.toBe(versionKey("면접 알고리즘2(소수 판별)"));
+    expect(versionKey("DA Quest 1")).not.toBe(versionKey("DA Quest 2"));
+  });
+
+  it("배포 폴더가 있으면 문제·지원서는 배포본만, 모범답안은 작업 폴더 것도 남긴다", () => {
+    const c = "19기 지원서, 퀘스트 파일";
+    expect(
+      finals([
+        at("18기 퀘스트 모음.pdf", [c, "지원서 퀘스트"], "2026-01-25"),
+        at("19기_DA_지원서.docx", [c, "지원서 퀘스트"], "2026-01-28"),
+        at("19기 서류 퀘스트 - DA_ver1_260131185342.pdf", [c, "지원서 퀘스트", "DA_Designed"], "2026-01-31"),
+        at("19기 서류 퀘스트_DA_ver2.pdf", [c, "지원서 퀘스트", "DA_Designed"], "2026-02-04"),
+        at("gym_locations.PNG", [c, "지원서 퀘스트", "DA"], "2026-01-20"),
+        at("DA 모범 답안.pdf", [c, "지원서 퀘스트", "DA"], "2026-02-10"),
+        at("19기 서류 퀘스트_DA.pdf", [c, "지원서 퀘스트_배포용", "DA"], "2026-02-08"),
+        at("19기_DA_지원서.docx", [c, "지원서 퀘스트_배포용", "DA"], "2026-02-08"),
+      ]),
+    ).toEqual(["지원서 퀘스트 / DA / DA 모범 답안.pdf", "지원서 퀘스트_배포용 / DA / 19기 서류 퀘스트_DA.pdf", "지원서 퀘스트_배포용 / DA / 19기_DA_지원서.docx"]);
+  });
+
+  it("배포 폴더가 없으면 같은 제목 중 최근 것만, 초안·데이터·코드는 뺀다", () => {
+    const c = "9기 지원서, 퀘스트 파일";
+    expect(
+      finals([
+        at("9기 지원서 퀘스트.docx", [c], "2021-02-13"),
+        at("GH 9기 지원서 퀘스트.docx", [c], "2021-02-26"),
+        at("후보 문제", [c], "2022-07-12"),
+        at("DS 문제 후보.zip", [c], "2021-01-20"),
+        at("지원서 문제 (풀이O)", [c], "2021-02-11"),
+        at("testcase.txt", [c, "programming"], "2021-02-11"),
+        at("sol.py", [c, "programming"], "2021-02-11"),
+      ]),
+    ).toEqual(["GH 9기 지원서 퀘스트.docx", "programming / sol.py", "지원서 문제 (풀이O)"]);
+  });
+
+  it("같은 이름이 둘이거나 문서·PDF가 같이 있으면 하나만", () => {
+    expect(
+      finals([
+        at("GH_20기_면접문제(대기실,DA,DS).pdf", ["20기"], "2026-09-04", "면접"),
+        at("GH_20기_면접문제(대기실,DA,DS).pdf", ["20기", "사본"], "2026-09-04", "면접"),
+        at("문제풀이실_2차 리허설 수정", ["17기", "면접대본"], "2025-03-02", "면접"),
+        at("문제풀이실_2차 리허설 수정.pdf", ["17기", "면접대본"], "2025-02-27", "면접"),
+      ]),
+    ).toHaveLength(2);
+  });
+
+  it("초안밖에 없으면 초안이라도 남긴다", () => {
+    expect(finals([at("면접_알고리즘_문제_구상.ipynb", ["9기"], "2021-03-01", "면접")])).toHaveLength(1);
   });
 });

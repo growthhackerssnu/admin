@@ -1,33 +1,141 @@
 /* /hr/quests 퀘스트 보관함 */
 
-.quest-toolbar {
+/* 왼쪽 기수 목록 + 오른쪽 기수 본문. 좁은 화면에서는 기수가 위쪽 가로 탭이 된다. */
+.quest-layout {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: var(--ds-space-6);
+  align-items: start;
+}
+.quest-cohorts {
+  position: sticky;
+  top: var(--ds-space-4);
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-space-2);
-  margin-bottom: var(--ds-space-4);
+  flex-direction: column;
+  gap: 2px;
 }
-.quest-toolbar .quest-search {
-  flex: 1;
-  min-width: 200px;
-  max-width: 320px;
+.quest-cohort {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
 }
-
-.quest-sections .ant-collapse-header {
-  padding-inline: 0 !important;
+.quest-cohort:hover,
+.quest-cohort:focus-visible {
+  background: var(--ds-gray-100);
 }
-.quest-sections .ant-collapse-content-box {
-  padding: 0 0 var(--ds-space-3) !important;
+.quest-cohort.is-active {
+  background: var(--ds-surface-selected);
+  box-shadow: inset 3px 0 0 var(--ds-surface-selected-border);
 }
-.quest-section-title {
-  font-size: var(--ds-type-subtitle-1);
+.quest-cohort-name {
+  font-size: var(--ds-type-body-1);
   font-weight: 600;
   color: var(--ds-text-strong);
 }
-.quest-section-count {
-  margin-left: var(--ds-space-1);
-  font-weight: 400;
+.quest-cohort-count {
+  font-size: var(--ds-type-caption);
   color: var(--ds-gray-700);
+  white-space: nowrap;
+}
+
+.quest-cohort-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  margin-bottom: var(--ds-space-4);
+}
+.app-shell-layout .quest-cohort-head h2 {
+  margin: 0;
+  font-size: var(--ds-type-headline-5);
+  font-weight: 700;
+  color: var(--ds-text-strong);
+}
+.quest-all-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-type-body-2);
+  cursor: pointer;
+}
+.quest-all-count {
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-700);
+}
+
+.quest-stage {
+  margin-bottom: var(--ds-space-6);
+}
+.app-shell-layout .quest-stage-title {
+  margin: 0 0 var(--ds-space-4);
+  padding-bottom: var(--ds-space-2);
+  border-bottom: 2px solid var(--ds-text-strong);
+  font-size: var(--ds-type-subtitle-1);
+  font-weight: 700;
+  color: var(--ds-text-strong);
+}
+.quest-tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-4);
+}
+.quest-track {
+  margin-bottom: var(--ds-space-4);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border: 1px solid var(--ds-gray-200);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.quest-track-head {
+  margin-bottom: var(--ds-space-2);
+}
+.quest-track-head .ant-tag {
+  margin: 0;
+  font-weight: 600;
+}
+.quest-track-empty {
+  margin: 0;
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-600);
+}
+.quest-type + .quest-type {
+  margin-top: var(--ds-space-3);
+}
+.quest-type-label {
+  margin-bottom: var(--ds-space-1);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+  color: var(--ds-gray-700);
+}
+
+@media (max-width: 900px) {
+  .quest-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+  }
+  .quest-cohorts {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .quest-cohort.is-active {
+    box-shadow: inset 0 -3px 0 var(--ds-surface-selected-border);
+  }
+  .quest-tracks {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
 }
 
 .quest-list {
@@ -76,30 +184,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.quest-row-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-1);
-  flex-shrink: 0;
+.quest-row.is-extra .quest-row-title {
+  color: var(--ds-gray-700);
 }
-.quest-row-meta .ant-tag {
-  margin: 0;
+.quest-row-badge {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--ds-gray-100);
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-700);
 }
 .quest-row-format {
+  flex-shrink: 0;
   width: 44px;
   text-align: right;
   font-size: var(--ds-type-caption);
   color: var(--ds-gray-700);
 }
-@media (max-width: 640px) {
-  .quest-row {
-    flex-wrap: wrap;
-  }
-  .quest-row-format {
-    width: auto;
-  }
-}
-
 /* 읽기 창 */
 .quest-reader-title {
   display: inline-flex;

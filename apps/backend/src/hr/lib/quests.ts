@@ -28,6 +28,8 @@ export type QuestFile = {
   track: QuestTrack;
   type: QuestType;
   title: string;
+  /** 최종본이면 true. 화면은 기본으로 최종본만 보여 주고 "전체 파일 보기"에서 나머지를 편다(markFinal). */
+  final: boolean;
 };
 export type QuestGroup = { cohort: number; kind: QuestKind; files: QuestFile[] };
 
@@ -91,12 +93,14 @@ export function shapeQuests(entries: RawEntry[]): QuestGroup[] {
       track: questTrack(e.name, sub),
       type: questType(e.name, path, kind),
       title: questTitle(e.name, sub, cohort),
+      final: false,
     });
     groups.set(key, group);
   }
   const kindOrder = { 서류: 0, 면접: 1 };
   for (const g of groups.values()) {
     g.files.sort((a, b) => a.path.localeCompare(b.path, "ko") || a.name.localeCompare(b.name, "ko"));
+    g.files = markFinal(g.files);
   }
   return [...groups.values()].sort((a, b) => b.cohort - a.cohort || kindOrder[a.kind] - kindOrder[b.kind]);
 }
@@ -175,6 +179,47 @@ export function questTitle(name: string, folders: string[], cohort: number): str
   return parent && parent.toLowerCase() !== title.toLowerCase() ? `${parent} · ${title}` : title;
 }
 
+// --- 최종본 고르기 ---
+// 한 기수·단계 폴더에 작업본·디자인 시안·ver1/ver2·초안이 같이 쌓여 있어(19기 서류는 26개)
+// 기본 화면에는 최종본만 남긴다. 나머지도 지우지 않고 final: false로 보낸다("전체 파일 보기").
+// 1) "_배포용"처럼 배포 폴더가 있으면, 배포 폴더에 있는 유형(문제·지원서 양식)은 배포본만 쓴다.
+//    모범답안·채점 기준은 지원자에게 배포하지 않으니 작업 폴더 것을 그대로 둔다.
+// 2) 수정사항·후보·구상·초안·draft·old는 그 기수·단계에 다른 자료가 하나라도 있으면 뺀다.
+// 3) 테스트케이스·채점 스크립트 같은 데이터·코드는 뺀다(모범답안 sol.py는 유형이 달라 남는다).
+// 4) 남은 것 중 트랙·유형·판(版) 표시를 뗀 제목이 같으면 가장 최근에 고친 하나만 남긴다.
+
+const DRAFT = /수정사항|후보|구상|초안|draft|(^|[^a-z])old([^a-z]|$)/i;
+const isDistributed = (f: QuestFile) => f.path.includes("배포");
+
+// 같은 문서의 판을 묶는 열쇠. 제목(questTitle)에서 판 표시만 뗀다:
+// "(260306 수정)", "[26. 3. 6. 수정]", "(2026.01.24. 수정)", "ver2", "v3", "최종", "final", "사본", "수정본", "수정1", "250808", "(1)".
+export function versionKey(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[([][^)\]]*\d[^)\]]*수정[)\]]/g, " ")
+    .replace(/(^|[^a-z])(ver|v)\.?\s*\d+(?![a-z])/g, "$1 ")
+    .replace(/copy of|최종|final|사본|수정본|수정\s*\d*|\(\d{1,2}\)/g, " ")
+    .replace(/(^|\D)\d{6,8}(?!\d)/g, "$1 ")
+    .replace(/[\s_.·-]+/g, " ")
+    .trim();
+}
+
+export function markFinal(files: QuestFile[]): QuestFile[] {
+  const distributedTypes = new Set(files.filter(isDistributed).map((f) => f.type));
+  const hasNonDraft = files.some((f) => f.type !== "데이터·코드" && !DRAFT.test(f.name));
+  const latest = new Map<string, QuestFile>();
+  for (const f of files) {
+    if (f.type === "데이터·코드") continue;
+    if (!isDistributed(f) && distributedTypes.has(f.type)) continue;
+    if (hasNonDraft && DRAFT.test(f.name)) continue;
+    const key = `${f.track}|${f.type}|${versionKey(f.title)}`;
+    const prev = latest.get(key);
+    if (!prev || f.modifiedTime > prev.modifiedTime) latest.set(key, f);
+  }
+  const keep = new Set([...latest.values()].map((f) => f.id));
+  return files.map((f) => ({ ...f, final: keep.has(f.id) }));
+}
+
 // --- 접근 권한 ---
 
 // 리크루팅 자료라 현역(admin·acting)만 본다. hr 인증은 alumni도 통과시키므로 라우트에서 막는다
@@ -239,7 +284,7 @@ async function walk(token: string, folderId: string, rootKind: QuestKind, folder
 // 드라이브는 자주 바뀌지 않아 10분 캐시. 메모리 → hr.people_cache 순으로 읽고, 낡았으면 일단
 // 낡은 목록을 주고 뒤에서 다시 걷는다(콜드 스타트마다 드라이브를 4초씩 걷지 않게).
 // 제외 규칙이나 목록 모양을 바꾸면 키 버전을 올린다 — 옛 규칙으로 만든 목록이 남지 않게.
-const LIST_CACHE_KEY = "quests:list:v3";
+const LIST_CACHE_KEY = "quests:list:v4";
 const LIST_TTL_MS = 10 * 60 * 1000;
 
 export async function listQuests(): Promise<QuestGroup[]> {
