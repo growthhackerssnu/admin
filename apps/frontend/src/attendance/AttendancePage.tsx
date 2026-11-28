@@ -20,7 +20,7 @@ import {
 import { Settings } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { PersonLink } from "../lib/PersonLink";
-import { RoundAvatar } from "../projects/components/MemberAvatars";
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import { attendanceApi, type AttendanceInput } from "../nut/api";
 import { dateLabel, defaultDate, money } from "../nut/shared";
 import type {
@@ -617,7 +617,7 @@ function Person({
 }) {
   return (
     <span className="nut-attendance__person">
-      <RoundAvatar photo={photo} size={20} />
+      <RoundAvatar src={photo} size={20} />
       <PersonLink name={name} cohort={cohort} />
     </span>
   );

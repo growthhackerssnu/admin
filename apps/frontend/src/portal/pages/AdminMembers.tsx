@@ -34,7 +34,7 @@ import {
   type OpsRole,
   type OpsRoleAssignment,
 } from "../lib/api";
-import { compareByOpsRank, opsRolesFromDraft } from "../lib/opsRoles";
+import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft } from "../lib/opsRoles";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import { LoadingScreen } from "../../lib/LoadingScreen";
@@ -401,7 +401,8 @@ export function AdminMembers() {
     },
     { value: UNASSIGNED, label: "미지정 (acting인데 직책·팀 없음)" },
   ];
-  const visibleMembers = (members ?? []).filter((m) => {
+  // 기본 순서는 기수 내림차순 → 홈페이지 임원 순 → 이름. 칸 정렬을 고르면 표가 그 위에 다시 정렬한다.
+  const visibleMembers = [...(members ?? [])].sort(compareMembersDefault).filter((m) => {
     if (cohortFilter.length > 0 && !cohortFilter.includes(m.cohort ?? ""))
       return false;
     if (
@@ -652,7 +653,13 @@ export function AdminMembers() {
       render: (_, m) => (
         <div>
           <div>
-            <PersonLink name={m.displayName} cohort={m.cohort} />
+            <PersonLink
+              avatar
+              name={m.displayName}
+              cohort={m.cohort}
+              personId={m.personId}
+              photo={m.photo}
+            />
           </div>
           <div className="meta">{m.email}</div>
         </div>

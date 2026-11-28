@@ -26,6 +26,36 @@ export function compareByOpsRank(
   return rankOf(a.opsRoles) - rankOf(b.opsRoles) || (Number(b.cohort) || 0) - (Number(a.cohort) || 0);
 }
 
+// 홈페이지(ghsnu.com MEMBERS, 백엔드 src/pr/site.ts의 POSITION_ORDER)와 같은 임원 순서.
+// 거기선 교육팀장이 PR팀장보다 앞이라 OPS_ROLE_ORDER와 다르다. 팀원만 있으면 그 다음, 아무것도 없으면 맨 뒤.
+const SITE_OFFICE_ORDER: OpsRole[] = [
+  "president",
+  "vice_president",
+  "treasurer",
+  "external_lead",
+  "hr_lead",
+  "edu_lead",
+  "pr_lead",
+];
+const siteRankOf = (roles: readonly OpsRoleAssignment[]) => {
+  if (roles.length === 0) return SITE_OFFICE_ORDER.length + 1;
+  const office = roles.map((r) => SITE_OFFICE_ORDER.indexOf(r.opsRole)).filter((i) => i >= 0);
+  return office.length ? Math.min(...office) : SITE_OFFICE_ORDER.length;
+};
+
+// 회원 관리 표의 기본 순서(칸 정렬을 고르지 않았을 때): 최근 기수부터(기수 없으면 맨 뒤),
+// 같은 기수 안에선 홈페이지처럼 임원 순 → 팀원 → 나머지, 그다음 이름(가나다).
+export function compareMembersDefault(
+  a: { displayName: string; opsRoles: readonly OpsRoleAssignment[]; cohort: string | null },
+  b: { displayName: string; opsRoles: readonly OpsRoleAssignment[]; cohort: string | null },
+) {
+  return (
+    (Number(b.cohort) || -1) - (Number(a.cohort) || -1) ||
+    siteRankOf(a.opsRoles) - siteRankOf(b.opsRoles) ||
+    a.displayName.localeCompare(b.displayName, "ko")
+  );
+}
+
 // 편집기에서 고른 값을 저장된 모양으로 — 서버 응답이 오기 전에 표에 바로 보여주려고(낙관적 갱신).
 // 직책의 기수는 그 사람의 기수다(서버와 같은 규칙).
 export function opsRolesFromDraft(

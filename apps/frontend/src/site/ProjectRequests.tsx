@@ -1,5 +1,6 @@
 import { App as AntApp, Button, Collapse, Input } from "antd";
 import { useState } from "react";
+import { PersonLink } from "../lib/PersonLink";
 import { PublicBlocks } from "../projects/components/PublicBlocks";
 import { reviewProjectRequest, type ProjectRequest } from "./api";
 import type { PublicProject } from "./content";
@@ -46,7 +47,13 @@ export function ProjectRequests({
           <span>
             {request.record.label || "(이름 없음)"}{" "}
             <small className="pr-hint">
-              {request.requestedBy} · {new Date(request.requestedAt).toLocaleString("ko-KR")}
+              <PersonLink
+                avatar
+                name={request.requestedBy}
+                personId={request.requestedByPersonId}
+                photo={request.requestedByPhoto}
+              />{" "}
+              · {new Date(request.requestedAt).toLocaleString("ko-KR")}
             </small>
           </span>
         ),

@@ -134,6 +134,9 @@ export interface AdminMember {
   id: string;
   displayName: string;
   cohort: string | null;
+  // 그핵드인 프로필(인증한 회원만)과 사진.
+  personId: string | null;
+  photo: string | null;
   email: string;
   role: "admin" | "acting" | "alumni";
   /** acting에게만 있다(직책 → 팀원 순). acting인데 비어 있으면 아직 직책을 지정하지 않은 회원. */

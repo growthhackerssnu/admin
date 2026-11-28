@@ -65,6 +65,9 @@ export type ProjectRequest = {
   notionPageId: string;
   record: PublicProject;
   requestedBy: string;
+  // 요청자의 그핵드인 페이지·사진(목록 응답에만 있다).
+  requestedByPersonId?: string | null;
+  requestedByPhoto?: string | null;
   requestedAt: string;
   status: "pending" | "approved" | "rejected";
   reviewedBy?: string;

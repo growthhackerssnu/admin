@@ -270,7 +270,7 @@ function PlaceholderRow({
   return (
     <tr className="nut-accounts__placeholder">
       <th scope="row">
-        <PersonLink name={placeholder.name} cohort={cohort} />
+        <PersonLink avatar name={placeholder.name} cohort={cohort} />
       </th>
       <td>{cohort ?? "−"}</td>
       <td className="nut-accounts__email">
@@ -310,7 +310,7 @@ function AccountRow({ account }: { account: RefundAccount }) {
   return (
     <tr>
       <th scope="row">
-        <PersonLink name={account.name} cohort={account.cohort} />
+        <PersonLink avatar name={account.name} cohort={account.cohort} />
       </th>
       <td>{account.cohort ?? "−"}</td>
       <td className="nut-accounts__email">

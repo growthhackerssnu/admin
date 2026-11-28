@@ -70,3 +70,13 @@
 .person-link:hover {
   text-decoration-color: currentColor;
 }
+/* 사진이 붙은 이름: 사진은 밑줄 없이, 이름만 밑줄. 프로필을 못 찾은 이름(--plain)은 밑줄도 없다. */
+.person-link--avatar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+.person-link--plain {
+  text-decoration: none;
+}

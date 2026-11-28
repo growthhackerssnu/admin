@@ -7,6 +7,7 @@ import {
   SidebarMenu,
   SidebarMenuItem,
 } from "./sidebar";
+import { BrandLogo } from "./brand-logo";
 import "./sidebar-account.css";
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -27,18 +28,31 @@ async function loadSupabase() {
   return import("@/lib/supabase");
 }
 
+// 사진은 사람마다 한 번만 읽는다(사이드바는 화면마다 다시 그려진다).
+let photoCache: { userId: string; value: Promise<string | null> } | undefined;
+
 function useAccount() {
-  const [account, setAccount] = useState<{ name: string; email: string }>();
+  const [account, setAccount] = useState<{ name: string; email: string; photo?: string | null }>();
   useEffect(() => {
     let alive = true;
     loadSupabase()
       .then(({ supabase }) => supabase.auth.getSession())
-      .then(({ data }) => {
-        const user = data.session?.user;
-        if (!alive || !user) return;
+      .then(async ({ data }) => {
+        const session = data.session;
+        const user = session?.user;
+        if (!alive || !user || !session) return;
         const meta = user.user_metadata as { full_name?: string; name?: string };
         const email = user.email ?? "";
         setAccount({ name: meta.full_name ?? meta.name ?? email, email });
+        if (photoCache?.userId !== user.id)
+          photoCache = {
+            userId: user.id,
+            value: import("@/hr/lib/api")
+              .then(({ getMe }) => getMe(session.access_token))
+              .then((me) => me.photo ?? null, () => null),
+          };
+        const photo = await photoCache.value;
+        if (alive) setAccount({ name: meta.full_name ?? meta.name ?? email, email, photo });
       })
       .catch(() => undefined);
     return () => {
@@ -94,9 +108,18 @@ export function SidebarAccount({ role }: { role: Role }) {
             }}
           >
             <button type="button" className="ds-account__trigger" title={account?.email} aria-label="계정 메뉴 열기">
-              <span className="ds-account__avatar" aria-hidden>
-                {(account?.name ?? ROLE_LABEL[role]).slice(0, 1).toUpperCase()}
-              </span>
+              {/* admin(공용 계정)은 GH 로고, 그 밖엔 그핵드인 프로필 사진, 사진이 없으면 이름 첫 글자 */}
+              {role === "admin" ? (
+                <span className="ds-account__avatar ds-account__avatar--logo" aria-hidden>
+                  <BrandLogo variant="signature-blue" width={20} decorative />
+                </span>
+              ) : account?.photo ? (
+                <img className="ds-account__avatar ds-account__avatar--photo" src={account.photo} alt="" />
+              ) : (
+                <span className="ds-account__avatar" aria-hidden>
+                  {(account?.name ?? ROLE_LABEL[role]).slice(0, 1).toUpperCase()}
+                </span>
+              )}
               <span className="ds-account__text group-data-[collapsible=icon]:hidden">
                 <strong>{account?.name ?? "내 계정"}</strong>
                 <small>{ROLE_LABEL[role]}</small>
