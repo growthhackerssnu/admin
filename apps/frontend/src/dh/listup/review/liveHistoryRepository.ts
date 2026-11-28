@@ -16,6 +16,9 @@ import {
   type HistorySend,
   type HistoryWorkSummary,
   type Outcome,
+  type PipelineBoard,
+  type PipelineQuery,
+  type PipelineStage,
   collaborationCompany,
 } from "./historyContracts";
 import type { MessageTemplateHint } from "./messageTemplates";
@@ -588,6 +591,35 @@ export class LiveHistoryRepository implements HistoryRepository {
       this.fetchedAt.set(companyId, Date.now());
     }
     return c;
+  }
+  async loadPipeline(q: PipelineQuery): Promise<PipelineBoard> {
+    const params = new URLSearchParams({ limit: "30" });
+    if (q.query.trim()) params.set("query", q.query.trim());
+    if (q.owner !== "all") params.set("ownerId", q.owner);
+    if (q.industry !== "all") params.set("industry", q.industry);
+    if (q.focus) params.set("focus", q.focus);
+    if (q.stage) params.set("stage", q.stage);
+    if (q.offset) params.set("offset", String(q.offset));
+    const board = (
+      await this.api.request<PipelineBoard>(`/pipeline?${params}`)
+    ).data;
+    return {
+      ...board,
+      stages: board.stages.map((column) => ({
+        ...column,
+        cards: column.cards.map((card) => ({
+          ...card,
+          description: card.description ?? "",
+        })),
+      })),
+    };
+  }
+  async movePipelineStage(companyId: string, stage: PipelineStage | null) {
+    await this.api.request(
+      `/companies/${encodeURIComponent(companyId)}/pipeline-stage`,
+      "PATCH",
+      { stage },
+    );
   }
   async searchCompanies(query: string) {
     if (!query.trim()) return [];
