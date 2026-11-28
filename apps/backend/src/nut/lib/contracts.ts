@@ -36,6 +36,13 @@ export async function loadRules() {
 
 export const vatOf = (supply: number) => Math.round(supply * 0.1);
 
+// 개인 계약의 학회 몫: 기업이 뗀 3.3%를 빼고 남은 돈의 절반. 그때 받은 돈이라 원천징수율 설정과 상관없이 고정이다.
+export const PERSONAL_WITHHOLDING_RATE = 3.3;
+export const personalClubShare = (amount: number) =>
+  Math.round((amount * (100 - PERSONAL_WITHHOLDING_RATE)) / 100 / 2);
+// 개인 계약의 기본 인당 금액.
+export const PERSONAL_PER_PERSON = 800_000;
+
 // 원천세: 지방소득세는 소득세의 10%라 합계 세율 ÷ 1.1이 소득세율이다. 원 단위 미만이 아니라 10원 미만을 버린다(기존 withholding과 같게).
 export function withholdingOf(paid: number, ratePercent: number) {
   const national = Math.floor((paid * ratePercent) / 110 / 10) * 10;
@@ -45,6 +52,9 @@ export function withholdingOf(paid: number, ratePercent: number) {
 export type InstallmentInput = { date: string; supply: number };
 export type ContractInput = {
   type: ContractType;
+  // 개인 계약(법인화 전, 26-3Q까지): 기업이 팀원 개인마다 인당 금액으로 계약하고 3.3%를 떼서 줬다.
+  // 세금계산서·부가세가 없고, 원천징수는 기업이 이미 했다. 학회는 (금액 − 3.3%)의 절반을 팀원에게서 받았다.
+  personal?: boolean;
   status: ContractStatus;
   supplyAmount: number;
   contractDate: string | null;
@@ -68,16 +78,19 @@ export function contractNumbers(
   periodEnd: string,
 ) {
   const supply = contract.supplyAmount;
-  const vat = vatOf(supply);
-  const total = supply + vat;
-  const share = rules.share[contract.type];
-  const clubShare = Math.round((supply * share) / 100);
+  const personal = Boolean(contract.personal);
+  // 개인 계약은 부가세·용역비·원천세가 없고, 학회 통장에 들어오는 돈은 학회 몫뿐이다(total = 학회 몫).
+  const vat = personal ? 0 : vatOf(supply);
+  const share = personal ? 50 : rules.share[contract.type];
+  const clubShare = personal ? personalClubShare(supply) : Math.round((supply * share) / 100);
+  const total = personal ? clubShare : supply + vat;
   // 용역비(원천징수 대상 지급액)는 학회 몫을 뺀 나머지. 팀원은 3.3%를 뗀 돈을 받고, 뗀 돈은 세무서로 간다 —
   // 그래서 학회 통장에서 나가는 돈은 용역비 전액이다.
-  const payout = supply - clubShare;
+  const payout = personal ? 0 : supply - clubShare;
   const cancelled = contract.status === "cancelled";
   const outgoing = vat + payout;
   return {
+    personal,
     supply,
     vat,
     total,
@@ -91,7 +104,8 @@ export function contractNumbers(
     // 취소한 계약은 더 받을 돈·낼 돈이 없다(이미 오간 돈은 회계 내역에 그대로 있다).
     toReceive: cancelled ? 0 : Math.max(0, total - linked.received),
     toPay: cancelled ? 0 : Math.max(0, outgoing - linked.paidOut),
-    installments: cancelled
+    // 개인 계약은 세금계산서를 안 끊었으니 부가세 청구 일정이 없다.
+    installments: cancelled || personal
       ? []
       : installments(contract, periodEnd).map((row) => ({ ...row, vat: vatOf(row.supply) })),
   };
@@ -150,8 +164,10 @@ export function toContractInput(row: {
   contractDate: Date | null;
   schedule: unknown;
   payoutMonth: string | null;
+  personal: boolean;
 }): ContractInput {
   return {
+    personal: row.personal,
     type: (CONTRACT_TYPES as readonly string[]).includes(row.type) ? (row.type as ContractType) : "regular",
     status: (CONTRACT_STATUSES as readonly string[]).includes(row.status) ? (row.status as ContractStatus) : "planned",
     supplyAmount: Number(row.supplyAmount),
@@ -225,6 +241,7 @@ export async function saveContract(periodId: string, input: ContractSave) {
       contractDate: input.contractDate ? new Date(`${input.contractDate}T00:00:00Z`) : null,
       schedule: input.schedule,
       payoutMonth: input.payoutMonth,
+      personal: input.personal,
       memberCount: input.memberCount,
       incomeLineId: input.incomeLineId,
       note: input.note,

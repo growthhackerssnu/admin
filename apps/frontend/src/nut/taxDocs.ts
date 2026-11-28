@@ -129,9 +129,9 @@ export function vatWorkbook(period: VatPeriod, label: string): Sheet[] {
     ...(period.contracts.lines.length
       ? [
           {
-            name: "계약 청구 일정(참고)",
+            name: "프로젝트 청구 일정(참고)",
             rows: [
-              ["청구일(공급시기)", "계약", "공급가액", "세액"],
+              ["청구일(공급시기)", "프로젝트", "공급가액", "세액"],
               ...period.contracts.lines.map((line) => [line.date, line.name, line.supply, line.vat]),
               ["합계", null, period.contracts.supply, period.contracts.outputTax],
             ],
@@ -159,7 +159,7 @@ export function withholdingWorkbook(row: WhMonth, ratePercent: number, semiannua
   // 간이지급명세서 줄: 계약별 용역비 + 계약으로 설명되지 않는 나머지 지급액.
   const contractPaid = sum(row.forecast.lines, (line) => line.paid);
   const lines = [
-    ...row.forecast.lines.map((line) => ({ paid: line.paid, memo: `계약 '${line.name}' 용역비 — 받는 사람별로 나눠 적으세요` })),
+    ...row.forecast.lines.map((line) => ({ paid: line.paid, memo: `프로젝트 '${line.name}' 용역비 — 받는 사람별로 나눠 적으세요` })),
     ...(b.paid > contractPaid ? [{ paid: b.paid - contractPaid, memo: "직접 적은 사업소득 지급액" }] : []),
   ];
   return [
@@ -176,7 +176,7 @@ export function withholdingWorkbook(row: WhMonth, ratePercent: number, semiannua
         ["기타소득 가감계", WH_CODES.otherTotal, null, o.paid, o.national, o.local],
         ["총합계", WH_CODES.total, null, b.paid + o.paid, b.national + o.national, b.local + o.local],
         [],
-        ["인원은 받은 사람 수(한 사람은 한 번)를 적으세요. 계약 예상만 있고 실제 지급액을 안 적었으면 0으로 나옵니다."],
+        ["인원은 받은 사람 수(한 사람은 한 번)를 적으세요. 프로젝트 금액 예상만 있고 실제 지급액을 안 적었으면 0으로 나옵니다."],
         ["지방소득세는 홈택스와 별도로 위택스 > 신고하기 > 지방소득세 > 특별징수에서 신고·납부합니다."],
       ],
     },

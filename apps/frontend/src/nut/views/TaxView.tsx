@@ -774,7 +774,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             {period.contracts.lines.length > 0 && (
               <div className="nut-tax__detail">
                 <dt>
-                  프로젝트 계약 기준 (청구일 = 공급시기)
+                  프로젝트 금액 기준 (청구일 = 공급시기)
                   <small>
                     {period.contracts.lines
                       .map((line) => `${shortDate(line.date)} ${line.name} ${money(line.supply)}`)
@@ -1065,7 +1065,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   {row.forecast.paid > 0 && (
                     <div className="nut-tax__detail">
                       <dt>
-                        계약 예상 ({w.rate}%)
+                        프로젝트 금액 예상 ({w.rate}%)
                         <small>
                           {row.forecast.names.join(", ")} 용역비{" "}
                           {money(row.forecast.paid)}

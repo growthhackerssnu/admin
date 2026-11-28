@@ -60,9 +60,11 @@ describe("suggestions", () => {
     expect(first).toMatchObject({
       label: "26-3Q Side",
       contractId: null,
-      draft: { name: "가나 · 추천 모델", type: "side", status: "done", memberCount: 1, pastProjectId: "p1" },
+      draft: { name: "가나 · 추천 모델", type: "side", status: "done", memberCount: 1, personal: true, pastProjectId: "p1" },
     });
     expect(second).toMatchObject({ label: "26-4Q", contractId: "c1", draft: null, memberCount: null });
+    // 법인화 전(26-3Q까지)만 개인 계약이 기본이다.
+    expect(suggestions(projects, [])[1]?.draft?.personal).toBe(false);
   });
 
   it("팀 지원비를 프로젝트에 이어 보여주고, 없는 프로젝트엔 팀 초안(이름·학기)을 낸다", () => {

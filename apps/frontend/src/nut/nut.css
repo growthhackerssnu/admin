@@ -1637,3 +1637,55 @@ button.nut-tree__toggle:hover {
   color: var(--nut-muted);
   text-decoration: line-through;
 }
+/* 줄 어디를 눌러도 편집기가 열린다(모바일에서 옆으로 밀어 버튼을 찾지 않게). */
+.nut-contracts__row--editable {
+  cursor: pointer;
+}
+.nut-contracts__row--editable:hover > * {
+  background: var(--ds-surface-selected);
+}
+.nut-contracts__open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-link);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.nut-contracts__open:hover {
+  text-decoration: underline;
+}
+/* 편집기(모바일은 아래 시트, 넓은 화면은 오른쪽 패널): 양식 칸은 한 줄에 하나씩. */
+.nut-editor__section + .nut-editor__section {
+  margin-top: var(--ds-space-5);
+  padding-top: var(--ds-space-4);
+  border-top: 1px solid var(--nut-line);
+}
+.nut-editor__section h3 {
+  margin: 0 0 var(--ds-space-2);
+  font-size: var(--ds-type-subtitle-1);
+  font-weight: 700;
+}
+.nut-editor .nut-inline-form {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+.nut-editor .nut-inline-form label,
+.nut-editor .nut-inline-form__wide {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.nut-inline-form label.nut-inline-form__switch {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+}
+.nut-inline-form__switch > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

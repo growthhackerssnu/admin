@@ -147,6 +147,7 @@ export type ContractInput = {
   type: ContractType;
   status: ContractStatus;
   supplyAmount: number;
+  personal?: boolean;
   contractDate: string | null;
   schedule: Array<{ date: string; supply: number }>;
   payoutMonth: string | null;

@@ -90,7 +90,7 @@ describe("vat workbook", () => {
     expect(invoices[2]?.slice(5, 7)).toEqual([50_000, 5_000]);
     expect(sheet(sheets, "신용카드 수령명세서")[1]?.slice(6, 8)).toEqual([20_000, 2_000]);
     expect(sheet(sheets, "증빙 확인 필요").slice(1).map((r) => r[3])).toEqual([11_000, 33_000]);
-    expect(sheets.some((s) => s.name.startsWith("계약"))).toBe(false);
+    expect(sheets.some((s) => s.name.startsWith("프로젝트 청구"))).toBe(false);
   });
 });
 
