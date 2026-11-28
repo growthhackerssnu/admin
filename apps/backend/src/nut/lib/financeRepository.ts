@@ -1477,6 +1477,26 @@ export async function deleteRefundAccount(id: string) {
   await prisma.nutRefundAccount.delete({ where: { id } });
 }
 
+// '모두 저장': 새 계좌 여러 개를 한 번에 만든다(하나라도 실패하면 아무것도 안 만든다).
+export async function createRefundAccounts(
+  inputs: { name: string; cohort?: string | null; email?: string | null; bankAccount: string }[],
+) {
+  await prisma.nutRefundAccount.createMany({
+    data: inputs.map((input) => ({
+      id: `refund-${crypto.randomUUID()}`,
+      name: input.name,
+      cohort: input.cohort || null,
+      email: input.email ? input.email.toLowerCase() : null,
+      bankAccount: input.bankAccount,
+    })),
+  });
+}
+
+// 기수 통째로 지우기. 화면이 보여준 행만 지운다.
+export async function deleteRefundAccounts(ids: string[]) {
+  await prisma.nutRefundAccount.deleteMany({ where: { id: { in: ids } } });
+}
+
 // ---------- 수입 계획 ----------
 // 실제 수입은 조회 때 같은 이름의 회계 수입에서 계산한다. 이름을 바꾸면 그 이름으로 기록된 수입도 같이 바꾼다.
 

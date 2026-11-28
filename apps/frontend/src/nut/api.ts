@@ -11,6 +11,7 @@ import type {
   TaxOverview,
 } from "./types";
 import { supabase } from "../lib/supabase";
+import type { RefundCandidate } from "./refundAccounts";
 
 const baseUrl = (
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000"
@@ -235,6 +236,17 @@ export const refundApi = {
     }),
   remove: (periodId: string, id: string) =>
     send("refund-accounts", "DELETE", { periodId, id }),
+  // 기수 통째로 지우기: 확인 창에 보여준 계좌들만.
+  removeMany: (periodId: string, ids: string[]) =>
+    send("refund-accounts", "DELETE", { periodId, ids }),
+  // 빈 칸에 계좌를 넣고 '모두 저장'.
+  createMany: (periodId: string, accounts: RefundAccountInput[]) =>
+    send("refund-accounts", "POST", { periodId, accounts }),
+  // 빈 칸을 만들 명단: 활동 회원과 그핵드인 명단(총무·admin만).
+  candidates: () =>
+    request<{ members: RefundCandidate[]; people: RefundCandidate[] }>(
+      "/api/v1/finance/refund-accounts",
+    ),
 };
 
 export function fetchTax(fy?: number) {

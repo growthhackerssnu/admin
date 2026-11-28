@@ -158,6 +158,18 @@ enum ProjectStatus {
   @@schema("dh")
 }
 
+// 기업 관리 보드의 퍼널 단계. 사람이 옮긴 단계만 companies.pipeline_stage에 저장하고,
+// 비어 있으면 연락·프로젝트 기록에서 계산한다(src/dh/lib/humanReview/pipeline.ts).
+enum PipelineStage {
+  candidate
+  contacted
+  discussing
+  won
+  completed
+  closed
+  @@schema("dh")
+}
+
 enum OutcomeEventSource {
   manual
   send_record
@@ -221,6 +233,7 @@ model Member {
   dhIdempotencyKeys   DhIdempotencyKey[]   @relation("DhIdempotencyActor")
   coreIdempotencyKeys CoreIdempotencyKey[] @relation("CoreIdempotencyActor")
   reviewCandidates    Candidate[]           @relation("CandidateReviewOwner")
+  pipelineStageMoves  Company[]             @relation("CompanyPipelineStageSetBy")
   reviewDecisions     CandidateReviewDecision[] @relation("CandidateReviewDecider")
   recordedSends       SentMessage[] @relation("SentMessageRecordedBy")
   createdReviewAssignmentBatches ReviewAssignmentBatch[] @relation("ReviewAssignmentBatchCreator")
@@ -441,6 +454,12 @@ model Company {
   isPrelaunchOnly           Boolean   @default(false) @map("is_prelaunch_only")
   // TIPS 공개 API의 산업분류 코드("i12:BIO", "std:BIO_MED" 형식). 도메인 자동 제외 판단에 쓴다.
   industryCodes             String[]  @default([]) @map("industry_codes")
+  // 기업 관리 보드에서 사람이 옮긴 단계. 이 시각 뒤에 사람의 발송·결과 기록·프로젝트 등록이
+  // 생기면 무시하고 자동 단계를 쓴다. NULL이면 자동 단계.
+  pipelineStage             PipelineStage? @map("pipeline_stage")
+  pipelineStageSetAt        DateTime? @map("pipeline_stage_set_at")
+  pipelineStageSetById      String?   @map("pipeline_stage_set_by_id")
+  pipelineStageSetBy        Member?   @relation("CompanyPipelineStageSetBy", fields: [pipelineStageSetById], references: [id])
   createdAt                 DateTime  @default(now()) @map("created_at")
   updatedAt                 DateTime  @updatedAt @map("updated_at")
 

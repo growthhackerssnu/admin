@@ -1128,6 +1128,11 @@ button.nut-tree__toggle:hover {
 .nut-accounts__table .nut-inline-form {
   margin: 0;
 }
+/* 아직 계좌가 없는 사람(화면에만 있는 빈 칸) */
+.nut-accounts__placeholder > th {
+  color: var(--nut-muted);
+  font-weight: 400;
+}
 
 /* ---------- 팀별 지원비: 방학·정규 나란히 ---------- */
 .nut-term-columns {
