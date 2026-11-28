@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { reachableApps } from "@dhbot/ui-shell";
-import { AppSidebar, AppNavigationLinks } from "./app-sidebar";
+import { AppSidebar, AppNavigationGroups } from "./app-sidebar";
 import { useAppRole } from "./app-shell";
 import {
   Sidebar,
@@ -55,16 +55,11 @@ export function WorkspaceSectionSidebar<T extends string>({
         </SidebarHeader>
         <SidebarContent>
           {isMobile && hasGlobal && (
-            <SidebarGroup>
-              <SidebarGroupLabel>워크스페이스</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <AppNavigationLinks
-                  role={role}
-                  current="dh"
-                  onNavigate={() => setOpenMobile(false)}
-                />
-              </SidebarGroupContent>
-            </SidebarGroup>
+            <AppNavigationGroups
+              role={role}
+              current="dh"
+              onNavigate={() => setOpenMobile(false)}
+            />
           )}
           <SidebarGroup>
             {isMobile && <SidebarGroupLabel>{title}</SidebarGroupLabel>}

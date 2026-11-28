@@ -1,0 +1,102 @@
+// 홈페이지(ghsnu.com 복제본, public/site/*.html) 편집 데이터.
+// 페이지 디자인·글자는 scripts/snapshot-ghsnu.mjs가 떠 온 정적 HTML이고, 여기엔 /pr에서 바꾼 것만 둔다.
+//   pages[페이지][블록 data-id] = 고친 블록 HTML (site.js가 공개 화면에서 정리한 뒤 덮어쓴다)
+//   projects.hidden / members.hidden = 홈페이지에서 숨길 항목 ID
+export type SiteContent = {
+  pages: Record<string, Record<string, string>>;
+  projects: { hidden: string[] };
+  members: { hidden: string[] };
+};
+
+export const EMPTY_CONTENT: SiteContent = { pages: {}, projects: { hidden: [] }, members: { hidden: [] } };
+
+export function withDefaults(saved: unknown): SiteContent {
+  const s = (saved && typeof saved === "object" ? saved : {}) as Partial<SiteContent>;
+  const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
+  return {
+    pages: s.pages && typeof s.pages === "object" ? s.pages : {},
+    projects: { hidden: strings(s.projects?.hidden) },
+    members: { hidden: strings(s.members?.hidden) },
+  };
+}
+
+// 복제한 페이지(파일 이름)와 메뉴 이름. 순서는 원본 메뉴 순서.
+export const SITE_PAGES = [
+  { file: "index.html", page: "INTRO", label: "HOME" },
+  { file: "INTRODUCTION.html", page: "INTRODUCTION", label: "ABOUT US · INTRODUCTION" },
+  { file: "GREETINGS.html", page: "GREETINGS", label: "ABOUT US · GREETINGS" },
+  { file: "EDUCATION.html", page: "EDUCATION", label: "ACTIVITIES · EDUCATION" },
+  { file: "PROJECT.html", page: "PROJECT", label: "ACTIVITIES · PROJECT (자동 연동)" },
+  { file: "INDUSTRIAL-COLLABORATION.html", page: "INDUSTRIAL-COLLABORATION", label: "ACTIVITIES · INDUSTRIAL COLLABORATION" },
+  { file: "NETWORKING.html", page: "NETWORKING", label: "ACTIVITIES · NETWORKING" },
+  { file: "MEMBERS.html", page: "MEMBERS", label: "OUR PEOPLE · MEMBERS (자동 연동)" },
+  { file: "ALUMNI-MESSAGE.html", page: "ALUMNI-MESSAGE", label: "OUR PEOPLE · ALUMNI MESSAGE" },
+  { file: "PROCESS.html", page: "PROCESS", label: "JOIN US · PROCESS" },
+  { file: "ANNOUNCEMENT.html", page: "ANNOUNCEMENT", label: "JOIN US · ANNOUNCEMENT" },
+  { file: "FAQ.html", page: "FAQ", label: "JOIN US · FAQ" },
+] as const;
+
+// 프로젝트 공개 소개(백서 아님)·그핵드인에서 온 목록(apps/backend/src/pr/site.ts와 같은 모양).
+export type SiteProjectBlock =
+  | { type: "heading"; text: string }
+  | { type: "text"; text: string; bold?: true; list?: true; quote?: true }
+  | { type: "image"; url: string };
+export type SiteProject = {
+  id: string;
+  title: string;
+  headline: string;
+  thumbnailUrl: string | null;
+  blocks: SiteProjectBlock[];
+  hidden: boolean;
+};
+export type SitePerson = {
+  id: string;
+  name: string;
+  cohort: number;
+  position: string | null;
+  acting: boolean;
+  department: string[];
+  photo: string | null;
+  hidden: boolean;
+};
+export type SiteLists = { projects: SiteProject[]; people: SitePerson[] };
+
+// 프로젝트 공개 소개 원본(apps/backend/src/hr/lib/publicProjects.ts의 PublicProjectRecord).
+// /pr에서 고치고, 홈페이지와 프로젝트 앱이 같이 읽는다. notionPageId는 연결한 백서 ID(없으면 "pr-...").
+export type PublicProject = {
+  notionPageId: string;
+  sourceUrl: string;
+  label: string;
+  nameKo: string | null;
+  nameEn: string | null;
+  headline: string[];
+  thumbnailUrl: string | null;
+  blocks: SiteProjectBlock[];
+};
+export type WhitepaperOption = { id: string; title: string; quarter: string | null };
+
+// 라벨 "26-3Q | 워프스페이스"의 분기로 최신순(백엔드 toSiteProjects와 같은 규칙). 편집 중 미리보기용.
+const quarterKey = (label: string) => {
+  const match = label.match(/^(\d{2})-(\d)Q/);
+  return match ? Number(match[1]) * 100 + Number(match[2]) : -1;
+};
+export function projectsFromRecords(records: PublicProject[], hidden: string[]): SiteProject[] {
+  return [...records]
+    .sort((a, b) => quarterKey(b.label) - quarterKey(a.label))
+    .map((p) => ({
+      id: p.notionPageId,
+      title: p.label,
+      headline: p.headline.join(" "),
+      thumbnailUrl: p.thumbnailUrl,
+      blocks: p.blocks,
+      hidden: hidden.includes(p.notionPageId),
+    }));
+}
+
+// 지금 편집 중인 숨김 설정으로 보일 목록을 고른다. 편집 미리보기가 저장 전에도 맞게 보이도록.
+export function visibleLists(content: SiteContent, lists: SiteLists): SiteLists {
+  return {
+    projects: lists.projects.filter((p) => !content.projects.hidden.includes(p.id)),
+    people: lists.people.filter((p) => !content.members.hidden.includes(p.id)),
+  };
+}

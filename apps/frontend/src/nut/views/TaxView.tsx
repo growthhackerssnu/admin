@@ -5,6 +5,7 @@ import {
   InputNumber,
   Segmented,
   Select,
+  Checkbox,
   Skeleton,
   Switch,
 } from "antd";
@@ -119,6 +120,18 @@ export default function TaxView() {
             <dt>과세 수익</dt>
             <dd>{money(tax.totals.taxableGains)}</dd>
           </div>
+          {c.deferredIn > 0 && (
+            <div className="nut-tax__detail">
+              <dt>└ 지난 회계연도에 들어온 선수금 포함</dt>
+              <dd>{money(c.deferredIn)}</dd>
+            </div>
+          )}
+          {c.deferredOut > 0 && (
+            <div className="nut-tax__detail">
+              <dt>└ 다음 회계연도로 넘긴 선수금 제외</dt>
+              <dd>{money(c.deferredOut)}</dd>
+            </div>
+          )}
           <div className="nut-tax__detail">
             <dt>− 매출 부가세 (수익 아님)</dt>
             <dd>{money(c.outputVat)}</dd>
@@ -370,7 +383,8 @@ export default function TaxView() {
             <h2 id="classes">분류 확인</h2>
             <p className="nut-panel__sub">
               이 회계연도의 거래 {tax.entries.length}건. 분류를 바꾸면 위 세금이
-              다시 계산됩니다.
+              다시 계산됩니다. 다음 회계연도에 받을 돈이 미리 들어왔다면(예: 12월분
+              11월 입금) 수입 행에서 &apos;선수금&apos;을 체크하세요.
             </p>
           </div>
         </header>
@@ -408,7 +422,15 @@ export default function TaxView() {
           {shown.map((entry) => (
             <li key={entry.id} className="nut-list__row">
               <div>
-                <strong>{entry.detail}</strong>
+                <strong>
+                  {entry.detail}
+                  {entry.deferred === "in" && (
+                    <>{" "}<span className="nut-status">지난 회계연도 선수금</span></>
+                  )}
+                  {entry.deferred === "out" && (
+                    <>{" "}<span className="nut-status">다음 회계연도로 넘김</span></>
+                  )}
+                </strong>
                 <span>
                   {shortDate(entry.date)} · {entry.bucket}
                   {entry.payMethod && ` · ${payMethodLabel[entry.payMethod]}`}
@@ -440,6 +462,20 @@ export default function TaxView() {
                   {entry.type === "income" ? "+" : "−"}
                   {entry.amount.toLocaleString("ko-KR")}원
                 </span>
+                {entry.type === "income" && (
+                  <Checkbox
+                    checked={!!entry.deferred}
+                    disabled={!canEdit}
+                    onChange={(event) =>
+                      void saveInput(
+                        `deferred:${entry.id}`,
+                        event.target.checked ? 1 : null,
+                      )
+                    }
+                  >
+                    선수금
+                  </Checkbox>
+                )}
                 {canEdit ? (
                   <Select
                     size="small"

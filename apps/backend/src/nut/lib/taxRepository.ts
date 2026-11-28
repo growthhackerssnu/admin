@@ -26,6 +26,12 @@ export function countsForFiscalYear(date: string, fy: number, bizCard: boolean) 
   return date <= end && (date >= start || (bizCard && date >= `${fy - 1}-12-01`));
 }
 
+// 선수금: 다음 회계연도에 받을 돈이 미리 들어온 거래(예: 12월분이 11월에 입금). 표시한 거래는
+// 입금된 회계연도에서 빼고 다음 회계연도의 수익으로 센다. 표시는 tax_inputs의 `deferred:<id>` 키에 둔다.
+export function countsWithDeferral(date: string, fy: number, bizCard: boolean, deferred: boolean) {
+  return deferred ? countsForFiscalYear(date, fy - 1, bizCard) : countsForFiscalYear(date, fy, bizCard);
+}
+
 // 학회 돈으로 직접 낸 지출(법인카드·법인계좌이체)인지. 개인카드는 회원이 먼저 낸 것이라 아니다.
 const paidByCorp = (claim?: { payMethod: string }) => !!claim && toPayMethod(claim.payMethod) !== "personal_card";
 
@@ -145,10 +151,10 @@ export async function getTaxOverview(requestedFy?: number | null) {
     .map((period) => ({ ...period, start: period.start < TAX_START ? TAX_START : period.start }));
   const earliest = vatPeriods[0]?.start ?? range.start;
   const latest = vatPeriods.at(-1)?.end ?? range.end;
-  // 법인카드 지출은 세금 계산 시작일 전 것도 세므로 회계연도 본래 시작일(12월 1일)부터 읽는다.
-  const fyStart = `${fy - 1}-12-01`;
+  // 지난 회계연도에 들어온 선수금도 세야 하므로 지난 회계연도 시작일(12월 1일)부터 읽는다.
+  const prevFyStart = `${fy - 2}-12-01`;
   const entries = await prisma.nutLedgerEntry.findMany({
-    where: { transactionDate: { gte: utc(earliest < fyStart ? earliest : fyStart), lte: utc(latest > range.end ? latest : range.end) } },
+    where: { transactionDate: { gte: utc(earliest < prevFyStart ? earliest : prevFyStart), lte: utc(latest > range.end ? latest : range.end) } },
     orderBy: [{ transactionDate: "asc" }, { createdAt: "asc" }],
   });
   // 청구서로 들어온 지출은 법인카드인지 개인 카드인지, 영수증 Slack 스레드가 어딘지 안다(직접 적은 행은 모른다).
@@ -157,9 +163,13 @@ export async function getTaxOverview(requestedFy?: number | null) {
     select: { ledgerEntryId: true, payMethod: true, taxInvoice: true, slackLink: true },
   });
   const claimByLedger = new Map(claims.map((claim) => [claim.ledgerEntryId!, claim]));
-  const inFy = entries.filter((entry) =>
-    countsForFiscalYear(dateOnly(entry.transactionDate), fy, paidByCorp(claimByLedger.get(entry.id))),
-  );
+  const deferredRows = await prisma.nutTaxInput.findMany({ where: { key: { startsWith: "deferred:" } }, select: { key: true } });
+  const deferred = new Set(deferredRows.map((row) => row.key.slice("deferred:".length)));
+  const counts = (entry: (typeof entries)[number], target: number, isDeferred: boolean) =>
+    countsWithDeferral(dateOnly(entry.transactionDate), target, paidByCorp(claimByLedger.get(entry.id)), isDeferred);
+  const inFy = entries.filter((entry) => counts(entry, fy, deferred.has(entry.id)));
+  // 이 회계연도에 들어왔지만 선수금으로 다음 회계연도에 넘긴 거래. 계산엔 안 넣고 목록에서 되돌릴 수 있게 보여준다.
+  const deferredOut = entries.filter((entry) => deferred.has(entry.id) && counts(entry, fy, false));
   const cardOf = (claim?: { payMethod: string; taxInvoice: boolean; slackLink: string | null }) =>
     claim
       ? { payMethod: toPayMethod(claim.payMethod), taxInvoice: claim.taxInvoice, slackLink: claim.slackLink ?? undefined }
@@ -234,6 +244,8 @@ export async function getTaxOverview(requestedFy?: number | null) {
   // 법인세: 부가세는 법인의 수익·비용이 아니다. 과세 수익에서 매출 부가세를, 손금에서 공제받는 매입세액을 빼고
   // (공급가액 기준) 수익사업 소득을 낸다. 공제받지 못하는 매입세액은 비용에 그대로 남는다.
   // 고유목적사업준비금(비율)을 빼면 과세표준.
+  const deferredSum = (rows: typeof entries) =>
+    rows.filter((row) => row.taxClass === "taxable_gain").reduce((total, row) => total + toNumber(row.income), 0);
   const gains = totals.taxableGains - vatInFy.output;
   const expenses = totals.deductibleExpenses - vatInFy.input;
   const businessIncome = Math.max(0, gains - expenses);
@@ -253,6 +265,9 @@ export async function getTaxOverview(requestedFy?: number | null) {
     filingDue: `${fy + 1}-02-${new Date(Date.UTC(fy + 1, 2, 0)).getUTCDate()}`,
     totals,
     corporate: {
+      // 과세 수익에 이미 반영된 선수금: 지난 회계연도에서 넘어온 것(+), 다음 회계연도로 넘긴 것(이미 빠짐).
+      deferredIn: deferredSum(inFy.filter((entry) => deferred.has(entry.id))),
+      deferredOut: deferredSum(deferredOut),
       outputVat: vatInFy.output,
       inputVat: vatInFy.input,
       businessIncome,
@@ -268,8 +283,9 @@ export async function getTaxOverview(requestedFy?: number | null) {
     },
     vat,
     withholding: withheld,
-    entries: inFy.map((entry) => ({
+    entries: [...inFy, ...deferredOut].sort((a, b) => +a.transactionDate - +b.transactionDate).map((entry) => ({
       ...cardOf(claimByLedger.get(entry.id)),
+      deferred: deferred.has(entry.id) ? (inFyIds.has(entry.id) ? ("in" as const) : ("out" as const)) : undefined,
       id: entry.id,
       date: dateOnly(entry.transactionDate),
       type: entry.type,

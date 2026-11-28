@@ -1,0 +1,487 @@
+// ghsnu.com 복제본(public/site/*.html)의 동작. 페이지 HTML은 scripts/snapshot-ghsnu.mjs가 원본에서 그대로 떠 온 것이고,
+// 이 파일은 그 위에서 세 가지만 한다.
+//   1. 메뉴 열기(원본 스크립트 대신)
+//   2. 연동: 프로젝트 갤러리·상세는 공개 소개(/pr에서 씀), 멤버 갤러리는 acting 회원의 그핵드인 프로필로 바꿔 그린다.
+//      /pr에서 고친 글자(블록 단위)도 덮어쓴다. 데이터는 GET /api/v1/site 하나.
+//   3. 편집(?edit=1): /pr 탭의 iframe 안에서 글자를 바로 고치고, 이미지를 바꾸고, 바뀐 블록을 부모 창에 알린다.
+//      편집 모드에선 API를 부르지 않고 부모 창이 보내 주는 데이터(저장 전 상태)를 쓴다.
+(function () {
+  "use strict";
+
+  var params = new URLSearchParams(location.search);
+  var EDIT = params.get("edit") === "1" && window.parent !== window;
+  var file = location.pathname.split("/").pop() || "index.html";
+  var PAGE = file === "index.html" ? "INTRO" : file.replace(/\.html$/, "");
+  var API =
+    /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+      ? "http://localhost:3000"
+      : "https://admin-backend-ebyvikzkma-du.a.run.app";
+
+  function $$(selector, root) {
+    return Array.prototype.slice.call((root || document).querySelectorAll(selector));
+  }
+  function reveal() {
+    document.documentElement.classList.remove("ghs-pending");
+  }
+
+  // ---------- 1. 메뉴 ----------
+  $$(".navbar-nav > li.dropdown").forEach(function (li) {
+    li.addEventListener("mouseenter", function () { li.classList.add("open"); });
+    li.addEventListener("mouseleave", function () { li.classList.remove("open"); });
+  });
+  $$(".navbar-toggle").forEach(function (button) {
+    button.addEventListener("click", function () {
+      $$(".navbar-collapse").forEach(function (menu) { menu.classList.toggle("in"); });
+    });
+  });
+
+  // ---------- 저장된 HTML 정리 ----------
+  // /pr에서 고친 블록 HTML은 편집한 사람이 넣은 것이라, 공개 화면에 그리기 전에 스크립트·이벤트 속성을 뺀다.
+  var ALLOWED_IFRAME = /^(https?:)?\/\/(player\.vimeo\.com|www\.youtube\.com|www\.youtube-nocookie\.com)\//;
+  function sanitize(html) {
+    var template = document.createElement("template");
+    template.innerHTML = html;
+    $$("script, object, embed, link, meta, base, form", template.content).forEach(function (el) { el.remove(); });
+    $$("iframe", template.content).forEach(function (el) {
+      if (!ALLOWED_IFRAME.test(el.getAttribute("src") || "")) el.remove();
+    });
+    $$("*", template.content).forEach(function (el) {
+      Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+        var name = attr.name.toLowerCase();
+        var value = attr.value.replace(/\s/g, "").toLowerCase();
+        if (name.indexOf("on") === 0 || name === "contenteditable") el.removeAttribute(attr.name);
+        else if ((name === "href" || name === "src" || name === "xlink:href") && value.indexOf("javascript:") === 0)
+          el.removeAttribute(attr.name);
+      });
+    });
+    return template.innerHTML;
+  }
+  function escapeHtml(text) {
+    return String(text == null ? "" : text).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function applyOverrides(content) {
+    var blocks = (content && content.pages && content.pages[PAGE]) || {};
+    Object.keys(blocks).forEach(function (id) {
+      var el = document.querySelector('.element[data-id="' + id + '"]:not([data-linked])');
+      if (el && typeof blocks[id] === "string") el.innerHTML = sanitize(blocks[id]);
+    });
+  }
+
+  // ---------- 2. 연동 갤러리 ----------
+  // 원본 첫 항목을 틀로 복제해서 같은 디자인을 유지한다.
+  function fillGallery(kind, items, fill) {
+    var block = document.querySelector('[data-linked="' + kind + '"]');
+    if (!block) return;
+    var first = block.querySelector(".gallery-item");
+    if (!first) return;
+    if (!block._ghsTemplate) block._ghsTemplate = first.cloneNode(true);
+    var parent = first.parentNode;
+    $$(".gallery-item", parent).forEach(function (el) { el.remove(); });
+    items.forEach(function (item, index) {
+      var el = block._ghsTemplate.cloneNode(true);
+      el.setAttribute("data-index", String(index));
+      el.removeAttribute("data-seq");
+      fill(el, item);
+      parent.appendChild(el);
+    });
+    parent.setAttribute("data-view", String(items.length));
+  }
+
+  var BLANK_PHOTO =
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 670 1005"><rect width="670" height="1005" fill="#e9ebee"/></svg>');
+
+  function setImage(el, url) {
+    $$("img", el).forEach(function (img) { img.src = url; });
+    $$(".g-img", el).forEach(function (div) { div.style.backgroundImage = "url(" + url + ")"; });
+  }
+
+  function renderProjects(projects) {
+    fillGallery("projects", projects, function (el, project) {
+      var link = el.querySelector("a");
+      if (link) {
+        link.href = "/site/project-view.html?id=" + encodeURIComponent(project.id);
+        link.setAttribute("data-title", project.title);
+      }
+      setImage(el, project.thumbnailUrl || BLANK_PHOTO);
+      $$("img", el).forEach(function (img) { img.alt = project.title; });
+      var title = el.querySelector("h5.figure");
+      if (title) title.textContent = project.title;
+    });
+  }
+
+  // 멤버: 원본처럼 기수 탭(All·20기·19기…)과 더보기(27명씩)가 있다. All은 acting이 맨 앞.
+  var memberState = { people: [], cohort: null, shown: 0 };
+  function renderPeople(people) {
+    var block = document.querySelector('[data-linked="members"]');
+    if (!block) return;
+    var loadMore = block.querySelector(".gallery-loadmore");
+    var pageSize = Number((loadMore && loadMore.getAttribute("data-view")) || 27);
+    memberState.people = people;
+    memberState.shown = pageSize;
+
+    var list = block.querySelector(".cl-gcate-list");
+    if (list && !list._ghsTemplate) {
+      list._ghsTemplate = list.querySelector("li").cloneNode(true);
+      list.addEventListener("click", function (event) {
+        var a = event.target.closest && event.target.closest("a[data-cohort]");
+        if (!a) return;
+        event.preventDefault();
+        memberState.cohort = a.getAttribute("data-cohort") ? Number(a.getAttribute("data-cohort")) : null;
+        memberState.shown = pageSize;
+        drawTabs();
+        drawPeople();
+      });
+    }
+    if (loadMore && !loadMore._ghsBound) {
+      loadMore._ghsBound = true;
+      loadMore.addEventListener("click", function () {
+        memberState.shown += pageSize;
+        drawPeople();
+      });
+    }
+    function drawTabs() {
+      if (!list) return;
+      var cohorts = people
+        .map(function (p) { return p.cohort; })
+        .filter(function (c, i, all) { return all.indexOf(c) === i; })
+        .sort(function (a, b) { return b - a; });
+      list.innerHTML = "";
+      [null].concat(cohorts).forEach(function (cohort) {
+        var li = list._ghsTemplate.cloneNode(true);
+        li.classList.toggle("active", cohort === memberState.cohort);
+        var a = li.querySelector("a");
+        a.textContent = cohort === null ? "All" : cohort + "기";
+        a.setAttribute("data-cohort", cohort === null ? "" : String(cohort));
+        a.setAttribute("href", "#");
+        list.appendChild(li);
+      });
+    }
+    function drawPeople() {
+      var filtered = memberState.people.filter(function (p) {
+        return memberState.cohort === null || p.cohort === memberState.cohort;
+      });
+      var visible = filtered.slice(0, memberState.shown);
+      fillGallery("members", visible, function (el, person) {
+        var link = el.querySelector("a");
+        if (link) {
+          link.href = "/site/member-view.html?id=" + encodeURIComponent(person.id);
+          link.setAttribute("data-title", person.name);
+        }
+        setImage(el, person.photo || BLANK_PHOTO);
+        $$("img", el).forEach(function (img) { img.alt = person.name; });
+        var title = el.querySelector("h5.figure");
+        if (title) title.textContent = person.position ? person.name + " | " + person.cohort + "대 " + person.position : person.name;
+        var caption = el.querySelector("p.figure.caption");
+        if (caption) caption.innerHTML = person.department.map(escapeHtml).join("<br>");
+      });
+      if (loadMore) {
+        loadMore.style.display = visible.length < filtered.length ? "" : "none";
+        loadMore.innerHTML = 'LOAD MORE &nbsp;(<span class="display">' + visible.length + "</span> / " + filtered.length + ")";
+      }
+    }
+    drawTabs();
+    drawPeople();
+  }
+
+  // 프로젝트 상세: 원본 상세 페이지의 제목·본문 블록을 틀로 공개 소개를 그린다(소제목마다 구분선 + 본문 블록 하나).
+  function renderProjectDetail(projects) {
+    var titleBlock = document.querySelector('[data-linked="project-title"]');
+    var bodyBlock = document.querySelector('[data-linked="project-body"]');
+    var divider = document.querySelector('[data-linked="project-divider"]');
+    if (!titleBlock || !bodyBlock) return;
+    if (!bodyBlock._ghsTemplate) {
+      bodyBlock._ghsTemplate = bodyBlock.cloneNode(true);
+      bodyBlock._ghsDivider = divider && divider.cloneNode(true);
+      // 원본(워프스페이스) 상세의 나머지 블록은 지운다.
+      var next = bodyBlock.nextElementSibling;
+      while (next && !next.classList.contains("el-footer") && !next.querySelector(".el-footer")) {
+        var remove = next;
+        next = next.nextElementSibling;
+        if (remove.classList.contains("element") || remove.querySelector(".element")) remove.remove();
+      }
+    }
+    $$("[data-ghs-section]").forEach(function (el) { el.remove(); });
+
+    var id = params.get("id");
+    var index = projects.findIndex(function (p) { return p.id === id; });
+    var project = projects[index];
+    var titleDesc = titleBlock.querySelector(".desc");
+    if (!project) {
+      if (titleDesc) titleDesc.innerHTML = '<div style="text-align:center"><span class="fsize25">프로젝트를 찾을 수 없습니다.</span></div>';
+      bodyBlock.style.display = "none";
+      if (divider) divider.style.display = "none";
+      return;
+    }
+    document.title = project.title + " | Growth Hackers in SNU";
+    var parts = project.title.split("|");
+    var company = (parts[1] || parts[0]).trim();
+    if (titleDesc)
+      titleDesc.innerHTML =
+        '<div style="text-align:center"><span style="color:#000"><span style="font-family:Pretendard;font-weight:700" class="fsize60">' +
+        escapeHtml(company) +
+        "</span></span></div><div><br></div>" +
+        '<div style="text-align:center"><span style="color:#000"><span style="font-family:Pretendard;font-weight:400" class="fsize22">' +
+        escapeHtml(project.headline) +
+        "</span></span></div>";
+
+    // 소제목 단위로 나눈다.
+    var sections = [];
+    project.blocks.forEach(function (block) {
+      if (block.type === "heading" || sections.length === 0) sections.push([]);
+      sections[sections.length - 1].push(block);
+    });
+    function blockHtml(block) {
+      if (block.type === "heading")
+        return '<div><span style="font-weight:700;color:#000" class="fsize25">' + escapeHtml(block.text) + "</span></div><div><br></div>";
+      if (block.type === "image")
+        return '<div><img src="' + escapeHtml(block.url) + '" alt="" class="fr-fic fr-dib fr-fil" style="max-width:100%"></div>';
+      var text = escapeHtml(block.text).replace(/\n/g, "<br>");
+      if (block.bold) text = '<span style="font-weight:700;color:#000">' + text + "</span>";
+      if (block.list) text = "&nbsp; &nbsp; · " + text;
+      return '<div><span class="fsize16">' + text + "</span></div>";
+    }
+    var anchor = bodyBlock;
+    bodyBlock.style.display = "none";
+    sections.forEach(function (section, i) {
+      if (i > 0 && bodyBlock._ghsDivider) {
+        var line = bodyBlock._ghsDivider.cloneNode(true);
+        line.setAttribute("data-ghs-section", "");
+        line.removeAttribute("data-linked");
+        anchor.after(line);
+        anchor = line;
+      }
+      var el = bodyBlock._ghsTemplate.cloneNode(true);
+      el.setAttribute("data-ghs-section", "");
+      el.removeAttribute("data-linked");
+      el.style.display = "";
+      var desc = el.querySelector(".desc");
+      if (desc) desc.innerHTML = section.map(blockHtml).join("");
+      anchor.after(el);
+      anchor = el;
+    });
+
+    var projectHref = function (p) { return "/site/project-view.html?id=" + encodeURIComponent(p.id); };
+    bindDetailNav("project", projects, index, projectHref, "/site/PROJECT.html");
+    renderBottomList(projects, index, projectHref, function (p) { return p.thumbnailUrl; }, function (p) { return p.title; });
+  }
+
+  // 상세 페이지 아래 "다른 항목" 목록(원본 page_bottom). 지금 항목 다음 4개를 원본 항목 틀로 그린다.
+  function renderBottomList(items, currentIndex, hrefOf, imageOf, labelOf) {
+    var block = document.querySelector('[data-linked="bottom-list"]');
+    if (!block) return;
+    var first = block.querySelector(".blitem");
+    if (!first && !block._ghsTemplate) return;
+    if (!block._ghsTemplate) block._ghsTemplate = first.cloneNode(true);
+    var parent = first ? first.parentNode : block._ghsParent;
+    block._ghsParent = parent;
+    $$(".blitem", parent).forEach(function (el) { el.remove(); });
+    var count = Math.min(4, items.length - 1);
+    for (var i = 1; i <= count; i++) {
+      var item = items[(currentIndex + i) % items.length];
+      var el = block._ghsTemplate.cloneNode(true);
+      el.removeAttribute("data-seq");
+      var a = el.querySelector("a");
+      if (a) a.href = hrefOf(item);
+      var img = el.querySelector("img");
+      if (img) img.src = imageOf(item) || BLANK_PHOTO;
+      var label = el.querySelector(".over-wrap span");
+      if (label) label.textContent = labelOf(item);
+      parent.appendChild(el);
+    }
+  }
+
+  function bindDetailNav(kind, items, index, hrefOf, listPage) {
+    var nav = document.querySelector('[data-linked="' + kind + '-nav"]');
+    if (!nav || nav._ghsBound) return;
+    nav._ghsBound = true;
+    var suffix = EDIT ? (listPage.indexOf("?") === -1 ? "?edit=1" : "&edit=1") : "";
+    var go = function (target) { if (target) location.href = hrefOf(target) + (EDIT ? "&edit=1" : ""); };
+    var back = nav.querySelector(".data-page-back");
+    var prev = nav.querySelector(".data-page-prev");
+    var next = nav.querySelector(".data-page-next");
+    if (back) back.addEventListener("click", function () { location.href = listPage + suffix; });
+    if (prev) prev.addEventListener("click", function () { go(items[index - 1]); });
+    if (next) next.addEventListener("click", function () { go(items[index + 1]); });
+    if (prev) prev.classList.toggle("active", index > 0);
+    if (next) next.classList.toggle("active", index < items.length - 1);
+  }
+
+  var memberHref = function (p) { return "/site/member-view.html?id=" + encodeURIComponent(p.id); };
+  var memberLabel = function (p) { return p.position ? p.name + " | " + p.cohort + "대 " + p.position : p.name; };
+
+  // 멤버 상세: 원본 상세(사진 + 오른쪽 글)를 틀로 그핵드인 프로필을 그린다.
+  function renderMemberDetail(people) {
+    var body = document.querySelector('[data-linked="member-body"]');
+    if (!body) return;
+    var id = params.get("id");
+    var index = people.findIndex(function (p) { return p.id === id; });
+    var caption = body.querySelector(".caption");
+    var img = body.querySelector("img");
+    bindDetailNav("member", people, index, memberHref, "/site/MEMBERS.html");
+    renderBottomList(people, Math.max(index, 0), memberHref, function (p) { return p.photo; }, memberLabel);
+    if (index === -1) {
+      if (caption) caption.innerHTML = '<div><span class="fsize16">멤버를 찾을 수 없습니다.</span></div>';
+      if (img) img.style.visibility = "hidden";
+      return;
+    }
+    var person = people[index];
+    document.title = person.name + " | Growth Hackers in SNU";
+    if (img) {
+      img.src = person.photo || BLANK_PHOTO;
+      img.alt = person.name;
+    }
+    if (!caption) return;
+    var bold = function (text, size) {
+      return '<div><span style="font-weight:700;color:rgb(0,0,0)" class="fsize' + size + '">' + escapeHtml(text) + "</span></div>";
+    };
+    var head =
+      bold(person.name, 30) +
+      "<div><br></div>" +
+      person.department.map(function (d) { return bold(d, 16); }).join("") +
+      '<div><br></div><hr class="fr-hr" style="width:100%;margin-top:10px;margin-bottom:10px;border-bottom:1px solid #ccc;border-top:none">';
+    caption.innerHTML = head + '<div class="ghs-member-sections"><div><br></div></div>';
+    // 경력 등은 상세 API에서 따로 온다(목록 응답엔 없다).
+    fetch(API + "/api/v1/site/people/" + encodeURIComponent(person.id))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (payload) {
+        var detail = payload && payload.data;
+        if (!detail) return;
+        var section = function (title, text) {
+          var lines = String(text || "")
+            .split("\n")
+            .map(function (line) { return line.replace(/^\s*[-•·*]\s*/, "").trim(); })
+            .filter(Boolean);
+          if (!lines.length) return "";
+          return (
+            "<div>" + title + "</div>" +
+            lines.map(function (line) { return "<div>&nbsp;• " + escapeHtml(line) + "</div>"; }).join("") +
+            "<div><br></div>"
+          );
+        };
+        var linkedin = detail.linkedin
+          ? "<div>Contacts</div><div>&nbsp;• LinkedIn: " +
+            escapeHtml(detail.linkedin.indexOf("http") === 0 ? detail.linkedin : "https://" + detail.linkedin) +
+            "</div>"
+          : "";
+        var target = caption.querySelector(".ghs-member-sections");
+        if (target)
+          target.innerHTML =
+            "<div><br></div>" +
+            section("Projects", detail.projectsText) +
+            section("Careers", detail.careersText) +
+            section("Activities", detail.activitiesText) +
+            linkedin;
+      })
+      .catch(function () {});
+  }
+
+  function renderLinked(data) {
+    renderProjects(data.projects || []);
+    renderPeople(data.people || []);
+    if (PAGE === "project-view") renderProjectDetail(data.projects || []);
+    if (PAGE === "member-view") renderMemberDetail(data.people || []);
+  }
+
+  // ---------- 3. 편집 모드 ----------
+  function editableBlocks() {
+    return $$(".element[data-id]:not([data-linked]):not(.el-footer):not([data-ghs-section])");
+  }
+
+  function startEditing() {
+    document.documentElement.classList.add("ghs-editing");
+    var post = function (message) { window.parent.postMessage(message, location.origin); };
+    var report = function (block) {
+      post({ type: "ghs-edit", page: PAGE, id: block.getAttribute("data-id"), html: cleanForSave(block) });
+    };
+    // 저장할 HTML에선 편집용 속성을 뺀다.
+    function cleanForSave(block) {
+      var copy = block.cloneNode(true);
+      $$("[contenteditable]", copy).forEach(function (el) { el.removeAttribute("contenteditable"); });
+      $$(".ghs-image-target", copy).forEach(function (el) { el.classList.remove("ghs-image-target"); });
+      return copy.innerHTML;
+    }
+
+    // 덮어쓴 HTML로 블록 내용이 바뀌므로, 편집 표시·이미지 클릭은 덮어쓴 뒤에 한 번 붙인다.
+    function bindBlocks() {
+    editableBlocks().forEach(function (block) {
+      // 원본이 "편집 가능한 글자"로 표시해 둔 곳(data-edit)만 연다. 레이아웃은 건드리지 않는다.
+      $$('[data-edit="true"]', block).forEach(function (el) {
+        el.setAttribute("contenteditable", "true");
+      });
+      var timer;
+      block.addEventListener("input", function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () { report(block); }, 300);
+      });
+      // 이미지 클릭 → 부모 창에 새 주소를 물어본다.
+      $$("img", block).forEach(function (img, index) {
+        img.classList.add("ghs-image-target");
+        img.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          post({ type: "ghs-image", page: PAGE, id: block.getAttribute("data-id"), index: index, src: img.getAttribute("src") });
+        });
+      });
+    });
+    }
+
+    // 링크는 따라가지 않는다. 다른 복제 페이지로 가는 링크만 편집 모드를 유지해서 옮긴다.
+    document.addEventListener(
+      "click",
+      function (event) {
+        var link = event.target.closest && event.target.closest("a[href]");
+        if (!link) return;
+        if (link.closest("[contenteditable]")) { event.preventDefault(); return; }
+        var href = link.getAttribute("href");
+        event.preventDefault();
+        if (href && href.indexOf("/site/") === 0)
+          location.href = href + (href.indexOf("?") === -1 ? "?" : "&") + "edit=1";
+      },
+      true,
+    );
+
+    var overridesApplied = false;
+    window.addEventListener("message", function (event) {
+      if (event.origin !== location.origin || !event.data) return;
+      var message = event.data;
+      if (message.type === "ghs-data") {
+        if (!overridesApplied) {
+          applyOverrides(message.content);
+          overridesApplied = true;
+          bindBlocks();
+        }
+        renderLinked(message);
+        reveal();
+      } else if (message.type === "ghs-image-set") {
+        var block = document.querySelector('.element[data-id="' + message.id + '"]');
+        var img = block && $$("img", block)[message.index];
+        if (img) {
+          img.setAttribute("src", message.src);
+          report(block);
+        }
+      } else if (message.type === "ghs-reset-block") {
+        location.reload();
+      }
+    });
+    post({ type: "ghs-ready", page: PAGE, id: params.get("id") });
+  }
+
+  // ---------- 시작 ----------
+  if (EDIT) {
+    startEditing();
+  } else {
+    fetch(API + "/api/v1/site")
+      .then(function (response) { return response.json(); })
+      .then(function (payload) {
+        var data = (payload && payload.data) || {};
+        applyOverrides(data.content);
+        renderLinked(data);
+      })
+      .catch(function () { /* API가 안 되면 스냅샷 그대로 보여준다 */ })
+      .then(reveal);
+  }
+})();

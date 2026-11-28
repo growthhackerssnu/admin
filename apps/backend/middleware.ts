@@ -8,8 +8,8 @@ function corsHeaders(origin: string | null): Headers {
     headers.set("Vary", "Origin");
   }
   headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-  // Idempotency-Key는 우리 쓰기 API가 쓰는 커스텀 헤더라 기본 허용 목록엔 없다.
-  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, Idempotency-Key");
+  // Idempotency-Key는 우리 쓰기 API가 쓰는 커스텀 헤더라 기본 허용 목록엔 없다. X-View-As는 admin의 다른 권한으로 보기.
+  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, Idempotency-Key, X-View-As");
   headers.set("Access-Control-Max-Age", "86400");
   return headers;
 }

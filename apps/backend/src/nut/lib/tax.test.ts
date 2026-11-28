@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoInputTax, corporateTax, countsForFiscalYear, fiscalYearOf, fiscalYearRange, vatToExclude, withholding } from "./taxRepository";
+import { autoInputTax, corporateTax, countsForFiscalYear, countsWithDeferral, fiscalYearOf, fiscalYearRange, vatToExclude, withholding } from "./taxRepository";
 
 describe("NUT tax", () => {
   it("uses the Dec 1 – Nov 30 fiscal year, starting the first one on 2026-10-11", () => {
@@ -24,6 +24,13 @@ describe("NUT tax", () => {
     expect(countsForFiscalYear("2026-10-11", 2026, false)).toBe(true);
     expect(countsForFiscalYear("2025-11-30", 2026, true)).toBe(false);
     expect(countsForFiscalYear("2026-12-01", 2026, true)).toBe(false);
+  });
+
+  it("moves deferred income (선수금) received in November to the next fiscal year", () => {
+    expect(countsWithDeferral("2026-11-20", 2026, false, true)).toBe(false);
+    expect(countsWithDeferral("2026-11-20", 2027, false, true)).toBe(true);
+    expect(countsWithDeferral("2026-11-20", 2027, false, false)).toBe(false);
+    expect(countsWithDeferral("2026-12-05", 2027, false, false)).toBe(true);
   });
 
   it("withholds 3.3% for business income and 8.8% for other income", () => {

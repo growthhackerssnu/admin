@@ -10,7 +10,7 @@
 export type Role = "admin" | "acting" | "alumni";
 
 /** admin.ghsnu.com 아래에서 role별로 오갈 수 있는 화면. */
-export type AppKey = "admin" | "dh" | "hr" | "projects" | "nut" | "attendance" | "slack";
+export type AppKey = "admin" | "dh" | "hr" | "projects" | "nut" | "attendance" | "site" | "slack";
 
 /**
  * 각 화면의 경로. 전부 apps/frontend 한 앱의 라우트다.
@@ -22,6 +22,7 @@ export const APP_PATH: Record<AppKey, string> = {
   projects: "/projects",
   nut: "/nut",
   attendance: "/attendance",
+  site: "/pr",
   slack: "/slack",
 };
 
@@ -32,8 +33,22 @@ export const APP_LABEL: Record<AppKey, string> = {
   projects: "프로젝트",
   nut: "NUT",
   attendance: "출석체크",
+  site: "홈페이지",
   slack: "슬랙 백업",
 };
+
+/**
+ * 사이드바에서 화면을 묶는 팀(폴더). 배열 순서가 곧 사이드바 순서이고, reachableApps도 이 순서를 따른다.
+ * 묶음 이름과 안의 화면 이름이 같으면(관리자·슬랙 백업) 묶음 이름은 따로 보이지 않는다.
+ */
+export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: readonly AppKey[] }> = [
+  { key: "admin", label: "관리자", apps: ["admin"] },
+  { key: "nut", label: "NUT", apps: ["nut", "attendance"] },
+  { key: "partnership", label: "대외협력", apps: ["projects", "dh"] },
+  { key: "hr", label: "HR", apps: ["hr"] },
+  { key: "pr", label: "PR", apps: ["site"] },
+  { key: "slack", label: "슬랙 백업", apps: ["slack"] },
+];
 
 /**
  * role별로 갈 수 있는 화면 목록. 배열 순서가 곧 화면(index/side pane)에
@@ -53,7 +68,21 @@ export const APP_LABEL: Record<AppKey, string> = {
  * 안 만듦), "혹시 빠뜨린 role이 있나" 걱정할 필요가 없게 했다.
  */
 export function reachableApps(role: Role, { slackBackup = false }: { slackBackup?: boolean } = {}): AppKey[] {
-  if (role === "admin") return ["admin", "dh", "hr", "projects", "nut", "attendance", "slack"];
-  if (role === "acting") return ["dh", "hr", "projects", "nut", "attendance", "slack"];
-  return slackBackup ? ["hr", "projects", "slack"] : ["hr", "projects"];
+  const allowed: AppKey[] =
+    role === "admin"
+      ? ["admin", "nut", "attendance", "projects", "dh", "hr", "site", "slack"]
+      : role === "acting"
+        ? ["nut", "attendance", "projects", "dh", "hr", "site", "slack"]
+        : slackBackup
+          ? ["projects", "hr", "slack"]
+          : ["projects", "hr"];
+  return allowed;
+}
+
+/** reachableApps를 APP_GROUPS로 묶은 것. 갈 수 있는 화면이 없는 묶음은 뺀다. */
+export function reachableGroups(role: Role, options: { slackBackup?: boolean } = {}) {
+  const apps = reachableApps(role, options);
+  return APP_GROUPS.map((group) => ({ ...group, apps: group.apps.filter((app) => apps.includes(app)) })).filter(
+    (group) => group.apps.length > 0,
+  );
 }

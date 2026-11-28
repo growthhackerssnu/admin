@@ -40,9 +40,17 @@
   gap: var(--ds-space-1);
 }
 
-/* 검색창 + (모바일) 필터 버튼 한 줄 */
+/* 데스크톱 필터 버튼을 눌렀을 때 뜨는 체크박스 목록 */
+.directory-facet-popover {
+  max-height: 360px;
+  min-width: 200px;
+  overflow-y: auto;
+}
+
+/* 검색창 + 필터 버튼 한 줄 */
 .directory-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ds-space-2);
   margin-bottom: var(--space-lg);

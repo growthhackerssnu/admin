@@ -240,6 +240,9 @@ export interface TaxOverview {
     nonDeductibleExpenses: number;
   };
   corporate: {
+    // 과세 수익에 반영된 선수금: 지난 회계연도에서 넘어온 것 / 다음 회계연도로 넘긴 것.
+    deferredIn: number;
+    deferredOut: number;
     outputVat: number;
     inputVat: number;
     businessIncome: number;
@@ -286,6 +289,8 @@ export interface TaxOverview {
     payMethod?: PayMethod;
     taxInvoice?: boolean;
     slackLink?: string;
+    // 선수금: in = 지난 회계연도에 들어와 이번 수익, out = 이번에 들어와 다음 회계연도 수익(계산에서 빠짐).
+    deferred?: "in" | "out";
   }>;
 }
 

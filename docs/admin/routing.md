@@ -10,6 +10,8 @@ admin.ghsnu.com  (Vercel, apps/frontend — 단일 SPA, 라우터 하나)
   /projects  /projects/:id          프로젝트(백서 — 모든 role, alumni는 참여한 것만 본문)
   /nut                             NUT
   /attendance                      출석체크(NUT 반기·API를 같이 쓴다)
+  /pr                              PR 홈페이지 편집(admin·acting)
+  /site/*.html                     홈페이지(ghsnu.com 복제본 — 정적 파일 public/site, 로그인 없이 공개)
         │  fetch + Authorization: Bearer <supabase access token>
         ▼
 admin-backend-ebyvikzkma-du.a.run.app  (Cloud Run, apps/backend — Next.js API 전용)

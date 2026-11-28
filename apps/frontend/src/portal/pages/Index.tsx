@@ -63,6 +63,12 @@ const TILE: Record<
     bg: "var(--ds-brand-900)",
     tone: "light",
   },
+  site: {
+    en: "SITE",
+    desc: "ghsnu.com 홈페이지 편집",
+    bg: "var(--ds-brand-500)",
+    tone: "dark",
+  },
   slack: {
     en: "SLACK BACKUP",
     desc: "내 슬랙 메시지를 내 컴퓨터에 백업·열람",

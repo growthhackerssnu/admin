@@ -1,0 +1,21 @@
+/* 복제본 보정. 원본 CSS는 그대로 두고 여기서만 덮는다. */
+
+/* 연동 데이터·고친 글자를 그리기 전 원본 스냅샷이 번쩍이지 않게 잠깐 숨긴다.
+   site.js가 못 뜨더라도 2.5초 뒤엔 보인다. */
+html.ghs-pending body { visibility: hidden; animation: ghs-reveal 0s 2.5s forwards; }
+@keyframes ghs-reveal { to { visibility: visible; } }
+
+/* 원본 스크립트가 붙이던 메뉴 펼침 */
+.ghs-clone .navbar-nav > li.dropdown.open > .dropdown-menu { display: block; }
+
+/* /pr 편집 모드 */
+html.ghs-editing [contenteditable="true"] { outline: 1px dashed rgba(71, 137, 231, 0.6); outline-offset: 4px; cursor: text; }
+html.ghs-editing [contenteditable="true"]:focus { outline: 2px solid #4789e7; }
+html.ghs-editing img.ghs-image-target { cursor: pointer; }
+html.ghs-editing img.ghs-image-target:hover { outline: 3px solid #4789e7; outline-offset: -3px; }
+html.ghs-editing [data-linked="projects"], html.ghs-editing [data-linked="members"] { position: relative; }
+html.ghs-editing [data-linked="projects"]::before, html.ghs-editing [data-linked="members"]::before {
+  content: "자동 연동 목록 — 왼쪽 패널에서 고칩니다";
+  position: absolute; top: 8px; right: 8px; z-index: 5;
+  padding: 4px 10px; border-radius: 6px; background: #4789e7; color: #fff; font-size: 12px;
+}

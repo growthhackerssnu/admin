@@ -2,6 +2,7 @@ import {
   Archive,
   CalendarCheck,
   FolderKanban,
+  Globe,
   Handshake,
   Settings,
   ShieldCheck,
@@ -13,6 +14,7 @@ import {
   APP_LABEL,
   APP_PATH,
   reachableApps,
+  reachableGroups,
   type AppKey,
   type Role,
 } from "@dhbot/ui-shell";
@@ -26,7 +28,9 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarHeader,
+  SidebarFooter,
 } from "./sidebar";
+import { ViewAsMenu } from "./view-as";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
 
@@ -37,6 +41,7 @@ const icons = {
   projects: FolderKanban,
   nut: Wallet,
   attendance: CalendarCheck,
+  site: Globe,
   slack: Archive,
 };
 export function AppNavigationLinks({
@@ -45,17 +50,20 @@ export function AppNavigationLinks({
   onNavigate,
   iconOnly = false,
   slackBackup = false,
+  apps,
 }: {
   role: Role;
   current: AppKey;
   onNavigate?: () => void;
   iconOnly?: boolean;
   slackBackup?: boolean;
+  /** 이 화면들만 그린다(묶음 하나). 없으면 갈 수 있는 화면 전부. */
+  apps?: readonly AppKey[];
 }) {
   const inRouter = useInRouterContext();
   return (
     <SidebarMenu>
-      {reachableApps(role, { slackBackup }).map((app) => {
+      {(apps ?? reachableApps(role, { slackBackup })).map((app) => {
         const Icon = icons[app];
         const content = (
           <>
@@ -99,6 +107,24 @@ export function AppNavigationLinks({
     </SidebarMenu>
   );
 }
+/** 갈 수 있는 화면을 팀(관리자·NUT·대외협력·HR·PR·슬랙 백업)별 묶음으로 그린다. */
+export function AppNavigationGroups(
+  props: Omit<Parameters<typeof AppNavigationLinks>[0], "apps">,
+) {
+  return reachableGroups(props.role, { slackBackup: props.slackBackup }).map(
+    (group) => (
+      <SidebarGroup key={group.key}>
+        {!(group.apps.length === 1 && APP_LABEL[group.apps[0]!] === group.label) && (
+          <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+        )}
+        <SidebarGroupContent>
+          <AppNavigationLinks {...props} apps={group.apps} />
+        </SidebarGroupContent>
+      </SidebarGroup>
+    ),
+  );
+}
+
 export function AppSidebar({
   role = "acting",
   current,
@@ -127,17 +153,25 @@ export function AppSidebar({
         <SidebarBrand />
       )}
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>워크스페이스</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <AppNavigationLinks
-              role={role}
-              current={current}
-              slackBackup={slackBackup}
-              iconOnly={appearance === "rail"}
-            />
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {appearance === "rail" ? (
+          <SidebarGroup>
+            <SidebarGroupLabel>워크스페이스</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <AppNavigationLinks
+                role={role}
+                current={current}
+                slackBackup={slackBackup}
+                iconOnly
+              />
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : (
+          <AppNavigationGroups
+            role={role}
+            current={current}
+            slackBackup={slackBackup}
+          />
+        )}
         {canManageOps && (
           <SidebarGroup>
             <SidebarGroupLabel>대외협력 운영</SidebarGroupLabel>
@@ -163,6 +197,12 @@ export function AppSidebar({
           </SidebarGroup>
         )}
       </SidebarContent>
+      {/* 진짜 admin일 때만(다른 권한으로 보는 중이면 role이 이미 바뀌어 있고, 아래 막대로 돌아간다). */}
+      {role === "admin" && appearance !== "rail" && (
+        <SidebarFooter>
+          <ViewAsMenu />
+        </SidebarFooter>
+      )}
     </>
   );
   return (
