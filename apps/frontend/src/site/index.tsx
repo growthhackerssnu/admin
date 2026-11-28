@@ -5,6 +5,7 @@ import {
   Checkbox,
   Collapse,
   Input,
+  InputNumber,
   Modal,
   Popconfirm,
   Select,
@@ -121,7 +122,7 @@ export default function SiteEditor() {
       projects: projectsFromRecords(records, content.projects.hidden),
     });
     frame.current?.contentWindow?.postMessage(
-      { type: "ghs-data", content, projects: visible.projects, people: visible.people },
+      { type: "ghs-data", content, projects: visible.projects, people: visible.people, leaders: visible.leaders },
       window.location.origin,
     );
   }, [content, lists, records]);
@@ -277,6 +278,39 @@ export default function SiteEditor() {
                         setDirty(true);
                       }}
                     />
+                  ),
+                },
+                {
+                  key: "term",
+                  label: `운영 기수 (${content.term?.cohort ?? lists.leaders?.cohort ?? "-"}기)`,
+                  children: (
+                    <div className="pr-group">
+                      <p className="pr-hint">
+                        이 기수의 회장·부회장 정보가 인사말·하단 연락처에 자동으로 들어갑니다. 임기가 바뀌면 숫자만 바꾸고
+                        저장하세요(사진·이름은 그핵드인, 전화번호는 명단에서 가져옵니다).
+                      </p>
+                      <InputNumber
+                        min={1}
+                        max={99}
+                        addonAfter="기"
+                        value={content.term?.cohort ?? lists.leaders?.cohort}
+                        onChange={(cohort) => {
+                          if (typeof cohort !== "number") return;
+                          setContent({ ...content, term: { cohort } });
+                          setDirty(true);
+                        }}
+                      />
+                      {lists.leaders && (
+                        <p className="pr-hint">
+                          {content.term && content.term.cohort !== lists.leaders.cohort
+                            ? "저장하면 새 기수의 회장단으로 바뀝니다."
+                            : `지금: 회장 ${lists.leaders.president?.name ?? "(그핵드인에 없음)"}` +
+                              (lists.leaders.vicePresidents.length
+                                ? ` · 부회장 ${lists.leaders.vicePresidents.map((v) => v.name).join(", ")}`
+                                : "")}
+                        </p>
+                      )}
+                    </div>
                   ),
                 },
                 {

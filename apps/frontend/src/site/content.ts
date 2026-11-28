@@ -2,10 +2,12 @@
 // 페이지 디자인·글자는 scripts/snapshot-ghsnu.mjs가 떠 온 정적 HTML이고, 여기엔 /pr에서 바꾼 것만 둔다.
 //   pages[페이지][블록 data-id] = 고친 블록 HTML (site.js가 공개 화면에서 정리한 뒤 덮어쓴다)
 //   projects.hidden / members.hidden = 홈페이지에서 숨길 항목 ID
+//   term.cohort = 현재 운영 기수. 이 기수의 회장·부회장이 인사말·첫 화면 연락처에 들어간다(없으면 서버가 정함).
 export type SiteContent = {
   pages: Record<string, Record<string, string>>;
   projects: { hidden: string[] };
   members: { hidden: string[] };
+  term?: { cohort: number };
 };
 
 export const EMPTY_CONTENT: SiteContent = { pages: {}, projects: { hidden: [] }, members: { hidden: [] } };
@@ -17,6 +19,7 @@ export function withDefaults(saved: unknown): SiteContent {
     pages: s.pages && typeof s.pages === "object" ? s.pages : {},
     projects: { hidden: strings(s.projects?.hidden) },
     members: { hidden: strings(s.members?.hidden) },
+    ...(typeof s.term?.cohort === "number" ? { term: { cohort: s.term.cohort } } : {}),
   };
 }
 
@@ -59,7 +62,10 @@ export type SitePerson = {
   photo: string | null;
   hidden: boolean;
 };
-export type SiteLists = { projects: SiteProject[]; people: SitePerson[] };
+// 운영 기수의 회장단(apps/backend/src/pr/site.ts의 SiteLeaders). Notion을 못 읽으면 null.
+export type SiteLeader = { name: string; photo: string | null; phone: string | null; email: string | null };
+export type SiteLeaders = { cohort: number; president: SiteLeader | null; vicePresidents: SiteLeader[] };
+export type SiteLists = { projects: SiteProject[]; people: SitePerson[]; leaders: SiteLeaders | null };
 
 // 프로젝트 공개 소개 원본(apps/backend/src/hr/lib/publicProjects.ts의 PublicProjectRecord).
 // /pr에서 고치고, 홈페이지와 프로젝트 앱이 같이 읽는다. notionPageId는 연결한 백서 ID(없으면 "pr-...").
@@ -96,6 +102,7 @@ export function projectsFromRecords(records: PublicProject[], hidden: string[]):
 // 지금 편집 중인 숨김 설정으로 보일 목록을 고른다. 편집 미리보기가 저장 전에도 맞게 보이도록.
 export function visibleLists(content: SiteContent, lists: SiteLists): SiteLists {
   return {
+    leaders: lists.leaders,
     projects: lists.projects.filter((p) => !content.projects.hidden.includes(p.id)),
     people: lists.people.filter((p) => !content.members.hidden.includes(p.id)),
   };

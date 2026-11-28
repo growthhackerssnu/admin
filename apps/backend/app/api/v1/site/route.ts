@@ -12,7 +12,7 @@ import { getSiteLists, settingsFrom } from "@/pr/site";
 // PR팀 홈페이지(/site — ghsnu.com 복제본, apps/frontend/public/site). 보기는 로그인 없이 누구나,
 // 저장은 admin·acting(alumni는 인증에서 막힌다). content는 /pr에서 고친 블록 HTML과 숨길 항목뿐이고,
 // 저장한 적이 없으면 null이다(복제본 그대로).
-// 프로젝트(공개 소개만, 백서 아님)·멤버(그핵드인)는 저장하지 않고 그때그때 읽는다(src/pr/site.ts).
+// 프로젝트(공개 소개만, 백서 아님)·멤버(그핵드인)·회장단(운영 기수의 회장·부회장 — 인사말·연락처)은 저장하지 않고 그때그때 읽는다(src/pr/site.ts).
 // ?all=1(편집 탭)은 로그인한 admin·acting에게만 숨긴 항목, 공개 소개 원본, 연결할 백서 목록(제목만)까지 준다.
 const KEY = "home";
 
@@ -22,7 +22,7 @@ async function body(all: boolean, requestId: string) {
   // Notion이 잠깐 안 돼도 홈페이지 글은 보여준다.
   const lists = await getSiteLists(settings).catch((error) => {
     console.error(`[${requestId}] site lists`, error);
-    return { records: [], projects: [], people: [] };
+    return { records: [], projects: [], people: [], leaders: null };
   });
   const whitepapers = all
     ? await getWhitepaperList()
@@ -35,6 +35,7 @@ async function body(all: boolean, requestId: string) {
       updatedAt: row?.updatedAt ?? null,
       projects: all ? lists.projects : lists.projects.filter((p) => !p.hidden),
       people: all ? lists.people : lists.people.filter((p) => !p.hidden),
+      leaders: lists.leaders,
       ...(all ? { publicProjects: lists.records, whitepapers } : {}),
     },
     requestId,

@@ -45,6 +45,7 @@ async function call(query: string, init?: RequestInit): Promise<Saved> {
     updatedAt: payload?.data?.updatedAt ?? undefined,
     projects: payload?.data?.projects ?? [],
     people: payload?.data?.people ?? [],
+    leaders: payload?.data?.leaders ?? null,
     publicProjects: payload?.data?.publicProjects ?? [],
     whitepapers: payload?.data?.whitepapers ?? [],
   };

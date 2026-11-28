@@ -2,6 +2,7 @@
 // 이 파일은 그 위에서 세 가지만 한다.
 //   1. 메뉴 열기(원본 스크립트 대신)
 //   2. 연동: 프로젝트 갤러리·상세는 공개 소개(/pr에서 씀), 멤버 갤러리는 acting 회원의 그핵드인 프로필로 바꿔 그린다.
+//      인사말 회장 사진·이름과 첫 화면 연락처는 /pr에서 정한 운영 기수의 회장단으로 바꾼다.
 //      /pr에서 고친 글자(블록 단위)도 덮어쓴다. 데이터는 GET /api/v1/site 하나.
 //   3. 편집(?edit=1): /pr 탭의 iframe 안에서 글자를 바로 고치고, 이미지를 바꾸고, 바뀐 블록을 부모 창에 알린다.
 //      편집 모드에선 API를 부르지 않고 부모 창이 보내 주는 데이터(저장 전 상태)를 쓴다.
@@ -362,10 +363,16 @@
             "<div><br></div>"
           );
         };
-        var linkedin = detail.linkedin
-          ? "<div>Contacts</div><div>&nbsp;• LinkedIn: " +
-            escapeHtml(detail.linkedin.indexOf("http") === 0 ? detail.linkedin : "https://" + detail.linkedin) +
-            "</div>"
+        // 원본처럼 Contacts 아래 이메일(mailto) 다음 LinkedIn.
+        var contacts = [];
+        if (detail.email)
+          contacts.push('<a href="mailto:' + escapeHtml(detail.email) + '">' + escapeHtml(detail.email) + "</a>");
+        if (detail.linkedin)
+          contacts.push(
+            "LinkedIn: " + escapeHtml(detail.linkedin.indexOf("http") === 0 ? detail.linkedin : "https://" + detail.linkedin),
+          );
+        var contactsHtml = contacts.length
+          ? "<div>Contacts</div>" + contacts.map(function (c) { return "<div>&nbsp;• " + c + "</div>"; }).join("")
           : "";
         var target = caption.querySelector(".ghs-member-sections");
         if (target)
@@ -374,12 +381,55 @@
             section("Projects", detail.projectsText) +
             section("Careers", detail.careersText) +
             section("Activities", detail.activitiesText) +
-            linkedin;
+            contactsHtml;
       })
       .catch(function () {});
   }
 
+  // 회장단(/pr의 "운영 기수"): 인사말(GREETINGS)의 회장 사진·"N대 회장"·이름, 첫 화면 연락처 줄.
+  // 두 블록은 /pr에서 글을 고칠 수 있어 data-linked가 아니라 data-ghs-leader로 표시돼 있다(snapshot-ghsnu.mjs의 LEADERS).
+  // 고친 HTML로 덮어써도 찾도록 블록 안은 구조로 찾는다.
+  function renderLeaders(leaders) {
+    if (!leaders) return;
+    var president = leaders.president;
+    var greeting = document.querySelector('[data-ghs-leader="greeting"]');
+    if (greeting && president) {
+      var photo = greeting.querySelector(".img-wrapper img");
+      // 사진이 없으면 지난 회장 사진을 남기지 않고 빈 칸으로.
+      if (photo) {
+        photo.src = president.photo || BLANK_PHOTO;
+        photo.alt = president.name;
+      }
+      var caption = greeting.querySelector(".cl_caption");
+      var name = caption && caption.querySelector("strong");
+      if (name) name.textContent = president.name;
+      $$("span", caption || greeting).some(function (span) {
+        if (!/^\s*\d+\s*대\s*회장\s*$/.test(span.textContent)) return false;
+        span.textContent = leaders.cohort + "대 회장";
+        return true;
+      });
+    }
+    var contactBlock = document.querySelector('[data-ghs-leader="contacts"]');
+    var lines =
+      contactBlock && $$(".content-text", contactBlock).filter(function (el) { return /회장/.test(el.textContent); })[0];
+    var entries = (president ? [["회장", president]] : []).concat(
+      leaders.vicePresidents.map(function (v) { return ["부회장", v]; }),
+    );
+    if (!lines || !entries.length) return;
+    // 원본 첫 줄(<div><span class="fsize16" …>)을 틀로 한 사람에 한 줄.
+    if (!lines._ghsTemplate) lines._ghsTemplate = lines.querySelector("div");
+    if (!lines._ghsTemplate) return;
+    lines.innerHTML = "";
+    entries.forEach(function (entry) {
+      var line = lines._ghsTemplate.cloneNode(true);
+      var span = line.querySelector("span") || line;
+      span.textContent = entry[0] + " " + entry[1].name + (entry[1].phone ? " | " + entry[1].phone : "");
+      lines.appendChild(line);
+    });
+  }
+
   function renderLinked(data) {
+    renderLeaders(data.leaders);
     renderProjects(data.projects || []);
     renderPeople(data.people || []);
     if (PAGE === "project-view") renderProjectDetail(data.projects || []);
@@ -419,6 +469,8 @@
       });
       // 이미지 클릭 → 부모 창에 새 주소를 물어본다.
       $$("img", block).forEach(function (img, index) {
+        // 인사말 회장 사진은 운영 기수에서 자동으로 온다 — 여기서 바꾸지 않는다.
+        if (block.matches('[data-ghs-leader="greeting"]') && img.closest(".img-wrapper")) return;
         img.classList.add("ghs-image-target");
         img.addEventListener("click", function (event) {
           event.preventDefault();

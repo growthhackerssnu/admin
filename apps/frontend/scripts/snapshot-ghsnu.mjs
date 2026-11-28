@@ -33,6 +33,12 @@ const LINKED = {
   21344208: "member-nav",
   21344209: "member-body",
 };
+// 운영 기수의 회장단으로 일부만 바꿀 블록(원본 data-id). 글은 /pr에서 고칠 수 있어야 해서 data-linked와 따로 표시한다.
+// greeting: 인사말(GREETINGS)의 회장 사진·이름 / contacts: 첫 화면(INTRO)의 "회장 … | 전화" 연락처.
+const LEADERS = {
+  16994843: "greeting",
+  16999496: "contacts",
+};
 const PROJECT_VIEW = "/PROJECT/view/6308380";
 const MEMBER_VIEW = "/MEMBERS/view/6019590";
 
@@ -80,6 +86,8 @@ function build(dom, { title }) {
   });
   for (const [id, kind] of Object.entries(LINKED))
     body = body.replace(`data-id="${id}"`, `data-id="${id}" data-linked="${kind}"`);
+  for (const [id, kind] of Object.entries(LEADERS))
+    body = body.replace(`data-id="${id}"`, `data-id="${id}" data-ghs-leader="${kind}"`);
   // 상세 페이지 아래의 "다른 항목" 목록(원본 page_bottom 블록)
   body = body.replace(/data-id="page_bottom_\d+"/, (attr) => `${attr} data-linked="bottom-list"`);
   const links = [...head.matchAll(/<link\b[^>]*stylesheet[^>]*>/g)]
