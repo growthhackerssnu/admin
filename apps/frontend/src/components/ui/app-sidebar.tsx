@@ -1,6 +1,7 @@
 import {
   Archive,
   Building2,
+  ClipboardCheck,
   CalendarCheck,
   FolderKanban,
   Globe,
@@ -54,6 +55,7 @@ const icons: Record<AppKey, typeof Wallet> = {
   attendance: CalendarCheck,
   site: PencilLine,
   siteView: Globe,
+  approvals: ClipboardCheck,
   slack: Archive,
 };
 
