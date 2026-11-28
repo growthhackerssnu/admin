@@ -19,11 +19,11 @@ type Saved = SiteLists & {
   whitepapers: WhitepaperOption[];
 };
 
-async function call(query: string, init?: RequestInit): Promise<Saved> {
+async function send(path: string, init?: RequestInit) {
   const token = supabase
     ? (await supabase.auth.getSession()).data.session?.access_token
     : undefined;
-  const response = await fetch(`${baseUrl}/api/v1/site${query}`, {
+  const response = await fetch(`${baseUrl}/api/v1/site${path}`, {
     ...init,
     headers: {
       Accept: "application/json",
@@ -34,6 +34,11 @@ async function call(query: string, init?: RequestInit): Promise<Saved> {
   const payload = await response.json().catch(() => null);
   if (!response.ok)
     throw new Error(payload?.error?.message ?? "홈페이지 내용을 불러오지 못했습니다.");
+  return payload;
+}
+
+async function call(query: string, init?: RequestInit): Promise<Saved> {
+  const payload = await send(query, init);
   // 저장한 적이 없으면 data가 null — 기본 내용(ghsnu.com 복제본)을 쓴다.
   return {
     content: withDefaults(payload?.data?.content),
@@ -49,3 +54,25 @@ async function call(query: string, init?: RequestInit): Promise<Saved> {
 export const fetchSite = (all = false) => call(all ? "?all=1" : "");
 export const saveSite = (content: SiteContent, publicProjects: PublicProject[]) =>
   call("", { method: "PUT", body: JSON.stringify({ content, publicProjects }) });
+
+// 프로젝트 앱에서 올라온 공개 소개 수정 요청(관리자·PR팀만). 백엔드 src/pr/projectRequests.ts.
+export type ProjectRequest = {
+  id: string;
+  notionPageId: string;
+  record: PublicProject;
+  requestedBy: string;
+  requestedAt: string;
+  status: "pending" | "approved" | "rejected";
+  reviewedBy?: string;
+  reviewedAt?: string;
+  note?: string;
+};
+
+export const fetchProjectRequests = async (): Promise<ProjectRequest[]> =>
+  (await send("/project-requests")).data.requests;
+export const reviewProjectRequest = async (
+  id: string,
+  action: "approve" | "reject",
+  note?: string,
+): Promise<ProjectRequest> =>
+  (await send(`/project-requests/${id}/${action}`, { method: "POST", body: JSON.stringify({ note }) })).data;

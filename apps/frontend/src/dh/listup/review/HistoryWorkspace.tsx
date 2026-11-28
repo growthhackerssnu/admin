@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Plus, Search, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -1088,6 +1089,11 @@ export function HistoryWorkspace({
                               >
                                 결과 자료
                               </a>
+                            )}
+                            {p.notionPageId && (
+                              <Link to={`/projects/${p.notionPageId}`}>
+                                프로젝트 백서 보기
+                              </Link>
                             )}
                           </article>
                         ))}

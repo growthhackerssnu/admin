@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import type { PublicProjectRecord } from "@/hr/lib/publicProjects";
+import { addRequest, mergeRecord, pendingFor, reviewRequest, type ProjectRequest } from "./projectRequests";
+
+const record = (notionPageId: string, label = "26-3Q | A"): PublicProjectRecord => ({
+  notionPageId, sourceUrl: "", label, nameKo: null, nameEn: null, headline: [], thumbnailUrl: null, blocks: [],
+});
+const request = (id: string, notionPageId: string, status: ProjectRequest["status"] = "pending"): ProjectRequest => ({
+  id, notionPageId, record: record(notionPageId), requestedBy: "갑", requestedById: "m1", requestedAt: "2026-11-28", status,
+});
+
+describe("project requests", () => {
+  it("keeps one pending request per project (ids compared without dashes)", () => {
+    const list = [request("1", "ab-cd"), request("2", "abcd", "rejected"), request("3", "ef")];
+    const next = addRequest(list, request("4", "abcd"));
+    expect(next.map((r) => r.id)).toEqual(["4", "2", "3"]);
+    expect(pendingFor(next, "ab-cd")?.id).toBe("4");
+  });
+
+  it("reviews only pending requests", () => {
+    const list = [request("1", "a"), request("2", "b", "approved")];
+    const done = reviewRequest(list, "1", { status: "rejected", reviewedBy: "을", reviewedAt: "t", note: "사진 없음" });
+    expect(done?.request).toMatchObject({ status: "rejected", reviewedBy: "을", note: "사진 없음" });
+    expect(done?.list[0]!.status).toBe("rejected");
+    expect(reviewRequest(list, "2", { status: "approved", reviewedBy: "을", reviewedAt: "t" })).toBeNull();
+    expect(reviewRequest(list, "x", { status: "approved", reviewedBy: "을", reviewedAt: "t" })).toBeNull();
+  });
+
+  it("replaces the live record by project or appends", () => {
+    const live = [record("a-1", "old"), record("b")];
+    expect(mergeRecord(live, record("a1", "new")).map((r) => r.label)).toEqual(["new", "26-3Q | A"]);
+    expect(mergeRecord(live, record("c")).map((r) => r.notionPageId)).toEqual(["a-1", "b", "c"]);
+  });
+});

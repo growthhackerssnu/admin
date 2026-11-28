@@ -55,14 +55,14 @@ export function toSitePeople(people: PersonSummary[], acting: Set<string>, setti
   const actingIds = new Set([...acting].map(norm));
   const isActing = (person: PersonSummary) => actingIds.has(norm(person.notionPageId));
   return [...people]
-    // ghsnu.com MEMBERS와 같은 순서: acting(임원 → 기수 오름차순 → 이름순) 다음 알럼나이(최근 기수부터, 이름순).
+    // ghsnu.com MEMBERS와 같은 순서: acting(기수 오름차순 → 같은 기수 안에서 임원 → 이름순) 다음 알럼나이(최근 기수부터, 이름순).
     // 알럼나이의 노션 직책은 지난 이력이라 순서에 쓰지 않는다.
     .sort((a, b) => {
       const actingA = isActing(a);
       const actingB = isActing(b);
       if (actingA !== actingB) return actingA ? -1 : 1;
       if (actingA)
-        return positionRank(a.position) - positionRank(b.position) || a.cohort - b.cohort || a.name.localeCompare(b.name, "ko");
+        return a.cohort - b.cohort || positionRank(a.position) - positionRank(b.position) || a.name.localeCompare(b.name, "ko");
       return b.cohort - a.cohort || a.name.localeCompare(b.name, "ko");
     })
     .map((person) => ({

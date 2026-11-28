@@ -7173,7 +7173,7 @@ body.cl-s-modal-show { overflow: hidden; }
 .cl-modal.cl-s-product-review-write .review-body > div.cl-s-product-jumbotron h5 { color: #676767; font-size: 14px; margin-bottom: 5px; }
 
 .cl-modal.cl-s-product-review-write .review-star > .star > span {
-    background-image: url(//storage.googleapis.com/i.addblock.net/shopping_mall/cl_icon_star_off.png);
+    background-image: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/5f9a578b311772bbb43a.png);
     background-repeat: no-repeat;
     background-size: 100% 100%;
     width: 46px;
@@ -7183,7 +7183,7 @@ body.cl-s-modal-show { overflow: hidden; }
     margin: 0 7px;
 }
 .cl-modal.cl-s-product-review-write .review-star > .star > span.active {
-    background-image: url(//storage.googleapis.com/i.addblock.net/shopping_mall/cl_icon_star_on.png);
+    background-image: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/fb6c3f84a90bd1c235e6.png);
 }
 .cl-s-ps { text-align: left; font-size: 14px; color: #999999; }
 .cl-s-ps > span { color: #676767; font-weight: bold; }

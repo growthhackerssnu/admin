@@ -255,7 +255,7 @@ header {
     -webkit-box-shadow: var(--block-shadow-final);
     box-shadow: var(--block-shadow-final);
     background-color: transparent;
-    /* background-image: url(https://storage.googleapis.com/i.addblock.net/sample/transparent_0.png); */
+    /* background-image: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/e8edcbb2e7bcd63c6ee1.png); */
     background-image: none;
     background-size: cover;
     background-position: center center;
@@ -721,42 +721,42 @@ html[data-bp="pc"] .cl-nav:not(.cl-sample) .cl-nav-toggle:hover svg {
 
 .cl-nav .cl-fixnav-item.lang .cl-fixnav-name { text-transform: uppercase; }
 .cl-nav .cl-fixnav-item.lang .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: ''; }
-.cl-nav .cl-fixnav-item.lang[data-lang="ko"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ko_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="en"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_en_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="jp"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_jp_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="zh"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_zh_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="tw"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_tw_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="es"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_es_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="fr"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_fr_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="de"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_de_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="ru"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ru_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="ar"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ar_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="pt"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_pt_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="hi"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_hi_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="it"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_it_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="vi"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_vi_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="th"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_th_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="mn"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_mn_rec.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="id"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_id_rec.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="ko"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/626a78bc452cdb9b0d7d.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="en"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/1dad1ccb2c06497dd016.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="jp"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/8f97bb28e28bc4fe252a.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="zh"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/2b2129a28b6915c6d18a.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="tw"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/16ca518daabc08107010.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="es"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/918ef8ed8ec50eae394f.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="fr"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/a481907e13d594613883.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="de"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/0c4b330b21d5f9f302aa.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="ru"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/cfac8a5c3252581b4bba.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="ar"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/cf56adebb9fc7e9059fe.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="pt"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/b070a1205e6976b72bf8.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="hi"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/80e92d51022a75e35ec1.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="it"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/a4657011beeb2de52922.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="vi"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/d200203354604f823f6f.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="th"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/4b1c2916333a31d0a785.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="mn"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/274d5f3da7d7c3ac9a0b.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="id"] .cl-fixnav-icon:not(.circle) { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/c244c4c485beca099233.png); }
 
 .cl-nav .cl-fixnav-item.lang .cl-fixnav-icon.circle { --fixnav-lang-icon: ''; }
-.cl-nav .cl-fixnav-item.lang[data-lang="ko"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ko_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="en"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_en_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="jp"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_jp_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="zh"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_zh_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="tw"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_tw_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="es"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_es_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="fr"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_fr_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="de"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_de_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="ru"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ru_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="ar"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ar_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="pt"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_pt_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="hi"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_hi_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="it"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_it_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="vi"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_vi_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="th"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_th_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="mn"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_mn_cir.png); }
-.cl-nav .cl-fixnav-item.lang[data-lang="id"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_id_cir.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="ko"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/81a6b8269c5b63eb0bc2.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="en"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/059765ebdaa2de3c1af1.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="jp"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/ea7cb5522763b2942e1b.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="zh"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/ec83a5f5768d80af1f23.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="tw"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/a4e9e6e3287f2cd355a0.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="es"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/39bd95f72ef0f371c00e.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="fr"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/5f1530570a87b5f48f83.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="de"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/81a2ffcb8873c902cdb5.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="ru"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/d7faf994d76679f46b76.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="ar"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/13481fb808a5c07ab55f.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="pt"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/3c7120a8a497e4c1eda0.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="hi"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/538bbf1620195a603974.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="it"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/c0ffc0c6db9fc9453b12.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="vi"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/eb0af6e5af19fb7810b9.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="th"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/27d8f18b0d390077987e.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="mn"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/93420cf1306fd0f74d7f.png); }
+.cl-nav .cl-fixnav-item.lang[data-lang="id"] .cl-fixnav-icon.circle { --fixnav-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/d0974d1b8e0d3268a0d8.png); }
 
 .cl-nav .cl-fixnav-item.lang .cl-fixnav-icon .cl-fixnav-icon-img {
     height: 100%;
@@ -3288,42 +3288,42 @@ html:not([data-clnav-psearch="open"]) .clnav-psearch[data-style="default"] { poi
 }
 
 .clnav-mobile-btn.lang .cl-fixnav-icon { --mobile-lang-icon: ''; }
-.clnav-mobile-btn.lang[data-lang="ko"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ko_rec.png); }
-.clnav-mobile-btn.lang[data-lang="en"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_en_rec.png); }
-.clnav-mobile-btn.lang[data-lang="jp"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_jp_rec.png); }
-.clnav-mobile-btn.lang[data-lang="zh"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_zh_rec.png); }
-.clnav-mobile-btn.lang[data-lang="tw"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_tw_rec.png); }
-.clnav-mobile-btn.lang[data-lang="es"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_es_rec.png); }
-.clnav-mobile-btn.lang[data-lang="fr"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_fr_rec.png); }
-.clnav-mobile-btn.lang[data-lang="de"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_de_rec.png); }
-.clnav-mobile-btn.lang[data-lang="ru"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ru_rec.png); }
-.clnav-mobile-btn.lang[data-lang="ar"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ar_rec.png); }
-.clnav-mobile-btn.lang[data-lang="pt"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_pt_rec.png); }
-.clnav-mobile-btn.lang[data-lang="hi"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_hi_rec.png); }
-.clnav-mobile-btn.lang[data-lang="it"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_it_rec.png); }
-.clnav-mobile-btn.lang[data-lang="vi"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_vi_rec.png); }
-.clnav-mobile-btn.lang[data-lang="th"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_th_rec.png); }
-.clnav-mobile-btn.lang[data-lang="mn"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_mn_rec.png); }
-.clnav-mobile-btn.lang[data-lang="id"] .cl-fixnav-icon { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_id_rec.png); }
+.clnav-mobile-btn.lang[data-lang="ko"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/626a78bc452cdb9b0d7d.png); }
+.clnav-mobile-btn.lang[data-lang="en"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/1dad1ccb2c06497dd016.png); }
+.clnav-mobile-btn.lang[data-lang="jp"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/8f97bb28e28bc4fe252a.png); }
+.clnav-mobile-btn.lang[data-lang="zh"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/2b2129a28b6915c6d18a.png); }
+.clnav-mobile-btn.lang[data-lang="tw"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/16ca518daabc08107010.png); }
+.clnav-mobile-btn.lang[data-lang="es"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/918ef8ed8ec50eae394f.png); }
+.clnav-mobile-btn.lang[data-lang="fr"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/a481907e13d594613883.png); }
+.clnav-mobile-btn.lang[data-lang="de"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/0c4b330b21d5f9f302aa.png); }
+.clnav-mobile-btn.lang[data-lang="ru"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/cfac8a5c3252581b4bba.png); }
+.clnav-mobile-btn.lang[data-lang="ar"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/cf56adebb9fc7e9059fe.png); }
+.clnav-mobile-btn.lang[data-lang="pt"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/b070a1205e6976b72bf8.png); }
+.clnav-mobile-btn.lang[data-lang="hi"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/80e92d51022a75e35ec1.png); }
+.clnav-mobile-btn.lang[data-lang="it"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/a4657011beeb2de52922.png); }
+.clnav-mobile-btn.lang[data-lang="vi"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/d200203354604f823f6f.png); }
+.clnav-mobile-btn.lang[data-lang="th"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/4b1c2916333a31d0a785.png); }
+.clnav-mobile-btn.lang[data-lang="mn"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/274d5f3da7d7c3ac9a0b.png); }
+.clnav-mobile-btn.lang[data-lang="id"] .cl-fixnav-icon { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/c244c4c485beca099233.png); }
 
 .clnav-mobile-btn.lang .cl-fixnav-icon.circle { --mobile-lang-icon: ''; }
-.clnav-mobile-btn.lang[data-lang="ko"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ko_cir.png); }
-.clnav-mobile-btn.lang[data-lang="en"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_en_cir.png); }
-.clnav-mobile-btn.lang[data-lang="jp"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_jp_cir.png); }
-.clnav-mobile-btn.lang[data-lang="zh"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_zh_cir.png); }
-.clnav-mobile-btn.lang[data-lang="tw"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_tw_cir.png); }
-.clnav-mobile-btn.lang[data-lang="es"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_es_cir.png); }
-.clnav-mobile-btn.lang[data-lang="fr"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_fr_cir.png); }
-.clnav-mobile-btn.lang[data-lang="de"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_de_cir.png); }
-.clnav-mobile-btn.lang[data-lang="ru"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ru_cir.png); }
-.clnav-mobile-btn.lang[data-lang="ar"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_ar_cir.png); }
-.clnav-mobile-btn.lang[data-lang="pt"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_pt_cir.png); }
-.clnav-mobile-btn.lang[data-lang="hi"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_hi_cir.png); }
-.clnav-mobile-btn.lang[data-lang="it"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_it_cir.png); }
-.clnav-mobile-btn.lang[data-lang="vi"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_vi_cir.png); }
-.clnav-mobile-btn.lang[data-lang="th"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_th_cir.png); }
-.clnav-mobile-btn.lang[data-lang="mn"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_mn_cir.png); }
-.clnav-mobile-btn.lang[data-lang="id"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(//storage.googleapis.com/i.addblock.net/flag/flag_id_cir.png); }
+.clnav-mobile-btn.lang[data-lang="ko"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/81a6b8269c5b63eb0bc2.png); }
+.clnav-mobile-btn.lang[data-lang="en"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/059765ebdaa2de3c1af1.png); }
+.clnav-mobile-btn.lang[data-lang="jp"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/ea7cb5522763b2942e1b.png); }
+.clnav-mobile-btn.lang[data-lang="zh"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/ec83a5f5768d80af1f23.png); }
+.clnav-mobile-btn.lang[data-lang="tw"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/a4e9e6e3287f2cd355a0.png); }
+.clnav-mobile-btn.lang[data-lang="es"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/39bd95f72ef0f371c00e.png); }
+.clnav-mobile-btn.lang[data-lang="fr"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/5f1530570a87b5f48f83.png); }
+.clnav-mobile-btn.lang[data-lang="de"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/81a2ffcb8873c902cdb5.png); }
+.clnav-mobile-btn.lang[data-lang="ru"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/d7faf994d76679f46b76.png); }
+.clnav-mobile-btn.lang[data-lang="ar"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/13481fb808a5c07ab55f.png); }
+.clnav-mobile-btn.lang[data-lang="pt"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/3c7120a8a497e4c1eda0.png); }
+.clnav-mobile-btn.lang[data-lang="hi"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/538bbf1620195a603974.png); }
+.clnav-mobile-btn.lang[data-lang="it"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/c0ffc0c6db9fc9453b12.png); }
+.clnav-mobile-btn.lang[data-lang="vi"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/eb0af6e5af19fb7810b9.png); }
+.clnav-mobile-btn.lang[data-lang="th"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/27d8f18b0d390077987e.png); }
+.clnav-mobile-btn.lang[data-lang="mn"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/93420cf1306fd0f74d7f.png); }
+.clnav-mobile-btn.lang[data-lang="id"] .cl-fixnav-icon.circle { --mobile-lang-icon: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/d0974d1b8e0d3268a0d8.png); }
 
 .clnav-mobile-btn.lang .cl-fixnav-icon.circle,
 .clnav-mobile-btn.lang .cl-fixnav-icon.circle > .cl-fixnav-icon-img {

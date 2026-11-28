@@ -10,7 +10,7 @@
 export type Role = "admin" | "acting" | "alumni";
 
 /** admin.ghsnu.com 아래에서 role별로 오갈 수 있는 화면. */
-export type AppKey = "admin" | "dh" | "hr" | "projects" | "nut" | "attendance" | "site" | "slack";
+export type AppKey = "admin" | "dh" | "hr" | "projects" | "nut" | "attendance" | "site" | "siteView" | "slack";
 
 /**
  * 각 화면의 경로. 전부 apps/frontend 한 앱의 라우트다.
@@ -23,6 +23,7 @@ export const APP_PATH: Record<AppKey, string> = {
   nut: "/nut",
   attendance: "/attendance",
   site: "/pr",
+  siteView: "/pr/site",
   slack: "/slack",
 };
 
@@ -33,7 +34,8 @@ export const APP_LABEL: Record<AppKey, string> = {
   projects: "프로젝트",
   nut: "NUT",
   attendance: "출석체크",
-  site: "홈페이지",
+  site: "홈페이지 편집",
+  siteView: "사이트 보기",
   slack: "슬랙 백업",
 };
 
@@ -46,7 +48,7 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
   { key: "nut", label: "NUT", apps: ["nut", "attendance"] },
   { key: "partnership", label: "대외협력", apps: ["projects", "dh"] },
   { key: "hr", label: "HR", apps: ["hr"] },
-  { key: "pr", label: "PR", apps: ["site"] },
+  { key: "pr", label: "PR", apps: ["siteView", "site"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
 ];
 
@@ -70,9 +72,9 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
 export function reachableApps(role: Role, { slackBackup = false }: { slackBackup?: boolean } = {}): AppKey[] {
   const allowed: AppKey[] =
     role === "admin"
-      ? ["admin", "nut", "attendance", "projects", "dh", "hr", "site", "slack"]
+      ? ["admin", "nut", "attendance", "projects", "dh", "hr", "siteView", "site", "slack"]
       : role === "acting"
-        ? ["nut", "attendance", "projects", "dh", "hr", "site", "slack"]
+        ? ["nut", "attendance", "projects", "dh", "hr", "siteView", "site", "slack"]
         : slackBackup
           ? ["projects", "hr", "slack"]
           : ["projects", "hr"];

@@ -52,6 +52,8 @@ export interface HistoryWork {
 }
 export interface HistoryProject {
   id: string;
+  /** Projects 앱 백서(/projects/:notionPageId)와 같은 Notion 행. 직접 등록한 프로젝트는 없다. */
+  notionPageId?: string | null;
   title: string;
   year: number | null;
   quarter: number | null;

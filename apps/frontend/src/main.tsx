@@ -81,6 +81,7 @@ const Nut = lazy(() => import("./nut"));
 const Attendance = lazy(() => import("./attendance"));
 const Slack = lazy(() => import("./slack"));
 const SiteEditor = lazy(() => import("./site"));
+const SiteViewer = lazy(() => import("./site/SiteViewer"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
 
 // 화면 코드를 불러오는 짧은 동안 보이는 자리표시. 로그인·index는 공통 배경 화면이라 같은 색
@@ -99,6 +100,7 @@ function isAppScreenPath(pathname: string) {
     pathname.startsWith("/nut/") ||
     pathname === "/attendance" ||
     pathname === "/pr" ||
+    pathname === "/pr/site" ||
     pathname === "/slack"
   );
 }
@@ -210,6 +212,14 @@ function Root() {
                   element={
                     <RequireApp app="site">
                       <SiteEditor />
+                    </RequireApp>
+                  }
+                />
+                <Route
+                  path="/pr/site"
+                  element={
+                    <RequireApp app="siteView">
+                      <SiteViewer />
                     </RequireApp>
                   }
                 />

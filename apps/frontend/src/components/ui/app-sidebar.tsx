@@ -4,6 +4,7 @@ import {
   FolderKanban,
   Globe,
   Handshake,
+  PencilLine,
   Settings,
   ShieldCheck,
   UsersRound,
@@ -29,7 +30,11 @@ import {
   SidebarMenuItem,
   SidebarHeader,
   SidebarFooter,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
 } from "./sidebar";
+import type { ReactNode } from "react";
 import { ViewAsMenu } from "./view-as";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
@@ -41,9 +46,17 @@ const icons = {
   projects: FolderKanban,
   nut: Wallet,
   attendance: CalendarCheck,
-  site: Globe,
+  site: PencilLine,
+  siteView: Globe,
   slack: Archive,
 };
+/** 지금 앱의 하위 메뉴(대협봇의 신규 발굴·과거 컨택·재수주 등). 사이드바에서 그 앱 항목 아래에 붙는다. */
+export type AppSection = {
+  items: readonly { value: string; label: string }[];
+  value: string;
+  onSelect: (value: string) => void;
+};
+
 export function AppNavigationLinks({
   role,
   current,
@@ -51,6 +64,7 @@ export function AppNavigationLinks({
   iconOnly = false,
   slackBackup = false,
   apps,
+  section,
 }: {
   role: Role;
   current: AppKey;
@@ -59,6 +73,7 @@ export function AppNavigationLinks({
   slackBackup?: boolean;
   /** 이 화면들만 그린다(묶음 하나). 없으면 갈 수 있는 화면 전부. */
   apps?: readonly AppKey[];
+  section?: AppSection;
 }) {
   const inRouter = useInRouterContext();
   return (
@@ -101,6 +116,29 @@ export function AppNavigationLinks({
                 </a>
               )}
             </SidebarMenuButton>
+            {section && app === current && !iconOnly && (
+              <SidebarMenuSub>
+                {section.items.map((item) => (
+                  <SidebarMenuSubItem key={item.value}>
+                    <SidebarMenuSubButton
+                      asChild
+                      isActive={section.value === item.value}
+                    >
+                      <button
+                        type="button"
+                        aria-current={section.value === item.value ? "page" : undefined}
+                        onClick={() => {
+                          section.onSelect(item.value);
+                          onNavigate?.();
+                        }}
+                      >
+                        <span>{item.label}</span>
+                      </button>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuSubItem>
+                ))}
+              </SidebarMenuSub>
+            )}
           </SidebarMenuItem>
         );
       })}
@@ -131,11 +169,16 @@ export function AppSidebar({
   canManageOps = false,
   appearance = "full",
   slackBackup = false,
+  section,
+  footer,
 }: {
   role?: Role;
   current: AppKey;
   canManageOps?: boolean;
   appearance?: "full" | "rail";
+  section?: AppSection;
+  /** 지금 앱 전용 링크(대협봇의 자동 제외된 기업·설정). 사이드바 아래쪽에 붙는다. */
+  footer?: ReactNode;
   /** 19기 이후 알럼나이면 true — 그핵드인과 슬랙 백업 두 곳이라 패널이 보인다. */
   slackBackup?: boolean;
 }) {
@@ -170,6 +213,7 @@ export function AppSidebar({
             role={role}
             current={current}
             slackBackup={slackBackup}
+            section={section}
           />
         )}
         {canManageOps && (
@@ -198,9 +242,10 @@ export function AppSidebar({
         )}
       </SidebarContent>
       {/* 진짜 admin일 때만(다른 권한으로 보는 중이면 role이 이미 바뀌어 있고, 아래 막대로 돌아간다). */}
-      {role === "admin" && appearance !== "rail" && (
+      {(footer || (role === "admin" && appearance !== "rail")) && (
         <SidebarFooter>
-          <ViewAsMenu />
+          {footer}
+          {role === "admin" && appearance !== "rail" && <ViewAsMenu />}
         </SidebarFooter>
       )}
     </>

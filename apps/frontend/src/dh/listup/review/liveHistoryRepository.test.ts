@@ -76,6 +76,7 @@ const work = () => ({
 const project = {
   id: "project-1",
   companyId: company.id,
+  notionPageId: "notion-page-1",
   title: "저장된 프로젝트",
   year: 2026,
   quarter: 4,
@@ -351,6 +352,7 @@ describe("live history API contract", () => {
       response: "interested · 협업 희망 · 다음 분기",
     });
     expect(c.projects[0]).toMatchObject({
+      notionPageId: "notion-page-1",
       contactName: "김담당",
       ownerId: "member-2",
       contactId: "contact-1",

@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { useSession } from "../lib/useSession";
-import { fetchSite, saveSite } from "./api";
+import { fetchProjectRequests, fetchSite, saveSite, type ProjectRequest } from "./api";
 import {
   EMPTY_CONTENT,
   projectsFromRecords,
@@ -25,6 +25,7 @@ import {
   type SiteLists,
   type WhitepaperOption,
 } from "./content";
+import { ProjectRequests } from "./ProjectRequests";
 import { ProjectsEditor } from "./ProjectsEditor";
 import "./editor.css";
 
@@ -34,6 +35,7 @@ import "./editor.css";
 //   페이지 → 여기: ghs-ready(떴음) · ghs-edit(블록 HTML이 바뀜) · ghs-image(이 이미지 바꿔 줘)
 //   여기 → 페이지: ghs-data(고친 내용·연동 목록, 저장 전 상태) · ghs-image-set(새 이미지 주소)
 // 프로젝트(공개 소개)·멤버 목록은 왼쪽 패널에서 고치고, '저장'을 눌러야 /site에 반영된다.
+// 프로젝트 앱에서 참여자가 올린 공개 소개 요청은 '공개 소개 승인 요청'에서 승인하면 바로 반영된다(관리자·PR팀만 보임).
 
 // 연동 목록 체크박스(멤버 숨기기).
 function LinkedList({
@@ -79,6 +81,8 @@ export default function SiteEditor() {
   const [lists, setLists] = useState<SiteLists | null>(null);
   const [records, setRecords] = useState<PublicProject[]>([]);
   const [whitepapers, setWhitepapers] = useState<WhitepaperOption[]>([]);
+  // null: 못 받았거나 승인 권한이 없음(관리자·PR팀만) — 그 구역을 안 보여준다.
+  const [requests, setRequests] = useState<ProjectRequest[] | null>(null);
   const [savedAt, setSavedAt] = useState<string>();
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -104,6 +108,7 @@ export default function SiteEditor() {
       },
       (err: Error) => setError(err.message),
     );
+    fetchProjectRequests().then(setRequests, () => setRequests(null));
   }, [session, navigate]);
 
   // 페이지에 보낼 데이터(저장 전 상태 그대로).
@@ -226,6 +231,29 @@ export default function SiteEditor() {
                     </div>
                   ),
                 },
+                ...(requests
+                  ? [
+                      {
+                        key: "requests",
+                        label: `공개 소개 승인 요청 (${requests.filter((r) => r.status === "pending").length})`,
+                        children: (
+                          <ProjectRequests
+                            requests={requests}
+                            onReviewed={(done) => setRequests(requests.map((r) => (r.id === done.id ? done : r)))}
+                            onApproved={(record) => {
+                              // 서버엔 이미 들어갔다. 편집 중인 목록에도 같은 프로젝트를 바꾸거나 붙인다(저장할 게 생긴 건 아님).
+                              const norm = (id: string) => id.replace(/-/g, "");
+                              setRecords((current) =>
+                                current.some((r) => norm(r.notionPageId) === norm(record.notionPageId))
+                                  ? current.map((r) => (norm(r.notionPageId) === norm(record.notionPageId) ? record : r))
+                                  : [...current, record],
+                              );
+                            }}
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
                 {
                   key: "projects",
                   label: "프로젝트 (공개 소개)",

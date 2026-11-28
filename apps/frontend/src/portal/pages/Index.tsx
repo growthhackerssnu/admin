@@ -63,8 +63,14 @@ const TILE: Record<
     bg: "var(--ds-brand-900)",
     tone: "light",
   },
+  siteView: {
+    en: "WEBSITE",
+    desc: "ghsnu.com 복제본 보기",
+    bg: "var(--ds-brand-600)",
+    tone: "dark",
+  },
   site: {
-    en: "SITE",
+    en: "SITE EDIT",
     desc: "ghsnu.com 홈페이지 편집",
     bg: "var(--ds-brand-500)",
     tone: "dark",

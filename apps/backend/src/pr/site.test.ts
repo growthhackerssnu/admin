@@ -7,13 +7,14 @@ const person = (name: string, cohort: number, position: string | null = null) =>
 });
 
 describe("site people", () => {
-  it("puts acting members first (officers, cohort, name), then alumni newest cohort first", () => {
+  it("puts acting members first (cohort, then officers, then name), then alumni newest cohort first", () => {
     const settings = settingsFrom({ members: { hidden: ["정"] } });
     const people = toSitePeople(
-      [person("갑", 18, "회장"), person("을", 20), person("병", 19, "총무 / 내부운영팀장"), person("정", 19), person("무", 19, "회장")],
+      [person("갑", 18, "회장"), person("을", 20, "부회장"), person("병", 19, "총무 / 내부운영팀장"), person("정", 19), person("무", 19, "회장")],
       new Set(["을", "병", "정", "무"]),
       settings,
     );
+    // 20기 부회장(을)은 19기 전원 뒤에 온다.
     expect(people.map((p) => p.name)).toEqual(["무", "병", "정", "을", "갑"]);
     expect(people[0]!.position).toBe("회장");
     expect(people[1]!.position).toBe("총무");

@@ -1,33 +1,21 @@
 import type { ReactNode } from "react";
-import { reachableApps } from "@dhbot/ui-shell";
-import { AppSidebar, AppNavigationGroups } from "./app-sidebar";
+import { AppSidebar } from "./app-sidebar";
 import { useAppRole } from "./app-shell";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "./sidebar";
+import { useSidebar } from "./sidebar";
 import { WorkspaceIconButton } from "./workspace-icon-button";
 import "./workspace-section-sidebar.css";
 
-/** The app rail expands independently on hover; the section menu uses one fixed toggle. */
+/**
+ * 하위 메뉴가 있는 앱(대협봇) 화면의 내비게이션. 다른 화면과 같은 팀별 사이드바(AppSidebar) 하나를 쓰고,
+ * 이 앱의 하위 메뉴는 사이드바의 그 앱 항목 아래에 붙는다. 접기 버튼은 화면 왼쪽 위에 고정한다.
+ */
 export function WorkspaceSectionSidebar<T extends string>({
-  title,
-  showTitle = true,
   value,
   items,
   onChange,
   footer,
 }: {
-  title: string;
+  title?: string;
   showTitle?: boolean;
   value: T;
   items: readonly { value: T; label: string }[];
@@ -36,52 +24,18 @@ export function WorkspaceSectionSidebar<T extends string>({
 }) {
   const role = useAppRole();
   const { isMobile, setOpenMobile } = useSidebar();
-  const hasGlobal = role !== "alumni" && reachableApps(role).length > 1;
-  const choose = async (next: T) => {
-    if ((await onChange(next)) !== false && isMobile) setOpenMobile(false);
+  const choose = async (next: string) => {
+    if ((await onChange(next as T)) !== false && isMobile) setOpenMobile(false);
   };
   return (
-    <div className="ds-section-navigation" data-global-rail={hasGlobal}>
-      <AppSidebar role={role} current="dh" appearance="rail" />
+    <div className="ds-section-navigation">
+      <AppSidebar
+        role={role}
+        current="dh"
+        section={{ items, value, onSelect: (next) => void choose(next) }}
+        footer={footer}
+      />
       <WorkspaceSectionToggle className="ds-section-menu-toggle" />
-      <Sidebar
-        collapsible="offcanvas"
-        className="ds-workspace ds-section-sidebar"
-        aria-label={`${title} 메뉴`}
-      >
-        <SidebarHeader className="ds-section-sidebar-head">
-          {showTitle && <strong>{title}</strong>}
-          {isMobile && <WorkspaceSectionToggle />}
-        </SidebarHeader>
-        <SidebarContent>
-          {isMobile && hasGlobal && (
-            <AppNavigationGroups
-              role={role}
-              current="dh"
-              onNavigate={() => setOpenMobile(false)}
-            />
-          )}
-          <SidebarGroup>
-            {isMobile && <SidebarGroupLabel>{title}</SidebarGroupLabel>}
-            <SidebarGroupContent>
-              <SidebarMenu aria-label={`${title} 페이지`}>
-                {items.map((item) => (
-                  <SidebarMenuItem key={item.value}>
-                    <SidebarMenuButton
-                      isActive={value === item.value}
-                      aria-current={value === item.value ? "page" : undefined}
-                      onClick={() => void choose(item.value)}
-                    >
-                      {item.label}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
-        {footer && <SidebarFooter>{footer}</SidebarFooter>}
-      </Sidebar>
     </div>
   );
 }
@@ -93,7 +47,7 @@ export function WorkspaceSectionToggle({ className }: { className?: string }) {
     <WorkspaceIconButton
       icon={open ? "leftClose" : "leftOpen"}
       className={className}
-      label="대협 메뉴 열기 또는 닫기"
+      label="메뉴 열기 또는 닫기"
       aria-expanded={open}
       onClick={toggleSidebar}
     />

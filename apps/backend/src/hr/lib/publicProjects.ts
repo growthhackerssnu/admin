@@ -9,6 +9,9 @@
 // 2026-11-28부터 PR팀이 /pr 탭에서 직접 고친다. 고친 목록은 pr.site_content("projects" 키)에 통째로
 // 저장되고, 그게 있으면 JSON 파일 대신 그것을 읽는다(파일은 처음 한 번의 초기값). 홈페이지(/site)와
 // 프로젝트 앱이 같은 목록을 읽으므로 /pr에서 고치면 둘 다 바뀐다.
+// 프로젝트 참여자는 프로젝트 앱에서 수정 요청을 올리고, PR팀이 /pr에서 승인하면 여기로 들어온다
+// (src/pr/projectRequests.ts).
+import { z } from "zod";
 import data from "../data/publicProjects.json";
 import { prisma } from "@/lib/prisma";
 
@@ -29,6 +32,24 @@ export type PublicProjectRecord = {
   blocks: PublicBlock[];
 };
 
+// 저장·요청 API가 같이 쓰는 검증(PUT /site, POST /whitepapers/:id/public-intro).
+// notionPageId는 연결한 백서 ID(없으면 /pr 화면이 만든 "pr-..." ID — 프로젝트 앱에는 안 붙는다).
+const publicBlockSchema = z.union([
+  z.object({ type: z.literal("heading"), text: z.string() }),
+  z.object({ type: z.literal("text"), text: z.string(), bold: z.literal(true).optional(), list: z.literal(true).optional(), quote: z.literal(true).optional() }),
+  z.object({ type: z.literal("image"), url: z.string() }),
+]);
+export const publicProjectSchema = z.object({
+  notionPageId: z.string().min(1),
+  sourceUrl: z.string(),
+  label: z.string().min(1, "프로젝트 이름(라벨)을 적어 주세요."),
+  nameKo: z.string().nullable(),
+  nameEn: z.string().nullable(),
+  headline: z.array(z.string()),
+  thumbnailUrl: z.string().nullable(),
+  blocks: z.array(publicBlockSchema),
+});
+
 export type PublicProjectsFile = {
   importedAt: string | null;
   projects: PublicProjectRecord[];
@@ -36,14 +57,15 @@ export type PublicProjectsFile = {
 
 const STORE_KEY = "projects";
 const fileProjects = (data as unknown as PublicProjectsFile).projects;
-const normalizeId = (id: string) => id.replace(/-/g, "");
+export const normalizeId = (id: string) => id.replace(/-/g, "");
 
 // 여러 요청이 매번 DB를 읽지 않게 잠깐(1분) 기억한다. 저장하면 바로 비운다(다른 인스턴스는 1분 안에 따라온다).
 let cached: { at: number; records: PublicProjectRecord[] } | null = null;
 const CACHE_MS = 60_000;
 
-export async function loadPublicProjects(): Promise<PublicProjectRecord[]> {
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.records;
+// fresh: 고쳐서 다시 저장하기 직전엔 캐시를 건너뛴다(다른 인스턴스에서 막 저장한 걸 덮지 않게).
+export async function loadPublicProjects(fresh = false): Promise<PublicProjectRecord[]> {
+  if (!fresh && cached && Date.now() - cached.at < CACHE_MS) return cached.records;
   const row = await prisma.prSiteContent.findUnique({ where: { key: STORE_KEY } });
   const records = Array.isArray(row?.data) ? (row.data as unknown as PublicProjectRecord[]) : fileProjects;
   cached = { at: Date.now(), records };

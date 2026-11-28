@@ -5,7 +5,7 @@ import { withApiHandler } from "@/nut/lib/apiHandler";
 import { getAuthenticatedMember } from "@/nut/lib/auth";
 import { ApiError, errorBody, successBody } from "@/nut/lib/errors";
 import { parseBody } from "@/nut/lib/respond";
-import { savePublicProjects } from "@/hr/lib/publicProjects";
+import { publicProjectSchema, savePublicProjects } from "@/hr/lib/publicProjects";
 import { getWhitepaperList } from "@/hr/lib/whitepapers";
 import { getSiteLists, settingsFrom } from "@/pr/site";
 
@@ -55,29 +55,11 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(await body(all, requestId));
 }
 
-// 프로젝트 공개 소개 한 건(publicProjects.ts의 PublicProjectRecord). notionPageId는 연결한 백서 ID
-// (없으면 화면이 만든 "pr-..." ID — 프로젝트 앱에는 안 붙는다).
-const publicBlock = z.union([
-  z.object({ type: z.literal("heading"), text: z.string() }),
-  z.object({ type: z.literal("text"), text: z.string(), bold: z.literal(true).optional(), list: z.literal(true).optional(), quote: z.literal(true).optional() }),
-  z.object({ type: z.literal("image"), url: z.string() }),
-]);
-const publicProject = z.object({
-  notionPageId: z.string().min(1),
-  sourceUrl: z.string(),
-  label: z.string().min(1, "프로젝트 이름(라벨)을 적어 주세요."),
-  nameKo: z.string().nullable(),
-  nameEn: z.string().nullable(),
-  headline: z.array(z.string()),
-  thumbnailUrl: z.string().nullable(),
-  blocks: z.array(publicBlock),
-});
-
 export const PUT = withApiHandler(
   async (req, { member, requestId }) => {
     const { content, publicProjects } = await parseBody(
       req,
-      z.object({ content: z.record(z.string(), z.unknown()), publicProjects: z.array(publicProject).optional() }),
+      z.object({ content: z.record(z.string(), z.unknown()), publicProjects: z.array(publicProjectSchema).optional() }),
     );
     if (JSON.stringify({ content, publicProjects }).length > 2_000_000) throw new ApiError("BAD_REQUEST", "내용이 너무 깁니다.");
     if (publicProjects) {

@@ -484,7 +484,7 @@
     --tabmenu-line-color: rgba(255, 255, 255, .3);
     --tabmenu-line-color-active: #fff;
     --tabmenu-block-bgcolor: #181818;
-    --tabmenu-block-bgimg: url("//storage.googleapis.com/i.addblock.net/template/tabmenu_02_bg.webp");
+    --tabmenu-block-bgimg: url("https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/e98f027973966e8e4661.webp");
     --tabmenu-block-bgimg-layer-color: rgba(0, 0, 0, .16);
     --tabmenu-block-bgimg-size: cover;
     --tabmenu-block-bgimg-position: center center;
@@ -531,7 +531,7 @@
     --tabmenu-line-color: transparent;
     --tabmenu-line-color-active: transparent;
     --tabmenu-block-bgcolor: #0b2713;
-    --tabmenu-block-bgimg: url("//storage.googleapis.com/i.addblock.net/template/tabmenu_03_bg.webp");
+    --tabmenu-block-bgimg: url("https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/b6c6ef864c3088953e71.webp");
     --tabmenu-block-bgimg-layer-color: rgba(0, 0, 0, .5);
     --tabmenu-block-bgimg-size: cover;
     --tabmenu-block-bgimg-position: center center;
@@ -626,7 +626,7 @@
     --tabmenu-line-color: rgba(255, 255, 255, .3);
     --tabmenu-line-color-active: #fff;
     --tabmenu-block-bgcolor: #3c3a34;
-    --tabmenu-block-bgimg: url("//storage.googleapis.com/i.addblock.net/template/tabmenu_05_bg.webp");
+    --tabmenu-block-bgimg: url("https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/dd6974e4627a88b4f62b.webp");
     --tabmenu-block-bgimg-layer-color: rgba(0, 0, 0, .3);
     --tabmenu-block-bgimg-size: cover;
     --tabmenu-block-bgimg-position: center center;
@@ -672,7 +672,7 @@
     --tabmenu-line-color-active: transparent;
     --tabmenu-object-color: #fff;
     --tabmenu-block-bgcolor: #171717;
-    --tabmenu-block-bgimg: url("//storage.googleapis.com/i.addblock.net/template/tabmenu_006_bg.jpg");
+    --tabmenu-block-bgimg: url("https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/08bd3eee0deb39d1f849.jpg");
     --tabmenu-block-bgimg-layer-color: rgba(0, 0, 0, .2);
     --tabmenu-block-bgimg-size: cover;
     --tabmenu-block-bgimg-position: center center;
@@ -760,7 +760,7 @@
     --tabmenu-line-color-active: #4789e7;
     --tabmenu-object-color: #fff;
     --tabmenu-block-bgcolor: #244c70;
-    --tabmenu-block-bgimg: url("//storage.googleapis.com/i.addblock.net/template/tabmenu_07_bg.webp");
+    --tabmenu-block-bgimg: url("https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/9841a3c0da1f966ed533.webp");
     --tabmenu-block-bgimg-layer-color: transparent;
     --tabmenu-block-bgimg-size: cover;
     --tabmenu-block-bgimg-position: center center;

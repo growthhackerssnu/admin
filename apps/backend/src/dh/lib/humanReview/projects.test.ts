@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({
   member: { id: "lead-1", role: "acting", opsRoles: [{ opsRole: "external_lead" }] } as Record<string, unknown>,
   idempotency: vi.fn(),
-  prisma: { pastProject: { findUnique: vi.fn() } },
+  prisma: { pastProject: { findUnique: vi.fn() }, sentMessage: { findFirst: vi.fn() } },
   tx: {
     company: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn() },
     outreach: { findUnique: vi.fn() },
@@ -21,7 +21,7 @@ vi.mock("@/dh/lib/listup/apiHandler", () => ({
 }));
 vi.mock("@/dh/lib/idempotency", () => ({ withIdempotency: mocks.idempotency }));
 
-import { POST } from "../../../../app/api/v1/projects/route";
+import { GET, POST } from "../../../../app/api/v1/projects/route";
 import { PATCH } from "../../../../app/api/v1/projects/[projectId]/route";
 
 const now = new Date("2026-10-03T00:00:00Z");
@@ -194,5 +194,45 @@ describe("PATCH /projects/:id", () => {
   it("does not accept the company or the source in a patch", async () => {
     await expect(patch({ expectedVersion: 1, companyId: "c-2" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     await expect(patch({ expectedVersion: 1, sourceOutreachId: "o-9" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+});
+
+describe("GET /projects?notionPageId", () => {
+  const get = (query = "?notionPageId=n-1") =>
+    GET(new NextRequest(`https://api.example.test/api/v1/projects${query}`), { params: {} }) as unknown as Promise<{ body: { data: unknown } }>;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.member = { id: "m-1", role: "acting", opsRoles: [{ opsRole: "external_member" }] };
+  });
+
+  it("links the whitepaper to its company by Notion page id and returns the last contact", async () => {
+    mocks.prisma.pastProject.findUnique.mockResolvedValue({ company: { id: "c-1", name: "데이블", _count: { pastProjects: 2 } } });
+    mocks.prisma.sentMessage.findFirst.mockResolvedValue({
+      sentAt: now, outreach: { outcomeStatus: "rejected", owner: { displayName: "김대협" } },
+    });
+    const result = await get();
+    expect(mocks.prisma.pastProject.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { notionPageId: "n-1" } }));
+    expect(result.body.data).toEqual({
+      company: { id: "c-1", name: "데이블" },
+      projectCount: 2,
+      lastContact: { sentAt: now.toISOString(), outcomeStatus: "rejected", ownerName: "김대협" },
+    });
+  });
+
+  it("returns null when no DH project row carries that page id", async () => {
+    mocks.prisma.pastProject.findUnique.mockResolvedValue(null);
+    expect((await get()).body.data).toBeNull();
+  });
+
+  it("alumni and non-external members cannot read DH history", async () => {
+    mocks.member = { id: "a-1", role: "alumni", opsRoles: [] };
+    await expect(get()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    mocks.member = { id: "m-2", role: "acting", opsRoles: [{ opsRole: "pr_member" }] };
+    await expect(get()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("requires notionPageId", async () => {
+    await expect(get("")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 });
