@@ -50,6 +50,8 @@ export interface Me {
   /** 승인 큐를 볼 수 있는지(admin과 PR 팀장·팀원). */
   canReview: boolean;
   notionPageId: string | null;
+  /** 그핵드인 프로필 사진(없으면 null) */
+  photo?: string | null;
 }
 
 export async function getMe(token: string, userId?: string): Promise<Me> {

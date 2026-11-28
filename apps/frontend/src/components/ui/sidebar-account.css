@@ -114,3 +114,6 @@
 .ds-account__icon svg { width: 16px; height: 16px; }
 .ds-account__icon:hover { color: var(--sidebar-foreground); background: var(--sidebar-accent); }
 .ds-account__icon:focus-visible { outline: 2px solid var(--sidebar-ring); outline-offset: 1px; }
+
+.ds-account__avatar--photo { object-fit: cover; background: var(--ds-gray-200); }
+.ds-account__avatar--logo { background: var(--background); border: 1px solid var(--sidebar-border); }
