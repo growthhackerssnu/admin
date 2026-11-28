@@ -23,4 +23,13 @@ describe("tax workflow", () => {
       for (const id of ids) expect(id).toMatch(/^[a-z0-9-]+$/);
     }
   });
+
+  // 신고·납부 단계는 실제로 하는 곳(홈택스·위택스) 링크가 있어야 한다.
+  it("links filing and payment steps to https sites", () => {
+    for (const steps of [CORPORATE_STEPS, VAT_STEPS, WITHHOLDING_STEPS])
+      for (const step of steps) {
+        if (["file", "pay", "local"].includes(step.id)) expect(step.links?.length).toBeGreaterThan(0);
+        for (const link of step.links ?? []) expect(link.url).toMatch(/^https:\/\//);
+      }
+  });
 });

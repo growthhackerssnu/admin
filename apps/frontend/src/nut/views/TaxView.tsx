@@ -9,9 +9,22 @@ import {
   Skeleton,
   Switch,
 } from "antd";
-import { useCallback, useEffect, useState, type FocusEvent } from "react";
-import { fetchTax, ledgerApi, saveTaxInput } from "../api";
-import { money, payMethodLabel, shortDate, today, useNut } from "../shared";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+} from "react";
+import { claimApi, fetchTax, ledgerApi, saveTaxInput } from "../api";
+import {
+  money,
+  payMethodLabel,
+  shortDate,
+  taxClassLabel,
+  today,
+  useNut,
+} from "../shared";
 import {
   CORPORATE_STEPS,
   VAT_STEPS,
@@ -21,6 +34,16 @@ import {
   toCsv,
   type TaxStep,
 } from "../taxWorkflow";
+import {
+  corporateWorkbook,
+  evidenceLabel,
+  evidenceOf,
+  needsEvidence,
+  vatWorkbook,
+  withholdingWorkbook,
+  xlsx,
+  type Sheet,
+} from "../taxDocs";
 import type {
   PayMethod,
   TaxClass,
@@ -28,7 +51,6 @@ import type {
   TaxOverview,
   TaxRow,
 } from "../types";
-import { taxClassLabel } from "./LedgerView";
 
 export type TaxKind = "corporate" | "vat" | "withholding";
 
@@ -38,17 +60,29 @@ const monthLabel = (month: string) =>
 const vatLabel = (key: string) =>
   `${key.slice(0, 4)}년 ${key.endsWith("-1") ? "1기" : "2기"}`;
 
-// 엑셀이 한글을 깨뜨리지 않게 BOM을 붙여 내려받는다.
-function downloadCsv(name: string, rows: Array<Array<string | number>>) {
-  const url = URL.createObjectURL(
-    new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" }),
-  );
+function download(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
   link.click();
   URL.revokeObjectURL(url);
 }
+// 엑셀이 한글을 깨뜨리지 않게 BOM을 붙여 내려받는다.
+const downloadCsv = (name: string, rows: Array<Array<string | number>>) =>
+  download(
+    name,
+    new Blob(["\ufeff" + toCsv(rows)], { type: "text/csv;charset=utf-8" }),
+  );
+const downloadXlsx = (name: string, sheets: Sheet[]) =>
+  download(
+    name,
+    new Blob([xlsx(sheets)], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
+  );
+
+const sum = (rows: TaxRow[]) => rows.reduce((total, row) => total + row.amount, 0);
 
 const amountProps = {
   size: "small" as const,
@@ -89,7 +123,27 @@ function Deadlines({ items }: { items: TaxDeadline[] }) {
   );
 }
 
+// 단계를 실제로 하는 곳: 홈택스·위택스 첫 화면 링크와 메뉴 경로.
+// (홈택스 메뉴 주소는 개편 때마다 바뀌어서 첫 화면만 링크하고 경로는 글로 적는다.)
+function StepLinks({ step }: { step: TaxStep }) {
+  if (!step.links?.length) return null;
+  return (
+    <ul className="nut-steps__links">
+      {step.links.map((link) => (
+        <li key={link.label + link.path}>
+          <a href={link.url} target="_blank" rel="noreferrer">
+            {link.label} ↗
+          </a>
+          {link.path && <span> {link.path}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // 신고 단계 체크리스트. 체크는 <prefix><id> 키로 기간마다 따로 저장된다.
+// actions: 단계 아래 붙는 버튼(서류 내려받기·증빙 보기). ready: 그 일을 끝낸 단계 —
+// 자동으로 체크하지 않고 '체크하세요'만 띄운다.
 function Checklist({
   prefix,
   steps,
@@ -97,6 +151,8 @@ function Checklist({
   canEdit,
   onToggle,
   compact,
+  actions = {},
+  ready,
 }: {
   prefix: string;
   steps: TaxStep[];
@@ -104,6 +160,8 @@ function Checklist({
   canEdit: boolean;
   onToggle: (key: string, done: boolean) => void;
   compact?: boolean;
+  actions?: Partial<Record<string, ReactNode>>;
+  ready?: Set<string>;
 }) {
   const done = steps.filter((step) => checked.has(prefix + step.id)).length;
   return (
@@ -117,7 +175,14 @@ function Checklist({
           >
             <strong>{step.title}</strong>
           </Checkbox>
+          {ready?.has(prefix + step.id) && !checked.has(prefix + step.id) && (
+            <small className="nut-steps__ready">끝났으면 체크하세요</small>
+          )}
           {!compact && <p>{step.detail}</p>}
+          {!compact && <StepLinks step={step} />}
+          {actions[step.id] && (
+            <div className="nut-steps__actions">{actions[step.id]}</div>
+          )}
         </li>
       ))}
       <li className="nut-steps__progress">
@@ -135,8 +200,15 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
   const canEdit = data.viewer.canEdit;
   const [tax, setTax] = useState<TaxOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [card, setCard] = useState<"all" | PayMethod>("all");
+  const [card, setCard] = useState<"all" | "missing" | PayMethod>("all");
   const [vatKey, setVatKey] = useState<string | null>(null);
+  const [vatFilter, setVatFilter] = useState<"all" | "eligible" | "missing">(
+    "all",
+  );
+  // 서류를 내려받은 단계(체크 키). 새로고침하면 사라지는 '체크하세요' 안내용이다.
+  const [ready, setReady] = useState<Set<string>>(new Set());
+  const markReady = (...keys: string[]) =>
+    setReady((current) => new Set([...current, ...keys]));
 
   const load = useCallback(async (fy?: number) => {
     try {
@@ -175,6 +247,22 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
       await load(tax.fiscalYear);
   }
 
+  async function setInvoice(claimId: string, value: boolean) {
+    if (!tax) return;
+    if (
+      await run(
+        () => claimApi.setTaxInvoice(claimId, value),
+        value
+          ? "세금계산서·지출증빙을 받은 것으로 표시했습니다."
+          : "세금계산서·지출증빙 표시를 해제했습니다.",
+      )
+    )
+      await load(tax.fiscalYear);
+  }
+  const evidence = (row: TaxRow) => (
+    <EvidenceTools row={row} canEdit={canEdit} onInvoice={setInvoice} />
+  );
+
   if (error) return <Alert type="error" showIcon message={error} />;
   if (!tax) return <Skeleton active paragraph={{ rows: 8 }} />;
 
@@ -186,9 +274,62 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
   // ── 법인세 ──
   function corporatePage(tax: TaxOverview) {
     const c = tax.corporate;
-    const shown = tax.entries.filter(
-      (entry) => card === "all" || entry.payMethod === card,
+    const shown = tax.entries.filter((entry) =>
+      card === "all"
+        ? true
+        : card === "missing"
+          ? entry.type === "expense" && needsEvidence(entry)
+          : entry.payMethod === card,
     );
+    const missingEvidence = tax.entries.filter(
+      (entry) => entry.type === "expense" && needsEvidence(entry),
+    ).length;
+    const corpPrefix = `fy:${tax.fiscalYear}:corp:step:`;
+    const packageButton = (stepId: string, label: string) => (
+      <Button
+        size="small"
+        onClick={() => {
+          downloadXlsx(
+            `법인세_세무사전달_${tax.fiscalYear}.xlsx`,
+            corporateWorkbook(tax),
+          );
+          markReady(corpPrefix + stepId);
+        }}
+      >
+        {label}
+      </Button>
+    );
+    const showMissing = (
+      <Button
+        size="small"
+        onClick={() => {
+          setCard("missing");
+          document.getElementById("classes")?.scrollIntoView({ behavior: "smooth" });
+        }}
+      >
+        증빙 없음 {missingEvidence}건 보기
+      </Button>
+    );
+    const corpActions = {
+      books: (
+        <Button
+          size="small"
+          onClick={() =>
+            document.getElementById("classes")?.scrollIntoView({ behavior: "smooth" })
+          }
+        >
+          분류 확인으로 가기
+        </Button>
+      ),
+      reserve: packageButton("reserve", "준비금 조정명세서 입력값 (엑셀)"),
+      statements: packageButton("statements", "손익계산서·재무상태표 초안 (엑셀)"),
+      adjustment: packageButton("adjustment", "세무사 전달용 패키지 (엑셀)"),
+      archive: missingEvidence ? showMissing : (
+        <span className="nut-hint">지출 증빙이 모두 있습니다.</span>
+      ),
+    };
+    const corpReady = new Set(ready);
+    if (!missingEvidence) corpReady.add(corpPrefix + "archive");
     const missingReceipts = shown.filter(
       (entry) => entry.payMethod === "personal_card" && !entry.slackLink,
     ).length;
@@ -212,11 +353,13 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             </div>
           </header>
           <Checklist
-            prefix={`fy:${tax.fiscalYear}:corp:step:`}
+            prefix={corpPrefix}
             steps={steps}
             checked={checked}
             canEdit={canEdit}
             onToggle={toggle}
+            actions={corpActions}
+            ready={corpReady}
           />
         </section>
 
@@ -373,6 +516,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                 { value: "biz_card", label: payMethodLabel.biz_card },
                 { value: "personal_card", label: payMethodLabel.personal_card },
                 { value: "biz_transfer", label: payMethodLabel.biz_transfer },
+                { value: "missing", label: `증빙 없음 ${missingEvidence}` },
               ]}
               onChange={(value) => setCard(value as typeof card)}
             />
@@ -391,8 +535,9 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           </div>
           {card !== "all" && (
             <p className="nut-hint">
-              청구서로 들어온 지출만 결제 수단을 압니다. 직접 적은 거래는
-              &apos;전체&apos;에서 보입니다.
+              {card === "missing"
+                ? "세금계산서·지출증빙을 못 받았거나(개인카드·계좌이체), 개인카드인데 영수증 스레드가 없거나, 청구서 없이 직접 적어 증빙을 모르는 지출입니다."
+                : "청구서로 들어온 지출만 결제 수단을 압니다. 직접 적은 거래는 '전체'에서 보입니다."}
             </p>
           )}
           <ul className="nut-list">
@@ -415,6 +560,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                     )}
                   </strong>
                   <RowMeta row={entry} />
+                  {entry.type === "expense" && evidence(entry)}
                 </div>
                 <div className="nut-list__end">
                   <span className={"nut-amount nut-amount--" + entry.type}>
@@ -494,36 +640,61 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     const steps = VAT_STEPS.filter(
       (step) => step.id !== "prelim" || period.prelim,
     );
-    const rowsCsv = (rows: TaxRow[], kind: "sales" | "input") =>
-      downloadCsv(
-        `부가세_${period.key}_${kind === "sales" ? "매출" : "매입세액공제"}.csv`,
-        [
-          kind === "sales"
-            ? ["날짜", "항목", "내용", "입금액", "공급가액(추정)", "세액(추정)"]
-            : ["날짜", "항목", "내용", "결제 수단", "증빙", "합계금액", "공급가액(추정)", "매입세액(추정)"],
-          ...rows.map((row) => {
-            const supply =
-              kind === "sales" && !period.included
-                ? row.amount
-                : Math.round(row.amount / 1.1);
-            const base = [row.date, row.bucket, row.detail];
-            return kind === "sales"
-              ? [...base, row.amount, supply, Math.round(supply * 0.1)]
-              : [
-                  ...base,
-                  row.payMethod ? payMethodLabel[row.payMethod] : "직접 기록",
-                  row.payMethod === "biz_card"
-                    ? "카드 전표"
-                    : row.taxInvoice
-                      ? "세금계산서"
-                      : "",
-                  row.amount,
-                  row.amount - Math.floor((row.amount * 10) / 110),
-                  Math.floor((row.amount * 10) / 110),
-                ];
-          }),
-        ],
+    const vatPrefix = `vat:${period.key}:step:`;
+    const vatDoc = (...stepIds: string[]) => {
+      downloadXlsx(
+        `부가세_${period.key}_신고자료.xlsx`,
+        vatWorkbook(period, vatLabel(period.key)),
       );
+      markReady(...stepIds.map((id) => vatPrefix + id));
+    };
+    const missing = period.expenseRows.filter(needsEvidence);
+    const evidenceRows = period.expenseRows.filter((row) =>
+      vatFilter === "missing"
+        ? needsEvidence(row)
+        : vatFilter === "eligible"
+          ? period.inputRows.some((input) => input.id === row.id)
+          : true,
+    );
+    const toEvidence = () => {
+      setVatFilter("missing");
+      document.getElementById("vat-evidence")?.scrollIntoView({ behavior: "smooth" });
+    };
+    const vatActions = {
+      sales: (
+        <>
+          <Button size="small" onClick={() => vatDoc("sales")}>
+            매출처별 세금계산서합계표 초안 (엑셀)
+          </Button>
+          <span className="nut-hint">
+            과세 수익 {period.salesRows.length}건 — 아래 &apos;매출&apos; 목록과
+            홈택스 발급 목록을 맞추세요.
+          </span>
+        </>
+      ),
+      purchases: missing.length ? (
+        <Button size="small" onClick={toEvidence}>
+          증빙 없음 {missing.length}건 보기
+        </Button>
+      ) : (
+        <span className="nut-hint">
+          손금 지출 {period.expenseRows.length}건 모두 증빙이 있습니다.
+        </span>
+      ),
+      compute: (
+        <Button size="small" onClick={() => vatDoc("compute")}>
+          신고서 요약·합계표 (엑셀)
+        </Button>
+      ),
+      file: (
+        <Button size="small" onClick={() => vatDoc("file")}>
+          신고서 요약·합계표 (엑셀)
+        </Button>
+      ),
+    };
+    const vatReady = new Set(ready);
+    if (period.expenseRows.length && !missing.length)
+      vatReady.add(vatPrefix + "purchases");
     return (
       <>
         <Deadlines items={deadlines} />
@@ -554,11 +725,13 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             </div>
           </header>
           <Checklist
-            prefix={`vat:${period.key}:step:`}
+            prefix={vatPrefix}
             steps={steps}
             checked={checked}
             canEdit={canEdit}
             onToggle={toggle}
+            actions={vatActions}
+            ready={vatReady}
           />
         </section>
 
@@ -664,45 +837,83 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           </p>
         </section>
 
-        {(
-          [
-            ["sales", "매출 — 세금계산서 발급 확인", period.salesRows, "과세 수익으로 분류한 입금입니다. 각 건에 전자세금계산서를 발급했는지 홈택스 발급 목록과 맞추세요."],
-            ["input", "매입세액 공제 대상", period.inputRows, "법인카드 전표 또는 세금계산서를 받은 손금 지출입니다. 홈택스 매입 세금계산서·사업용 카드 내역과 맞추세요."],
-          ] as const
-        ).map(([kind, title, rows, hint]) => (
-          <section key={kind} className="nut-panel" aria-labelledby={`vat-${kind}`}>
-            <header className="nut-panel__head">
-              <div>
-                <h2 id={`vat-${kind}`}>{title}</h2>
-                <p className="nut-panel__sub">
-                  {rows.length}건 ·{" "}
-                  {money(rows.reduce((total, row) => total + row.amount, 0))}.{" "}
-                  {hint}
-                </p>
-              </div>
-              <Button
-                size="small"
-                disabled={!rows.length}
-                onClick={() => rowsCsv([...rows], kind)}
-              >
-                CSV 내려받기
-              </Button>
-            </header>
-            <ul className="nut-list">
-              {rows.map((row) => (
-                <li key={row.id} className="nut-list__row">
-                  <div>
-                    <strong>{row.detail}</strong>
-                    <RowMeta row={row} />
-                  </div>
-                  <span className="nut-amount">
-                    {row.amount.toLocaleString("ko-KR")}원
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        <section className="nut-panel" aria-labelledby="vat-sales">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="vat-sales">매출 — 세금계산서 발급 확인</h2>
+              <p className="nut-panel__sub">
+                {period.salesRows.length}건 ·{" "}
+                {money(sum(period.salesRows))}. 과세 수익으로 분류한
+                입금입니다. 각 건에 전자세금계산서를 발급했는지 홈택스 발급
+                목록과 맞추세요.
+              </p>
+            </div>
+          </header>
+          <ul className="nut-list">
+            {period.salesRows.map((row) => (
+              <li key={row.id} className="nut-list__row">
+                <div>
+                  <strong>{row.detail}</strong>
+                  <RowMeta row={row} />
+                </div>
+                <span className="nut-amount">
+                  {row.amount.toLocaleString("ko-KR")}원
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="nut-panel" aria-labelledby="vat-evidence">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="vat-evidence">매입 증빙</h2>
+              <p className="nut-panel__sub">
+                이 기의 손금 지출 {period.expenseRows.length}건. 법인카드 전표나
+                세금계산서·지출증빙이 있어야 매입세액을 공제받습니다. 받았으면
+                바로 체크하세요 — 매입세액이 다시 계산됩니다.
+              </p>
+            </div>
+            <Button
+              size="small"
+              disabled={!period.salesRows.length && !period.expenseRows.length}
+              onClick={() => vatDoc()}
+            >
+              엑셀 내려받기
+            </Button>
+          </header>
+          <div className="nut-toolbar">
+            <Segmented
+              value={vatFilter}
+              options={[
+                { value: "all", label: "전체" },
+                {
+                  value: "eligible",
+                  label: `공제 대상 ${period.inputRows.length}`,
+                },
+                { value: "missing", label: `증빙 없음 ${missing.length}` },
+              ]}
+              onChange={(value) => setVatFilter(value as typeof vatFilter)}
+            />
+            <p className="nut-summary-line">
+              {evidenceRows.length}건 · {money(sum(evidenceRows))}
+            </p>
+          </div>
+          <ul className="nut-list">
+            {evidenceRows.map((row) => (
+              <li key={row.id} className="nut-list__row">
+                <div>
+                  <strong>{row.detail}</strong>
+                  <RowMeta row={row} />
+                  {evidence(row)}
+                </div>
+                <span className="nut-amount">
+                  {row.amount.toLocaleString("ko-KR")}원
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       </>
     );
   }
@@ -761,6 +972,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <li key={step.id}>
                 <strong>{step.title}</strong>
                 <p>{step.detail}</p>
+                <StepLinks step={step} />
               </li>
             ))}
           </ol>
@@ -864,14 +1076,32 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   )}
                 </dl>
                 {paid ? (
-                  <Checklist
-                    compact
-                    prefix={`wh:${row.month}:step:`}
-                    steps={WITHHOLDING_STEPS}
-                    checked={checked}
-                    canEdit={canEdit}
-                    onToggle={toggle}
-                  />
+                  <>
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        downloadXlsx(
+                          `원천세_${row.month}_신고자료.xlsx`,
+                          withholdingWorkbook(row, w.rate, w.semiannual),
+                        );
+                        markReady(
+                          `wh:${row.month}:step:file`,
+                          `wh:${row.month}:step:simple`,
+                        );
+                      }}
+                    >
+                      이행상황신고서·간이지급명세서 초안 (엑셀)
+                    </Button>
+                    <Checklist
+                      compact
+                      prefix={`wh:${row.month}:step:`}
+                      steps={WITHHOLDING_STEPS}
+                      checked={checked}
+                      canEdit={canEdit}
+                      onToggle={toggle}
+                      ready={ready}
+                    />
+                  </>
                 ) : (
                   <p className="nut-hint">지급이 없으면 신고할 것이 없습니다.</p>
                 )}
@@ -965,6 +1195,43 @@ function RowMeta({ row }: { row: TaxRow }) {
           <span className="nut-negative"> · 영수증 스레드 없음</span>
         )
       )}
+    </span>
+  );
+}
+
+// 지출 한 줄의 증빙 상태와 바로 고치는 곳. 개인카드·법인계좌이체는 세금계산서·지출증빙을 받았는지
+// 여기서 체크하고(청구서의 같은 칸), 거래 내역·청구서 화면으로 가서 영수증을 붙인다.
+function EvidenceTools({
+  row,
+  canEdit,
+  onInvoice,
+}: {
+  row: TaxRow;
+  canEdit: boolean;
+  onInvoice: (claimId: string, value: boolean) => void;
+}) {
+  const kind = evidenceOf(row);
+  const tab = row.claimId ? "claims" : "ledger";
+  return (
+    <span className="nut-evidence">
+      <span
+        className={
+          "nut-status" + (needsEvidence(row) ? " nut-status--rejected" : "")
+        }
+      >
+        {evidenceLabel[kind]}
+      </span>
+      {row.claimId && row.payMethod !== "biz_card" && canEdit && (
+        <Checkbox
+          checked={!!row.taxInvoice}
+          onChange={(event) => onInvoice(row.claimId!, event.target.checked)}
+        >
+          세금계산서·지출증빙 받음
+        </Checkbox>
+      )}
+      <a href={`/nut?tab=${tab}&period=${row.periodId}`}>
+        {row.claimId ? "청구서 보기" : "거래 내역에서 보기"}
+      </a>
     </span>
   );
 }
