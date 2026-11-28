@@ -207,3 +207,37 @@ export interface FieldOptions {
 export function getFieldOptions(token: string) {
   return request<FieldOptions>("/api/v1/field-options", { token });
 }
+
+// --- 퀘스트 보관함 (/hr/quests) ---
+
+export interface QuestFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  modifiedTime: string;
+  /** 기수 폴더 아래 경로("지원서 퀘스트_배포용 / DS"). 기수 폴더 바로 아래면 빈 문자열. */
+  path: string;
+}
+
+export interface QuestGroup {
+  cohort: number;
+  kind: "서류" | "면접";
+  files: QuestFile[];
+}
+
+export async function getQuests(token: string) {
+  return (await request<{ quests: QuestGroup[] }>("/api/v1/quests", { token })).quests;
+}
+
+// 파일 응답이라 request(JSON)를 못 쓴다. Authorization을 붙여 받아 blob으로 돌려주고,
+// 화면이 blob URL로 띄우거나 내려받는다(주소에 토큰을 싣지 않으려고).
+export async function getQuestFile(id: string, token: string): Promise<Blob> {
+  const res = await fetch(`${BASE_URL}/api/v1/quests/files/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null))?.error;
+    throw new ApiClientError(err?.code ?? "UNKNOWN", err?.message ?? "파일을 받지 못했습니다.");
+  }
+  return res.blob();
+}
