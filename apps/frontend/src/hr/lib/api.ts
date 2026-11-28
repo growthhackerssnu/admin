@@ -224,6 +224,8 @@ export interface QuestFile {
   type: QuestType;
   /** 확장자·기수 표시를 걷어낸 읽기 쉬운 제목. */
   title: string;
+  /** 서버가 고른 최종본. 화면은 기본으로 이것만 보여 준다(작업본·초안·테스트케이스는 false). */
+  final: boolean;
 }
 
 export type QuestTrack = "DA" | "DS" | "공통";
