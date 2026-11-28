@@ -18,7 +18,7 @@ import type { AttendanceType, Excuse, RuleId } from "./attendance";
 // 이 가져오기로 만든 행 표시. 다시 돌릴 때 이 source + id 접두사인 행만 본다.
 export const ATTENDANCE_IMPORT_SOURCE = "시트 가져오기";
 export const ATTENDANCE_ID_PREFIX = "att-sheet-";
-// 26-4Q(2026-09-01)부터는 Slack 출석핑과 화면에서 앱이 직접 기록한다. 그 날짜 이후 시트 기록은 가져오지 않는다.
+// 2026-09-01(26-3Q 에듀세션 중)부터는 Slack 출석핑과 화면에서 앱이 직접 기록한다. 그 날짜 이후 시트 기록은 가져오지 않는다.
 export const APP_OWNED_FROM = "2026-09-01";
 
 export type SheetPeriod = { start: string; end: string };

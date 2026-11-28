@@ -129,8 +129,8 @@ export default function AttendancePage() {
           <Button
             type="text"
             icon={<Settings size={18} />}
-            aria-label="벌점·벌금 기준"
-            title="벌점·벌금 기준"
+            aria-label="쿼터 기간·벌점·벌금 기준"
+            title="쿼터 기간·벌점·벌금 기준"
             onClick={() => setRulesOpen(true)}
           />
         }
@@ -146,12 +146,22 @@ export default function AttendancePage() {
         />
       )}
       <Modal
-        title="벌점·벌금 기준"
+        title="쿼터 기간·벌점·벌금 기준"
         open={rulesOpen}
         onCancel={() => setRulesOpen(false)}
         footer={null}
         width={600}
       >
+        <QuarterDates
+          quarter={data.quarter}
+          canEdit={canEdit}
+          onSave={(change, label) =>
+            save(
+              () => attendanceApi.saveQuarter(data.quarter.key, change),
+              `${data.quarter.key} ${label}을 바꿨습니다. 기록이 쿼터에 다시 묶였습니다.`,
+            )
+          }
+        />
         <Rules
           data={data}
           canEdit={canEdit && data.period !== null}
@@ -288,6 +298,56 @@ export default function AttendancePage() {
         )}
       </section>
     </div>
+  );
+}
+
+// 쿼터 기간(벌금 기간). 방학 쿼터는 학기 초 에듀세션까지 이어져서 달력과 다르다(26-3Q는 10월 3일까지).
+// 쿼터 사이에 빈틈이 없도록 시작을 바꾸면 앞 쿼터 끝이, 끝을 바꾸면 다음 쿼터 시작이 서버에서 같이 바뀐다.
+function QuarterDates({
+  quarter,
+  canEdit,
+  onSave,
+}: {
+  quarter: AttendanceData["quarter"];
+  canEdit: boolean;
+  onSave: (
+    change: { start: string } | { end: string },
+    label: string,
+  ) => Promise<boolean>;
+}) {
+  const field = (side: "start" | "end", label: string) =>
+    canEdit ? (
+      <Input
+        key={`${quarter.key}-${side}-${quarter[side]}`}
+        type="date"
+        aria-label={`${quarter.key} ${label}`}
+        defaultValue={quarter[side]}
+        style={{ width: 160 }}
+        onBlur={(event) => {
+          const value = event.target.value;
+          if (value && value !== quarter[side])
+            void onSave(
+              side === "start" ? { start: value } : { end: value },
+              label,
+            ).then((ok) => ok || (event.target.value = quarter[side]));
+        }}
+      />
+    ) : (
+      <span>{quarter[side].replaceAll("-", ".")}</span>
+    );
+  return (
+    <section aria-label="쿼터 기간" style={{ marginBottom: 24 }}>
+      <p className="nut-panel__sub">
+        {quarter.key}의 출석·벌금 기간입니다. 방학 쿼터(1Q·3Q)는 학기 초
+        에듀세션이 끝나는 날까지입니다. 시작을 바꾸면 앞 쿼터 끝이, 끝을
+        바꾸면 다음 쿼터 시작이 같이 바뀝니다.
+      </p>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        {field("start", "시작일")}
+        <span aria-hidden>–</span>
+        {field("end", "종료일")}
+      </div>
+    </section>
   );
 }
 
