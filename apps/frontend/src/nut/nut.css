@@ -1345,3 +1345,35 @@ button.nut-tree__toggle:hover {
 .nut-projection {
   padding-top: var(--ds-space-2);
 }
+
+/* ---------- 프로젝트 계약 ---------- */
+.nut-contracts__rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-4);
+}
+.nut-contracts__rules label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-label-gap);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+}
+.nut-contracts__table td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nut-contracts__table td[colspan] {
+  white-space: normal;
+}
+.nut-contracts__table th small,
+.nut-contracts__table td small {
+  display: block;
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 400;
+}
+.nut-contracts__cancelled {
+  color: var(--nut-muted);
+  text-decoration: line-through;
+}

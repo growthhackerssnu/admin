@@ -98,6 +98,8 @@ export interface IncomeLine {
   taxClass: TaxClass;
   // 이번 반기에 더 들어올 돈 없음.
   closed: boolean;
+  // 프로젝트 계약이 이 줄을 채운다 — 예상 잔액에서 이 줄 대신 계약의 받을 돈을 센다.
+  byContract: boolean;
 }
 
 export interface MonthlyFlow {
@@ -127,6 +129,45 @@ export interface LedgerEntry {
   taxClass: TaxClass;
   claimId?: string;
   teamId?: string;
+  // 이 거래가 들어온(또는 나간) 프로젝트 계약.
+  contractId?: string;
+}
+
+export type ContractType = "regular" | "vacation" | "side";
+export type ContractStatus = "planned" | "signed" | "active" | "done" | "cancelled";
+
+// 프로젝트 계약(발생 기준). 금액은 서버(src/nut/lib/contracts.ts)가 계산한다.
+export interface ProjectContract {
+  id: string;
+  name: string;
+  type: ContractType;
+  status: ContractStatus;
+  contractDate?: string;
+  // 청구(세금계산서) 일정. supply는 공급가액. 비면 계약일(없으면 반기 말)에 전액.
+  schedule: Array<{ date: string; supply: number }>;
+  payoutMonthInput?: string;
+  memberCount?: number;
+  incomeLineId?: string;
+  note?: string;
+  supply: number;
+  vat: number;
+  total: number;
+  share: number;
+  clubShare: number;
+  // 팀원 용역비(원천징수 대상 지급액)와 그 원천세.
+  payout: number;
+  withholding: number;
+  payoutMonth: string;
+  received: number;
+  paidOut: number;
+  toReceive: number;
+  toPay: number;
+  installments: Array<{ date: string; supply: number; vat: number }>;
+}
+
+export interface ContractRules {
+  share: Record<ContractType, number>;
+  withholdingRate: number;
 }
 
 // 팀이 지정된 회계 행(거래 내역)을 팀별로 모은 것. id는 회계 행 id.
@@ -242,7 +283,11 @@ export interface FinanceOverview {
     closedSaved: number;
     overrun: number;
     closing: number;
+    // 프로젝트 계약: + toReceive − toPay(= vat + payout − paidOut).
+    contracts: { toReceive: number; vat: number; payout: number; paidOut: number; toPay: number };
   };
+  contracts: ProjectContract[];
+  contractRules: ContractRules;
   budgetTree: BudgetNode[];
   parameters: BudgetParameter[];
   derivedParameters: DerivedParameter[];
@@ -317,8 +362,16 @@ export interface TaxOverview {
     inputTaxCount: number;
     inputTaxManual: boolean;
     payable: number;
+    // 계약 청구 일정(공급시기) 기준 매출. 아직 안 들어온 돈 포함.
+    contracts: {
+      supply: number;
+      outputTax: number;
+      lines: Array<{ name: string; date: string; supply: number; vat: number }>;
+    };
   }>;
   withholding: {
+    // 계약 예상에 쓰는 원천징수율(%, 지방소득세 포함).
+    rate: number;
     semiannual: boolean;
     months: Array<{
       month: string;
@@ -326,6 +379,8 @@ export interface TaxOverview {
       simpleDue: string;
       business: WithheldTax;
       other: WithheldTax;
+      // 방학·사이드 계약의 용역비를 이 달에 준다고 본 예상.
+      forecast: { paid: number; tax: number; names: string[] };
     }>;
     // 지급명세서는 지급한 해 단위. 그 해에 저장된 모든 달의 합계와 제출 기한.
     years: Array<{ year: number; businessPaid: number; otherPaid: number; business: string; other: string }>;

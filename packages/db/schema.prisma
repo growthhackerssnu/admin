@@ -1821,8 +1821,11 @@ model NutLedgerEntry {
   teamId        String?      @map("team_id")
   // 기록한 시각. 같은 날 거래는 이 순서로 보인다.
   createdAt     DateTime     @default(now()) @map("created_at")
+  // 프로젝트 계약으로 들어온 돈(선입금·잔금, 수입) 또는 그 계약으로 나간 돈(용역비·원천세·부가세, 지출).
+  contractId    String?      @map("contract_id")
 
   @@index([periodId, transactionDate, createdAt])
+  @@index([contractId])
   @@index([teamId])
   @@index([bucket])
   @@map("ledger_entries")
@@ -1896,6 +1899,35 @@ model NutClaim {
 
   @@index([periodId, status, date])
   @@map("claims")
+  @@schema("nut")
+}
+
+// 프로젝트 계약(발생 기준). 회계(ledger_entries)는 현금 기준이라 '받을 돈'을 모른다 — 계약이 그걸 채운다.
+// 부가세(공급시기별 매출세액)·원천세(용역비 지급 달)·예상 잔액이 이 표에서 나온다. 계산은 src/nut/lib/contracts.ts.
+model NutProjectContract {
+  id           String    @id
+  periodId     String    @map("period_id")
+  name         String
+  // regular(정규 학기) | vacation(방학) | side(사이드). 학회 몫 비율이 다르다(tax_inputs의 rule:share:<type>).
+  type         String
+  // planned(예정) | signed(계약) | active(진행) | done(완료) | cancelled(취소). 취소는 계산에서 뺀다.
+  status       String    @default("planned")
+  // 공급가액(부가세 제외). 부가세는 10%로 계산하고 저장하지 않는다.
+  supplyAmount BigInt    @map("supply_amount")
+  contractDate DateTime? @map("contract_date") @db.Date
+  // 청구(세금계산서) 일정: [{ "date": "YYYY-MM-DD", "supply": 공급가액 }].
+  // 비우면 계약 금액 전부를 계약일(없으면 반기 말)에 청구한다고 본다.
+  schedule     Json      @default("[]")
+  // 팀원 용역비를 줄 달(YYYY-MM). 원천세는 지급한 달 기준이다. 비우면 반기 말 달.
+  payoutMonth  String?   @map("payout_month")
+  memberCount  Int?      @map("member_count")
+  // 이 계약이 채우는 수입 계획 줄. 있으면 그 줄의 '들어올 돈'은 예상 잔액에서 계약으로 대신 센다(이중 계산 방지).
+  incomeLineId String?   @map("income_line_id")
+  note         String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@index([periodId])
+  @@map("project_contracts")
   @@schema("nut")
 }
 

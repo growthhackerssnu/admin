@@ -249,11 +249,40 @@ function ProjectedBalance() {
                 지금 {money(p.currentCash)} + 들어올 돈 {money(p.incomeToCome)}{" "}
                 − 남은 예산 {money(p.budgetRest)}
                 {p.scheduled ? ` − 정기 지출 ${money(p.scheduled)}` : ""}
+                {p.contracts.toReceive || p.contracts.toPay
+                  ? ` + 계약 ${money(p.contracts.toReceive - p.contracts.toPay)}`
+                  : ""}
               </small>
             </dd>
           </div>
         )}
       </dl>
+      {started && (p.contracts.toReceive > 0 || p.contracts.toPay > 0) && (
+        <dl className="nut-tax__lines">
+          <div>
+            <dt>프로젝트 계약에서 들어올 돈 <small>합계금액(부가세 포함) − 받은 돈</small></dt>
+            <dd>{money(p.contracts.toReceive)}</dd>
+          </div>
+          <div>
+            <dt>− 나갈 부가세 <small>공급가액의 10%. 학회 돈이 아니라 미리 뺍니다</small></dt>
+            <dd>{money(p.contracts.vat)}</dd>
+          </div>
+          <div>
+            <dt>− 나갈 용역비 <small>방학·사이드 팀원 몫(원천세 포함)</small></dt>
+            <dd>{money(p.contracts.payout)}</dd>
+          </div>
+          {p.contracts.paidOut > 0 && (
+            <div>
+              <dt>+ 계약으로 이미 나간 돈</dt>
+              <dd>{money(p.contracts.paidOut)}</dd>
+            </div>
+          )}
+          <div className="nut-tax__sub">
+            <dt>계약 합계</dt>
+            <dd>{money(p.contracts.toReceive - p.contracts.toPay)}</dd>
+          </div>
+        </dl>
+      )}
       {started && (
         <p className="nut-hint">
           {p.closedSaved > 0 &&
@@ -769,6 +798,7 @@ function IncomeRow({ line, actual }: { line: IncomeLine; actual: number }) {
         <strong>
           {line.name}
           {line.closed && <small className="nut-billing"> 종료</small>}
+          {line.byContract && <small className="nut-billing"> 계약으로 계산</small>}
         </strong>
         <span>
           {money(actual)} / {money(line.budget)}

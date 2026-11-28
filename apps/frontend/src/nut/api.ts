@@ -2,6 +2,8 @@ import type {
   AttendanceData,
   AttendanceType,
   Billing,
+  ContractStatus,
+  ContractType,
   Excuse,
   FinanceOverview,
   PayMethod,
@@ -130,6 +132,34 @@ export const incomeApi = {
   ) =>
     send("income-lines", input.id ? "PATCH" : "POST", { periodId, ...input }),
   remove: (id: string) => send("income-lines", "DELETE", { id }),
+};
+
+export type ContractInput = {
+  id?: string;
+  name: string;
+  type: ContractType;
+  status: ContractStatus;
+  supplyAmount: number;
+  contractDate: string | null;
+  schedule: Array<{ date: string; supply: number }>;
+  payoutMonth: string | null;
+  memberCount: number | null;
+  incomeLineId: string | null;
+  note: string | null;
+  ledgerIds?: string[];
+};
+
+export const contractApi = {
+  save: (periodId: string, input: ContractInput) =>
+    send("contracts", input.id ? "PATCH" : "POST", { periodId, ...input }),
+  remove: (id: string) => send("contracts", "DELETE", { id }),
+  // key: rule:share:<type> | rule:withholding-rate. null이면 기본값.
+  setRule: (periodId: string, key: string, value: number | null) =>
+    request<FinanceOverview>("/api/v1/finance/contracts", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ periodId, key, value }),
+    }),
 };
 
 export type BudgetNodeInput = {

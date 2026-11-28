@@ -598,6 +598,22 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <dt>매출세액 (10%)</dt>
               <dd>{money(period.outputTax)}</dd>
             </div>
+            {period.contracts.lines.length > 0 && (
+              <div className="nut-tax__detail">
+                <dt>
+                  프로젝트 계약 기준 (청구일 = 공급시기)
+                  <small>
+                    {period.contracts.lines
+                      .map((line) => `${shortDate(line.date)} ${line.name} ${money(line.supply)}`)
+                      .join(" · ")}
+                  </small>
+                </dt>
+                <dd>
+                  {money(period.contracts.outputTax)}
+                  <small>공급가액 {money(period.contracts.supply)}</small>
+                </dd>
+              </div>
+            )}
             <div>
               <dt>
                 − 매입세액
@@ -782,7 +798,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             const total =
               row.business.national + row.business.local +
               row.other.national + row.other.local;
-            const paid = row.business.paid + row.other.paid > 0;
+            const paid = row.business.paid + row.other.paid + row.forecast.paid > 0;
             return (
               <section key={row.month} className="nut-panel nut-vat">
                 <div className="nut-vat__head">
@@ -834,6 +850,18 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                     <dt>낼 원천세</dt>
                     <dd>{money(total)}</dd>
                   </div>
+                  {row.forecast.paid > 0 && (
+                    <div className="nut-tax__detail">
+                      <dt>
+                        계약 예상 ({w.rate}%)
+                        <small>
+                          {row.forecast.names.join(", ")} 용역비{" "}
+                          {money(row.forecast.paid)}
+                        </small>
+                      </dt>
+                      <dd>{money(row.forecast.tax)}</dd>
+                    </div>
+                  )}
                 </dl>
                 {paid ? (
                   <Checklist
