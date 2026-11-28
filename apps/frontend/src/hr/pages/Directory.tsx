@@ -16,6 +16,7 @@ import {
   DownOutlined,
   FilterOutlined,
   SearchOutlined,
+  UpOutlined,
 } from "@ant-design/icons";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
@@ -70,6 +71,8 @@ export function Directory() {
   const compact = useMediaQuery(COMPACT_QUERY);
   const phone = useMediaQuery(PHONE_QUERY);
   const [filterOpen, setFilterOpen] = useState(false);
+  // 데스크톱 필터 버튼 중 지금 펼친 것(화살표 방향을 바꾸는 데 쓴다).
+  const [openFacet, setOpenFacet] = useState<string | null>(null);
 
   useEffect(() => {
     if (session === undefined) return; // 아직 세션 확인 중
@@ -181,11 +184,13 @@ export function Directory() {
         key={item.key}
         trigger="click"
         placement="bottomLeft"
+        open={openFacet === item.key}
+        onOpenChange={(open) => setOpenFacet(open ? item.key : null)}
         content={<div className="directory-facet-popover">{item.children}</div>}
       >
-        <Button size="large">
+        <Button size="large" aria-expanded={openFacet === item.key}>
           {item.label}
-          <DownOutlined />
+          {openFacet === item.key ? <UpOutlined /> : <DownOutlined />}
         </Button>
       </Popover>
     ));
