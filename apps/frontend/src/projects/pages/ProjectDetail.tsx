@@ -26,7 +26,7 @@ import {
   type PublicInfo,
   type PublicRequest,
 } from "../api";
-import { PublicProjectFields } from "../../site/ProjectsEditor";
+import { PublicProjectFields, publicProjectProblems } from "../../site/ProjectsEditor";
 import { NotionBlocks } from "../components/NotionBlocks";
 import { PublicBlocks } from "../components/PublicBlocks";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
@@ -301,15 +301,17 @@ function PublicIntroRequest({
           nameEn: null,
           headline: [project.publicTitle ?? ""],
           thumbnailUrl: null,
-          blocks: [
-            { type: "heading", text: "프로젝트 소개" },
-            { type: "text", text: "" },
-          ],
+          blocks: [], // 편집기가 빈 소개는 기본 양식 구역으로 연다
         },
     );
 
   async function submit() {
     if (!draft) return;
+    const problems = publicProjectProblems(draft);
+    if (problems.length) {
+      message.warning(problems[0]);
+      return;
+    }
     setSaving(true);
     try {
       onSubmitted(await submitPublicIntro(project.notionPageId, userId, draft));
@@ -341,7 +343,8 @@ function PublicIntroRequest({
         title={project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}
         okText="PR팀에 승인 요청"
         cancelText="취소"
-        width={720}
+        width="min(1280px, 96vw)"
+        style={{ top: 24 }}
         confirmLoading={saving}
         onCancel={() => setDraft(null)}
         onOk={() => void submit()}
@@ -352,9 +355,7 @@ function PublicIntroRequest({
           {pending && !pending.mine && ` 지금 ${pending.requestedBy} 님의 요청이 대기 중이고, 새로 올리면 그 요청을 대신합니다.`}
         </Typography.Paragraph>
         {draft && (
-          <div className="pr-group">
-            <PublicProjectFields record={draft} onChange={setDraft} />
-          </div>
+          <PublicProjectFields record={draft} onChange={setDraft} />
         )}
       </Modal>
     </div>
