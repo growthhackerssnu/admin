@@ -39,6 +39,8 @@ export interface ProjectMember {
   name: string;
   cohort: number;
   isPm: boolean;
+  /** 그핵드인 프로필 사진. 없으면 null(기본 실루엣). */
+  photo?: string | null;
 }
 
 export interface Project {

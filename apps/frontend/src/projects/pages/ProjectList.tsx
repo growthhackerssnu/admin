@@ -19,6 +19,7 @@ import {
 } from "../api";
 import { groupByQuarter, matchesProject } from "../lib/filter";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
+import { MemberStack } from "../components/MemberAvatars";
 import "./ProjectList.css";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -258,9 +259,12 @@ function ProjectCard({
           </div>
         )}
         <div className="project-card-meta">
-          <span>
-            {pms.length > 0 && `PM ${pms.map((m) => m.name).join(", ")} · `}
-            참여 {project.members.length}명
+          <span className="project-card-people">
+            {project.members.length > 0 && <MemberStack members={project.members} />}
+            <span>
+              {pms.length > 0 && `PM ${pms.map((m) => m.name).join(", ")} · `}
+              참여 {project.members.length}명
+            </span>
           </span>
           {project.isMine ? (
             <span className="hr-badge">내 프로젝트</span>
