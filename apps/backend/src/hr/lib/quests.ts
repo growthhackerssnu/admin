@@ -235,10 +235,12 @@ const FOLDER = "application/vnd.google-apps.folder";
 
 // Cloud Run에서는 메타데이터 서버가 실행 서비스 계정의 drive.readonly 토큰을 준다. 로컬에서는
 // DRIVE_ACCESS_TOKEN에 서비스 계정을 가장한 토큰을 넣는다(.env.example 참고).
-export async function driveToken(): Promise<string> {
+// 앱에서 작성한 퀘스트를 드라이브에 올릴 때만 쓰기 범위(drive)를 청한다(questDrafts.ts) — 실제로
+// 올라가는지는 서비스 계정이 그 폴더의 편집자인지에 달렸다.
+export async function driveToken(scope = "https://www.googleapis.com/auth/drive.readonly"): Promise<string> {
   if (process.env.DRIVE_ACCESS_TOKEN) return process.env.DRIVE_ACCESS_TOKEN;
   const res = await fetch(
-    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token?scopes=https://www.googleapis.com/auth/drive.readonly",
+    `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token?scopes=${scope}`,
     { headers: { "Metadata-Flavor": "Google" } },
   );
   if (!res.ok) throw new Error(`drive token: HTTP ${res.status}`);

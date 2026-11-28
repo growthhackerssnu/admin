@@ -252,8 +252,101 @@ export interface QuestGroup {
   files: QuestFile[];
 }
 
-export async function getQuests(token: string) {
-  return (await request<{ quests: QuestGroup[] }>("/api/v1/quests", { token })).quests;
+export type QuestStage = "서류" | "면접";
+export type QuestDraftStatus = "draft" | "done";
+
+/** 앱에서 작성한 퀘스트(hr.quest_drafts) 목록 항목. 본문은 getQuestDraft로 따로 받는다. */
+export interface QuestDraftSummary {
+  id: string;
+  cohort: number;
+  stage: QuestStage;
+  track: QuestTrack;
+  type: QuestType;
+  title: string;
+  /** draft(작성 중) | done(완료 — 그 기수의 최종본으로 센다) */
+  status: QuestDraftStatus;
+  /** 가져온 드라이브 파일 id. 앱에서 쓴 퀘스트에서 가져왔으면 "draft:<id>". */
+  basedOnFileId: string | null;
+  /** 드라이브에 올린 파일 id. 드라이브 목록의 같은 파일은 숨긴다. */
+  driveFileId: string | null;
+  updatedAt: string;
+  updatedByName: string;
+}
+
+export interface QuestAttachment {
+  id: string;
+  path: string;
+  name: string;
+  contentType: string;
+  size: number;
+  /** 1시간짜리 서명 URL. Storage를 못 쓰면 null. */
+  url: string | null;
+}
+
+export interface QuestDraft extends QuestDraftSummary {
+  /** 마크다운. 첨부는 att:<첨부 id>로 가리킨다. */
+  body: string;
+  attachments: QuestAttachment[];
+}
+
+export interface QuestBoard {
+  quests: QuestGroup[];
+  drafts: QuestDraftSummary[];
+  /** admin과 HR팀·교육팀만 true(서버가 정한다). */
+  canEdit: boolean;
+}
+
+export function getQuests(token: string) {
+  return request<QuestBoard>("/api/v1/quests", { token });
+}
+
+export interface QuestDraftCreate {
+  cohort: number;
+  stage: QuestStage;
+  track: QuestTrack;
+  type: QuestType;
+  title: string;
+  basedOnFileId?: string;
+  basedOnDraftId?: string;
+}
+
+export function createQuestDraft(input: QuestDraftCreate, token: string) {
+  return request<QuestDraft>("/api/v1/quests/drafts", { method: "POST", body: JSON.stringify(input), token });
+}
+
+export function getQuestDraft(id: string, token: string) {
+  return request<QuestDraft>(`/api/v1/quests/drafts/${encodeURIComponent(id)}`, { token });
+}
+
+export type QuestDraftPatch = Partial<Pick<QuestDraft, "title" | "body" | "status" | "stage" | "track" | "type">> & {
+  /** 마지막으로 받은 updatedAt. 다르면 CONFLICT(다른 사람이 먼저 고침). */
+  baseUpdatedAt: string;
+};
+
+export function updateQuestDraft(id: string, patch: QuestDraftPatch, token: string) {
+  return request<QuestDraftSummary>(`/api/v1/quests/drafts/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch), token });
+}
+
+export function deleteQuestDraft(id: string, token: string) {
+  return request<{ ok: true }>(`/api/v1/quests/drafts/${encodeURIComponent(id)}`, { method: "DELETE", token });
+}
+
+export function uploadQuestDriveFile(id: string, token: string) {
+  return request<{ driveFileId: string; webViewLink: string }>(`/api/v1/quests/drafts/${encodeURIComponent(id)}/drive`, { method: "POST", token });
+}
+
+// multipart라 request(JSON 헤더)를 못 쓴다.
+export async function uploadQuestAttachment(id: string, file: File, token: string): Promise<QuestAttachment> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${BASE_URL}/api/v1/quests/drafts/${encodeURIComponent(id)}/attachments`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  return json.data as QuestAttachment;
 }
 
 export async function getQuestContent(id: string, token: string) {

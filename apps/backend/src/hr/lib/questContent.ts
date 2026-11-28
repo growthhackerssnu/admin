@@ -122,7 +122,7 @@ async function convert(f: QuestFile): Promise<Stored | null> {
 
 let bucketReady: Promise<void> | null = null;
 
-function ensureBucket(storage: NonNullable<ReturnType<typeof getStorageAdminClient>>): Promise<void> {
+export function ensureBucket(storage: NonNullable<ReturnType<typeof getStorageAdminClient>>): Promise<void> {
   bucketReady ??= storage.storage
     .createBucket(QUEST_FILE_BUCKET, { public: false })
     .then(({ error }) => {

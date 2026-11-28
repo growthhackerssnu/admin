@@ -13,6 +13,7 @@ export const VIEW_AS_OPTIONS = [
   { value: "acting:external_lead", label: "대외협력 팀장", hint: "대협봇 전체 + 템플릿·운영 설정" },
   { value: "acting:external_member", label: "대외협력 팀원", hint: "대협봇 검토·발송" },
   { value: "acting:pr_member", label: "PR 팀원", hint: "그핵드인 수정 요청 승인 큐" },
+  { value: "acting:hr_member", label: "HR 팀원", hint: "퀘스트 작성(교육팀도 같음)" },
 ] as const;
 
 export function getViewAs(): string | null {

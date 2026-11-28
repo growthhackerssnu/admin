@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Drawer, Empty, Spin, Tag, Typography, message } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
@@ -12,13 +12,18 @@ import { useSession } from "../lib/useSession";
 import {
   ApiClientError,
   getQuestContent,
+  getQuestDraft,
   getQuestFile,
   getQuests,
+  type QuestBoard,
   type QuestContent,
+  type QuestDraft,
   type QuestFile,
-  type QuestGroup,
 } from "../hr/lib/api";
-import { QuestBrowser, TRACK_COLOR, type QuestItem } from "./QuestBrowser";
+import { QuestBrowser, TRACK_COLOR } from "./QuestBrowser";
+import { QuestEditor } from "./QuestEditor";
+import { NewQuestModal } from "./NewQuestModal";
+import { mergeBoard, type QuestItem, type QuestSlot } from "./drafts";
 import { PageHeader } from "@/components/ui/page-header";
 import "./quest.css";
 
@@ -31,6 +36,10 @@ import "./quest.css";
 // 서버가 고른 최종본만 보인다(quests.ts markFinal). 파일을 누르면 내려받지 않고 옆 창에서
 // 바로 읽는다 — 서버가 문서는 마크다운(docx는 HTML), ipynb는 셀로 미리 바꿔 두고, PDF 등은 Storage 서명
 // URL을 준다(apps/backend/src/hr/lib/questContent.ts). 목록에서 마우스를 올리면 미리 받아 둔다.
+//
+// 새 기수 퀘스트는 앱에서 쓴다(hr.quest_drafts, apps/backend/src/hr/lib/questDrafts.ts). admin과 HR팀·교육팀은
+// "N+1기 만들기"·칸마다 "새 퀘스트"로 만들고(이전 기수 최종본을 가져와 시작할 수 있다), 편집 화면(QuestEditor)은
+// 주소의 ?draft=<id>로 열린다 — 새로 고쳐도 같은 퀘스트가 열리게. 다른 사람은 읽기만 한다.
 
 // react-markdown은 기본으로 data: 주소를 지운다. 문서에 박힌 그림(data:image/…)만 살린다.
 function urlTransform(url: string) {
@@ -57,7 +66,12 @@ export default function Quests() {
   const role = useAppRole();
   const session = useSession();
   const navigate = useNavigate();
-  const [quests, setQuests] = useState<QuestGroup[]>();
+  const [board, setBoard] = useState<QuestBoard>();
+  const [params, setParams] = useSearchParams();
+  const draftId = params.get("draft");
+  const [draft, setDraft] = useState<QuestDraft>();
+  const [draftError, setDraftError] = useState<string>();
+  const [newSlot, setNewSlot] = useState<QuestSlot>();
   const [error, setError] = useState<string>();
   const [reading, setReading] = useState<QuestItem>();
   const [content, setContent] = useState<QuestContent>();
@@ -75,11 +89,45 @@ export default function Quests() {
       return;
     }
     getQuests(session.access_token)
-      .then(setQuests)
+      .then(setBoard)
       .catch((e) => setError(e instanceof ApiClientError ? e.message : "퀘스트 목록을 불러오지 못했습니다."));
   }, [session]);
 
-  const hasFiles = (quests ?? []).some((g) => g.files.length > 0);
+  // ?draft=<id>가 있으면 그 퀘스트를 받아 편집 화면을 연다.
+  function loadDraft(id: string) {
+    if (!session) return;
+    setDraft(undefined);
+    setDraftError(undefined);
+    getQuestDraft(id, session.access_token)
+      .then((d) => setDraft(d))
+      .catch((e) => setDraftError(e instanceof ApiClientError ? e.message : "퀘스트를 열지 못했습니다."));
+  }
+  useEffect(() => {
+    if (draftId && session) loadDraft(draftId);
+    else setDraft(undefined);
+  }, [draftId, session]);
+
+  const merged = useMemo(() => (board ? mergeBoard(board.quests, board.drafts) : []), [board]);
+  const canEdit = board?.canEdit ?? false;
+  const hasFiles = canEdit || merged.some((g) => g.files.length > 0);
+
+  function openDraft(id: string) {
+    closeReader();
+    setParams((p) => {
+      p.set("draft", id);
+      return p;
+    });
+  }
+  function closeDraft() {
+    setParams((p) => {
+      p.delete("draft");
+      return p;
+    });
+  }
+  // 편집 화면에서 저장·완료·삭제하면 목록의 그 줄도 바로 바꾼다.
+  function patchBoard(update: (drafts: QuestBoard["drafts"]) => QuestBoard["drafts"]) {
+    setBoard((b) => (b ? { ...b, drafts: update(b.drafts) } : b));
+  }
 
   function load(file: QuestFile): Promise<QuestContent> {
     let p = contents.current.get(file.id);
@@ -92,6 +140,10 @@ export default function Quests() {
   }
 
   async function open(item: QuestItem) {
+    if (item.draft) {
+      openDraft(item.draft.id);
+      return;
+    }
     closeReader();
     setReading(item);
     openId.current = item.id;
@@ -141,7 +193,7 @@ export default function Quests() {
     }
   }
 
-  if (!quests && !error) return <LoadingScreen />;
+  if (!board && !error) return <LoadingScreen />;
 
   const viewUrl = content && "url" in content ? (content.url ?? blobUrl) : undefined;
 
@@ -150,7 +202,11 @@ export default function Quests() {
       <main className="quest-page">
         <PageHeader
           title="퀘스트"
-          subtitle="기수를 고르면 그 기수에 낸 서류·면접 퀘스트와 모범답안을 최종본만 모아 보여 줍니다. 공식 드라이브에서 읽어 오며, 지원자 제출물과 채점 결과는 보이지 않습니다."
+          subtitle={
+            canEdit
+              ? "기수를 고르면 그 기수에 낸 서류·면접 퀘스트와 모범답안을 최종본만 모아 보여 줍니다. 새 기수 퀘스트는 여기서 만들고, 이전 기수 것을 가져와 고칠 수 있습니다."
+              : "기수를 고르면 그 기수에 낸 서류·면접 퀘스트와 모범답안을 최종본만 모아 보여 줍니다. 공식 드라이브에서 읽어 오며, 지원자 제출물과 채점 결과는 보이지 않습니다."
+          }
         />
 
         {error ? (
@@ -159,12 +215,61 @@ export default function Quests() {
           <Empty description="드라이브에서 찾은 퀘스트가 없습니다." style={{ marginTop: 48 }} />
         ) : (
           <QuestBrowser
-            groups={quests ?? []}
-            activeId={reading?.id}
+            groups={merged}
+            activeId={reading?.id ?? (draftId ? `draft:${draftId}` : undefined)}
+            canEdit={canEdit}
             onOpen={(item) => void open(item)}
-            onPrefetch={(item) => void load(item).catch(() => undefined)}
+            onPrefetch={(item) => void (item.draft ? undefined : load(item).catch(() => undefined))}
+            onNew={setNewSlot}
           />
         )}
+
+        {newSlot && session && (
+          <NewQuestModal
+            slot={newSlot}
+            board={merged}
+            token={session.access_token}
+            onClose={() => setNewSlot(undefined)}
+            onCreated={(d) => {
+              setNewSlot(undefined);
+              patchBoard((list) => [...list, d]);
+              setDraft(d);
+              openDraft(d.id);
+            }}
+          />
+        )}
+
+        <Drawer
+          open={!!draftId}
+          onClose={closeDraft}
+          width="100vw"
+          title={null}
+          closable
+          className="quest-editor-drawer"
+          destroyOnHidden
+        >
+          {draftError ? (
+            <Alert type="error" showIcon message={draftError} />
+          ) : !draft || !session ? (
+            <div className="quest-reader-loading">
+              <Spin />
+            </div>
+          ) : (
+            <QuestEditor
+              key={`${draft.id}:${draft.updatedAt}`}
+              draft={draft}
+              token={session.access_token}
+              canEdit={canEdit}
+              onSaved={(s) => patchBoard((list) => list.map((d) => (d.id === s.id ? s : d)))}
+              onDeleted={() => {
+                patchBoard((list) => list.filter((d) => d.id !== draft.id));
+                closeDraft();
+                message.success("지웠습니다.");
+              }}
+              onReload={() => loadDraft(draft.id)}
+            />
+          )}
+        </Drawer>
 
         <Drawer
           open={!!reading}

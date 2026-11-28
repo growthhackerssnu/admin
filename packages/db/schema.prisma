@@ -254,6 +254,9 @@ model Member {
   // 자신이 검토한 요청(admin)은 서로 다른 관계다. DB_SCHEMA_HR.md §1 참고.
   editRequestsSubmitted EditRequest[] @relation("EditRequestRequester")
   editRequestsReviewed  EditRequest[] @relation("EditRequestReviewer")
+  // hr — 앱에서 작성한 퀘스트(/hr/quests)
+  questDraftsCreated    QuestDraft[]  @relation("QuestDraftCreator")
+  questDraftsUpdated    QuestDraft[]  @relation("QuestDraftUpdater")
 
   @@map("members")
   @@schema("core")
@@ -2024,7 +2027,7 @@ model NutTaxSummary {
 // ---------- hr (그핵드인) — 소유자: hr ----------
 //
 // 설계 스펙 원본은 DB_SCHEMA_HR.md(repo 바깥, 기획 문서). hr이 실제로 소유하는
-// 테이블은 이 2개뿐이다 — 나머지(core.members 등)는 portal 소유를 읽기만 한다
+// 테이블은 아래 3개(EditRequest·PeopleCache·QuestDraft)뿐이다 — 나머지(core.members 등)는 portal 소유를 읽기만 한다
 // (docs/db/conventions.md §3, §4).
 
 enum EditRequestStatus {
@@ -2069,6 +2072,38 @@ model PeopleCache {
   fetchedAt DateTime @map("fetched_at")
 
   @@map("people_cache")
+  @@schema("hr")
+}
+
+// 앱에서 작성한 새 기수 퀘스트(/hr/quests). 기존 퀘스트는 드라이브에서 읽기만 하고(서비스 계정이
+// 보기 권한뿐), 새 기수 것은 여기서 쓴다. 이전 기수 드라이브 파일을 가져와 시작하면 basedOnFileId에
+// 그 파일 id가 남는다. 화면은 드라이브 파일과 같은 칸(단계 × 트랙 × 유형)에 섞어 보여 주고,
+// status가 "done"이면 그 기수의 최종본으로 센다.
+// stage·track·type은 드라이브 분류(src/hr/lib/quests.ts의 QuestKind·QuestTrack·QuestType)와 같은
+// 한국어 값이다 — DB enum으로 묶지 않고 앱이 검사한다(분류 규칙이 바뀌면 코드만 고치게).
+model QuestDraft {
+  id            String   @id @default(cuid())
+  cohort        Int
+  stage         String // 서류 | 면접
+  track         String // DA | DS | 공통
+  type          String // 서류 문제 | 면접 문제 | 모범답안·풀이 | 면접 대본 | 채점 기준 | 지원서 양식 | 데이터·코드 | 기타
+  title         String
+  body          String   @default("") // 마크다운. 첨부 그림은 ![](att:<첨부 id>)로 가리킨다
+  // [{ id, path, name, contentType, size }] — path는 비공개 버킷 hr-quest-files 안 경로(drafts/<id>/…)
+  attachments   Json     @default("[]")
+  status        String   @default("draft") // draft(작성 중) | done(완료, 배포본)
+  basedOnFileId String?  @map("based_on_file_id")
+  // 드라이브에 올렸으면 그 파일 id. 드라이브 목록에 같은 파일이 보여도 한 번만 보이게 한다.
+  driveFileId   String?  @map("drive_file_id")
+  createdById   String   @map("created_by_id")
+  createdBy     Member   @relation("QuestDraftCreator", fields: [createdById], references: [id])
+  updatedById   String   @map("updated_by_id")
+  updatedBy     Member   @relation("QuestDraftUpdater", fields: [updatedById], references: [id])
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([cohort])
+  @@map("quest_drafts")
   @@schema("hr")
 }
 
