@@ -101,6 +101,11 @@ export function getMe(token: string) {
   return request<Me>("/api/v1/me", { token });
 }
 
+/** 사이드바 화면(AppKey)별 처리할 일 개수. 없는 키는 0. */
+export function getNotifications(token: string) {
+  return request<{ counts: Partial<Record<string, number>> }>("/api/v1/me/notifications", { token });
+}
+
 // --- 관리자: 회원 관리 ---
 
 // 운영팀 직책. 백엔드 core.OpsRole enum과 같은 값이며, 한국어 이름은 화면
