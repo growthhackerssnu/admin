@@ -1923,6 +1923,8 @@ model NutProjectContract {
   memberCount  Int?      @map("member_count")
   // 이 계약이 채우는 수입 계획 줄. 있으면 그 줄의 '들어올 돈'은 예상 잔액에서 계약으로 대신 센다(이중 계산 방지).
   incomeLineId String?   @map("income_line_id")
+  // 이 계약의 DH 프로젝트(dh.past_projects.id). 프로젝트 하나에 계약 하나 — 반기 프로젝트 목록에서 다시 권하지 않는다.
+  pastProjectId String?  @unique @map("past_project_id")
   note         String?
   createdAt    DateTime  @default(now()) @map("created_at")
 

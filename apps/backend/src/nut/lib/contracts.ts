@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { ApiError } from "./errors";
 
 // 프로젝트 계약(발생 기준). 회계 내역은 현금 기준이라 들어온 돈만 안다. 계약은 '받기로 한 돈'을 적어서
 // 부가세(공급시기별 매출세액), 원천세(용역비 지급 달), 예상 잔액(받을 돈 − 낼 부가세 − 줄 용역비)을 자동으로 낸다.
@@ -206,6 +207,8 @@ export type ContractSave = ContractInput & {
   memberCount: number | null;
   incomeLineId: string | null;
   note: string | null;
+  // 이은 DH 프로젝트(dh.past_projects.id). null이면 연결을 푼다. undefined면 그대로 둔다.
+  pastProjectId?: string | null;
   // 이 계약에 이을 회계 행 전부. 빠진 행은 연결을 푼다. undefined면 그대로 둔다.
   ledgerIds?: string[];
 };
@@ -223,8 +226,16 @@ export async function saveContract(periodId: string, input: ContractSave) {
       memberCount: input.memberCount,
       incomeLineId: input.incomeLineId,
       note: input.note,
+      pastProjectId: input.pastProjectId,
     };
     const id = input.id ?? `contract-${crypto.randomUUID()}`;
+    if (input.pastProjectId) {
+      const taken = await tx.nutProjectContract.findFirst({
+        where: { pastProjectId: input.pastProjectId, id: { not: id } },
+        select: { name: true },
+      });
+      if (taken) throw new ApiError("BAD_REQUEST", `이 프로젝트는 이미 '${taken.name}' 계약에 이어져 있습니다.`);
+    }
     const saved = input.id
       ? await tx.nutProjectContract.update({ where: { id }, data })
       : await tx.nutProjectContract.create({ data: { id, periodId, ...data } });
