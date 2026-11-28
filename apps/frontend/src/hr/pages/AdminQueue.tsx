@@ -13,6 +13,7 @@ import {
 } from "antd";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
+import { PersonLink } from "../../lib/PersonLink";
 import { HrNav } from "../components/HrNav";
 import { EditRequestDiff } from "../components/EditRequestDiff";
 import { EditRequestStatusTag } from "../components/EditRequestStatusTag";
@@ -252,7 +253,22 @@ export function AdminQueue({ embedded = false }: { embedded?: boolean } = {}) {
               }),
             }}
             columns={[
-              { title: "요청자", dataIndex: "requesterName" },
+              {
+                title: "요청자",
+                dataIndex: "requesterName",
+                render: (_, record) => (
+                  // 행을 누르면 상세가 열리므로 프로필 링크는 행 클릭을 막는다.
+                  <span onClick={(event) => event.stopPropagation()}>
+                    <PersonLink
+                      avatar
+                      name={record.requesterName}
+                      cohort={record.requesterCohort}
+                      personId={record.requesterPersonId}
+                      photo={record.requesterPhoto}
+                    />
+                  </span>
+                ),
+              },
               {
                 title: "기수",
                 dataIndex: "requesterCohort",

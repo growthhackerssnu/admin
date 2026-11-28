@@ -111,7 +111,12 @@ function ClaimRow({ claim }: { claim: Claim }) {
           <CardChip claim={claim} />
         </div>
         <span className="nut-claim__meta">
-          <PersonLink name={claim.claimant} /> · {shortDate(claim.date)} 사용 ·{" "}
+          <PersonLink
+            avatar
+            name={claim.claimant}
+            personId={claim.claimantPersonId}
+            photo={claim.claimantPhoto}
+          /> · {shortDate(claim.date)} 사용 ·{" "}
           <span className={uncategorized ? "nut-negative" : undefined}>
             {uncategorized ? "예산 항목 미정" : claim.bucket}
           </span>

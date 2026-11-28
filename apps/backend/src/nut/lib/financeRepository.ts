@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { normalizeName } from "@/portal/lib/normalize";
+import { memberPeople } from "@/hr/lib/memberPhotos";
 import { toPayMethod, type PayMethod } from "./payMethod";
 import { contractNumbers, linkedSums, loadRules, projectContracts, toContractInput } from "./contracts";
 
@@ -464,6 +465,8 @@ export async function getFinanceOverview(
   ]);
   if (!period)
     throw new Error(`NUT finance period ${periodId} was not found`);
+  // 청구자 사진·프로필(회원 ID로 찾는다). 슬랙으로 들어와 회원 ID가 없으면 화면이 이름으로 찾는다.
+  const claimants = await memberPeople(claims.map((claim) => claim.memberId));
 
   const parameters = rawParameters.map((parameter) => ({
     ...parameter,
@@ -746,6 +749,8 @@ export async function getFinanceOverview(
         detail: claim.detail,
         amount: toNumber(claim.amount),
         claimant: claim.claimant,
+        claimantPersonId: (claim.memberId && claimants.get(claim.memberId)?.personId) || undefined,
+        claimantPhoto: (claim.memberId && claimants.get(claim.memberId)?.photo) || undefined,
         bucket: claim.bucket,
         status: claim.status,
         source: claim.source,

@@ -203,6 +203,9 @@ export interface Claim {
   detail: string;
   amount: number;
   claimant: string;
+  // 회원 ID로 찾은 청구자의 그핵드인 페이지·사진. 없으면 화면이 이름으로 찾는다.
+  claimantPersonId?: string;
+  claimantPhoto?: string;
   bucket: string;
   status: ClaimStatus;
   source: string;

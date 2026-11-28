@@ -172,6 +172,9 @@ export async function getMyEditRequests(token: string): Promise<EditRequest[]> {
 export interface AdminEditRequest extends EditRequest {
   requesterName: string;
   requesterCohort: string | null;
+  // 요청자의 그핵드인 페이지·사진(프로필을 인증한 회원만).
+  requesterPersonId: string | null;
+  requesterPhoto: string | null;
   // 대기 중 요청 중 Notion에 아직 없는 새 옵션(오타·중복 검토용). 키는 속성명("직무 계열"/"학과").
   newOptions?: Record<string, string[]>;
 }

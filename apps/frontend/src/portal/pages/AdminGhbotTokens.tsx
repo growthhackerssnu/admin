@@ -258,7 +258,7 @@ export function AdminGhbotTokens() {
       render: (_, row) => (
         <>
           <div>
-            <PersonLink name={row.displayName} cohort={row.cohort} />
+            <PersonLink avatar name={row.displayName} cohort={row.cohort} />
           </div>
           <Typography.Text type="secondary">{row.email}</Typography.Text>
         </>

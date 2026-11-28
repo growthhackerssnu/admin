@@ -1,0 +1,9 @@
+.person-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--ds-gray-200);
+  color: var(--ds-gray-500);
+}
