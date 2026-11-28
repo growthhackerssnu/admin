@@ -102,4 +102,17 @@ describe("프로젝트 계약", () => {
     const result = projectPeriod({ currentCash: 5_500_000, lines: [], incomes: [], contracts: projectContracts(rows) });
     expect(result.closing).toBe(5_000_000);
   });
+
+  it("개인 계약(법인화 전): 부가세·용역비·원천세가 없고 학회는 (금액 − 3.3%)의 절반만 받는다", () => {
+    // 인당 80만 × 5명
+    const n = contractNumbers(contract({ type: "vacation", personal: true, supplyAmount: 4_000_000 }), DEFAULT_RULES, none, PERIOD_END);
+    expect(n).toMatchObject({ personal: true, vat: 0, payout: 0, withholding: 0, clubShare: 1_934_000, total: 1_934_000 });
+    expect(n.toReceive).toBe(1_934_000);
+    expect(n.toPay).toBe(0);
+    const rows = [{ name: "개인", ...n }];
+    expect(vatForecast(rows, "2026-01-01", "2026-12-31")).toMatchObject({ supply: 0, outputTax: 0, lines: [] });
+    expect(withholdingForecast(rows, "2026-12").paid).toBe(0);
+    const result = projectPeriod({ currentCash: 0, lines: [], incomes: [], contracts: projectContracts([n]) });
+    expect(result.closing).toBe(1_934_000);
+  });
 });

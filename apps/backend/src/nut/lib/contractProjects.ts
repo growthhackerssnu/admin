@@ -35,6 +35,9 @@ export function contractStatusFor(status: string | null): ContractStatus {
   return status === "completed" ? "done" : status === "won" ? "signed" : "active";
 }
 
+// 법인화(TAX_START 2026-10-11) 전 분기(26-3Q까지)는 개인 계약이 기본이다(contracts.ts personal).
+export const personalByDefault = (year: number, quarter: number) => year * 10 + quarter <= 20263;
+
 // 팀 지원비의 학기 칸: 1·3Q 방학, 2·4Q 정규(사이드도 분기로 가른다).
 export const teamTermFor = (quarter: number) => (quarter % 2 === 0 ? "regular" : "summer");
 
@@ -117,6 +120,7 @@ export function suggestions(
             type: contractTypeFor(project.quarter, project.quarterLabel, project.title),
             status: contractStatusFor(project.status),
             memberCount: project.memberCount,
+            personal: personalByDefault(project.year, project.quarter),
             pastProjectId: project.id,
           },
     };

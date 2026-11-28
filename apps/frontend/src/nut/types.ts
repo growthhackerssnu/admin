@@ -153,6 +153,8 @@ export interface ProjectContract {
   note?: string;
   // 이은 DH 프로젝트(dh.past_projects.id).
   pastProjectId?: string;
+  // 개인 계약(법인화 전, 26-3Q까지): 인당 금액 × 인원. 부가세·용역비·원천세 없음, 학회 몫은 (금액 − 3.3%)의 절반.
+  personal: boolean;
   supply: number;
   vat: number;
   total: number;
@@ -189,6 +191,7 @@ export interface ProjectSuggestion {
     type: ContractType;
     status: ContractStatus;
     memberCount: number | null;
+    personal: boolean;
     pastProjectId: string;
   } | null;
 }

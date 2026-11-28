@@ -1920,6 +1920,9 @@ model NutProjectContract {
   status       String    @default("planned")
   // 공급가액(부가세 제외). 부가세는 10%로 계산하고 저장하지 않는다.
   supplyAmount BigInt    @map("supply_amount")
+  // 개인 계약(법인화 전, 26-3Q까지): 인당 금액 × 인원으로 기업이 팀원 개인과 계약하고 3.3%를 떼서 줬다.
+  // 부가세·원천세가 없고 학회 몫은 (금액 − 3.3%)의 절반. supplyAmount에 계약 금액 합계를 적는다.
+  personal     Boolean   @default(false)
   contractDate DateTime? @map("contract_date") @db.Date
   // 청구(세금계산서) 일정: [{ "date": "YYYY-MM-DD", "supply": 공급가액 }].
   // 비우면 계약 금액 전부를 계약일(없으면 반기 말)에 청구한다고 본다.

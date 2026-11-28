@@ -88,7 +88,7 @@ function TeamColumn({
 }) {
   const { data } = useNut();
   const [adding, setAdding] = useState<ProjectSuggestion | "team" | null>(null);
-  // 팀 지원비가 없는 이 학기 프로젝트 — 여기서만 새 프로젝트 팀을 만든다.
+  // 팀 지원비가 없는 이 학기 프로젝트. 예산을 적어 저장하면 그 프로젝트에 붙는다.
   const withoutTeam = projects.filter((project) => !project.teamId && project.team.term === term);
   return (
     <section className="nut-term-column" aria-label={title}>
@@ -110,7 +110,7 @@ function TeamColumn({
               </div>
               {data.viewer.canEdit && adding !== project && (
                 <Button size="small" onClick={() => setAdding(project)}>
-                  이 프로젝트 팀 지원비 만들기
+                  예산 적기
                 </Button>
               )}
             </li>
@@ -349,22 +349,22 @@ export function TeamForm({
               supportBudget: value.supportBudget,
               technicalBudget: scope === "team" ? 0 : value.technicalBudget,
             }),
-          team
-            ? `${value.name} 예산을 고쳤습니다.`
-            : `${value.name} 팀 지원비를 만들었습니다.`,
+          project ? "팀 지원비를 저장했습니다." : team ? `${value.name} 예산을 고쳤습니다.` : `${value.name}을 추가했습니다.`,
         );
         if (ok) onDone();
       }}
     >
-      <label>
-        팀 이름
-        <Input
-          autoFocus
-          readOnly={Boolean(project)}
-          value={value.name}
-          onChange={(event) => setValue({ ...value, name: event.target.value })}
-        />
-      </label>
+      {/* 프로젝트 팀 이름은 프로젝트 이름이라 따로 적지 않는다. */}
+      {!project && !team?.pastProjectId && (
+        <label>
+          팀 이름
+          <Input
+            autoFocus
+            value={value.name}
+            onChange={(event) => setValue({ ...value, name: event.target.value })}
+          />
+        </label>
+      )}
       {scope === "team"
         ? amount("supportBudget", "지원비 예산")
         : amount("supportBudget", "팀지원비 예산")}
@@ -394,7 +394,7 @@ export function TeamForm({
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>
         <Button type="primary" htmlType="submit" disabled={!value.name.trim()}>
-          {team ? "저장" : "추가"}
+          {team || project ? "저장" : "추가"}
         </Button>
       </div>
     </form>

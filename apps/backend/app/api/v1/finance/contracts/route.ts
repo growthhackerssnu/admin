@@ -13,6 +13,8 @@ const contract = z.object({
   type: z.enum(CONTRACT_TYPES),
   status: z.enum(CONTRACT_STATUSES),
   supplyAmount: amount,
+  // 개인 계약(법인화 전). 빠지면 새 행은 false, 고칠 때는 그대로.
+  personal: z.boolean().optional(),
   contractDate: dateString.nullable(),
   schedule: z.array(z.object({ date: dateString, supply: amount })).max(24),
   payoutMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "지급 달을 YYYY-MM으로 입력하세요.").nullable(),
