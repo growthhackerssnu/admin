@@ -1,0 +1,175 @@
+/* /hr/quests 퀘스트 보관함 */
+
+.quest-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-4);
+}
+.quest-toolbar .quest-search {
+  flex: 1;
+  min-width: 200px;
+  max-width: 320px;
+}
+
+.quest-sections .ant-collapse-header {
+  padding-inline: 0 !important;
+}
+.quest-sections .ant-collapse-content-box {
+  padding: 0 0 var(--ds-space-3) !important;
+}
+.quest-section-title {
+  font-size: var(--ds-type-subtitle-1);
+  font-weight: 600;
+  color: var(--ds-text-strong);
+}
+.quest-section-count {
+  margin-left: var(--ds-space-1);
+  font-weight: 400;
+  color: var(--ds-gray-700);
+}
+
+.quest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--ds-gray-200);
+}
+.quest-list li {
+  border-bottom: 1px solid var(--ds-gray-200);
+}
+
+.quest-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  width: 100%;
+  padding: var(--ds-space-2) var(--ds-space-2);
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.quest-row:hover,
+.quest-row:focus-visible,
+.quest-row.is-active {
+  background: var(--ds-gray-100);
+}
+.quest-row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.quest-row-title {
+  font-size: var(--ds-type-body-2);
+  color: var(--ds-text-strong);
+  overflow-wrap: anywhere;
+}
+.quest-row-path {
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-700);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quest-row-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  flex-shrink: 0;
+}
+.quest-row-meta .ant-tag {
+  margin: 0;
+}
+.quest-row-format {
+  width: 44px;
+  text-align: right;
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-700);
+}
+@media (max-width: 640px) {
+  .quest-row {
+    flex-wrap: wrap;
+  }
+  .quest-row-format {
+    width: auto;
+  }
+}
+
+/* 읽기 창 */
+.quest-reader-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.quest-reader-title .ant-tag {
+  margin: 0;
+}
+.quest-reader-source {
+  font-size: var(--ds-type-caption);
+}
+.quest-reader-loading {
+  display: flex;
+  justify-content: center;
+  padding: 64px 0;
+}
+.quest-reader-pdf {
+  width: 100%;
+  height: calc(100vh - 180px);
+  border: 0;
+}
+
+.quest-markdown {
+  font-size: var(--ds-type-body-1);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.quest-markdown img {
+  max-width: 100%;
+}
+.quest-markdown table {
+  border-collapse: collapse;
+  margin: var(--ds-space-3) 0;
+  display: block;
+  overflow-x: auto;
+}
+.quest-markdown th,
+.quest-markdown td {
+  border: 1px solid var(--ds-gray-200);
+  padding: var(--ds-space-1) var(--ds-space-2);
+  vertical-align: top;
+}
+.quest-markdown pre,
+.quest-cell-code,
+.quest-cell-output {
+  margin: var(--ds-space-2) 0;
+  padding: var(--ds-space-3);
+  border-radius: var(--radius);
+  background: var(--ds-gray-100);
+  font-size: var(--ds-type-caption);
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+}
+.quest-markdown :not(pre) > code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ds-gray-100);
+}
+.quest-cell {
+  margin: var(--ds-space-3) 0;
+}
+.quest-cell-code {
+  border-left: 3px solid var(--ds-gray-200);
+}
+.quest-cell-output {
+  margin-top: 0;
+  background: none;
+  border: 1px dashed var(--ds-gray-200);
+  white-space: pre-wrap;
+}
