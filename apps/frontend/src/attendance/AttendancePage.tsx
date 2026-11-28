@@ -617,7 +617,7 @@ function Person({
 }) {
   return (
     <span className="nut-attendance__person">
-      <RoundAvatar src={photo} size={20} />
+      <RoundAvatar src={photo} />
       <PersonLink name={name} cohort={cohort} />
     </span>
   );

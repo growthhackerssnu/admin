@@ -1,6 +1,7 @@
 import {
   Archive,
   Building2,
+  FolderX,
   ClipboardCheck,
   CalendarCheck,
   FolderKanban,
@@ -48,6 +49,8 @@ const icons: Record<AppKey, typeof Wallet> = {
   admin: ShieldCheck,
   dh: Handshake,
   dhCompanies: Building2,
+  dhExcluded: FolderX,
+  dhSettings: Settings,
   hr: UsersRound,
   quest: ScrollText,
   projects: FolderKanban,
@@ -216,30 +219,6 @@ export function AppSidebar({
             slackBackup={slackBackup}
             onAppClick={onAppClick}
           />
-        )}
-        {canManageOps && (
-          <SidebarGroup>
-            <SidebarGroupLabel>대외협력 운영</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild tooltip="설정">
-                    {inRouter ? (
-                      <Link to="/dh?view=settings">
-                        <Settings />
-                        <span>설정</span>
-                      </Link>
-                    ) : (
-                      <a href="/dh?view=settings">
-                        <Settings />
-                        <span>설정</span>
-                      </a>
-                    )}
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
         )}
       </SidebarContent>
       {/* 앱 전용 링크 → (진짜 admin만) 다른 권한으로 보기 → 테마·계정·로그아웃.

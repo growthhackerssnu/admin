@@ -68,7 +68,7 @@ export function PersonLink({
   const face = avatar && (
     <RoundAvatar
       src={personId ? photo : match?.profileImageUrl}
-      size={20}
+      size={24}
     />
   );
   if (!id)

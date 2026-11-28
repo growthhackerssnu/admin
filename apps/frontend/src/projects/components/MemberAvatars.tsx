@@ -9,7 +9,7 @@ export function MemberChips({ members }: { members: ProjectMember[] }) {
     <span className="member-chips">
       {members.map((m) => (
         <Link key={m.notionPageId} to={`/hr/people/${m.notionPageId}`} className="member-chip">
-          <RoundAvatar src={m.photo} size={22} />
+          <RoundAvatar src={m.photo} />
           <span>{m.name}</span>
           <small>{m.cohort}기</small>
         </Link>
@@ -24,7 +24,7 @@ export function MemberStack({ members, max = 5 }: { members: ProjectMember[]; ma
   return (
     <span className="member-stack" title={members.map((m) => m.name).join(", ")}>
       {shown.map((m) => (
-        <RoundAvatar key={m.notionPageId} src={m.photo} size={24} />
+        <RoundAvatar key={m.notionPageId} src={m.photo} />
       ))}
       {members.length > max && <span className="member-stack__more">+{members.length - max}</span>}
     </span>
