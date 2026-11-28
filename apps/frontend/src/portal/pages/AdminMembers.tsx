@@ -1,7 +1,7 @@
 import { PersonLink } from "../../lib/PersonLink";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import {
   App as AntApp,
@@ -34,6 +34,7 @@ import {
   type OpsRole,
   type OpsRoleAssignment,
 } from "../lib/api";
+import { compareByOpsRank, opsRolesFromDraft } from "../lib/opsRoles";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import { LoadingScreen } from "../../lib/LoadingScreen";
@@ -270,6 +271,8 @@ export function AdminMembers() {
     cohort: number | null;
     email: string;
   }>({ name: "", cohort: null, email: "" });
+  // 운영팀 칸은 고르는 즉시 저장한다. 연달아 고르면 요청이 뒤섞이지 않게 차례로 보낸다.
+  const opsSaveQueue = useRef<Promise<void>>(Promise.resolve());
 
   const token = session?.access_token;
 
@@ -280,6 +283,7 @@ export function AdminMembers() {
     try {
       const result = await listAdminMembers(token);
       setMembers(result.items);
+      return result.items;
     } catch (e) {
       setError(
         e instanceof ApiClientError ? e.message : "명단을 불러오지 못했습니다.",
@@ -537,22 +541,45 @@ export function AdminMembers() {
     });
   }
 
-  function saveOpsInline(m: AdminMember) {
-    const { office, teams } = inlineDraft;
-    if (!office && teams.length === 0) return;
-    setEditing(null);
-    void withBusyReload(
-      () =>
-        changeMemberRole(token!, [m.id], {
+  // 운영팀 칸 편집기에서 직책·팀을 고르면 바로 저장한다. 예전엔 "저장"을 눌러야 했는데, 고른 값이
+  // 편집기에 그대로 보여서 저장된 줄 알고 닫으면 말없이 버려졌다(표·정렬·노션은 옛 값 그대로).
+  // 표는 먼저 바꿔 보여주고(정렬도 바로 따라간다), 서버가 거절하면(같은 기수 회장이 이미 있음 등)
+  // 알려주고 명단을 다시 불러와 실제 값으로 되돌린다. 노션 쓰기는 서버가 저장할 때마다 한다.
+  function changeOpsInline(m: AdminMember, next: OpsRoleDraft) {
+    setInlineDraft(next);
+    // acting에겐 직책이나 팀이 하나 이상 있어야 한다 — 다 빼면 경고만 보이고 저장하지 않는다.
+    if (!next.office && next.teams.length === 0) return;
+    const { office, teams } = next;
+    setMembers((list) =>
+      list?.map((x) =>
+        x.id === m.id
+          ? { ...x, role: "acting", opsRoles: opsRolesFromDraft(next, x.cohort) }
+          : x,
+      ),
+    );
+    opsSaveQueue.current = opsSaveQueue.current.then(async () => {
+      try {
+        await changeMemberRole(token!, [m.id], {
           role: "acting",
           teams,
           office: office ?? null,
-        }),
-      m.role === "acting"
-        ? `${m.displayName} 님의 운영팀 직책을 변경했습니다.`
-        : `${m.displayName} 님을 acting으로 변경했습니다.`,
-      { keepSelection: true },
-    );
+        });
+        void message.success({
+          key: `ops-${m.id}`,
+          content:
+            m.role === "acting"
+              ? `${m.displayName} 님의 운영팀 직책을 저장했습니다.`
+              : `${m.displayName} 님을 acting으로 변경했습니다.`,
+        });
+      } catch (e) {
+        void message.error(
+          e instanceof ApiClientError ? e.message : "저장하지 못했습니다.",
+        );
+        // 편집기를 닫아야 다시 열 때 실제 값에서 시작한다.
+        setEditing(null);
+        await load();
+      }
+    });
   }
 
   function changeActiveInline(m: AdminMember, active: boolean) {
@@ -658,8 +685,12 @@ export function AdminMembers() {
     },
     {
       title: "운영팀",
+      key: "ops",
       dataIndex: "opsRoles",
       width: 220,
+      // 회장 → 부회장 → … → 팀원 → 미지정. 칸에서 고치면 바로 다시 정렬된다.
+      sorter: compareByOpsRank,
+      sortOrder: sortOrderOf("ops"),
       render: (opsRoles: AdminMember["opsRoles"], m) => (
         <InlineCell
           editable={m.role !== "admin"}
@@ -669,12 +700,12 @@ export function AdminMembers() {
             <div className="inline-ops-editor">
               {m.role !== "acting" && (
                 <Typography.Text type="secondary">
-                  저장하면 {m.displayName} 님이 acting으로 바뀝니다.
+                  고르는 즉시 {m.displayName} 님이 acting으로 바뀝니다.
                 </Typography.Text>
               )}
               <OpsRoleFields
                 draft={inlineDraft}
-                onChange={setInlineDraft}
+                onChange={(next) => changeOpsInline(m, next)}
                 showOffice
               />
               {!inlineDraft.office && inlineDraft.teams.length === 0 && (
@@ -683,22 +714,6 @@ export function AdminMembers() {
                   운영팀에서 빠지는 거라면 권한을 alumni로 바꾸세요.
                 </Typography.Text>
               )}
-              <div className="inline-ops-editor-footer">
-                <Button size="small" onClick={() => setEditing(null)}>
-                  취소
-                </Button>
-                <Button
-                  size="small"
-                  type="primary"
-                  disabled={
-                    busy ||
-                    (!inlineDraft.office && inlineDraft.teams.length === 0)
-                  }
-                  onClick={() => saveOpsInline(m)}
-                >
-                  저장
-                </Button>
-              </div>
             </div>
           }
         >
@@ -783,7 +798,7 @@ export function AdminMembers() {
         <PageHeader
           eyebrow="MEMBER ADMIN"
           title="회원 관리"
-          subtitle="기수, 이름, 이메일, 권한, 가입일, 최근 접속일 · 권한·운영팀·상태 칸을 누르면 그 자리에서 고칠 수 있습니다"
+          subtitle="기수, 이름, 이메일, 권한, 가입일, 최근 접속일 · 권한·운영팀·상태 칸을 누르면 그 자리에서 고칠 수 있습니다(운영팀은 고르는 즉시 저장)"
         />
 
         <AdminNav />

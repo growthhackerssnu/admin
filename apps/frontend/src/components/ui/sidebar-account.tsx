@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { Dropdown } from "antd";
+import { LogOut, Monitor, Moon, Sun, UserRoundCog } from "lucide-react";
 import type { Role } from "@dhbot/ui-shell";
 import { useTheme, type ThemePreference } from "@/lib/theme";
 import {
@@ -56,6 +57,16 @@ async function logout() {
   }
 }
 
+async function switchToOtherAccount() {
+  try {
+    const { switchAccount } = await loadSupabase();
+    await switchAccount();
+  } catch {
+    // 구글 로그인을 띄우지 못했으면 로그인 화면에서 다시 고르게 한다.
+    window.location.assign("/login");
+  }
+}
+
 /** 사이드바 맨 아래 한 줄: 로그인한 계정 · 화면 테마 · 로그아웃. 모든 앱 화면이 같은 자리에서 쓴다. */
 export function SidebarAccount({ role }: { role: Role }) {
   const account = useAccount();
@@ -66,14 +77,32 @@ export function SidebarAccount({ role }: { role: Role }) {
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>
-        <div className="ds-account" title={account?.email}>
-          <span className="ds-account__avatar" aria-hidden>
-            {(account?.name ?? ROLE_LABEL[role]).slice(0, 1).toUpperCase()}
-          </span>
-          <span className="ds-account__text group-data-[collapsible=icon]:hidden">
-            <strong>{account?.name ?? "내 계정"}</strong>
-            <small>{ROLE_LABEL[role]}</small>
-          </span>
+        <div className="ds-account">
+          {/* 계정(아바타·이름)을 누르면 메뉴: 지금 이메일 · 다른 계정으로 로그인 · 로그아웃. */}
+          <Dropdown
+            trigger={["click"]}
+            placement="topLeft"
+            menu={{
+              items: [
+                ...(account?.email
+                  ? [{ key: "email", label: account.email, disabled: true }, { type: "divider" as const }]
+                  : []),
+                { key: "switch", icon: <UserRoundCog size={14} />, label: "다른 계정으로 로그인" },
+                { key: "logout", icon: <LogOut size={14} />, label: "로그아웃" },
+              ],
+              onClick: ({ key }) => void (key === "switch" ? switchToOtherAccount() : key === "logout" ? logout() : undefined),
+            }}
+          >
+            <button type="button" className="ds-account__trigger" title={account?.email} aria-label="계정 메뉴 열기">
+              <span className="ds-account__avatar" aria-hidden>
+                {(account?.name ?? ROLE_LABEL[role]).slice(0, 1).toUpperCase()}
+              </span>
+              <span className="ds-account__text group-data-[collapsible=icon]:hidden">
+                <strong>{account?.name ?? "내 계정"}</strong>
+                <small>{ROLE_LABEL[role]}</small>
+              </span>
+            </button>
+          </Dropdown>
           {/* 사이드바 아래쪽 자리를 아끼려고 테마·로그아웃은 아이콘 버튼 두 개로 둔다. 테마는 누를 때마다 라이트 → 다크 → 시스템. */}
           <button
             type="button"

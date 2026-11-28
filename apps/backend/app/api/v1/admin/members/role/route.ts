@@ -6,6 +6,8 @@ import { withIdempotency } from "@/portal/lib/idempotency";
 import { isOfficeOpsRole, nextTeams, opsRoleTitle, sortOpsRoles } from "@/portal/lib/opsRoles";
 import { bulkRoleChangeSchema } from "@/portal/lib/validation/admin";
 import { pushOpsRolesToNotion } from "@/portal/lib/opsRoleSync";
+import { prisma } from "@/lib/prisma";
+import { memoryDelete } from "@/hr/lib/memoryCache";
 
 // PATCH /api/v1/admin/members/role — 여러 명을 한 번에 acting/alumni로 전환하고,
 // acting이면 운영팀 직책(임원·팀장 하나)과 팀원(여러 팀)까지 같이 지정한다.
@@ -148,7 +150,13 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
     };
   });
 
-  if (change.role === "acting") await pushOpsRolesToNotion(memberIds);
+  if (change.role === "acting") {
+    await pushOpsRolesToNotion(memberIds);
+    // 노션 "직책"으로 순서를 매기는 그핵드인·홈페이지 명단 캐시를 비운다 — 안 비우면 칩은 바뀌었는데
+    // 명단 순서는 최대 5분(다른 서버 인스턴스는 각자) 옛 직책대로 남는다(회원 추가·수정 승인과 같은 방식).
+    memoryDelete("list");
+    await prisma.peopleCache.deleteMany({ where: { key: "list" } });
+  }
   return result;
 });
 
