@@ -1,15 +1,11 @@
 /* Intercom-inspired two-level navigation, using the existing shadcn Sidebar. */
 .ds-workspace.dw-section-workspace {
-  --sidebar-width: 176px;
   --ds-app-rail-width: 52px;
   --workspace-title-size: var(--ds-type-subtitle-1);
   --workspace-section-size: var(--ds-type-body-2);
 }
 .ds-section-navigation {
   display: contents;
-}
-.ds-section-navigation > [data-slot="sidebar"]:not(.ds-app-rail) {
-  --sidebar-width: 176px;
 }
 .ds-workspace .ds-app-rail[data-slot="sidebar"] {
   width: var(--ds-app-rail-width);
@@ -70,6 +66,16 @@
   top: 17px;
   left: var(--ds-space-2);
   z-index: 21;
+}
+/* 대협봇도 다른 화면과 같은 팀별 사이드바를 쓴다. 접기 버튼은 펼쳤을 때 사이드바 머리 오른쪽,
+   접었을 때 아이콘 줄 바로 옆(본문 머리 왼쪽 여백 자리)에 둔다. */
+@media (min-width: 768px) {
+  .ds-section-navigation:has(> [data-state="expanded"]) > .ds-section-menu-toggle {
+    left: calc(var(--sidebar-width) - 44px);
+  }
+  .ds-section-navigation:has(> [data-state="collapsed"]) > .ds-section-menu-toggle {
+    left: calc(var(--sidebar-width-icon) + var(--ds-space-2));
+  }
 }
 .ds-section-navigation[data-global-rail="true"] > .ds-section-menu-toggle {
   left: calc(var(--ds-app-rail-width) + var(--ds-space-2));

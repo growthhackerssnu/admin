@@ -4,7 +4,7 @@
   src:  url('//storage.googleapis.com/cr-resource/fonts/cl_icons.eot?l91v6u#iefix') format('embedded-opentype'),
         url('//storage.googleapis.com/cr-resource/fonts/cl_icons.ttf?l91v6u') format('truetype'),
         url('//storage.googleapis.com/cr-resource/fonts/cl_icons.woff?l91v6u') format('woff'),
-        url('//storage.googleapis.com/cr-resource/fonts/cl_icons.svg?l91v6u#cl_icons') format('svg');
+        url('https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/c1128e81a44d9e8020af.svg') format('svg');
   font-weight: normal;
   font-style: normal;
 }

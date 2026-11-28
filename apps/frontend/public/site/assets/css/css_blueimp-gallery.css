@@ -82,14 +82,14 @@
           transition: opacity 0.5s linear;
 }
 .blueimp-gallery > .slides > .slide-loading {
-  background: url(https://storage.googleapis.com/i.addblock.net/loading.gif) center no-repeat;
+  background: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/d84693714ec2bf1fa6f6.gif) center no-repeat;
   background-size: 64px 64px;
 }
 .blueimp-gallery > .slides > .slide-loading > .slide-content {
   opacity: 0;
 }
 .blueimp-gallery > .slides > .slide-error {
-  background: url(https://storage.googleapis.com/i.addblock.net/error.png) center no-repeat;
+  background: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/60fb819e7353c432a6a6.png) center no-repeat;
 }
 .blueimp-gallery > .slides > .slide-error > .slide-content {
   display: none;
@@ -208,7 +208,7 @@
   bottom: 18px;
   width: 28px;
   height: 28px;
-/*  background: url(https://storage.googleapis.com/i.addblock.net/play-pause.png) 0 0 no-repeat;*/
+/*  background: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/48dc142f2730dfcaf28b.png) 0 0 no-repeat;*/
   cursor: pointer;
   opacity: 1;
   display: none;
@@ -333,14 +333,14 @@
 
 /* Replace PNGs with SVGs for capable browsers (excluding IE<9) */
 body:last-child .blueimp-gallery > .slides > .slide-error {
-  background-image: url(https://storage.googleapis.com/i.addblock.net/error.svg);
+  background-image: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/e1f9bc2af0ab29377471.svg);
 }
 body:last-child .video-frame .blueimp-gallery > .play-pause {display: none;}
 body:last-child .blueimp-gallery > .play-pause {
   width: 28px;
   height: 28px;
 /*  background-size: 40px 20px;*/
-/*  background-image: url(https://storage.googleapis.com/i.addblock.net/play-pause.svg);*/
+/*  background-image: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/a2f7e846fc467a22d7f3.svg);*/
 }
 body:last-child .blueimp-gallery-playing > .play-pause {
   background-position: -20px 0;
@@ -455,7 +455,7 @@ body:last-child .blueimp-gallery-playing > .play-pause {
   margin: -64px auto 0;
   width: 128px;
   height: 128px;
-  background: url(https://storage.googleapis.com/i.addblock.net/video-play.png) center no-repeat;
+  background: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/ab5a27fbad91982abf09.png) center no-repeat;
   opacity: 0.8;
   cursor: pointer;
 }
@@ -473,13 +473,13 @@ body:last-child .blueimp-gallery-playing > .play-pause {
   display: block;
 }
 .blueimp-gallery > .slides > .slide > .video-loading > a {
-  background: url(https://storage.googleapis.com/i.addblock.net/loading.gif) center no-repeat;
+  background: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/d84693714ec2bf1fa6f6.gif) center no-repeat;
   background-size: 64px 64px;
 }
 
 /* Replace PNGs with SVGs for capable browsers (excluding IE<9) */
 body:last-child .blueimp-gallery > .slides > .slide > .video-content:not(.video-loading) > a {
-  background-image: url(https://storage.googleapis.com/i.addblock.net/video-play.svg);
+  background-image: url(https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-assets/site/0df08d0f9cff1803a701.svg);
 }
 
 /* IE7 fixes */

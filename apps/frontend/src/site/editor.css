@@ -34,3 +34,6 @@
 .pr-projects { margin: 8px 0; background: #fff; }
 .pr-projects__hidden { color: var(--ds-gray-500, #999); text-decoration: line-through; }
 .pr-list__tools > span:empty { margin-right: auto; }
+
+.app-shell-content > main.pr-viewer { max-width: none; display: flex; flex-direction: column; gap: 12px; }
+.pr-viewer__frame { width: 100%; height: calc(100vh - 170px); min-height: 480px; border: 1px solid var(--ds-gray-200, #e5e7eb); border-radius: 12px; background: #fff; }

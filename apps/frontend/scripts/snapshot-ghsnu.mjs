@@ -7,8 +7,9 @@
 //
 // 페이지가 자바스크립트로 그려지므로 로컬 Chrome의 headless --dump-dom으로 받는다(macOS 경로 기본).
 // 사용: node apps/frontend/scripts/snapshot-ghsnu.mjs   (CHROME=/path/to/chrome 로 바꿀 수 있다)
+// 그다음 반드시 npm run site:mirror-images -w apps/backend — 원본 이미지를 Supabase Storage로 옮기고 주소를 바꾼다.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -126,6 +127,19 @@ writeFileSync(path.join(OUT, "member-view.html"), build(dumpDom(ORIGIN + MEMBER_
 console.log("ok");
 
 const saved = new Set();
+// 페이지 안 <style>이 크리에이터링크 서버(cr-resource)에서 읽는 웹폰트(Pretendard 등)도 로컬로 받는다.
+// 요즘 브라우저가 쓰는 woff2·woff만 받는다(ttf·eot·otf는 수십 MB라 원본 주소로 남겨 둔다 — 쓰이지 않음).
+const FONT_URL = /(?:https?:)?\/\/storage\.googleapis\.com\/cr-resource\/fonts\/([^"')\s?#]+\.woff2?)(?=[?#"')\s])/g;
+for (const file of readdirSync(OUT).filter((f) => f.endsWith(".html"))) {
+  const html = readFileSync(path.join(OUT, file), "utf8");
+  for (const [url, name] of html.matchAll(FONT_URL)) {
+    if (saved.has(`font:${name}`)) continue;
+    saved.add(`font:${name}`);
+    const res = await fetch(url.startsWith("//") ? `https:${url}` : url);
+    if (res.ok) writeFileSync(path.join(OUT, "assets/fonts", name), Buffer.from(await res.arrayBuffer()));
+  }
+  writeFileSync(path.join(OUT, file), html.replace(FONT_URL, (_, name) => `/site/assets/fonts/${name}`));
+}
 for (const [href, name] of cssFiles) {
   if (saved.has(name)) continue;
   saved.add(name);
