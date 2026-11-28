@@ -233,6 +233,10 @@ export interface TaxOverview {
   range: { start: string; end: string };
   taxStart: string;
   filingDue: string;
+  // 법인세 중간예납(둘째 사업연도부터)·신고·지방소득세 기한. 주말·고정 공휴일이면 다음 날로 미룬 날짜.
+  deadlines: TaxDeadline[];
+  // 체크한 신고 단계 키(fy:<FY>:corp:step:<id> / vat:<기>:step:<id> / wh:<YYYY-MM>:step:<id>).
+  steps: string[];
   totals: {
     taxableGains: number;
     nonTaxableGains: number;
@@ -261,6 +265,16 @@ export interface TaxOverview {
     start: string;
     end: string;
     due: string;
+    // 예정신고기간이 세금 계산 시작 전에 끝났으면 null. notice면 예정신고 대신 예정고지(직전 공급가액 1.5억 미만).
+    prelim: {
+      end: string;
+      due: string;
+      prevSupply: number;
+      notice: boolean;
+      noticeAmount: number;
+    } | null;
+    salesRows: TaxRow[];
+    inputRows: TaxRow[];
     receipts: number;
     included: boolean;
     supply: number;
@@ -274,8 +288,18 @@ export interface TaxOverview {
     payable: number;
   }>;
   withholding: {
-    business: { paid: number; national: number; local: number };
-    other: { paid: number; national: number; local: number };
+    semiannual: boolean;
+    months: Array<{
+      month: string;
+      due: string;
+      simpleDue: string;
+      business: WithheldTax;
+      other: WithheldTax;
+    }>;
+    // 지급명세서는 지급한 해 단위. 그 해에 저장된 모든 달의 합계와 제출 기한.
+    years: Array<{ year: number; businessPaid: number; otherPaid: number; business: string; other: string }>;
+    // 예전에 회계연도 합계로 적어 둔 지급액. 달별로 다시 나눠 적은 뒤 지우면 null.
+    legacy: { business: number; other: number } | null;
   };
   entries: Array<{
     id: string;
@@ -293,6 +317,19 @@ export interface TaxOverview {
     deferred?: "in" | "out";
   }>;
 }
+
+export type TaxDeadline = { label: string; date: string; note?: string };
+export type WithheldTax = { paid: number; national: number; local: number };
+export type TaxRow = {
+  id: string;
+  date: string;
+  detail: string;
+  bucket: string;
+  amount: number;
+  payMethod?: PayMethod;
+  taxInvoice?: boolean;
+  slackLink?: string;
+};
 
 export type PayMethod = "biz_card" | "personal_card" | "biz_transfer";
 

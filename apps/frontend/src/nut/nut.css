@@ -1243,6 +1243,78 @@ button.nut-tree__toggle:hover {
   font-size: var(--ds-type-body-2);
 }
 
+/* 세금 탭: 다가오는 기한과 신고 단계 */
+.nut-deadlines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  margin: 0 0 var(--layout-group-gap);
+  padding: 0;
+  list-style: none;
+}
+.nut-deadlines li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--ds-space-2);
+  align-items: baseline;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--nut-line);
+  border-radius: 8px;
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+}
+.nut-deadlines li strong {
+  color: var(--ds-text-strong);
+  font-size: var(--ds-type-body-2);
+}
+.nut-deadlines li > span:not(.nut-deadlines__dday),
+.nut-deadlines li small {
+  grid-column: 2;
+}
+.nut-deadlines__dday {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.nut-deadlines__next {
+  border-color: var(--ds-action-primary);
+}
+.nut-deadlines__next .nut-deadlines__dday {
+  color: var(--ds-action-primary);
+}
+.nut-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nut-steps p {
+  margin: 2px 0 0 24px;
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+}
+.nut-steps--compact {
+  gap: 0;
+  margin-top: var(--ds-space-2);
+}
+.nut-steps--compact strong {
+  font-weight: 400;
+}
+.nut-steps__progress {
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+}
+.nut-tax__periods {
+  margin-bottom: var(--layout-group-gap);
+}
+.nut-tax__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  white-space: nowrap;
+}
+
 /* 예산 탭의 예상 잔액 */
 .nut-projection {
   padding-top: var(--ds-space-2);

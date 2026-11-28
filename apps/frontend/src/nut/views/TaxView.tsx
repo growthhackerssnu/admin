@@ -9,21 +9,134 @@ import {
   Skeleton,
   Switch,
 } from "antd";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FocusEvent } from "react";
 import { fetchTax, ledgerApi, saveTaxInput } from "../api";
-import { money, payMethodLabel, shortDate, useNut } from "../shared";
-import type { PayMethod, TaxClass, TaxOverview } from "../types";
+import { money, payMethodLabel, shortDate, today, useNut } from "../shared";
+import {
+  CORPORATE_STEPS,
+  VAT_STEPS,
+  WITHHOLDING_STEPS,
+  dDayLabel,
+  daysLeft,
+  toCsv,
+  type TaxStep,
+} from "../taxWorkflow";
+import type {
+  PayMethod,
+  TaxClass,
+  TaxDeadline,
+  TaxOverview,
+  TaxRow,
+} from "../types";
 import { taxClassLabel } from "./LedgerView";
 
-// 세금: 회계연도(12월 1일 ~ 11월 30일) 기준 법인세, 달력 반기 기준 부가세, 원천징수세.
-// 금액은 회계 행의 세금 분류에서 나온다 — 아래 '분류 확인'에서 바로 고칠 수 있다.
-export default function TaxView() {
+export type TaxKind = "corporate" | "vat" | "withholding";
+
+const dotted = (date: string) => date.replaceAll("-", ".");
+const monthLabel = (month: string) =>
+  `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
+const vatLabel = (key: string) =>
+  `${key.slice(0, 4)}년 ${key.endsWith("-1") ? "1기" : "2기"}`;
+
+// 엑셀이 한글을 깨뜨리지 않게 BOM을 붙여 내려받는다.
+function downloadCsv(name: string, rows: Array<Array<string | number>>) {
+  const url = URL.createObjectURL(
+    new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+const amountProps = {
+  size: "small" as const,
+  min: 0,
+  addonAfter: "원",
+  className: "nut-tax__amount",
+  formatter: (input?: string | number) =>
+    input ? Number(input).toLocaleString("ko-KR") : "",
+  parser: (input?: string) => Number((input ?? "").replace(/[^\d]/g, "")),
+};
+const typedAmount = (event: FocusEvent<HTMLInputElement>) =>
+  Number(event.target.value.replace(/[^\d]/g, "") || 0);
+
+// 다가오는 기한. 가장 가까운 것을 강조하고 지난 것은 뺀다.
+function Deadlines({ items }: { items: TaxDeadline[] }) {
+  const now = today();
+  const upcoming = items
+    .filter((item) => daysLeft(item.date, now) !== null)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!upcoming.length)
+    return <p className="nut-hint">이 화면의 신고 기한은 모두 지났습니다.</p>;
+  return (
+    <ul className="nut-deadlines" aria-label="다가오는 기한">
+      {upcoming.map((item, index) => (
+        <li
+          key={item.label + item.date}
+          className={index === 0 ? "nut-deadlines__next" : undefined}
+        >
+          <span className="nut-deadlines__dday">
+            {dDayLabel(item.date, now)}
+          </span>
+          <strong>{item.label}</strong>
+          <span>{dotted(item.date)}</span>
+          {item.note && <small>{item.note}</small>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// 신고 단계 체크리스트. 체크는 <prefix><id> 키로 기간마다 따로 저장된다.
+function Checklist({
+  prefix,
+  steps,
+  checked,
+  canEdit,
+  onToggle,
+  compact,
+}: {
+  prefix: string;
+  steps: TaxStep[];
+  checked: Set<string>;
+  canEdit: boolean;
+  onToggle: (key: string, done: boolean) => void;
+  compact?: boolean;
+}) {
+  const done = steps.filter((step) => checked.has(prefix + step.id)).length;
+  return (
+    <ol className={"nut-steps" + (compact ? " nut-steps--compact" : "")}>
+      {steps.map((step) => (
+        <li key={step.id}>
+          <Checkbox
+            checked={checked.has(prefix + step.id)}
+            disabled={!canEdit}
+            onChange={(event) => onToggle(prefix + step.id, event.target.checked)}
+          >
+            <strong>{step.title}</strong>
+          </Checkbox>
+          {!compact && <p>{step.detail}</p>}
+        </li>
+      ))}
+      <li className="nut-steps__progress">
+        {done}/{steps.length} 완료
+      </li>
+    </ol>
+  );
+}
+
+// 세금: 회계연도(12월 1일 ~ 11월 30일)를 고르고 법인세 / 부가세 / 원천징수세 탭에서 각각 신고 절차를 따라간다.
+// 금액은 회계 행의 세금 분류에서 나온다 — 법인세 탭의 '분류 확인'에서 바로 고칠 수 있다.
+export default function TaxView({ kind }: { kind: TaxKind }) {
   const { data, run } = useNut();
   const { message } = AntApp.useApp();
   const canEdit = data.viewer.canEdit;
   const [tax, setTax] = useState<TaxOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [card, setCard] = useState<"all" | PayMethod>("all");
+  const [vatKey, setVatKey] = useState<string | null>(null);
 
   const load = useCallback(async (fy?: number) => {
     try {
@@ -65,14 +178,712 @@ export default function TaxView() {
   if (error) return <Alert type="error" showIcon message={error} />;
   if (!tax) return <Skeleton active paragraph={{ rows: 8 }} />;
 
-  const c = tax.corporate;
+  const checked = new Set(tax.steps);
+  const toggle = (key: string, done: boolean) =>
+    void saveInput(key, done ? 1 : null);
   const fyLabel = (fy: number) => `${fy} 회계연도`;
-  const shown = tax.entries.filter(
-    (entry) => card === "all" || entry.payMethod === card,
-  );
-  const missingReceipts = shown.filter(
-    (entry) => entry.payMethod === "personal_card" && !entry.slackLink,
-  ).length;
+
+  // ── 법인세 ──
+  function corporatePage(tax: TaxOverview) {
+    const c = tax.corporate;
+    const shown = tax.entries.filter(
+      (entry) => card === "all" || entry.payMethod === card,
+    );
+    const missingReceipts = shown.filter(
+      (entry) => entry.payMethod === "personal_card" && !entry.slackLink,
+    ).length;
+    const steps = CORPORATE_STEPS.filter(
+      (step) =>
+        step.id !== "interim" ||
+        tax.deadlines.some((item) => item.label.includes("중간예납")),
+    );
+    return (
+      <>
+        <Deadlines items={tax.deadlines} />
+
+        <section className="nut-panel" aria-labelledby="corp-steps">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="corp-steps">신고 절차</h2>
+              <p className="nut-panel__sub">
+                {fyLabel(tax.fiscalYear)} 법인세. 수익사업에서 난 소득에만
+                과세합니다(법인세법 제4조③).
+              </p>
+            </div>
+          </header>
+          <Checklist
+            prefix={`fy:${tax.fiscalYear}:corp:step:`}
+            steps={steps}
+            checked={checked}
+            canEdit={canEdit}
+            onToggle={toggle}
+          />
+        </section>
+
+        <section className="nut-panel" aria-labelledby="corporate">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="corporate">법인세 계산</h2>
+              <p className="nut-panel__sub">
+                세율{" "}
+                {c.rates.map((rate) => `${Math.round(rate * 100)}%`).join(" · ")}{" "}
+                (
+                {c.newRates
+                  ? "2026년 이후 시작한 사업연도"
+                  : "2025년 이전 시작한 사업연도"}
+                )
+              </p>
+            </div>
+            <strong className="nut-tax__total">{money(c.total)}</strong>
+          </header>
+          <dl className="nut-tax__lines">
+            <div>
+              <dt>과세 수익</dt>
+              <dd>{money(tax.totals.taxableGains)}</dd>
+            </div>
+            {c.deferredIn > 0 && (
+              <div className="nut-tax__detail">
+                <dt>└ 지난 회계연도에 들어온 선수금 포함</dt>
+                <dd>{money(c.deferredIn)}</dd>
+              </div>
+            )}
+            {c.deferredOut > 0 && (
+              <div className="nut-tax__detail">
+                <dt>└ 다음 회계연도로 넘긴 선수금 제외</dt>
+                <dd>{money(c.deferredOut)}</dd>
+              </div>
+            )}
+            <div className="nut-tax__detail">
+              <dt>− 매출 부가세 (수익 아님)</dt>
+              <dd>{money(c.outputVat)}</dd>
+            </div>
+            <div>
+              <dt>− 손금 비용</dt>
+              <dd>{money(tax.totals.deductibleExpenses)}</dd>
+            </div>
+            <div className="nut-tax__detail">
+              <dt>+ 공제받는 매입세액 (비용 아님)</dt>
+              <dd>{money(c.inputVat)}</dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>수익사업 소득</dt>
+              <dd>{money(c.businessIncome)}</dd>
+            </div>
+            <div>
+              <dt>
+                − 고유목적사업준비금
+                {canEdit ? (
+                  <InputNumber
+                    size="small"
+                    min={0}
+                    max={100}
+                    defaultValue={c.reserveRate}
+                    addonAfter="%"
+                    className="nut-tax__rate"
+                    onBlur={(event) => {
+                      const value = Number(event.target.value || 0);
+                      if (value !== c.reserveRate)
+                        void saveInput(
+                          `fy:${tax.fiscalYear}:reserve-rate`,
+                          value,
+                        );
+                    }}
+                  />
+                ) : (
+                  ` ${c.reserveRate}%`
+                )}
+                {c.reserveRate > 50 && (
+                  <small className="nut-negative">
+                    이자·배당 외 수익사업 소득은 50%까지만 손금입니다.
+                  </small>
+                )}
+              </dt>
+              <dd>{money(c.reserve)}</dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>과세표준</dt>
+              <dd>{money(c.taxBase)}</dd>
+            </div>
+            {c.lines.map((line) => (
+              <div key={line.from} className="nut-tax__detail">
+                <dt>
+                  {money(line.from)} 초과 ~ {money(line.to)} ×{" "}
+                  {Math.round(line.rate * 100)}%
+                </dt>
+                <dd>{money(line.tax)}</dd>
+              </div>
+            ))}
+            <div>
+              <dt>법인세</dt>
+              <dd>{money(c.tax)}</dd>
+            </div>
+            <div>
+              <dt>지방소득세 (법인세의 10%, 따로 신고)</dt>
+              <dd>{money(c.local)}</dd>
+            </div>
+          </dl>
+          <p className="nut-hint">
+            수익·비용은 부가세를 뺀 공급가액 기준입니다. 공제받지 못하는
+            매입세액은 비용에 그대로 둡니다. 비과세 수익{" "}
+            {money(tax.totals.nonTaxableGains)}, 손금불산입 비용{" "}
+            {money(tax.totals.nonDeductibleExpenses)}은 계산에서 뺐습니다.
+          </p>
+        </section>
+
+        <section className="nut-panel" aria-labelledby="classes">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="classes">분류 확인 (구분경리)</h2>
+              <p className="nut-panel__sub">
+                이 회계연도의 거래 {tax.entries.length}건. 분류를 바꾸면 세금이
+                다시 계산됩니다. 다음 회계연도에 받을 돈이 미리 들어왔다면(예:
+                12월분 11월 입금) 수입 행에서 &apos;선수금&apos;을 체크하세요.
+              </p>
+            </div>
+            <Button
+              size="small"
+              onClick={() =>
+                downloadCsv(`법인세_거래_${tax.fiscalYear}.csv`, [
+                  ["날짜", "구분", "항목", "내용", "금액", "세금 분류", "결제 수단", "선수금"],
+                  ...tax.entries.map((entry) => [
+                    entry.date,
+                    entry.type === "income" ? "수입" : "지출",
+                    entry.bucket,
+                    entry.detail,
+                    entry.amount,
+                    taxClassLabel[entry.taxClass],
+                    entry.payMethod ? payMethodLabel[entry.payMethod] : "",
+                    entry.deferred === "in"
+                      ? "지난 회계연도분"
+                      : entry.deferred === "out"
+                        ? "다음 회계연도로 넘김"
+                        : "",
+                  ]),
+                ])
+              }
+            >
+              CSV 내려받기
+            </Button>
+          </header>
+          <div className="nut-toolbar">
+            <Segmented
+              value={card}
+              options={[
+                { value: "all", label: "전체" },
+                { value: "biz_card", label: payMethodLabel.biz_card },
+                { value: "personal_card", label: payMethodLabel.personal_card },
+                { value: "biz_transfer", label: payMethodLabel.biz_transfer },
+              ]}
+              onChange={(value) => setCard(value as typeof card)}
+            />
+            {card !== "all" && (
+              <p className="nut-summary-line">
+                {shown.length}건 ·{" "}
+                {money(shown.reduce((sum, entry) => sum + entry.amount, 0))}
+                {missingReceipts > 0 && (
+                  <span className="nut-negative">
+                    {" "}
+                    · 영수증 스레드 없음 {missingReceipts}건
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+          {card !== "all" && (
+            <p className="nut-hint">
+              청구서로 들어온 지출만 결제 수단을 압니다. 직접 적은 거래는
+              &apos;전체&apos;에서 보입니다.
+            </p>
+          )}
+          <ul className="nut-list">
+            {shown.map((entry) => (
+              <li key={entry.id} className="nut-list__row">
+                <div>
+                  <strong>
+                    {entry.detail}
+                    {entry.deferred === "in" && (
+                      <>
+                        {" "}
+                        <span className="nut-status">지난 회계연도 선수금</span>
+                      </>
+                    )}
+                    {entry.deferred === "out" && (
+                      <>
+                        {" "}
+                        <span className="nut-status">다음 회계연도로 넘김</span>
+                      </>
+                    )}
+                  </strong>
+                  <RowMeta row={entry} />
+                </div>
+                <div className="nut-list__end">
+                  <span className={"nut-amount nut-amount--" + entry.type}>
+                    {entry.type === "income" ? "+" : "−"}
+                    {entry.amount.toLocaleString("ko-KR")}원
+                  </span>
+                  {entry.type === "income" && (
+                    <Checkbox
+                      checked={!!entry.deferred}
+                      disabled={!canEdit}
+                      onChange={(event) =>
+                        void saveInput(
+                          `deferred:${entry.id}`,
+                          event.target.checked ? 1 : null,
+                        )
+                      }
+                    >
+                      선수금
+                    </Checkbox>
+                  )}
+                  {canEdit ? (
+                    <Select
+                      size="small"
+                      className="nut-tax__class"
+                      value={entry.taxClass}
+                      options={(entry.type === "income"
+                        ? (["taxable_gain", "non_taxable_gain"] as const)
+                        : ([
+                            "tax_deductible_expense",
+                            "non_tax_deductible_expense",
+                            "tax",
+                          ] as const)
+                      ).map((taxClass) => ({
+                        value: taxClass,
+                        label: taxClassLabel[taxClass],
+                      }))}
+                      onChange={(taxClass) => void reclassify(entry.id, taxClass)}
+                    />
+                  ) : (
+                    <span className="nut-status">
+                      {taxClassLabel[entry.taxClass]}
+                    </span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </>
+    );
+  }
+
+  // ── 부가세 ──
+  function vatPage(tax: TaxOverview) {
+    if (!tax.vat.length)
+      return <p className="nut-hint">이 회계연도에 걸친 부가세 과세기간이 없습니다.</p>;
+    const now = today();
+    // 기본은 확정신고 기한이 아직 안 지난 첫 기.
+    const period =
+      tax.vat.find((item) => item.key === vatKey) ??
+      tax.vat.find((item) => item.due >= now) ??
+      tax.vat.at(-1)!;
+    const deadlines = tax.vat.flatMap((item): TaxDeadline[] => [
+      ...(item.prelim
+        ? [
+            item.prelim.notice
+              ? {
+                  label: `${vatLabel(item.key)} 예정고지 납부`,
+                  date: item.prelim.due,
+                  note: `고지서로 납부 · 예상 ${money(item.prelim.noticeAmount)}${item.prelim.noticeAmount < 500_000 ? " (50만원 미만이라 고지 없음)" : ""}`,
+                }
+              : { label: `${vatLabel(item.key)} 예정신고·납부`, date: item.prelim.due },
+          ]
+        : []),
+      { label: `${vatLabel(item.key)} 확정신고·납부`, date: item.due },
+    ]);
+    const steps = VAT_STEPS.filter(
+      (step) => step.id !== "prelim" || period.prelim,
+    );
+    const rowsCsv = (rows: TaxRow[], kind: "sales" | "input") =>
+      downloadCsv(
+        `부가세_${period.key}_${kind === "sales" ? "매출" : "매입세액공제"}.csv`,
+        [
+          kind === "sales"
+            ? ["날짜", "항목", "내용", "입금액", "공급가액(추정)", "세액(추정)"]
+            : ["날짜", "항목", "내용", "결제 수단", "증빙", "합계금액", "공급가액(추정)", "매입세액(추정)"],
+          ...rows.map((row) => {
+            const supply =
+              kind === "sales" && !period.included
+                ? row.amount
+                : Math.round(row.amount / 1.1);
+            const base = [row.date, row.bucket, row.detail];
+            return kind === "sales"
+              ? [...base, row.amount, supply, Math.round(supply * 0.1)]
+              : [
+                  ...base,
+                  row.payMethod ? payMethodLabel[row.payMethod] : "직접 기록",
+                  row.payMethod === "biz_card"
+                    ? "카드 전표"
+                    : row.taxInvoice
+                      ? "세금계산서"
+                      : "",
+                  row.amount,
+                  row.amount - Math.floor((row.amount * 10) / 110),
+                  Math.floor((row.amount * 10) / 110),
+                ];
+          }),
+        ],
+      );
+    return (
+      <>
+        <Deadlines items={deadlines} />
+        {tax.vat.length > 1 && (
+          <Segmented
+            className="nut-tax__periods"
+            value={period.key}
+            options={tax.vat.map((item) => ({
+              value: item.key,
+              label: vatLabel(item.key),
+            }))}
+            onChange={(value) => setVatKey(String(value))}
+          />
+        )}
+
+        <section className="nut-panel" aria-labelledby="vat-steps">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="vat-steps">{vatLabel(period.key)} 신고 절차</h2>
+              <p className="nut-panel__sub">
+                {dotted(period.start)} – {dotted(period.end)} · 확정신고{" "}
+                {dotted(period.due)}
+                {period.prelim &&
+                  (period.prelim.notice
+                    ? ` · 직전 과세기간 공급가액 ${money(period.prelim.prevSupply)} (1.5억 미만) → 예정고지 대상, ${dotted(period.prelim.due)}까지 고지서 납부`
+                    : ` · 직전 과세기간 공급가액 ${money(period.prelim.prevSupply)} → ${dotted(period.prelim.end)}까지분 예정신고 ${dotted(period.prelim.due)}`)}
+              </p>
+            </div>
+          </header>
+          <Checklist
+            prefix={`vat:${period.key}:step:`}
+            steps={steps}
+            checked={checked}
+            canEdit={canEdit}
+            onToggle={toggle}
+          />
+        </section>
+
+        <section className="nut-panel" aria-labelledby="vat">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="vat">부가세 계산</h2>
+              <p className="nut-panel__sub">
+                과세 수익 입금액에서 공급가액을, 지출 내역에서 매입세액을
+                계산합니다.
+              </p>
+            </div>
+            <strong className="nut-tax__total">
+              {money(Math.abs(period.payable))}
+            </strong>
+          </header>
+          <dl className="nut-tax__lines">
+            <div>
+              <dt>과세 수익 입금액</dt>
+              <dd>{money(period.receipts)}</dd>
+            </div>
+            <div>
+              <dt>
+                입금액에 부가세 포함
+                <Switch
+                  size="small"
+                  checked={period.included}
+                  disabled={!canEdit}
+                  onChange={(on) =>
+                    void saveInput(`vat:${period.key}:vat-included`, on ? 1 : 0)
+                  }
+                />
+              </dt>
+              <dd>공급가액 {money(period.supply)}</dd>
+            </div>
+            <div>
+              <dt>매출세액 (10%)</dt>
+              <dd>{money(period.outputTax)}</dd>
+            </div>
+            <div>
+              <dt>
+                − 매입세액
+                <span className="nut-hint">
+                  {period.inputTaxManual
+                    ? `직접 입력 (자동 계산 ${money(period.inputTaxAuto)})`
+                    : `자동: 공제 가능 지출 ${money(period.inputTaxSpend)} (${period.inputTaxCount}건: 법인카드 + 세금계산서 받은 건) × 10/110`}
+                </span>
+              </dt>
+              <dd>
+                {canEdit ? (
+                  <>
+                    <InputNumber
+                      key={`${period.key}:${period.inputTax}`}
+                      {...amountProps}
+                      defaultValue={period.inputTax}
+                      onBlur={(event) => {
+                        const value = typedAmount(event);
+                        if (value !== period.inputTax)
+                          void saveInput(`vat:${period.key}:input-tax`, value);
+                      }}
+                    />
+                    {period.inputTaxManual && (
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={() =>
+                          void saveInput(`vat:${period.key}:input-tax`, null)
+                        }
+                      >
+                        자동으로
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  money(period.inputTax)
+                )}
+              </dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>{period.payable < 0 ? "환급 예상" : "낼 부가세"}</dt>
+              <dd>{money(Math.abs(period.payable))}</dd>
+            </div>
+          </dl>
+          <p className="nut-hint">
+            예정신고·예정고지로 이미 낸 세액은 확정신고 때 뺍니다. 세금 계산
+            시작일({dotted(tax.taxStart)}) 전 거래는 넣지 않습니다.
+          </p>
+        </section>
+
+        {(
+          [
+            ["sales", "매출 — 세금계산서 발급 확인", period.salesRows, "과세 수익으로 분류한 입금입니다. 각 건에 전자세금계산서를 발급했는지 홈택스 발급 목록과 맞추세요."],
+            ["input", "매입세액 공제 대상", period.inputRows, "법인카드 전표 또는 세금계산서를 받은 손금 지출입니다. 홈택스 매입 세금계산서·사업용 카드 내역과 맞추세요."],
+          ] as const
+        ).map(([kind, title, rows, hint]) => (
+          <section key={kind} className="nut-panel" aria-labelledby={`vat-${kind}`}>
+            <header className="nut-panel__head">
+              <div>
+                <h2 id={`vat-${kind}`}>{title}</h2>
+                <p className="nut-panel__sub">
+                  {rows.length}건 ·{" "}
+                  {money(rows.reduce((total, row) => total + row.amount, 0))}.{" "}
+                  {hint}
+                </p>
+              </div>
+              <Button
+                size="small"
+                disabled={!rows.length}
+                onClick={() => rowsCsv([...rows], kind)}
+              >
+                CSV 내려받기
+              </Button>
+            </header>
+            <ul className="nut-list">
+              {rows.map((row) => (
+                <li key={row.id} className="nut-list__row">
+                  <div>
+                    <strong>{row.detail}</strong>
+                    <RowMeta row={row} />
+                  </div>
+                  <span className="nut-amount">
+                    {row.amount.toLocaleString("ko-KR")}원
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </>
+    );
+  }
+
+  // ── 원천징수세 ──
+  function withholdingPage(tax: TaxOverview) {
+    const w = tax.withholding;
+    const paidMonths = w.months.filter(
+      (row) => row.business.paid + row.other.paid > 0,
+    );
+    const deadlines: TaxDeadline[] = [
+      ...paidMonths.flatMap((row) => [
+        { label: `${monthLabel(row.month)} 지급분 원천세 신고·납부`, date: row.due },
+        { label: `${monthLabel(row.month)} 지급분 간이지급명세서`, date: row.simpleDue },
+      ]),
+      ...w.years.flatMap((year) => [
+        ...(year.businessPaid
+          ? [{ label: `${year.year}년 사업소득 지급명세서`, date: year.business, note: "간이지급명세서를 매월 모두 냈으면 면제" }]
+          : []),
+        ...(year.otherPaid
+          ? [{ label: `${year.year}년 기타소득 지급명세서`, date: year.other }]
+          : []),
+      ]),
+    ];
+    return (
+      <>
+        {paidMonths.length ? (
+          <Deadlines items={deadlines} />
+        ) : (
+          <p className="nut-hint">
+            이 회계연도에 적은 지급액이 없어 신고할 원천세가 없습니다. 외부
+            강사·프리랜서에게 돈을 주면 지급한 달에 적으세요.
+          </p>
+        )}
+
+        <section className="nut-panel" aria-labelledby="wh-steps">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="wh-steps">신고 절차 (지급한 달마다)</h2>
+              <p className="nut-panel__sub">
+                체크는 아래 달별 카드에서 합니다.
+              </p>
+            </div>
+            <label className="nut-tax__toggle">
+              반기별 납부 승인
+              <Switch
+                size="small"
+                checked={w.semiannual}
+                disabled={!canEdit}
+                onChange={(on) => void saveInput("wh:semiannual", on ? 1 : null)}
+              />
+            </label>
+          </header>
+          <ol className="nut-steps">
+            {WITHHOLDING_STEPS.map((step) => (
+              <li key={step.id}>
+                <strong>{step.title}</strong>
+                <p>{step.detail}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="nut-hint">
+            반기별 납부는 직전 연도 상시고용인원 20명 이하일 때 6월·12월에
+            관할 세무서에 신청해 승인받으면 됩니다(소득세법 제128조②). 승인을
+            받았다면 켜세요 — 기한이 7월 10일·1월 10일로 바뀝니다.
+          </p>
+        </section>
+
+        {w.legacy && (
+          <Alert
+            type="warning"
+            showIcon
+            message="예전에 회계연도 합계로 적은 지급액이 있습니다"
+            description={`사업소득 ${money(w.legacy.business)}, 기타소득 ${money(w.legacy.other)}. 원천세는 지급한 달마다 신고하므로 아래 달별로 나눠 적은 뒤 지우세요.`}
+            action={
+              canEdit && (
+                <Button
+                  size="small"
+                  onClick={async () => {
+                    await saveInput(`fy:${tax.fiscalYear}:business-paid`, null);
+                    await saveInput(`fy:${tax.fiscalYear}:other-paid`, null);
+                  }}
+                >
+                  지우기
+                </Button>
+              )
+            }
+          />
+        )}
+
+        <div className="nut-vat-grid">
+          {[...w.months].reverse().map((row) => {
+            const total =
+              row.business.national + row.business.local +
+              row.other.national + row.other.local;
+            const paid = row.business.paid + row.other.paid > 0;
+            return (
+              <section key={row.month} className="nut-panel nut-vat">
+                <div className="nut-vat__head">
+                  <strong>{monthLabel(row.month)} 지급분</strong>
+                  <span>
+                    신고·납부 {shortDate(row.due)}
+                    {paid && ` (${dDayLabel(row.due, today())})`}
+                  </span>
+                </div>
+                <dl className="nut-tax__lines">
+                  {(
+                    [
+                      ["business", "사업소득 (3.3%)"],
+                      ["other", "기타소득 (8.8%)"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <div key={key}>
+                      <dt>
+                        {label}
+                        {canEdit ? (
+                          <InputNumber
+                            key={`${row.month}:${key}:${row[key].paid}`}
+                            {...amountProps}
+                            addonBefore="지급액"
+                            defaultValue={row[key].paid}
+                            onBlur={(event) => {
+                              const value = typedAmount(event);
+                              if (value !== row[key].paid)
+                                void saveInput(
+                                  `wh:${row.month}:${key}-paid`,
+                                  value || null,
+                                );
+                            }}
+                          />
+                        ) : (
+                          ` 지급액 ${money(row[key].paid)}`
+                        )}
+                      </dt>
+                      <dd>
+                        {money(row[key].national + row[key].local)}
+                        <small>
+                          국세 {money(row[key].national)} + 지방{" "}
+                          {money(row[key].local)}
+                        </small>
+                      </dd>
+                    </div>
+                  ))}
+                  <div className="nut-tax__sub">
+                    <dt>낼 원천세</dt>
+                    <dd>{money(total)}</dd>
+                  </div>
+                </dl>
+                {paid ? (
+                  <Checklist
+                    compact
+                    prefix={`wh:${row.month}:step:`}
+                    steps={WITHHOLDING_STEPS}
+                    checked={checked}
+                    canEdit={canEdit}
+                    onToggle={toggle}
+                  />
+                ) : (
+                  <p className="nut-hint">지급이 없으면 신고할 것이 없습니다.</p>
+                )}
+              </section>
+            );
+          })}
+        </div>
+
+        <section className="nut-panel" aria-labelledby="wh-statements">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="wh-statements">지급명세서 (지급한 해 기준)</h2>
+              <p className="nut-panel__sub">
+                1년치 지급 내역을 다음 해 초에 냅니다(소득세법 제164조).
+                받는 사람별 내역은 지급할 때 받은 인적 사항으로 작성합니다.
+              </p>
+            </div>
+          </header>
+          <dl className="nut-tax__lines">
+            {w.years.map((year) => (
+              <div key={year.year}>
+                <dt>
+                  {year.year}년 지급분
+                  <small>
+                    사업소득 {dotted(year.business)}까지 · 기타소득{" "}
+                    {dotted(year.other)}까지
+                  </small>
+                </dt>
+                <dd>
+                  사업 {money(year.businessPaid)}
+                  <small>기타 {money(year.otherPaid)}</small>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </>
+    );
+  }
+
   return (
     <div className="nut-tax">
       <div className="nut-toolbar">
@@ -87,423 +898,45 @@ export default function TaxView() {
           onChange={(fy) => void load(fy)}
         />
         <p className="nut-summary-line">
-          {tax.range.start.replaceAll("-", ".")} –{" "}
-          {tax.range.end.replaceAll("-", ".")} · 법인세 신고 기한{" "}
-          {tax.filingDue.replaceAll("-", ".")}
+          {dotted(tax.range.start)} – {dotted(tax.range.end)}
         </p>
       </div>
       <p className="nut-claims__intro">
-        회계연도는 운영팀 반기와 달리 12월 1일부터 11월 30일까지입니다.
+        회계연도(사업연도)는 운영팀 반기와 달리 12월 1일부터 11월
+        30일까지입니다. 부가세 과세기간과 원천세는 달력 기준입니다.
         {tax.range.start === tax.taxStart &&
-          ` 학회는 ${tax.taxStart.replaceAll("-", ".")}부터 세금을 계산하므로 이번 회계연도는 그날부터이고, 그 전 거래는 넣지 않습니다(법인카드로 낸 돈은 손금에 넣습니다).`}{" "}
-        아래 금액은 계산을 돕기 위한 추정이며, 신고 전에 세무사와 확인하세요.
+          ` 학회는 ${dotted(tax.taxStart)}부터 세금을 계산하므로 그 전 거래는 넣지 않습니다(법인카드로 낸 돈은 법인세 손금에 넣습니다).`}{" "}
+        아래 금액과 기한은 계산을 돕기 위한 추정이며, 신고 전에 세무사와
+        확인하세요.
       </p>
-
-      <section className="nut-panel" aria-labelledby="corporate">
-        <header className="nut-panel__head">
-          <div>
-            <h2 id="corporate">법인세</h2>
-            <p className="nut-panel__sub">
-              세율{" "}
-              {c.rates.map((rate) => `${Math.round(rate * 100)}%`).join(" · ")}{" "}
-              (
-              {c.newRates
-                ? "2026년 이후 시작한 사업연도"
-                : "2025년 이전 시작한 사업연도"}
-              )
-            </p>
-          </div>
-          <strong className="nut-tax__total">{money(c.total)}</strong>
-        </header>
-        <dl className="nut-tax__lines">
-          <div>
-            <dt>과세 수익</dt>
-            <dd>{money(tax.totals.taxableGains)}</dd>
-          </div>
-          {c.deferredIn > 0 && (
-            <div className="nut-tax__detail">
-              <dt>└ 지난 회계연도에 들어온 선수금 포함</dt>
-              <dd>{money(c.deferredIn)}</dd>
-            </div>
-          )}
-          {c.deferredOut > 0 && (
-            <div className="nut-tax__detail">
-              <dt>└ 다음 회계연도로 넘긴 선수금 제외</dt>
-              <dd>{money(c.deferredOut)}</dd>
-            </div>
-          )}
-          <div className="nut-tax__detail">
-            <dt>− 매출 부가세 (수익 아님)</dt>
-            <dd>{money(c.outputVat)}</dd>
-          </div>
-          <div>
-            <dt>− 손금 비용</dt>
-            <dd>{money(tax.totals.deductibleExpenses)}</dd>
-          </div>
-          <div className="nut-tax__detail">
-            <dt>+ 공제받는 매입세액 (비용 아님)</dt>
-            <dd>{money(c.inputVat)}</dd>
-          </div>
-          <div className="nut-tax__sub">
-            <dt>수익사업 소득</dt>
-            <dd>{money(c.businessIncome)}</dd>
-          </div>
-          <div>
-            <dt>
-              − 고유목적사업준비금
-              {canEdit ? (
-                <InputNumber
-                  size="small"
-                  min={0}
-                  max={100}
-                  defaultValue={c.reserveRate}
-                  addonAfter="%"
-                  className="nut-tax__rate"
-                  onBlur={(event) => {
-                    const value = Number(event.target.value || 0);
-                    if (value !== c.reserveRate)
-                      void saveInput(
-                        `fy:${tax.fiscalYear}:reserve-rate`,
-                        value,
-                      );
-                  }}
-                />
-              ) : (
-                ` ${c.reserveRate}%`
-              )}
-            </dt>
-            <dd>{money(c.reserve)}</dd>
-          </div>
-          <div className="nut-tax__sub">
-            <dt>과세표준</dt>
-            <dd>{money(c.taxBase)}</dd>
-          </div>
-          {c.lines.map((line) => (
-            <div key={line.from} className="nut-tax__detail">
-              <dt>
-                {money(line.from)} 초과 ~ {money(line.to)} ×{" "}
-                {Math.round(line.rate * 100)}%
-              </dt>
-              <dd>{money(line.tax)}</dd>
-            </div>
-          ))}
-          <div>
-            <dt>법인세</dt>
-            <dd>{money(c.tax)}</dd>
-          </div>
-          <div>
-            <dt>지방소득세 (법인세의 10%)</dt>
-            <dd>{money(c.local)}</dd>
-          </div>
-        </dl>
-        <p className="nut-hint">
-          수익·비용은 부가세를 뺀 공급가액 기준입니다. 공제받지 못하는 매입세액은
-          비용에 그대로 둡니다. 비과세 수익 {money(tax.totals.nonTaxableGains)},
-          손금불산입 비용 {money(tax.totals.nonDeductibleExpenses)}은 계산에서
-          뺐습니다.
-        </p>
-      </section>
-
-      <section className="nut-panel" aria-labelledby="vat">
-        <header className="nut-panel__head">
-          <div>
-            <h2 id="vat">부가세</h2>
-            <p className="nut-panel__sub">
-              달력 기준 1기(1~6월)·2기(7~12월). 과세 수익 입금액에서 공급가액을
-              계산합니다. 매입세액은 지출 내역에서 자동으로 계산합니다.
-            </p>
-          </div>
-        </header>
-        <div className="nut-vat-grid">
-          {tax.vat.map((period) => (
-            <div key={period.key} className="nut-vat">
-              <div className="nut-vat__head">
-                <strong>
-                  {period.key.slice(0, 4)}년{" "}
-                  {period.key.endsWith("-1") ? "1기" : "2기"}
-                </strong>
-                <span>신고 {shortDate(period.due)}</span>
-              </div>
-              <dl className="nut-tax__lines">
-                <div>
-                  <dt>과세 수익 입금액</dt>
-                  <dd>{money(period.receipts)}</dd>
-                </div>
-                <div>
-                  <dt>
-                    입금액에 부가세 포함
-                    <Switch
-                      size="small"
-                      checked={period.included}
-                      disabled={!canEdit}
-                      onChange={(checked) =>
-                        void saveInput(
-                          `vat:${period.key}:vat-included`,
-                          checked ? 1 : 0,
-                        )
-                      }
-                    />
-                  </dt>
-                  <dd>공급가액 {money(period.supply)}</dd>
-                </div>
-                <div>
-                  <dt>매출세액 (10%)</dt>
-                  <dd>{money(period.outputTax)}</dd>
-                </div>
-                <div>
-                  <dt>
-                    − 매입세액
-                    <span className="nut-hint">
-                      {period.inputTaxManual
-                        ? `직접 입력 (자동 계산 ${money(period.inputTaxAuto)})`
-                        : `자동: 공제 가능 지출 ${money(period.inputTaxSpend)} (${period.inputTaxCount}건: 법인카드 + 세금계산서 받은 건) × 10/110`}
-                    </span>
-                  </dt>
-                  <dd>
-                    {canEdit ? (
-                      <>
-                        <InputNumber
-                          key={`${period.key}:${period.inputTax}`}
-                          size="small"
-                          min={0}
-                          defaultValue={period.inputTax}
-                          addonAfter="원"
-                          className="nut-tax__amount"
-                          formatter={(input) =>
-                            input ? Number(input).toLocaleString("ko-KR") : ""
-                          }
-                          parser={(input) =>
-                            Number((input ?? "").replace(/[^\d]/g, ""))
-                          }
-                          onBlur={(event) => {
-                            const value = Number(
-                              event.target.value.replace(/[^\d]/g, "") || 0,
-                            );
-                            if (value !== period.inputTax)
-                              void saveInput(
-                                `vat:${period.key}:input-tax`,
-                                value,
-                              );
-                          }}
-                        />
-                        {period.inputTaxManual && (
-                          <Button
-                            type="link"
-                            size="small"
-                            onClick={() =>
-                              void saveInput(`vat:${period.key}:input-tax`, null)
-                            }
-                          >
-                            자동으로
-                          </Button>
-                        )}
-                      </>
-                    ) : (
-                      money(period.inputTax)
-                    )}
-                  </dd>
-                </div>
-                <div className="nut-tax__sub">
-                  <dt>{period.payable < 0 ? "환급 예상" : "낼 부가세"}</dt>
-                  <dd>{money(Math.abs(period.payable))}</dd>
-                </div>
-              </dl>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="nut-panel" aria-labelledby="withholding">
-        <header className="nut-panel__head">
-          <div>
-            <h2 id="withholding">원천징수세</h2>
-            <p className="nut-panel__sub">
-              외부 강연자·프리랜서에게 준 돈. 지급한 다음 달 10일까지
-              신고·납부합니다.
-            </p>
-          </div>
-        </header>
-        <dl className="nut-tax__lines">
-          {(
-            [
-              ["business", "사업소득 (3.3%)", "프리랜서 용역비 등"],
-              ["other", "기타소득 (8.8%)", "일시적인 강연료 등 (필요경비 60%)"],
-            ] as const
-          ).map(([kind, label, hint]) => {
-            const row = tax.withholding[kind];
-            return (
-              <div key={kind}>
-                <dt>
-                  {label}
-                  <small>{hint}</small>
-                  {canEdit ? (
-                    <InputNumber
-                      size="small"
-                      min={0}
-                      defaultValue={row.paid}
-                      addonBefore="지급액"
-                      addonAfter="원"
-                      className="nut-tax__amount"
-                      formatter={(input) =>
-                        input ? Number(input).toLocaleString("ko-KR") : ""
-                      }
-                      parser={(input) =>
-                        Number((input ?? "").replace(/[^\d]/g, ""))
-                      }
-                      onBlur={(event) => {
-                        const value = Number(
-                          event.target.value.replace(/[^\d]/g, "") || 0,
-                        );
-                        if (value !== row.paid)
-                          void saveInput(
-                            `fy:${tax.fiscalYear}:${kind}-paid`,
-                            value,
-                          );
-                      }}
-                    />
-                  ) : (
-                    ` 지급액 ${money(row.paid)}`
-                  )}
-                </dt>
-                <dd>
-                  {money(row.national + row.local)}
-                  <small>
-                    국세 {money(row.national)} + 지방 {money(row.local)}
-                  </small>
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      </section>
-
-      <section className="nut-panel" aria-labelledby="classes">
-        <header className="nut-panel__head">
-          <div>
-            <h2 id="classes">분류 확인</h2>
-            <p className="nut-panel__sub">
-              이 회계연도의 거래 {tax.entries.length}건. 분류를 바꾸면 위 세금이
-              다시 계산됩니다. 다음 회계연도에 받을 돈이 미리 들어왔다면(예: 12월분
-              11월 입금) 수입 행에서 &apos;선수금&apos;을 체크하세요.
-            </p>
-          </div>
-        </header>
-        <div className="nut-toolbar">
-          <Segmented
-            value={card}
-            options={[
-              { value: "all", label: "전체" },
-              { value: "biz_card", label: payMethodLabel.biz_card },
-              { value: "personal_card", label: payMethodLabel.personal_card },
-              { value: "biz_transfer", label: payMethodLabel.biz_transfer },
-            ]}
-            onChange={(value) => setCard(value as typeof card)}
-          />
-          {card !== "all" && (
-            <p className="nut-summary-line">
-              {shown.length}건 ·{" "}
-              {money(shown.reduce((sum, entry) => sum + entry.amount, 0))}
-              {missingReceipts > 0 && (
-                <span className="nut-negative">
-                  {" "}
-                  · 영수증 스레드 없음 {missingReceipts}건
-                </span>
-              )}
-            </p>
-          )}
-        </div>
-        {card !== "all" && (
-          <p className="nut-hint">
-            청구서로 들어온 지출만 결제 수단을 압니다. 직접 적은 거래는
-            &apos;전체&apos;에서 보입니다.
-          </p>
-        )}
-        <ul className="nut-list">
-          {shown.map((entry) => (
-            <li key={entry.id} className="nut-list__row">
-              <div>
-                <strong>
-                  {entry.detail}
-                  {entry.deferred === "in" && (
-                    <>{" "}<span className="nut-status">지난 회계연도 선수금</span></>
-                  )}
-                  {entry.deferred === "out" && (
-                    <>{" "}<span className="nut-status">다음 회계연도로 넘김</span></>
-                  )}
-                </strong>
-                <span>
-                  {shortDate(entry.date)} · {entry.bucket}
-                  {entry.payMethod && ` · ${payMethodLabel[entry.payMethod]}`}
-                  {entry.payMethod && entry.payMethod !== "biz_card" &&
-                    (entry.taxInvoice ? " · 세금계산서 받음" : " · 세금계산서 없음")}
-                  {entry.slackLink ? (
-                    <>
-                      {" · "}
-                      <a
-                        href={entry.slackLink}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Slack 스레드
-                      </a>
-                    </>
-                  ) : (
-                    entry.payMethod === "personal_card" && (
-                      <span className="nut-negative">
-                        {" "}
-                        · 영수증 스레드 없음
-                      </span>
-                    )
-                  )}
-                </span>
-              </div>
-              <div className="nut-list__end">
-                <span className={"nut-amount nut-amount--" + entry.type}>
-                  {entry.type === "income" ? "+" : "−"}
-                  {entry.amount.toLocaleString("ko-KR")}원
-                </span>
-                {entry.type === "income" && (
-                  <Checkbox
-                    checked={!!entry.deferred}
-                    disabled={!canEdit}
-                    onChange={(event) =>
-                      void saveInput(
-                        `deferred:${entry.id}`,
-                        event.target.checked ? 1 : null,
-                      )
-                    }
-                  >
-                    선수금
-                  </Checkbox>
-                )}
-                {canEdit ? (
-                  <Select
-                    size="small"
-                    className="nut-tax__class"
-                    value={entry.taxClass}
-                    options={(entry.type === "income"
-                      ? (["taxable_gain", "non_taxable_gain"] as const)
-                      : ([
-                          "tax_deductible_expense",
-                          "non_tax_deductible_expense",
-                          "tax",
-                        ] as const)
-                    ).map((taxClass) => ({
-                      value: taxClass,
-                      label: taxClassLabel[taxClass],
-                    }))}
-                    onChange={(taxClass) => void reclassify(entry.id, taxClass)}
-                  />
-                ) : (
-                  <span className="nut-status">
-                    {taxClassLabel[entry.taxClass]}
-                  </span>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {kind === "corporate" && corporatePage(tax)}
+      {kind === "vat" && vatPage(tax)}
+      {kind === "withholding" && withholdingPage(tax)}
     </div>
+  );
+}
+
+// 거래 한 줄의 날짜·항목·결제 수단·증빙.
+function RowMeta({ row }: { row: TaxRow }) {
+  return (
+    <span>
+      {shortDate(row.date)} · {row.bucket}
+      {row.payMethod && ` · ${payMethodLabel[row.payMethod]}`}
+      {row.payMethod &&
+        row.payMethod !== "biz_card" &&
+        (row.taxInvoice ? " · 세금계산서 받음" : " · 세금계산서 없음")}
+      {row.slackLink ? (
+        <>
+          {" · "}
+          <a href={row.slackLink} target="_blank" rel="noreferrer">
+            Slack 스레드
+          </a>
+        </>
+      ) : (
+        row.payMethod === "personal_card" && (
+          <span className="nut-negative"> · 영수증 스레드 없음</span>
+        )
+      )}
+    </span>
   );
 }
