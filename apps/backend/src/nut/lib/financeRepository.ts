@@ -669,6 +669,7 @@ export async function getFinanceOverview(
       memberCount: contract.memberCount ?? undefined,
       incomeLineId: contract.incomeLineId ?? undefined,
       note: contract.note ?? undefined,
+      pastProjectId: contract.pastProjectId ?? undefined,
       ...contractNumbers(input, rules, linked.get(contract.id) ?? { received: 0, paidOut: 0 }, periodEnd),
     };
   });

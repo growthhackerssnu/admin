@@ -1,9 +1,9 @@
 import { Input, InputNumber, Popconfirm, Select } from "antd";
-import { Fragment, useState, type FocusEvent } from "react";
+import { Fragment, useEffect, useState, type FocusEvent } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { contractApi, type ContractInput } from "../api";
 import { money, shortDate, useNut } from "../shared";
-import type { ContractStatus, ContractType, ProjectContract } from "../types";
+import type { ContractStatus, ContractType, ProjectContract, ProjectSuggestion } from "../types";
 
 export const contractTypeLabel: Record<ContractType, string> = {
   regular: "정규",
@@ -34,6 +34,11 @@ const amountProps = {
 export default function ContractsView() {
   const { data } = useNut();
   const [editing, setEditing] = useState<string | "new" | null>(null);
+  // '계약으로 추가'로 연 새 계약 폼의 초안.
+  const [draft, setDraft] = useState<ProjectSuggestion["draft"]>(null);
+  const projects = usePeriodProjects();
+  const projectOf = (row: ProjectContract) =>
+    projects.list?.find((project) => project.id === row.pastProjectId);
   const live = data.contracts.filter((row) => row.status !== "cancelled");
   const sum = (pick: (row: ProjectContract) => number) =>
     live.reduce((total, row) => total + pick(row), 0);
@@ -50,7 +55,14 @@ export default function ContractsView() {
         </p>
         <span className="nut-spacer" />
         {data.viewer.canEdit && (
-          <Button onClick={() => setEditing("new")}>계약 추가</Button>
+          <Button
+            onClick={() => {
+              setDraft(null);
+              setEditing("new");
+            }}
+          >
+            계약 추가
+          </Button>
         )}
       </div>
       <p className="nut-claims__intro">
@@ -59,10 +71,23 @@ export default function ContractsView() {
         넣습니다. 선입금·잔금이 들어오면 계약의 '수정'에서 그 거래를 이으세요.
       </p>
 
+      <PeriodProjects
+        projects={projects}
+        onAdd={(next) => {
+          setDraft(next);
+          setEditing("new");
+        }}
+      />
+
       <Rules />
 
       {editing === "new" && (
-        <ContractForm onDone={() => setEditing(null)} />
+        <ContractForm
+          key={draft?.pastProjectId ?? "new"}
+          draft={draft}
+          projects={projects.list ?? []}
+          onDone={() => setEditing(null)}
+        />
       )}
 
       <section className="nut-panel nut-accounts__table-wrap" aria-label="프로젝트 계약">
@@ -98,13 +123,20 @@ export default function ContractsView() {
                         {row.contractDate && ` · ${shortDate(row.contractDate)}`}
                         {row.memberCount ? ` · ${row.memberCount}명` : ""}
                       </small>
+                      <ProjectLink project={projectOf(row)} />
                     </th>
                     <td>
                       <span className="nut-card-chip nut-card-chip--biz">
                         {contractTypeLabel[row.type]} {row.share}%
                       </span>
                     </td>
-                    <td>{money(row.supply)}</td>
+                    <td>
+                      {row.supply === 0 && row.status !== "cancelled" ? (
+                        <span className="nut-negative">공급가액 입력 필요</span>
+                      ) : (
+                        money(row.supply)
+                      )}
+                    </td>
                     <td>{money(row.vat)}</td>
                     <td>{money(row.total)}</td>
                     <td>{money(row.received)}</td>
@@ -130,7 +162,11 @@ export default function ContractsView() {
                   {editing === row.id && (
                     <tr>
                       <td colSpan={columns}>
-                        <ContractForm contract={row} onDone={() => setEditing(null)} />
+                        <ContractForm
+                          contract={row}
+                          projects={projects.list ?? []}
+                          onDone={() => setEditing(null)}
+                        />
                       </td>
                     </tr>
                   )}
@@ -141,6 +177,142 @@ export default function ContractsView() {
         )}
       </section>
     </div>
+  );
+}
+
+// 이 반기 분기(하반기면 3Q·4Q)의 DH 프로젝트. 계약 연결 상태는 계약이 바뀔 때마다 다시 읽는다.
+function usePeriodProjects() {
+  const { data } = useNut();
+  const [list, setList] = useState<ProjectSuggestion[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    contractApi.projects(data.period.id).then(
+      (next) => {
+        if (!alive) return;
+        setList(next);
+        setError(null);
+      },
+      (err: unknown) => {
+        if (alive) setError(err instanceof Error ? err.message : "프로젝트를 불러오지 못했습니다.");
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [data.period.id, data.contracts]);
+  return { list, error };
+}
+
+function ProjectLink({ project }: { project?: ProjectSuggestion }) {
+  if (!project) return null;
+  return (
+    <small>
+      <span className="nut-card-chip">{project.label}</span> {project.company}
+      {project.notionPageId && (
+        <>
+          {" · "}
+          <a href={`/projects/${project.notionPageId}`}>백서</a>
+        </>
+      )}
+    </small>
+  );
+}
+
+// 계약을 자동으로 만들지 않는다 — 공급가액은 사람이 적어야 해서 제안만 하고, 누르면 만든다.
+function PeriodProjects({
+  projects,
+  onAdd,
+}: {
+  projects: ReturnType<typeof usePeriodProjects>;
+  onAdd: (draft: NonNullable<ProjectSuggestion["draft"]>) => void;
+}) {
+  const { data, run } = useNut();
+  const missing = (projects.list ?? []).filter((project) => project.draft);
+  const contractName = (id: string) => data.contracts.find((row) => row.id === id)?.name;
+  return (
+    <section className="nut-panel" aria-labelledby="period-projects">
+      <header className="nut-panel__head">
+        <div>
+          <h2 id="period-projects">이 반기 프로젝트</h2>
+          <p className="nut-panel__sub">
+            {data.period.label}에 속한 분기의 프로젝트입니다(DH 프로젝트 · 백서).
+            계약이 없는 프로젝트는 이름·유형·상태·인원을 채워 추가합니다 —
+            공급가액은 직접 적으세요.
+          </p>
+        </div>
+        {data.viewer.canEdit && missing.length > 1 && (
+          <Popconfirm
+            title={`계약 없는 프로젝트 ${missing.length}개를 계약으로 추가할까요?`}
+            description="공급가액은 비워 두고 만듭니다. 만든 뒤 '수정'에서 적으세요."
+            okText="모두 추가"
+            cancelText="그대로 두기"
+            onConfirm={() =>
+              run(
+                () => contractApi.addProjects(data.period.id, missing.map((project) => project.id)),
+                `계약 ${missing.length}건을 추가했습니다. 공급가액을 적으세요.`,
+              )
+            }
+          >
+            <Button>모두 추가</Button>
+          </Popconfirm>
+        )}
+      </header>
+      {projects.error ? (
+        <p className="nut-negative">{projects.error}</p>
+      ) : !projects.list ? (
+        <p className="nut-hint">불러오는 중…</p>
+      ) : projects.list.length === 0 ? (
+        <p className="nut-empty">이 반기 분기에 등록된 프로젝트가 없습니다.</p>
+      ) : (
+        <table className="nut-accounts__table nut-contracts__table">
+          <thead>
+            <tr>
+              <th>분기</th>
+              <th>프로젝트</th>
+              <th>계약</th>
+            </tr>
+          </thead>
+          <tbody>
+            {projects.list.map((project) => (
+              <tr key={project.id}>
+                <td>
+                  <span className="nut-card-chip">{project.label}</span>
+                </td>
+                <th>
+                  {project.company} · {project.title}
+                  <small>
+                    {project.memberCount ? `${project.memberCount}명` : "인원 미상"}
+                    {project.notionPageId && (
+                      <>
+                        {" · "}
+                        <a href={`/projects/${project.notionPageId}`}>백서</a>
+                      </>
+                    )}
+                  </small>
+                </th>
+                <td>
+                  {project.draft ? (
+                    data.viewer.canEdit ? (
+                      <Button size="small" onClick={() => onAdd(project.draft!)}>
+                        계약으로 추가
+                      </Button>
+                    ) : (
+                      <span className="nut-hint">계약 없음</span>
+                    )
+                  ) : (
+                    <>
+                      계약 있음
+                      <small>{contractName(project.contractId!) ?? "다른 반기 계약"}</small>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }
 
@@ -196,24 +368,29 @@ function Rules() {
 
 function ContractForm({
   contract,
+  draft,
+  projects,
   onDone,
 }: {
   contract?: ProjectContract;
+  draft?: ProjectSuggestion["draft"];
+  projects: ProjectSuggestion[];
   onDone: () => void;
 }) {
   const { data, run } = useNut();
   const [value, setValue] = useState<ContractInput>({
     id: contract?.id,
-    name: contract?.name ?? "",
-    type: contract?.type ?? "regular",
-    status: contract?.status ?? "planned",
+    name: contract?.name ?? draft?.name ?? "",
+    type: contract?.type ?? draft?.type ?? "regular",
+    status: contract?.status ?? draft?.status ?? "planned",
     supplyAmount: contract?.supply ?? 0,
     contractDate: contract?.contractDate ?? null,
     schedule: contract?.schedule ?? [],
     payoutMonth: contract?.payoutMonthInput ?? null,
-    memberCount: contract?.memberCount ?? null,
+    memberCount: contract?.memberCount ?? draft?.memberCount ?? null,
     incomeLineId: contract?.incomeLineId ?? null,
     note: contract?.note ?? null,
+    pastProjectId: contract?.pastProjectId ?? draft?.pastProjectId ?? null,
     ledgerIds: data.ledger
       .filter((entry) => contract && entry.contractId === contract.id)
       .map((entry) => entry.id),
@@ -223,6 +400,12 @@ function ContractForm({
   const share = data.contractRules.share[value.type];
   const payout = value.supplyAmount - Math.round((value.supplyAmount * share) / 100);
   // 이 계약에 이을 수 있는 거래: 다른 계약에 안 이은 것. 수입은 선입금·잔금, 지출은 용역비·원천세·부가세.
+  // 이을 수 있는 프로젝트: 계약이 없는 것과 이 계약에 이은 것.
+  const linkableProjects = projects.filter(
+    (project) => !project.contractId || project.contractId === contract?.id,
+  );
+  // 프로젝트에서 만든 새 계약은 공급가액을 꼭 적는다.
+  const needsSupply = !contract && Boolean(draft) && !value.supplyAmount;
   const linkable = data.ledger.filter(
     (entry) => !entry.contractId || entry.contractId === contract?.id,
   );
@@ -256,6 +439,7 @@ function ContractForm({
           value={value.supplyAmount}
           onChange={(supplyAmount) => set({ supplyAmount: supplyAmount ?? 0 })}
         />
+        {needsSupply && <small className="nut-negative">공급가액을 입력하세요.</small>}
         <small>
           부가세 {money(Math.round(value.supplyAmount * 0.1))} · 합계{" "}
           {money(value.supplyAmount + Math.round(value.supplyAmount * 0.1))}
@@ -288,6 +472,22 @@ function ContractForm({
           value={value.memberCount}
           onChange={(memberCount) => set({ memberCount: memberCount || null })}
         />
+      </label>
+      <label>
+        DH 프로젝트
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="연결 안 함"
+          value={value.pastProjectId ?? undefined}
+          options={linkableProjects.map((project) => ({
+            value: project.id,
+            label: `${project.label} ${project.company} · ${project.title}`,
+          }))}
+          onChange={(pastProjectId) => set({ pastProjectId: pastProjectId ?? null })}
+        />
+        <small>비우면 연결을 풉니다. 이 반기 분기의 프로젝트만 고를 수 있습니다.</small>
       </label>
       <label>
         수입 계획 줄
@@ -402,7 +602,7 @@ function ContractForm({
         <Button onClick={onDone}>취소</Button>
         <Button
           type="primary"
-          disabled={!value.name.trim()}
+          disabled={!value.name.trim() || needsSupply}
           onClick={async () => {
             if (
               await run(

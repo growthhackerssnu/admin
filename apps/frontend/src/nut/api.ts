@@ -7,6 +7,7 @@ import type {
   Excuse,
   FinanceOverview,
   PayMethod,
+  ProjectSuggestion,
   TaxClass,
   TaxOverview,
 } from "./types";
@@ -151,6 +152,7 @@ export type ContractInput = {
   memberCount: number | null;
   incomeLineId: string | null;
   note: string | null;
+  pastProjectId?: string | null;
   ledgerIds?: string[];
 };
 
@@ -158,6 +160,13 @@ export const contractApi = {
   save: (periodId: string, input: ContractInput) =>
     send("contracts", input.id ? "PATCH" : "POST", { periodId, ...input }),
   remove: (id: string) => send("contracts", "DELETE", { id }),
+  projects: (periodId: string) =>
+    request<ProjectSuggestion[]>(
+      `/api/v1/finance/contracts/projects?period=${encodeURIComponent(periodId)}`,
+    ),
+  // 프로젝트들을 공급가액 0인 계약으로 한 번에 만든다.
+  addProjects: (periodId: string, projectIds: string[]) =>
+    send("contracts/projects", "POST", { periodId, projectIds }),
   // key: rule:share:<type> | rule:withholding-rate. null이면 기본값.
   setRule: (periodId: string, key: string, value: number | null) =>
     request<FinanceOverview>("/api/v1/finance/contracts", {

@@ -151,6 +151,8 @@ export interface ProjectContract {
   memberCount?: number;
   incomeLineId?: string;
   note?: string;
+  // 이은 DH 프로젝트(dh.past_projects.id).
+  pastProjectId?: string;
   supply: number;
   vat: number;
   total: number;
@@ -165,6 +167,27 @@ export interface ProjectContract {
   toReceive: number;
   toPay: number;
   installments: Array<{ date: string; supply: number; vat: number }>;
+}
+
+// 이 반기 분기의 DH 프로젝트와 계약 연결 상태. 계약이 없으면 draft(계약 초안)가 온다.
+export interface ProjectSuggestion {
+  id: string;
+  notionPageId: string | null;
+  title: string;
+  company: string;
+  year: number;
+  quarter: number;
+  // "26-3Q Side" 같은 분기 표기(백서 우선).
+  label: string;
+  memberCount: number | null;
+  contractId: string | null;
+  draft: {
+    name: string;
+    type: ContractType;
+    status: ContractStatus;
+    memberCount: number | null;
+    pastProjectId: string;
+  } | null;
 }
 
 export interface ContractRules {

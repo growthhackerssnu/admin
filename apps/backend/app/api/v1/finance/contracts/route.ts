@@ -18,6 +18,7 @@ const contract = z.object({
   memberCount: z.number().int().positive().nullable(),
   incomeLineId: z.string().nullable(),
   note: z.string().trim().nullable(),
+  pastProjectId: z.string().nullable().optional(),
   ledgerIds: z.array(z.string()).max(200).optional(),
 });
 
