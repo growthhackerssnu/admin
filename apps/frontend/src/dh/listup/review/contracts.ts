@@ -12,6 +12,8 @@ export type ReviewStatus =
 export interface Actor {
   id: string;
   name: string;
+  /** 그핵드인 프로필 사진. 프로필을 인증하지 않았으면 없다. */
+  photo?: string | null;
 }
 export interface Recipient {
   name: string;
@@ -194,7 +196,12 @@ export const reviewLabels: Record<ReviewStatus, string> = {
   rejected_fit: "부적합",
   rejected_contact: "연락처 없음",
 };
-export const currentActor: Actor = { id: "preview-a", name: "샘플 팀원 A" };
+/** 미리보기용 프로필 사진: 색 배경 실루엣(외부 이미지 없이). */
+export const previewPhoto = (color: string) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="${color}"/><circle cx="20" cy="16" r="7" fill="#fff" fill-opacity=".9"/><path d="M6 40c1-9 7-13 14-13s13 4 14 13z" fill="#fff" fill-opacity=".9"/></svg>`,
+  )}`;
+export const currentActor: Actor = { id: "preview-a", name: "샘플 팀원 A", photo: previewPhoto("#6c8ebf") };
 export const safeUrl = (value: string) => {
   try {
     const url = new URL(value);

@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
 import { reviewCandidateInclude, serializeReviewCandidate } from "@/dh/lib/humanReview/serializers";
+import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 import { ApiError } from "@/dh/lib/errors";
 import { buildPage, parseCursor, parseLimit } from "@/dh/lib/pagination";
 import { prisma } from "@/lib/prisma";
@@ -44,17 +45,20 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       } } },
     } : {}),
   };
-  const rows = await prisma.candidate.findMany({
-    where,
-    include: reviewCandidateInclude,
-    take: limit + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  });
+  const [rows, photo] = await Promise.all([
+    prisma.candidate.findMany({
+      where,
+      include: reviewCandidateInclude,
+      take: limit + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
+    loadPhotoFinder(),
+  ]);
   const page = buildPage(rows, limit);
   return {
     body: {
-      data: page.items.map((row) => serializeReviewCandidate(row, member.id)),
+      data: page.items.map((row) => serializeReviewCandidate(row, member.id, photo)),
       page: { nextCursor: page.nextCursor, hasMore: page.hasMore },
     },
   };

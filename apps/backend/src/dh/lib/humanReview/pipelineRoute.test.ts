@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   prisma: { $queryRaw: vi.fn(), $executeRaw: vi.fn(), pastProject: { findMany: vi.fn() }, member: { findMany: vi.fn() } },
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
+vi.mock("@/hr/lib/memberPhotos", () => ({
+  memberPeople: async () => new Map([["member-2", { personId: "p-2", photo: "https://x/2.png" }]]),
+}));
 vi.mock("@/dh/lib/listup/apiHandler", () => ({
   withListupApiHandler: (handler: (...args: unknown[]) => unknown) =>
     (req: unknown, context: { params: unknown }) => handler(req, { member: mocks.member, params: context.params }),
@@ -39,7 +42,7 @@ describe("GET /pipeline", () => {
     const data = await board("limit=1");
     const col = (s: string) => data.stages.find((x) => x.stage === s)!;
     expect(data.stages.map((s) => s.stage)).toEqual(["candidate", "contacted", "discussing", "won", "completed", "closed"]);
-    expect(col("discussing").cards[0]).toMatchObject({ id: "a", owner: { name: "박지윤" } });
+    expect(col("discussing").cards[0]).toMatchObject({ id: "a", owner: { name: "박지윤", photo: "https://x/2.png" } });
     expect(col("closed").count).toBe(1);
     expect(col("won").cards[0]).toMatchObject({ id: "c", autoStage: "contacted", override: { setBy: { name: "박지윤" } } });
     expect(col("contacted")).toMatchObject({ count: 2, hasMore: true });

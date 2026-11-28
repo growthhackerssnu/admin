@@ -1,3 +1,4 @@
+import { PersonName } from "@/components/ui/person-avatar";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -165,7 +166,7 @@ export function HistoryComposer({
         </div>
         {!owned && (
           <p className="hw-muted" role="status">
-            {work.owner.name} 담당 · 조회만 가능
+            <PersonName name={work.owner.name} photo={work.owner.photo} size={16} /> 담당 · 조회만 가능
           </p>
         )}
         {sent ? (

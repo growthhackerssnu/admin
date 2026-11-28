@@ -60,6 +60,8 @@ export interface HistoryProject {
   status: ProjectStatus | null;
   summary: string;
   ownerName: string;
+  /** 담당자 그핵드인 프로필 사진. */
+  ownerPhoto?: string | null;
   contactName: string;
   resultUrl: string;
   version: number;

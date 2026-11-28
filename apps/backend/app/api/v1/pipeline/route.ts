@@ -12,6 +12,7 @@ import {
 } from "@/dh/lib/humanReview/pipeline";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { memberPeople } from "@/hr/lib/memberPhotos";
 
 const queryInput = z.object({
   query: z.string().trim().max(200).optional(),
@@ -125,11 +126,13 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const focused = filtered.filter((c) =>
     q.focus === "projects" ? c.projectCount > 0 : q.focus === "active" ? c.active : q.focus === "recontact" ? c.recontact : true);
   const touched = (c: (typeof cards)[number]) => (c.lastTouchAt ? Date.parse(c.lastTouchAt) : 0);
-  const owners = await prisma.member.findMany({
-    where: { id: { in: [...new Set(focused.flatMap((c) => [c.ownerId, c.override?.setById].filter((id): id is string => Boolean(id))))] } },
-    select: { id: true, displayName: true },
-  });
+  const people = [...new Set(focused.flatMap((c) => [c.ownerId, c.override?.setById].filter((id): id is string => Boolean(id))))];
+  const [owners, photos] = await Promise.all([
+    prisma.member.findMany({ where: { id: { in: people } }, select: { id: true, displayName: true } }),
+    memberPeople(people),
+  ]);
   const name = new Map(owners.map((m) => [m.id, m.displayName]));
+  const photo = (id: string) => photos.get(id)?.photo ?? null;
   const stages = (q.stage ? [q.stage] : pipelineStages).map((stage) => {
     const column = focused.filter((c) => c.stage === stage).sort((a, b) => touched(b) - touched(a) || a.name.localeCompare(b.name, "ko"));
     const page = column.slice(q.offset, q.offset + q.limit);
@@ -139,7 +142,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       hasMore: q.offset + page.length < column.length,
       cards: page.map(({ ownerId, override, active: _active, ...card }) => ({
         ...card,
-        owner: ownerId ? { id: ownerId, name: name.get(ownerId) ?? "담당자 미확인" } : null,
+        owner: ownerId ? { id: ownerId, name: name.get(ownerId) ?? "담당자 미확인", photo: photo(ownerId) } : null,
         override: override
           ? { setAt: override.setAt, setBy: override.setById ? { id: override.setById, name: name.get(override.setById) ?? "" } : null }
           : null,

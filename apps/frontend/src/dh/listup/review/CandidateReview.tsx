@@ -1,3 +1,4 @@
+import { PersonName } from "@/components/ui/person-avatar";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -298,7 +299,7 @@ export function CandidateReview({
           <WorkspaceStatus tone={candidate.reviewStatus === "approved" ? "success" : candidate.reviewStatus === "rejected_fit" ? "danger" : candidate.reviewStatus === "rejected_contact" ? "warning" : candidate.reviewStatus === "reviewing" ? "info" : "neutral"}>
             {reviewLabels[candidate.reviewStatus]}
           </WorkspaceStatus>
-          <span>{candidate.owner?.name ?? "담당자 미배정"}</span>
+          {candidate.owner ? <PersonName name={candidate.owner.name} photo={candidate.owner.photo} /> : <span>담당자 미배정</span>}
           <SourceLink url={candidate.website}>홈페이지</SourceLink>
           <SourceLink url={candidate.sourceUrl}>발견 원문</SourceLink>
         </div>
@@ -424,7 +425,7 @@ export function CandidateReview({
             <strong>최근 판단 · {reviewLabels[decision.status]}</strong>
             <p>{decision.note || "별도 메모 없음"}</p>
             <small>
-              {decision.actor.name} ·{" "}
+              <PersonName name={decision.actor.name} photo={decision.actor.photo} size={16} /> ·{" "}
               {new Date(decision.at).toLocaleString("ko-KR")}
               {decision.status === "rejected_contact" &&
                 " · fit 적합 판단 유지"}

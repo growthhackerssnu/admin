@@ -496,18 +496,6 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
-.pb-avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--ds-brand-100);
-  color: var(--ds-brand-700);
-  font-size: 11px;
-  font-weight: 600;
-}
 .hw-layout-toggle {
   display: inline-flex;
   padding: 2px;

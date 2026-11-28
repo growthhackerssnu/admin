@@ -192,7 +192,7 @@ export class LiveHistoryRepository implements HistoryRepository {
             this.api.request<{ userId: string; displayName: string }>("/me"),
             this.api.request<{ canManage: boolean }>("/review-queue/summary"),
             this.api.request<{
-              items: { id: string; displayName: string }[];
+              items: { id: string; displayName: string; photo?: string | null }[];
               nextCursor: string | null;
             }>("/members?active=false"),
             this.api.request<{
@@ -210,6 +210,7 @@ export class LiveHistoryRepository implements HistoryRepository {
         this.owners = allMembers.data.items.map((m) => ({
           id: m.id,
           name: m.displayName,
+          photo: m.photo ?? null,
         }));
         this.members = activeMembers.data.items.map((m) => ({
           id: m.id,
@@ -249,6 +250,10 @@ export class LiveHistoryRepository implements HistoryRepository {
       ? quarterLabel(this.quarters.find((q) => q.id === id)!)
       : "분기 미기록";
   }
+  /** 응답의 담당자에 회원 목록의 프로필 사진을 붙인다. */
+  private person(actor: Actor): Actor {
+    return { ...actor, photo: actor.photo ?? this.owners.find((m) => m.id === actor.id)?.photo ?? null };
+  }
   private project(
     p: Project,
     contacts: HistoryRecipient[] = [],
@@ -260,6 +265,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       ownerName:
         this.owners.find((m) => m.id === p.ownerId)?.name ??
         (p.ownerId ? "담당자 미확인" : ""),
+      ownerPhoto: this.owners.find((m) => m.id === p.ownerId)?.photo ?? null,
       contactName:
         contacts.find((c) => c.contactId === p.contactId)?.name ??
         (p.contactId ? "관계자 미확인" : ""),
@@ -277,11 +283,12 @@ export class LiveHistoryRepository implements HistoryRepository {
       outreachId: s.outreachId,
       at: s.sentAt,
       quarter: this.quarter(s.targetQuarterId),
-      owner: actor ??
-        this.owners.find((m) => m.id === s.recordedById) ?? {
-          id: s.recordedById ?? "unknown",
-          name: "담당자 미확인",
-        },
+      owner: actor
+        ? this.person(actor)
+        : (this.owners.find((m) => m.id === s.recordedById) ?? {
+            id: s.recordedById ?? "unknown",
+            name: "담당자 미확인",
+          }),
       recipient: {
         name: s.recipientNameSnapshot,
         title: "",
@@ -300,7 +307,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       id: w.id,
       roundId: w.acquisitionRound?.id ?? "",
       quarter: quarterLabel(w.currentTargetQuarter),
-      owner: w.owner,
+      owner: this.person(w.owner),
       version: w.version,
       purpose: w.contactPurpose ?? "",
       recipient: w.recipient
@@ -381,7 +388,7 @@ export class LiveHistoryRepository implements HistoryRepository {
         const previous = row.previousContact;
         c.list = {
           kind: query.kind,
-          currentWork: row.currentWork,
+          currentWork: row.currentWork && { ...row.currentWork, owner: this.person(row.currentWork.owner) },
           projectCount: row.projectCount ?? 0,
           hasWon: row.hasWon ?? false,
           ...(previous
@@ -390,7 +397,7 @@ export class LiveHistoryRepository implements HistoryRepository {
                   outreachId: previous.outreachId,
                   at: previous.lastSentAt,
                   quarter: this.quarter(previous.targetQuarterId),
-                  owner: previous.owner,
+                  owner: this.person(previous.owner),
                   outcome: previous.outcomeStatus,
                 },
               }
@@ -402,7 +409,7 @@ export class LiveHistoryRepository implements HistoryRepository {
           : null;
         c.list = {
           kind: query.kind,
-          currentWork: row.currentWork,
+          currentWork: row.currentWork && { ...row.currentWork, owner: this.person(row.currentWork.owner) },
           latestProject: row.latestProject
             ? this.project(row.latestProject)
             : undefined,

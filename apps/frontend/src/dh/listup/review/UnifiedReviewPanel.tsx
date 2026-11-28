@@ -1,3 +1,4 @@
+import { PersonName } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, Plus, UserRound } from "lucide-react";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
@@ -124,7 +125,7 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
     <section className="uw-focus" aria-label={`${candidate.name} 검토`}>
       <header className="uw-pane-head">
         <div className="uw-head-copy"><h1>{candidate.name}</h1><p>{candidate.summary}</p></div>
-        {candidate.owner && !owned && <span className="uw-readonly">{candidate.owner.name} · 조회 전용</span>}
+        {candidate.owner && !owned && <span className="uw-readonly"><PersonName name={candidate.owner.name} photo={candidate.owner.photo} /> · 조회 전용</span>}
       </header>
       {messageMode ? <MessageComposer candidate={candidate} actor={actor} currentRound={currentRound} roundError={roundError} retryRound={retryRound} canManageOps={canManageOps} change={change} pending={pending || Boolean(mode)}
         onDirty={trackMessageDirty} recipientControls={contactControls}
@@ -237,7 +238,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
             <div ref={queueScrollRef} className="uw-items">{visible.map((candidate) => <button className="uw-item" type="button" key={candidate.id} aria-current={focused?.id === candidate.id} onClick={() => { onSelect(candidate.id); if (compact) setQueueOpen(false); }}>
               <span className="uw-item-head"><strong>{candidate.name}</strong><StatusBadge candidate={candidate} /></span>
               <span className="uw-item-meta"><span className="uw-item-summary" title={candidate.summary}>{candidate.summary}</span>
-                {owner === "all" && <small className="uw-item-owner">{candidate.owner?.name ?? "미배정"}</small>}</span></button>)}
+                {owner === "all" && <small className="uw-item-owner">{candidate.owner ? <PersonName name={candidate.owner.name} photo={candidate.owner.photo} size={16} /> : "미배정"}</small>}</span></button>)}
               {loadingRest && owner === "all" && <p className="uw-empty" role="status">다른 담당자의 기업을 불러오는 중…</p>}
               {!visible.length && !(loadingRest && owner === "all") && <p className="uw-empty">{candidates.length === 0 && !loadingRest
                 ? "아직 수집된 기업이 없습니다. 수집·조사가 완료되면 이 목록에 표시됩니다."

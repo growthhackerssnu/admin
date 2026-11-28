@@ -1,3 +1,4 @@
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
@@ -340,7 +341,7 @@ function Card({
       <footer className="pb-card-meta">
         {card.owner ? (
           <span className="pb-owner">
-            <span className="pb-avatar" aria-hidden="true">{card.owner.name.slice(0, 1)}</span>
+            <RoundAvatar src={card.owner.photo} size={20} name={card.owner.name} />
             {card.owner.name}
           </span>
         ) : (

@@ -1,5 +1,6 @@
 import {
   currentActor,
+  previewPhoto,
   validRecipient,
   safeUrl,
   type Actor,
@@ -29,7 +30,7 @@ const recipient: Recipient = {
   channel: "linkedin",
   address: "https://www.linkedin.com/in/example-minsu/",
 };
-const other = { id: "history-b", name: "박지윤" };
+const other = { id: "history-b", name: "박지윤", photo: previewPhoto("#c58b6b") };
 const round = {
   id: "preview-round-2027-1",
   quarter: "2027-Q1",
@@ -127,6 +128,7 @@ export function initialHistoryData(): HistoryData {
       status: "completed",
       summary: "기업 정보와 R&D 과제를 요약하는 파이프라인을 설계했습니다.",
       ownerName: "박지윤",
+      ownerPhoto: other.photo,
       contactName: "박지훈",
       resultUrl: "https://example.com/project-vc",
       version: 1,
@@ -187,16 +189,16 @@ function pipelineSamples(): HistoryCompany[] {
   contacted.sends = [at("send-greenlogix", "2026-11-12T02:00:00Z", "pending")];
   const closed = base("history-medibridge", "메디브릿지", "병원 예약·결제 서비스");
   closed.sends = [{ ...at("send-medibridge", "2026-07-08T02:00:00Z", "rejected"), owner: other }];
-  const project = (id: string, title: string, year: number, quarter: number, ownerName: string) => ({
+  const project = (id: string, title: string, year: number, quarter: number, owner: Actor) => ({
     id, title, year, quarter, status: "completed" as const,
-    summary: `${title} 프로젝트를 마쳤습니다.`, ownerName, contactName: "김민수",
+    summary: `${title} 프로젝트를 마쳤습니다.`, ownerName: owner.name, ownerPhoto: owner.photo, contactName: "김민수",
     resultUrl: "", version: 1, notionPageId: `${id}-notion`,
   });
   const recontact = base("history-routefinder", "루트파인더", "모빌리티 경로 최적화 API");
-  recontact.projects = [project("project-route", "배송 경로 효율 분석", 2026, 2, "박지윤")];
+  recontact.projects = [project("project-route", "배송 경로 효율 분석", 2026, 2, other)];
   recontact.sends = [at("send-route", "2026-01-15T02:00:00Z", "won")];
   const recontact2 = base("history-openmarket", "오픈마켓랩", "셀러 운영 자동화 도구");
-  recontact2.projects = [project("project-openmarket", "셀러 이탈 예측 모델링", 2026, 1, currentActor.name)];
+  recontact2.projects = [project("project-openmarket", "셀러 이탈 예측 모델링", 2026, 1, currentActor)];
   const candidate = base("history-sparklab", "스파크랩", "AI 기반 채용 평가 서비스");
   candidate.contacts = [];
   return [discussing, discussing2, contacted, closed, recontact, recontact2, candidate];
@@ -298,6 +300,7 @@ export function initialMockHistoryData(actor: Actor): HistoryData {
         summary:
           "화면 검토를 위한 목업 협업 이력입니다. 저장된 기업 정보와 프로젝트 목적을 바탕으로 후속 연락을 준비합니다.",
         ownerName: index % 2 ? "박지윤" : actor.name,
+        ownerPhoto: index % 2 ? other.photo : actor.photo,
         contactName: "김민수",
         resultUrl: "",
         version: 1,
@@ -370,8 +373,9 @@ export class PreviewHistoryRepository implements HistoryRepository {
       const dated = c.projects.flatMap((p) => (p.year && p.quarter ? [p.year * 4 + p.quarter - 1] : []));
       const gap = dated.length ? now - Math.max(...dated) : -1;
       const contactedNow = Boolean(last && quarterIndex(last.at) === now);
-      const projectOwner = c.projects.find((p) => p.ownerName)?.ownerName;
-      const owner = last?.owner ?? (projectOwner ? { id: projectOwner, name: projectOwner } : null);
+      const projectOwner = c.projects.find((p) => p.ownerName);
+      const owner = last?.owner ??
+        (projectOwner ? { id: projectOwner.ownerName, name: projectOwner.ownerName, photo: projectOwner.ownerPhoto } : null);
       return [{
         id: c.id,
         name: c.name,
