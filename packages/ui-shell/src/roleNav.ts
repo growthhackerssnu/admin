@@ -14,6 +14,8 @@ export type AppKey =
   | "admin"
   | "dh"
   | "dhCompanies"
+  | "dhExcluded"
+  | "dhSettings"
   | "hr"
   | "quest"
   | "projects"
@@ -33,6 +35,8 @@ export const APP_PATH: Record<AppKey, string> = {
   admin: "/admin",
   dh: "/dh",
   dhCompanies: "/dh?view=contact-history",
+  dhExcluded: "/dh?view=auto-excluded",
+  dhSettings: "/dh?view=settings",
   hr: "/hr",
   quest: "/hr/quests",
   projects: "/projects",
@@ -50,6 +54,8 @@ export const APP_LABEL: Record<AppKey, string> = {
   admin: "관리자",
   dh: "신규 기업 발굴",
   dhCompanies: "기업 관리",
+  dhExcluded: "자동 제외된 기업",
+  dhSettings: "대협 설정",
   hr: "그핵드인",
   quest: "퀘스트",
   projects: "프로젝트",
@@ -70,7 +76,7 @@ export const APP_LABEL: Record<AppKey, string> = {
 export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: readonly AppKey[] }> = [
   { key: "admin", label: "관리자", apps: ["admin"] },
   { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
-  { key: "partnership", label: "대외협력", apps: ["projects", "dh", "dhCompanies"] },
+  { key: "partnership", label: "대외협력", apps: ["projects", "dh", "dhCompanies", "dhExcluded", "dhSettings"] },
   { key: "hr", label: "HR", apps: ["hr", "quest"] },
   { key: "pr", label: "PR", apps: ["siteView", "site", "approvals"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
@@ -101,6 +107,8 @@ const ACTING_APPS: AppKey[] = [
   "projects",
   "dh",
   "dhCompanies",
+  "dhExcluded",
+  "dhSettings",
   "hr",
   "quest",
   "siteView",

@@ -116,4 +116,5 @@
 .ds-account__icon:focus-visible { outline: 2px solid var(--sidebar-ring); outline-offset: 1px; }
 
 .ds-account__avatar--photo { object-fit: cover; background: var(--ds-gray-200); }
-.ds-account__avatar--logo { background: var(--background); border: 1px solid var(--sidebar-border); }
+/* admin(공용 계정)은 사람이 아니라 학회 — GH 글자 마크 */
+.ds-account__avatar--gh { background: var(--ds-brand-500, #1671d9); color: #fff; font-weight: 800; font-size: 11px; letter-spacing: -0.02em; }

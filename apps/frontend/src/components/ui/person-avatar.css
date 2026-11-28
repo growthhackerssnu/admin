@@ -3,9 +3,18 @@
   place-items: center;
   flex: none;
   border-radius: 50%;
-  object-fit: cover;
+  overflow: hidden;
   background: var(--ds-gray-200);
   color: var(--ds-gray-500);
+}
+
+/* 확대 배율·기준점은 그핵드인 사진 구도(정사각, 얼굴이 위에서 약 30%)에 맞춘 값이다. */
+.person-avatar__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(2.6);
+  transform-origin: 50% 25%;
 }
 .person-avatar--initial {
   background: var(--ds-brand-100);

@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Dropdown } from "antd";
-import { LogOut, Monitor, Moon, Sun, UserRoundCog } from "lucide-react";
+import { ArrowLeftRight, LogOut, Monitor, Moon, Sun, UserRoundCog } from "lucide-react";
 import type { Role } from "@dhbot/ui-shell";
 import { useTheme, type ThemePreference } from "@/lib/theme";
 import {
   SidebarMenu,
   SidebarMenuItem,
 } from "./sidebar";
-import { BrandLogo } from "./brand-logo";
+import { RoundAvatar } from "./person-avatar";
 import "./sidebar-account.css";
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -62,11 +62,31 @@ function useAccount() {
   return account;
 }
 
+// 이 브라우저에서 로그인했던 계정 중 지금 계정을 뺀 것(메뉴를 열 때마다 새로 읽는다).
+function useOtherAccounts(currentEmail?: string) {
+  const [others, setOthers] = useState<{ userId: string; email: string; name: string }[]>([]);
+  useEffect(() => {
+    loadSupabase()
+      .then(({ savedAccounts }) => setOthers(savedAccounts().filter((a) => a.email !== currentEmail)))
+      .catch(() => undefined);
+  }, [currentEmail]);
+  return others;
+}
+
 async function logout() {
   try {
     const { signOut } = await loadSupabase();
     await signOut();
   } finally {
+    window.location.assign("/login");
+  }
+}
+
+async function switchTo(userId: string) {
+  try {
+    const { switchToSaved } = await loadSupabase();
+    await switchToSaved(userId);
+  } catch {
     window.location.assign("/login");
   }
 }
@@ -84,6 +104,7 @@ async function switchToOtherAccount() {
 /** 사이드바 맨 아래 한 줄: 로그인한 계정 · 화면 테마 · 로그아웃. 모든 앱 화면이 같은 자리에서 쓴다. */
 export function SidebarAccount({ role }: { role: Role }) {
   const account = useAccount();
+  const others = useOtherAccounts(account?.email);
   const { preference, setPreference } = useTheme();
   const index = Math.max(0, THEMES.findIndex((t) => t.value === preference));
   const current = THEMES[index]!;
@@ -101,20 +122,29 @@ export function SidebarAccount({ role }: { role: Role }) {
                 ...(account?.email
                   ? [{ key: "email", label: account.email, disabled: true }, { type: "divider" as const }]
                   : []),
-                { key: "switch", icon: <UserRoundCog size={14} />, label: "다른 계정으로 로그인" },
+                // 이 브라우저에서 로그인했던 다른 계정 — 누르면 바로 바뀐다.
+                ...others.map((a) => ({ key: `to:${a.userId}`, icon: <ArrowLeftRight size={14} />, label: `${a.name} (${a.email})` })),
+                { key: "switch", icon: <UserRoundCog size={14} />, label: others.length ? "다른 계정 추가" : "다른 계정으로 로그인" },
                 { key: "logout", icon: <LogOut size={14} />, label: "로그아웃" },
               ],
-              onClick: ({ key }) => void (key === "switch" ? switchToOtherAccount() : key === "logout" ? logout() : undefined),
+              onClick: ({ key }) =>
+                void (key.startsWith("to:")
+                  ? switchTo(key.slice(3))
+                  : key === "switch"
+                    ? switchToOtherAccount()
+                    : key === "logout"
+                      ? logout()
+                      : undefined),
             }}
           >
             <button type="button" className="ds-account__trigger" title={account?.email} aria-label="계정 메뉴 열기">
               {/* admin(공용 계정)은 GH 로고, 그 밖엔 그핵드인 프로필 사진, 사진이 없으면 이름 첫 글자 */}
               {role === "admin" ? (
-                <span className="ds-account__avatar ds-account__avatar--logo" aria-hidden>
-                  <BrandLogo variant="signature-blue" width={20} decorative />
+                <span className="ds-account__avatar ds-account__avatar--gh" aria-hidden>
+                  GH
                 </span>
               ) : account?.photo ? (
-                <img className="ds-account__avatar ds-account__avatar--photo" src={account.photo} alt="" />
+                <RoundAvatar src={account.photo} size={28} />
               ) : (
                 <span className="ds-account__avatar" aria-hidden>
                   {(account?.name ?? ROLE_LABEL[role]).slice(0, 1).toUpperCase()}
