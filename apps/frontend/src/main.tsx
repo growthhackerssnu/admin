@@ -74,14 +74,12 @@ const ProjectDetail = lazy(() =>
     default: m.ProjectDetail,
   })),
 );
-const HrAdminQueue = lazy(() =>
-  import("./hr/pages/AdminQueue").then((m) => ({ default: m.AdminQueue })),
-);
 const Nut = lazy(() => import("./nut"));
 const Attendance = lazy(() => import("./attendance"));
 const Slack = lazy(() => import("./slack"));
 const SiteEditor = lazy(() => import("./site"));
 const SiteViewer = lazy(() => import("./site/SiteViewer"));
+const Approvals = lazy(() => import("./site/Approvals"));
 const Quests = lazy(() => import("./quest"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
 
@@ -102,6 +100,7 @@ function isAppScreenPath(pathname: string) {
     pathname === "/attendance" ||
     pathname === "/pr" ||
     pathname === "/pr/site" ||
+    pathname === "/pr/approvals" ||
     pathname === "/slack"
   );
 }
@@ -165,7 +164,8 @@ function Root() {
                   element={<HrProfileDetail />}
                 />
                 <Route path="/hr/requests" element={<HrMyRequests />} />
-                <Route path="/hr/admin" element={<HrAdminQueue />} />
+                {/* 옛 승인 큐 주소는 PR '승인 요청'으로 옮겼다. */}
+                <Route path="/hr/admin" element={<Navigate to="/pr/approvals" replace />} />
                 <Route
                   path="/hr/quests"
                   element={
@@ -221,6 +221,14 @@ function Root() {
                   element={
                     <RequireApp app="site">
                       <SiteEditor />
+                    </RequireApp>
+                  }
+                />
+                <Route
+                  path="/pr/approvals"
+                  element={
+                    <RequireApp app="approvals">
+                      <Approvals />
                     </RequireApp>
                   }
                 />
