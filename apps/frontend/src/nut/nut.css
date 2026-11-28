@@ -1073,6 +1073,12 @@ button.nut-tree__toggle:hover {
   text-decoration: underline dotted;
   cursor: pointer;
 }
+.nut-attendance__person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
 .nut-attendance__breakdown {
   max-width: none;
 }

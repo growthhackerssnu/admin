@@ -428,7 +428,7 @@ export type AttendanceRecord = {
   name: string;
   // 사람을 묶는 키. 이메일 없는 예전 기록은 서버가 이름으로 회원을 찾아 채운다.
   email: string | null;
-  // acting이 아니게 된 회원의 기록이라 합계에서 뺀다.
+  // 그 쿼터 명단에 없는 회원(지금 쿼터에서 acting이 아니게 된 회원)의 기록이라 합계에서 뺀다.
   former: boolean;
   project: string | null;
   type: AttendanceType;
@@ -446,17 +446,31 @@ export type AttendanceRecord = {
     // 직접 고른 구간으로 매긴 벌점.
     manual?: boolean;
   };
-  // 벌점 초기화 날짜 이전 기록이라 합계에 들어가지 않는다.
+  // 이 쿼터 중 벌점 초기화 날짜 이전 기록이라 합계에 들어가지 않는다.
   cleared: boolean;
 };
 
+// 출석체크는 쿼터(그핵 분기, "26-4Q")별로 본다. 벌점·벌금이 쿼터마다 새로 시작한다.
 export type AttendanceData = {
-  period: { id: string; label: string; start: string; end: string };
-  periods: Array<{ id: string; label: string }>;
+  quarter: { key: string; start: string; end: string; current: boolean };
+  // 첫 기록의 쿼터부터 지금 쿼터까지(최근 것이 위로).
+  quarters: string[];
+  // 벌점·벌금 기준을 가져온 NUT 반기. 없으면 기본값이고 기준을 고칠 수 없다.
+  period: { id: string; label: string } | null;
+  // 그 쿼터에 활동하던 기수(명단의 기준).
+  cohorts: string[];
   canEdit: boolean;
   clearedThrough: string | null;
+  // 이 쿼터 중 초기화 기록(최근 것이 위로).
+  resets: Array<{ id: string; clearedThrough: string; createdAt: string }>;
   sessionMinutes: number;
   rules: Array<{ id: string; label: string; points: number; fine: number }>;
-  roster: Array<{ email: string; name: string; cohort: string | null }>;
+  // photo: 그핵드인 프로필 사진(없으면 null).
+  roster: Array<{
+    email: string;
+    name: string;
+    cohort: string | null;
+    photo: string | null;
+  }>;
   records: AttendanceRecord[];
 };
