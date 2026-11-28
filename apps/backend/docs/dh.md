@@ -90,6 +90,19 @@ npm run members:remove -w apps/backend -- person@ghsnu.com                  # �
 | `POST /projects`, `PATCH /projects/{id}` | 팀장·관리자 | 등록(기존 기업 또는 새 기업)·수정. `expectedVersion` 잠금, 수주 출처는 won·같은 기업·같은 분기·최신 version일 때만, 출처당 프로젝트 한 개 |
 | `POST …/draft-generation` | 담당자 | 재협업은 `projectIds`로 근거 프로젝트를 고른다(생략=전체, `[]`=제외). 프로젝트 id·version·내용을 `generationHistory`에 스냅샷하고 생성 중 수정되면 409 |
 
+### 기업 관리 보드 (퍼널 단계)
+
+기업 관리 화면의 기본 보기. 발굴 → 연락함 → 논의 중 → 수주·진행 → 프로젝트 완료 → 보류·거절. 단계 계산과 재수주 후보 규칙은 `src/dh/lib/humanReview/pipeline.ts` 한 곳에 있다.
+
+- 자동 단계: 진행 중(`won`·`in_progress`) 프로젝트 → 수주·진행. 프로젝트가 있고 그 분기가 끝난 뒤 발송이 없으면 프로젝트 완료(상태 미기록 예전 행 포함). 그 밖에는 최근 발송 결과(대기·미기록 → 연락함, `in_discussion` → 논의 중, `won` → 수주·진행, `rejected`·`unresolved` → 보류·거절). 기록이 없으면 발굴.
+- 직접 옮긴 단계(`companies.pipeline_stage`·`_set_at`·`_set_by_id`)는 그 뒤에 사람의 새 기록(발송, `manual`·`send_record` 결과 기록, 프로젝트 등록)이 생기기 전까지만 쓴다. 회차 종료(`round_close`) 같은 자동 기록은 덮지 않는다. 기록 기준 단계로 다시 옮기면 저장값을 지운다.
+- 재수주 후보: 최근 프로젝트가 2–4분기 전이고 진행 중 프로젝트가 없으며 이번 분기(KST) 발송이 없다.
+
+| 라우트 | 권한 | 내용 |
+|---|---|---|
+| `GET /pipeline` | 대외협력 | 단계별 개수·카드(열마다 `limit`, `stage`+`offset`으로 한 열 더 보기), 상단 요약(`projects`·`active`·`recontact`), 산업 목록. `query`·`ownerId`·`industry`·`focus`. 연락한 적 없는 후보는 직접 올렸거나 검색했을 때만 |
+| `PATCH /companies/{id}/pipeline-stage` | 대외협력 | `{stage}` 또는 `{stage: null}`(자동으로). 누구나 옮길 수 있고 누가·언제를 남긴다. 버전 검사 없음, 마지막 값이 남는다 |
+
 정책(합의 전 임시): 종료됐거나 회차가 연결되지 않은 작업은 읽기 전용(`ROUND_CLOSED`), 종료 후 결과 정정 허용. 전이 표는 `src/dh/lib/humanReview/outcome.ts` 한 곳에서 바꾼다. 후보 승인 근거와 재연락 근거의 비교는 `src/dh/lib/humanReview/context.ts`가 맡는다.
 
 ## 후보 단계 (stage)

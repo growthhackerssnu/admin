@@ -8,11 +8,17 @@ import {
 import {
   canRecordReply,
   generationReasons,
+  pipelineStages,
   sendOutreachId,
   type HistoryCompany,
   type HistoryData,
   type HistoryCommand,
   type HistoryRepository,
+  type Outcome,
+  type PipelineBoard,
+  type PipelineCard,
+  type PipelineQuery,
+  type PipelineStage,
 } from "./historyContracts";
 import { previewTemplate, renderPreviewDraft } from "./previewSettings";
 import { replyRecordBody, replyTransitionError } from "./replyStatus";
@@ -170,7 +176,63 @@ export function initialHistoryData(): HistoryData {
   };
 }
 
-const storageKey = "dh-history-preview-v1";
+/** 개발 화면에서 보드의 모든 단계가 보이도록 더한 예시 기업. 배포 목업에는 넣지 않는다. */
+function pipelineSamples(): HistoryCompany[] {
+  const at = (id: string, date: string, outcome: Outcome) => ({ ...send(id, date, null), outcome });
+  const discussing = base("history-datawave", "데이터웨이브", "물류 수요 예측 SaaS");
+  discussing.sends = [at("send-datawave", "2026-10-20T02:00:00Z", "in_discussion")];
+  const discussing2 = base("history-hellomate", "헬로메이트", "시니어 돌봄 매칭 플랫폼");
+  discussing2.sends = [{ ...at("send-hellomate", "2026-11-04T02:00:00Z", "in_discussion"), owner: other }];
+  const contacted = base("history-greenlogix", "그린로직스", "탄소 배출 관리 솔루션");
+  contacted.sends = [at("send-greenlogix", "2026-11-12T02:00:00Z", "pending")];
+  const closed = base("history-medibridge", "메디브릿지", "병원 예약·결제 서비스");
+  closed.sends = [{ ...at("send-medibridge", "2026-07-08T02:00:00Z", "rejected"), owner: other }];
+  const project = (id: string, title: string, year: number, quarter: number, ownerName: string) => ({
+    id, title, year, quarter, status: "completed" as const,
+    summary: `${title} 프로젝트를 마쳤습니다.`, ownerName, contactName: "김민수",
+    resultUrl: "", version: 1, notionPageId: `${id}-notion`,
+  });
+  const recontact = base("history-routefinder", "루트파인더", "모빌리티 경로 최적화 API");
+  recontact.projects = [project("project-route", "배송 경로 효율 분석", 2026, 2, "박지윤")];
+  recontact.sends = [at("send-route", "2026-01-15T02:00:00Z", "won")];
+  const recontact2 = base("history-openmarket", "오픈마켓랩", "셀러 운영 자동화 도구");
+  recontact2.projects = [project("project-openmarket", "셀러 이탈 예측 모델링", 2026, 1, currentActor.name)];
+  const candidate = base("history-sparklab", "스파크랩", "AI 기반 채용 평가 서비스");
+  candidate.contacts = [];
+  return [discussing, discussing2, contacted, closed, recontact, recontact2, candidate];
+}
+// 보드에 직접 올린 후보처럼 보이게 하는 기본 단계.
+const previewOverrides = (): Record<string, { stage: PipelineStage; setAt: string }> => ({
+  "history-sparklab": { stage: "candidate", setAt: "2026-11-20T00:00:00Z" },
+});
+
+// 서버 derivePipelineStage(src/dh/lib/humanReview/pipeline.ts)를 예시 데이터용으로 옮긴 것.
+const KST = 9 * 3600_000;
+const quarterIndex = (at: string | Date) => {
+  const kst = new Date(new Date(at).getTime() + KST);
+  return kst.getUTCFullYear() * 4 + Math.floor(kst.getUTCMonth() / 3);
+};
+export function previewPipelineStage(company: HistoryCompany): PipelineStage {
+  if (company.projects.some((p) => p.status === "won" || p.status === "in_progress")) return "won";
+  const last = [...company.sends].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  if (company.projects.length) {
+    const dated = company.projects.flatMap((p) => (p.year && p.quarter ? [p.year * 4 + p.quarter - 1] : []));
+    const end = dated.length
+      ? Date.UTC(Math.floor(Math.max(...dated) / 4), (Math.max(...dated) % 4) * 3 + 3, 1) - KST
+      : -Infinity;
+    if (!last || Date.parse(last.at) <= end || (end === -Infinity && last.outcome === "won")) return "completed";
+  }
+  if (!last) return "candidate";
+  return last.outcome === "won"
+    ? "won"
+    : last.outcome === "in_discussion"
+      ? "discussing"
+      : last.outcome === "rejected" || last.outcome === "unresolved"
+        ? "closed"
+        : "contacted";
+}
+
+const storageKey = "dh-history-preview-v2";
 /** Production history demo: isolated fixtures, never existing company/send records. */
 export function initialMockHistoryData(actor: Actor): HistoryData {
   const data = initialHistoryData();
@@ -269,7 +331,11 @@ export class PreviewHistoryRepository implements HistoryRepository {
     let data =
       this.mode === "mock"
         ? initialMockHistoryData(this.actor)
-        : initialHistoryData();
+        : (() => {
+            const d = initialHistoryData();
+            d.companies.push(...pipelineSamples());
+            return d;
+          })();
     try {
       const stored = localStorage.getItem(this.storageKey);
       if (stored) data = JSON.parse(stored) as HistoryData;
@@ -277,6 +343,76 @@ export class PreviewHistoryRepository implements HistoryRepository {
       /* unavailable storage uses fixtures */
     }
     return { ...data, actor: this.actor, canManage: this.canManage };
+  }
+  private get overrides(): Record<string, { stage: PipelineStage; setAt: string }> {
+    try {
+      const stored = localStorage.getItem(`${this.storageKey}:pipeline`);
+      if (stored) return JSON.parse(stored);
+    } catch {
+      /* unavailable storage uses fixtures */
+    }
+    return this.mode === "preview" ? previewOverrides() : {};
+  }
+  async loadPipeline(q: PipelineQuery): Promise<PipelineBoard> {
+    const data = await this.load();
+    const overrides = this.overrides;
+    const now = quarterIndex(new Date());
+    const term = q.query.trim().toLocaleLowerCase();
+    const cards: (PipelineCard & { active: boolean })[] = data.companies.flatMap((c) => {
+      const last = [...c.sends].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+      const override = overrides[c.id];
+      const autoStage = previewPipelineStage(c);
+      // 서버와 같은 규칙: 옮긴 뒤 새 발송이 생기면 자동 단계로 돌아간다.
+      const overridden = Boolean(override && (!last || Date.parse(last.at) <= Date.parse(override.setAt)));
+      const stage = overridden ? override.stage : autoStage;
+      const matches = `${c.name} ${c.description}`.toLocaleLowerCase().includes(term);
+      if (term ? !matches : stage === "candidate" && !overridden) return [];
+      const dated = c.projects.flatMap((p) => (p.year && p.quarter ? [p.year * 4 + p.quarter - 1] : []));
+      const gap = dated.length ? now - Math.max(...dated) : -1;
+      const contactedNow = Boolean(last && quarterIndex(last.at) === now);
+      const projectOwner = c.projects.find((p) => p.ownerName)?.ownerName;
+      const owner = last?.owner ?? (projectOwner ? { id: projectOwner, name: projectOwner } : null);
+      return [{
+        id: c.id,
+        name: c.name,
+        description: c.description,
+        stage,
+        autoStage,
+        override: overridden ? { setAt: override.setAt, setBy: data.actor } : null,
+        owner,
+        lastTouchAt: last?.at ?? null,
+        projectCount: c.projects.length,
+        industry: null,
+        recontact:
+          gap >= 2 && gap <= 4 && !contactedNow &&
+          !c.projects.some((p) => p.status === "won" || p.status === "in_progress"),
+        active: contactedNow && (stage === "contacted" || stage === "discussing"),
+      }];
+    }).filter((c) => q.owner === "all" || c.owner?.id === q.owner);
+    const focused = cards.filter((c) =>
+      q.focus === "projects" ? c.projectCount > 0 : q.focus === "active" ? c.active : q.focus === "recontact" ? c.recontact : true);
+    return {
+      stages: pipelineStages.map(({ value }) => {
+        const column = focused.filter((c) => c.stage === value);
+        return { stage: value, count: column.length, hasMore: false, cards: column.map(({ active: _active, ...c }) => c) };
+      }),
+      summary: {
+        projects: cards.filter((c) => c.projectCount > 0).length,
+        active: cards.filter((c) => c.active).length,
+        recontact: cards.filter((c) => c.recontact).length,
+      },
+      industries: [],
+    };
+  }
+  async movePipelineStage(companyId: string, stage: PipelineStage | null) {
+    const overrides = this.overrides;
+    if (stage) overrides[companyId] = { stage, setAt: new Date().toISOString() };
+    else delete overrides[companyId];
+    try {
+      localStorage.setItem(`${this.storageKey}:pipeline`, JSON.stringify(overrides));
+    } catch {
+      throw new Error("브라우저에 저장하지 못했습니다.");
+    }
   }
   async execute(
     companyId: string,

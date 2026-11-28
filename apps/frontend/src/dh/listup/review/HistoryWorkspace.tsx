@@ -45,10 +45,15 @@ import {
   type HistoryProject,
   type HistoryRepository,
   type HistoryFilters as Filters,
+  type HistorySend,
+  type PipelineCard,
+  pipelineStageLabel,
   SavedHistoryRefreshError,
 } from "./historyContracts";
+import { PipelineBoard, type BoardFilters } from "./PipelineBoard";
 import { historyTabs, type HistoryTab } from "./historyNavigation";
 import { ReplyStatusSection } from "./ReplyStatusSection";
+import type { ReplyRecordInput } from "./replyStatus";
 import { HistoryComposer, type ComposerForms } from "./HistoryComposer";
 import {
   HistoryProjectForm,
@@ -80,6 +85,9 @@ export interface HistoryMemory {
   scroll: Record<HistoryKind, { top: number; left: number }>;
   selected: Record<HistoryKind, string | null>;
   cursors: Record<HistoryKind, (string | null)[]>;
+  /** 기업 관리는 보드가 기본이고 표로 바꿀 수 있다. */
+  layout: "board" | "table";
+  board: BoardFilters;
 }
 export const createHistoryMemory = (): HistoryMemory => ({
   forms: {},
@@ -94,6 +102,8 @@ export const createHistoryMemory = (): HistoryMemory => ({
   },
   selected: { "contact-history": null, "collaboration-history": null },
   cursors: { "contact-history": [null], "collaboration-history": [null] },
+  layout: "board",
+  board: { owner: "all", industry: "all", focus: null },
 });
 function Status({
   label,
@@ -163,6 +173,17 @@ export function HistoryWorkspace({
   const [project, setProject] = useState<HistoryProject>();
   const [addingProject, setAddingProject] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(Boolean(selectedId));
+  const [layout, setLayout] = useState(
+    repository.loadPipeline ? memory.layout : "table",
+  );
+  // 예전 재수주 링크(collaboration-history)는 보드의 "프로젝트한 기업"으로 연다.
+  const [boardFilters, setBoardFilters] = useState<BoardFilters>(() =>
+    kind === "collaboration-history" && !memory.board.focus
+      ? { ...memory.board, focus: "projects" }
+      : memory.board,
+  );
+  const [boardRefresh, setBoardRefresh] = useState(0);
+  const [openCard, setOpenCard] = useState<PipelineCard>();
   const scroll = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
   const busy = useRef(false);
@@ -351,6 +372,7 @@ export function HistoryWorkspace({
           setDetail(repository.getCompany?.(companyId));
         const notice = savedNotices[command.type];
         if (notice) toast.success(notice);
+        setBoardRefresh((n) => n + 1);
       }
       return true;
     } catch (e) {
@@ -514,6 +536,22 @@ export function HistoryWorkspace({
   const page = live ? filters.page : Math.min(filters.page, maxPage);
   const rows = live ? filtered : filtered.slice((page - 1) * 15, page * 15);
   const open = Boolean((drawerOpen && selectedId) || addingProject);
+  const openCompany = (id: string) => {
+    if (pending) return;
+    setDrawerOpen(true);
+    setAddingProject(false);
+    setMode("detail");
+    onSelect(id);
+  };
+  // 담당자 필터: 지금 대외협력 팀원. 예시 데이터에는 명단이 없어 발송 담당자로 채운다.
+  const boardOwners =
+    data?.ownerFilter ??
+    data?.owners ??
+    [
+      ...new Map(
+        companies.flatMap((c) => c.sends.map((s) => [s.owner.id, s.owner] as const)),
+      ).values(),
+    ];
   return (
     <SidebarProvider
       defaultOpen
@@ -568,6 +606,9 @@ export function HistoryWorkspace({
                   onChange={(e) => updateFilter({ query: e.target.value })}
                 />
               </InputGroup>
+              {layout === "board" ? (
+                <div className="hw-tool-filters" />
+              ) : (
               <div className="hw-tool-filters">
                 <ListFilter
                   label="프로젝트 이력 필터"
@@ -661,6 +702,24 @@ export function HistoryWorkspace({
                   />
                 )}
               </div>
+              )}
+              {repository.loadPipeline && (
+                <div className="hw-layout-toggle" role="group" aria-label="보기 방식">
+                  {(["board", "table"] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={layout === value}
+                      onClick={() => {
+                        memory.layout = value;
+                        setLayout(value);
+                      }}
+                    >
+                      {value === "board" ? "보드" : "표"}
+                    </button>
+                  ))}
+                </div>
+              )}
               {data?.canManage && (
                 <Button
                   size="sm"
@@ -679,6 +738,25 @@ export function HistoryWorkspace({
             {error && !open && (
               <WorkspaceError message={error} onRetry={() => void retry()} />
             )}
+            {layout === "board" ? (
+              <PipelineBoard
+                repository={repository}
+                search={filters.query}
+                filters={boardFilters}
+                onFiltersChange={(next) => {
+                  memory.board = next;
+                  setBoardFilters(next);
+                }}
+                owners={boardOwners}
+                selectedId={drawerOpen ? selectedId : null}
+                refreshKey={boardRefresh}
+                onOpen={(card) => {
+                  setOpenCard(card);
+                  openCompany(card.id);
+                }}
+              />
+            ) : (
+            <>
             <WorkspaceTable
               caption={`기업 관리 ${collaboration ? "프로젝트 있는" : allScope ? "전체" : "프로젝트 없는"} 기업 목록`}
               columns={[
@@ -761,26 +839,14 @@ export function HistoryWorkspace({
                     key={c.id}
                     data-state={selectedId === c.id ? "selected" : undefined}
                     data-clickable="true"
-                    onClick={() => {
-                      if (pending) return;
-                      setDrawerOpen(true);
-                      setAddingProject(false);
-                      setMode("detail");
-                      onSelect(c.id);
-                    }}
+                    onClick={() => openCompany(c.id)}
                   >
                     <TableCell>
                       <button
                         className="hw-company-button"
                         type="button"
                         aria-label={`${c.name} 이력 보기`}
-                        onClick={() => {
-                          if (pending) return;
-                          setDrawerOpen(true);
-                          setAddingProject(false);
-                          setMode("detail");
-                          onSelect(c.id);
-                        }}
+                        onClick={() => openCompany(c.id)}
                       >
                         <strong className="ds-table-primary">{c.name}</strong>
                         <span className="ds-table-secondary">
@@ -909,6 +975,8 @@ export function HistoryWorkspace({
                 updateFilter({ page: page + 1 });
               }}
             />
+            </>
+            )}
           </div>
         )}
       </SidebarInset>
@@ -1040,6 +1108,57 @@ export function HistoryWorkspace({
             !detailError && (
               <>
                 <div className="hw-drawer-scroll">
+                  <section className="hw-overview" aria-label="기업 개요">
+                    <dl>
+                      {openCard?.id === selected.id && (
+                        <>
+                          <dt>단계</dt>
+                          <dd>
+                            <Status label={pipelineStageLabel(openCard.stage)} tone="info" />
+                            {openCard.override && (
+                              <span className="hw-muted">
+                                {" "}
+                                직접 옮김 · 기록 기준 {pipelineStageLabel(openCard.autoStage)}
+                              </span>
+                            )}
+                          </dd>
+                        </>
+                      )}
+                      <dt>담당</dt>
+                      <dd>
+                        {selected.sends[0]?.owner.name ??
+                          (latestProject(selected)?.ownerName || "미기록")}
+                      </dd>
+                      <dt>관계자</dt>
+                      <dd>
+                        {selected.contacts.length ? (
+                          selected.contacts.map((r, i) => (
+                            <div className="hw-contact-summary" key={`${r.address}-${i}`}>
+                              <strong>{r.name}</strong>
+                              <span>
+                                {r.title ? `${r.title} · ` : ""}
+                                {r.channel === "linkedin" ? "LinkedIn" : "이메일"}
+                              </span>
+                              {r.channel === "linkedin" && safeUrl(r.address) ? (
+                                <a href={safeUrl(r.address)} target="_blank" rel="noreferrer">
+                                  프로필 열기
+                                </a>
+                              ) : (
+                                <span>{r.address}</span>
+                              )}
+                            </div>
+                          ))
+                        ) : (
+                          <span className="hw-muted">저장된 관계자가 없습니다.</span>
+                        )}
+                      </dd>
+                    </dl>
+                    {selected.research && (
+                      <WorkspaceDisclosure label="저장된 기업 정보">
+                        <p>{selected.research}</p>
+                      </WorkspaceDisclosure>
+                    )}
+                  </section>
                   <section className="hw-current">
                     <h3>이번 작업</h3>
                     {selected.work ? (
@@ -1054,192 +1173,83 @@ export function HistoryWorkspace({
                       <p className="hw-muted">아직 시작하지 않았습니다.</p>
                     )}
                   </section>
-                  {(collaboration || collaborationCompany(selected)) && (
-                    <section>
-                      <div className="hw-section-head">
-                        <h3>프로젝트 {selected.projects.length}건</h3>
-                        {data.canManage && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setProject(undefined);
-                              setMode("project");
-                            }}
-                          >
-                            <Plus size={15} />
-                            추가
-                          </Button>
-                        )}
-                      </div>
-                      {!selected.projects.length && (
-                        <div className="hw-project-missing">
-                          <Status label="프로젝트 정보 미입력" />
-                          <p>
-                            수주 완료 ·{" "}
-                            {selected.wonQuarter
-                              ? quarterLabel(selected.wonQuarter)
-                              : "분기 미기록"}
-                          </p>
-                        </div>
-                      )}
-                      {[...selected.projects]
-                        .sort(
-                          (a, b) =>
-                            (b.year ?? 0) * 4 +
-                            (b.quarter ?? 0) -
-                            ((a.year ?? 0) * 4 + (a.quarter ?? 0)),
-                        )
-                        .map((p) => (
-                          <article className="hw-project" key={p.id}>
-                            <div className="hw-section-head">
-                              <strong>{p.title}</strong>
-                              {data.canManage && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => {
-                                    setProject(p);
-                                    setMode("project");
-                                  }}
-                                >
-                                  수정
-                                </Button>
-                              )}
-                            </div>
-                            <p className="hw-muted">
-                              {p.year && p.quarter
-                                ? quarterLabel(`${p.year}-Q${p.quarter}`)
-                                : "분기 미기록"}{" "}
-                              ·{" "}
-                              {p.status
-                                ? projectLabels[p.status]
-                                : "상태 미기록"}
-                            </p>
-                            {p.summary && <p>{p.summary}</p>}
-                            {p.ownerName && (
-                              <p className="hw-muted">담당 · {p.ownerName}</p>
-                            )}
-                            {p.contactName && (
-                              <p className="hw-muted">
-                                관계자 · {p.contactName}
-                              </p>
-                            )}
-                            {safeUrl(p.resultUrl) && (
-                              <a
-                                href={safeUrl(p.resultUrl)}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                결과 자료
-                              </a>
-                            )}
-                            {p.notionPageId && (
-                              <Link to={`/projects/${p.notionPageId}`}>
-                                프로젝트 백서 보기
-                              </Link>
-                            )}
-                          </article>
-                        ))}
-                    </section>
-                  )}
                   <section>
-                    <h3>이전 연락 {selected.sends.length}건</h3>
-                    {!selected.sends.length && (
-                      <p className="hw-muted">발송 기록이 없습니다.</p>
-                    )}
-                    {selected.sends.map((s) => (
-                      <article className="hw-send" key={s.id}>
-                        <div className="hw-section-head">
-                          <strong>{quarterLabel(s.quarter)}</strong>
-                          <Status
-                            label={
-                              s.outcome
-                                ? outcomeLabels[s.outcome]
-                                : "결과 미기록"
-                            }
-                            tone={outcomeTone(s.outcome)}
-                          />
-                        </div>
-                        <p className="hw-muted">
-                          {dateLabel(s.at)} · {s.owner.name}
-                        </p>
-                        <p>
-                          {s.recipient.name} ·{" "}
-                          {s.recipient.channel === "linkedin"
-                            ? "LinkedIn"
-                            : "이메일"}
-                        </p>
-                        {s.response ? (
-                          <p className="hw-response">{s.response}</p>
-                        ) : (
-                          !s.latestOutcome && (
-                            <p className="hw-muted">답변 미기록</p>
-                          )
-                        )}
-                        <ReplyStatusSection
-                          key={`${s.id}-${s.outcome}-${s.latestOutcome?.recordedAt}`}
-                          status={s.outcome}
-                          latest={s.latestOutcome}
-                          subject={selected.name}
-                          canRecord={canRecordReply(
-                            s,
-                            selected,
-                            data.actor,
-                            data.canManage,
-                          )}
-                          pending={actionPending}
-                          collapsed
-                          showStatus={false}
-                          headingLevel="h4"
-                          onRecord={(input) =>
-                            execute({
-                              type: "outcome",
-                              outreachId: sendOutreachId(s),
-                              ...input,
-                            })
-                          }
-                        />
-                        <WorkspaceDisclosure label="당시 메시지">
-                          <strong>{s.subject}</strong>
-                          <p className="hw-snapshot">{s.body}</p>
-                        </WorkspaceDisclosure>
-                      </article>
-                    ))}
-                  </section>
-                  <section>
-                    <h3>저장된 기업 정보</h3>
-                    <p>{selected.research ?? "저장된 조사 자료가 없습니다."}</p>
-                  </section>
-                  <section>
-                    <h3>관계자</h3>
-                    {selected.contacts.length ? (
-                      selected.contacts.map((r, i) => (
-                        <div
-                          className="hw-contact-summary"
-                          key={`${r.address}-${i}`}
+                    <div className="hw-section-head">
+                      <h3>
+                        타임라인 · 연락 {selected.sends.length}건 · 프로젝트{" "}
+                        {selected.projects.length}건
+                      </h3>
+                      {data.canManage && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setProject(undefined);
+                            setMode("project");
+                          }}
                         >
-                          <strong>{r.name}</strong>
-                          <span>
-                            {r.title} ·{" "}
-                            {r.channel === "linkedin" ? "LinkedIn" : "이메일"}
-                          </span>
-                          {r.channel === "linkedin" && safeUrl(r.address) ? (
-                            <a
-                              href={safeUrl(r.address)}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              프로필 열기
-                            </a>
-                          ) : (
-                            <span>{r.address}</span>
-                          )}
-                        </div>
-                      ))
-                    ) : (
-                      <p className="hw-muted">저장된 관계자가 없습니다.</p>
+                          <Plus size={15} />
+                          프로젝트
+                        </Button>
+                      )}
+                    </div>
+                    {!selected.sends.length && !selected.projects.length && !selected.wonQuarter && (
+                      <p className="hw-muted">아직 연락·프로젝트 기록이 없습니다.</p>
                     )}
+                    <ol className="hw-timeline">
+                      {timeline(selected).map((item) =>
+                        item.kind === "project" ? (
+                          <li key={item.project.id} data-kind="project">
+                            <ProjectItem
+                              project={item.project}
+                              canManage={data.canManage}
+                              onEdit={() => {
+                                setProject(item.project);
+                                setMode("project");
+                              }}
+                            />
+                          </li>
+                        ) : item.kind === "won" ? (
+                          <li key="won-missing" data-kind="won">
+                            <span className="hw-timeline-kind">수주</span>
+                            <div className="hw-project-missing">
+                              <Status label="프로젝트 정보 미입력" />
+                              <p>
+                                수주 완료 ·{" "}
+                                {selected.wonQuarter
+                                  ? quarterLabel(selected.wonQuarter)
+                                  : "분기 미기록"}
+                              </p>
+                            </div>
+                          </li>
+                        ) : (
+                          <li
+                            key={item.send.id}
+                            data-kind={item.send.outcome === "won" ? "won" : "send"}
+                          >
+                            <SendItem
+                              send={item.send}
+                              recontact={item.recontact}
+                              company={selected}
+                              canRecord={canRecordReply(
+                                item.send,
+                                selected,
+                                data.actor,
+                                data.canManage,
+                              )}
+                              pending={actionPending}
+                              onRecord={(input) =>
+                                execute({
+                                  type: "outcome",
+                                  outreachId: sendOutreachId(item.send),
+                                  ...input,
+                                })
+                              }
+                            />
+                          </li>
+                        ),
+                      )}
+                    </ol>
                   </section>
                 </div>
                 <footer className="hw-composer-footer">
@@ -1273,5 +1283,139 @@ export function HistoryWorkspace({
         position="bottom-right"
       />
     </SidebarProvider>
+  );
+}
+
+type TimelineItem =
+  | { kind: "send"; at: number; send: HistorySend; recontact: boolean }
+  | { kind: "project"; at: number; project: HistoryProject }
+  | { kind: "won"; at: number };
+// 진행 분기의 첫날. 분기를 모르는 예전 프로젝트는 가장 오래된 기록으로 둔다.
+const projectStart = (p: HistoryProject) =>
+  p.year && p.quarter ? Date.UTC(p.year, (p.quarter - 1) * 3, 1) : 0;
+/** 연락(발송·회신) → 수주 → 프로젝트 → 재연락을 한 줄로, 최근 것이 위에 오게 놓는다. */
+function timeline(company: HistoryCompany): TimelineItem[] {
+  const firstProject = Math.min(...company.projects.map(projectStart));
+  const items: TimelineItem[] = [
+    ...company.sends.map((send) => ({
+      kind: "send" as const,
+      at: Date.parse(send.at),
+      send,
+      // 프로젝트를 한 뒤의 연락은 재연락이다.
+      recontact:
+        company.projects.length > 0 && Date.parse(send.at) > firstProject,
+    })),
+    ...company.projects.map((project) => ({
+      kind: "project" as const,
+      at: projectStart(project),
+      project,
+    })),
+  ];
+  if (
+    !company.projects.length &&
+    company.wonQuarter &&
+    !company.sends.some((s) => s.outcome === "won")
+  )
+    items.push({ kind: "won", at: Date.now() });
+  return items.sort((a, b) => b.at - a.at);
+}
+function ProjectItem({
+  project: p,
+  canManage,
+  onEdit,
+}: {
+  project: HistoryProject;
+  canManage: boolean;
+  onEdit: () => void;
+}) {
+  return (
+    <article>
+      <div className="hw-section-head">
+        <span className="hw-timeline-kind">
+          프로젝트 ·{" "}
+          {p.year && p.quarter
+            ? quarterLabel(`${p.year}-Q${p.quarter}`)
+            : "분기 미기록"}
+        </span>
+        {canManage && (
+          <Button variant="ghost" size="sm" onClick={onEdit}>
+            수정
+          </Button>
+        )}
+      </div>
+      <strong>{p.title}</strong>
+      <p className="hw-muted">
+        {p.status ? projectLabels[p.status] : "상태 미기록"}
+        {p.ownerName && ` · 담당 ${p.ownerName}`}
+        {p.contactName && ` · 관계자 ${p.contactName}`}
+      </p>
+      {p.summary && <p>{p.summary}</p>}
+      {safeUrl(p.resultUrl) && (
+        <a href={safeUrl(p.resultUrl)} target="_blank" rel="noreferrer">
+          결과 자료
+        </a>
+      )}
+      {p.notionPageId && (
+        <>
+          {safeUrl(p.resultUrl) && " · "}
+          <Link to={`/projects/${p.notionPageId}`}>프로젝트 백서 보기</Link>
+        </>
+      )}
+    </article>
+  );
+}
+function SendItem({
+  send: s,
+  recontact,
+  company,
+  canRecord,
+  pending,
+  onRecord,
+}: {
+  send: HistorySend;
+  recontact: boolean;
+  company: HistoryCompany;
+  canRecord: boolean;
+  pending: boolean;
+  onRecord: (input: ReplyRecordInput) => Promise<boolean>;
+}) {
+  return (
+    <article>
+      <div className="hw-section-head">
+        <span className="hw-timeline-kind">
+          {recontact ? "재연락" : "연락"}
+          {s.outcome === "won" && " → 수주"} · {quarterLabel(s.quarter)}
+        </span>
+        <Status
+          label={s.outcome ? outcomeLabels[s.outcome] : "결과 미기록"}
+          tone={outcomeTone(s.outcome)}
+        />
+      </div>
+      <p className="hw-muted">
+        {dateLabel(s.at)} · {s.owner.name} → {s.recipient.name} (
+        {s.recipient.channel === "linkedin" ? "LinkedIn" : "이메일"})
+      </p>
+      {s.response ? (
+        <p className="hw-response">{s.response}</p>
+      ) : (
+        !s.latestOutcome && <p className="hw-muted">답변 미기록</p>
+      )}
+      <ReplyStatusSection
+        key={`${s.id}-${s.outcome}-${s.latestOutcome?.recordedAt}`}
+        status={s.outcome}
+        latest={s.latestOutcome}
+        subject={company.name}
+        canRecord={canRecord}
+        pending={pending}
+        collapsed
+        showStatus={false}
+        headingLevel="h4"
+        onRecord={onRecord}
+      />
+      <WorkspaceDisclosure label="당시 메시지">
+        <strong>{s.subject}</strong>
+        <p className="hw-snapshot">{s.body}</p>
+      </WorkspaceDisclosure>
+    </article>
   );
 }

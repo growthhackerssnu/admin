@@ -161,6 +161,59 @@ export type HistoryCommand =
       project: HistoryProject;
       newCompany?: { name: string; description: string };
     };
+/** 기업 관리 보드의 퍼널 단계. 서버 src/dh/lib/humanReview/pipeline.ts와 같은 값이다. */
+export type PipelineStage =
+  | "candidate"
+  | "contacted"
+  | "discussing"
+  | "won"
+  | "completed"
+  | "closed";
+export const pipelineStages: { value: PipelineStage; label: string }[] = [
+  { value: "candidate", label: "발굴" },
+  { value: "contacted", label: "연락함" },
+  { value: "discussing", label: "논의 중" },
+  { value: "won", label: "수주·진행" },
+  { value: "completed", label: "프로젝트 완료" },
+  { value: "closed", label: "보류·거절" },
+];
+export const pipelineStageLabel = (stage: PipelineStage) =>
+  pipelineStages.find((s) => s.value === stage)!.label;
+export interface PipelineCard {
+  id: string;
+  name: string;
+  description: string;
+  stage: PipelineStage;
+  /** 기록으로 계산한 단계. stage와 다르면 사람이 옮긴 단계다. */
+  autoStage: PipelineStage;
+  override: { setAt: string; setBy: Actor | null } | null;
+  owner: Actor | null;
+  lastTouchAt: string | null;
+  projectCount: number;
+  industry: string | null;
+  recontact: boolean;
+}
+export type PipelineFocus = "projects" | "active" | "recontact";
+export interface PipelineQuery {
+  query: string;
+  owner: string;
+  industry: string;
+  focus: PipelineFocus | null;
+  /** 한 열만 더 불러올 때. */
+  stage?: PipelineStage;
+  offset?: number;
+}
+export interface PipelineColumn {
+  stage: PipelineStage;
+  count: number;
+  hasMore: boolean;
+  cards: PipelineCard[];
+}
+export interface PipelineBoard {
+  stages: PipelineColumn[];
+  summary: Record<PipelineFocus, number>;
+  industries: string[];
+}
 /** Live data is server-paginated; preview/mock adapters retain their browser-local behavior. */
 export interface HistoryRepository {
   mode: "live" | "preview" | "mock" | "unavailable";
@@ -177,6 +230,9 @@ export interface HistoryRepository {
     version: number | null,
     command: HistoryCommand,
   ): Promise<HistoryData>;
+  loadPipeline?(query: PipelineQuery): Promise<PipelineBoard>;
+  /** null이면 사람이 정한 단계를 지우고 자동 단계로 돌아간다. */
+  movePipelineStage?(companyId: string, stage: PipelineStage | null): Promise<void>;
 }
 export const outcomeLabels: Record<Outcome, string> = {
   pending: "회신 대기",
