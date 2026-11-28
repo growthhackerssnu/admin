@@ -37,6 +37,7 @@ import {
 } from "./sidebar";
 import type { ReactNode } from "react";
 import { ViewAsMenu } from "./view-as";
+import { SidebarAccount } from "./sidebar-account";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
 
@@ -163,8 +164,7 @@ export function AppSidebar({
   slackBackup?: boolean;
 }) {
   const inRouter = useInRouterContext();
-  const apps = reachableApps(role, { slackBackup });
-  if (apps.length < 2) return null;
+  // 갈 화면이 하나뿐인 알럼나이도 사이드바를 그린다 — 계정·테마·로그아웃이 모든 화면에서 같은 자리에 있게.
   const content = (
     <>
       {appearance === "rail" ? (
@@ -221,11 +221,13 @@ export function AppSidebar({
           </SidebarGroup>
         )}
       </SidebarContent>
-      {/* 진짜 admin일 때만(다른 권한으로 보는 중이면 role이 이미 바뀌어 있고, 아래 막대로 돌아간다). */}
-      {(footer || (role === "admin" && appearance !== "rail")) && (
+      {/* 앱 전용 링크 → (진짜 admin만) 다른 권한으로 보기 → 테마·계정·로그아웃.
+          다른 권한으로 보는 중이면 role이 이미 바뀌어 있고, 화면 아래 막대로 돌아간다. */}
+      {appearance !== "rail" && (
         <SidebarFooter>
           {footer}
-          {role === "admin" && appearance !== "rail" && <ViewAsMenu />}
+          {role === "admin" && <ViewAsMenu />}
+          <SidebarAccount role={role} />
         </SidebarFooter>
       )}
     </>

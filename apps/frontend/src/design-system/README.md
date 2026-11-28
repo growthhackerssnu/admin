@@ -19,6 +19,14 @@
 - Semantic 원색: success `#7EFF38`, danger `#FF3838`, warning `#F8FF38`, info `#3877FF`. 상태 의미는 화면 문맥에 따라 적용한다. 원색 위에 문자를 올릴 때는 어두운 글씨를 사용한다.
 - `--background`, `--foreground`, `--primary` 등 shadcn/ui 토큰은 위 색상에 연결했다. Primary action에는 브랜드 컬러를 쓴다.
 
+### 라이트·다크 모드
+
+- 사이드바 맨 아래 `테마`(라이트/다크/시스템)에서 고른다. 값은 `localStorage`의 `gh-theme`, 적용은 `<html data-theme="light|dark">`이다(`src/lib/theme.ts`).
+- 다크 값은 `tokens.ts`의 `darkTokens` 한 곳에서 정하고 `npm run tokens`가 `:root[data-theme="dark"]`로 만든다. 브랜드·회색 단계는 뒤집혀 "숫자가 클수록 바탕에 가깝다"는 뜻을 유지한다. 화면 CSS는 `#fff` 대신 `--background`, 연한 강조 배경은 `color-mix(…, var(--background))`를 쓴다.
+- antd는 같은 토큰으로 `antdTheme(dark)`를 만들고 `theme.darkAlgorithm`을 얹는다. shadcn의 `dark:` 변형도 `data-theme="dark"`를 따른다.
+- index 무대(브랜드 화면)는 다크 모드에서도 라이트 브랜드 램프를 유지한다. 개발 화면(`review-workspace-dev.html`, `design-system.html`)은 `?theme=dark`로 바로 확인할 수 있다.
+- 화면 제목 줄은 `PageHeader`(eyebrow·제목·설명·오른쪽 actions), 계정·테마·로그아웃은 `AppSidebar` 아래 `SidebarAccount` 한 곳에만 둔다.
+
 ### 선택한 팔레트와 역할
 
 | 스케일 | 색상 |

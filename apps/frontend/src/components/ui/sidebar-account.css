@@ -1,0 +1,81 @@
+/* 사이드바 맨 아래 계정 묶음(테마·계정·로그아웃). 색은 사이드바 토큰만 쓴다. */
+.ds-sidebar-account { gap: var(--ds-space-1); }
+.ds-theme-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--sidebar-foreground) 6%, transparent);
+}
+.ds-theme-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--ds-gray-700);
+  font-size: var(--ds-type-caption);
+  font-weight: 500;
+  cursor: pointer;
+}
+.ds-theme-switch button svg { width: 14px; height: 14px; flex: none; }
+.ds-theme-switch button:hover { color: var(--sidebar-foreground); }
+.ds-theme-switch button:focus-visible { outline: 2px solid var(--sidebar-ring); outline-offset: 1px; }
+.ds-theme-switch button[aria-checked="true"] {
+  background: var(--background);
+  color: var(--sidebar-foreground);
+  box-shadow: 0 1px 2px var(--ds-shadow);
+}
+.ds-account {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+  padding: var(--ds-space-1) var(--ds-space-2);
+  color: var(--sidebar-foreground);
+}
+[data-collapsible="icon"] .ds-account { padding-inline: 0; justify-content: center; }
+.ds-account__avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sidebar-primary);
+  color: var(--sidebar-primary-foreground);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+}
+.ds-account__text { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.3; }
+.ds-account__logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 28px;
+  padding: 0 var(--ds-space-2);
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--ds-gray-700);
+  font-size: var(--ds-type-caption);
+  font-weight: 500;
+  cursor: pointer;
+}
+.ds-account__logout svg { width: 14px; height: 14px; }
+.ds-account__logout:hover { background: var(--sidebar-accent); color: var(--sidebar-foreground); }
+.ds-account__logout:focus-visible { outline: 2px solid var(--sidebar-ring); outline-offset: 1px; }
+.ds-account__text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ds-type-body-2);
+  font-weight: 600;
+  color: var(--sidebar-foreground);
+}
+.ds-account__text small { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }

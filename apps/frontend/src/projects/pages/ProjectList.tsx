@@ -20,6 +20,7 @@ import {
 import { groupByQuarter, matchesProject } from "../lib/filter";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import "./ProjectList.css";
+import { PageHeader } from "@/components/ui/page-header";
 
 // 프로젝트(/projects) — Notion Projects DB의 프로젝트 백서 목록. 서버가 최신 분기순으로
 // 주고, 화면은 분기별로 묶어 보여준다. 검색(기업·한줄설명·참여자·산업)과 분기·기술분류·내 프로젝트 필터는 메모리에서
@@ -125,18 +126,11 @@ export function ProjectList() {
   return (
     <AppShell role={me.role} current="projects">
       <main>
-        <div className="row section-gap">
-          <div>
-            <div className="hr-eyebrow">PROJECTS</div>
-            <Typography.Title level={3} className="hr-page-title">
-              프로젝트
-            </Typography.Title>
-            <Typography.Text type="secondary">
-              그핵 프로젝트 백서 · {projects.length}건
-            </Typography.Text>
-          </div>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
+        <PageHeader
+          eyebrow="PROJECTS"
+          title="프로젝트"
+          subtitle={`그핵 프로젝트 백서 · ${projects.length}건`}
+        />
 
         {hasLocked && (
           <Typography.Paragraph

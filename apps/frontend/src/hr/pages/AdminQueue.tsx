@@ -10,7 +10,6 @@ import {
   Segmented,
   Space,
   Table,
-  Typography,
 } from "antd";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
@@ -30,6 +29,7 @@ import {
 import { summarizeDiff } from "../lib/editRequestDisplay";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
+import { PageHeader } from "@/components/ui/page-header";
 
 type StatusFilter = "all" | EditRequestStatus;
 
@@ -195,12 +195,7 @@ export function AdminQueue() {
   return (
     <AppShell role={me.role} current="hr">
       <main>
-        <div className="row section-gap">
-          <Typography.Title level={3} style={{ marginBottom: 4 }}>
-            승인 큐
-          </Typography.Title>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
+        <PageHeader eyebrow="ALUMNI DIRECTORY" title="승인 큐" />
 
         <HrNav me={me} />
 

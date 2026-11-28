@@ -8,9 +8,13 @@
   --nut-muted: var(--ds-gray-700);
   max-width: 1120px;
   margin: 0 auto;
-  padding: var(--layout-group-gap) var(--layout-inset) 64px;
+  padding: 0 0 64px;
   color: var(--ds-text-strong);
   font-size: var(--ds-type-body-2);
+}
+
+[data-theme="dark"] .nut {
+  --nut-near: #f0a54a;
 }
 
 .nut-negative {
@@ -39,25 +43,6 @@
 }
 
 /* ---------- 머리·반기·탭 ---------- */
-.nut-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--layout-control-gap);
-  margin-bottom: var(--ds-space-4);
-}
-.nut-header__period {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--ds-space-3);
-}
-.nut-header__app {
-  flex-basis: 100%;
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-  font-weight: 600;
-}
 .nut-header__dates {
   color: var(--nut-muted);
   font-size: var(--ds-type-caption);
@@ -120,7 +105,7 @@
   padding: 0 6px;
   border-radius: 10px;
   background: var(--ds-action-primary);
-  color: #fff;
+  color: var(--primary-foreground);
   font-size: var(--ds-type-caption);
   line-height: 20px;
   text-align: center;
@@ -225,7 +210,7 @@
   white-space: nowrap;
 }
 .nut-status--review {
-  background: #fff4e5;
+  background: color-mix(in srgb, var(--nut-near) 12%, var(--background));
   color: var(--nut-near);
 }
 .nut-status--approved {
@@ -237,7 +222,7 @@
   color: var(--ds-gray-700);
 }
 .nut-status--rejected {
-  background: #fdecec;
+  background: color-mix(in srgb, var(--nut-over) 10%, var(--background));
   color: var(--nut-over);
 }
 
@@ -245,7 +230,7 @@
   margin: 0 0 var(--ds-space-3);
   padding: var(--ds-space-2) var(--ds-space-3);
   border-radius: var(--radius);
-  background: #fdecec;
+  background: color-mix(in srgb, var(--nut-over) 10%, var(--background));
   color: var(--nut-over);
   font-size: var(--ds-type-caption);
 }
@@ -481,7 +466,7 @@
   color: var(--ds-brand-300);
 }
 .nut-card-chip--personal {
-  background: #fff4e5;
+  background: color-mix(in srgb, var(--nut-near) 12%, var(--background));
   color: var(--nut-near);
 }
 .nut-card-chip--button {

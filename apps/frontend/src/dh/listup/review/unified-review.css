@@ -28,7 +28,7 @@
 .uw-filter-leading span { font-size: var(--ds-type-caption); color: var(--ds-gray-700); white-space: nowrap; }
 .uw-filter-leading .uw-search-toggle { width: 28px; height: 28px; flex: 0 0 28px; }
 .uw-filter-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--layout-control-gap); flex-shrink: 0; }
-.uw-search { height: 32px; margin-top: 7px; background: #fff; }
+.uw-search { height: 32px; margin-top: 7px; background: var(--background); }
 .uw-search input { height: 30px; font-size: var(--ds-type-caption); }
 .uw-items { min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges; padding: var(--layout-list-inset); }
 .uw-item { display: flex; flex-direction: column; gap: var(--layout-list-row-gap); width: 100%; margin-bottom: var(--layout-list-row-gap); padding: var(--layout-list-row-inset); text-align: left; border: 1px solid transparent; border-radius: var(--radius); background: transparent; }

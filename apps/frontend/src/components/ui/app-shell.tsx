@@ -74,7 +74,7 @@ export function AppShell({
     <SidebarProvider className="ds-workspace app-shell-layout">
       <AppSidebar role={role} current={current} slackBackup={slackBackup} />
       <div className="app-shell-content">
-        {(role !== "alumni" || slackBackup) && <ShellToolbar />}
+        <ShellToolbar />
         {children}
       </div>
     </SidebarProvider>

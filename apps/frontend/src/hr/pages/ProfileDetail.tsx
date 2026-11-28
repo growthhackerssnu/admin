@@ -144,9 +144,8 @@ export function ProfileDetail() {
   return (
     <AppShell role={me.role} current="hr">
       <main>
-        <div className="row section-gap">
+        <div className="section-gap">
           <Link to="/hr">← 디렉토리로</Link>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
         </div>
 
         <div className="profile-header section-gap">
