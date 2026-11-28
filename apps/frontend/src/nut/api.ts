@@ -125,7 +125,7 @@ export const accountingApi = {
 export const incomeApi = {
   save: (
     periodId: string,
-    input: { id?: string; name: string; budget: number; note?: string | null },
+    input: { id?: string; name: string; budget: number; note?: string | null; closed?: boolean },
   ) =>
     send("income-lines", input.id ? "PATCH" : "POST", { periodId, ...input }),
   remove: (id: string) => send("income-lines", "DELETE", { id }),
@@ -152,7 +152,11 @@ export const budgetApi = {
       Pick<
         BudgetNodeInput,
         "name" | "budget" | "formulaExpression" | "note" | "billing"
-      >
+      > & {
+        closed: boolean;
+        recurringAmount: number | null;
+        recurringCount: number | null;
+      }
     >,
   ) => send("budget-nodes", "PATCH", { id, ...input }),
   removeNode: (id: string) => send("budget-nodes", "DELETE", { id }),
@@ -180,6 +184,7 @@ export function createPeriod(input: {
   start: string;
   end: string;
   copyFromId: string;
+  carryOver?: number;
 }) {
   return send("periods", "POST", input);
 }

@@ -694,6 +694,42 @@ button.nut-tree__toggle:hover {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.nut-tree__projection {
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+}
+.nut-tree__projection.nut-negative {
+  color: var(--nut-over);
+}
+/* 예상 잔액 계산: 종료 체크 + '회당 ₩X × N회' 한 줄 */
+.nut-projection-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.nut-projection-fields legend {
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+}
+.nut-projection-fields small,
+.nut-income-row small.nut-billing {
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 400;
+}
+.nut-recurring {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-type-caption);
+}
+.nut-recurring .ant-input-number-group-wrapper {
+  width: 160px;
+}
 .nut-tree__actions {
   display: flex;
   justify-content: flex-end;

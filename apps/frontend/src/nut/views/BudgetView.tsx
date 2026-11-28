@@ -1,4 +1,4 @@
-import { Input, InputNumber, Popconfirm, Radio, Select } from "antd";
+import { Checkbox, Input, InputNumber, Popconfirm, Radio, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { budgetApi, createPeriod, incomeApi } from "../api";
@@ -213,26 +213,13 @@ export default function BudgetView({
   );
 }
 
-// 예상 잔액: 반기 말에 남을 돈 = 기초 잔액 + 수입 계획 − 지출 예산.
-// 실제 기준(지금 잔액 + 아직 안 들어온 수입 − 아직 안 쓴 예산)도 같이 보여준다.
+// 예상 잔액: 반기 말에 남을 돈. 계산은 서버(projectPeriod)가 한다.
+// 종료한 항목은 쓴 돈 그대로, 정기 지출은 남은 횟수만큼 더, 나머지는 남은 예산을 다 쓴다고 본다.
 function ProjectedBalance() {
   const { data } = useNut();
   const planned = data.openingCash + data.plan.income - data.plan.expense;
-  const incomeLeft = data.incomeLines.reduce(
-    (sum, line) => sum + Math.max(0, line.budget - line.actual),
-    0,
-  );
-  const leaves = data.budgetTree.filter(
-    (node) =>
-      node.kind === "expense" &&
-      !data.budgetTree.some((child) => child.parentId === node.id),
-  );
-  const expenseLeft = leaves.reduce(
-    (sum, node) => sum + Math.max(0, node.budget - node.actual),
-    0,
-  );
+  const p = data.projection;
   const started = data.ledger.length > 0;
-  const forecast = data.currentCash + incomeLeft - expenseLeft;
   return (
     <section className="nut-panel" aria-labelledby="projected-balance">
       <header className="nut-panel__head">
@@ -254,19 +241,52 @@ function ProjectedBalance() {
         </div>
         {started && (
           <div>
-            <dt>실제 기준 반기 말 잔액</dt>
-            <dd className={forecast < 0 ? "nut-negative" : undefined}>
-              {money(forecast)}
+            <dt>지금 기준 예상 잔액</dt>
+            <dd className={p.closing < 0 ? "nut-negative" : undefined}>
+              {money(p.closing)}
               <small>
                 {" "}
-                지금 {money(data.currentCash)} + 들어올 수입{" "}
-                {money(incomeLeft)} − 남은 예산 {money(expenseLeft)}
+                지금 {money(p.currentCash)} + 들어올 돈 {money(p.incomeToCome)}{" "}
+                − 남은 예산 {money(p.budgetRest)}
+                {p.scheduled ? ` − 정기 지출 ${money(p.scheduled)}` : ""}
               </small>
             </dd>
           </div>
         )}
       </dl>
+      {started && (
+        <p className="nut-hint">
+          {p.closedSaved > 0 &&
+            `종료한 항목에서 예산보다 ${money(p.closedSaved)} 덜 썼습니다. `}
+          {p.closedSaved < 0 &&
+            `종료한 항목에서 예산보다 ${money(-p.closedSaved)} 더 썼습니다. `}
+          {p.overrun > 0 && (
+            <span className="nut-negative">
+              예산 초과 예상 {money(p.overrun)}.{" "}
+            </span>
+          )}
+          '종료'나 '정기 지출'을 적지 않은 항목은 남은 예산을 모두 쓴다고 보고
+          계산합니다. 항목의 '수정'에서 적을 수 있습니다.
+        </p>
+      )}
     </section>
+  );
+}
+
+// 남은 돈 칸 아래: 이 항목을 어떻게 예상했는지와 초과 예상.
+function ProjectionNote({ node }: { node: BudgetNode }) {
+  const p = node.projection;
+  if (!p || (p.basis === "budget" && p.overrun <= 0)) return null;
+  return (
+    <small className={"nut-tree__projection" + (p.overrun > 0 ? " nut-negative" : "")}>
+      {p.basis === "closed"
+        ? "종료"
+        : p.basis === "recurring"
+          ? `정기 ${money(node.recurringAmount ?? 0)} × ${p.remainingCount}회 남음`
+          : null}
+      {p.overrun > 0 &&
+        `${p.basis === "budget" ? "" : " · "}초과 예상 ${money(p.overrun)}`}
+    </small>
   );
 }
 
@@ -370,6 +390,7 @@ function TreeRow({
           {node.remaining < 0
             ? `${money(-node.remaining)} 초과`
             : money(node.remaining)}
+          <ProjectionNote node={node} />
         </span>
         <span role="gridcell" className="nut-tree__actions">
           {canEdit && (
@@ -439,7 +460,11 @@ function NodeEditor({
     formulaExpression: node.formulaExpression ?? "",
     note: node.note ?? "",
     billing: node.billing,
+    closed: node.closed ?? false,
+    recurringAmount: node.recurringAmount ?? null,
+    recurringCount: node.recurringCount ?? null,
   });
+  const leafExpense = !hasChildren && node.kind === "expense";
   return (
     <div className="nut-inline-form">
       <label>
@@ -518,6 +543,57 @@ function NodeEditor({
           onChange={(event) => setValue({ ...value, note: event.target.value })}
         />
       </label>
+      {leafExpense && (
+        <fieldset className="nut-inline-form__wide nut-projection-fields">
+          <legend>예상 잔액 계산</legend>
+          <Checkbox
+            checked={value.closed}
+            onChange={(event) =>
+              setValue({ ...value, closed: event.target.checked })
+            }
+          >
+            종료 — 이번 반기에 더 나갈 돈 없음
+          </Checkbox>
+          {!value.closed && (
+            <div className="nut-recurring">
+              <span>남은 정기 지출: 회당</span>
+              <InputNumber
+                min={0}
+                addonAfter="원"
+                aria-label="회당 금액"
+                value={value.recurringAmount}
+                formatter={(amount) =>
+                  amount ? Number(amount).toLocaleString("ko-KR") : ""
+                }
+                parser={(amount) =>
+                  Number((amount ?? "").replace(/[^\d]/g, ""))
+                }
+                onChange={(recurringAmount) =>
+                  setValue({ ...value, recurringAmount })
+                }
+              />
+              <span>× 이번 반기 총</span>
+              <InputNumber
+                min={0}
+                precision={0}
+                addonAfter="회"
+                aria-label="이번 반기 총 횟수"
+                value={value.recurringCount}
+                onChange={(recurringCount) =>
+                  setValue({ ...value, recurringCount })
+                }
+              />
+            </div>
+          )}
+          <small>
+            {value.closed
+              ? "남은 예산은 예상 잔액에 그대로 남고, 넘긴 돈은 확정됩니다."
+              : value.recurringAmount && value.recurringCount
+                ? `지금까지 ${node.paidCount ?? 0}회 냈으니 ${Math.max(0, value.recurringCount - (node.paidCount ?? 0))}회 더 나간다고 봅니다(이 항목의 지출 건수로 셉니다).`
+                : "비워 두면 남은 예산을 모두 쓴다고 보고 계산합니다."}
+          </small>
+        </fieldset>
+      )}
       <div className="nut-form-actions">
         <Popconfirm
           title={`'${node.name}'을 예산에서 뺄까요?`}
@@ -555,6 +631,13 @@ function NodeEditor({
                   name: value.name.trim(),
                   note: value.note || null,
                   billing: value.billing,
+                  ...(leafExpense
+                    ? {
+                        closed: value.closed,
+                        recurringAmount: value.recurringAmount || null,
+                        recurringCount: value.recurringCount || null,
+                      }
+                    : {}),
                   ...(hasChildren
                     ? {}
                     : mode === "formula"
@@ -683,7 +766,10 @@ function IncomeRow({ line, actual }: { line: IncomeLine; actual: number }) {
   return (
     <li className="nut-budget-row nut-income-row">
       <div className="nut-budget-row__top">
-        <strong>{line.name}</strong>
+        <strong>
+          {line.name}
+          {line.closed && <small className="nut-billing"> 종료</small>}
+        </strong>
         <span>
           {money(actual)} / {money(line.budget)}
           {data.viewer.canEdit && (
@@ -710,6 +796,7 @@ function IncomeForm({
     name: line?.name ?? "",
     budget: line?.budget ?? 0,
     note: line?.note ?? "",
+    closed: line?.closed ?? false,
   });
   return (
     <form
@@ -724,6 +811,7 @@ function IncomeForm({
               name: value.name.trim(),
               budget: value.budget,
               note: value.note || null,
+              closed: value.closed,
             }),
           line
             ? `${value.name}을 고쳤습니다.`
@@ -763,6 +851,14 @@ function IncomeForm({
           onChange={(event) => setValue({ ...value, note: event.target.value })}
         />
       </label>
+      <Checkbox
+        className="nut-inline-form__wide"
+        checked={value.closed}
+        onChange={(event) => setValue({ ...value, closed: event.target.checked })}
+      >
+        종료 — 이번 반기에 더 들어올 돈 없음(남은 계획 금액을 예상 잔액에 더하지
+        않습니다)
+      </Checkbox>
       <div className="nut-form-actions">
         {line && (
           <Popconfirm
@@ -797,7 +893,8 @@ function IncomeForm({
 }
 
 // 반기가 바뀔 때 한 번. 지금 보고 있는 반기의 예산 구조·계산 기준·운영팀을 복사해서 시작한다.
-// 기초 잔액은 복사하지 않는다 — 잔금은 '잔금' 수입 줄로 계획하고 인계될 때 수입으로 기록한다.
+// 기초 잔액은 0 — 잔금은 '잔금' 수입 줄로 계획하고 인계될 때 수입으로 기록한다.
+// 잔금 줄의 계획 금액은 이번 반기의 예상 잔액으로 채우고, 시작 전에 고칠 수 있다.
 function NewPeriod({ onCreated }: { onCreated: (id: string) => void }) {
   const { data, run } = useNut();
   const [open, setOpen] = useState(false);
@@ -810,6 +907,7 @@ function NewPeriod({ onCreated }: { onCreated: (id: string) => void }) {
     label: `${year}-${half} · ${data.period.operatingCohort + 1}기 운영팀 임기`,
     start: nextStart.toISOString().slice(0, 10),
     end: `${year}-${half === 1 ? "06-30" : "12-31"}`,
+    carryOver: Math.max(0, data.projection.closing),
   });
   const exists = data.periods.some((period) => period.id === value.id);
 
@@ -824,8 +922,8 @@ function NewPeriod({ onCreated }: { onCreated: (id: string) => void }) {
           <p className="nut-panel__sub">
             {data.period.label}의 예산 구조·계산 기준·운영팀 목록을 복사합니다
             ('이번 반기만' 항목은 빼고). 기초 잔액은 0원에서 시작하고, 이번
-            반기 잔액({money(data.currentCash)})은 새 반기에 잔금 수입으로
-            기록합니다.
+            반기 예상 잔액({money(data.projection.closing)})을 새 반기의 잔금
+            수입 계획으로 넣습니다.
           </p>
         </div>
         {!open && <Button onClick={() => setOpen(true)}>새 반기 준비</Button>}
@@ -860,6 +958,25 @@ function NewPeriod({ onCreated }: { onCreated: (id: string) => void }) {
                 setValue({ ...value, end: event.target.value })
               }
             />
+          </label>
+          <label>
+            잔금 이월 계획
+            <InputNumber
+              min={0}
+              addonAfter="원"
+              value={value.carryOver}
+              formatter={(amount) =>
+                amount ? Number(amount).toLocaleString("ko-KR") : ""
+              }
+              parser={(amount) => Number((amount ?? "").replace(/[^\d]/g, ""))}
+              onChange={(carryOver) =>
+                setValue({ ...value, carryOver: carryOver ?? 0 })
+              }
+            />
+            <small>
+              {data.period.label} 예상 잔액 {money(data.projection.closing)}에서
+              가져왔습니다. 새 반기 수입 계획의 잔금 줄이 됩니다.
+            </small>
           </label>
           {exists && (
             <p className="nut-negative">

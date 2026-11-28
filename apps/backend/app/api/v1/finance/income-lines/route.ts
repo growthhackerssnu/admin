@@ -9,6 +9,7 @@ const line = z.object({
   name: z.string().trim().min(1, "이름을 입력하세요."),
   budget: z.number().int().nonnegative("금액은 0 이상이어야 합니다."),
   note: z.string().trim().nullish(),
+  closed: z.boolean().optional(),
 });
 
 export const POST = withApiHandler(async (req, { member, requestId }) => {

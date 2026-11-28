@@ -1722,6 +1722,11 @@ model NutBudgetNode {
   active     Boolean        @default(true)
   // 언제 내는 돈인지: every(매 반기), spring(봄·여름 반기만), fall(가을·겨울 반기만), once(이번 반기만 — 새 반기로 복사하지 않는다).
   billing    String         @default("every")
+  // 이번 반기에 이 항목으로 더 나갈 돈이 없음(종료). 예상 잔액에서 남은 예산을 '나갈 돈'으로 세지 않는다.
+  closed     Boolean        @default(false)
+  // 정기 지출(G-Suite·Slack 등): 회당 금액 × 이번 반기 총 횟수. 남은 횟수 = 총 횟수 − 이 항목 지출 건수.
+  recurringAmount BigInt?   @map("recurring_amount")
+  recurringCount  Int?      @map("recurring_count")
 
   @@index([periodId, parentId, sortOrder])
   @@map("budget_nodes")
@@ -1755,6 +1760,8 @@ model NutIncomeLine {
   sortOrder Int         @map("sort_order")
   note      String?
   taxClass  NutTaxClass @map("tax_class")
+  // 이번 반기에 이 수입으로 더 들어올 돈이 없음(종료). 계획보다 덜 들어왔어도 예상 잔액에 더하지 않는다.
+  closed    Boolean     @default(false)
 
   @@index([periodId, sortOrder])
   @@map("income_lines")

@@ -93,6 +93,15 @@ function nodeInput(body: Record<string, unknown>, partial = false) {
       throw new ApiError("BAD_REQUEST", "billing must be every, spring, fall, or once.");
     input.billing = body.billing;
   }
+  if (body.closed !== undefined) {
+    if (typeof body.closed !== "boolean") throw new ApiError("BAD_REQUEST", "closed must be a boolean.");
+    input.closed = body.closed;
+  }
+  // 정기 지출: null(또는 0)이면 지운다.
+  if (body.recurringAmount !== undefined)
+    input.recurringAmount = body.recurringAmount === null ? null : numberValue(body.recurringAmount, "recurringAmount") || null;
+  if (body.recurringCount !== undefined)
+    input.recurringCount = body.recurringCount === null ? null : numberValue(body.recurringCount, "recurringCount") || null;
   if (body.sortOrder !== undefined)
     input.sortOrder = numberValue(body.sortOrder, "sortOrder");
   return input;

@@ -33,6 +33,24 @@ export interface BudgetNode {
   formulaKey?: string;
   formulaExpression?: string;
   note?: string;
+  // 아래 값은 가장 아래 지출 항목에만 있다.
+  // 종료 = 이번 반기에 이 항목으로 더 나갈 돈 없음.
+  closed?: boolean;
+  // 정기 지출: 회당 금액 × 이번 반기 총 횟수. paidCount는 이 항목으로 기록된 지출 건수.
+  recurringAmount?: number;
+  recurringCount?: number;
+  paidCount?: number;
+  projection?: LineProjection;
+}
+
+// 반기 말까지 이 항목으로 쓸 돈. 종료면 쓴 돈, 정기 지출이면 쓴 돈 + 남은 횟수분, 아니면 max(예산, 쓴 돈).
+export interface LineProjection {
+  basis: "closed" | "recurring" | "budget";
+  expected: number;
+  toSpend: number;
+  // > 0 초과 예상, < 0 남김.
+  overrun: number;
+  remainingCount: number;
 }
 
 export interface BudgetParameter {
@@ -78,6 +96,8 @@ export interface IncomeLine {
   sortOrder: number;
   note?: string;
   taxClass: TaxClass;
+  // 이번 반기에 더 들어올 돈 없음.
+  closed: boolean;
 }
 
 export interface MonthlyFlow {
@@ -212,6 +232,17 @@ export interface FinanceOverview {
   actual: { income: number; expense: number; net: number };
   variance: { income: number; expense: number; net: number };
   remaining: { income: number; expense: number; net: number };
+  // 예상 잔액: closing = currentCash + incomeToCome − budgetRest − scheduled.
+  // closedSaved는 종료한 항목이 예산보다 덜 쓴 돈(−면 더 쓴 돈), overrun은 초과 예상 합계(설명용).
+  projection: {
+    currentCash: number;
+    incomeToCome: number;
+    budgetRest: number;
+    scheduled: number;
+    closedSaved: number;
+    overrun: number;
+    closing: number;
+  };
   budgetTree: BudgetNode[];
   parameters: BudgetParameter[];
   derivedParameters: DerivedParameter[];
