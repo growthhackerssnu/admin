@@ -419,7 +419,7 @@
   border: 1px solid var(--ds-gray-200);
   border-radius: var(--radius-md, 8px);
   background: var(--background);
-  cursor: grab;
+  cursor: pointer;
   font-size: var(--ds-type-body-2);
 }
 .pb-card:hover {
@@ -627,3 +627,5 @@
     transition: none;
   }
 }
+.pb-card:hover { border-color: var(--ds-gray-300); }
+.pb-card:active { cursor: grabbing; }

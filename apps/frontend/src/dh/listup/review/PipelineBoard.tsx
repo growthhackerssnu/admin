@@ -286,6 +286,12 @@ function Card({
         e.dataTransfer.setData("text/plain", card.id);
         e.dataTransfer.effectAllowed = "move";
       }}
+      // 카드 아무 데나 눌러도 연다. 단계 이동 메뉴·링크 같은 안쪽 버튼을 누른 건 그 버튼이 처리한다.
+      // 키보드 사용자는 제목 버튼으로 연다(카드 자체는 포커스를 받지 않는다).
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("button, a, [role='menu'], [role='menuitem']")) return;
+        onOpen();
+      }}
     >
       <div className="pb-card-head">
         <button type="button" className="pb-card-open" onClick={onOpen}>
