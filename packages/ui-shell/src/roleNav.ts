@@ -23,6 +23,7 @@ export type AppKey =
   | "attendance"
   | "site"
   | "siteView"
+  | "approvals"
   | "slack";
 
 /**
@@ -41,6 +42,7 @@ export const APP_PATH: Record<AppKey, string> = {
   attendance: "/attendance",
   site: "/pr",
   siteView: "/pr/site",
+  approvals: "/pr/approvals",
   slack: "/slack",
 };
 
@@ -57,6 +59,7 @@ export const APP_LABEL: Record<AppKey, string> = {
   attendance: "출석체크",
   site: "홈페이지 편집",
   siteView: "사이트 보기",
+  approvals: "승인 요청",
   slack: "슬랙 백업",
 };
 
@@ -69,7 +72,7 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
   { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
   { key: "partnership", label: "대외협력", apps: ["projects", "dh", "dhCompanies"] },
   { key: "hr", label: "HR", apps: ["hr", "quest"] },
-  { key: "pr", label: "PR", apps: ["siteView", "site"] },
+  { key: "pr", label: "PR", apps: ["siteView", "site", "approvals"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
 ];
 
@@ -102,6 +105,7 @@ const ACTING_APPS: AppKey[] = [
   "quest",
   "siteView",
   "site",
+  "approvals",
   "slack",
 ];
 

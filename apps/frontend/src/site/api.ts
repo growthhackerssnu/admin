@@ -52,7 +52,9 @@ async function call(query: string, init?: RequestInit): Promise<Saved> {
 
 // 공개 화면: 숨긴 항목은 서버가 뺀다. 편집 탭(all): 숨긴 항목·모든 기수까지 받아 화면이 거른다.
 export const fetchSite = (all = false) => call(all ? "?all=1" : "");
-export const saveSite = (content: SiteContent, publicProjects: PublicProject[]) =>
+// publicProjects는 이 화면에서 공개 소개를 고쳤을 때만 보낸다. 안 고쳤는데 보내면, 그사이 '승인 요청'에서
+// 승인된 소개를 옛 목록으로 덮어쓴다.
+export const saveSite = (content: SiteContent, publicProjects?: PublicProject[]) =>
   call("", { method: "PUT", body: JSON.stringify({ content, publicProjects }) });
 
 // 프로젝트 앱에서 올라온 공개 소개 수정 요청(관리자·PR팀만). 백엔드 src/pr/projectRequests.ts.
