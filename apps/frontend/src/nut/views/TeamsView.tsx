@@ -1,9 +1,9 @@
-import { Input, InputNumber, Popconfirm, Segmented } from "antd";
+import { Input, InputNumber, Popconfirm, Segmented, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { accountingApi } from "../api";
-import { Meter, money, shortDate, useNut } from "../shared";
-import type { AccountingDetail, AccountingSummary } from "../types";
+import { Meter, ProjectMeta, money, projectName, shortDate, useNut, usePeriodProjects } from "../shared";
+import type { AccountingDetail, AccountingSummary, ProjectSuggestion } from "../types";
 
 type Scope = "project" | "team";
 type Term = "summer" | "regular";
@@ -14,8 +14,11 @@ const TERM_LABEL: Record<Term, string> = {
 
 // 팀별 지원비: 거래 내역에서 팀을 지정한 회계 행을 팀별로 모은다(그래서 거래 내역과 늘 같다).
 // 프로젝트는 방학·정규를 나란히 보여준다 — 같은 이름의 팀이 두 학기에 있어도 헷갈리지 않게.
+// 프로젝트 팀은 DH 프로젝트에 붙는다(pastProjectId). 새 프로젝트 팀은 이름을 적지 않고 프로젝트에서 만든다.
+// 운영팀은 프로젝트와 상관없는 그냥 팀이다.
 export default function TeamsView() {
   const { data } = useNut();
+  const projects = usePeriodProjects();
   const [scope, setScope] = useState<Scope>("project");
   const teams = data.accountingSummaries.filter(
     (summary) => summary.scope === scope,
@@ -58,11 +61,12 @@ export default function TeamsView() {
               scope="project"
               term={term}
               teams={teams.filter((team) => team.term === term)}
+              projects={projects.list ?? []}
             />
           ))}
         </div>
       ) : (
-        <TeamColumn title="운영팀" scope="team" term="" teams={teams} />
+        <TeamColumn title="운영팀" scope="team" term="" teams={teams} projects={[]} />
       )}
     </div>
   );
@@ -73,26 +77,53 @@ function TeamColumn({
   scope,
   term,
   teams,
+  projects,
 }: {
   title: string;
   scope: Scope;
   term: Term | "";
   teams: AccountingSummary[];
+  // 이 반기 프로젝트 전부(연결 찾기·고르기용). 운영팀 칸은 빈 배열.
+  projects: ProjectSuggestion[];
 }) {
   const { data } = useNut();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<ProjectSuggestion | "team" | null>(null);
+  // 팀 지원비가 없는 이 학기 프로젝트 — 여기서만 새 프로젝트 팀을 만든다.
+  const withoutTeam = projects.filter((project) => !project.teamId && project.team.term === term);
   return (
     <section className="nut-term-column" aria-label={title}>
       <header className="nut-term-column__head">
         <h2>{title}</h2>
-        {data.viewer.canEdit && !adding && (
-          <Button size="small" onClick={() => setAdding(true)}>
+        {data.viewer.canEdit && scope === "team" && !adding && (
+          <Button size="small" onClick={() => setAdding("team")}>
             팀 추가
           </Button>
         )}
       </header>
+      {scope === "project" && withoutTeam.length > 0 && (
+        <ul className="nut-list">
+          {withoutTeam.map((project) => (
+            <li key={project.id} className="nut-list__row">
+              <div>
+                <strong>{projectName(project)}</strong>
+                <ProjectMeta project={project} />
+              </div>
+              {data.viewer.canEdit && adding !== project && (
+                <Button size="small" onClick={() => setAdding(project)}>
+                  이 프로젝트 팀 지원비 만들기
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {adding && (
-        <TeamForm scope={scope} term={term} onDone={() => setAdding(false)} />
+        <TeamForm
+          scope={scope}
+          term={term}
+          project={adding === "team" ? undefined : adding}
+          onDone={() => setAdding(null)}
+        />
       )}
       {teams.length === 0 && !adding ? (
         <p className="nut-empty">등록된 팀이 없습니다.</p>
@@ -102,6 +133,7 @@ function TeamColumn({
             <TeamSection
               key={team.id}
               team={team}
+              projects={projects}
               entries={data.accountingDetails.filter(
                 (detail) => detail.teamId === team.id,
               )}
@@ -115,12 +147,15 @@ function TeamColumn({
 
 function TeamSection({
   team,
+  projects,
   entries,
 }: {
   team: AccountingSummary;
+  projects: ProjectSuggestion[];
   entries: AccountingDetail[];
 }) {
-  const { data } = useNut();
+  const { data, run } = useNut();
+  const project = projects.find((row) => row.id === team.pastProjectId);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   // 운영팀은 지원비 하나뿐이다. 프로젝트 팀은 팀지원비·기술지원비.
@@ -155,6 +190,43 @@ function TeamSection({
           </Button>
         )}
       </header>
+      {project ? (
+        <ProjectMeta project={project} />
+      ) : team.pastProjectId ? (
+        projects.length > 0 && <small className="nut-hint">이 반기 분기 밖 프로젝트에 이어져 있습니다.</small>
+      ) : (
+        team.scope === "project" &&
+        (data.viewer.canEdit ? (
+          <Select
+            size="small"
+            showSearch
+            optionFilterProp="label"
+            placeholder="프로젝트 연결 필요 — 프로젝트를 고르세요"
+            aria-label={`${team.name} 프로젝트 연결`}
+            options={projects
+              .filter((row) => !row.teamId)
+              .map((row) => ({ value: row.id, label: `${row.label} ${projectName(row)}` }))}
+            onChange={(pastProjectId: string) =>
+              run(
+                () =>
+                  accountingApi.saveTeam(data.period.id, {
+                    id: team.id,
+                    scope: team.scope,
+                    term: team.term,
+                    name: team.name,
+                    supportBudget: team.supportBudget,
+                    technicalBudget: team.technicalBudget,
+                    note: team.note ?? null,
+                    pastProjectId,
+                  }),
+                `${team.name}을 프로젝트에 이었습니다.`,
+              )
+            }
+          />
+        ) : (
+          <small className="nut-hint">프로젝트 연결 필요</small>
+        ))
+      )}
       {editing && (
         <TeamForm
           scope={team.scope}
@@ -226,20 +298,23 @@ function TeamSection({
   );
 }
 
-function TeamForm({
+// 팀 예산 폼. project를 주면 '이 프로젝트 팀 지원비 만들기' — 이름·학기는 프로젝트에서 온다.
+export function TeamForm({
   scope,
   term,
   team,
+  project,
   onDone,
 }: {
   scope: Scope;
   term: Term | "";
   team?: AccountingSummary;
+  project?: ProjectSuggestion;
   onDone: () => void;
 }) {
   const { data, run } = useNut();
   const [value, setValue] = useState({
-    name: team?.name ?? "",
+    name: team?.name ?? (project ? project.team.name : ""),
     supportBudget: team?.supportBudget ?? 0,
     technicalBudget: team?.technicalBudget ?? 0,
   });
@@ -268,14 +343,15 @@ function TeamForm({
             accountingApi.saveTeam(data.period.id, {
               id: team?.id,
               scope,
-              term,
+              term: project ? project.team.term : term,
               name: value.name.trim(),
+              ...(project && { pastProjectId: project.id }),
               supportBudget: value.supportBudget,
               technicalBudget: scope === "team" ? 0 : value.technicalBudget,
             }),
           team
             ? `${value.name} 예산을 고쳤습니다.`
-            : `${value.name}을 추가했습니다.`,
+            : `${value.name} 팀 지원비를 만들었습니다.`,
         );
         if (ok) onDone();
       }}
@@ -284,6 +360,7 @@ function TeamForm({
         팀 이름
         <Input
           autoFocus
+          readOnly={Boolean(project)}
           value={value.name}
           onChange={(event) => setValue({ ...value, name: event.target.value })}
         />

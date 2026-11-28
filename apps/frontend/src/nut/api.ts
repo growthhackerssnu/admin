@@ -123,6 +123,7 @@ export type TeamInput = {
   supportBudget: number;
   technicalBudget: number;
   note?: string | null;
+  pastProjectId?: string | null;
 };
 
 export const accountingApi = {
@@ -164,9 +165,6 @@ export const contractApi = {
     request<ProjectSuggestion[]>(
       `/api/v1/finance/contracts/projects?period=${encodeURIComponent(periodId)}`,
     ),
-  // 프로젝트들을 공급가액 0인 계약으로 한 번에 만든다.
-  addProjects: (periodId: string, projectIds: string[]) =>
-    send("contracts/projects", "POST", { periodId, projectIds }),
   // key: rule:share:<type> | rule:withholding-rate. null이면 기본값.
   setRule: (periodId: string, key: string, value: number | null) =>
     request<FinanceOverview>("/api/v1/finance/contracts", {

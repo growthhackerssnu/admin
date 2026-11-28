@@ -13,6 +13,8 @@ const team = z.object({
   supportBudget: money,
   technicalBudget: money,
   note: z.string().trim().nullish(),
+  // 프로젝트 팀의 DH 프로젝트. 새 프로젝트 팀은 프로젝트 목록의 '팀 지원비 만들기'로 만든다.
+  pastProjectId: z.string().min(1).nullish(),
 });
 
 export const POST = withApiHandler(async (req, { member, requestId }) => {

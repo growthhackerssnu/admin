@@ -1628,6 +1628,11 @@ button.nut-tree__toggle:hover {
   font-size: var(--ds-type-caption);
   font-weight: 400;
 }
+/* 프로젝트 연결 고르기 칸 */
+.nut-contracts__table td .ant-select,
+.nut-team > .ant-select {
+  min-width: 14rem;
+}
 .nut-contracts__cancelled {
   color: var(--nut-muted);
   text-decoration: line-through;

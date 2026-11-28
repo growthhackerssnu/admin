@@ -1,5 +1,6 @@
-import { createContext, useContext } from "react";
-import type { BudgetNode, FinanceOverview, PayMethod, TaxClass } from "./types";
+import { createContext, useContext, useEffect, useState } from "react";
+import { contractApi } from "./api";
+import type { BudgetNode, FinanceOverview, PayMethod, ProjectSuggestion, TaxClass } from "./types";
 
 export function money(value: number) {
   return value.toLocaleString("ko-KR") + "원";
@@ -135,6 +136,50 @@ export function useNut() {
   const value = useContext(NutContext);
   if (!value) throw new Error("useNut must be used inside NutContext");
   return value;
+}
+
+// 이 반기 분기(하반기면 3Q·4Q)의 DH 프로젝트와, 거기 붙은 금액·팀 지원비 id. 프로젝트 화면과 팀별 지원비가 같이 쓴다.
+// 금액·팀이 바뀔 때마다 다시 읽는다.
+export function usePeriodProjects() {
+  const { data } = useNut();
+  const [list, setList] = useState<ProjectSuggestion[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    contractApi.projects(data.period.id).then(
+      (next) => {
+        if (!alive) return;
+        setList(next);
+        setError(null);
+      },
+      (err: unknown) => {
+        if (alive) setError(err instanceof Error ? err.message : "프로젝트를 불러오지 못했습니다.");
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [data.period.id, data.contracts, data.accountingSummaries]);
+  return { list, error };
+}
+
+export const projectName = (project: ProjectSuggestion) => `${project.company} · ${project.title}`;
+
+// 분기 · 기업 · 인원 · 백서 한 줄.
+export function ProjectMeta({ project }: { project: ProjectSuggestion }) {
+  return (
+    <small>
+      <span className="nut-card-chip">{project.label}</span> {project.company}
+      {" · "}
+      {project.memberCount ? `${project.memberCount}명` : "인원 미상"}
+      {project.notionPageId && (
+        <>
+          {" · "}
+          <a href={`/projects/${project.notionPageId}`}>백서</a>
+        </>
+      )}
+    </small>
+  );
 }
 
 export function Meter({

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { contractStatusFor, contractTypeFor, enrich, periodQuarters, suggestions } from "./contractProjects";
+import {
+  assertContractProject,
+  assertTeamProject,
+  contractStatusFor,
+  contractTypeFor,
+  enrich,
+  periodQuarters,
+  suggestions,
+  teamTermFor,
+} from "./contractProjects";
 
 describe("periodQuarters", () => {
   it("하반기(7–12월)는 3Q·4Q, 상반기(1–6월)는 1Q·2Q", () => {
@@ -54,5 +63,39 @@ describe("suggestions", () => {
       draft: { name: "가나 · 추천 모델", type: "side", status: "done", memberCount: 1, pastProjectId: "p1" },
     });
     expect(second).toMatchObject({ label: "26-4Q", contractId: "c1", draft: null, memberCount: null });
+  });
+
+  it("팀 지원비를 프로젝트에 이어 보여주고, 없는 프로젝트엔 팀 초안(이름·학기)을 낸다", () => {
+    const [first, second] = suggestions(projects, [], [
+      { id: "t1", pastProjectId: "p1" },
+      { id: "ops", pastProjectId: null },
+    ]);
+    expect(first).toMatchObject({ teamId: "t1", team: { name: "가나 · 추천 모델", term: "summer" } });
+    expect(second).toMatchObject({ teamId: null, team: { name: "다라 · 대시보드", term: "regular" } });
+  });
+});
+
+describe("프로젝트 연결 규칙", () => {
+  it("새 금액(계약)은 프로젝트 없이 만들 수 없다", () => {
+    expect(() => assertContractProject(true, undefined)).toThrow("프로젝트를 먼저 고르세요");
+    expect(() => assertContractProject(true, null)).toThrow("프로젝트를 먼저 고르세요");
+    expect(() => assertContractProject(true, "")).toThrow("프로젝트를 먼저 고르세요");
+    expect(() => assertContractProject(true, "p1")).not.toThrow();
+  });
+
+  it("이은 금액은 연결을 풀 수 없지만, 예전 행은 연결 없이도 고칠 수 있고 나중에 이을 수 있다", () => {
+    expect(() => assertContractProject(false, null)).toThrow("풀 수 없습니다");
+    expect(() => assertContractProject(false, undefined)).not.toThrow();
+    expect(() => assertContractProject(false, "p2")).not.toThrow();
+  });
+
+  it("운영팀 지원비는 프로젝트에 잇지 않는다", () => {
+    expect(() => assertTeamProject("team", "p1")).toThrow("운영팀");
+    expect(() => assertTeamProject("team", null)).not.toThrow();
+    expect(() => assertTeamProject("project", "p1")).not.toThrow();
+  });
+
+  it("팀 학기: 1·3Q 방학, 2·4Q 정규", () => {
+    expect([1, 2, 3, 4].map(teamTermFor)).toEqual(["summer", "regular", "summer", "regular"]);
   });
 });

@@ -4,6 +4,7 @@ import { normalizeName } from "@/portal/lib/normalize";
 import { memberPeople } from "@/hr/lib/memberPhotos";
 import { toPayMethod, type PayMethod } from "./payMethod";
 import { contractNumbers, linkedSums, loadRules, projectContracts, toContractInput } from "./contracts";
+import { assertProjectExists, assertTeamProject } from "./contractProjects";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -458,6 +459,7 @@ function accountingView(
     technicalSpent: used.get(`${summary.id}|technical`) ?? 0,
     entryCount: count.get(summary.id) ?? 0,
     note: summary.note ?? undefined,
+    pastProjectId: summary.pastProjectId ?? undefined,
   }));
   return { accountingDetails, accountingSummaries };
 }
@@ -1335,9 +1337,20 @@ export async function saveAccountingSummary(
     supportBudget: number;
     technicalBudget: number;
     note?: string | null;
+    // 프로젝트 팀의 DH 프로젝트(dh.past_projects.id). undefined면 그대로, null이면 연결을 푼다.
+    pastProjectId?: string | null;
   },
 ) {
+  assertTeamProject(input.scope, input.pastProjectId);
   return prisma.$transaction(async (tx) => {
+    if (input.pastProjectId) {
+      await assertProjectExists(tx, input.pastProjectId);
+      const taken = await tx.nutAccountingSummary.findFirst({
+        where: { pastProjectId: input.pastProjectId, id: { not: input.id ?? "" } },
+        select: { name: true },
+      });
+      if (taken) throw new ClaimStateError(`이 프로젝트에는 이미 팀 지원비('${taken.name}')가 있습니다.`);
+    }
     if (input.id) {
       const before = await tx.nutAccountingSummary.findUniqueOrThrow({ where: { id: input.id } });
       await tx.nutAccountingSummary.update({
@@ -1348,6 +1361,7 @@ export async function saveAccountingSummary(
           supportBudget: BigInt(input.supportBudget),
           technicalBudget: BigInt(input.technicalBudget),
           note: input.note ?? null,
+          pastProjectId: input.pastProjectId,
         },
       });
       return before.periodId;
@@ -1365,6 +1379,7 @@ export async function saveAccountingSummary(
         technicalSpent: 0n,
         entryCount: 0,
         note: input.note ?? null,
+        pastProjectId: input.pastProjectId ?? null,
       },
     });
     return periodId;
@@ -1440,6 +1455,7 @@ export async function createPeriod(input: {
         ...team,
         id: `accounting-${crypto.randomUUID()}`,
         periodId: input.id,
+        pastProjectId: null,
         supportSpent: 0n,
         technicalSpent: 0n,
         entryCount: 0,
