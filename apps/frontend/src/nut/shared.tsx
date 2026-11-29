@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { contractApi } from "./api";
 import type { BudgetNode, FinanceOverview, PayMethod, ProjectSuggestion, TaxClass } from "./types";
 
@@ -153,7 +153,7 @@ type NutContextValue = {
   // success를 함수로 주면 새 데이터를 보고 안내 문구를 만든다.
   run: (
     action: () => Promise<FinanceOverview>,
-    success: string | ((next: FinanceOverview) => string),
+    success: ReactNode | ((next: FinanceOverview) => ReactNode),
   ) => Promise<FinanceOverview | null>;
   isPastPeriod: boolean;
 };

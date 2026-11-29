@@ -1,9 +1,10 @@
-import { Drawer, Input, InputNumber, Popconfirm, Select, Switch } from "antd";
-import { useState, type FocusEvent } from "react";
+import { Drawer, Dropdown, Input, InputNumber, Popconfirm, Select, Switch } from "antd";
+import { Ellipsis, GripVertical } from "lucide-react";
+import { Fragment, useState, type DragEvent, type FocusEvent, type ReactNode } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { accountingApi, contractApi, type ContractInput } from "../api";
-import { Meter, ProjectMeta, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
+import { Meter, ProjectMeta, money, projectName, projectSubtitle, shortDate, today, useNut, usePeriodProjects } from "../shared";
 import type {
   AccountingSummary,
   ContractStatus,
@@ -52,6 +53,7 @@ const inputOf = (contract: ProjectContract, ledger: LedgerEntry[]): ContractInpu
   status: contract.status,
   supplyAmount: contract.supply,
   personal: contract.personal,
+  internal: Boolean(contract.internal),
   contractDate: contract.contractDate ?? null,
   schedule: contract.schedule,
   payoutMonth: contract.payoutMonthInput ?? null,
@@ -66,6 +68,9 @@ const inputOf = (contract: ProjectContract, ledger: LedgerEntry[]): ContractInpu
 // 금액이 아직 없는 프로젝트는 id 없이 보내고, 서버가 그 프로젝트(pastProjectId)에 붙여 만든다.
 export function financeSave(value: ContractInput, perPerson: number): ContractInput {
   const name = value.name.trim();
+  // 내부 프로젝트는 받는 돈이 없다 — 금액·청구·입금 반기를 비운다.
+  if (value.internal)
+    return { ...value, name, personal: false, supplyAmount: 0, schedule: [], payoutMonth: null, receiptPeriodId: null, receivedOn: null };
   if (!value.personal) return { ...value, name };
   return {
     ...value,
@@ -90,14 +95,16 @@ const vatTerm = (date: string) => `${date.slice(0, 4)}년 ${Number(date.slice(5,
 // "2027-1h" → "2027-1"(반기 이름이 없을 때).
 const shortPeriod = (periodId: string) => periodId.replace("h", "");
 
-export type ReceiptState = "none" | "draft" | "done" | "now" | "next" | "late" | "cancelled";
+export type ReceiptState = "none" | "draft" | "internal" | "done" | "now" | "next" | "late" | "cancelled";
 
-// 줄의 입금 상태: 금액 없음 → 입금 완료 → 이번 반기 예정 / 다음 반기 / 지난 반기 미입금.
+// 줄의 입금 상태: 금액 없음 → 내부 프로젝트 → 입금 완료 → 이번 반기 예정 / 다음 반기 / 지난 반기 미입금.
+// 입금 완료는 이은 입금 거래로 다 받았거나, 끝났고 입금일만 적은 것(receivedWithoutRecord — '기록 없음').
 export function receiptState(contract: ProjectContract | undefined, periodId: string): ReceiptState {
   if (!contract) return "none";
   if (contract.status === "cancelled") return "cancelled";
+  if (contract.internal) return "internal";
   if (contract.supply === 0) return "draft";
-  if (contract.received > 0 && contract.toReceive === 0) return "done";
+  if ((contract.received > 0 && contract.toReceive === 0) || contract.receivedWithoutRecord) return "done";
   if (contract.receiptPeriodId === periodId) return "now";
   return contract.receiptPeriodId > periodId ? "next" : "late";
 }
@@ -110,7 +117,7 @@ export function nextTask(
 ): string | undefined {
   if (!contract) return "금액 입력";
   if (contract.status === "cancelled") return undefined;
-  if (contract.supply === 0) return contract.personal ? "인원 입력" : "공급가액 입력";
+  if (!contract.internal && contract.supply === 0) return contract.personal ? "인원 입력" : "공급가액 입력";
   if (contract.toReceive > 0 && contract.receiptPeriodId <= periodId) return "입금 확인";
   if (contract.payout > 0 && contract.paidOut < contract.payout)
     return `용역비 ${Number(contract.payoutMonth.slice(5))}월 지급`;
@@ -129,6 +136,22 @@ export type Row = {
   open: () => void;
 };
 
+// 줄을 끌어 입금 반기를 옮길 수 있는지. 이은 입금 거래가 있으면 그 거래의 반기가 이겨서 잠근다(locked).
+// 이 반기 계약만 옮긴다(지난 반기에서 넘어온 돈은 그 반기 계약이라 여기서 못 옮긴다).
+export function movable(contract: ProjectContract | undefined, periodId: string): "yes" | "locked" | "no" {
+  if (!contract || contract.periodId !== periodId || contract.status === "cancelled" || contract.internal) return "no";
+  if (contract.supply === 0 || contract.receivedWithoutRecord) return "no";
+  return contract.receiptSource === "received" ? "locked" : "yes";
+}
+
+// 을/를: 받침이 있으면 '을'. 영문은 L·M·N·R(엘·엠·엔·알)로 끝나면 받침으로 본다.
+export const objectParticle = (word: string) => {
+  const last = word.trim().at(-1) ?? "";
+  const code = last.charCodeAt(0) - 0xac00;
+  if (code >= 0 && code < 11172) return code % 28 ? "을" : "를";
+  return /[lmnr]$/i.test(last) ? "을" : "를";
+};
+
 const quarterOf = (contract: ProjectContract) =>
   `${String(contract.quarter.year % 100).padStart(2, "0")}-${contract.quarter.quarter}Q`;
 
@@ -137,8 +160,14 @@ const quarterOf = (contract: ProjectContract) =>
 // 4Q 정규·사이드는 보통 다음 반기(다음 총무 예산)에 들어오고, 미리 받으면 편집기에서 '이번 반기에 미리 입금됨'을 켠다.
 // 줄을 누르면 편집기(모바일은 아래 시트)가 열린다. 계산은 서버(src/nut/lib/contracts.ts).
 export default function ContractsView({ initialOpen }: { initialOpen?: string } = {}) {
-  const { data } = useNut();
+  const { data, run } = useNut();
   const [editing, setEditing] = useState<Editing>(initialOpen ? { projectId: initialOpen } : null);
+  // 끌어 놓기: 서버 응답 전까지 옮긴 반기를 먼저 보여준다(실패하면 되돌린다).
+  const [moved, setMoved] = useState<Record<string, string>>({});
+  // 이번 반기로 미리 옮길 때 입금일을 묻는 줄.
+  const [pending, setPending] = useState<{ id: string; date: string } | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const projects = usePeriodProjects();
   const periodId = data.period.id;
   const incoming = data.incomingContracts ?? [];
@@ -169,6 +198,164 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
       ? [...data.contracts, ...incoming].find((row) => row.id === editing.contractId)
       : undefined;
 
+  const nextId = nextPeriodId(periodId);
+  // 옮기는 중인 계약은 옮긴 반기로 보여준다.
+  const shown = (contract: ProjectContract | undefined): ProjectContract | undefined => {
+    const target = contract && moved[contract.id];
+    if (!contract || !target) return contract;
+    return {
+      ...contract,
+      receiptPeriodId: target,
+      receiptSource: target === rulePeriod(contract.type, contract.periodId) ? "rule" : "override",
+      landingHere: target === periodId ? contract.total : 0,
+    };
+  };
+  const unmove = (id: string) =>
+    setMoved((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)));
+  // 입금 반기 옮기기. 성공하면 '되돌리기'가 있는 안내를 띄운다(되돌리기는 원래 반기·입금일로 다시 옮긴다).
+  const move = async (contract: ProjectContract, target: string, receivedOn: string | null, undo = false) => {
+    const company = contract.name.split(" · ")[0]!;
+    const before = contract.receiptPeriodId;
+    setMoved((current) => ({ ...current, [contract.id]: target }));
+    await run(
+      () => contractApi.moveReceipt(periodId, contract.id, target, receivedOn),
+      undo ? (
+        `${company}${objectParticle(company)} 원래 반기로 되돌렸습니다.`
+      ) : (
+        <span className="nut-move-toast">
+          {company}
+          {objectParticle(company)} {target === periodId ? "이번 반기 입금" : "다음 반기"}으로 옮겼습니다 ·{" "}
+          <button
+            type="button"
+            className="nut-move-toast__undo"
+            onClick={() => void move(contract, before, contract.receivedOnInput ?? null, true)}
+          >
+            되돌리기
+          </button>
+        </span>
+      ),
+    );
+    unmove(contract.id);
+  };
+  // 줄을 어느 묶음에 놓았을 때: 같은 반기면 그대로, 계약 반기로 미리 옮기면 입금일을 묻고, 나머지는 바로 옮긴다.
+  const dropTo = (target: string, id: string) => {
+    setDragging(null);
+    setOver(null);
+    const contract = data.contracts.find((row) => row.id === id);
+    if (!contract || movable(contract, periodId) !== "yes" || shown(contract)!.receiptPeriodId === target) return;
+    if (target === contract.periodId && rulePeriod(contract.type, contract.periodId) !== target) {
+      setMoved((current) => ({ ...current, [id]: target }));
+      setPending({ id, date: today() });
+      return;
+    }
+    void move(contract, target, null);
+  };
+  const cancelPending = () => {
+    if (pending) unmove(pending.id);
+    setPending(null);
+  };
+  const confirmPending = () => {
+    const contract = pending && data.contracts.find((row) => row.id === pending.id);
+    if (!pending || !contract) return;
+    setPending(null);
+    void move(contract, periodId, pending.date || null);
+  };
+  const dropZone = (target: string): DropZone | undefined =>
+    data.viewer.canEdit
+      ? {
+          active: Boolean(dragging),
+          over: over === target,
+          onDragOver: (event) => {
+            if (!dragging) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+            if (over !== target) setOver(target);
+          },
+          onDragLeave: (event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
+          },
+          onDrop: (event) => {
+            event.preventDefault();
+            dropTo(target, event.dataTransfer.getData("text/plain") || dragging || "");
+          },
+        }
+      : undefined;
+  // 줄 하나: 옮길 수 있으면 끌 수 있고, 오른쪽 ⋯ 메뉴(휴대폰·키보드용)로도 옮긴다.
+  const item = (row: Row) => {
+    const contract = row.contract;
+    if (!contract) return <ProjectRow key={row.key} row={row} />;
+    const can = data.viewer.canEdit ? movable(contract, periodId) : "no";
+    return (
+      <Fragment key={row.key}>
+        <div
+          className={["nut-proj-item", can === "yes" && "nut-proj-item--movable", dragging === contract.id && "nut-proj-item--dragging"]
+            .filter(Boolean)
+            .join(" ")}
+          draggable={can === "yes"}
+          title={can === "locked" ? "이은 입금 거래가 있어 옮길 수 없습니다. 거래 연결을 풀면 옮길 수 있습니다." : undefined}
+          onDragStart={(event) => {
+            event.dataTransfer.setData("text/plain", contract.id);
+            event.dataTransfer.effectAllowed = "move";
+            setDragging(contract.id);
+          }}
+          onDragEnd={() => {
+            setDragging(null);
+            setOver(null);
+          }}
+        >
+          {can === "yes" && <GripVertical className="nut-proj-item__grip" aria-hidden size={14} />}
+          <ProjectRow row={row} />
+          {can !== "no" && (
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items:
+                  can === "locked"
+                    ? [{ key: "locked", disabled: true, label: "이은 입금 거래가 있어 옮길 수 없습니다" }]
+                    : [
+                        contract.receiptPeriodId === periodId
+                          ? { key: nextId, label: "다음 반기로 옮기기" }
+                          : { key: periodId, label: "이번 반기로 옮기기" },
+                      ],
+                onClick: ({ key }) => dropTo(key, contract.id),
+              }}
+            >
+              <button type="button" className="nut-proj-item__menu" aria-label={`${row.company} 입금 반기 옮기기`}>
+                <Ellipsis size={16} aria-hidden />
+              </button>
+            </Dropdown>
+          )}
+        </div>
+        {pending?.id === contract.id && (
+          <div className="nut-proj-pending" role="group" aria-label={`${row.company} 입금일`}>
+            <label>
+              입금일
+              <Input
+                type="date"
+                size="small"
+                autoFocus
+                value={pending.date}
+                onChange={(event) => setPending({ ...pending, date: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") confirmPending();
+                  if (event.key === "Escape") cancelPending();
+                }}
+              />
+            </label>
+            <small>모르면 비워 두세요. 나중에 편집기에서 고칩니다.</small>
+            <span className="nut-spacer" />
+            <Button size="small" onClick={cancelPending}>
+              취소
+            </Button>
+            <Button size="small" type="primary" onClick={confirmPending}>
+              이번 반기로 옮기기
+            </Button>
+          </div>
+        )}
+      </Fragment>
+    );
+  };
+
   const rows: Row[] = [
     ...(projects.list ?? []).map((project) => ({
       key: project.id,
@@ -176,7 +363,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
       subtitle: projectSubtitle(project),
       quarter: project.label,
       project,
-      contract: data.contracts.find((row) => row.pastProjectId === project.id),
+      contract: shown(data.contracts.find((row) => row.pastProjectId === project.id)),
       team: data.accountingSummaries.find((row) => row.pastProjectId === project.id),
       open: () => setEditing({ projectId: project.id }),
     })),
@@ -189,9 +376,26 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
     })),
   ];
   const state = (row: Row) => receiptState(row.contract, periodId);
-  const here = rows.filter((row) => ["done", "now", "late"].includes(state(row)) && row.contract!.landingHere > 0);
+  // 이번 반기 입금: 이 반기에 들어오는(들어온) 돈이 있거나, 이 반기에 받았는데 거래 기록이 없는 것.
+  const here = rows.filter(
+    (row) =>
+      ["done", "now", "late"].includes(state(row)) &&
+      (row.contract!.landingHere > 0 ||
+        (row.contract!.receivedWithoutRecord && row.contract!.receiptPeriodId === periodId)),
+  );
   const later = rows.filter((row) => state(row) === "next");
   const rest = rows.filter((row) => !here.includes(row) && !later.includes(row));
+  const restLabels: Array<[ReceiptState[], string]> = [
+    [["none", "draft"], "금액 입력 전"],
+    [["internal"], "내부 프로젝트"],
+    [["cancelled"], "취소"],
+    [["done", "now", "next", "late"], "그 밖"],
+  ];
+  const restTitle = restLabels
+    .filter(([states]) => rest.some((row) => states.includes(state(row))))
+    .map(([, label]) => label)
+    .join(" · ");
+  const canDrag = data.viewer.canEdit && rows.some((row) => movable(row.contract, periodId) === "yes");
   const sum = (list: Row[], pick: (contract: ProjectContract) => number) =>
     list.reduce((total, row) => total + (row.contract ? pick(row.contract) : 0), 0);
   const nextLabel = data.periods.find((item) => item.id === nextPeriodId(periodId))?.label ?? shortPeriod(nextPeriodId(periodId));
@@ -240,27 +444,33 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
         <p className="nut-empty">이 반기 분기에 등록된 프로젝트가 없습니다. 프로젝트 탭에서 만드세요.</p>
       ) : (
         <>
+          {canDrag && (
+            <p className="nut-hint nut-proj-dnd-hint">
+              <GripVertical size={14} aria-hidden />
+              줄을 끌어 다른 반기로 옮기면 입금 반기가 바뀝니다. 휴대폰에서는 줄 오른쪽 ⋯을 누르세요.
+            </p>
+          )}
           <ProjectGroup
             title="이번 반기 입금"
             caption={data.period.label}
             total={sum(here, (c) => c.landingHere)}
             rows={here}
             empty="이번 반기에 들어올 프로젝트 돈이 없습니다."
+            drop={dropZone(periodId)}
+            item={data.viewer.canEdit ? item : undefined}
           />
-          {later.length > 0 && (
+          {(later.length > 0 || canDrag) && (
             <ProjectGroup
               title="다음 반기로 넘어감"
               caption={`${nextLabel} 예산의 수입`}
               total={sum(later, (c) => c.toReceive)}
               rows={later}
+              empty="다음 반기로 넘길 프로젝트가 없습니다. 줄을 여기로 끌어 오면 다음 반기 입금이 됩니다."
+              drop={dropZone(nextId)}
+              item={data.viewer.canEdit ? item : undefined}
             />
           )}
-          {rest.length > 0 && (
-            <ProjectGroup
-              title={rest.every((row) => ["none", "draft", "cancelled"].includes(state(row))) ? "금액 입력 전 · 취소" : "그 밖"}
-              rows={rest}
-            />
-          )}
+          {rest.length > 0 && <ProjectGroup title={restTitle} rows={rest} />}
         </>
       )}
 
@@ -302,21 +512,48 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   );
 }
 
+type DropZone = {
+  active: boolean;
+  over: boolean;
+  onDragOver: (event: DragEvent) => void;
+  onDragLeave: (event: DragEvent) => void;
+  onDrop: (event: DragEvent) => void;
+};
+
 function ProjectGroup({
   title,
   caption,
   total,
   rows,
   empty,
+  drop,
+  item,
 }: {
   title: string;
   caption?: string;
   total?: number;
   rows: Row[];
   empty?: string;
+  // 줄을 끌어 놓을 수 있는 묶음(입금 반기).
+  drop?: DropZone;
+  item?: (row: Row) => ReactNode;
 }) {
+  const className = [
+    "nut-panel nut-proj-group",
+    item && "nut-proj-group--dnd",
+    drop?.active && "nut-proj-group--droppable",
+    drop?.over && "nut-proj-group--over",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <section className="nut-panel nut-proj-group" aria-label={title}>
+    <section
+      className={className}
+      aria-label={title}
+      onDragOver={drop?.onDragOver}
+      onDragLeave={drop?.onDragLeave}
+      onDrop={drop?.onDrop}
+    >
       <header className="nut-proj-group__head">
         <h2>
           {title}
@@ -335,9 +572,7 @@ function ProjectGroup({
             <span role="columnheader">팀 지원비 · 기술 지원비</span>
             <span role="columnheader">남은 일</span>
           </div>
-          {rows.map((row) => (
-            <ProjectRow key={row.key} row={row} />
-          ))}
+          {rows.map((row) => (item ? item(row) : <ProjectRow key={row.key} row={row} />))}
         </div>
       )}
     </section>
@@ -358,7 +593,8 @@ export function ProjectRow({ row }: { row: Row }) {
   const chip: Record<ReceiptState, string> = {
     none: "금액 없음",
     draft: "금액 입력 전",
-    done: "입금 완료",
+    internal: "내부 프로젝트 · 받는 돈 없음",
+    done: contract?.receivedWithoutRecord ? "입금 완료 (기록 없음)" : "입금 완료",
     now: contract?.receiptSource === "override" ? "이번 반기 · 미리 입금" : "이번 반기 예정",
     next: `다음 반기 · ${contract ? shortPeriod(contract.receiptPeriodId) : ""}`,
     late: "입금 안 됨",
@@ -371,7 +607,7 @@ export function ProjectRow({ row }: { row: Row }) {
         <span className="nut-proj-row__chips">
           <span className="nut-card-chip">{row.quarter.replace(/ Side$/i, "")}</span>
           {type && <span className="nut-card-chip">{typeChip[type]}</span>}
-          {personal && <span className="nut-card-chip nut-card-chip--personal">개인 계약</span>}
+          {personal && !contract?.internal && <span className="nut-card-chip nut-card-chip--personal">개인 계약</span>}
           {contract && contract.periodId !== periodId && <span className="nut-card-chip">지난 반기</span>}
         </span>
         {row.subtitle && <small>{row.subtitle}</small>}
@@ -391,7 +627,12 @@ export function ProjectRow({ row }: { row: Row }) {
         )}
       </span>
       <span className="nut-proj-row__receipt" role="cell">
-        <span className={`nut-receipt-chip nut-receipt-chip--${state}`}>{chip[state]}</span>
+        <span
+          className={`nut-receipt-chip nut-receipt-chip--${state}`}
+          title={contract?.receivedWithoutRecord ? "입금일만 적혀 있고 이은 입금 거래가 없습니다. 거래를 이으면 받은 돈이 수입에 잡힙니다." : undefined}
+        >
+          {chip[state]}
+        </span>
         {contract && state === "now" && contract.received > 0 && (
           <small>{money(contract.received)} 받음</small>
         )}
@@ -750,11 +991,12 @@ function FinanceForm({
   const set = (patch: Partial<ContractInput>) => setValue({ ...value, ...patch });
   const out = financeSave(value, perPerson);
   const personal = Boolean(value.personal);
+  const internal = Boolean(value.internal);
   const scheduled = value.schedule.reduce((total, row) => total + row.supply, 0);
   const share = data.contractRules.share[value.type];
   const payout = value.supplyAmount - Math.round((value.supplyAmount * share) / 100);
   // 새 금액은 금액을 꼭 적는다(개인 계약은 인당 금액과 인원).
-  const needsSupply = !contract && !out.supplyAmount;
+  const needsSupply = !contract && !internal && !out.supplyAmount;
   // 이 금액에 이을 수 있는 거래: 보고 있는 반기의, 다른 금액에 안 이은 것. 수입은 선입금·잔금, 지출은 용역비·원천세·부가세.
   const linkable = data.ledger.filter(
     (entry) => !entry.contractId || entry.contractId === contract?.id,
@@ -796,12 +1038,21 @@ function FinanceForm({
       )}
       <label className="nut-inline-form__wide nut-inline-form__switch">
         <span>
-          {PERSONAL_CHIP}
-          <small>기업이 팀원 개인마다 계약하고 3.3%를 떼서 줬습니다. 부가세·원천세가 없습니다.</small>
+          내부 프로젝트 · 받는 돈 없음
+          <small>학회 자체 프로젝트라 기업에서 받는 돈이 없습니다. 수입·부가세 계산에서 뺍니다.</small>
         </span>
-        <Switch checked={personal} onChange={(next) => set({ personal: next })} />
+        <Switch checked={internal} onChange={(next) => set({ internal: next })} />
       </label>
-      {personal ? (
+      {!internal && (
+        <label className="nut-inline-form__wide nut-inline-form__switch">
+          <span>
+            {PERSONAL_CHIP}
+            <small>기업이 팀원 개인마다 계약하고 3.3%를 떼서 줬습니다. 부가세·원천세가 없습니다.</small>
+          </span>
+          <Switch checked={personal} onChange={(next) => set({ personal: next })} />
+        </label>
+      )}
+      {internal ? null : personal ? (
         <>
           <label>
             인당 금액
@@ -846,7 +1097,7 @@ function FinanceForm({
         </>
       )}
 
-      <fieldset className="nut-inline-form__wide nut-receipt">
+      <fieldset className="nut-inline-form__wide nut-receipt" hidden={internal}>
         <legend>입금 반기</legend>
         <p className="nut-receipt__now">
           <strong>{periodName(landing)}</strong>

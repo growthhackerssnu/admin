@@ -2045,6 +2045,8 @@ model NutProjectContract {
   receiptPeriodId String? @map("receipt_period_id")
   // 실제 입금일(미리 입금됨). 청구 일정이 없으면 이 날이 공급시기라 부가세 과세기간이 여기서 정해진다.
   receivedOn   DateTime? @map("received_on") @db.Date
+  // 내부 프로젝트(학회 자체 프로젝트): 받는 돈이 없다. 수입·부가세·원천세 계산에서 빠지고 화면은 '내부 프로젝트 · 받는 돈 없음'.
+  internal     Boolean   @default(false)
   note         String?
   createdAt    DateTime  @default(now()) @map("created_at")
 

@@ -175,6 +175,10 @@ export interface ProjectContract {
   pastProjectId?: string;
   // 개인 계약(법인화 전, 26-3Q까지): 인당 금액 × 인원. 부가세·용역비·원천세 없음, 학회 몫은 (금액 − 3.3%)의 절반.
   personal: boolean;
+  // 내부 프로젝트(학회 자체): 받는 돈이 없어 금액이 모두 0이고 수입·부가세 계산에서 빠진다.
+  internal?: boolean;
+  // 끝났고 입금일만 적었는데 이은 입금 거래가 없음 — '입금 완료 (기록 없음)'. 더 받을 돈은 0, 실제 수입은 회계 내역에서만.
+  receivedWithoutRecord?: boolean;
   supply: number;
   vat: number;
   total: number;

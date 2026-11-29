@@ -176,6 +176,7 @@ export type ContractInput = {
   status: ContractStatus;
   supplyAmount: number;
   personal?: boolean;
+  internal?: boolean;
   contractDate: string | null;
   schedule: Array<{ date: string; supply: number }>;
   payoutMonth: string | null;
@@ -192,6 +193,13 @@ export const contractApi = {
   save: (periodId: string, input: ContractInput) =>
     send("contracts", input.id ? "PATCH" : "POST", { periodId, ...input }),
   remove: (id: string) => send("contracts", "DELETE", { id }),
+  // 입금 반기 옮기기(줄 끌어 놓기). receiptPeriodId가 null이면 규칙으로. receivedOn은 미리 받은 날(선택).
+  moveReceipt: (periodId: string, id: string, receiptPeriodId: string | null, receivedOn: string | null) =>
+    request<FinanceOverview>("/api/v1/finance/contracts/receipt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ periodId, id, receiptPeriodId, receivedOn }),
+    }),
   projects: (periodId: string) =>
     request<ProjectSuggestion[]>(
       `/api/v1/finance/contracts/projects?period=${encodeURIComponent(periodId)}`,

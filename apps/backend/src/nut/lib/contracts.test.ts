@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RULES,
   contractNumbers,
+  incomeGroups,
   projectContracts,
+  receiptPlan,
+  receiptTarget,
   rulesFrom,
   vatForecast,
   withholdingForecast,
@@ -117,5 +120,49 @@ describe("프로젝트 계약", () => {
     const incomes = [{ budget: n.total, actual: 0, closed: false }];
     const result = projectPeriod({ currentCash: 0, lines: [], incomes, contracts: projectContracts([n]) });
     expect(result.closing).toBe(1_934_000);
+  });
+
+  it("내부 프로젝트는 받는 돈이 없다: 수입·부가세·원천세·예상 잔액에서 빠진다", () => {
+    const n = contractNumbers(contract({ type: "side", internal: true, supplyAmount: 9_000_000 }), DEFAULT_RULES, none, PERIOD_END);
+    expect(n).toMatchObject({ internal: true, supply: 0, vat: 0, total: 0, payout: 0, withholding: 0, toReceive: 0, toPay: 0, installments: [] });
+    const rows = [{ name: "내부", ...n }];
+    expect(vatForecast(rows, "2026-01-01", "2026-12-31").lines).toEqual([]);
+    expect(withholdingForecast(rows, "2026-12").paid).toBe(0);
+    const plan = receiptPlan("2026-2h", new Map(), n.toReceive);
+    expect(incomeGroups("2026-2h", [{ id: "c", name: "내부", group: "26-S 비정규 프로젝트", plan, numbers: n }]).size).toBe(0);
+  });
+
+  it("끝났고 입금일만 적은(이은 거래 없는) 계약은 받은 걸로 본다 — 수입 계획엔 안 들어간다(실제는 회계 내역에서만)", () => {
+    const done = contract({ type: "vacation", personal: true, supplyAmount: 4_000_000, status: "done", receivedOn: "2026-09-30" });
+    const n = contractNumbers(done, DEFAULT_RULES, none, PERIOD_END);
+    expect(n).toMatchObject({ receivedWithoutRecord: true, received: 0, toReceive: 0, total: 1_934_000 });
+    expect(receiptPlan("2026-2h", new Map(), n.toReceive)).toEqual([]);
+    // 진행 중인 '미리 입금됨'(입금일만 적음)은 아직 받을 돈이다.
+    const early = contractNumbers({ ...done, status: "active" }, DEFAULT_RULES, none, PERIOD_END);
+    expect(early).toMatchObject({ receivedWithoutRecord: false, toReceive: 1_934_000 });
+    // 거래를 이으면 거래 기준(기록 없음 아님).
+    const linked = contractNumbers(done, DEFAULT_RULES, { received: 1_934_000, paidOut: 0 }, PERIOD_END);
+    expect(linked).toMatchObject({ receivedWithoutRecord: false, received: 1_934_000, toReceive: 0 });
+  });
+});
+
+describe("입금 반기 옮기기", () => {
+  const side = { type: "side" as const, periodId: "2026-2h", status: "active", internal: false };
+  it("이번 반기로 옮기면 계약 반기를 적고, 규칙 반기로 되돌리면 비운다", () => {
+    expect(receiptTarget(side, false, "2026-2h")).toBe("2026-2h");
+    expect(receiptTarget(side, false, "2027-1h")).toBeNull();
+    expect(receiptTarget(side, false, null)).toBeNull();
+    // 방학은 같은 반기가 규칙이고, 다음 반기로 미룰 수 있다.
+    const vacation = { ...side, type: "vacation" as const };
+    expect(receiptTarget(vacation, false, "2026-2h")).toBeNull();
+    expect(receiptTarget(vacation, false, "2027-1h")).toBe("2027-1h");
+  });
+
+  it("이은 입금 거래가 있거나, 내부·취소이거나, 엉뚱한 반기면 거절한다", () => {
+    expect(() => receiptTarget(side, true, "2026-2h")).toThrow(/이은 입금 거래/);
+    expect(() => receiptTarget({ ...side, internal: true }, false, "2026-2h")).toThrow(/내부/);
+    expect(() => receiptTarget({ ...side, status: "cancelled" }, false, "2026-2h")).toThrow(/취소/);
+    expect(() => receiptTarget(side, false, "2027-2h")).toThrow(/다음 반기로만/);
+    expect(() => receiptTarget(side, false, "2026-1h")).toThrow(/다음 반기로만/);
   });
 });
