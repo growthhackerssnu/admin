@@ -20,6 +20,7 @@ import { Link, useInRouterContext } from "react-router-dom";
 import {
   APP_LABEL,
   APP_PATH,
+  isExternalPath,
   reachableApps,
   reachableGroups,
   type AppKey,
@@ -109,7 +110,11 @@ export function AppNavigationLinks({
                   : APP_LABEL[app]
               }
             >
-              {inRouter ? (
+              {isExternalPath(APP_PATH[app]) ? (
+                <a href={APP_PATH[app]} target="_blank" rel="noopener noreferrer" aria-label={label} onClick={onNavigate}>
+                  {content}
+                </a>
+              ) : inRouter ? (
                 <Link
                   to={APP_PATH[app]}
                   aria-label={label}

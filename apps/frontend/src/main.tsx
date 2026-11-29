@@ -79,7 +79,6 @@ const Nut = lazy(() => import("./nut"));
 const Attendance = lazy(() => import("./attendance"));
 const Slack = lazy(() => import("./slack"));
 const SiteEditor = lazy(() => import("./site"));
-const SiteViewer = lazy(() => import("./site/SiteViewer"));
 const Approvals = lazy(() => import("./site/Approvals"));
 const Quests = lazy(() => import("./quest"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
@@ -100,7 +99,6 @@ function isAppScreenPath(pathname: string) {
     pathname.startsWith("/nut/") ||
     pathname === "/attendance" ||
     pathname === "/pr" ||
-    pathname === "/pr/site" ||
     pathname === "/pr/approvals" ||
     pathname === "/slack"
   );
@@ -233,14 +231,6 @@ function Root() {
                   element={
                     <RequireApp app="approvals">
                       <Approvals />
-                    </RequireApp>
-                  }
-                />
-                <Route
-                  path="/pr/site"
-                  element={
-                    <RequireApp app="siteView">
-                      <SiteViewer />
                     </RequireApp>
                   }
                 />

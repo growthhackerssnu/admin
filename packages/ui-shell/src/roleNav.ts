@@ -31,6 +31,8 @@ export type AppKey =
 /**
  * 각 화면의 경로. 전부 apps/frontend 한 앱의 라우트다.
  */
+export const isExternalPath = (path: string) => /^https?:\/\//.test(path);
+
 export const APP_PATH: Record<AppKey, string> = {
   admin: "/admin",
   dh: "/dh",
@@ -45,7 +47,7 @@ export const APP_PATH: Record<AppKey, string> = {
   nutTax: "/nut/tax",
   attendance: "/attendance",
   site: "/pr",
-  siteView: "/pr/site",
+  siteView: "https://ghsnu.com", // 공개 홈페이지. 새 창으로 연다(isExternalPath).
   approvals: "/pr/approvals",
   slack: "/slack",
 };
@@ -64,7 +66,7 @@ export const APP_LABEL: Record<AppKey, string> = {
   nutTax: "세금",
   attendance: "출석체크",
   site: "홈페이지 편집",
-  siteView: "사이트 보기",
+  siteView: "홈페이지",
   approvals: "승인 요청",
   slack: "슬랙 백업",
 };
