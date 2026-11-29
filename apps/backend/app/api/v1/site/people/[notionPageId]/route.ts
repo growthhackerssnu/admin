@@ -9,5 +9,5 @@ export const GET = withPublicApiHandler<{ notionPageId: string }>(async (_req, {
   const row = await prisma.prSiteContent.findUnique({ where: { key: "home" } });
   const person = await getSitePersonDetail(params.notionPageId, settingsFrom(row?.data));
   if (!person) throw new ApiError("NOT_FOUND", "해당 멤버를 찾을 수 없습니다.");
-  return { body: successBody(person, requestId) };
+  return { body: successBody(person, requestId), headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } };
 });

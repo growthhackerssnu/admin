@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { canReviewEditRequests } from "@/hr/lib/auth";
+import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { getPeopleList, getPersonDetail, type PersonSummary } from "@/hr/lib/peopleCache";
 import { loadPublicProjects, type PublicBlock, type PublicProjectRecord } from "@/hr/lib/publicProjects";
 import { quarterKey } from "@/hr/lib/whitepapers";
@@ -43,6 +45,12 @@ const positionRank = (position: string | null) => {
   if (!position) return Number.MAX_SAFE_INTEGER;
   const index = POSITION_ORDER.indexOf(position.replace(/\s/g, ""));
   return index === -1 ? POSITION_ORDER.length : index;
+};
+
+// 홈페이지 저장(PUT /api/v1/site)은 admin과 PR팀(팀장·팀원)만. 승인 큐와 같은 기준이다.
+export const siteEditAccess = {
+  allow: (member: MemberWithOpsRoles) => canReviewEditRequests(member),
+  message: "홈페이지 수정은 관리자와 PR 팀만 할 수 있습니다.",
 };
 
 export function settingsFrom(content: unknown): SiteSettings {

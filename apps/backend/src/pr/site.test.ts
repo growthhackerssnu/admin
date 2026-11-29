@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTermCohort, settingsFrom, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
+import { defaultTermCohort, settingsFrom, siteEditAccess, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
 
 const person = (name: string, cohort: number, position: string | null = null) => ({
   notionPageId: name, name, cohort, department: [], jobField: [], team: [], position,
@@ -68,5 +68,17 @@ describe("site leaders", () => {
     expect(twenty.president?.name).toBe("갑");
     expect(twenty.vicePresidents.map((v) => v.name)).toEqual(["을"]);
     expect(toSiteLeaders(people, 21, new Map())).toEqual({ cohort: 21, president: null, vicePresidents: [] });
+  });
+});
+
+describe("홈페이지 저장 권한", () => {
+  const member = (role: string, ...opsRoles: string[]) =>
+    ({ role, opsRoles: opsRoles.map((opsRole) => ({ opsRole })) }) as unknown as Parameters<typeof siteEditAccess.allow>[0];
+  it("lets only admin and the PR team save", () => {
+    expect(siteEditAccess.allow(member("admin"))).toBe(true);
+    expect(siteEditAccess.allow(member("acting", "pr_lead"))).toBe(true);
+    expect(siteEditAccess.allow(member("acting", "pr_member"))).toBe(true);
+    expect(siteEditAccess.allow(member("acting"))).toBe(false);
+    expect(siteEditAccess.allow(member("acting", "president", "hr_lead"))).toBe(false);
   });
 });

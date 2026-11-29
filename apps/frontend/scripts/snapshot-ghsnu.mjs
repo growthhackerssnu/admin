@@ -111,6 +111,7 @@ ${styles.join("\n")}
 ${bodyOpen.replace(/class="([^"]*)"/, 'class="$1 ghs-clone"')}
 <script>document.documentElement.classList.add("ghs-pending")</script>
 ${body}
+<script src="/site/assets/purify.min.js"></script>
 <script src="/site/assets/site.js"></script>
 </body>
 </html>
