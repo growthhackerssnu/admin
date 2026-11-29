@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import data from "../../../backend/src/hr/data/publicProjects.json";
 import type { SiteProjectBlock } from "./content";
-import { bodyToText, fromSections, introProblems, splitLabel, joinLabel, textToBody, toSections, withTemplate } from "./publicIntro";
+import { bodyToText, fromSections, introProblems, pickThumbnails, splitLabel, joinLabel, textToBody, toSections, withTemplate } from "./publicIntro";
 
 const projects = (data as unknown as { projects: { label: string; headline: string[]; blocks: SiteProjectBlock[] }[] }).projects;
 
@@ -46,5 +46,24 @@ describe("공개 소개 양식 변환", () => {
   it("목록 이름", () => {
     expect(splitLabel("25-3Q Side | 1SelfWorld")).toEqual({ quarter: "25-3Q", side: true, name: "1SelfWorld" });
     expect(joinLabel("26-3Q", false, "워프스페이스")).toBe("26-3Q | 워프스페이스");
+  });
+});
+
+describe("pickThumbnails", () => {
+  const c = (url: string, notionPageId: string | null, names: string[]) => ({ url, label: url, notionPageId, names });
+  const all = [
+    c("a", "aaaa-1111", ["더브이씨"]),
+    c("logo", "aaaa-1111", ["더브이씨"]),
+    c("b", "bbbb", ["THE VC"]),
+    c("x", "xxxx", ["다른 기업"]),
+    c("a", "cccc", ["더브이씨"]),
+  ];
+  it("지금 썸네일 → 연결한 백서 → 같은 기업 순, 주소 중복 없이", () => {
+    const picked = pickThumbnails(all, { notionPageId: "aaaa1111", nameKo: null, nameEn: "the vc", thumbnailUrl: "now" });
+    expect(picked.map((p) => p.url)).toEqual(["now", "a", "logo", "b"]);
+  });
+  it("연결이 없으면 기업명으로만, 맞는 게 없으면 빈 목록", () => {
+    expect(pickThumbnails(all, { notionPageId: "pr-1", nameKo: "더 브이씨", nameEn: null, thumbnailUrl: null }).map((p) => p.url)).toEqual(["a", "logo"]);
+    expect(pickThumbnails(all, { notionPageId: "pr-1", nameKo: "", nameEn: null, thumbnailUrl: null })).toEqual([]);
   });
 });

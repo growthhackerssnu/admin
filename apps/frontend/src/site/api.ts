@@ -83,3 +83,46 @@ export const reviewProjectRequest = async (
   note?: string,
 ): Promise<ProjectRequest> =>
   (await send(`/project-requests/${id}/${action}`, { method: "POST", body: JSON.stringify({ note }) }).finally(() => void refreshNotifications())).data;
+
+// /pr 편집기에서 직접 올리는 이미지(백엔드 src/pr/siteImages.ts). 진행률을 보이려고 fetch 대신 XHR.
+export async function uploadSiteImage(file: File, kind: "thumbnail" | "body", onProgress?: (percent: number) => void): Promise<string> {
+  if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) throw new Error("PNG·JPG·WEBP·GIF 이미지만 올릴 수 있습니다.");
+  if (file.size > 10 * 1024 * 1024) throw new Error("이미지는 10MB까지 올릴 수 있습니다.");
+  const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined;
+  const form = new FormData();
+  form.append("file", file);
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${baseUrl}/api/v1/site/images${kind === "thumbnail" ? "?kind=thumbnail" : ""}`);
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      const payload = (() => {
+        try {
+          return JSON.parse(xhr.responseText);
+        } catch {
+          return null;
+        }
+      })();
+      if (xhr.status >= 200 && xhr.status < 300 && payload?.data?.url) resolve(payload.data.url);
+      else reject(new Error(payload?.error?.message ?? "이미지를 올리지 못했습니다."));
+    };
+    xhr.onerror = () => reject(new Error("이미지를 올리지 못했습니다. 연결을 확인하세요."));
+    xhr.send(form);
+  });
+}
+
+export type ThumbnailCandidate = { url: string; label: string; notionPageId: string | null; names: string[] };
+
+// 후보는 편집기를 여는 동안 한 번만 받는다(이름을 칠 때마다 부르지 않는다 — 고르는 건 화면에서).
+let candidates: Promise<ThumbnailCandidate[]> | null = null;
+export function fetchThumbnailCandidates(): Promise<ThumbnailCandidate[]> {
+  candidates ??= send("/thumbnail-candidates").then(
+    (payload) => payload?.data?.candidates ?? [],
+    (error) => {
+      candidates = null;
+      throw error;
+    },
+  );
+  return candidates;
+}
