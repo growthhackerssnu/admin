@@ -68,7 +68,13 @@
     Object.keys(blocks).forEach(function (id) {
       var el = document.querySelector('.element[data-id="' + id + '"]:not([data-linked])');
       var clean = el && typeof blocks[id] === "string" ? sanitize(blocks[id]) : null;
-      if (clean !== null) el.innerHTML = clean;
+      if (clean === null) return;
+      el.innerHTML = clean;
+      // 원본 글에 박혀 있던 절대 주소(https://www.ghsnu.com/EDUCATION)가 고친 HTML에 남아 있으면 복제 페이지로.
+      $$("a[href]", el).forEach(function (a) {
+        var m = /^https?:\/\/(?:www\.)?ghsnu\.com\/([A-Z][A-Z -]*)$/.exec(a.getAttribute("href"));
+        if (m) a.setAttribute("href", "/site/" + m[1].replace(/ /g, "-") + ".html");
+      });
     });
   }
 
@@ -113,6 +119,110 @@
       var title = el.querySelector("h5.figure");
       if (title) title.textContent = project.title;
     });
+  }
+
+  // 첫 화면 기업 로고 띠(원본 sync 블록, data-linked="logos"). 원본은 slick 캐러셀인데 스냅샷엔 멈춘 화면만 남아 있다.
+  // slick이 붙인 복제·위치값·점 표시를 걷어내고, 항목을 두 벌 이어 붙여 직접 흘린다(마우스를 올리면 멈춤, 화살표로 한 칸씩).
+  // 항목은 공개 프로젝트의 로고(thumbnailUrl, 최신순)로 다시 그리고 상세 페이지로 잇는다. API가 안 되면 스냅샷 로고 + 프로젝트 목록 링크.
+  var LOGO_SPEED = 40; // px/s
+  var logoStrip = (function () {
+    var block = document.querySelector('[data-linked="logos"]');
+    var track = block && block.querySelector(".slick-track");
+    var first = track && track.querySelector(".sync-item:not(.slick-cloned)");
+    if (!first) return null;
+    $$(".slick-dots", block).forEach(function (el) { el.parentNode.removeChild(el); });
+    var snapshot = $$(".sync-item:not(.slick-cloned)", track).map(function (el) {
+      var img = el.querySelector("img");
+      var name = el.querySelector(".name");
+      return { href: "/site/PROJECT.html", src: img && img.getAttribute("src"), name: name ? name.textContent.trim() : "" };
+    });
+    var template = first.cloneNode(true);
+    template.className = "item sync-item";
+    ["style", "data-slick-index", "aria-hidden", "tabindex"].forEach(function (a) { template.removeAttribute(a); });
+    $$("[tabindex]", template).forEach(function (el) { el.removeAttribute("tabindex"); });
+    track.removeAttribute("style");
+
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var offset = 0, half = 0, nudge = 0, paused = false, last = 0, step = 0;
+    function measure() {
+      var mid = track.children[track.children.length / 2];
+      half = mid ? mid.offsetLeft - track.children[0].offsetLeft : 0;
+      step = track.children[0] ? track.children[0].offsetWidth : 0;
+    }
+    function fill(items) {
+      // 한 벌이 화면보다 짧으면 이음매가 보이므로 12칸이 넘게 반복한다.
+      var set = items;
+      while (set.length && set.length < 12) set = set.concat(items);
+      track.innerHTML = "";
+      [0, 1].forEach(function (copy) {
+        set.forEach(function (item) {
+          var el = template.cloneNode(true);
+          var a = el.querySelector("a");
+          if (a) a.setAttribute("href", item.href);
+          var img = el.querySelector("img");
+          if (img) {
+            img.src = item.src || BLANK_PHOTO;
+            img.alt = item.name;
+          }
+          var name = el.querySelector(".name");
+          if (name) name.textContent = item.name;
+          // 뒤 벌은 이음매용 — 스크린리더·탭 이동에선 뺀다.
+          if (copy) {
+            el.setAttribute("aria-hidden", "true");
+            if (a) a.setAttribute("tabindex", "-1");
+          }
+          track.appendChild(el);
+        });
+      });
+      offset = 0;
+      measure();
+    }
+    function frame(now) {
+      var dt = last ? Math.min(now - last, 100) : 0;
+      last = now;
+      if (!paused && !reduce) offset += (LOGO_SPEED * dt) / 1000;
+      if (nudge) {
+        var move = reduce || Math.abs(nudge) < 0.5 ? nudge : nudge * (1 - Math.exp(-dt / 90));
+        offset += move;
+        nudge -= move;
+      }
+      if (half > 0) {
+        offset = ((offset % half) + half) % half;
+        track.style.transform = "translate3d(" + -offset + "px,0,0)";
+      }
+      requestAnimationFrame(frame);
+    }
+    var list = block.querySelector(".slick-list") || track;
+    list.addEventListener("mouseenter", function () { paused = true; });
+    list.addEventListener("mouseleave", function () { paused = false; });
+    list.addEventListener("focusin", function () { paused = true; });
+    list.addEventListener("focusout", function () { paused = false; });
+    $$(".slick-prev, .slick-next", block).forEach(function (button) {
+      var dir = button.classList.contains("slick-next") ? 1 : -1;
+      button.setAttribute("aria-label", dir > 0 ? "Next" : "Previous");
+      button.addEventListener("click", function (event) {
+        event.preventDefault();
+        nudge += dir * step;
+      });
+    });
+    window.addEventListener("resize", function () {
+      var ratio = half ? offset / half : 0;
+      measure();
+      offset = ratio * half;
+    });
+    fill(snapshot);
+    requestAnimationFrame(frame);
+    return { fill: fill };
+  })();
+
+  function renderLogos(projects) {
+    if (!logoStrip) return;
+    var items = projects
+      .filter(function (p) { return !p.hidden && p.thumbnailUrl; })
+      .map(function (p) {
+        return { href: "/site/project-view.html?id=" + encodeURIComponent(p.id), src: p.thumbnailUrl, name: p.title };
+      });
+    if (items.length) logoStrip.fill(items);
   }
 
   // 멤버: 원본처럼 기수 탭(All·20기·19기…)과 더보기(27명씩)가 있다. All은 acting이 맨 앞.
@@ -413,6 +523,7 @@
     var contactBlock = document.querySelector('[data-ghs-leader="contacts"]');
     var lines =
       contactBlock && $$(".content-text", contactBlock).filter(function (el) { return /회장/.test(el.textContent); })[0];
+    ensureBusinessRow(contactBlock, lines);
     var entries = (president ? [["회장", president]] : []).concat(
       leaders.vicePresidents.map(function (v) { return ["부회장", v]; }),
     );
@@ -424,14 +535,43 @@
     entries.forEach(function (entry) {
       var line = lines._ghsTemplate.cloneNode(true);
       var span = line.querySelector("span") || line;
-      span.textContent = entry[0] + " " + entry[1].name + (entry[1].phone ? " | " + entry[1].phone : "");
+      var phone = entry[1].phone;
+      span.textContent = entry[0] + " " + entry[1].name + (phone ? " | " : "");
+      // 휴대폰에서 눌러 바로 걸 수 있게 tel: 링크로.
+      if (phone) {
+        var call = document.createElement("a");
+        call.setAttribute("href", "tel:" + phone.replace(/\D/g, ""));
+        call.textContent = phone;
+        span.appendChild(call);
+      }
       lines.appendChild(line);
     });
+  }
+
+  // 연락처 아래 사업자등록번호 줄. 스냅샷(index.html)에 있지만 /pr에서 고친 HTML(이 줄이 생기기 전 저장본)로 덮어쓰면 사라지므로,
+  // 없으면 연락처 줄을 틀로 하나 만든다.
+  var BUSINESS_NUMBER = "601-82-82039";
+  function ensureBusinessRow(block, phoneLines) {
+    if (!block || /사업자등록번호/.test(block.textContent)) return;
+    var item = phoneLines && phoneLines.closest(".item");
+    if (!item) return;
+    var row = item.cloneNode(true);
+    var caption = row.querySelector(".caption-text span");
+    var content = row.querySelector(".content-text");
+    var first = content && content.querySelector("div");
+    if (!caption || !first) return;
+    caption.textContent = "사업자등록번호";
+    content.textContent = "";
+    var span = first.querySelector("span") || first;
+    span.textContent = BUSINESS_NUMBER;
+    content.appendChild(first);
+    item.after(row);
   }
 
   function renderLinked(data) {
     renderLeaders(data.leaders);
     renderProjects(data.projects || []);
+    renderLogos(data.projects || []);
     renderPeople(data.people || []);
     if (PAGE === "project-view") renderProjectDetail(data.projects || []);
     if (PAGE === "member-view") renderMemberDetail(data.people || []);
