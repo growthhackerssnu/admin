@@ -7,6 +7,20 @@ const person = (name: string, cohort: number, position: string | null = null) =>
 });
 
 describe("site people", () => {
+  it("hides elected positions of cohorts newer than the oldest acting cohort and sorts them by name", () => {
+    const people = toSitePeople(
+      [person("하", 20, "회장"), person("가", 20), person("다", 19, "부회장"), person("나", 19, "회장")],
+      new Set(["하", "가", "다", "나"]),
+      settingsFrom(null),
+    );
+    expect(people.map((p) => [p.name, p.position])).toEqual([
+      ["나", "회장"],
+      ["다", "부회장"],
+      ["가", null],
+      ["하", null],
+    ]);
+  });
+
   it("puts acting members first (cohort, then officers, then name), then alumni newest cohort first", () => {
     const settings = settingsFrom({ members: { hidden: ["정"] } });
     const people = toSitePeople(
