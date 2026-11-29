@@ -13,7 +13,10 @@ const mocks = vi.hoisted(() => {
     member: { id: "lead-1", role: "acting", opsRoles: [{ opsRole: "external_lead" }] } as Record<string, unknown>,
     idempotency: vi.fn(),
     replay: vi.fn(),
-    notion: { createProjectPage: vi.fn(), archiveProjectPage: vi.fn(), readProjectPage: vi.fn(), updateProjectPage: vi.fn() },
+    notion: {
+      createProjectPage: vi.fn(), archiveProjectPage: vi.fn(), readProjectPage: vi.fn(), updateProjectPage: vi.fn(),
+      findCompanyPage: vi.fn(), writeCompanyIndustry: vi.fn(),
+    },
     invalidate: vi.fn(),
     prisma: { ...checks, pastProject: { findUnique: vi.fn(), updateMany: vi.fn() }, sentMessage: { findFirst: vi.fn() } },
     tx: { ...checks, pastProject: { create: vi.fn(), findUniqueOrThrow: vi.fn(), updateMany: vi.fn() } },
@@ -64,13 +67,33 @@ describe("POST /projects", () => {
     vi.resetAllMocks();
     mocks.member = { id: "lead-1", role: "acting", opsRoles: [{ opsRole: "external_lead" }] };
     mocks.idempotency.mockImplementation(async (_req, _member, _route, _payload, handler) => handler(mocks.tx));
-    mocks.tx.company.findUnique.mockResolvedValue({ id: "c-1", name: "알파" });
+    mocks.tx.company.findUnique.mockResolvedValue({ id: "c-1", name: "알파", aliases: [] });
     mocks.tx.company.findMany.mockResolvedValue([]);
     mocks.tx.pastProject.create.mockImplementation(async ({ data }) => row(data));
     mocks.notion.createProjectPage.mockResolvedValue({ id: "np-1", url: "https://notion.so/np-1", templateCopied: true });
     mocks.notion.archiveProjectPage.mockResolvedValue(undefined);
     mocks.prisma.pastProject.findUnique.mockResolvedValue({ id: "p-1" });
     mocks.invalidate.mockResolvedValue(undefined);
+    mocks.notion.findCompanyPage.mockResolvedValue({ property: "기업", pageId: "cp-1", created: false });
+    mocks.notion.writeCompanyIndustry.mockResolvedValue(undefined);
+  });
+
+  it("links the Notion 기업 relation to the company page and adds 산업 분류 there", async () => {
+    mocks.tx.company.findUnique.mockResolvedValue({ id: "c-1", name: "알파", aliases: ["Alpha"] });
+    await create({ industry: ["핀테크"], technology: ["AI"] });
+    expect(mocks.notion.findCompanyPage).toHaveBeenCalledWith(["알파", "Alpha"], true);
+    expect(mocks.notion.createProjectPage).toHaveBeenCalledWith(expect.objectContaining({
+      company: { property: "기업", pageId: "cp-1", created: false }, technology: ["AI"],
+    }));
+    expect(mocks.notion.writeCompanyIndustry).toHaveBeenCalledWith("cp-1", ["핀테크"], true);
+    expect(mocks.tx.pastProject.create).toHaveBeenCalledWith({ data: expect.objectContaining({ industryCategory: "핀테크" }) });
+  });
+
+  it("still creates the project when the company page lookup fails", async () => {
+    mocks.notion.findCompanyPage.mockRejectedValue(new Error("no access"));
+    await create();
+    expect(mocks.notion.createProjectPage).toHaveBeenCalledWith(expect.not.objectContaining({ company: expect.anything() }));
+    expect(mocks.tx.pastProject.create).toHaveBeenCalled();
   });
 
   it("only the external lead or an admin can register", async () => {
@@ -292,7 +315,7 @@ describe("GET /projects?notionPageId", () => {
 });
 
 describe("프로젝트 상세에서 사람 연결·수정(updateProject)", () => {
-  const page = { id: "np-1", name: "알파 (26.4Q)", pmIds: ["pm-1"], memberIds: ["pm-1", "m-1"] };
+  const page = { id: "np-1", name: "알파 (26.4Q)", pmIds: ["pm-1"], memberIds: ["pm-1", "m-1"], companyIds: ["cp-1"] };
   const acting = (...roles: string[]) => ({ id: "x", role: "acting", opsRoles: roles.map((opsRole) => ({ opsRole })) }) as never;
 
   beforeEach(() => {
@@ -331,6 +354,28 @@ describe("프로젝트 상세에서 사람 연결·수정(updateProject)", () =>
     await expect(updateProject("np-1", { pmIds: [] }, acting(), "other")).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(updateProject("np-1", { memberIds: ["ghost"] }, acting("external_lead"), null)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     expect(mocks.notion.updateProjectPage).not.toHaveBeenCalled();
+  });
+
+  it("replaces 산업 분류 on the linked company page and mirrors it on the DB row", async () => {
+    await updateProject("np-1", { industry: ["커머스", "AI"] }, acting("external_lead"), null);
+    expect(mocks.notion.findCompanyPage).not.toHaveBeenCalled();
+    expect(mocks.notion.writeCompanyIndustry).toHaveBeenCalledWith("cp-1", ["커머스", "AI"], false);
+    expect(mocks.prisma.pastProject.updateMany).toHaveBeenCalledWith({
+      where: { notionPageId: "np-1" },
+      data: expect.objectContaining({ industryCategory: "커머스, AI" }),
+    });
+  });
+
+  it("links an old page without 기업 relation using the DB row's company (or the title)", async () => {
+    mocks.notion.readProjectPage.mockResolvedValue({ ...page, companyIds: [] });
+    mocks.prisma.pastProject.findUnique.mockResolvedValue({ company: { name: "알파 주식회사", aliases: [] } });
+    mocks.notion.findCompanyPage.mockResolvedValue({ property: "기업", pageId: "cp-9", created: true });
+    await updateProject("np-1", { oneLiner: "x" }, acting("external_lead"), null);
+    expect(mocks.notion.findCompanyPage).toHaveBeenCalledWith(["알파 주식회사"], true);
+    expect(mocks.notion.updateProjectPage).toHaveBeenCalledWith("np-1", expect.objectContaining({ company: expect.objectContaining({ pageId: "cp-9" }) }));
+    mocks.prisma.pastProject.findUnique.mockResolvedValue(null);
+    await updateProject("np-1", { oneLiner: "x" }, acting("external_lead"), null);
+    expect(mocks.notion.findCompanyPage).toHaveBeenLastCalledWith(["알파"], true);
   });
 
   it("turns Notion failures into a Korean 503", async () => {

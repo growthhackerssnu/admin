@@ -1,27 +1,9 @@
-import { z } from "zod";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { requireExternalLead, requireExternalReader } from "@/dh/lib/humanReview/access";
 import { readIdempotentResult, withIdempotency } from "@/dh/lib/idempotency";
-import { createProject, httpUrl, projectFields, serializeProject } from "@/dh/lib/projects";
+import { createProject, createProjectBody, httpUrl, serializeProject } from "@/dh/lib/projects";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
-
-const createInput = z.object({
-  company: z.union([
-    z.object({ id: z.string().min(1) }).strict(),
-    z.object({ name: z.string().trim().min(1).max(200), description: z.string().trim().max(1000).optional() }).strict(),
-  ]),
-  title: projectFields.title,
-  year: projectFields.year,
-  quarter: projectFields.quarter,
-  status: projectFields.status,
-  summary: projectFields.summary.optional(),
-  ownerId: projectFields.ownerId.optional(),
-  contactId: projectFields.contactId.optional(),
-  resultUrl: projectFields.resultUrl.optional(),
-  sourceOutreachId: z.string().min(1).optional(),
-  expectedSourceOutreachVersion: z.number().int().positive().optional(),
-}).strict();
 
 // GET /projects?notionPageId= — Projects 앱 백서(Notion Projects DB 행)에 이어진 대협 기업과
 // 그 기업의 마지막 연락. 가져온 프로젝트 행의 notionPageId로만 잇고 이름으로 추측하지 않는다.
@@ -64,7 +46,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
 // 행이 함께 생긴다(dh/lib/projects.ts).
 export const POST = withListupApiHandler(async (req, { member }) => {
   requireExternalLead(member);
-  const parsed = createInput.safeParse(await req.json().catch(() => null));
+  const parsed = createProjectBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success || !httpUrl(parsed.data.resultUrl))
     throw new ApiError("VALIDATION_ERROR", "프로젝트 정보가 올바르지 않습니다.");
   const input = parsed.data;

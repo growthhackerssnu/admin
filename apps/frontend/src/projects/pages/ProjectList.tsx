@@ -145,8 +145,6 @@ export function ProjectList() {
         />
         {creating && (
           <ProjectCreateModal
-            token={session.access_token}
-            userId={session.user.id}
             onClose={() => setCreating(false)}
             onCreated={(id) => navigate(projectPath(id))}
           />

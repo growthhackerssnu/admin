@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { projectPageName, quarterLabel, renamePageQuarter, toBlockPayload, toNotionProperties } from "./projectNotion";
+import { companyLinkFromSchema, mergeNames, projectPageName, quarterLabel, renamePageQuarter, toBlockPayload, toNotionProperties } from "./projectNotion";
 
 const types = { Name: "title", 분기: "select", 한줄설명: "rich_text", 기술분류: "multi_select", PM: "relation", 참여인원: "relation", "산업 분류": "rollup" };
 
@@ -37,6 +37,13 @@ describe("toNotionProperties", () => {
       분기: { rich_text: [{ type: "text", text: { content: "26-4Q" } }] },
     });
     expect(toNotionProperties({ oneLiner: null, pmIds: [] }, types)).toEqual({ 한줄설명: { rich_text: [] }, PM: { relation: [] } });
+  });
+
+  it("sets the 기업 relation to the company page when the property is a relation", () => {
+    expect(toNotionProperties({ company: { property: "기업", pageId: "cp-1" } }, { ...types, 기업: "relation" })).toEqual({
+      기업: { relation: [{ id: "cp-1" }] },
+    });
+    expect(toNotionProperties({ company: { property: "기업", pageId: "cp-1" } }, types)).toEqual({});
   });
 
   it("skips properties missing from the DB or of an unwritable type", () => {
@@ -77,5 +84,25 @@ describe("toBlockPayload (백서 템플릿 복사)", () => {
         children: [{ type: "table_row", table_row: { cells: [[{ type: "text", text: { content: "a", link: null } }], []] } }],
       },
     });
+  });
+});
+
+describe("companyLinkFromSchema (산업 분류 rollup → 기업 relation → Companies DB)", () => {
+  it("reads the relation name, companies DB and industry property from the rollup config", () => {
+    expect(
+      companyLinkFromSchema({
+        "산업 분류": { type: "rollup", rollup: { relation_property_name: "기업", rollup_property_name: "산업 분류" } },
+        기업: { type: "relation", relation: { database_id: "companies-db" } },
+      }),
+    ).toEqual({ relation: "기업", databaseId: "companies-db", industryProperty: "산업 분류" });
+  });
+
+  it("returns null when 산업 분류 is not a rollup over a relation", () => {
+    expect(companyLinkFromSchema({ "산업 분류": { type: "multi_select" } })).toBeNull();
+    expect(companyLinkFromSchema({ "산업 분류": { type: "rollup", rollup: { relation_property_name: "기업", rollup_property_name: "x" } } })).toBeNull();
+  });
+
+  it("mergeNames trims, drops blanks and keeps the first occurrence", () => {
+    expect(mergeNames(["AI", " 커머스 "], ["커머스", "", "핀테크"])).toEqual(["AI", "커머스", "핀테크"]);
   });
 });

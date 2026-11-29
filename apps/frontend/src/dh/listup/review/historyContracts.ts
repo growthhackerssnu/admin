@@ -1,3 +1,4 @@
+import type { CreateProjectPayload } from "../../../projects/lib/projectForm";
 import { validRecipient, type Actor, type Recipient } from "./contracts";
 import type { MessageTemplateHint } from "./messageTemplates";
 import type { ReplyRecord, ReplyRecordInput, ReplyStatus } from "./replyStatus";
@@ -162,6 +163,8 @@ export type HistoryCommand =
       type: "project";
       project: HistoryProject;
       newCompany?: { name: string; description: string };
+      /** 새 프로젝트: 프로젝트 탭과 같은 만들기 본문(POST /projects에 그대로 보낸다). */
+      create?: CreateProjectPayload;
     };
 /** 기업 관리 보드의 퍼널 단계. 서버 src/dh/lib/humanReview/pipeline.ts와 같은 값이다. */
 export type PipelineStage =

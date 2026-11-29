@@ -1,10 +1,9 @@
-import { z } from "zod";
 import { withApiHandler } from "@/hr/lib/apiHandler";
 import { successBody } from "@/hr/lib/errors";
 import { getViewer, listWhitepapersFor } from "@/hr/lib/whitepapers";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { ApiError } from "@/dh/lib/errors";
-import { canCreateProject, createProject, projectFields } from "@/dh/lib/projects";
+import { canCreateProject, createProject, createProjectBody, httpUrl } from "@/dh/lib/projects";
 import { prisma } from "@/lib/prisma";
 
 // GET /api/v1/whitepapers — Projects 앱(/projects) 목록. 디렉토리처럼 전체를 한 번에
@@ -16,31 +15,12 @@ export const GET = withApiHandler(async (_req, { member, requestId }) => {
   return { body: successBody({ whitepapers, canCreate: canCreateProject(member) }, requestId) };
 });
 
-const names = z.array(z.string().trim().min(1).max(100)).max(30);
-const personIds = z.array(z.string().min(1).max(64)).max(50);
-
-const createInput = z.object({
-  company: z.union([
-    z.object({ id: z.string().min(1) }).strict(),
-    z.object({ name: z.string().trim().min(1).max(200), description: z.string().trim().max(1000).optional() }).strict(),
-  ]),
-  pageName: z.string().trim().max(200).optional(),
-  title: projectFields.title, // 한줄설명
-  year: projectFields.year,
-  quarter: projectFields.quarter,
-  side: z.boolean().optional(),
-  technology: names.optional(),
-  industry: names.optional(),
-  pmIds: personIds.optional(),
-  memberIds: personIds.optional(),
-}).strict();
-
-// POST /api/v1/whitepapers — 프로젝트 탭 "프로젝트 만들기". 대협 "협업 추가"와 같은 createProject()로
+// POST /api/v1/whitepapers — 프로젝트 탭 "프로젝트 만들기". 대협 "협업 추가"와 같은 폼·본문(createProjectBody)·createProject()로
 // Notion 백서 페이지(템플릿 본문 복사)와 dh.past_projects 행을 함께 만든다.
 export const POST = withListupApiHandler(async (req, { member }) => {
   if (!canCreateProject(member)) throw new ApiError("FORBIDDEN", "관리자·대외협력 팀장만 프로젝트를 만들 수 있습니다.");
-  const parsed = createInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) throw new ApiError("VALIDATION_ERROR", "프로젝트 정보가 올바르지 않습니다.");
+  const parsed = createProjectBody.safeParse(await req.json().catch(() => null));
+  if (!parsed.success || !httpUrl(parsed.data.resultUrl)) throw new ApiError("VALIDATION_ERROR", "프로젝트 정보가 올바르지 않습니다.");
   const { result: project, templateCopied } = await createProject(parsed.data, member, (write) =>
     prisma.$transaction(write, { maxWait: 10_000, timeout: 15_000 }),
   );

@@ -677,7 +677,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       } else {
         path = "/projects";
         method = "POST";
-        body = {
+        body = command.create ?? {
           company: command.newCompany ?? { id: companyId },
           ...fields,
           ...(p.sourceOutreachId
