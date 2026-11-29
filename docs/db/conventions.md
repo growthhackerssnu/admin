@@ -140,8 +140,9 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | 테이블 | 내용 | 프론트 직접 조회 |
 |---|---|---|
 | `quarters` | 수주 분기. 라벨(`2026-Q4`)은 담당자가 정한다 | 미정 |
-| `companies`, `contacts`, `contact_endpoints`, `prelaunch_contacts` | 기업과 관계자 | **예정** (§6) |
+| `companies`, `contacts`, `contact_endpoints`, `prelaunch_contacts` | 기업과 관계자(화면의 "상대 담당자". 직접 등록한 사람은 `contacts.phone`에 전화번호) | **예정** (§6) |
 | `outreaches` | 컨택 건 (기업·수주 회차당 1건). 회차 연결 전의 과거 행은 `acquisition_round_id`가 NULL이다 | **예정** (§6) |
+| `engagements`, `engagement_activities` | 컨택(기업과의 한 건의 논의)과 그 활동 기록(메모·미팅·통화·메일·단계 변경). 출처는 대협봇·인바운드·소개·재수주·기타. 대협봇 컨택은 발송된 outreach 한 건과 이어지고(`outreach_id` unique) `stage`가 NULL이면 outreach 결과로 단계를 계산한다. 참석자는 id 목록(`text[]`, 회원·상대 담당자)이다 | 아니오 |
 | `acquisition_rounds`, `outreach_outcome_events` | 수주 회차(진행 중은 한 건, 수기 부분 unique 인덱스)와 수주 결과 변경 이력(append-only) | 아니오 |
 | `templates`, `message_draft_revisions` | 템플릿과 초안 리비전 | 미정 |
 | `message_templates`, `message_template_versions` | 사람 검토 경로의 메일 양식과 수정 이력(버전은 append-only). 팀장·관리자가 설정 페이지에서 고친다 | 아니오 |
@@ -175,7 +176,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | `company_name_keys` | 같은 소스에서 재등장한 이름을 이미 저장된 기업에 연결하는 키 | 아니오 |
 | `candidate_review_decisions` | 사람의 리뷰 판단 이력. 이전 결정을 덮어쓰지 않고 이어서 쌓는다 (append-only) | 미정 |
 
-**`companies`의 컬럼 소유권은 둘로 나뉜다.** 발견 쪽은 `name`, `legal_name`, `aliases`, `website_url`, `canonical_domain`, `created_at`, `updated_at`만 읽고 쓴다. 발송 쪽은 `product`, `domain`, `permanently_excluded*`, `is_prelaunch_only`, `version`, `pipeline_stage*`(기업 관리 보드에서 사람이 옮긴 퍼널 단계와 옮긴 사람·시각, NULL이면 자동 단계)를 쓴다. 서로 상대 영역을 건드리지 않는다. `product`·`domain`은 발견 단계에서 채울 수 없어 nullable이다.
+**`companies`의 컬럼 소유권은 둘로 나뉜다.** 발견 쪽은 `name`, `legal_name`, `aliases`, `website_url`, `canonical_domain`, `created_at`, `updated_at`만 읽고 쓴다. 발송 쪽은 `product`, `domain`, `permanently_excluded*`, `is_prelaunch_only`, `version`, `pipeline_stage*`(기업 관리 보드에서 사람이 옮긴 퍼널 단계와 옮긴 사람·시각, NULL이면 자동 단계)를 쓴다. 서로 상대 영역을 건드리지 않는다. 예외: 기업 관리에서 사람이 기업명·별칭을 고치거나(`PATCH /companies/{id}`) 두 기업을 합칠 때(`POST /companies/{id}/merge`, 관리자·대외협력 팀장)는 `name`·`aliases`도 쓴다. 합치면 없어지는 기업의 이름이 남는 기업의 별칭으로 남는다. `product`·`domain`은 발견 단계에서 채울 수 없어 nullable이다.
 
 **evidence 참조는 FK가 아니라 `text[]`다.** `research_claims.evidence_ids`, `candidates.discovery_evidence_ids`, `intervention_assessments.*_evidence_ids`, `company_persons.employment_evidence_ids`, `contact_channels.evidence_ids`가 그렇다. 구조가 같은 join 테이블 다섯 개를 만들 값이 없고 읽기는 항상 id 목록으로 한 번에 가져오기 때문이며, `evidence`가 append-only라 끊긴 참조가 생기지 않는다. **참조 무결성은 DB가 아니라 앱이 보장한다.**
 

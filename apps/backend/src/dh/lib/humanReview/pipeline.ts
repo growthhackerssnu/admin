@@ -11,6 +11,8 @@ export type PipelineInput = {
   /** 사람이 남긴 마지막 기록(발송·결과 기록·프로젝트 등록). 분기 종료 같은 자동 기록은 넣지 않는다. */
   lastActivityAt: Date | null;
   override: { stage: PipelineStage; setAt: Date } | null;
+  /** 컨택(engagement)에서 사람이 가장 최근에 정한 단계. 보드에서 옮긴 단계와 같은 규칙으로, 더 나중 것이 이긴다. */
+  engagement?: { stage: PipelineStage; setAt: Date } | null;
 };
 
 // 분기는 한국 시간으로 자른다. 인덱스는 year*4 + (quarter-1).
@@ -55,7 +57,8 @@ export function derivePipelineStage({ lastSend, projects }: PipelineInput): Pipe
  */
 export function pipelineStage(input: PipelineInput) {
   const auto = derivePipelineStage(input);
-  const { override, lastActivityAt } = input;
+  const { lastActivityAt, engagement } = input;
+  const override = engagement && (!input.override || engagement.setAt > input.override.setAt) ? engagement : input.override;
   const overridden = Boolean(override && (!lastActivityAt || lastActivityAt <= override.setAt));
   return { stage: overridden ? override!.stage : auto, auto, overridden };
 }

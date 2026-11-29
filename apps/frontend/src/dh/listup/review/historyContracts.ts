@@ -1,4 +1,5 @@
 import type { CreateProjectPayload } from "../../../projects/lib/projectForm";
+import type { CrmApi } from "./crm";
 import { validRecipient, type Actor, type Recipient } from "./contracts";
 import type { MessageTemplateHint } from "./messageTemplates";
 import type { ReplyRecord, ReplyRecordInput, ReplyStatus } from "./replyStatus";
@@ -238,6 +239,8 @@ export interface HistoryRepository {
   loadPipeline?(query: PipelineQuery): Promise<PipelineBoard>;
   /** null이면 사람이 정한 단계를 지우고 자동 단계로 돌아간다. */
   movePipelineStage?(companyId: string, stage: PipelineStage | null): Promise<void>;
+  /** 컨택·활동 기록·기업 정보(수정·합치기). 실데이터에서만 있다. */
+  crm?: CrmApi;
 }
 export const outcomeLabels: Record<Outcome, string> = {
   pending: "회신 대기",

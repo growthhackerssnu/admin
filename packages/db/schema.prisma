@@ -170,6 +170,26 @@ enum PipelineStage {
   @@schema("dh")
 }
 
+// 컨택(기업과의 한 건의 논의) 출처. enum 값은 추가만 한다(conventions §8).
+enum EngagementSource {
+  outbound_bot // 대협봇 아웃바운드 — outreaches 한 건과 이어진다
+  inbound      // 기업이 먼저 연락
+  referral     // 소개
+  repeat       // 재수주
+  other
+  @@schema("dh")
+}
+
+// 컨택 활동 기록 종류. stage_change는 단계를 바꿀 때 서버가 자동으로 남긴다.
+enum EngagementActivityType {
+  note
+  meeting
+  call
+  email
+  stage_change
+  @@schema("dh")
+}
+
 enum OutcomeEventSource {
   manual
   send_record
@@ -249,6 +269,10 @@ model Member {
   ownedPastProjects   PastProject[] @relation("PastProjectOwner")
   createdPastProjects PastProject[] @relation("PastProjectCreator")
   updatedPastProjects PastProject[] @relation("PastProjectUpdater")
+  ownedEngagements    Engagement[] @relation("EngagementOwner")
+  createdEngagements  Engagement[] @relation("EngagementCreator")
+  engagementStageMoves Engagement[] @relation("EngagementStageSetBy")
+  engagementActivities EngagementActivity[] @relation("EngagementActivityAuthor")
 
   // hr(그핵드인) — 프로필 수정 승인 큐. 본인이 제출한 요청(alumni 포함 누구나)과
   // 자신이 검토한 요청(admin)은 서로 다른 관계다. DB_SCHEMA_HR.md §1 참고.
@@ -407,6 +431,7 @@ model TargetQuarter {
   acquisitionRounds  AcquisitionRound[]
   changedFrom        OutreachTargetQuarterChange[] @relation("QuarterChangeFrom")
   changedTo          OutreachTargetQuarterChange[] @relation("QuarterChangeTo")
+  engagements        Engagement[]
 
   @@unique([year, quarter])
   @@index([year(sort: Desc), quarter(sort: Desc)])
@@ -476,6 +501,7 @@ model Company {
   candidates         Candidate[]
   collectedCompanies CollectedCompany[]
   nameKeys           CompanyNameKey[]
+  engagements        Engagement[]
 
   @@index([canonicalDomain])
   @@map("companies")
@@ -501,6 +527,8 @@ model Contact {
   evidenceIds         String[]         @default([]) @map("evidence_ids")
   // linkedinUrl은 endpoint와 중복이라 신규 쓰기를 중단한다. 기존 값은 이관 후 읽기 전용.
   linkedinUrl         String?          @map("linkedin_url")
+  // 컨택(상대 담당자)을 사람이 직접 등록할 때 받는 전화번호. 발송 채널(Channel)이 아니라서 endpoint에 넣지 않는다.
+  phone               String?
   createdAt           DateTime         @default(now()) @map("created_at")
 
   endpoints             ContactEndpoint[]
@@ -510,6 +538,7 @@ model Contact {
   candidateReviewDecisions CandidateReviewDecision[] @relation("CandidateDecisionContact")
   draftRecipients MessageDraftRevision[] @relation("DraftRecipientContact")
   pastProjects    PastProject[]
+  counterpartOnEngagements Engagement[]
 
   @@index([companyId])
   @@map("contacts")
@@ -677,6 +706,7 @@ model Outreach {
   targetQuarterChanges  OutreachTargetQuarterChange[]
   outcomeEvents         OutreachOutcomeEvent[]
   sourcedProject        PastProject?
+  engagement            Engagement?
 
   @@unique([companyId, acquisitionRoundId])
   @@index([candidateId])
@@ -687,6 +717,74 @@ model Outreach {
   @@index([ownerId, updatedAt(sort: Desc)])
   @@index([updatedAt(sort: Desc)])
   @@map("outreaches")
+  @@schema("dh")
+}
+
+// ---------- 컨택(engagement)·활동 기록 ----------
+// 컨택 = 기업과의 한 건의 논의(딜). 대협봇 아웃바운드는 발송된 outreach 한 건마다 컨택 한 건이 생기고
+// (outreach_id unique), 인바운드·소개·재수주 등은 사람이 직접 등록한다. 기업 정보는 companies,
+// 상대 쪽 사람은 contacts(화면 이름: 상대 담당자)다.
+//
+// stage가 NULL이면 대협봇 컨택이라 이어진 outreach의 수주 결과로 단계를 계산한다. 사람이 단계를 바꾸면
+// stage·stage_set_at이 채워지고, 그 뒤 새 결과 기록이 생기면 다시 계산한 단계를 쓴다
+// (companies.pipeline_stage와 같은 방식, src/dh/lib/crm/engagement.ts).
+model Engagement {
+  id                   String            @id @default(cuid())
+  companyId            String            @map("company_id")
+  company              Company           @relation(fields: [companyId], references: [id])
+  source               EngagementSource
+  outreachId           String?           @unique @map("outreach_id")
+  outreach             Outreach?         @relation(fields: [outreachId], references: [id])
+  ownerId              String            @map("owner_id")
+  owner                Member            @relation("EngagementOwner", fields: [ownerId], references: [id])
+  counterpartContactId String?           @map("counterpart_contact_id")
+  counterpartContact   Contact?          @relation(fields: [counterpartContactId], references: [id])
+  stage                PipelineStage?
+  stageSetAt           DateTime?         @map("stage_set_at")
+  stageSetById         String?           @map("stage_set_by_id")
+  stageSetBy           Member?           @relation("EngagementStageSetBy", fields: [stageSetById], references: [id])
+  targetQuarterId      String?           @map("target_quarter_id")
+  targetQuarter        TargetQuarter?    @relation(fields: [targetQuarterId], references: [id])
+  // 첫 연락일. 대협봇 컨택은 첫 발송 시각이다.
+  startedAt            DateTime          @map("started_at")
+  nextAction           String?           @map("next_action")
+  nextActionDueDate    DateTime?         @map("next_action_due_date") @db.Date
+  createdById          String            @map("created_by_id")
+  createdBy            Member            @relation("EngagementCreator", fields: [createdById], references: [id])
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  activities EngagementActivity[]
+
+  @@index([companyId])
+  @@index([nextActionDueDate])
+  @@map("engagements")
+  @@schema("dh")
+}
+
+// 컨택의 활동 기록(메모·미팅·통화·메일·단계 변경). 작성자나 관리자가 고치고 지울 수 있다.
+// 참석자는 id 목록이다 — 우리 쪽은 core.members, 상대 쪽은 dh.contacts. 참조 무결성은 앱이 보장한다(§4).
+model EngagementActivity {
+  id               String                 @id @default(cuid())
+  engagementId     String                 @map("engagement_id")
+  engagement       Engagement             @relation(fields: [engagementId], references: [id])
+  type             EngagementActivityType
+  body             String?
+  // 미팅·통화·메일이 있었던(있을) 시각. 메모·단계 변경은 작성 시각.
+  occurredAt       DateTime               @map("occurred_at")
+  location         String?
+  ourAttendeeIds   String[]               @default([]) @map("our_attendee_ids")
+  theirAttendeeIds String[]               @default([]) @map("their_attendee_ids")
+  fromStage        PipelineStage?         @map("from_stage")
+  toStage          PipelineStage?         @map("to_stage")
+  authorId         String                 @map("author_id")
+  author           Member                 @relation("EngagementActivityAuthor", fields: [authorId], references: [id])
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
+
+  @@index([engagementId, occurredAt])
+  @@index([type, occurredAt])
+  @@map("engagement_activities")
   @@schema("dh")
 }
 

@@ -23,6 +23,7 @@ import {
 } from "./historyContracts";
 import type { MessageTemplateHint } from "./messageTemplates";
 import { replyRecordBody, type ReplyRecord } from "./replyStatus";
+import { LiveCrmApi, type CrmApi } from "./crm";
 
 type Quarter = { id: string; year: number; quarter: number };
 type Round = {
@@ -182,7 +183,10 @@ export class LiveHistoryRepository implements HistoryRepository {
   private retryKeys = new Map<string, string>();
   private completedWrites = new Map<string, string>();
   private readSequence = 0;
-  constructor(private api: HumanReviewTransport = new HumanReviewApi()) {}
+  readonly crm: CrmApi;
+  constructor(private api: HumanReviewTransport = new HumanReviewApi()) {
+    this.crm = new LiveCrmApi(api);
+  }
 
   private async bootstrap() {
     if (!this.metadata)

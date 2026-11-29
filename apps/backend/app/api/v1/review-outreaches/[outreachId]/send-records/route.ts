@@ -88,6 +88,21 @@ export const POST = withListupApiHandler<{ outreachId: string }>(async (req, { m
         status: "sent",
       },
     });
+    // 첫 발송이 곧 대협봇 컨택의 시작이다. 발송을 취소했다가 다시 기록하면 있던 컨택을 그대로 쓴다.
+    await tx.engagement.upsert({
+      where: { outreachId: outreach.id },
+      create: {
+        companyId: outreach.companyId,
+        source: "outbound_bot",
+        outreachId: outreach.id,
+        ownerId: outreach.ownerId,
+        counterpartContactId: outreach.recipientContact.id,
+        targetQuarterId: outreach.currentTargetQuarterId,
+        startedAt: sentAt,
+        createdById: member.id,
+      },
+      update: {},
+    });
     return {
       status: 201,
       body: {

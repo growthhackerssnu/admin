@@ -1,0 +1,53 @@
+import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
+import { successBody } from "@/dh/lib/listup/errors";
+import { requireExternalReader } from "@/dh/lib/humanReview/access";
+import {
+  assertPeople,
+  changeEngagementStage,
+  engagementInclude,
+  memberNames,
+  parseDate,
+  parseInput,
+  serializeEngagement,
+  stageInputOf,
+  updateEngagementInput,
+} from "@/dh/lib/crm/engagement";
+import { ApiError } from "@/dh/lib/errors";
+import { prisma } from "@/lib/prisma";
+
+// PATCH /engagements/{id} — 단계·담당자·상대 담당자·분기·다음 할 일을 고친다. 대외협력 팀원 누구나.
+// 단계를 바꾸면 활동 기록에 단계 변경이 자동으로 남는다. 마지막에 저장한 값이 남는다(버전 검사 없음, 보드와 같다).
+// 대협봇 컨택의 출처는 바꿀 수 없다(발송 기록과 이어져 있다).
+export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, { member, params }) => {
+  requireExternalReader(member);
+  const input = parseInput(updateEngagementInput, await req.json().catch(() => null), "컨택 정보를 다시 확인해주세요.");
+  const engagement = await prisma.$transaction(async (tx) => {
+    const current = await tx.engagement.findUnique({ where: { id: params.engagementId }, include: engagementInclude });
+    if (!current) throw new ApiError("NOT_FOUND", "컨택을 찾을 수 없습니다.");
+    if (input.source && current.source === "outbound_bot")
+      throw new ApiError("STATE_CONFLICT", "대협봇 컨택의 출처는 바꿀 수 없습니다.");
+    await assertPeople(tx, current.companyId, {
+      memberIds: input.ownerId ? [input.ownerId] : [],
+      contactIds: input.counterpartContactId ? [input.counterpartContactId] : [],
+    });
+    if (input.targetQuarterId && !(await tx.targetQuarter.findUnique({ where: { id: input.targetQuarterId } })))
+      throw new ApiError("VALIDATION_ERROR", "목표 분기를 다시 선택해주세요.");
+    await tx.engagement.update({
+      where: { id: current.id },
+      data: {
+        ...(input.source ? { source: input.source } : {}),
+        ...(input.ownerId ? { ownerId: input.ownerId } : {}),
+        ...(input.counterpartContactId !== undefined ? { counterpartContactId: input.counterpartContactId } : {}),
+        ...(input.targetQuarterId !== undefined ? { targetQuarterId: input.targetQuarterId } : {}),
+        ...(input.startedAt ? { startedAt: parseDate(input.startedAt) } : {}),
+        ...(input.nextAction !== undefined ? { nextAction: input.nextAction || null } : {}),
+        ...(input.nextActionDueDate !== undefined
+          ? { nextActionDueDate: input.nextActionDueDate ? parseDate(input.nextActionDueDate) : null }
+          : {}),
+      },
+    });
+    if (input.stage) await changeEngagementStage(tx, { id: current.id, ...stageInputOf(current) }, input.stage, member.id);
+    return tx.engagement.findUniqueOrThrow({ where: { id: current.id }, include: engagementInclude });
+  });
+  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, [engagement.ownerId]))) };
+});
