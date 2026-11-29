@@ -2035,11 +2035,16 @@ model NutProjectContract {
   // 팀원 용역비를 줄 달(YYYY-MM). 원천세는 지급한 달 기준이다. 비우면 반기 말 달.
   payoutMonth  String?   @map("payout_month")
   memberCount  Int?      @map("member_count")
-  // 이 계약이 채우는 수입 계획 줄. 있으면 그 줄의 '들어올 돈'은 예상 잔액에서 계약으로 대신 센다(이중 계산 방지).
+  // 쓰지 않는다(예전: 계약이 채우는 수입 계획 줄). 지금은 수입 계획의 프로젝트 줄을 계약에서 계산한다(contracts.ts incomeGroupName).
   incomeLineId String?   @map("income_line_id")
   // 이 계약의 DH 프로젝트(dh.past_projects.id). 프로젝트 하나에 계약 하나 — 계약은 프로젝트의 '재무' 면이다.
   // 새 행은 API가 필수로 받는다. nullable은 예전에 이름으로만 만든 행 때문이다(화면 '프로젝트 연결 필요').
   pastProjectId String?  @unique @map("past_project_id")
+  // 입금 반기(nut.finance_periods.id). 비우면 규칙: 방학은 같은 반기, 정규·사이드는 다음 반기에 들어온다.
+  // '이번 반기에 미리 입금됨'이면 계약의 반기를 적는다. 이은 입금 거래가 있으면 그 거래의 반기가 이긴다.
+  receiptPeriodId String? @map("receipt_period_id")
+  // 실제 입금일(미리 입금됨). 청구 일정이 없으면 이 날이 공급시기라 부가세 과세기간이 여기서 정해진다.
+  receivedOn   DateTime? @map("received_on") @db.Date
   note         String?
   createdAt    DateTime  @default(now()) @map("created_at")
 

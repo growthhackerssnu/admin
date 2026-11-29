@@ -19,7 +19,10 @@ const contract = z.object({
   schedule: z.array(z.object({ date: dateString, supply: amount })).max(24),
   payoutMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "지급 달을 YYYY-MM으로 입력하세요.").nullable(),
   memberCount: z.number().int().positive().nullable(),
-  incomeLineId: z.string().nullable(),
+  incomeLineId: z.string().nullable().optional(),
+  // 입금 반기(nut.finance_periods.id, 비우면 규칙)와 실제 입금일. 빠지면 그대로.
+  receiptPeriodId: z.string().regex(/^\d{4}-[12]h$/, "반기를 고르세요.").nullable().optional(),
+  receivedOn: dateString.nullable().optional(),
   note: z.string().trim().nullable(),
   pastProjectId: z.string().nullable().optional(),
   ledgerIds: z.array(z.string()).max(200).optional(),

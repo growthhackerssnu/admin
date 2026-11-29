@@ -294,22 +294,16 @@ function ProjectedBalance() {
                 지금 {money(p.currentCash)} + 들어올 돈 {money(p.incomeToCome)}{" "}
                 − 남은 예산 {money(p.budgetRest)}
                 {p.scheduled ? ` − 정기 지출 ${money(p.scheduled)}` : ""}
-                {p.contracts.toReceive || p.contracts.toPay
-                  ? ` + 프로젝트 ${money(p.contracts.toReceive - p.contracts.toPay)}`
-                  : ""}
+                {p.contracts.toPay ? ` − 프로젝트 부가세·용역비 ${money(p.contracts.toPay)}` : ""}
               </small>
             </dd>
           </div>
         )}
       </dl>
-      {started && (p.contracts.toReceive > 0 || p.contracts.toPay > 0) && (
+      {started && p.contracts.toPay > 0 && (
         <dl className="nut-tax__lines">
           <div>
-            <dt>프로젝트 금액에서 들어올 돈 <small>합계금액(부가세 포함) − 받은 돈</small></dt>
-            <dd>{money(p.contracts.toReceive)}</dd>
-          </div>
-          <div>
-            <dt>− 나갈 부가세 <small>공급가액의 10%. 학회 돈이 아니라 미리 뺍니다</small></dt>
+            <dt>− 나갈 부가세 <small>이 반기에 들어오는 프로젝트 공급가액의 10%. 학회 돈이 아니라 미리 뺍니다</small></dt>
             <dd>{money(p.contracts.vat)}</dd>
           </div>
           <div>
@@ -323,8 +317,8 @@ function ProjectedBalance() {
             </div>
           )}
           <div className="nut-tax__sub">
-            <dt>프로젝트 금액 합계</dt>
-            <dd>{money(p.contracts.toReceive - p.contracts.toPay)}</dd>
+            <dt>프로젝트로 나갈 돈 <small>들어올 돈은 수입 계획의 프로젝트 줄에 있습니다</small></dt>
+            <dd>{money(p.contracts.toPay)}</dd>
           </div>
         </dl>
       )}
@@ -1132,6 +1126,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
           <h2 id="income-plan">수입 계획</h2>
           <p className="nut-panel__sub">
             계획 {money(planned)} · 실제 {money(actual)}
+            {data.incomeLines.some((line) => line.byContract) && " · 프로젝트 줄은 프로젝트 탭 금액에서 계산"}
           </p>
         </div>
         {data.viewer.canEdit && !adding && (
@@ -1163,18 +1158,25 @@ function IncomeRow({ line, actual }: { line: IncomeLine; actual: number }) {
         <strong>
           {line.name}
           {line.closed && <small className="nut-billing"> 종료</small>}
-          {line.byContract && <small className="nut-billing"> 프로젝트 금액으로 계산</small>}
+          {line.byContract && <small className="nut-billing"> 프로젝트에서 계산</small>}
         </strong>
         <span>
           {money(actual)} / {money(line.budget)}
-          {data.viewer.canEdit && (
+          {/* 프로젝트 줄의 계획 금액은 프로젝트 탭의 금액·입금 반기로 정해진다. */}
+          {data.viewer.canEdit && !line.byContract && (
             <Button type="text" size="small" onClick={() => setEditing(true)}>
               수정
             </Button>
           )}
         </span>
       </div>
-      {line.note && <span className="nut-budget-row__sub">{line.note}</span>}
+      {line.contracts ? (
+        <span className="nut-budget-row__sub">
+          {line.contracts.map((item) => `${item.name.split(" · ")[0]} ${money(item.amount)}`).join(" · ")}
+        </span>
+      ) : (
+        line.note && <span className="nut-budget-row__sub">{line.note}</span>
+      )}
     </li>
   );
 }

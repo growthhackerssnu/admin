@@ -1689,3 +1689,261 @@ button.nut-tree__toggle:hover {
   flex-direction: column;
   gap: 2px;
 }
+
+/* ---------- 프로젝트: 입금 반기로 묶은 줄 ---------- */
+.nut-proj-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  margin-bottom: var(--layout-group-gap);
+}
+.nut-proj-summary .nut-balance__facts > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
+}
+.nut-proj-summary .nut-balance__facts dd {
+  font-size: var(--ds-type-headline-5);
+  letter-spacing: -0.01em;
+}
+.nut-proj-summary__income {
+  color: var(--nut-income);
+}
+.nut-proj-group {
+  margin-bottom: var(--layout-group-gap);
+  padding: 0;
+  overflow: hidden;
+}
+.nut-proj-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4) var(--ds-space-4) var(--ds-space-3);
+}
+.nut .nut-proj-group__head h2 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--ds-space-2);
+  margin: 0;
+  font-size: var(--ds-type-subtitle-1);
+  font-weight: 700;
+}
+.nut-proj-group__head h2 small {
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 400;
+}
+.nut-proj-group__head strong {
+  white-space: nowrap;
+  font-size: var(--ds-type-subtitle-1);
+  font-variant-numeric: tabular-nums;
+}
+.nut-proj-group .nut-empty {
+  padding: var(--ds-space-4);
+}
+.nut-proj-table {
+  display: flex;
+  flex-direction: column;
+}
+.nut-proj-row {
+  display: grid;
+  grid-template-columns: minmax(11rem, 2.2fr) minmax(9rem, 1.3fr) minmax(8rem, 1fr) minmax(8rem, 1.2fr) minmax(6rem, 0.9fr);
+  align-items: center;
+  gap: var(--ds-space-3);
+  width: 100%;
+  margin: 0;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border: 0;
+  border-top: 1px solid var(--nut-line);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.nut-proj-row > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.nut-proj-row small {
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 400;
+}
+.nut-proj-row--head {
+  padding-top: var(--ds-space-2);
+  padding-bottom: var(--ds-space-2);
+  background: var(--ds-surface-canvas);
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+}
+.nut-proj-row--editable {
+  cursor: pointer;
+  transition: background 150ms ease-out;
+}
+.nut-proj-row--editable:hover {
+  background: var(--ds-surface-selected);
+  text-decoration: none;
+}
+.nut-proj-row--editable:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: -2px;
+}
+.nut-proj-row__name strong {
+  overflow: hidden;
+  color: var(--ds-text-strong);
+  font-size: var(--ds-type-subtitle-1);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nut-proj-row__name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nut-proj-row__name .nut-proj-row__chips {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 4px;
+}
+.nut-proj-row__name .nut-card-chip {
+  padding: 0 6px;
+  background: var(--ds-gray-100);
+  color: var(--nut-muted);
+  font-weight: 500;
+}
+.nut-proj-row__name .nut-card-chip--personal {
+  background: color-mix(in srgb, var(--nut-near) 12%, var(--background));
+  color: var(--nut-near);
+}
+.nut-proj-row__amount b {
+  font-weight: 700;
+}
+.nut-proj-row__team .nut-meter {
+  max-width: 9rem;
+  margin-top: 2px;
+}
+.nut-proj-row__todo {
+  font-weight: 600;
+}
+.nut-receipt-chip {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ds-gray-100);
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nut-receipt-chip--done {
+  background: color-mix(in srgb, var(--ds-success-foreground) 12%, var(--background));
+  color: var(--ds-success-foreground);
+}
+.nut-receipt-chip--now {
+  background: var(--ds-surface-selected);
+  color: var(--ds-brand-300);
+}
+.nut-receipt-chip--late {
+  background: color-mix(in srgb, var(--nut-over) 10%, var(--background));
+  color: var(--nut-over);
+}
+[data-theme="dark"] .nut-receipt-chip--now {
+  color: var(--ds-link);
+}
+
+/* 좁은 화면: 줄을 카드로. 이름·입금 상태 / 금액·팀 지원비 / 남은 일. */
+@media (max-width: 720px) {
+  .nut-proj-row--head {
+    display: none;
+  }
+  .nut-proj-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name receipt"
+      "amount team"
+      "task task";
+    gap: var(--ds-space-2) var(--ds-space-3);
+    padding: var(--ds-space-4);
+  }
+  .nut-proj-row__name { grid-area: name; }
+  .nut-proj-row__receipt { grid-area: receipt; align-items: flex-end; }
+  .nut-proj-row__receipt .nut-receipt-chip { align-self: flex-end; }
+  .nut-proj-row__amount { grid-area: amount; }
+  .nut-proj-row__team { grid-area: team; align-items: flex-end; text-align: right; }
+  .nut-proj-row__task { grid-area: task; }
+  .nut-proj-row__task:has(.nut-hint) { display: none; }
+  .nut-proj-row__task .nut-proj-row__todo::before {
+    content: "남은 일 · ";
+    color: var(--nut-muted);
+    font-weight: 400;
+  }
+  .nut-proj-row__team .nut-meter {
+    width: 7rem;
+  }
+}
+
+/* 편집기: 입금 반기 칸과 접힌 '자세히'. */
+.nut-editor__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 var(--ds-space-4);
+  color: var(--nut-muted);
+}
+.nut-editor__link {
+  margin-bottom: var(--ds-space-4);
+  padding-bottom: var(--ds-space-4);
+  border-bottom: 1px dashed var(--nut-line);
+}
+.nut-receipt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  margin: 0;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border: 1px solid var(--nut-line);
+  border-radius: var(--radius);
+  background: var(--ds-surface-canvas);
+}
+.nut-receipt legend {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--ds-space-1);
+  padding: 0;
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+  color: var(--nut-muted);
+}
+.nut-receipt__now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.nut-receipt__now strong {
+  font-size: var(--ds-type-subtitle-1);
+}
+.nut-receipt small,
+.nut-receipt__now small {
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+}
+.nut-editor__more > summary {
+  padding: var(--ds-space-2) 0;
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+.nut-editor__more > .nut-inline-form {
+  padding-top: var(--ds-space-2);
+}
