@@ -63,6 +63,8 @@ import {
 } from "./HistoryProjectForm";
 import { ProjectCreateForm } from "../../../projects/components/ProjectCreateForm";
 import type { CreateProjectPayload } from "../../../projects/lib/projectForm";
+import { CompanyCrmPanel } from "./CompanyCrmPanel";
+import { CrmAgenda } from "./CrmAgenda";
 import "./history-workspace.css";
 
 // 만들기 폼 본문 → 목업 저장소도 알아듣는 이력 프로젝트(실서버는 command.create를 그대로 보낸다).
@@ -565,6 +567,8 @@ export function HistoryWorkspace({
     setMode("detail");
     onSelect(id);
   };
+  // 컨택 담당자·미팅 참석자 후보: 지금 대외협력 팀원(없으면 활동 회원).
+  const crmMembers = data?.ownerFilter ?? data?.members ?? [];
   // 담당자 필터: 지금 대외협력 팀원. 예시 데이터에는 명단이 없어 발송 담당자로 채운다.
   const boardOwners =
     data?.ownerFilter ??
@@ -759,6 +763,20 @@ export function HistoryWorkspace({
             </section>
             {error && !open && (
               <WorkspaceError message={error} onRetry={() => void retry()} />
+            )}
+            {repository.crm && data && (
+              <CrmAgenda
+                api={repository.crm}
+                actor={data.actor}
+                members={crmMembers}
+                searchCompanies={searchCompanies}
+                refreshKey={boardRefresh}
+                onOpenCompany={(id) => {
+                  setOpenCard(undefined);
+                  openCompany(id);
+                }}
+                onChanged={() => setBoardRefresh((n) => n + 1)}
+              />
             )}
             {layout === "board" ? (
               <PipelineBoard
@@ -1202,7 +1220,7 @@ export function HistoryWorkspace({
                           "미기록"
                         )}
                       </dd>
-                      <dt>관계자</dt>
+                      <dt>상대 담당자</dt>
                       <dd>
                         {selected.contacts.length ? (
                           selected.contacts.map((r, i) => (
@@ -1222,7 +1240,7 @@ export function HistoryWorkspace({
                             </div>
                           ))
                         ) : (
-                          <span className="hw-muted">저장된 관계자가 없습니다.</span>
+                          <span className="hw-muted">저장된 상대 담당자가 없습니다.</span>
                         )}
                       </dd>
                     </dl>
@@ -1232,6 +1250,34 @@ export function HistoryWorkspace({
                       </WorkspaceDisclosure>
                     )}
                   </section>
+                  {repository.crm && (
+                    <CompanyCrmPanel
+                      api={repository.crm}
+                      companyId={selected.id}
+                      actor={data.actor}
+                      members={crmMembers}
+                      canManage={data.canManage}
+                      searchCompanies={searchCompanies}
+                      onChanged={() => {
+                        setBoardRefresh((n) => n + 1);
+                        void load();
+                        // 이름이 바뀌었을 수 있어 제목만 조용히 새로 고친다(로딩 화면 없이).
+                        void repository
+                          .loadCompany?.(selected.id)
+                          .then((c) => alive.current && setDetail(c))
+                          .catch(() => undefined);
+                      }}
+                      // 프로젝트 등록은 팀장·관리자만 할 수 있다(POST /projects).
+                      onCreateProject={
+                        data.canManage
+                          ? () => {
+                              setProject(undefined);
+                              setMode("project");
+                            }
+                          : undefined
+                      }
+                    />
+                  )}
                   <section className="hw-current">
                     <h3>이번 작업</h3>
                     {selected.work ? (

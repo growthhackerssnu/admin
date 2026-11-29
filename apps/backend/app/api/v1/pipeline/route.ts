@@ -38,6 +38,9 @@ type Row = {
   sent_at: Date | null;
   event_at: Date | null;
   project_created_at: Date | null;
+  engagement_stage: PipelineStage | null;
+  engagement_stage_set_at: Date | null;
+  engagement_owner_id: string | null;
 };
 
 const maxDate = (...dates: (Date | null)[]) =>
@@ -55,7 +58,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const like = q.query ? `%${q.query.replace(/[\\%_]/g, "\\$&")}%` : null;
   const where = like
     ? Prisma.sql`(c.name ILIKE ${like} OR c.product ILIKE ${like})`
-    : Prisma.sql`(ls.sent_at IS NOT NULL OR pc.company_id IS NOT NULL OR c.pipeline_stage IS NOT NULL)`;
+    : Prisma.sql`(ls.sent_at IS NOT NULL OR pc.company_id IS NOT NULL OR c.pipeline_stage IS NOT NULL OR eg.company_id IS NOT NULL)`;
   const rows = await prisma.$queryRaw<Row[]>(Prisma.sql`
     WITH ls AS (
       SELECT DISTINCT ON (o.company_id) o.company_id, o.owner_id, o.outcome_status, s.sent_at
@@ -70,15 +73,23 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       GROUP BY o.company_id
     ), pc AS (
       SELECT company_id, MAX(created_at) AS created_at FROM "dh"."past_projects" GROUP BY company_id
+    ), eg AS (
+      -- 사람이 단계를 정한 가장 최근 컨택(직접 등록한 컨택은 항상 단계가 있다).
+      SELECT DISTINCT ON (company_id) company_id, stage, stage_set_at, owner_id
+      FROM "dh"."engagements"
+      WHERE stage IS NOT NULL AND stage_set_at IS NOT NULL
+      ORDER BY company_id, stage_set_at DESC, id DESC
     )
     SELECT c.id, c.name, c.product AS description, c.pipeline_stage, c.pipeline_stage_set_at, c.pipeline_stage_set_by_id,
-           ls.owner_id, ls.outcome_status AS outcome, ls.sent_at, ev.at AS event_at, pc.created_at AS project_created_at
+           ls.owner_id, ls.outcome_status AS outcome, ls.sent_at, ev.at AS event_at, pc.created_at AS project_created_at,
+           eg.stage AS engagement_stage, eg.stage_set_at AS engagement_stage_set_at, eg.owner_id AS engagement_owner_id
     FROM "dh"."companies" c
     LEFT JOIN ls ON ls.company_id = c.id
     LEFT JOIN ev ON ev.company_id = c.id
     LEFT JOIN pc ON pc.company_id = c.id
+    LEFT JOIN eg ON eg.company_id = c.id
     WHERE ${where}
-    ORDER BY (ls.sent_at IS NULL AND pc.company_id IS NULL), c.name
+    ORDER BY (ls.sent_at IS NULL AND pc.company_id IS NULL AND eg.company_id IS NULL), c.name
     LIMIT 2000`);
 
   const ids = rows.map((r) => r.id);
@@ -99,17 +110,23 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       projects: own,
       lastActivityAt: maxDate(row.sent_at, row.event_at, row.project_created_at),
       override: row.pipeline_stage && row.pipeline_stage_set_at ? { stage: row.pipeline_stage, setAt: row.pipeline_stage_set_at } : null,
+      engagement:
+        row.engagement_stage && row.engagement_stage_set_at
+          ? { stage: row.engagement_stage, setAt: row.engagement_stage_set_at }
+          : null,
     };
     const { stage, auto, overridden } = pipelineStage(input);
+    // 보드에서 옮긴 단계가 이겼을 때만 "직접 옮김"으로 보여 준다. 컨택 단계는 컨택에서 바꾼 것이다.
+    const boardMove = Boolean(input.override && (!input.engagement || input.engagement.setAt <= input.override.setAt));
     return {
       id: row.id,
       name: row.name,
       description: row.description,
       stage,
       autoStage: auto,
-      override: overridden ? { setAt: row.pipeline_stage_set_at!.toISOString(), setById: row.pipeline_stage_set_by_id } : null,
-      ownerId: row.owner_id ?? own.find((p) => p.ownerId)?.ownerId ?? null,
-      lastTouchAt: maxDate(row.sent_at, row.event_at)?.toISOString() ?? null,
+      override: overridden && boardMove ? { setAt: row.pipeline_stage_set_at!.toISOString(), setById: row.pipeline_stage_set_by_id } : null,
+      ownerId: row.owner_id ?? row.engagement_owner_id ?? own.find((p) => p.ownerId)?.ownerId ?? null,
+      lastTouchAt: maxDate(row.sent_at, row.event_at, row.engagement_stage_set_at)?.toISOString() ?? null,
       projectCount: own.length,
       industry: own.find((p) => p.industryCategory)?.industryCategory ?? null,
       recontact: isRecontactCandidate(input, now),

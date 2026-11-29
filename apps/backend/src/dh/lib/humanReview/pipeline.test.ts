@@ -53,6 +53,15 @@ describe("pipelineStage override", () => {
       .toEqual({ stage: "contacted", auto: "contacted", overridden: false });
   });
 
+  it("puts an inbound engagement on the board and lets the newer of board move / engagement stage win", () => {
+    const engagement = { stage: "discussing" as const, setAt: new Date("2026-11-02T00:00:00Z") };
+    expect(pipelineStage(input({ engagement })).stage).toBe("discussing");
+    expect(pipelineStage(input({ engagement, override: { stage: "closed", setAt: new Date("2026-11-01T00:00:00Z") } })).stage).toBe("discussing");
+    expect(pipelineStage(input({ engagement, override: { stage: "closed", setAt: new Date("2026-11-03T00:00:00Z") } })).stage).toBe("closed");
+    // 그 뒤 새 발송이 생기면 기록 기준으로 돌아간다.
+    expect(pipelineStage(input({ engagement, lastSend: sent("2026-11-05T00:00:00Z"), lastActivityAt: new Date("2026-11-05T00:00:00Z") })).stage).toBe("contacted");
+  });
+
   it("lets a never-contacted company be put on the board", () => {
     expect(pipelineStage(input({ override: { stage: "candidate", setAt } })).overridden).toBe(true);
   });

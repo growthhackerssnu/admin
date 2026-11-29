@@ -1,0 +1,227 @@
+/* 기업 관리 컨택·활동 기록. 앱 팔레트·레이아웃 토큰만 쓴다. */
+.crm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1);
+}
+.crm-facts {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: var(--ds-space-1) var(--layout-control-gap);
+  margin: var(--layout-label-gap) 0 0;
+  font-size: var(--ds-type-body-2);
+}
+.crm-facts dt {
+  color: var(--ds-gray-700);
+  font-size: var(--ds-type-caption);
+  line-height: 20px;
+}
+.crm-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.crm-facts dd[data-overdue] .crm-due {
+  color: var(--ds-danger-foreground);
+  font-weight: 600;
+}
+.crm-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-field-gap);
+  margin-top: var(--layout-field-gap);
+}
+.crm-form .hw-field-grid {
+  margin-top: 0;
+}
+.crm-dialog {
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+@media (min-width: 640px) {
+  .crm-dialog {
+    max-width: 560px;
+  }
+}
+.crm-engagements,
+.crm-activities {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.crm-engagement {
+  margin-top: var(--layout-field-gap);
+  padding: var(--layout-control-gap);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.crm-engagement > .crm-actions {
+  justify-content: flex-end;
+  margin-top: var(--layout-label-gap);
+}
+.crm-engagement-title {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--layout-label-gap);
+  min-width: 0;
+  font-size: var(--ds-type-caption);
+}
+.crm-engagement .crm-stage-trigger[data-slot] {
+  flex: none;
+  width: 128px;
+}
+.crm-engagement-title .hw-muted {
+  white-space: nowrap;
+}
+.crm-stage-trigger[data-tone="success"] {
+  border-color: var(--ds-success-foreground);
+}
+.crm-stage-trigger[data-tone="info"] {
+  border-color: var(--ds-link);
+}
+.crm-activity {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--layout-control-gap);
+  padding-top: var(--layout-field-gap);
+  margin-top: var(--layout-field-gap);
+  border-top: 1px solid var(--border);
+}
+.crm-activities > li:first-child .crm-activity {
+  border-top: 0;
+  margin-top: var(--layout-label-gap);
+}
+.crm-activity-icon {
+  margin-top: 2px;
+  color: var(--ds-gray-600);
+}
+.crm-activities > li[data-type="meeting"] .crm-activity-icon {
+  color: var(--ds-link);
+}
+.crm-activity-body {
+  white-space: pre-wrap;
+}
+.crm-activity-meta {
+  font-size: var(--ds-type-caption);
+}
+.crm-activity-form {
+  padding: var(--layout-control-gap);
+  border: 1px solid var(--ds-surface-selected-border);
+  border-radius: 8px;
+  background: var(--ds-surface-selected);
+}
+.crm-type-toggle,
+.crm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1);
+}
+.crm-type-toggle button,
+.crm-chips button {
+  height: 28px;
+  padding: 0 var(--ds-space-2);
+  border: 1px solid var(--ds-gray-200);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--ds-gray-700);
+  font-size: var(--ds-type-caption);
+  cursor: pointer;
+}
+.crm-type-toggle button[aria-pressed="true"],
+.crm-chips button[aria-pressed="true"] {
+  border-color: var(--ds-text-strong);
+  background: var(--ds-text-strong);
+  color: var(--background);
+}
+.crm-merge-preview {
+  padding: var(--layout-control-gap);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: var(--ds-type-body-2);
+}
+.crm-merge-preview ul {
+  margin: var(--layout-label-gap) 0;
+  padding-left: 18px;
+}
+.crm-blocker {
+  margin-top: var(--layout-label-gap);
+  color: var(--ds-danger-foreground);
+  font-weight: 600;
+}
+
+/* 기업 관리 상단 일정 띠. */
+.crm-agenda {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--layout-control-gap);
+  flex-shrink: 0;
+  margin-bottom: var(--layout-field-gap);
+}
+.crm-agenda-col,
+.crm-agenda-add {
+  min-width: 0;
+  padding: var(--ds-space-2) var(--layout-control-gap);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+}
+.crm-agenda-col[data-alert] {
+  border-color: var(--ds-warning-foreground);
+}
+.crm-agenda h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  margin: 0 0 var(--ds-space-1);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+  color: var(--ds-text-strong);
+}
+.crm-agenda ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1) var(--layout-control-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.crm-agenda li button {
+  display: flex;
+  flex-direction: column;
+  max-width: 260px;
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  font-size: var(--ds-type-caption);
+}
+.crm-agenda li button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ds-gray-700);
+}
+.crm-agenda li button:hover strong {
+  text-decoration: underline;
+}
+.crm-agenda p {
+  margin: 0;
+  font-size: var(--ds-type-caption);
+}
+.crm-agenda-add {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--ds-space-1);
+}
+@media (max-width: 760px) {
+  .crm-agenda {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
