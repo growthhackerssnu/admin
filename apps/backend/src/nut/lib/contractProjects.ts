@@ -24,9 +24,9 @@ export function periodQuarters(start: string, end: string) {
 
 export const quarterLabel = (year: number, quarter: number) => `${String(year % 100).padStart(2, "0")}-${quarter}Q`;
 
-// 백서 분기("25-3Q Side")나 제목에 Side·사이드가 있으면 사이드, 아니면 2·4Q 정규, 1·3Q 방학.
+// 백서 분기("25-3Q Side")나 제목에 Side·사이드·"(26.4Q-S)"가 있으면 사이드, 아니면 2·4Q 정규, 1·3Q 방학.
 export function contractTypeFor(quarter: number, label: string | null, title: string): ContractType {
-  if (/side|사이드/i.test(`${label ?? ""} ${title}`)) return "side";
+  if (/side|사이드/i.test(`${label ?? ""} ${title}`) || /-S\)/.test(title)) return "side";
   return quarter % 2 === 0 ? "regular" : "vacation";
 }
 

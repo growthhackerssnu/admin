@@ -33,6 +33,7 @@ describe("periodQuarters", () => {
 describe("contractTypeFor", () => {
   it("2·4Q 정규, 1·3Q 방학, Side는 사이드", () => {
     expect(contractTypeFor(4, "26-4Q", "챗봇")).toBe("regular");
+    expect(contractTypeFor(4, "26-4Q", "인포시즈 (26.4Q-S)")).toBe("side");
     expect(contractTypeFor(3, "26-3Q", "챗봇")).toBe("vacation");
     expect(contractTypeFor(3, "25-3Q Side", "챗봇")).toBe("side");
     expect(contractTypeFor(2, null, "사이드 프로젝트")).toBe("side");
