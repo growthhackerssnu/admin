@@ -15,7 +15,8 @@ const financeAccess = {
 };
 
 export function withApiHandler(
-  handler: (req: NextRequest, context: { member: AuthedMember; requestId: string }) => Promise<{ body: unknown; status?: number }>,
+  // 파일 내려받기처럼 JSON이 아닌 응답은 Response를 그대로 돌려준다.
+  handler: (req: NextRequest, context: { member: AuthedMember; requestId: string }) => Promise<{ body: unknown; status?: number } | Response>,
   access = financeAccess,
 ) {
   return async (req: NextRequest) => {
@@ -24,6 +25,7 @@ export function withApiHandler(
       const member = await getAuthenticatedMember(req);
       if (!access.allow(member, req.method)) throw new ApiError("FORBIDDEN", access.message);
       const result = await handler(req, { member, requestId });
+      if (result instanceof Response) return result;
       return NextResponse.json(result.body, { status: result.status ?? 200 });
     } catch (error) {
       if (error instanceof ApiError) return NextResponse.json(errorBody(error, requestId), { status: error.status });
