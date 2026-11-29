@@ -3,14 +3,15 @@ import { useMemo, useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { claimApi, ledgerApi, type LedgerInput } from "../api";
 import {
+  BucketName,
+  categoryOptions,
   dateLabel,
   defaultDate,
-  expenseCategories,
-  incomeCategories,
   money,
   payMethodChipClass,
   payMethodLabel,
   payMethodOptions,
+  pickCategory,
   defaultTeamId,
   signed,
   taxClassLabel,
@@ -30,6 +31,7 @@ function emptyDraft(date: string): Draft {
     date,
     type: "expense",
     bucket: "",
+    budgetNodeId: null,
     detail: "",
     amount: null,
     claimant: "",
@@ -52,14 +54,6 @@ export default function LedgerView() {
   const [month, setMonth] = useState<number | null>(null);
   const [type, setType] = useState<"all" | "income" | "expense">("all");
 
-  const expenseOptions = expenseCategories(data).map((node) => ({
-    value: node.name,
-    label: node.name,
-  }));
-  const incomeOptions = incomeCategories(data).map((name) => ({
-    value: name,
-    label: name,
-  }));
   const months = [...new Set(data.ledger.map((entry) => entry.month))].sort(
     (a, b) => a - b,
   );
@@ -124,6 +118,7 @@ export default function LedgerView() {
         ...emptyDraft(draft.date),
         type: draft.type,
         bucket: draft.bucket,
+        budgetNodeId: draft.budgetNodeId,
       });
   }
 
@@ -145,7 +140,12 @@ export default function LedgerView() {
               { value: "income", label: "수입" },
             ]}
             onChange={(value) =>
-              setDraft({ ...draft, type: value as Draft["type"], bucket: "" })
+              setDraft({
+                ...draft,
+                type: value as Draft["type"],
+                bucket: "",
+                budgetNodeId: null,
+              })
             }
           />
           <Input
@@ -166,15 +166,16 @@ export default function LedgerView() {
             placeholder={
               draft.type === "expense" ? "어느 예산에서?" : "어떤 수입?"
             }
-            value={draft.bucket || undefined}
-            options={draft.type === "expense" ? expenseOptions : incomeOptions}
-            onChange={(value) =>
+            value={draft.budgetNodeId ?? (draft.bucket || undefined)}
+            options={categoryOptions(data, draft.type)}
+            onChange={(value) => {
+              const picked = pickCategory(data, value);
               setDraft({
                 ...draft,
-                bucket: value,
-                teamId: defaultTeamId(data, value) ?? null,
-              })
-            }
+                ...picked,
+                teamId: defaultTeamId(data, picked.bucket) ?? null,
+              });
+            }}
           />
           {teamsFor(data, draft.bucket).length > 0 && (
             <Select
@@ -331,7 +332,7 @@ export default function LedgerView() {
                               <CardChip claimId={entry.claimId} />
                             </span>
                             <span>
-                              {entry.bucket}
+                              <BucketName row={entry} />
                               {entry.teamId
                                 ? ` · ${data.accountingSummaries.find((team) => team.id === entry.teamId)?.name ?? ""}`
                                 : ""}
@@ -411,6 +412,7 @@ function LedgerEditor({
   const [value, setValue] = useState({
     date: entry.date,
     bucket: entry.bucket,
+    budgetNodeId: entry.budgetNodeId ?? null,
     detail: entry.detail,
     amount: entry.amount,
     claimant: entry.claimant ?? "",
@@ -422,13 +424,6 @@ function LedgerEditor({
   const claim = data.claims.find((item) => item.id === entry.claimId);
   const [payMethod, setPayMethod] = useState(claim?.payMethod);
   const teams = teamsFor(data, value.bucket);
-  const options =
-    entry.type === "expense"
-      ? expenseCategories(data).map((node) => ({
-          value: node.name,
-          label: node.name,
-        }))
-      : incomeCategories(data).map((name) => ({ value: name, label: name }));
 
   return (
     <li className="nut-entry-editor">
@@ -447,16 +442,22 @@ function LedgerEditor({
           항목
           <Select
             showSearch
-            value={value.bucket}
-            options={options}
-            onChange={(bucket) =>
+            value={value.budgetNodeId ?? value.bucket}
+            options={categoryOptions(data, entry.type)}
+            onChange={(picked) => {
+              const next = pickCategory(data, picked);
               setValue({
                 ...value,
-                bucket,
-                teamId: defaultTeamId(data, bucket) ?? null,
-              })
-            }
+                ...next,
+                teamId: defaultTeamId(data, next.bucket) ?? null,
+              });
+            }}
           />
+          {entry.bucketRecorded && (
+            <small className="nut-hint">
+              기록 당시 이름: {entry.bucketRecorded}
+            </small>
+          )}
         </label>
         <label className="nut-entry-editor__wide">
           내용

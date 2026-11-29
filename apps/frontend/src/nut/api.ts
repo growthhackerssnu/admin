@@ -110,6 +110,8 @@ export type LedgerInput = {
   date: string;
   type: "income" | "expense";
   bucket: string;
+  // 지출의 예산 항목 id. 이름을 바꿔도 거래가 그 항목에 남는다.
+  budgetNodeId?: string | null;
   detail: string;
   amount: number;
   claimant?: string | null;
@@ -127,8 +129,8 @@ export const ledgerApi = {
 };
 
 export const claimApi = {
-  approve: (id: string, bucket?: string) =>
-    send("claims", "PATCH", { id, type: "approve", bucket }),
+  approve: (id: string, budgetNodeId?: string) =>
+    send("claims", "PATCH", { id, type: "approve", budgetNodeId }),
   reject: (id: string, reason: string) =>
     send("claims", "PATCH", { id, type: "reject", reason }),
   reopen: (id: string) => send("claims", "PATCH", { id, type: "reopen" }),
@@ -136,8 +138,9 @@ export const claimApi = {
     send("claims", "PATCH", { id, type: "taxInvoice", value }),
   setCard: (id: string, payMethod: PayMethod) =>
     send("claims", "PATCH", { id, type: "card", payMethod }),
-  pay: (id: string, date: string, bucket?: string, teamId?: string | null) =>
-    send("claims", "PATCH", { id, type: "pay", date, bucket, teamId }),
+  // budgetNodeId를 안 주면 청구서에 이미 정해진 항목으로 지급한다.
+  pay: (id: string, date: string, budgetNodeId?: string, teamId?: string | null) =>
+    send("claims", "PATCH", { id, type: "pay", date, budgetNodeId, teamId }),
 };
 
 export type TeamInput = {

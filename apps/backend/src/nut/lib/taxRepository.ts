@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { allContractNumbers, vatForecast, withholdingForecast } from "./contracts";
 import { toPayMethod, type PayMethod } from "./payMethod";
+import { withCurrentBucket } from "./financeRepository";
 
 // 세금 탭. 회계연도(사업연도)는 12월 1일 ~ 11월 30일이라 운영팀 반기와 다르다.
 // 회계연도 N = (N-1)년 12월 1일 ~ N년 11월 30일. 계산은 모든 반기의 회계 행을 날짜로 모아서 한다.
@@ -245,10 +246,13 @@ export async function getTaxOverview(requestedFy?: number | null) {
   const latest = vatPeriods.at(-1)?.end ?? range.end;
   // 지난 회계연도에 들어온 선수금도 세야 하므로 지난 회계연도 시작일(12월 1일)부터 읽는다.
   const prevFyStart = `${fy - 2}-12-01`;
-  const entries = await prisma.nutLedgerEntry.findMany({
-    where: { transactionDate: { gte: utc(earliest < prevFyStart ? earliest : prevFyStart), lte: utc(latest > range.end ? latest : range.end) } },
-    orderBy: [{ transactionDate: "asc" }, { createdAt: "asc" }],
-  });
+  // 항목 이름은 이은 예산 항목의 지금 이름으로 보여준다(이름을 바꿔도 따라간다).
+  const entries = await withCurrentBucket(
+    await prisma.nutLedgerEntry.findMany({
+      where: { transactionDate: { gte: utc(earliest < prevFyStart ? earliest : prevFyStart), lte: utc(latest > range.end ? latest : range.end) } },
+      orderBy: [{ transactionDate: "asc" }, { createdAt: "asc" }],
+    }),
+  );
   // 청구서로 들어온 지출은 법인카드인지 개인 카드인지, 영수증 Slack 스레드가 어딘지 안다(직접 적은 행은 모른다).
   const claims = await prisma.nutClaim.findMany({
     where: { ledgerEntryId: { in: entries.map((entry) => entry.id) } },

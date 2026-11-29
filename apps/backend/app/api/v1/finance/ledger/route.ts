@@ -8,6 +8,8 @@ const entry = z.object({
   date: dateString,
   type: z.enum(["income", "expense"]),
   bucket: z.string().trim().min(1, "항목을 고르세요."),
+  // 지출의 예산 항목 id. 이름을 바꿔도 이 거래가 그 항목에 남는다. 없으면 bucket 이름으로 찾는다.
+  budgetNodeId: z.string().nullish(),
   detail: z.string().trim().min(1, "내용을 입력하세요."),
   amount: z.number().finite().nonnegative("금액은 0 이상이어야 합니다."),
   claimant: z.string().trim().nullish(),

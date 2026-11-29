@@ -420,6 +420,7 @@ function serializeNode(node: ReturnType<typeof calculateNodes>[number]) {
 function accountingView(
   summaries: Awaited<ReturnType<typeof prisma.nutAccountingSummary.findMany>>,
   ledger: Awaited<ReturnType<typeof prisma.nutLedgerEntry.findMany>>,
+  nodeNames: Map<string, string>,
 ) {
   const byId = new Map(summaries.map((summary) => [summary.id, summary]));
   const used = new Map<string, number>();
@@ -429,7 +430,9 @@ function accountingView(
     .sort((a, b) => a.transactionDate.getTime() - b.transactionDate.getTime() || a.id.localeCompare(b.id));
   const accountingDetails = tagged.map((entry) => {
     const team = byId.get(entry.teamId!)!;
-    const category = team.scope === "project" && entry.bucket.includes("기술") ? "technical" : "support";
+    // 항목 이름은 이은 항목의 지금 이름으로 본다(이름을 바꿔도 기술/지원 구분이 따라간다).
+    const bucket = bucketView(entry, nodeNames).bucket;
+    const category = team.scope === "project" && bucket.includes("기술") ? "technical" : "support";
     const key = `${team.id}|${category}`;
     const spent = (used.get(key) ?? 0) + toNumber(entry.expense) - toNumber(entry.income);
     used.set(key, spent);
@@ -462,6 +465,120 @@ function accountingView(
     pastProjectId: summary.pastProjectId ?? undefined,
   }));
   return { accountingDetails, accountingSummaries };
+}
+
+// ---------- 예산 항목 연결 ----------
+// 지출 거래·청구서는 예산 항목을 id(budgetNodeId)로 잇는다. 그래서 항목 이름을 바꿔도 집계가 끊기지 않는다.
+// bucket(이름)은 기록 당시 이름으로 남긴다. id가 없는 행(같은 이름이 여럿이거나 맞는 항목이 없던 행)만 예전처럼 이름으로 센다.
+
+type NodeRef = { id: string; name: string };
+
+// 이름 비교 키: 공백·대소문자·유니코드 정규화(NFC) 차이를 무시한다. 마이그레이션 20261204120000의 채우기 규칙과 같다.
+const bucketKey = (name: string) => name.normalize("NFC").replace(/\s/g, "").toLowerCase();
+
+// 이름으로 항목 찾기: 정확히 같은 이름 → 공백 등을 무시한 이름. 그 반기에 하나뿐일 때만 — 여럿이면 어느 쪽인지 모른다.
+export function matchBudgetNode<T extends NodeRef>(nodes: T[], name: string): T | undefined {
+  const exact = nodes.filter((node) => node.name === name);
+  const found = exact.length ? exact : nodes.filter((node) => bucketKey(node.name) === bucketKey(name));
+  return found.length === 1 ? found[0] : undefined;
+}
+
+// 항목별 실제 지출과 지출 건수. id로 이은 행은 그 항목에만, id 없는 행은 같은 이름의 항목에 센다.
+export function spendingByNode(
+  nodes: NodeRef[],
+  ledger: Array<{ budgetNodeId: string | null; bucket: string; expense: bigint | number }>,
+) {
+  const linked = new Map<string, { spent: number; paidCount: number }>();
+  const named = new Map<string, { spent: number; paidCount: number }>();
+  for (const entry of ledger) {
+    const map = entry.budgetNodeId ? linked : named;
+    const key = entry.budgetNodeId ?? entry.bucket;
+    const total = map.get(key) ?? { spent: 0, paidCount: 0 };
+    const expense = toNumber(entry.expense);
+    map.set(key, { spent: total.spent + expense, paidCount: total.paidCount + (expense > 0 ? 1 : 0) });
+  }
+  return new Map(
+    nodes.map((node) => {
+      const byId = linked.get(node.id);
+      const byName = named.get(node.name);
+      return [
+        node.id,
+        {
+          spent: (byId?.spent ?? 0) + (byName?.spent ?? 0),
+          paidCount: (byId?.paidCount ?? 0) + (byName?.paidCount ?? 0),
+        },
+      ];
+    }),
+  );
+}
+
+// 화면에 보일 항목 이름: 이은 항목의 지금 이름. 기록 당시 이름과 다르면 bucketRecorded로 같이 준다(툴팁).
+function bucketView(row: { budgetNodeId: string | null; bucket: string }, names: Map<string, string>) {
+  const current = (row.budgetNodeId && names.get(row.budgetNodeId)) || row.bucket;
+  return {
+    bucket: current,
+    bucketRecorded: current === row.bucket ? undefined : row.bucket,
+    budgetNodeId: row.budgetNodeId ?? undefined,
+  };
+}
+
+// 다른 화면(세금 등)용: 행의 bucket을 이은 항목의 지금 이름으로 바꾼다.
+export async function withCurrentBucket<T extends { budgetNodeId: string | null; bucket: string }>(
+  rows: T[],
+  db: DbClient = prisma,
+) {
+  const ids = [...new Set(rows.flatMap((row) => (row.budgetNodeId ? [row.budgetNodeId] : [])))];
+  if (!ids.length) return rows;
+  const nodes = await db.nutBudgetNode.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+  const names = new Map(nodes.map((node) => [node.id, node.name]));
+  return rows.map((row) => ({ ...row, bucket: bucketView(row, names).bucket }));
+}
+
+// 거래·청구서에 쓸 예산 항목. id를 주면 같은 반기의 항목인지 확인하고 지금 이름을 쓴다.
+// 이름만 주면(가져오기·Slack·예전 화면) 같은 반기에서 이름으로 찾고, 못 찾으면 이름만 남긴다(id 없음 → 이름 집계).
+// 수입 거래는 수입 계획 줄 이름이라 항목에 잇지 않는다.
+async function resolveBudgetNode(
+  db: DbClient,
+  periodId: string,
+  input: { type: "income" | "expense"; bucket?: string; budgetNodeId?: string | null },
+) {
+  const bucket = input.bucket ?? "";
+  if (input.type === "income") return { bucket, budgetNodeId: null, node: undefined };
+  if (input.budgetNodeId) {
+    const node = await db.nutBudgetNode.findUnique({ where: { id: input.budgetNodeId } });
+    if (!node || !node.active || node.periodId !== periodId)
+      throw new ClaimStateError("같은 반기의 예산 항목만 고를 수 있습니다. 새로고침 후 다시 고르세요.");
+    return { bucket: node.name, budgetNodeId: node.id, node };
+  }
+  const nodes = await db.nutBudgetNode.findMany({ where: { periodId, active: true } });
+  const node = matchBudgetNode(nodes, bucket);
+  return { bucket, budgetNodeId: node?.id ?? null, node };
+}
+
+// 아직 못 이은 지출 거래·청구서를 지금 항목 이름으로 다시 찾아 잇는다(마이그레이션 채우기와 같은 규칙).
+// 항목 이름을 바꾸거나 지우기 전에 불러, 예전 이름으로만 이어지던 행이 끊기지 않게 한다.
+async function linkByName(tx: Prisma.TransactionClient, periodId: string) {
+  const [nodes, entries, claims] = await Promise.all([
+    tx.nutBudgetNode.findMany({ where: { periodId, active: true }, select: { id: true, name: true } }),
+    tx.nutLedgerEntry.findMany({ where: { periodId, type: "expense", budgetNodeId: null }, select: { id: true, bucket: true } }),
+    tx.nutClaim.findMany({ where: { periodId, budgetNodeId: null }, select: { id: true, bucket: true } }),
+  ]);
+  const groups = (rows: Array<{ id: string; bucket: string }>) => {
+    const byNode = new Map<string, string[]>();
+    rows.forEach((row) => {
+      const node = matchBudgetNode(nodes, row.bucket);
+      if (node) byNode.set(node.id, [...(byNode.get(node.id) ?? []), row.id]);
+    });
+    return [...byNode];
+  };
+  await Promise.all([
+    ...groups(entries).map(([budgetNodeId, ids]) =>
+      tx.nutLedgerEntry.updateMany({ where: { id: { in: ids } }, data: { budgetNodeId } }),
+    ),
+    ...groups(claims).map(([budgetNodeId, ids]) =>
+      tx.nutClaim.updateMany({ where: { id: { in: ids } }, data: { budgetNodeId } }),
+    ),
+  ]);
 }
 
 export async function getFinanceOverview(
@@ -531,11 +648,9 @@ export async function getFinanceOverview(
   rawLedger.forEach((entry) =>
     incomeByBucket.set(entry.bucket, (incomeByBucket.get(entry.bucket) ?? 0) + toNumber(entry.income)),
   );
-  // 실제 지출은 회계 내역에서 항목 이름별로 합산한다(저장된 spent는 쓰지 않는다).
-  const spentByBucket = new Map<string, number>();
-  rawLedger.forEach((entry) =>
-    spentByBucket.set(entry.bucket, (spentByBucket.get(entry.bucket) ?? 0) + toNumber(entry.expense)),
-  );
+  // 실제 지출은 회계 내역에서 항목별로 합산한다(저장된 spent는 쓰지 않는다). id로 이은 행은 id로, 아니면 이름으로.
+  const spending = spendingByNode(rawNodes, rawLedger);
+  const nodeNames = new Map(rawNodes.map((node) => [node.id, node.name]));
   const nodeSnapshots: NodeSnapshot[] = rawNodes.map((node) => ({
     id: node.id,
     name: node.name,
@@ -544,7 +659,7 @@ export async function getFinanceOverview(
     kind: node.kind,
     taxClass: node.taxClass,
     budget: toNumber(node.budget),
-    spent: node.kind === "expense" ? (spentByBucket.get(node.name) ?? 0) : 0,
+    spent: node.kind === "expense" ? (spending.get(node.id)?.spent ?? 0) : 0,
     sortOrder: node.sortOrder,
     formula: node.formula,
     formulaKey: node.formulaKey,
@@ -554,10 +669,6 @@ export async function getFinanceOverview(
     billing: toBilling(node.billing),
   }));
   const nodes = calculateNodes(nodeSnapshots, parameters, periodSeason(period.periodStart));
-  const paidCountByBucket = new Map<string, number>();
-  rawLedger.forEach((entry) => {
-    if (entry.expense > 0n) paidCountByBucket.set(entry.bucket, (paidCountByBucket.get(entry.bucket) ?? 0) + 1);
-  });
   const rawById = new Map(rawNodes.map((node) => [node.id, node]));
   const inheritedClosed = closedByAncestor(rawNodes);
   const parentIds = new Set(rawNodes.map((node) => node.parentId));
@@ -572,7 +683,7 @@ export async function getFinanceOverview(
         closed: raw.closed || inheritedClosed.has(node.id),
         recurringAmount: raw.recurringAmount === null ? null : toNumber(raw.recurringAmount),
         recurringCount: raw.recurringCount,
-        paidCount: paidCountByBucket.get(node.name) ?? 0,
+        paidCount: spending.get(node.id)?.paidCount ?? 0,
       };
     });
   const projectionInput = new Map(projectionLines.map((line) => [line.id, line]));
@@ -620,7 +731,7 @@ export async function getFinanceOverview(
       date: dateOnly(entry.transactionDate),
       month: entry.month,
       type: entry.type,
-      bucket: entry.bucket,
+      ...bucketView(entry, nodeNames),
       detail: entry.detail,
       income: toNumber(entry.income),
       expense: toNumber(entry.expense),
@@ -780,7 +891,7 @@ export async function getFinanceOverview(
       };
     }),
     ledger,
-    ...accountingView(accountingSummaries, rawLedger),
+    ...accountingView(accountingSummaries, rawLedger, nodeNames),
     refundAccounts: refundAccounts.map((account) => ({
       id: account.id,
       name: account.name,
@@ -802,7 +913,7 @@ export async function getFinanceOverview(
         claimant: claim.claimant,
         claimantPersonId: (claim.memberId && claimants.get(claim.memberId)?.personId) || undefined,
         claimantPhoto: (claim.memberId && claimants.get(claim.memberId)?.photo) || undefined,
-        bucket: claim.bucket,
+        ...bucketView(claim, nodeNames),
         status: claim.status,
         source: claim.source,
         prepaid: claim.prepaid,
@@ -1091,6 +1202,22 @@ export async function updateBudgetNode(
         input.formulaExpression,
         parameterValues(await tx.nutBudgetParameter.findMany({ where: { periodId: before.periodId } })),
       );
+    const renamed = input.name !== undefined && input.name !== before.name;
+    const deleting = input.active === false && before.active;
+    // 이름을 바꾸거나 지우기 전에, 예전 이름으로만 이어지던 행을 id로 잇는다.
+    // 이름은 거래·청구서에 기록 당시 이름으로 남기고 고치지 않는다 — 화면은 id로 지금 이름을 보여준다.
+    if (renamed || deleting) await linkByName(tx, before.periodId);
+    if (deleting) {
+      const [entries, claims] = await Promise.all([
+        tx.nutLedgerEntry.count({ where: { budgetNodeId: id } }),
+        tx.nutClaim.count({ where: { budgetNodeId: id } }),
+      ]);
+      if (entries || claims)
+        throw new ClaimStateError(
+          `'${before.name}' 항목에 연결된 ${[entries && `거래 ${entries}건`, claims && `청구서 ${claims}건`].filter(Boolean).join("·")}이 있어 지울 수 없습니다. ` +
+            "거래 내역·청구서에서 다른 예산 항목으로 바꾼 뒤 지우세요.",
+        );
+    }
     await tx.nutBudgetNode.update({
       where: { id },
       data: {
@@ -1101,12 +1228,6 @@ export async function updateBudgetNode(
           : { recurringAmount: input.recurringAmount === null ? null : BigInt(input.recurringAmount) }),
       },
     });
-    // 이름을 바꾸면 그 항목으로 기록된 회계 내역도 같이 바꿔야 실제 지출 집계가 끊기지 않는다.
-    if (input.name && input.name !== before.name)
-      await tx.nutLedgerEntry.updateMany({
-        where: { periodId: before.periodId, bucket: before.name },
-        data: { bucket: input.name },
-      });
     await syncBudgetRollups(tx, before.periodId);
     return before.periodId;
   });
@@ -1130,6 +1251,8 @@ type LedgerInput = {
   date: string;
   type: "income" | "expense";
   bucket: string;
+  // 지출의 예산 항목 id. 주면 bucket은 그 항목의 지금 이름이 된다. 없으면 bucket 이름으로 찾는다.
+  budgetNodeId?: string | null;
   detail: string;
   amount: number;
   claimant?: string | null;
@@ -1166,11 +1289,14 @@ async function assertTeamInPeriod(db: DbClient, teamId: string | null | undefine
 // 잔액·실제 지출·수입 합계는 모두 조회 때 회계 내역에서 계산하므로 행만 쓰면 된다.
 async function insertLedgerEntry(tx: Prisma.TransactionClient, periodId: string, input: LedgerInput) {
   await assertTeamInPeriod(tx, input.teamId, periodId);
+  const { bucket, budgetNodeId } = await resolveBudgetNode(tx, periodId, input);
   return tx.nutLedgerEntry.create({
     data: {
       id: `ledger-${crypto.randomUUID()}`,
       periodId,
       ...ledgerData(input),
+      bucket,
+      budgetNodeId,
       balance: 0n,
       source: input.source ?? "Manual",
     },
@@ -1197,7 +1323,20 @@ export async function updateLedgerEntry(id: string, input: Partial<LedgerInput>)
     ...Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)),
   };
   await assertTeamInPeriod(prisma, merged.teamId, before.periodId);
-  await prisma.nutLedgerEntry.update({ where: { id }, data: ledgerData(merged) });
+  // 항목(이름·id)이나 수입/지출을 바꿀 때만 다시 잇는다. 같은 항목 그대로면 기록 당시 이름을 남긴다.
+  let link = { bucket: before.bucket, budgetNodeId: before.budgetNodeId };
+  if (input.bucket !== undefined || input.budgetNodeId !== undefined || merged.type !== before.type) {
+    const resolved = await resolveBudgetNode(prisma, before.periodId, {
+      type: merged.type,
+      bucket: merged.bucket,
+      budgetNodeId: input.budgetNodeId,
+    });
+    link = resolved.budgetNodeId && resolved.budgetNodeId === before.budgetNodeId ? link : resolved;
+  }
+  await prisma.nutLedgerEntry.update({
+    where: { id },
+    data: { ...ledgerData(merged), bucket: link.bucket, budgetNodeId: link.budgetNodeId },
+  });
   return before.periodId;
 }
 
@@ -1239,6 +1378,8 @@ export async function createClaim(
   },
 ) {
   const id = input.id ?? `claim-${crypto.randomUUID()}`;
+  // Slack 양식에 적힌 항목 이름이 그 반기 항목과 맞으면 바로 잇는다('미분류'는 맞는 항목이 없어 비운다).
+  const { budgetNodeId } = await resolveBudgetNode(prisma, periodId, { type: "expense", bucket: input.bucket });
   await prisma.nutClaim.upsert({
     where: { id },
     update: {},
@@ -1251,6 +1392,7 @@ export async function createClaim(
       detail: input.detail,
       amount: BigInt(Math.max(0, Math.round(input.amount))),
       bucket: input.bucket,
+      budgetNodeId,
       bankAccount: input.bankAccount || null,
       prepaid: input.payMethod === "personal_card",
       payMethod: input.payMethod,
@@ -1268,19 +1410,27 @@ export async function createClaim(
 export async function actOnClaim(
   id: string,
   action:
-    | { type: "approve"; bucket?: string }
+    | { type: "approve"; bucket?: string; budgetNodeId?: string }
     | { type: "reject"; reason: string }
     | { type: "reopen" }
     | { type: "card"; payMethod: PayMethod }
     | { type: "taxInvoice"; value: boolean }
-    | { type: "pay"; date: string; bucket?: string; teamId?: string | null },
+    | { type: "pay"; date: string; bucket?: string; budgetNodeId?: string; teamId?: string | null },
   reviewerMemberId: string,
 ) {
   return prisma.$transaction(async (tx) => {
-    const found = await tx.nutClaim.findUniqueOrThrow({ where: { id } });
-    // 승인·지급하면서 예산 항목을 정할 수 있다(Slack 청구서는 '미분류'로 들어온다).
-    const bucket = "bucket" in action && action.bucket ? action.bucket : found.bucket;
-    const claim = { ...found, bucket };
+    const claim = await tx.nutClaim.findUniqueOrThrow({ where: { id } });
+    // 승인·지급하면서 예산 항목을 정할 수 있다(Slack 청구서는 '미분류'로 들어온다). 화면은 항목 id를 보낸다.
+    // 안 고르면 이미 이은 항목(지금 이름) 또는 적힌 이름 그대로.
+    const pickLink = () => {
+      const picked: { bucket?: string; budgetNodeId?: string } = action.type === "approve" || action.type === "pay" ? action : {};
+      return resolveBudgetNode(tx, claim.periodId, {
+        type: "expense",
+        ...(picked.budgetNodeId || picked.bucket
+          ? { budgetNodeId: picked.budgetNodeId, bucket: picked.bucket }
+          : { budgetNodeId: claim.budgetNodeId, bucket: claim.bucket }),
+      });
+    };
     const reviewed = { reviewedByMemberId: reviewerMemberId, reviewedAt: new Date() };
     if (action.type === "card") {
       // 결제 수단은 상태와 상관없이 고친다(Slack 양식에서 잘못 체크한 경우).
@@ -1289,7 +1439,8 @@ export async function actOnClaim(
       await tx.nutClaim.update({ where: { id }, data: { taxInvoice: action.value } });
     } else if (action.type === "approve") {
       if (claim.status !== "review") throw new ClaimStateError("검토 중인 청구서만 승인할 수 있습니다.");
-      await tx.nutClaim.update({ where: { id }, data: { status: "approved", bucket, rejectReason: null, ...reviewed } });
+      const { bucket, budgetNodeId } = await pickLink();
+      await tx.nutClaim.update({ where: { id }, data: { status: "approved", bucket, budgetNodeId, rejectReason: null, ...reviewed } });
     } else if (action.type === "reject") {
       if (claim.status === "paid") throw new ClaimStateError("이미 지급한 청구서는 반려할 수 없습니다. 먼저 지급을 취소하세요.");
       await tx.nutClaim.update({ where: { id }, data: { status: "rejected", rejectReason: action.reason, ...reviewed } });
@@ -1299,25 +1450,24 @@ export async function actOnClaim(
     } else {
       if (claim.status !== "review" && claim.status !== "approved")
         throw new ClaimStateError("검토 중이거나 승인된 청구서만 지급할 수 있습니다.");
-      if (bucket === "미분류") throw new ClaimStateError("지급하기 전에 예산 항목을 정하세요.");
-      const node = await tx.nutBudgetNode.findFirst({
-        where: { periodId: claim.periodId, active: true, kind: "expense", name: claim.bucket },
-      });
+      const { bucket, budgetNodeId, node } = await pickLink();
+      if (!budgetNodeId && bucket === "미분류") throw new ClaimStateError("지급하기 전에 예산 항목을 정하세요.");
       const entry = await insertLedgerEntry(tx, claim.periodId, {
         date: action.date,
         type: "expense",
-        bucket: claim.bucket,
+        bucket,
+        budgetNodeId,
         detail: claim.detail,
         amount: toNumber(claim.amount),
         claimant: claim.claimant,
         note: null,
         source: "청구서",
-        taxClass: node?.taxClass ?? "tax_deductible_expense",
+        taxClass: node?.kind === "expense" ? node.taxClass : "tax_deductible_expense",
         teamId: action.teamId ?? null,
       });
       await tx.nutClaim.update({
         where: { id },
-        data: { status: "paid", bucket, paidAt: new Date(), ledgerEntryId: entry.id, ...reviewed },
+        data: { status: "paid", bucket, budgetNodeId, paidAt: new Date(), ledgerEntryId: entry.id, ...reviewed },
       });
     }
     return claim.periodId;
