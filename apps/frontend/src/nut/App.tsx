@@ -10,7 +10,6 @@ import LedgerView from "./views/LedgerView";
 import ClaimsView from "./views/ClaimsView";
 import BudgetView from "./views/BudgetView";
 import ContractsView from "./views/ContractsView";
-import TeamsView from "./views/TeamsView";
 import SettingsView from "./views/SettingsView";
 import TaxView from "./views/TaxView";
 import RefundAccountsView from "./views/RefundAccountsView";
@@ -22,25 +21,25 @@ type View =
   | "claims"
   | "budget"
   | "contracts"
-  | "teams"
   | "settings"
   | "accounts"
   | "corporate"
   | "vat"
   | "withholding";
 
-// 사이드바의 NUT 세 항목: 재무 현황(요약·거래 내역·청구서) / 예산·운영(예산·프로젝트·팀별 지원비·설정·환급 계좌) / 세금.
+// 사이드바의 NUT 세 항목: 재무 현황(요약·거래 내역·청구서) / 예산·운영(예산·프로젝트(팀 지원비 포함)·설정·환급 계좌) / 세금.
 export type NutSection = "status" | "budget" | "tax";
 const SECTION_VIEWS: Record<NutSection, View[]> = {
   status: ["overview", "ledger", "claims"],
-  budget: ["budget", "contracts", "teams", "settings", "accounts"],
+  budget: ["budget", "contracts", "settings", "accounts"],
   tax: ["corporate", "vat", "withholding"],
 };
 
 function initialView(section: NutSection): View {
   const tab = new URLSearchParams(window.location.search).get("tab");
   // 세금이 한 화면이던 때의 링크(?tab=tax)는 첫 탭(법인세)으로 연다.
-  const saved = (tab === "tax" ? "corporate" : tab) as View | null;
+  // 팀별 지원비가 따로 있던 때의 링크(?tab=teams)는 팀 지원비가 들어간 프로젝트 탭으로 연다.
+  const saved = (tab === "tax" ? "corporate" : tab === "teams" ? "contracts" : tab) as View | null;
   return saved && SECTION_VIEWS[section].includes(saved) ? saved : SECTION_VIEWS[section][0]!;
 }
 
@@ -151,7 +150,6 @@ export default function App({ section = "status" }: { section?: NutSection }) {
     { id: "claims", label: "청구서", badge: waiting || undefined },
     { id: "budget", label: "예산" },
     { id: "contracts", label: "프로젝트" },
-    { id: "teams", label: "팀별 지원비" },
     { id: "corporate", label: "법인세" },
     { id: "vat", label: "부가세" },
     { id: "withholding", label: "원천징수세" },
@@ -239,7 +237,6 @@ export default function App({ section = "status" }: { section?: NutSection }) {
               <BudgetView onPeriodCreated={(id) => void load(id)} />
             )}
             {view === "contracts" && <ContractsView />}
-            {view === "teams" && <TeamsView />}
             {view === "settings" && <SettingsView />}
             {(view === "corporate" || view === "vat" || view === "withholding") && (
               <TaxView kind={view} />

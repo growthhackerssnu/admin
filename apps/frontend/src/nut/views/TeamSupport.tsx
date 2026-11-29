@@ -1,130 +1,46 @@
-import { Input, InputNumber, Popconfirm, Segmented, Select } from "antd";
+import { Input, InputNumber, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { accountingApi } from "../api";
-import { Meter, ProjectMeta, money, projectName, shortDate, useNut, usePeriodProjects } from "../shared";
+import { Meter, ProjectMeta, money, projectName, shortDate, useNut } from "../shared";
 import type { AccountingDetail, AccountingSummary, ProjectSuggestion } from "../types";
 
 type Scope = "project" | "team";
 type Term = "summer" | "regular";
-const TERM_LABEL: Record<Term, string> = {
-  summer: "방학 프로젝트",
-  regular: "정규 프로젝트",
-};
 
-// 팀별 지원비: 거래 내역에서 팀을 지정한 회계 행을 팀별로 모은다(그래서 거래 내역과 늘 같다).
-// 프로젝트는 방학·정규를 나란히 보여준다 — 같은 이름의 팀이 두 학기에 있어도 헷갈리지 않게.
-// 프로젝트 팀은 DH 프로젝트에 붙는다(pastProjectId). 새 프로젝트 팀은 이름을 적지 않고 프로젝트에서 만든다.
-// 운영팀은 프로젝트와 상관없는 그냥 팀이다.
-export default function TeamsView() {
-  const { data } = useNut();
-  const projects = usePeriodProjects();
-  const [scope, setScope] = useState<Scope>("project");
-  const teams = data.accountingSummaries.filter(
-    (summary) => summary.scope === scope,
-  );
-  const budget = teams.reduce(
-    (sum, team) => sum + team.supportBudget + team.technicalBudget,
-    0,
-  );
-  const spent = teams.reduce(
-    (sum, team) => sum + team.supportSpent + team.technicalSpent,
-    0,
-  );
-
-  return (
-    <div className="nut-teams">
-      <div className="nut-toolbar">
-        <Segmented
-          value={scope}
-          options={[
-            { value: "project", label: "프로젝트 팀" },
-            { value: "team", label: "운영팀" },
-          ]}
-          onChange={(value) => setScope(value as Scope)}
-        />
-        <p className="nut-summary-line">
-          지원비 {money(budget)} 중 {money(spent)} 사용 · 남음{" "}
-          <b>{money(budget - spent)}</b>
-        </p>
-      </div>
-      <p className="nut-claims__intro">
-        쓴 내역은 거래 내역에서 기록할 때 팀을 고르면 여기에 모입니다. 팀을 안
-        고른 지원비 거래는 거래 내역에 ‘팀 미지정’으로 표시됩니다.
-      </p>
-      {scope === "project" ? (
-        <div className="nut-term-columns">
-          {(["summer", "regular"] as const).map((term) => (
-            <TeamColumn
-              key={term}
-              title={TERM_LABEL[term]}
-              scope="project"
-              term={term}
-              teams={teams.filter((team) => team.term === term)}
-              projects={projects.list ?? []}
-            />
-          ))}
-        </div>
-      ) : (
-        <TeamColumn title="운영팀" scope="team" term="" teams={teams} projects={[]} />
-      )}
-    </div>
-  );
-}
-
-function TeamColumn({
+// 팀 지원비 조각: 거래 내역에서 팀을 지정한 회계 행을 팀별로 모은다(그래서 거래 내역과 늘 같다).
+// 따로 화면은 없다 — 프로젝트 화면(ContractsView)이 쓴다. 프로젝트 팀은 프로젝트 줄 편집기에서 적고,
+// 여기 것은 운영팀(프로젝트와 상관없는 팀)과 프로젝트에 아직 안 이은 예전 팀 지원비를 보여준다.
+// 팀 지원비 목록. addable이면 운영팀 칸 — '팀 추가'로 프로젝트 없는 팀을 만든다.
+// 프로젝트 팀은 여기서 만들지 않는다(프로젝트 줄 편집기에서 적는다).
+export function TeamColumn({
   title,
-  scope,
-  term,
+  intro,
   teams,
   projects,
+  addable = false,
 }: {
   title: string;
-  scope: Scope;
-  term: Term | "";
+  intro?: string;
   teams: AccountingSummary[];
-  // 이 반기 프로젝트 전부(연결 찾기·고르기용). 운영팀 칸은 빈 배열.
+  // 이 반기 프로젝트 전부(연결 고르기용). 운영팀 칸은 빈 배열.
   projects: ProjectSuggestion[];
+  addable?: boolean;
 }) {
   const { data } = useNut();
-  const [adding, setAdding] = useState<ProjectSuggestion | "team" | null>(null);
-  // 팀 지원비가 없는 이 학기 프로젝트. 예산을 적어 저장하면 그 프로젝트에 붙는다.
-  const withoutTeam = projects.filter((project) => !project.teamId && project.team.term === term);
+  const [adding, setAdding] = useState(false);
   return (
     <section className="nut-term-column" aria-label={title}>
       <header className="nut-term-column__head">
         <h2>{title}</h2>
-        {data.viewer.canEdit && scope === "team" && !adding && (
-          <Button size="small" onClick={() => setAdding("team")}>
+        {data.viewer.canEdit && addable && !adding && (
+          <Button size="small" onClick={() => setAdding(true)}>
             팀 추가
           </Button>
         )}
       </header>
-      {scope === "project" && withoutTeam.length > 0 && (
-        <ul className="nut-list">
-          {withoutTeam.map((project) => (
-            <li key={project.id} className="nut-list__row">
-              <div>
-                <strong>{projectName(project)}</strong>
-                <ProjectMeta project={project} />
-              </div>
-              {data.viewer.canEdit && adding !== project && (
-                <Button size="small" onClick={() => setAdding(project)}>
-                  예산 적기
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {adding && (
-        <TeamForm
-          scope={scope}
-          term={term}
-          project={adding === "team" ? undefined : adding}
-          onDone={() => setAdding(null)}
-        />
-      )}
+      {intro && <p className="nut-claims__intro">{intro}</p>}
+      {adding && <TeamForm scope="team" term="" onDone={() => setAdding(false)} />}
       {teams.length === 0 && !adding ? (
         <p className="nut-empty">등록된 팀이 없습니다.</p>
       ) : (
@@ -145,7 +61,7 @@ function TeamColumn({
   );
 }
 
-function TeamSection({
+export function TeamSection({
   team,
   projects,
   entries,

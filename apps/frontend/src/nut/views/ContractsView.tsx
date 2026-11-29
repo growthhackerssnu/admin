@@ -5,7 +5,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { contractApi, type ContractInput } from "../api";
 import { ProjectMeta, money, projectName, shortDate, useNut, usePeriodProjects } from "../shared";
 import type { ContractStatus, ContractType, LedgerEntry, ProjectContract, ProjectSuggestion } from "../types";
-import { TeamForm } from "./TeamsView";
+import { TeamColumn, TeamForm } from "./TeamSupport";
 
 const contractTypeLabel: Record<ContractType, string> = {
   regular: "정규",
@@ -71,6 +71,7 @@ export function financeSave(value: ContractInput, perPerson: number): ContractIn
 // 열린 편집기: 이 반기 프로젝트(projectId) 또는 프로젝트에 안 이은 예전 금액(contractId).
 type Editing = { projectId: string } | { contractId: string } | null;
 
+// 팀 지원비도 여기 한곳뿐이다: 프로젝트 팀은 프로젝트 줄 편집기, 운영팀·연결 안 된 팀은 아래 칸.
 // 프로젝트: 이 반기 프로젝트마다 금액(공급가액·부가세·받은 돈·남은 돈)·팀 지원비·원천세 예상을 한 줄에 본다.
 // 프로젝트는 DH 프로젝트 하나뿐이고 줄은 늘 다 보인다. 줄을 누르면 편집기(모바일은 아래에서 올라오는 시트)가 열리고,
 // 금액·팀 지원비를 적어 저장하면 처음 저장할 때 서버가 그 프로젝트에 붙여 만든다 — 따로 '만들기' 단계는 없다.
@@ -91,6 +92,13 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   const unlinked = projects.list
     ? data.contracts.filter((row) => !row.pastProjectId || !listed.has(row.pastProjectId))
     : [];
+  // 프로젝트 줄에 안 보이는 프로젝트 팀 지원비(예전에 이름으로만 만든 것 등) — 지우지 않고 아래에서 잇게 한다.
+  const unlinkedTeams = projects.list
+    ? data.accountingSummaries.filter(
+        (team) => team.scope === "project" && (!team.pastProjectId || !listed.has(team.pastProjectId)),
+      )
+    : [];
+  const opsTeams = data.accountingSummaries.filter((team) => team.scope === "team");
   const openProject =
     editing && "projectId" in editing
       ? projects.list?.find((project) => project.id === editing.projectId)
@@ -156,6 +164,23 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
           onOpen={(id) => setEditing({ contractId: id })}
         />
       )}
+
+      {unlinkedTeams.length > 0 && (
+        <TeamColumn
+          title="팀 지원비 · 프로젝트 연결 필요"
+          intro="프로젝트 없이 만들었거나 이 반기 분기 밖 프로젝트에 이은 팀 지원비입니다. 프로젝트를 고르면 위 프로젝트 줄로 옮겨집니다."
+          teams={unlinkedTeams}
+          projects={projects.list ?? []}
+        />
+      )}
+
+      <TeamColumn
+        title="운영팀 지원비"
+        intro="프로젝트와 상관없는 팀입니다. 쓴 내역은 거래 내역에서 기록할 때 팀을 고르면 여기에 모입니다. 팀을 안 고른 지원비 거래는 거래 내역에 ‘팀 미지정’으로 표시됩니다."
+        teams={opsTeams}
+        projects={[]}
+        addable
+      />
 
       <Rules />
 
