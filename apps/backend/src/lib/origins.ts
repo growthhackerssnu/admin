@@ -4,3 +4,12 @@ export const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "http://localhost
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
+
+// 공개 홈페이지(ghsnu.com)는 로그인 없는 공개 데이터 GET /api/v1/site* 만 읽는다. 다른 API는 열지 않는다.
+const PUBLIC_SITE_ORIGINS = ["https://ghsnu.com", "https://www.ghsnu.com"];
+
+export function allowOrigin(origin: string | null, pathname: string, method: string): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  return PUBLIC_SITE_ORIGINS.includes(origin) && (method === "GET" || method === "OPTIONS") && /^\/api\/v1\/site(\/|$)/.test(pathname);
+}

@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ALLOWED_ORIGINS } from "@/lib/origins";
+import { allowOrigin } from "@/lib/origins";
 
-function corsHeaders(origin: string | null): Headers {
+function corsHeaders(origin: string | null, pathname: string, method: string): Headers {
   const headers = new Headers();
-  if (origin && ALLOWED_ORIGINS.includes(origin)) {
+  if (origin && allowOrigin(origin, pathname, method)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
   }
@@ -17,7 +17,7 @@ function corsHeaders(origin: string | null): Headers {
 // 프리플라이트(OPTIONS)는 라우트 핸들러까지 안 가고 여기서 바로 응답한다.
 // 실제 요청은 next()로 통과시키되 같은 헤더를 응답에 얹는다.
 export function middleware(req: NextRequest) {
-  const headers = corsHeaders(req.headers.get("origin"));
+  const headers = corsHeaders(req.headers.get("origin"), req.nextUrl.pathname, req.method);
 
   if (req.method === "OPTIONS") {
     return new NextResponse(null, { status: 204, headers });

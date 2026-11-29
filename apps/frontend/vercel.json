@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo skip",
+  "buildCommand": "rm -rf site-out && mkdir site-out && cp -R public/site site-out/site",
+  "outputDirectory": "site-out",
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.ghsnu.com" }],
+      "destination": "https://ghsnu.com/$1",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    { "source": "/", "destination": "/site/index.html" },
+    { "source": "/:page([A-Za-z0-9-]+)", "destination": "/site/:page.html" }
+  ]
+}
