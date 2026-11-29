@@ -1,7 +1,20 @@
-import { Checkbox, Input, InputNumber, Popconfirm, Segmented, Select } from "antd";
+import {
+  App as AntApp,
+  Checkbox,
+  Input,
+  InputNumber,
+  Popconfirm,
+  Segmented,
+  Select,
+} from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
-import { budgetApi, createPeriod, incomeApi } from "../api";
+import {
+  budgetApi,
+  createPeriod,
+  downloadBudgetExcel,
+  incomeApi,
+} from "../api";
 import {
   asUnitPrice,
   chainToExpression,
@@ -107,6 +120,8 @@ export default function BudgetView({
   onPeriodCreated: (id: string) => void;
 }) {
   const { data } = useNut();
+  const { message } = AntApp.useApp();
+  const [exporting, setExporting] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<{ parent: BudgetNode | null } | null>(
     null,
@@ -166,6 +181,23 @@ export default function BudgetView({
             </p>
           </div>
           <div className="nut-panel__tools">
+            <Button
+              loading={exporting}
+              onClick={() => {
+                setExporting(true);
+                downloadBudgetExcel(
+                  data.period.id,
+                  `GH_${data.period.label}_예산안.xlsx`.replace(
+                    /[\\/:*?"<>|]/g,
+                    "-",
+                  ),
+                )
+                  .catch((error: Error) => message.error(error.message))
+                  .finally(() => setExporting(false));
+              }}
+            >
+              엑셀로 내보내기
+            </Button>
             <Button
               type="text"
               onClick={() =>

@@ -59,6 +59,31 @@ export function fetchMe() {
   return request<{ member: NutMember }>("/api/v1/ping").then((d) => d.member);
 }
 
+// 예산안 엑셀(서버가 만든 xlsx)을 내려받는다.
+export async function downloadBudgetExcel(periodId: string, filename: string) {
+  const session = supabase
+    ? (await supabase.auth.getSession()).data.session
+    : null;
+  const response = await fetch(
+    `${baseUrl}/api/v1/finance/budget-export?period=${encodeURIComponent(periodId)}`,
+    session?.access_token
+      ? { headers: { Authorization: `Bearer ${session.access_token}` } }
+      : undefined,
+  );
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new NutApiError(
+      payload?.error?.message ?? "엑셀 파일을 만들지 못했습니다.",
+    );
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export function fetchOverview(periodId?: string) {
   const query = periodId ? `?period=${encodeURIComponent(periodId)}` : "";
   return request<FinanceOverview>(`/api/v1/finance/overview${query}`);
