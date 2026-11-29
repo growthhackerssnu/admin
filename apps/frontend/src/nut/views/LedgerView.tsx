@@ -96,7 +96,7 @@ export default function LedgerView() {
     { income: 0, expense: 0 },
   );
   const filtering = Boolean(query || category || month || type !== "all");
-  // 팀지원비·기술지원비·운영팀 지원비면 팀까지 골라야 팀별 지원비와 맞는다.
+  // 팀지원비·기술지원비·운영팀 지원비면 팀까지 골라야 프로젝트 화면의 팀 지원비와 맞는다.
   const needsTeam = teamsFor(data, draft.bucket).length > 0;
   const canSave =
     (!needsTeam || Boolean(draft.teamId)) &&

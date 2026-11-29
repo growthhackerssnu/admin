@@ -1,7 +1,7 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Meter, money, shortDate, signed, useNut } from "../shared";
 
-type Tab = "ledger" | "claims" | "budget" | "teams";
+type Tab = "ledger" | "claims" | "budget";
 
 // 요약: "지금 얼마 있고, 처리할 게 뭐고, 예산은 어디가 빠듯한가"를 한 화면에.
 export default function OverviewView({

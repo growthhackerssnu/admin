@@ -4,6 +4,7 @@ import type { ContractInput } from "./api";
 import { NutContext } from "./shared";
 import type { FinanceOverview, ProjectSuggestion } from "./types";
 import { ProjectRow, financeSave, personalClubShare } from "./views/ContractsView";
+import { TeamColumn } from "./views/TeamSupport";
 
 const project: ProjectSuggestion = {
   id: "p1", notionPageId: null, title: "리텐션", company: "가나", year: 2026, quarter: 3, label: "26-3Q",
@@ -60,5 +61,27 @@ describe("금액 저장 값", () => {
     expect(financeSave({ ...base, personal: false, supplyAmount: 10_000_000 }, 800_000)).toMatchObject({
       supplyAmount: 10_000_000, payoutMonth: "2026-08",
     });
+  });
+});
+
+describe("팀 지원비 칸(프로젝트 화면 안)", () => {
+  const legacy = {
+    id: "t1", scope: "project", term: "summer", name: "예전 팀", pastProjectId: null,
+    supportBudget: 100_000, technicalBudget: 0, supportSpent: 0, technicalSpent: 0, entryCount: 0,
+  };
+  it("프로젝트에 안 이은 예전 프로젝트 팀도 보이고 프로젝트를 골라 이을 수 있다", () => {
+    const html = renderToStaticMarkup(
+      <NutContext.Provider
+        value={{
+          data: { viewer: { canEdit: true }, accountingDetails: [], period: { id: "x" } } as unknown as FinanceOverview,
+          isPastPeriod: false,
+          run: async () => null,
+        }}
+      >
+        <TeamColumn title="연결 필요" teams={[legacy as never]} projects={[project]} />
+      </NutContext.Provider>,
+    );
+    expect(html).toContain("예전 팀");
+    expect(html).toContain("프로젝트 연결 필요 — 프로젝트를 고르세요");
   });
 });

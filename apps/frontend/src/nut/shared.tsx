@@ -138,7 +138,7 @@ export function useNut() {
   return value;
 }
 
-// 이 반기 분기(하반기면 3Q·4Q)의 DH 프로젝트와, 거기 붙은 금액·팀 지원비 id. 프로젝트 화면과 팀별 지원비가 같이 쓴다.
+// 이 반기 분기(하반기면 3Q·4Q)의 DH 프로젝트와, 거기 붙은 금액·팀 지원비 id. 프로젝트 화면이 쓴다.
 // 금액·팀이 바뀔 때마다 다시 읽는다.
 export function usePeriodProjects() {
   const { data } = useNut();
