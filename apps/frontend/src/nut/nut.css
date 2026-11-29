@@ -1947,3 +1947,12 @@ button.nut-tree__toggle:hover {
 .nut-editor__more > .nut-inline-form {
   padding-top: var(--ds-space-2);
 }
+
+/* 프로젝트 줄: 팀 지원비와 기술 지원비를 한 칸에 두 줄로 따로 보여준다. */
+.nut-proj-row__team { display: flex; flex-direction: column; gap: 6px; }
+.nut-proj-row__fund { display: flex; flex-direction: column; gap: 3px; }
+.nut-proj-row__fund-label {
+  display: inline-block; min-width: 2.2em; padding: 0 4px; margin-right: 2px;
+  border-radius: 4px; background: var(--muted, #f1f3f5); color: var(--muted-foreground, #6b7280);
+  font-size: 11px; text-align: center;
+}

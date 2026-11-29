@@ -143,8 +143,11 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   const periodId = data.period.id;
   const incoming = data.incomingContracts ?? [];
   const projectTeams = data.accountingSummaries.filter((team) => team.pastProjectId);
-  const teamBudget = projectTeams.reduce((total, team) => total + team.supportBudget + team.technicalBudget, 0);
-  const teamSpent = projectTeams.reduce((total, team) => total + team.supportSpent + team.technicalSpent, 0);
+  // 팀 지원비와 기술 지원비는 따로 쓰고 따로 본다.
+  const supportBudget = projectTeams.reduce((total, team) => total + team.supportBudget, 0);
+  const supportSpent = projectTeams.reduce((total, team) => total + team.supportSpent, 0);
+  const technicalBudget = projectTeams.reduce((total, team) => total + team.technicalBudget, 0);
+  const technicalSpent = projectTeams.reduce((total, team) => total + team.technicalSpent, 0);
   // 프로젝트 목록에 안 보이는 금액: 예전에 이름으로만 만든 것, 이 반기 분기 밖 프로젝트에 이은 것.
   const listed = new Set((projects.list ?? []).map((project) => project.id));
   const unlinked = projects.list
@@ -208,9 +211,16 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
             <small>{nextLabel} 수입 계획으로</small>
           </div>
           <div>
-            <dt>프로젝트 팀 지원비</dt>
+            <dt>팀 지원비</dt>
             <dd>
-              {money(teamSpent)} <small>/ {money(teamBudget)}</small>
+              {money(supportSpent)} <small>/ {money(supportBudget)}</small>
+            </dd>
+            <small>사용 / 예산</small>
+          </div>
+          <div>
+            <dt>기술 지원비</dt>
+            <dd>
+              {money(technicalSpent)} <small>/ {money(technicalBudget)}</small>
             </dd>
             <small>사용 / 예산</small>
           </div>
@@ -322,7 +332,7 @@ function ProjectGroup({
             <span role="columnheader">프로젝트</span>
             <span role="columnheader">입금액</span>
             <span role="columnheader">입금</span>
-            <span role="columnheader">팀 지원비</span>
+            <span role="columnheader">팀 지원비 · 기술 지원비</span>
             <span role="columnheader">남은 일</span>
           </div>
           {rows.map((row) => (
@@ -389,15 +399,18 @@ export function ProjectRow({ row }: { row: Row }) {
       <span className="nut-proj-row__team" role="cell">
         {team ? (
           <>
-            <span>
-              {money(team.supportSpent + team.technicalSpent)}
-              <small> / {money(team.supportBudget + team.technicalBudget)}</small>
-            </span>
-            <Meter
-              used={team.supportSpent + team.technicalSpent}
-              total={team.supportBudget + team.technicalBudget}
-              label={`${row.company} 팀 지원비`}
-            />
+            {([
+              ["팀", team.supportSpent, team.supportBudget, "팀 지원비"],
+              ["기술", team.technicalSpent, team.technicalBudget, "기술 지원비"],
+            ] as const).map(([short, used, total, label]) => (
+              <span key={short} className="nut-proj-row__fund">
+                <span>
+                  <small className="nut-proj-row__fund-label">{short}</small> {money(used)}
+                  <small> / {money(total)}</small>
+                </span>
+                <Meter used={used} total={total} label={`${row.company} ${label}`} />
+              </span>
+            ))}
           </>
         ) : (
           <span className="nut-hint">—</span>
