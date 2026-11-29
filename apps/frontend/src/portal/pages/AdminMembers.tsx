@@ -26,6 +26,7 @@ import {
   addMember,
   ApiClientError,
   changeMemberRole,
+  cohortToAlumni,
   deactivateMembers,
   getMe,
   listAdminMembers,
@@ -266,6 +267,8 @@ export function AdminMembers() {
     initialTeams: [],
   });
   const [adding, setAdding] = useState(false);
+  // 기수 단위 alumni 전환 모달: 고른 기수(undefined면 닫힘).
+  const [alumniCohort, setAlumniCohort] = useState<number>();
   const [newMember, setNewMember] = useState<{
     name: string;
     cohort: number | null;
@@ -384,6 +387,26 @@ export function AdminMembers() {
       value: cohort,
       label: cohort ? `${cohort}기` : "기수 없음",
     }));
+  // 기수 단위 alumni 전환: acting이 남아 있는 기수들(오래된 순). 맨 앞이 지금 운영 기수다.
+  const actingOf = (cohort: number) =>
+    (members ?? []).filter((m) => m.role === "acting" && Number(m.cohort) === cohort);
+  const actingCohorts = [
+    ...new Set(
+      (members ?? [])
+        .filter((m) => m.role === "acting" && Number(m.cohort) > 0)
+        .map((m) => Number(m.cohort)),
+    ),
+  ].sort((a, b) => a - b);
+  const alumniTargets = alumniCohort ? actingOf(alumniCohort) : [];
+  // 백엔드(cohortAlumniTargets)와 같은 기준: 다른 기수에 활성 acting이 없으면 거부된다.
+  const onlyActingCohort = !(members ?? []).some(
+    (m) =>
+      m.role === "acting" &&
+      m.active &&
+      Number(m.cohort) > 0 &&
+      Number(m.cohort) !== alumniCohort,
+  );
+
   const opsFilterOptions = [
     ...OFFICE_GROUPS.map((group) => ({
       label: group.label,
@@ -861,9 +884,17 @@ export function AdminMembers() {
           </Space>
 
           <div style={{ marginBottom: 16 }}>
-            <Button type="primary" onClick={() => setAdding(true)}>
-              회원 추가
-            </Button>
+            <Space wrap>
+              <Button type="primary" onClick={() => setAdding(true)}>
+                회원 추가
+              </Button>
+              <Button
+                disabled={busy || actingCohorts.length === 0}
+                onClick={() => setAlumniCohort(actingCohorts[0])}
+              >
+                기수 단위로 alumni 전환
+              </Button>
+            </Space>
           </div>
 
           {selectedIds.length > 0 && (
@@ -940,6 +971,65 @@ export function AdminMembers() {
             />
           )}
         </div>
+
+        <Modal
+          title="기수 단위로 alumni 전환"
+          open={alumniCohort !== undefined}
+          onCancel={() => setAlumniCohort(undefined)}
+          okText={`${alumniTargets.length}명 alumni로 변경`}
+          cancelText="취소"
+          okButtonProps={{
+            danger: true,
+            disabled: alumniTargets.length === 0 || onlyActingCohort,
+          }}
+          confirmLoading={busy}
+          onOk={async () => {
+            const cohort = alumniCohort!;
+            await withBusyReload(
+              () => cohortToAlumni(token!, cohort),
+              `${cohort}기 acting을 alumni로 변경했습니다.`,
+            );
+            setAlumniCohort(undefined);
+          }}
+        >
+          <Space direction="vertical" style={{ width: "100%" }}>
+            <Select
+              style={{ width: 160 }}
+              value={alumniCohort}
+              onChange={setAlumniCohort}
+              options={actingCohorts.map((cohort) => ({
+                value: cohort,
+                label: `${cohort}기 (${actingOf(cohort).length}명)`,
+              }))}
+            />
+            {onlyActingCohort ? (
+              <Alert
+                type="error"
+                showIcon
+                message={`${alumniCohort}기가 지금 유일한 acting 기수라 통째로 alumni로 내릴 수 없습니다.`}
+                description="다음 기수를 먼저 등록하거나 acting으로 올리세요."
+              />
+            ) : (
+              <>
+                <Typography.Text>
+                  {alumniCohort}기 acting {alumniTargets.length}명을 alumni로
+                  변경합니다.
+                </Typography.Text>
+                <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
+                  {alumniTargets
+                    .map((m) => m.displayName + (m.active ? "" : "(비활성)"))
+                    .join(", ")}
+                </Typography.Paragraph>
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="운영팀 직책·팀원은 모두 지워집니다(노션 이력은 그대로)."
+                  description="운영 기수·홈페이지 임원·DH 발신자는 다음 acting 기수로 넘어갑니다. /pr에서 운영 기수를 직접 정해 두었다면 그 값이 우선합니다."
+                />
+              </>
+            )}
+          </Space>
+        </Modal>
 
         <Modal
           title="회원 추가"

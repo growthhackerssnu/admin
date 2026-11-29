@@ -177,6 +177,18 @@ export function changeMemberRole(
   });
 }
 
+// 기수 단위 alumni 전환(admin): 그 기수의 acting 전원을 한 번에 alumni로 내린다. 대상은 백엔드가 정한다.
+export function cohortToAlumni(token: string, cohort: number) {
+  return request<{
+    items: { id: string; role: string; opsRoles: OpsRoleAssignment[] }[];
+  }>("/api/v1/admin/members/role", {
+    method: "PATCH",
+    token,
+    headers: { "Idempotency-Key": idempotencyKey() },
+    body: JSON.stringify({ role: "alumni", cohort }),
+  });
+}
+
 // 새 학회원 등록(admin): 그핵드인 노션 페이지와 acting 회원을 같이 만든다.
 export function addMember(
   token: string,

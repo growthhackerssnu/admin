@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OpsRole } from "@/generated/prisma";
-import { applyViewAs, hasOpsRole, nextTeams, OFFICE_ROLES, opsRoleTitle, sortOpsRoles, TEAM_ROLES } from "./opsRoles";
+import { applyViewAs, cohortAlumniTargets, hasOpsRole, nextTeams, OFFICE_ROLES, opsRoleTitle, sortOpsRoles, TEAM_ROLES } from "./opsRoles";
 import { bulkRoleChangeSchema } from "./validation/admin";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
@@ -82,6 +82,38 @@ describe("PATCH /admin/members/role 입력", () => {
     expect(bulkRoleChangeSchema.safeParse({ ...base, office: "pr_member" }).success).toBe(false);
     expect(bulkRoleChangeSchema.safeParse({ ...base, teams: ["president"] }).success).toBe(false);
     expect(bulkRoleChangeSchema.safeParse({ ...base, teams: ["pr_member", "pr_member"] }).success).toBe(false);
+  });
+
+  it("alumni takes either memberIds or a cohort, not both or neither", () => {
+    expect(bulkRoleChangeSchema.safeParse({ role: "alumni", cohort: 19 }).success).toBe(true);
+    expect(bulkRoleChangeSchema.safeParse({ role: "alumni", memberIds: ["m1"] }).success).toBe(true);
+    expect(bulkRoleChangeSchema.safeParse({ role: "alumni", memberIds: ["m1"], cohort: 19 }).success).toBe(false);
+    expect(bulkRoleChangeSchema.safeParse({ role: "alumni" }).success).toBe(false);
+    expect(bulkRoleChangeSchema.safeParse({ role: "alumni", cohort: "19" }).success).toBe(false);
+    expect(bulkRoleChangeSchema.safeParse({ role: "acting", cohort: 19, addTeams: [] }).success).toBe(false);
+  });
+});
+
+describe("기수 단위 alumni 전환 대상", () => {
+  const acting = [
+    { id: "a19", cohort: 19, active: true },
+    { id: "b19", cohort: 19, active: false },
+    { id: "c20", cohort: 20, active: true },
+    { id: "x", cohort: null, active: true },
+  ];
+
+  it("picks every acting member of the cohort, inactive too, and nobody with an unknown cohort", () => {
+    expect(cohortAlumniTargets(acting, 19)).toEqual(["a19", "b19"]);
+  });
+
+  it("refuses a cohort with no acting members", () => {
+    expect(() => cohortAlumniTargets(acting, 18)).toThrow("18기에 acting인 회원이 없습니다.");
+  });
+
+  it("refuses the only acting cohort (unknown-cohort or inactive members of another cohort don't count)", () => {
+    expect(() => cohortAlumniTargets(acting, 20)).not.toThrow();
+    const lastCohort = [...acting.filter((m) => m.id !== "c20"), { id: "d20", cohort: 20, active: false }];
+    expect(() => cohortAlumniTargets(lastCohort, 19)).toThrow("유일한 acting 기수");
   });
 });
 
