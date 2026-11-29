@@ -377,11 +377,31 @@ export function pastCohorts(groups: QuestGroup[], uploadedIds: Iterable<string |
   return new Set(groups.filter((g) => g.files.some((f) => !uploaded.has(f.id))).map((g) => g.cohort));
 }
 
-async function requireNewCohort(cohort: number) {
+async function isPastCohort(cohort: number): Promise<boolean> {
   const [groups, drafts] = await Promise.all([listQuests(), prisma.questDraft.findMany({ select: { driveFileId: true } })]);
-  if (pastCohorts(groups, drafts.map((d) => d.driveFileId)).has(cohort)) {
+  return pastCohorts(groups, drafts.map((d) => d.driveFileId)).has(cohort);
+}
+
+async function requireNewCohort(cohort: number) {
+  if (await isPastCohort(cohort)) {
     throw new ApiError("CONFLICT", `${cohort}기는 지난 기수라 퀘스트를 추가할 수 없습니다. 새 기수를 추가해서 작성하세요.`);
   }
+}
+
+// 새 기수를 통째로 지운다: 그 기수의 앱 작성 퀘스트 전부 + 첨부. 지난 기수는 지우지 않는다(드라이브가 원본).
+// 드라이브에 올린 파일은 지우지 않는다 — 지운 뒤에는 드라이브 목록에 그 파일이 다시 보인다.
+// DELETE … RETURNING 한 문장이라 원자적이고, 다시 불러도 deleted: 0으로 끝난다(멱등).
+export async function deleteCohort(cohort: number) {
+  if (await isPastCohort(cohort)) throw new ApiError("CONFLICT", `${cohort}기는 드라이브 자료가 있는 지난 기수라 지울 수 없습니다.`);
+  const rows = await prisma.$queryRaw<{ attachments: unknown; drive_file_id: string | null }[]>`
+    DELETE FROM "hr"."quest_drafts" WHERE "cohort" = ${cohort} RETURNING "attachments", "drive_file_id"`;
+  const paths = rows.flatMap((r) => attachmentsOf(r.attachments).map((a) => a.path));
+  const storage = getStorageAdminClient();
+  if (storage && paths.length) {
+    // 지우지 못해도 비공개 버킷이라 남겨 둔다(deleteDraft와 같다).
+    await storage.storage.from(QUEST_FILE_BUCKET).remove(paths).catch(() => undefined);
+  }
+  return { cohort, deleted: rows.length, uploadedToDrive: rows.filter((r) => r.drive_file_id).length };
 }
 
 export async function createDraft(member: MemberWithOpsRoles, input: z.infer<typeof DraftCreateInput>) {

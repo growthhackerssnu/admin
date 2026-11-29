@@ -286,7 +286,7 @@
   color: #8a5a00;
 }
 .quest-cohort-new {
-  margin-top: var(--ds-space-2);
+  margin-bottom: var(--ds-space-2);
   border: 1px dashed var(--ds-gray-200);
 }
 .quest-past-hint,
@@ -406,6 +406,42 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--ds-space-4);
 }
+.quest-editor-body.has-ref {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.quest-ref-select {
+  flex: 1;
+  min-width: 0;
+}
+.quest-ref-hint {
+  margin: 0 0 var(--ds-space-3);
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-600);
+}
+.quest-cohort-title {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.quest-delete-list {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0 0 var(--ds-space-3);
+  padding-left: 20px;
+}
+.quest-delete-list .quest-row-badge {
+  margin-left: var(--ds-space-2);
+}
+.quest-reader-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.quest-md-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--ds-space-2);
+}
 .quest-editor-body.is-readonly {
   grid-template-columns: minmax(0, 860px);
   justify-content: center;
@@ -488,7 +524,8 @@
   .quest-editor-actions {
     justify-content: flex-start;
   }
-  .quest-editor-body {
+  .quest-editor-body,
+  .quest-editor-body.has-ref {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: minmax(320px, 1fr);
   }

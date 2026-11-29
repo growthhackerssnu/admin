@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Drawer, Empty, Spin, Tag, Typography, message } from "antd";
+import { Alert, Drawer, Empty, Segmented, Spin, Tag, Typography, message } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -11,6 +11,7 @@ import { LoadingScreen } from "../lib/LoadingScreen";
 import { useSession } from "../lib/useSession";
 import {
   ApiClientError,
+  deleteQuestCohort,
   getQuestContent,
   getQuestDraft,
   getQuestFile,
@@ -23,6 +24,7 @@ import {
 import { QuestBrowser, TRACK_COLOR } from "./QuestBrowser";
 import { QuestEditor } from "./QuestEditor";
 import { NewQuestModal } from "./NewQuestModal";
+import { QuestMarkdownView } from "./QuestMarkdownView";
 import { mergeBoard, type QuestItem, type QuestSlot } from "./drafts";
 import { PageHeader } from "@/components/ui/page-header";
 import "./quest.css";
@@ -36,6 +38,7 @@ import "./quest.css";
 // 서버가 고른 최종본만 보인다(quests.ts markFinal). 파일을 누르면 내려받지 않고 옆 창에서
 // 바로 읽는다 — 서버가 문서는 마크다운(docx는 HTML), ipynb는 셀로 미리 바꿔 두고, PDF 등은 Storage 서명
 // URL을 준다(apps/backend/src/hr/lib/questContent.ts). 목록에서 마우스를 올리면 미리 받아 둔다.
+// 읽기 화면은 기본으로 "마크다운" 보기다(이전 기수 참고용 — PDF도 글자를 뽑아 바꾼다, questMarkdown.ts). "원본"으로 바꿔 볼 수 있다.
 //
 // 새 기수 퀘스트는 앱에서 쓴다(hr.quest_drafts, apps/backend/src/hr/lib/questDrafts.ts). admin과 HR팀·교육팀은
 // "새 기수 추가"로 기수를 더한 뒤 칸마다 "새 퀘스트"로 만들고(지난 기수에는 못 더한다)(이전 기수 최종본을 가져와 시작할 수 있다), 편집 화면(QuestEditor)은
@@ -77,6 +80,8 @@ export default function Quests() {
   const [content, setContent] = useState<QuestContent>();
   const [blobUrl, setBlobUrl] = useState<string>();
   const [downloading, setDownloading] = useState(false);
+  // 읽기 화면: 이전 기수 참고에 쓰기 좋게 기본은 마크다운, 원본으로 바꿔 볼 수 있다.
+  const [view, setView] = useState<"markdown" | "original">("markdown");
   // 한 번 받은 내용은 다시 열 때 바로 보이게 들고 있는다(마우스를 올릴 때 미리 받기도 한다).
   const contents = useRef(new Map<string, Promise<QuestContent>>());
   // 받는 사이 다른 파일을 누르면 늦게 온 앞 파일 내용을 버린다.
@@ -124,6 +129,15 @@ export default function Quests() {
       return p;
     });
   }
+  async function deleteCohort(cohort: number) {
+    if (!session) return;
+    const { deleted, uploadedToDrive } = await deleteQuestCohort(cohort, session.access_token);
+    patchBoard((list) => list.filter((d) => d.cohort !== cohort));
+    // 드라이브에 올린 파일이 있으면 이제 드라이브 목록에 보여야 한다.
+    if (uploadedToDrive > 0) getQuests(session.access_token).then(setBoard, () => undefined);
+    message.success(`${cohort}기를 지웠습니다${deleted ? ` (퀘스트 ${deleted}개)` : ""}.`);
+  }
+
   // 편집 화면에서 저장·완료·삭제하면 목록의 그 줄도 바로 바꾼다.
   function patchBoard(update: (drafts: QuestBoard["drafts"]) => QuestBoard["drafts"]) {
     setBoard((b) => (b ? { ...b, drafts: update(b.drafts) } : b));
@@ -221,6 +235,7 @@ export default function Quests() {
             onOpen={(item) => void open(item)}
             onPrefetch={(item) => void (item.draft ? undefined : load(item).catch(() => undefined))}
             onNew={setNewSlot}
+            onDeleteCohort={deleteCohort}
           />
         )}
 
@@ -260,6 +275,7 @@ export default function Quests() {
               draft={draft}
               token={session.access_token}
               canEdit={canEdit}
+              board={merged}
               onSaved={(s) => patchBoard((list) => list.map((d) => (d.id === s.id ? s : d)))}
               onDeleted={() => {
                 patchBoard((list) => list.filter((d) => d.id !== draft.id));
@@ -288,9 +304,20 @@ export default function Quests() {
           }
           extra={
             reading && (
-              <Button icon={<DownloadOutlined />} loading={downloading} onClick={() => void download(reading)}>
-                원본 받기
-              </Button>
+              <span className="quest-reader-actions">
+                <Segmented
+                  size="small"
+                  value={view}
+                  onChange={(v) => setView(v as typeof view)}
+                  options={[
+                    { value: "markdown", label: "마크다운" },
+                    { value: "original", label: "원본" },
+                  ]}
+                />
+                <Button icon={<DownloadOutlined />} loading={downloading} onClick={() => void download(reading)}>
+                  원본 받기
+                </Button>
+              </span>
             )
           }
           destroyOnHidden
@@ -300,7 +327,9 @@ export default function Quests() {
               <Typography.Paragraph type="secondary" className="quest-reader-source">
                 {[reading.path, reading.name].filter(Boolean).join(" / ")} · {reading.modifiedTime.slice(0, 10)} 수정
               </Typography.Paragraph>
-              {!content ? (
+              {view === "markdown" && session ? (
+                <QuestMarkdownView item={reading} token={session.access_token} onShowOriginal={() => setView("original")} />
+              ) : !content ? (
                 <div className="quest-reader-loading">
                   <Spin />
                 </div>

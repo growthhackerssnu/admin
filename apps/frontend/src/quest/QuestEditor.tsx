@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
-import { Alert, Dropdown, Input, Popconfirm, Spin, Tag, Tooltip, message } from "antd";
+import { Alert, Dropdown, Input, Popconfirm, Select, Spin, Tag, Tooltip, message } from "antd";
 import {
   BoldOutlined,
   CheckOutlined,
@@ -7,6 +7,7 @@ import {
   CodeOutlined,
   DeleteOutlined,
   DownloadOutlined,
+  HistoryOutlined,
   OrderedListOutlined,
   PaperClipOutlined,
   TableOutlined,
@@ -26,13 +27,15 @@ import {
   type QuestDraftPatch,
   type QuestDraftSummary,
 } from "../hr/lib/api";
-import { resolveAttachment } from "./drafts";
+import { importCandidates, resolveAttachment, type BoardGroup } from "./drafts";
+import { QuestMarkdownView } from "./QuestMarkdownView";
 import { TRACK_COLOR } from "./QuestBrowser";
 
 // 앱에서 작성하는 퀘스트 편집 화면. 왼쪽 마크다운, 오른쪽 미리 보기. 고치면 1.5초 뒤 자동 저장하고,
 // 다른 사람이 그사이 고쳤으면(409) 덮어쓰지 않고 알린다. 그림·파일은 붙여넣기·끌어 놓기·첨부 버튼으로
 // 비공개 버킷에 올리고 본문에는 att:<id>만 넣는다(미리 보기에서 서명 URL로 바뀐다).
 // 내려받기: .docx(미리 보기 그대로), .md, 인쇄·PDF. 드라이브 올리기는 서비스 계정에 편집 권한이 있을 때만 된다.
+// "이전 기수 참고"를 켜면 오른쪽에 이전 기수의 같은 단계·트랙·유형 퀘스트를 마크다운으로 띄운다(QuestMarkdownView).
 
 type SaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
 const AUTOSAVE_MS = 1500;
@@ -41,6 +44,8 @@ type Props = {
   draft: QuestDraft;
   token: string;
   canEdit: boolean;
+  /** 이전 기수 참고 목록을 고를 전체 목록. */
+  board?: BoardGroup[];
   onSaved: (summary: QuestDraftSummary) => void;
   onDeleted: () => void;
   /** 충돌 뒤 새로 불러오기. */
@@ -66,7 +71,7 @@ function download(blob: Blob, filename: string) {
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").trim() || "퀘스트";
 
-export function QuestEditor({ draft, token, canEdit, onSaved, onDeleted, onReload }: Props) {
+export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDeleted, onReload }: Props) {
   const [title, setTitle] = useState(draft.title);
   const [body, setBody] = useState(draft.body);
   const [status, setStatus] = useState(draft.status);
@@ -84,6 +89,17 @@ export function QuestEditor({ draft, token, canEdit, onSaved, onDeleted, onReloa
   const inFlight = useRef<Promise<void> | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const preview = useRef<HTMLDivElement>(null);
+
+  // 이전 기수 참고: 같은 트랙·유형 최종본(없으면 같은 단계 전체, 맞는 것부터).
+  const [refOpen, setRefOpen] = useState(false);
+  const refAll = useMemo(
+    () => importCandidates(board, { cohort: draft.cohort, stage: draft.stage, track: draft.track, type: draft.type }),
+    [board, draft.cohort, draft.stage, draft.track, draft.type],
+  );
+  const refSame = refAll.filter((c) => c.track === draft.track && c.type === draft.type);
+  const refList = refSame.length ? refSame : refAll;
+  const [refId, setRefId] = useState<string>();
+  const refItem = refList.find((c) => c.id === refId) ?? refList[0];
 
   const urls = useMemo(() => new Map(attachments.map((a) => [a.id, a.url])), [attachments]);
   const urlTransform = (url: string) => resolveAttachment(url, urls) ?? (url.startsWith("data:image/") ? url : defaultUrlTransform(url));
@@ -320,6 +336,9 @@ export function QuestEditor({ draft, token, canEdit, onSaved, onDeleted, onReloa
                   {draft.driveFileId ? "드라이브 다시 올리기" : "드라이브에 올리기"}
                 </Button>
               </Tooltip>
+              <Button icon={<HistoryOutlined />} type={refOpen ? "primary" : "default"} ghost={refOpen} onClick={() => setRefOpen((o) => !o)}>
+                이전 기수 참고
+              </Button>
               <Button
                 type={done ? "default" : "primary"}
                 icon={done ? undefined : <CheckOutlined />}
@@ -355,7 +374,7 @@ export function QuestEditor({ draft, token, canEdit, onSaved, onDeleted, onReloa
         />
       )}
 
-      <div className={`quest-editor-body${canEdit ? "" : " is-readonly"}`}>
+      <div className={`quest-editor-body${canEdit ? "" : " is-readonly"}${canEdit && refOpen ? " has-ref" : ""}`}>
         {canEdit && (
           <section className="quest-editor-pane" aria-label="마크다운">
             <div className="quest-editor-toolbar" role="toolbar" aria-label="서식">
@@ -419,6 +438,28 @@ export function QuestEditor({ draft, token, canEdit, onSaved, onDeleted, onReloa
             {uploading > 0 && <Spin size="small" className="quest-editor-uploading" />}
           </div>
         </section>
+        {canEdit && refOpen && (
+          <section className="quest-editor-pane" aria-label="이전 기수 참고">
+            <div className="quest-editor-toolbar">
+              <Select
+                size="small"
+                className="quest-ref-select"
+                value={refItem?.id}
+                onChange={setRefId}
+                placeholder="이전 기수 자료가 없습니다"
+                showSearch
+                optionFilterProp="label"
+                options={refList.map((c) => ({ value: c.id, label: `${c.cohort}기 · ${c.track} · ${c.type} · ${c.title}` }))}
+              />
+            </div>
+            <div className="quest-editor-preview">
+              {!refSame.length && refAll.length > 0 && (
+                <p className="quest-ref-hint">같은 트랙·유형 자료가 없어 같은 단계의 이전 기수 자료를 보여 줍니다.</p>
+              )}
+              {refItem ? <QuestMarkdownView item={refItem} token={token} /> : <p className="quest-ref-hint">{draft.stage} 단계의 이전 기수 최종본이 없습니다.</p>}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Empty, InputNumber, Modal, Switch, Tag, message } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { Alert, Empty, InputNumber, Modal, Switch, Tag, message } from "antd";
+import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { AppButton as Button } from "@/components/ui/app-button";
-import type { QuestFile, QuestStage, QuestTrack, QuestType } from "../hr/lib/api";
+import { ApiClientError, type QuestFile, type QuestStage, type QuestTrack, type QuestType } from "../hr/lib/api";
 import { STAGES, TYPE_ORDER, cohortsOf, isShownByDefault, nextCohort, pastCohortsOf, problemType, type BoardGroup, type QuestItem, type QuestSlot } from "./drafts";
 
 // 퀘스트 보관함 본문: 왼쪽 기수 목록 → 고른 기수의 서류·면접 → 그 안에서 공통 / DA | DS → 유형.
@@ -11,6 +11,7 @@ import { STAGES, TYPE_ORDER, cohortsOf, isShownByDefault, nextCohort, pastCohort
 // 앱에서 작성한 퀘스트(drafts.ts)도 같은 칸에 "앱에서 작성" 표시로 섞인다. 작성할 수 있는 사람(canEdit)에게는
 // "새 기수 추가"가 보이고, 새 기수(드라이브에 원래 자료가 없는 기수)에서만 칸마다 "새 퀘스트" 버튼과 빈 칸을 그린다.
 // 지난 기수에는 퀘스트를 더하지 않는다(서버도 막는다 — questDrafts.ts pastCohorts).
+// 새 기수는 "기수 삭제"로 그 기수의 앱 작성 퀘스트·첨부를 통째로 지울 수 있다(드라이브에 올린 파일은 남는다).
 // 데이터만 받아 그리므로 개발 화면에서 가짜 목록으로도 띄울 수 있다.
 
 const TYPE_LABEL: Partial<Record<QuestType, string>> = { "서류 문제": "문제", "면접 문제": "문제" };
@@ -30,9 +31,11 @@ type Props = {
   onOpen: (item: QuestItem) => void;
   onPrefetch: (item: QuestItem) => void;
   onNew?: (slot: QuestSlot) => void;
+  /** 새 기수의 앱 작성 퀘스트를 모두 지운다. 실패하면 던진다(창이 열린 채 남게). */
+  onDeleteCohort?: (cohort: number) => Promise<void>;
 };
 
-export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPrefetch, onNew }: Props) {
+export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPrefetch, onNew, onDeleteCohort }: Props) {
   // "새 기수 추가"로 더한 기수. 그 기수에 퀘스트를 하나 만들면 서버 목록에도 생긴다.
   const [added, setAdded] = useState<number[]>([]);
   const cohorts = cohortsOf(groups, added);
@@ -42,6 +45,22 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
   const past = pastCohortsOf(groups);
   const editable = canEdit && !!onNew && !past.has(cohort);
   const [adding, setAdding] = useState<number | null>(null); // 새 기수 창에 적은 기수(null이면 닫힘)
+  const [deleting, setDeleting] = useState<"confirm" | "busy" | null>(null);
+  const cohortDrafts = groups.filter((g) => g.cohort === cohort).flatMap((g) => g.files.filter((f) => f.draft));
+  const uploadedCount = cohortDrafts.filter((f) => f.draft?.driveFileId).length;
+
+  async function removeCohort() {
+    setDeleting("busy");
+    try {
+      if (cohortDrafts.length > 0 && onDeleteCohort) await onDeleteCohort(cohort);
+      setAdded((a) => a.filter((c) => c !== cohort));
+      setCohort(cohorts.find((c) => c !== cohort) ?? 1);
+      setDeleting(null);
+    } catch (e) {
+      message.error(e instanceof ApiClientError ? e.message : "기수를 지우지 못했습니다.");
+      setDeleting("confirm");
+    }
+  }
 
   function addCohort() {
     if (!adding) return;
@@ -130,6 +149,14 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
   return (
     <div className="quest-layout">
       <nav className="quest-cohorts" aria-label="기수">
+        {canEdit && onNew && (
+          <button type="button" className="quest-cohort quest-cohort-new" onClick={() => setAdding(upcoming)}>
+            <span className="quest-cohort-name">
+              <PlusOutlined /> 새 기수 추가
+            </span>
+            <span className="quest-cohort-count">예: {upcoming}기 퀘스트 작성</span>
+          </button>
+        )}
         {cohorts.map((c) => (
           <button key={c} type="button" className={`quest-cohort${c === cohort ? " is-active" : ""}`} aria-current={c === cohort} onClick={() => setCohort(c)}>
             <span className="quest-cohort-name">{c}기</span>
@@ -140,14 +167,6 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             </span>
           </button>
         ))}
-        {canEdit && onNew && (
-          <button type="button" className="quest-cohort quest-cohort-new" onClick={() => setAdding(upcoming)}>
-            <span className="quest-cohort-name">
-              <PlusOutlined /> 새 기수 추가
-            </span>
-            <span className="quest-cohort-count">예: {upcoming}기 퀘스트 작성</span>
-          </button>
-        )}
         <Modal
           open={adding !== null}
           title="새 기수 추가"
@@ -175,7 +194,14 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
 
       <section className="quest-cohort-view">
         <header className="quest-cohort-head">
-          <h2>{cohort}기 퀘스트</h2>
+          <div className="quest-cohort-title">
+            <h2>{cohort}기 퀘스트</h2>
+            {editable && onDeleteCohort && (
+              <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => setDeleting("confirm")}>
+                기수 삭제
+              </Button>
+            )}
+          </div>
           <label className="quest-all-toggle">
             <Switch size="small" checked={showAll} onChange={setShowAll} />
             전체 파일 보기
@@ -185,6 +211,42 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             </span>
           </label>
         </header>
+        <Modal
+          open={deleting !== null}
+          title={`${cohort}기를 지울까요?`}
+          okText="지우기"
+          cancelText="취소"
+          okButtonProps={{ danger: true }}
+          confirmLoading={deleting === "busy"}
+          onOk={() => void removeCohort()}
+          onCancel={() => setDeleting(null)}
+          width={480}
+          destroyOnHidden
+        >
+          {cohortDrafts.length === 0 ? (
+            <p className="quest-new-cohort-hint">이 기수에는 아직 퀘스트가 없습니다. 기수 목록에서만 뺍니다.</p>
+          ) : (
+            <>
+              <p className="quest-new-cohort-hint">앱에서 작성한 퀘스트 {cohortDrafts.length}개와 첨부 파일을 모두 지웁니다. 되돌릴 수 없습니다.</p>
+              <ul className="quest-delete-list">
+                {cohortDrafts.map((f) => (
+                  <li key={f.id}>
+                    {f.draft!.stage} · {f.track} · {f.title}
+                    {f.draft!.driveFileId && <span className="quest-row-badge">드라이브에 올림</span>}
+                  </li>
+                ))}
+              </ul>
+              {uploadedCount > 0 && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message={`드라이브에 올린 ${uploadedCount}개는 드라이브에 그대로 남습니다(앱 자료만 지웁니다).`}
+                  description="지운 뒤에는 그 파일이 드라이브 자료로 보이고, 이 기수는 지난 기수가 되어 다시 퀘스트를 추가할 수 없습니다. 드라이브 파일은 필요하면 직접 지워 주세요."
+                />
+              )}
+            </>
+          )}
+        </Modal>
         {canEdit && !editable && <p className="quest-past-hint">지난 기수라 퀘스트를 추가할 수 없습니다. 새 퀘스트는 「새 기수 추가」로 만든 기수에서 작성하세요.</p>}
 
         {STAGES.map((kind) => {
