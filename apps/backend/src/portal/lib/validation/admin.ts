@@ -30,20 +30,28 @@ const teamList = z
   .array(teamRole)
   .refine((teams) => new Set(teams).size === teams.length, "같은 팀이 두 번 들어 있습니다.");
 
-export const bulkRoleChangeSchema = z.discriminatedUnion("role", [
-  z.object({
-    memberIds,
-    role: z.literal("acting"),
-    teams: teamList.optional(),
-    addTeams: teamList.optional(),
-    removeTeams: teamList.optional(),
-    office: officeRole.nullable().optional(),
-  }),
-  z.object({
-    memberIds,
-    role: z.literal("alumni"),
-  }),
-]);
+// alumni로 내릴 때는 memberIds 대신 cohort(기수)를 보낼 수 있다 — 그 기수의 acting 전원을
+// 한 번에 내린다(임기가 끝난 기수 통째로). 누가 대상인지는 라우트가 DB를 보고 정한다(cohortAlumniTargets).
+export const bulkRoleChangeSchema = z
+  .discriminatedUnion("role", [
+    z.object({
+      memberIds,
+      role: z.literal("acting"),
+      teams: teamList.optional(),
+      addTeams: teamList.optional(),
+      removeTeams: teamList.optional(),
+      office: officeRole.nullable().optional(),
+    }),
+    z.object({
+      memberIds: memberIds.optional(),
+      cohort: z.number({ invalid_type_error: "기수를 숫자로 보내세요." }).int().positive().optional(),
+      role: z.literal("alumni"),
+    }),
+  ])
+  .refine((c) => c.role === "acting" || (c.memberIds === undefined) !== (c.cohort === undefined), {
+    message: "memberIds와 cohort 중 하나만 보내세요.",
+    path: ["memberIds"],
+  });
 
 export const bulkDeactivateSchema = z.object({
   memberIds,
