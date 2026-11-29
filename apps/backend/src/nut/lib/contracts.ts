@@ -55,6 +55,8 @@ export type ContractInput = {
   // 개인 계약(법인화 전, 26-3Q까지): 기업이 팀원 개인마다 인당 금액으로 계약하고 3.3%를 떼서 줬다.
   // 세금계산서·부가세가 없고, 원천징수는 기업이 이미 했다. 학회는 (금액 − 3.3%)의 절반을 팀원에게서 받았다.
   personal?: boolean;
+  // 내부 프로젝트(학회 자체 프로젝트): 받는 돈이 없다. 모든 금액을 0으로 보고 수입·부가세·원천세에서 뺀다.
+  internal?: boolean;
   status: ContractStatus;
   supplyAmount: number;
   contractDate: string | null;
@@ -80,7 +82,8 @@ export function contractNumbers(
   linked: { received: number; paidOut: number },
   periodEnd: string,
 ) {
-  const supply = contract.supplyAmount;
+  const internal = Boolean(contract.internal);
+  const supply = internal ? 0 : contract.supplyAmount;
   const personal = Boolean(contract.personal);
   // 개인 계약은 부가세·용역비·원천세가 없고, 학회 통장에 들어오는 돈은 학회 몫뿐이다(total = 학회 몫).
   const vat = personal ? 0 : vatOf(supply);
@@ -92,8 +95,14 @@ export function contractNumbers(
   const payout = personal ? 0 : supply - clubShare;
   const cancelled = contract.status === "cancelled";
   const outgoing = vat + payout;
+  // 끝났고(완료) 입금일을 적었는데 이은 입금 거래가 없으면 받은 걸로 본다 — 더 받을 돈이 없다.
+  // 실제 수입(수입 계획의 실제)은 그래도 회계 내역에서만 센다. 화면은 '입금 완료 (기록 없음)'.
+  const receivedWithoutRecord =
+    !cancelled && !internal && contract.status === "done" && Boolean(contract.receivedOn) && linked.received === 0;
   return {
     personal,
+    internal,
+    receivedWithoutRecord,
     supply,
     vat,
     total,
@@ -105,10 +114,10 @@ export function contractNumbers(
     received: linked.received,
     paidOut: linked.paidOut,
     // 취소한 계약은 더 받을 돈·낼 돈이 없다(이미 오간 돈은 회계 내역에 그대로 있다).
-    toReceive: cancelled ? 0 : Math.max(0, total - linked.received),
+    toReceive: cancelled || receivedWithoutRecord ? 0 : Math.max(0, total - linked.received),
     toPay: cancelled ? 0 : Math.max(0, outgoing - linked.paidOut),
     // 개인 계약은 세금계산서를 안 끊었으니 부가세 청구 일정이 없다.
-    installments: cancelled || personal
+    installments: cancelled || personal || internal
       ? []
       : installments(contract, periodEnd).map((row) => ({ ...row, vat: vatOf(row.supply) })),
   };
@@ -168,10 +177,12 @@ export function toContractInput(row: {
   schedule: unknown;
   payoutMonth: string | null;
   personal: boolean;
+  internal?: boolean;
   receivedOn?: Date | null;
 }): ContractInput {
   return {
     personal: row.personal,
+    internal: Boolean(row.internal),
     type: (CONTRACT_TYPES as readonly string[]).includes(row.type) ? (row.type as ContractType) : "regular",
     status: (CONTRACT_STATUSES as readonly string[]).includes(row.status) ? (row.status as ContractStatus) : "planned",
     supplyAmount: Number(row.supplyAmount),
@@ -389,6 +400,7 @@ export async function saveContract(periodId: string, input: ContractSave) {
       schedule: input.schedule,
       payoutMonth: input.payoutMonth,
       personal: input.personal,
+      internal: input.internal,
       memberCount: input.memberCount,
       incomeLineId: input.incomeLineId,
       note: input.note,
@@ -422,6 +434,46 @@ export async function saveContract(periodId: string, input: ContractSave) {
       });
     }
     return saved.periodId;
+  });
+}
+
+// 입금 반기 옮기기(프로젝트 탭에서 줄을 끌어 놓거나 '이번 반기로 옮기기'). target은 옮길 반기, null이면 규칙으로.
+// 저장할 receipt_period_id를 돌려준다: 규칙과 같으면 null(직접 정한 값 없음).
+// 이은 입금 거래가 있으면 그 거래의 반기가 이기므로 옮길 수 없다. 계약 반기나 그 다음 반기로만 옮긴다.
+export function receiptTarget(
+  contract: { type: ContractType; periodId: string; status: string; internal: boolean },
+  hasReceipt: boolean,
+  target: string | null,
+): string | null {
+  if (hasReceipt)
+    throw new ApiError("BAD_REQUEST", "이은 입금 거래가 있어 입금 반기를 옮길 수 없습니다. 거래 연결을 먼저 푸세요.");
+  if (contract.internal || contract.status === "cancelled")
+    throw new ApiError("BAD_REQUEST", "내부 프로젝트나 취소한 프로젝트는 입금 반기가 없습니다.");
+  const rule = receiptPeriod({ type: contract.type, periodId: contract.periodId, receiptPeriodId: null }).periodId;
+  if (target === null || target === rule) return null;
+  if (target !== contract.periodId && target !== nextPeriodId(contract.periodId))
+    throw new ApiError("BAD_REQUEST", "프로젝트 반기나 그 다음 반기로만 옮길 수 있습니다.");
+  return target;
+}
+
+// 입금일은 계약 반기에 미리 받을 때만 남긴다(규칙으로 되돌리거나 다음 반기로 미루면 지운다).
+export async function moveReceipt(id: string, target: string | null, receivedOn: string | null) {
+  const contract = await prisma.nutProjectContract.findUnique({ where: { id } });
+  if (!contract) throw new ApiError("NOT_FOUND", "프로젝트 금액을 찾을 수 없습니다.");
+  const receipts = await prisma.nutLedgerEntry.count({ where: { contractId: id, income: { gt: 0 } } });
+  const input = toContractInput(contract);
+  const receiptPeriodId = receiptTarget(
+    { type: input.type, periodId: contract.periodId, status: contract.status, internal: contract.internal },
+    receipts > 0,
+    target,
+  );
+  const keepDate = receiptPeriodId !== null && receiptPeriodId === contract.periodId;
+  await prisma.nutProjectContract.update({
+    where: { id },
+    data: {
+      receiptPeriodId,
+      receivedOn: keepDate && receivedOn ? new Date(`${receivedOn}T00:00:00Z`) : null,
+    },
   });
 }
 

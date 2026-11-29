@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ContractInput } from "./api";
 import { NutContext } from "./shared";
 import type { FinanceOverview, ProjectContract, ProjectSuggestion } from "./types";
-import { ProjectRow, financeSave, nextTask, personalClubShare, receiptState, rulePeriod, type Row } from "./views/ContractsView";
+import { ProjectRow, financeSave, movable, nextTask, objectParticle, personalClubShare, receiptState, rulePeriod, type Row } from "./views/ContractsView";
 import { TeamColumn } from "./views/TeamSupport";
 
 const project: ProjectSuggestion = {
@@ -73,6 +73,37 @@ describe("입금 상태와 남은 일", () => {
     expect(nextTask(contract({ type: "side", payout: 6_750_000, toReceive: 0, payoutMonth: "2026-12" }), undefined, "2026-2h")).toBe("용역비 12월 지급");
   });
 
+  it("내부 프로젝트는 '받는 돈 없음'으로 조용히 두고 인원·금액 입력을 묻지 않는다", () => {
+    const internal = contract({ internal: true, supply: 0, total: 0, toReceive: 0, personal: true, type: "side" });
+    expect(receiptState(internal, "2026-2h")).toBe("internal");
+    expect(nextTask(internal, { id: "t" } as never, "2026-2h")).toBeUndefined();
+    const html = render({ key: "c1", company: "그로스해커스", quarter: "26-3Q", contract: internal, open: () => undefined });
+    expect(html).toContain("내부 프로젝트 · 받는 돈 없음");
+    expect(html).not.toContain("금액 입력 전");
+    expect(html).not.toContain("개인 계약");
+  });
+
+  it("입금일만 적고 거래가 없는 완료 계약은 '입금 완료 (기록 없음)'", () => {
+    const done = contract({ status: "done", receivedWithoutRecord: true, toReceive: 0, receiptPeriodId: "2026-2h" });
+    expect(receiptState(done, "2026-2h")).toBe("done");
+    const html = render({ key: "c1", company: "트이다", quarter: "26-3Q", contract: done, open: () => undefined });
+    expect(html).toContain("입금 완료 (기록 없음)");
+  });
+
+  it("끌어 옮기기: 이 반기 계약만, 이은 입금 거래가 있으면 잠근다", () => {
+    expect(movable(contract({}), "2026-2h")).toBe("yes");
+    expect(movable(contract({ receiptSource: "received" }), "2026-2h")).toBe("locked");
+    expect(movable(contract({ periodId: "2026-1h" }), "2026-2h")).toBe("no");
+    expect(movable(contract({ internal: true }), "2026-2h")).toBe("no");
+    expect(movable(contract({ status: "cancelled" }), "2026-2h")).toBe("no");
+    expect(movable(contract({ supply: 0 }), "2026-2h")).toBe("no");
+    expect(movable(undefined, "2026-2h")).toBe("no");
+    expect(objectParticle("PWC")).toBe("를");
+    expect(objectParticle("인포시즈")).toBe("를");
+    expect(objectParticle("사운독")).toBe("을");
+    expect(objectParticle("NNT")).toBe("를");
+  });
+
   it("입금 반기 규칙: 방학은 같은 반기, 정규·사이드는 다음 반기", () => {
     expect(rulePeriod("vacation", "2026-2h")).toBe("2026-2h");
     expect(rulePeriod("regular", "2026-2h")).toBe("2027-1h");
@@ -93,6 +124,12 @@ describe("금액 저장 값", () => {
     });
     expect(financeSave(base, 800_000).id).toBeUndefined();
     expect(personalClubShare(4_000_000)).toBe(1_934_000);
+  });
+
+  it("내부 프로젝트는 금액·청구·입금 반기를 비운다", () => {
+    expect(financeSave({ ...base, internal: true, receiptPeriodId: "2026-2h", receivedOn: "2026-11-01" }, 800_000)).toMatchObject({
+      internal: true, personal: false, supplyAmount: 0, schedule: [], payoutMonth: null, receiptPeriodId: null, receivedOn: null,
+    });
   });
 
   it("법인 계약은 적은 공급가액을 그대로 보낸다", () => {

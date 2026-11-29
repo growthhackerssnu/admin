@@ -1,5 +1,5 @@
 import { App as AntApp, Alert, ConfigProvider, Select, Skeleton } from "antd";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { fetchOverview } from "./api";
@@ -87,7 +87,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
   const run = useCallback(
     async (
       action: () => Promise<FinanceOverview>,
-      success: string | ((next: FinanceOverview) => string),
+      success: ReactNode | ((next: FinanceOverview) => ReactNode),
     ) => {
       try {
         const next = await action();

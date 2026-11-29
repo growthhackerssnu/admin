@@ -1860,6 +1860,111 @@ button.nut-tree__toggle:hover {
   color: var(--ds-link);
 }
 
+/* 내부 프로젝트: 받는 돈이 없어 조용하게. */
+.nut-receipt-chip--internal {
+  background: none;
+  border: 1px dashed var(--nut-line);
+  font-weight: 500;
+}
+.nut-receipt[hidden] {
+  display: none;
+}
+
+/* 끌어 놓기: 줄을 다른 입금 반기 묶음으로. 오른쪽 ⋯ 메뉴는 휴대폰·키보드용. */
+.nut-proj-dnd-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 var(--ds-space-2);
+}
+.nut-proj-group--dnd .nut-proj-row {
+  padding-right: 48px;
+}
+.nut-proj-group--droppable {
+  outline: 1px dashed var(--nut-line);
+  outline-offset: -1px;
+  transition: outline-color 150ms ease-out, background 150ms ease-out;
+}
+.nut-proj-group--over {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: -2px;
+  background: var(--ds-surface-selected);
+}
+.nut-proj-item {
+  position: relative;
+}
+.nut-proj-item--movable {
+  cursor: grab;
+}
+.nut-proj-item--movable .nut-proj-row--editable {
+  cursor: inherit;
+}
+.nut-proj-item--dragging {
+  opacity: 0.45;
+}
+.nut-proj-item__grip {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  color: var(--nut-muted);
+  opacity: 0.5;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.nut-proj-item--movable:hover .nut-proj-item__grip {
+  opacity: 1;
+}
+.nut-proj-item__menu {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--nut-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.nut-proj-item__menu:hover {
+  background: var(--ds-gray-100);
+  color: var(--ds-text-strong);
+}
+.nut-proj-item__menu:focus-visible {
+  outline: 2px solid var(--ds-focus);
+}
+.nut-proj-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-space-4) var(--ds-space-3);
+  background: var(--ds-surface-selected);
+}
+.nut-proj-pending label {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nut-proj-pending small {
+  color: var(--nut-muted);
+}
+.nut-move-toast__undo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-link);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* 좁은 화면: 줄을 카드로. 이름·입금 상태 / 금액·팀 지원비 / 남은 일. */
 @media (max-width: 720px) {
   .nut-proj-row--head {
@@ -1888,6 +1993,17 @@ button.nut-tree__toggle:hover {
   }
   .nut-proj-row__team .nut-meter {
     width: 7rem;
+  }
+  .nut-proj-group--dnd .nut-proj-row {
+    padding-right: var(--ds-space-4);
+  }
+  .nut-proj-item:has(.nut-proj-item__menu) .nut-proj-row {
+    padding-bottom: 44px;
+  }
+  .nut-proj-item__menu {
+    top: auto;
+    bottom: 6px;
+    transform: none;
   }
 }
 
