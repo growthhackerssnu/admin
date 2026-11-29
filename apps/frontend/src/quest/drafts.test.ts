@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QuestDraftSummary, QuestFile, QuestGroup } from "../hr/lib/api";
-import { cohortsOf, importCandidates, importSource, isShownByDefault, mergeBoard, nextCohort, resolveAttachment } from "./drafts";
+import { cohortsOf, importCandidates, importSource, isShownByDefault, mergeBoard, nextCohort, pastCohortsOf, resolveAttachment } from "./drafts";
 
 const file = (id: string, over: Partial<QuestFile> = {}): QuestFile => ({
   id,
@@ -84,5 +84,12 @@ describe("resolveAttachment", () => {
     expect(resolveAttachment("att:a1", urls)).toBe("https://signed/a1");
     expect(resolveAttachment("att:zz", urls)).toBe("");
     expect(resolveAttachment("https://x.io", urls)).toBeNull();
+  });
+});
+
+describe("pastCohortsOf", () => {
+  it("드라이브 파일이 있는 기수만 지난 기수, 앱에서 쓰고 드라이브에 올린 것만 있는 기수는 새 기수", () => {
+    const board = mergeBoard([...groups, { cohort: 21, kind: "서류", files: [file("up21")] }], [draft("d1"), draft("d2", { cohort: 21, driveFileId: "up21" })]);
+    expect([...pastCohortsOf(board)].sort()).toEqual([19, 20]);
   });
 });

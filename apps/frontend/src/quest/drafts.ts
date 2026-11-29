@@ -57,6 +57,11 @@ export function cohortsOf(groups: BoardGroup[], added: number[] = []): number[] 
   return [...new Set([...groups.map((g) => g.cohort), ...added])].sort((a, b) => b - a);
 }
 
+/** 지난 기수: 드라이브에 원래 있던 파일이 있는 기수(mergeBoard가 앱에서 올린 파일은 이미 뺐다). 새 퀘스트를 못 만든다 — 서버도 막는다(questDrafts.ts pastCohorts). */
+export function pastCohortsOf(groups: BoardGroup[]): Set<number> {
+  return new Set(groups.filter((g) => g.files.some((f) => !f.draft)).map((g) => g.cohort));
+}
+
 export const nextCohort = (cohorts: number[]) => (cohorts.length ? Math.max(...cohorts) + 1 : 1);
 
 // 새 퀘스트의 시작점 후보: 이전 기수들의 같은 단계 최종본(드라이브 최종본 + 완료한 앱 작성 퀘스트).
