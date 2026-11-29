@@ -28,11 +28,17 @@ async function loadSupabase() {
   return import("@/lib/supabase");
 }
 
-// 사진은 사람마다 한 번만 읽는다(사이드바는 화면마다 다시 그려진다).
-let photoCache: { userId: string; value: Promise<string | null> } | undefined;
+// 구글 이름은 "김주형/학생/산업공학과"처럼 붙어 오기도 해서 "/" 앞만 쓴다.
+const shortName = (name: string) => name.split("/")[0]!.trim() || name;
+
+type Account = { name: string; email: string; photo?: string | null; titles?: string[] };
+type Profile = Pick<Account, "photo" | "titles"> & { name?: string | null };
+
+// 그핵드인 이름·사진·직책은 사람마다 한 번만 읽는다(사이드바는 화면마다 다시 그려진다).
+let profileCache: { userId: string; value: Promise<Profile> } | undefined;
 
 function useAccount() {
-  const [account, setAccount] = useState<{ name: string; email: string; photo?: string | null }>();
+  const [account, setAccount] = useState<Account>();
   useEffect(() => {
     let alive = true;
     loadSupabase()
@@ -43,16 +49,20 @@ function useAccount() {
         if (!alive || !user || !session) return;
         const meta = user.user_metadata as { full_name?: string; name?: string };
         const email = user.email ?? "";
-        setAccount({ name: meta.full_name ?? meta.name ?? email, email });
-        if (photoCache?.userId !== user.id)
-          photoCache = {
+        const googleName = shortName(meta.full_name ?? meta.name ?? email);
+        setAccount({ name: googleName, email });
+        if (profileCache?.userId !== user.id)
+          profileCache = {
             userId: user.id,
             value: import("@/hr/lib/api")
               .then(({ getMe }) => getMe(session.access_token))
-              .then((me) => me.photo ?? null, () => null),
+              .then(
+                (me) => ({ name: me.name, photo: me.photo ?? null, titles: me.opsRoles ?? [] }),
+                () => ({}),
+              ),
           };
-        const photo = await photoCache.value;
-        if (alive) setAccount({ name: meta.full_name ?? meta.name ?? email, email, photo });
+        const profile = await profileCache.value;
+        if (alive) setAccount({ email, photo: profile.photo, titles: profile.titles, name: profile.name || googleName });
       })
       .catch(() => undefined);
     return () => {
@@ -123,7 +133,7 @@ export function SidebarAccount({ role }: { role: Role }) {
                   ? [{ key: "email", label: account.email, disabled: true }, { type: "divider" as const }]
                   : []),
                 // 이 브라우저에서 로그인했던 다른 계정 — 누르면 바로 바뀐다.
-                ...others.map((a) => ({ key: `to:${a.userId}`, icon: <ArrowLeftRight size={14} />, label: `${a.name} (${a.email})` })),
+                ...others.map((a) => ({ key: `to:${a.userId}`, icon: <ArrowLeftRight size={14} />, label: `${shortName(a.name)} (${a.email})` })),
                 { key: "switch", icon: <UserRoundCog size={14} />, label: others.length ? "다른 계정 추가" : "다른 계정으로 로그인" },
                 { key: "logout", icon: <LogOut size={14} />, label: "로그아웃" },
               ],
@@ -152,7 +162,8 @@ export function SidebarAccount({ role }: { role: Role }) {
               )}
               <span className="ds-account__text group-data-[collapsible=icon]:hidden">
                 <strong>{account?.name ?? "내 계정"}</strong>
-                <small>{ROLE_LABEL[role]}</small>
+                {/* 운영팀 직책(여럿이면 · 로 잇는다), 없으면 회원 구분(관리자·액팅·알럼나이) */}
+                <small>{account?.titles?.length ? account.titles.join(" · ") : ROLE_LABEL[role]}</small>
               </span>
             </button>
           </Dropdown>

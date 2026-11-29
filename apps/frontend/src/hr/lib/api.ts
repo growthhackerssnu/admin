@@ -52,6 +52,10 @@ export interface Me {
   notionPageId: string | null;
   /** 그핵드인 프로필 사진(없으면 null) */
   photo?: string | null;
+  /** 그핵드인 이름(가입 때 인증한 항목이 없으면 null) */
+  name?: string | null;
+  /** 운영팀 직책 이름, 표시 순서대로(예: ["총무", "PR 팀원"]) */
+  opsRoles?: string[];
 }
 
 export async function getMe(token: string, userId?: string): Promise<Me> {

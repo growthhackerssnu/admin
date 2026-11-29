@@ -3,6 +3,7 @@ import { successBody } from "@/hr/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { canReviewEditRequests } from "@/hr/lib/auth";
 import { getPeopleList } from "@/hr/lib/peopleCache";
+import { opsRoleLabel, sortOpsRoles } from "@/portal/lib/opsRoles";
 
 // GET /api/v1/people/me — 로그인한 사람이 누구고 role이 뭔지 hr 화면이 알아야
 // 할 때 부르는 엔드포인트다. 두 군데서 이 값이 필요하다:
@@ -37,6 +38,9 @@ export const GET = withApiHandler(async (_req, { member, requestId }) => {
       {
         role: member.role,
         photo,
+        // 사이드바 계정 줄: 그핵드인 이름(가입 때 인증한 항목, 없으면 null)과 운영팀 직책 이름(표시 순서대로).
+        name: memberWithProfile.claimedPersonEntry?.name ?? null,
+        opsRoles: sortOpsRoles(member.opsRoles).map((r) => opsRoleLabel(r.opsRole)),
         // 승인 큐 탭을 보여줄지(admin·PR 팀). 서버도 같은 함수로 막는다.
         canReview: canReviewEditRequests(member),
         // 관리자(admin@ghsnu.com)처럼 가입 절차(기수+이름+OTP)를 거치지 않고
