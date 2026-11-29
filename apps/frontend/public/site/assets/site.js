@@ -37,25 +37,25 @@
   });
 
   // ---------- 저장된 HTML 정리 ----------
-  // /pr에서 고친 블록 HTML은 편집한 사람이 넣은 것이라, 공개 화면에 그리기 전에 스크립트·이벤트 속성을 뺀다.
+  // /pr에서 고친 블록 HTML은 편집한 사람이 넣은 것이라, 공개 화면에 그리기 전에 DOMPurify(assets/purify.min.js)로 거른다.
+  // 허용 목록 방식: HTML·SVG 기본 태그만(MathML·animate·foreignObject 없음), on* 속성·javascript: 주소·srcdoc은 빠진다.
+  // iframe은 원본에 있는 영상(Vimeo·YouTube) 주소만 남긴다. DOMPurify가 없으면 덮어쓰지 않고 스냅샷 그대로 둔다.
   var ALLOWED_IFRAME = /^(https?:)?\/\/(player\.vimeo\.com|www\.youtube\.com|www\.youtube-nocookie\.com)\//;
+  var purify = window.DOMPurify && window.DOMPurify.isSupported ? window.DOMPurify : null;
+  if (purify) {
+    purify.addHook("afterSanitizeAttributes", function (node) {
+      if (node.nodeName === "IFRAME" && !ALLOWED_IFRAME.test(node.getAttribute("src") || "")) node.parentNode.removeChild(node);
+    });
+  }
   function sanitize(html) {
-    var template = document.createElement("template");
-    template.innerHTML = html;
-    $$("script, object, embed, link, meta, base, form", template.content).forEach(function (el) { el.remove(); });
-    $$("iframe", template.content).forEach(function (el) {
-      if (!ALLOWED_IFRAME.test(el.getAttribute("src") || "")) el.remove();
+    if (!purify) return null;
+    return purify.sanitize(html, {
+      USE_PROFILES: { html: true, svg: true },
+      ADD_TAGS: ["iframe"],
+      ADD_ATTR: ["allow", "allowfullscreen", "frameborder", "target", "webkitallowfullscreen", "mozallowfullscreen"],
+      FORBID_TAGS: ["style", "form", "textarea"],
+      FORBID_ATTR: ["srcdoc", "contenteditable", "action", "formaction"],
     });
-    $$("*", template.content).forEach(function (el) {
-      Array.prototype.slice.call(el.attributes).forEach(function (attr) {
-        var name = attr.name.toLowerCase();
-        var value = attr.value.replace(/\s/g, "").toLowerCase();
-        if (name.indexOf("on") === 0 || name === "contenteditable") el.removeAttribute(attr.name);
-        else if ((name === "href" || name === "src" || name === "xlink:href") && value.indexOf("javascript:") === 0)
-          el.removeAttribute(attr.name);
-      });
-    });
-    return template.innerHTML;
   }
   function escapeHtml(text) {
     return String(text == null ? "" : text).replace(/[&<>"']/g, function (c) {
@@ -67,7 +67,8 @@
     var blocks = (content && content.pages && content.pages[PAGE]) || {};
     Object.keys(blocks).forEach(function (id) {
       var el = document.querySelector('.element[data-id="' + id + '"]:not([data-linked])');
-      if (el && typeof blocks[id] === "string") el.innerHTML = sanitize(blocks[id]);
+      var clean = el && typeof blocks[id] === "string" ? sanitize(blocks[id]) : null;
+      if (clean !== null) el.innerHTML = clean;
     });
   }
 

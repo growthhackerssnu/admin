@@ -9,7 +9,7 @@ export type ApiContext<P = Record<string, string>> = {
   params: P;
 };
 
-type RouteResult = { status?: number; body: unknown };
+type RouteResult = { status?: number; body: unknown; headers?: Record<string, string> };
 type RouteHandler<P> = (req: NextRequest, ctx: ApiContext<P>) => Promise<RouteResult>;
 
 // 모든 app/api/v1/**/route.ts가 이 래퍼로 감싼다:
@@ -44,7 +44,7 @@ export function withPublicApiHandler<P = Record<string, string>>(handler: Public
     const requestId = crypto.randomUUID();
     try {
       const result = await handler(req, { requestId, params: routeCtx.params });
-      return NextResponse.json(result.body, { status: result.status ?? 200 });
+      return NextResponse.json(result.body, { status: result.status ?? 200, headers: result.headers });
     } catch (err) {
       if (err instanceof ApiError) {
         return NextResponse.json(errorBody(err, requestId), { status: err.status });
