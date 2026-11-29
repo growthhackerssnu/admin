@@ -25,6 +25,7 @@ const PAGES = [
 // 프로젝트 상세(project-view.html)의 제목·구분선·본문 블록은 틀로 쓰고, 그 뒤 블록(워프스페이스 내용)은 site.js가 지운다.
 const LINKED = {
   18034908: "projects",
+  20792011: "logos", // 첫 화면 기업 로고 띠(slick) — site.js가 공개 프로젝트 로고로 다시 그리고 흘린다
   1838113: "members",
   22334247: "project-nav",
   22334248: "project-title",
@@ -64,6 +65,11 @@ function localCss(href) {
 
 function rewriteLinks(html) {
   return html
+    // 본문 글에 박힌 절대 주소(https://www.ghsnu.com/EDUCATION, "INDUSTRIAL COLLABORATION")도 복제 페이지로.
+    .replace(/href="https?:\/\/(?:www\.)?ghsnu\.com\/([A-Z][A-Z -]*)"/g, (all, page) => {
+      const name = page.replaceAll(" ", "-");
+      return PAGES.includes(name) ? `href="${sitePath(name)}"` : all;
+    })
     .replace(/href="\/(?:INTRO)?"/g, `href="${sitePath("INTRO")}"`)
     .replace(/href="\/([A-Za-z-]+)"/g, (all, page) => (PAGES.includes(page) ? `href="${sitePath(page)}"` : all))
     .replace(/(src|href)="\/(?!\/|site\/)([^"]*)"/g, (all, attr, rest) => `${attr}="${ORIGIN}/${rest}"`);

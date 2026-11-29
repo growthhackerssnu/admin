@@ -13,9 +13,27 @@ html.ghs-editing [contenteditable="true"] { outline: 1px dashed rgba(71, 137, 23
 html.ghs-editing [contenteditable="true"]:focus { outline: 2px solid #4789e7; }
 html.ghs-editing img.ghs-image-target { cursor: pointer; }
 html.ghs-editing img.ghs-image-target:hover { outline: 3px solid #4789e7; outline-offset: -3px; }
-html.ghs-editing [data-linked="projects"], html.ghs-editing [data-linked="members"] { position: relative; }
-html.ghs-editing [data-linked="projects"]::before, html.ghs-editing [data-linked="members"]::before {
+html.ghs-editing [data-linked="projects"], html.ghs-editing [data-linked="members"], html.ghs-editing [data-linked="logos"] { position: relative; }
+html.ghs-editing [data-linked="projects"]::before, html.ghs-editing [data-linked="members"]::before,
+html.ghs-editing [data-linked="logos"]::before {
   content: "자동 연동 목록 — 왼쪽 패널에서 고칩니다";
   position: absolute; top: 8px; right: 8px; z-index: 5;
   padding: 4px 10px; border-radius: 6px; background: #4789e7; color: #fff; font-size: 12px;
 }
+
+/* 첫 화면 기업 로고 띠: site.js가 slick 대신 흘린다. 한 화면에 6개(태블릿 4개, 휴대폰 3개). */
+[data-linked="logos"] .slick { margin-bottom: 0; }
+[data-linked="logos"] .slick-list { container-type: inline-size; }
+[data-linked="logos"] .slick-track { display: flex; width: max-content; will-change: transform; }
+[data-linked="logos"] .slick-track::before, [data-linked="logos"] .slick-track::after { display: none; }
+[data-linked="logos"] .slick .sync-item { display: block; float: none; flex: 0 0 auto; width: calc(100cqw / 6); }
+[data-linked="logos"] .slick .sync-item .item-wrap > img {
+  min-width: 0; min-height: 0; width: 100%; height: 100%; object-fit: contain;
+}
+[data-linked="logos"] .slick-arrow { z-index: 2; }
+@media (max-width: 991px) { [data-linked="logos"] .slick .sync-item { width: calc(100cqw / 4); } }
+@media (max-width: 767px) { [data-linked="logos"] .slick .sync-item { width: calc(100cqw / 3); } }
+
+/* 첫 화면 연락처의 전화번호(tel: 링크) — 글자색 그대로 */
+[data-ghs-leader="contacts"] a[href^="tel:"] { color: inherit; text-decoration: none; }
+[data-ghs-leader="contacts"] a[href^="tel:"]:hover { text-decoration: underline; }
