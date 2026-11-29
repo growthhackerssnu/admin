@@ -2,8 +2,9 @@ import { Input, InputNumber, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { accountingApi } from "../api";
-import { Meter, ProjectMeta, money, projectName, shortDate, useNut } from "../shared";
-import type { AccountingDetail, AccountingSummary, ProjectSuggestion } from "../types";
+import { Meter, ProjectMeta, money, projectName, useNut } from "../shared";
+import type { AccountingSummary, LedgerEntry, ProjectSuggestion } from "../types";
+import { LedgerDays } from "./LedgerView";
 
 type Scope = "project" | "team";
 type Term = "summer" | "regular";
@@ -50,9 +51,7 @@ export function TeamColumn({
               key={team.id}
               team={team}
               projects={projects}
-              entries={data.accountingDetails.filter(
-                (detail) => detail.teamId === team.id,
-              )}
+              entries={data.ledger.filter((entry) => entry.teamId === team.id)}
             />
           ))}
         </div>
@@ -68,7 +67,8 @@ export function TeamSection({
 }: {
   team: AccountingSummary;
   projects: ProjectSuggestion[];
-  entries: AccountingDetail[];
+  // 이 팀으로 지정한 거래(거래 내역의 행 그대로).
+  entries: LedgerEntry[];
 }) {
   const { data, run } = useNut();
   const project = projects.find((row) => row.id === team.pastProjectId);
@@ -181,35 +181,12 @@ export function TeamSection({
           );
         })}
       </div>
-      {open &&
-        (entries.length === 0 ? (
-          <p className="nut-empty">아직 이 팀으로 지정된 거래가 없습니다.</p>
-        ) : (
-          <ul className="nut-list nut-team__body">
-            {[...entries].reverse().map((entry) => (
-              <li key={entry.id} className="nut-list__row">
-                <div>
-                  <strong>{entry.detail}</strong>
-                  <span>
-                    {shortDate(entry.date)}
-                    {team.scope === "project"
-                      ? ` · ${entry.category === "technical" ? "기술지원비" : "팀지원비"}`
-                      : ""}
-                    {entry.claimant ? ` · ${entry.claimant}` : ""}
-                  </span>
-                </div>
-                <div className="nut-entry__end">
-                  <span className="nut-amount">
-                    −{entry.amount.toLocaleString("ko-KR")}원
-                  </span>
-                  <span className="nut-entry__balance">
-                    남음 {money(entry.balance)}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ))}
+      {/* 쓴 내역은 거래 내역 탭과 같은 줄(같은 컴포넌트)로 보여준다 — 사진·항목·금액·잔액까지 같다. */}
+      {open && (
+        <div className="nut-team__body">
+          <LedgerDays entries={entries} empty="아직 이 팀으로 지정된 거래가 없습니다." />
+        </div>
+      )}
     </section>
   );
 }

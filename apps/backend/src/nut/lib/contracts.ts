@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { assertContractProject, assertProjectExists } from "./contractProjects";
+import { assertContractProject, assertProjectExists, personalByDefault } from "./contractProjects";
 import { ApiError } from "./errors";
 
 // 프로젝트 계약(발생 기준). 회계 내역은 현금 기준이라 들어온 돈만 안다. 계약은 '받기로 한 돈'을 적어서
@@ -66,13 +66,14 @@ export type ContractInput = {
   receivedOn?: string | null;
 };
 
-// 청구 일정. 비어 있으면 전액을 입금일(없으면 계약일, 그것도 없으면 입금 반기 말)에 청구한다고 본다.
+// 청구 일정. 비어 있으면 전액을 입금일(없으면 입금 반기 말)에 청구한다고 본다.
 // 세금계산서는 대가를 받기로 한 때(선입금이면 받은 때)에 발급하므로(부가가치세법 제15·17조) 일정의 날짜가 공급시기다.
-// periodEnd는 입금 반기의 말일이다(receiptPeriod) — 다음 반기에 받는 4Q 정규는 부가세도 다음 기에 잡힌다.
+// periodEnd는 입금 반기의 말일이다(receiptPeriod) — 입금 반기를 옮기면 부가세 과세기간도 같이 옮겨진다.
+// 계약일(contract_date)은 화면에서 뺐다. 예전 값이 남아 있어도 부가세 날짜를 붙잡지 않게 쓰지 않는다.
 export function installments(contract: ContractInput, periodEnd: string): InstallmentInput[] {
   return contract.schedule.length
     ? contract.schedule
-    : [{ date: contract.receivedOn ?? contract.contractDate ?? periodEnd, supply: contract.supplyAmount }];
+    : [{ date: contract.receivedOn ?? periodEnd, supply: contract.supplyAmount }];
 }
 
 // 계약 한 건의 숫자. received·paidOut은 이 계약에 이은 회계 행(수입·지출) 합계.
@@ -95,10 +96,9 @@ export function contractNumbers(
   const payout = personal ? 0 : supply - clubShare;
   const cancelled = contract.status === "cancelled";
   const outgoing = vat + payout;
-  // 끝났고(완료) 입금일을 적었는데 이은 입금 거래가 없으면 받은 걸로 본다 — 더 받을 돈이 없다.
-  // 실제 수입(수입 계획의 실제)은 그래도 회계 내역에서만 센다. 화면은 '입금 완료 (기록 없음)'.
-  const receivedWithoutRecord =
-    !cancelled && !internal && contract.status === "done" && Boolean(contract.receivedOn) && linked.received === 0;
+  // 입금일을 적었는데(프로젝트 탭 '입금 완료') 이은 입금 거래가 없으면 받은 걸로 본다 — 더 받을 돈이 없다.
+  // 실제 수입(수입 계획의 실제)은 그래도 회계 내역에서만 센다. 화면은 '입금 완료'.
+  const receivedWithoutRecord = !cancelled && !internal && Boolean(contract.receivedOn) && linked.received === 0;
   return {
     personal,
     internal,
@@ -110,7 +110,8 @@ export function contractNumbers(
     clubShare,
     payout,
     withholding: withholdingOf(payout, rules.withholdingRate),
-    payoutMonth: contract.payoutMonth ?? periodEnd.slice(0, 7),
+    // 용역비는 입금 반기 말 달에 준다고 본다(직접 정하는 칸은 뺐다 — 예전 값이 있어도 입금 반기를 따른다).
+    payoutMonth: periodEnd.slice(0, 7),
     received: linked.received,
     paidOut: linked.paidOut,
     // 취소한 계약은 더 받을 돈·낼 돈이 없다(이미 오간 돈은 회계 내역에 그대로 있다).
@@ -128,15 +129,17 @@ export type ContractNumbers = ReturnType<typeof contractNumbers>;
 // 예상 잔액에 더할 계약 묶음: + 받을 돈(합계) − 낼 부가세 − 줄 용역비. 이미 이 계약으로 나간 돈은 빼고 센다.
 // 부가세는 신고 기한(1·4·7·10월 25일)에 나가서 반기 말 통장에 남아 있을 수도 있지만 학회 돈이 아니다 —
 // 예상 잔액은 '쓸 수 있는 돈'으로 보고 미리 뺀다.
-export function projectContracts(rows: ContractNumbers[]) {
+// vatInBudget: 예산 트리에 '부가세' 줄이 있으면(periodVat로 계산) 부가세는 그 줄이 남은 예산으로 뺀다 — 여기서는 빼지 않는다.
+export function projectContracts(rows: ContractNumbers[], { vatInBudget = false } = {}) {
   const sum = (pick: (row: ContractNumbers) => number) => rows.reduce((total, row) => total + pick(row), 0);
   const live = (row: ContractNumbers) => row.toReceive > 0 || row.toPay > 0;
   return {
     toReceive: sum((row) => row.toReceive),
-    vat: sum((row) => (live(row) ? row.vat : 0)),
+    vat: vatInBudget ? 0 : sum((row) => (live(row) ? row.vat : 0)),
+    vatInBudget,
     payout: sum((row) => (live(row) ? row.payout : 0)),
     paidOut: sum((row) => (live(row) ? row.paidOut : 0)),
-    toPay: sum((row) => row.toPay),
+    toPay: sum((row) => (vatInBudget ? Math.max(0, row.toPay - row.vat) : row.toPay)),
   };
 }
 
@@ -220,6 +223,8 @@ export async function allContractNumbers() {
 export const nextPeriodId = (periodId: string) =>
   periodId.endsWith("1h") ? `${periodId.slice(0, 4)}-2h` : `${Number(periodId.slice(0, 4)) + 1}-1h`;
 export const periodEndOf = (periodId: string) => `${periodId.slice(0, 4)}-${periodId.endsWith("1h") ? "06-30" : "12-31"}`;
+const periodStartOf = (periodId: string) => `${periodId.slice(0, 4)}-${periodId.endsWith("1h") ? "01-01" : "07-01"}`;
+export const inPeriod = (date: string, periodId: string) => date >= periodStartOf(periodId) && date <= periodEndOf(periodId);
 
 export type ReceiptSource = "received" | "override" | "rule";
 
@@ -293,16 +298,19 @@ export function incomeGroups(periodId: string, rows: Pick<BookRow, "id" | "name"
 
 // 저장된 수입 계획 줄 + 계약에서 계산한 프로젝트 줄. 같은 이름의 저장된 줄(예전에 손으로 적은 줄)은 계획 금액을
 // 계약 합계로 바꾼다 — 같은 돈을 두 번 세지 않는다. 저장된 줄이 없는 그룹은 새 줄(id auto:…)로 붙인다.
+// contractGroups는 계약이 하나라도 있는 그룹 이름 전부다. 그 그룹의 계약이 모두 다른 반기로 옮겨 갔으면 이 반기 줄은 0원이다
+// (예전에 손으로 적은 금액이 되살아나면 다음 반기와 두 번 센다). 계약이 아직 없는 그룹(예: 다음 겨울 방학)은 손으로 적은 대로.
 // 실제 수입은 지금처럼 같은 이름의 회계 수입으로 센다(거래 내역의 수입 항목 이름 = 줄 이름).
 export function mergeIncomeLines<T extends { id: string; name: string; budget: number; sortOrder: number }>(
   periodId: string,
   stored: T[],
   groups: ReturnType<typeof incomeGroups>,
+  contractGroups: Set<string> = new Set(groups.keys()),
 ) {
   const lastOrder = stored.reduce((max, line) => Math.max(max, line.sortOrder), 0);
   const names = new Set(stored.map((line) => line.name));
   const merged = stored.map((line) => {
-    const group = groups.get(line.name);
+    const group = groups.get(line.name) ?? (contractGroups.has(line.name) ? { budget: 0, contracts: [] } : undefined);
     return group ? { ...line, budget: group.budget, contracts: group.contracts } : { ...line, contracts: undefined };
   });
   const added = [...groups]
@@ -316,6 +324,34 @@ export function mergeIncomeLines<T extends { id: string; name: string; budget: n
       contracts: group.contracts,
     }));
   return { lines: merged, added };
+}
+
+// 예산의 '부가세' 줄: 이 반기에 들어오는 프로젝트 돈의 부가세. 입금 반기를 옮기면 같이 바뀐다(손으로 적지 않는다).
+// 계약이 있는 돈은 계약의 부가세, 계약이 아직 없는 프로젝트 수입 줄(예: 다음 겨울 방학 예상)은 계획 금액(부가세 포함)의 1/11.
+// 법인화 전(26-3Q까지) 분기의 줄은 개인 계약이라 부가세가 없다.
+export function periodVat(
+  landing: Array<{ name: string; numbers: Pick<ContractNumbers, "vat" | "installments"> }>,
+  incomeLines: Array<{ name: string; budget: number; contracts?: unknown }>,
+) {
+  const lines = [
+    // 청구 일정이 없는 계약(취소·개인·내부)은 부가세가 없다.
+    ...landing.filter((row) => row.numbers.vat > 0 && row.numbers.installments.length > 0).map((row) => ({ name: row.name.split(" · ")[0]!, vat: row.numbers.vat })),
+    ...incomeLines.flatMap((line) => {
+      const quarter = line.contracts ? null : groupQuarter(line.name);
+      return quarter && !personalByDefault(quarter.year, quarter.quarter) && line.budget > 0
+        ? [{ name: line.name, vat: Math.round(line.budget / 11) }]
+        : [];
+    }),
+  ];
+  return { total: lines.reduce((sum, line) => sum + line.vat, 0), lines };
+}
+
+// incomeGroupName의 반대: '26-2 정규 프로젝트' → 2026 4Q, '26-W 방학 프로젝트' → 2027 1Q. 프로젝트 줄이 아니면 null.
+export function groupQuarter(name: string) {
+  const match = /^(\d{2})-([12SW]) (정규|비정규|방학) 프로젝트$/.exec(name.trim());
+  if (!match) return null;
+  const year = 2000 + Number(match[1]);
+  return match[2] === "W" ? { year: year + 1, quarter: 1 } : { year, quarter: { "1": 2, S: 3, "2": 4 }[match[2] as "1" | "S" | "2"] };
 }
 
 type Db = Pick<typeof prisma, "nutProjectContract" | "nutLedgerEntry" | "pastProject" | "nutTaxInput">;
@@ -367,7 +403,11 @@ export async function contractBook(db: Db = prisma) {
       quarter,
       group: incomeGroupName(quarter.year, quarter.quarter, input.type),
       receipt,
-      plan: contract.status === "cancelled" ? [...receivedByPeriod].map(([periodId, amount]) => ({ periodId, amount })) : receiptPlan(receipt.periodId, receivedByPeriod, numbers.toReceive),
+      // 입금일만 적은 '입금 완료'(거래 기록 없음)도 입금 반기 수입 계획에 남긴다 — 받은 돈이다.
+      plan:
+        contract.status === "cancelled"
+          ? [...receivedByPeriod].map(([periodId, amount]) => ({ periodId, amount }))
+          : receiptPlan(receipt.periodId, receivedByPeriod, numbers.receivedWithoutRecord ? numbers.total : numbers.toReceive),
       numbers,
     };
   });
@@ -456,7 +496,8 @@ export function receiptTarget(
   return target;
 }
 
-// 입금일은 계약 반기에 미리 받을 때만 남긴다(규칙으로 되돌리거나 다음 반기로 미루면 지운다).
+// 프로젝트 탭의 입금 상태: 입금 완료(target 반기 + 입금일) / 이번 반기 입금 예정(target, 입금일 없음) / 다음 반기로.
+// 입금일은 옮길 반기 안의 날짜여야 한다(부가세 과세기간이 입금 반기와 어긋나지 않게). null이면 지운다.
 export async function moveReceipt(id: string, target: string | null, receivedOn: string | null) {
   const contract = await prisma.nutProjectContract.findUnique({ where: { id } });
   if (!contract) throw new ApiError("NOT_FOUND", "프로젝트 금액을 찾을 수 없습니다.");
@@ -467,13 +508,12 @@ export async function moveReceipt(id: string, target: string | null, receivedOn:
     receipts > 0,
     target,
   );
-  const keepDate = receiptPeriodId !== null && receiptPeriodId === contract.periodId;
+  const landing = receiptPeriodId ?? receiptPeriod({ type: input.type, periodId: contract.periodId, receiptPeriodId: null }).periodId;
+  if (receivedOn && !inPeriod(receivedOn, landing))
+    throw new ApiError("BAD_REQUEST", `입금일은 입금 반기(${landing.replace("h", "")}) 안의 날짜여야 합니다.`);
   await prisma.nutProjectContract.update({
     where: { id },
-    data: {
-      receiptPeriodId,
-      receivedOn: keepDate && receivedOn ? new Date(`${receivedOn}T00:00:00Z`) : null,
-    },
+    data: { receiptPeriodId, receivedOn: receivedOn ? new Date(`${receivedOn}T00:00:00Z`) : null },
   });
 }
 

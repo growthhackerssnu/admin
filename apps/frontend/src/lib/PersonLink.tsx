@@ -31,6 +31,24 @@ function loadDirectory() {
   return directory;
 }
 
+// 이름(공백 무시)으로 찾은 그핵드인 프로필 사진. 한 사람으로 정해지지 않으면 undefined(실루엣).
+// 서버가 회원 ID로 찾아 준 사진(photo)이 있으면 그걸 쓴다. 버튼 안처럼 링크를 둘 수 없는 곳(NUT 거래 줄)에서 쓴다.
+export function usePersonPhoto(name: string | undefined, photo?: string | null) {
+  const [found, setFound] = useState<string | null>(null);
+  useEffect(() => {
+    if (photo || !name) return;
+    let alive = true;
+    void loadDirectory().then((byName) => {
+      const matches = byName.get(key(name)) ?? [];
+      if (alive) setFound(matches.length === 1 ? (matches[0]!.profileImageUrl ?? null) : null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [name, photo]);
+  return photo ?? found;
+}
+
 export function PersonLink({
   name,
   cohort,

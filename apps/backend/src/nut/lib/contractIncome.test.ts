@@ -5,8 +5,11 @@ import {
   contractQuarter,
   incomeGroupName,
   incomeGroups,
+  groupQuarter,
   mergeIncomeLines,
   nextPeriodId,
+  periodVat,
+  projectContracts,
   periodEndOf,
   receiptPeriod,
   receiptPlan,
@@ -49,7 +52,7 @@ function row(
     name: id,
     group: incomeGroupName(2026, quarter, type),
     receipt,
-    plan: receiptPlan(receipt.periodId, received, numbers.toReceive),
+    plan: receiptPlan(receipt.periodId, received, numbers.receivedWithoutRecord ? numbers.total : numbers.toReceive),
     numbers,
   };
 }
@@ -148,5 +151,74 @@ describe("수입 계획의 프로젝트 줄", () => {
   it("취소한 계약은 입금 계획이 없다", () => {
     const cancelled = contractNumbers(input({ status: "cancelled" }), DEFAULT_RULES, { received: 0, paidOut: 0 }, "2027-06-30");
     expect(receiptPlan("2027-1h", new Map(), cancelled.toReceive)).toEqual([]);
+  });
+});
+
+// 실제 사례(2026-11): PWC·인포시즈(26-4Q 사이드)를 '이번 반기'에서 '다음 반기'로 옮겼는데 부가세가 그대로였다.
+// 세금 탭 예상(vatForecast), 예산의 부가세 줄(periodVat), 수입 계획 줄, 예상 잔액의 계약 부분이 모두 입금 반기를 따라야 한다.
+describe("입금 반기를 옮기면 부가세가 따라간다 (PWC·인포시즈)", () => {
+  // 프로덕션 2026-2h 모양: NNT·사운독은 이은 입금 거래가 있고, 나머지는 거래 없음.
+  const book2h = (pwcInfo: "2026-2h" | null) => [
+    row("NNT", "regular", 4, 4_800_000, { received: new Map([["2026-2h", 5_280_000]]) }),
+    row("사운독", "regular", 4, 5_000_000, { received: new Map([["2026-2h", 5_500_000]]) }),
+    row("루나르트", "regular", 4, 6_000_000),
+    row("모드하우스", "regular", 4, 5_000_000),
+    row("볼라", "regular", 4, 5_000_000),
+    row("PWC", "side", 4, 9_000_000, { early: pwcInfo === "2026-2h" }),
+    row("인포시즈", "side", 4, 6_500_000, { early: pwcInfo === "2026-2h" }),
+    row("세타원", "vacation", 3, 4_000_000, { personal: true, received: new Map([["2026-2h", 1_934_000]]) }),
+  ];
+  const before = book2h("2026-2h");
+  const after = book2h(null);
+  const rows = (book: ReturnType<typeof book2h>) => book.map((item) => ({ ...item.numbers, name: item.name }));
+  const landing = (book: ReturnType<typeof book2h>, periodId: string) =>
+    book.filter((item) => item.plan.some((plan) => plan.periodId === periodId));
+  const stored2h = [{ id: "s", name: "26-2 비정규 프로젝트", budget: 17_050_000, sortOrder: 8 }];
+  const stored1h = [{ id: "w", name: "26-W 방학 프로젝트", budget: 19_800_000, sortOrder: 3 }];
+  const groupsWithContracts = new Set(before.map((item) => item.group));
+  const incomeLines = (book: ReturnType<typeof book2h>, periodId: string, stored: typeof stored2h) => {
+    const merged = mergeIncomeLines(periodId, stored, incomeGroups(periodId, book), groupsWithContracts);
+    return [...merged.lines, ...merged.added];
+  };
+
+  it("세금 탭: 2026년 2기 부가세 예상이 90만+65만 줄고 2027년 1기가 그만큼 는다", () => {
+    const vat2 = (book: ReturnType<typeof book2h>) => vatForecast(rows(book), "2026-07-01", "2026-12-31").outputTax;
+    const vat1 = (book: ReturnType<typeof book2h>) => vatForecast(rows(book), "2027-01-01", "2027-06-30").outputTax;
+    expect(vat2(before)).toBe(480_000 + 500_000 + 900_000 + 650_000);
+    expect(vat2(before) - vat2(after)).toBe(900_000 + 650_000);
+    expect(vat1(after) - vat1(before)).toBe(900_000 + 650_000);
+    expect(vatForecast(rows(after), "2027-01-01", "2027-06-30").lines.find((line) => line.name === "PWC")?.date).toBe("2027-06-30");
+  });
+
+  it("예산의 부가세 줄: 2026-2h는 NNT·사운독만, 2027-1h는 넘어온 계약 + 계약 없는 겨울 방학 예상(1/11)", () => {
+    const vat2h = (book: ReturnType<typeof book2h>) => periodVat(landing(book, "2026-2h"), incomeLines(book, "2026-2h", stored2h));
+    const vat1h = (book: ReturnType<typeof book2h>) => periodVat(landing(book, "2027-1h"), incomeLines(book, "2027-1h", stored1h));
+    // 사용자가 손으로 적었던 값: 2026-2h 'NNT 48 + 사운독 50 + 인포 65 + PWC 90', 2027-1h '26-2 160만원 + 27-W 180만원'.
+    expect(vat2h(before).total).toBe(2_530_000);
+    expect(vat1h(before).total).toBe(3_400_000);
+    expect(vat2h(after).total).toBe(980_000);
+    expect(vat1h(after).total).toBe(3_400_000 + 1_550_000);
+    expect(vat1h(after).lines.map((line) => line.name)).toEqual(["루나르트", "모드하우스", "볼라", "PWC", "인포시즈", "26-W 방학 프로젝트"]);
+  });
+
+  it("수입 계획: 계약이 모두 다음 반기로 간 그룹의 예전 손 금액(1,705만)이 되살아나지 않는다", () => {
+    const line = (book: ReturnType<typeof book2h>) => incomeLines(book, "2026-2h", stored2h).find((item) => item.name === "26-2 비정규 프로젝트")!;
+    expect(line(before).budget).toBe(17_050_000);
+    expect(line(after)).toMatchObject({ budget: 0, contracts: [] });
+    // 계약이 아직 없는 그룹은 손으로 적은 대로 둔다.
+    expect(incomeLines(after, "2027-1h", stored1h).find((item) => item.name === "26-W 방학 프로젝트")).toMatchObject({ budget: 19_800_000, contracts: undefined });
+  });
+
+  it("예상 잔액: 부가세 줄이 있으면 계약 쪽에서는 부가세를 빼지 않는다(두 번 빼지 않음)", () => {
+    const numbers = landing(after, "2027-1h").map((item) => item.numbers);
+    expect(projectContracts(numbers)).toMatchObject({ vat: 1_600_000 + 1_550_000, payout: 6_750_000 + 4_875_000 });
+    expect(projectContracts(numbers, { vatInBudget: true })).toMatchObject({ vat: 0, vatInBudget: true, toPay: 6_750_000 + 4_875_000 });
+  });
+
+  it("수입 줄 이름에서 분기를 읽는다(법인화 전 분기는 부가세가 없다)", () => {
+    expect(groupQuarter("26-W 방학 프로젝트")).toEqual({ year: 2027, quarter: 1 });
+    expect(groupQuarter("26-2 비정규 프로젝트")).toEqual({ year: 2026, quarter: 4 });
+    expect(groupQuarter("26-1 잔금")).toBeNull();
+    expect(periodVat([], [{ name: "26-1 정규 프로젝트", budget: 19_340_000 }]).total).toBe(0);
   });
 });

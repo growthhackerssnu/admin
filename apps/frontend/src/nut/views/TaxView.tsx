@@ -774,7 +774,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             {period.contracts.lines.length > 0 && (
               <div className="nut-tax__detail">
                 <dt>
-                  프로젝트 금액 기준 (청구일 = 공급시기)
+                  프로젝트 금액 기준 (입금일, 없으면 입금 반기 말 = 공급시기)
                   <small>
                     {period.contracts.lines
                       .map((line) => `${shortDate(line.date)} ${line.name} ${money(line.supply)}`)

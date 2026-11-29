@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeName } from "@/portal/lib/normalize";
 import { memberPeople } from "@/hr/lib/memberPhotos";
 import { toPayMethod, type PayMethod } from "./payMethod";
-import { contractBook, incomeGroups, mergeIncomeLines, projectContracts, toContractInput } from "./contracts";
+import { contractBook, incomeGroups, mergeIncomeLines, periodVat, projectContracts, toContractInput } from "./contracts";
 import { assertProjectExists, assertTeamProject } from "./contractProjects";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
@@ -649,6 +649,23 @@ export async function getFinanceOverview(
   // 실제 지출은 회계 내역에서 항목별로 합산한다(저장된 spent는 쓰지 않는다). id로 이은 행은 id로, 아니면 이름으로.
   const spending = spendingByNode(rawNodes, rawLedger);
   const nodeNames = new Map(rawNodes.map((node) => [node.id, node.name]));
+  // 이 반기에 들어오는 프로젝트 계약(입금 반기 기준)과 수입 계획(프로젝트 줄은 계약에서 계산 — 같은 이름의 예전 줄은 계획 금액만 바뀐다).
+  const landing = book.rows.filter((row) => row.plan.some((item) => item.periodId === periodId));
+  const merged = mergeIncomeLines(
+    periodId,
+    incomeLines.map((line) => ({ ...line, budget: toNumber(line.budget) })),
+    incomeGroups(periodId, book.rows),
+    new Set(book.rows.filter((row) => row.numbers.supply > 0).map((row) => row.group)),
+  );
+  const allIncomeLines = [
+    ...merged.lines,
+    ...merged.added.map((line) => ({ ...line, note: null, taxClass: "taxable_gain" as const, closed: false })),
+  ];
+  // 예산 트리의 '부가세' 줄(가장 아래 지출 항목)은 손으로 적지 않고 이 반기에 들어오는 프로젝트 돈의 부가세로 계산한다.
+  // 그래서 프로젝트를 다음 반기로 옮기면 이 반기 부가세 예산이 줄고 다음 반기 것이 는다. 저장된 금액은 쓰지 않는다(DB는 그대로).
+  const parentIdSet = new Set(rawNodes.map((node) => node.parentId));
+  const vatNode = rawNodes.find((node) => node.kind === "expense" && node.name.trim() === "부가세" && !parentIdSet.has(node.id));
+  const vat = vatNode ? periodVat(landing, allIncomeLines) : null;
   const nodeSnapshots: NodeSnapshot[] = rawNodes.map((node) => ({
     id: node.id,
     name: node.name,
@@ -656,12 +673,13 @@ export async function getFinanceOverview(
     level: node.level,
     kind: node.kind,
     taxClass: node.taxClass,
-    budget: toNumber(node.budget),
+    budget: vat && node.id === vatNode?.id ? vat.total : toNumber(node.budget),
     spent: node.kind === "expense" ? (spending.get(node.id)?.spent ?? 0) : 0,
     sortOrder: node.sortOrder,
     formula: node.formula,
-    formulaKey: node.formulaKey,
-    formulaExpression: node.formulaExpression,
+    // 부가세 줄은 계산식이 있어도 쓰지 않는다(위 금액이 이긴다).
+    formulaKey: node.id === vatNode?.id ? null : node.formulaKey,
+    formulaExpression: node.id === vatNode?.id ? null : node.formulaExpression,
     note: node.note,
     active: node.active,
     billing: toBilling(node.billing),
@@ -690,6 +708,8 @@ export async function getFinanceOverview(
     const raw = rawById.get(node.id)!;
     return {
       ...serializeNode(node),
+      // 예산의 부가세 줄: 금액은 이 반기에 들어오는 프로젝트의 부가세(계약별 내역).
+      ...(vat && node.id === vatNode?.id && { vatLines: vat.lines }),
       // 종료는 어느 단계의 지출 항목에나 둘 수 있다. closed는 자기 표시, closedByParent는 상위 항목이 종료돼서 종료로 보는지.
       ...(node.kind === "expense" && { closed: raw.closed, closedByParent: inheritedClosed.has(node.id) }),
       // 아래 값은 가장 아래 지출 항목에만 있다(상위 항목은 합계라 정기 지출을 따로 두지 않는다).
@@ -790,23 +810,13 @@ export async function getFinanceOverview(
     };
   };
   const contracts = book.rows.filter((row) => row.periodId === periodId).map(contractView);
-  const landing = book.rows.filter((row) => row.plan.some((item) => item.periodId === periodId));
   const incomingContracts = landing.filter((row) => row.periodId !== periodId).map(contractView);
-  // 수입 계획: 프로젝트 줄은 계약에서 계산한다(같은 이름의 예전 줄은 계획 금액만 바뀐다).
-  const merged = mergeIncomeLines(
-    periodId,
-    incomeLines.map((line) => ({ ...line, budget: toNumber(line.budget) })),
-    incomeGroups(periodId, book.rows),
-  );
-  const allIncomeLines = [
-    ...merged.lines,
-    ...merged.added.map((line) => ({ ...line, note: null, taxClass: "taxable_gain" as const, closed: false })),
-  ];
   // 예상 잔액: 수입은 수입 계획 줄(프로젝트 줄 포함)로만 센다. 계약은 이 반기에 들어오는 것의 부가세·용역비만 뺀다.
+  // 예산에 '부가세' 줄이 있으면 부가세는 그 줄(남은 예산)로 빠지므로 계약에서는 용역비만 뺀다(두 번 빼지 않는다).
   const { lines: _lines, ...projection } = projectPeriod({
     currentCash,
     lines: projectionLines,
-    contracts: projectContracts(landing.map((row) => row.numbers)),
+    contracts: projectContracts(landing.map((row) => row.numbers), { vatInBudget: Boolean(vat) }),
     incomes: allIncomeLines.map((line) => ({
       budget: line.budget,
       actual: incomeByBucket.get(line.name) ?? 0,
