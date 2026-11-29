@@ -272,6 +272,8 @@ model Member {
   ownedEngagements    Engagement[] @relation("EngagementOwner")
   createdEngagements  Engagement[] @relation("EngagementCreator")
   engagementStageMoves Engagement[] @relation("EngagementStageSetBy")
+  researchedEngagements Engagement[] @relation("EngagementResearcher")
+  salesSettingChanges  SalesSetting[] @relation("SalesSettingChangedBy")
   engagementActivities EngagementActivity[] @relation("EngagementActivityAuthor")
 
   // hr(그핵드인) — 프로필 수정 승인 큐. 본인이 제출한 요청(alumni 포함 누구나)과
@@ -763,6 +765,14 @@ model Engagement {
   notionSyncedValues   Json?             @map("notion_synced_values")
   notionSyncedAt       DateTime?         @map("notion_synced_at")
   notionSyncError      String?           @map("notion_sync_error")
+  // 수주 관리(src/dh/lib/crm/sales.ts). researcher: 노션 "사전조사 담당자"(노션 → 앱).
+  // lost_reason·recontact_on: 무산 사유(비용·데이터 미적재·사측 사정·답 없음·기타)와 재연락 시점.
+  // contract_signed_at: 확정 뒤 모두싸인 계약·NDA 서명일.
+  researcherId         String?           @map("researcher_id")
+  researcher           Member?           @relation("EngagementResearcher", fields: [researcherId], references: [id])
+  lostReason           String?           @map("lost_reason")
+  recontactOn          DateTime?         @map("recontact_on") @db.Date
+  contractSignedAt     DateTime?         @map("contract_signed_at") @db.Date
   createdAt            DateTime          @default(now()) @map("created_at")
   updatedAt            DateTime          @updatedAt @map("updated_at")
 
@@ -771,6 +781,23 @@ model Engagement {
   @@index([companyId])
   @@index([nextActionDueDate])
   @@map("engagements")
+  @@schema("dh")
+}
+
+// 수주 관리 설정(대협 설정). 한 행(id "default")만 쓴다.
+// follow_up_days: 회신 대기 팔로업 간격(일). regular_target·vacation_target: 정규(2Q·4Q)·방학(1Q·3Q) 시즌 수주 목표.
+// kickoffs: 시즌별 킥오프 날짜 덮어쓰기 {"27-1Q": "2027-01-08"}. 없는 시즌은 분기 기본값.
+model SalesSetting {
+  id             String   @id
+  followUpDays   Int      @default(4) @map("follow_up_days")
+  regularTarget  Int      @default(5) @map("regular_target")
+  vacationTarget Int      @default(3) @map("vacation_target")
+  kickoffs       Json     @default("{}")
+  changedById    String?  @map("changed_by_id")
+  changedBy      Member?  @relation("SalesSettingChangedBy", fields: [changedById], references: [id])
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("sales_settings")
   @@schema("dh")
 }
 

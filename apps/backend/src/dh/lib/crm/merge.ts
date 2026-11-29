@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { ApiError } from "@/dh/lib/errors";
+import { companyKey, matchCompany, nameCandidates, type CompanyRef } from "./notionPipelineMap";
 
 type Tx = Prisma.TransactionClient;
 
@@ -191,4 +192,27 @@ export async function mergeCompanies(tx: Tx, targetId: string, sourceId: string)
   });
   await tx.company.delete({ where: { id: sourceId } });
   return { target: { id: target.id, name: target.name }, source: { id: source.id, name: source.name }, counts: result };
+}
+
+/**
+ * 이름으로 고른 두 기업 합치기 계획(스크립트용, 읽기만). 이름 비교는 노션 동기화와 같은 companyKey(공백·대소문자·법인 표기 무시).
+ *  merge  원래 기업이 따로 있다 → mergeCompanies(대상, 원래). 원래 이름은 별칭으로 남는다.
+ *  alias  원래 기업은 없고(이미 합쳤거나 노션이 대상에 붙였다) 대상 별칭에 원래 이름이 없다 → 별칭만 더한다.
+ *  done   이미 대상의 이름·별칭으로 찾힌다.
+ */
+export type NamedMergePlan =
+  | { kind: "merge"; target: CompanyRef; source: CompanyRef }
+  | { kind: "alias"; target: CompanyRef }
+  | { kind: "done"; target: CompanyRef }
+  | { kind: "missing"; reason: string };
+export function planNamedMerge(companies: CompanyRef[], targetName: string, sourceName: string): NamedMergePlan {
+  const targets = companies.filter((c) => companyKey(c.name) === companyKey(targetName));
+  if (targets.length !== 1) return { kind: "missing", reason: `"${targetName}" 기업이 ${targets.length}곳입니다.` };
+  const target = targets[0]!;
+  const sources = companies.filter(
+    (c) => c.id !== target.id && [c.name, ...c.aliases].some((n) => companyKey(n) === companyKey(sourceName)),
+  );
+  if (sources.length > 1) return { kind: "missing", reason: `"${sourceName}" 기업이 ${sources.length}곳입니다.` };
+  if (sources[0]) return { kind: "merge", target, source: sources[0] };
+  return matchCompany(nameCandidates(sourceName), [target]) ? { kind: "done", target } : { kind: "alias", target };
 }

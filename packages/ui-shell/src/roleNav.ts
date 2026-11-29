@@ -13,6 +13,7 @@ export type Role = "admin" | "acting" | "alumni";
 export type AppKey =
   | "admin"
   | "dh"
+  | "dhSales"
   | "dhCompanies"
   | "dhExcluded"
   | "dhSettings"
@@ -36,6 +37,7 @@ export const isExternalPath = (path: string) => /^https?:\/\//.test(path);
 export const APP_PATH: Record<AppKey, string> = {
   admin: "/admin",
   dh: "/dh",
+  dhSales: "/dh?view=sales",
   dhCompanies: "/dh?view=contact-history",
   dhExcluded: "/dh?view=auto-excluded",
   dhSettings: "/dh?view=settings",
@@ -55,6 +57,7 @@ export const APP_PATH: Record<AppKey, string> = {
 export const APP_LABEL: Record<AppKey, string> = {
   admin: "관리자",
   dh: "신규 기업 발굴",
+  dhSales: "수주 관리",
   dhCompanies: "기업 관리",
   dhExcluded: "자동 제외된 기업",
   dhSettings: "대협 설정",
@@ -78,7 +81,7 @@ export const APP_LABEL: Record<AppKey, string> = {
 export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: readonly AppKey[] }> = [
   { key: "admin", label: "관리자", apps: ["admin"] },
   { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
-  { key: "partnership", label: "대외협력", apps: ["projects", "dh", "dhCompanies", "dhExcluded", "dhSettings"] },
+  { key: "partnership", label: "대외협력", apps: ["dhSales", "projects", "dh", "dhCompanies", "dhExcluded", "dhSettings"] },
   { key: "hr", label: "HR", apps: ["hr", "quest"] },
   { key: "pr", label: "PR", apps: ["siteView", "site", "approvals"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
@@ -106,6 +109,7 @@ const ACTING_APPS: AppKey[] = [
   "nutBudget",
   "nutTax",
   "attendance",
+  "dhSales",
   "projects",
   "dh",
   "dhCompanies",

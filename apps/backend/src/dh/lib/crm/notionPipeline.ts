@@ -166,6 +166,10 @@ export type RowPlan =
       ownerId: string;
       ownerMatched: boolean;
       startedAt: Date | null;
+      /** 노션 사전조사 담당자 → 컨택 researcher_id. undefined면 그대로 둔다(노션 → 앱 한 방향). */
+      researcherId: string | undefined;
+      /** 노션 사전조사 담당자 id들. notion_synced_values.researchers에 남겨 다음 번에 바뀌었는지 가른다. */
+      researcherNotionIds: string[];
     };
 
 export async function planRow(ctx: SyncContext, row: PipelineRow): Promise<RowPlan> {
@@ -203,6 +207,13 @@ export async function planRow(ctx: SyncContext, row: PipelineRow): Promise<RowPl
   const meeting = merge.toApp.meetingAt ? planMeeting(engagement?.activities ?? [], merge.toApp.meetingAt, ctx.now) : { kind: "none" as const };
   const attendeeIds = [...new Set(row.attendees.map((u) => matchMember(u, ctx.members)).filter((id): id is string => Boolean(id)))];
   const ownerUser = [...row.researchers, ...row.attendees].map((u) => matchMember(u, ctx.members)).find(Boolean);
+  // 사전조사 담당자: 노션 사람 → 회원. 노션 쪽이 지난번과 달라졌을 때만 옮긴다(앱에서 바꾼 값을 매번 덮지 않게).
+  // 노션 사람 칸은 노션 사용자 id가 있어야 써서 앱 → 노션으로는 쓰지 않는다. 노션에서 지운 값은 앱에 남긴다.
+  const researcherNotionIds = row.researchers.map((u) => u.id).sort();
+  const prevResearchers = (linked?.notionSyncedValues as { researchers?: string[] } | null)?.researchers;
+  const researcherChanged = !prevResearchers || [...prevResearchers].sort().join() !== researcherNotionIds.join();
+  const researcherMatch = row.researchers.map((u) => matchMember(u, ctx.members)).find(Boolean) ?? undefined;
+  const researcherId = researcherChanged && researcherMatch && researcherMatch !== engagement?.researcherId ? researcherMatch : undefined;
   const startedAt =
     row.firstReplyAt && (!engagement || row.firstReplyAt < engagement.startedAt) ? row.firstReplyAt : null;
   return {
@@ -217,6 +228,8 @@ export async function planRow(ctx: SyncContext, row: PipelineRow): Promise<RowPl
     ownerId: ownerUser ?? ctx.actorId,
     ownerMatched: Boolean(ownerUser),
     startedAt,
+    researcherId,
+    researcherNotionIds,
   };
 }
 
@@ -278,6 +291,7 @@ export async function applyPlan(
           startedAt: plan.startedAt ?? row.createdAt,
           createdById: ctx.actorId,
           notionPageId: row.pageId,
+          researcherId: plan.researcherId ?? null,
         },
         select: { id: true },
       })
@@ -316,7 +330,8 @@ export async function applyPlan(
       ...(toApp.latestStatus !== undefined ? { latestStatus: toApp.latestStatus } : {}),
       ...(toApp.quarter ? { targetQuarterId: await quarterId(tx, toApp.quarter) } : {}),
       ...(plan.startedAt && plan.engagement ? { startedAt: plan.startedAt } : {}),
-      notionSyncedValues: merge.synced as unknown as Prisma.InputJsonValue,
+      ...(plan.researcherId && plan.engagement ? { researcherId: plan.researcherId } : {}),
+      notionSyncedValues: { ...merge.synced, researchers: plan.researcherNotionIds } as unknown as Prisma.InputJsonValue,
       notionSyncedAt: ctx.now,
       notionSyncError: null,
     },

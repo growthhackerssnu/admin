@@ -28,7 +28,7 @@ export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, 
     if (input.source && current.source === "outbound_bot")
       throw new ApiError("STATE_CONFLICT", "대협봇 컨택의 출처는 바꿀 수 없습니다.");
     await assertPeople(tx, current.companyId, {
-      memberIds: input.ownerId ? [input.ownerId] : [],
+      memberIds: [input.ownerId, input.researcherId].filter((v): v is string => Boolean(v)),
       contactIds: input.counterpartContactId ? [input.counterpartContactId] : [],
     });
     if (input.targetQuarterId && !(await tx.targetQuarter.findUnique({ where: { id: input.targetQuarterId } })))
@@ -46,6 +46,12 @@ export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, 
           ? { nextActionDueDate: input.nextActionDueDate ? parseDate(input.nextActionDueDate) : null }
           : {}),
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
+        ...(input.researcherId !== undefined ? { researcherId: input.researcherId } : {}),
+        ...(input.lostReason !== undefined ? { lostReason: input.lostReason } : {}),
+        ...(input.recontactOn !== undefined ? { recontactOn: input.recontactOn ? parseDate(input.recontactOn) : null } : {}),
+        ...(input.contractSignedAt !== undefined
+          ? { contractSignedAt: input.contractSignedAt ? parseDate(input.contractSignedAt) : null }
+          : {}),
       },
     });
     if (input.stage) await changeEngagementStage(tx, { id: current.id, ...stageInputOf(current) }, input.stage, member.id);

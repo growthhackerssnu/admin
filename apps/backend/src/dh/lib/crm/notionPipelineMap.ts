@@ -72,6 +72,33 @@ export function stageToStatus(stage: PipelineStage, hasFutureMeeting: boolean): 
   return "회신 대기";
 }
 
+/**
+ * 수주 관리 파이프라인의 칸. 노션 성사 여부와 한 줄로 맞는다(stageToStatus와 같은 규칙):
+ * 논의 중·연락함이라도 앞으로의 미팅이 있으면 "미팅 예정", 논의 중인데 미팅이 지났으면 "미팅 후 회신 대기".
+ */
+export const salesColumns = ["contacted", "meeting", "after", "won", "lost"] as const;
+export type SalesColumn = (typeof salesColumns)[number];
+export const salesColumnStatus: Record<SalesColumn, string> = {
+  contacted: "회신 대기",
+  meeting: "미팅 예정",
+  after: "미팅 후 회신 대기",
+  won: "확정",
+  lost: "무산",
+};
+export const salesColumnStage: Record<SalesColumn, PipelineStage> = {
+  contacted: "contacted",
+  meeting: "discussing",
+  after: "discussing",
+  won: "won",
+  lost: "closed",
+};
+export function salesColumn(stage: PipelineStage, hasFutureMeeting: boolean): SalesColumn {
+  if (stage === "won" || stage === "completed") return "won";
+  if (stage === "closed") return "lost";
+  if (hasFutureMeeting) return "meeting";
+  return stage === "discussing" ? "after" : "contacted";
+}
+
 // --- 수주 시즌 ---
 /** "27-1Q" → { year: 2027, quarter: 1 } */
 export function parseSeason(label: string): { year: number; quarter: number } | null {
