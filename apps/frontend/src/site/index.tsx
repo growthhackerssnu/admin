@@ -27,7 +27,7 @@ import {
   type WhitepaperOption,
 } from "./content";
 import { ProjectRequests } from "./ProjectRequests";
-import { ProjectsEditor } from "./ProjectsEditor";
+import { ProjectsEditor, useFilePicker, useImageUpload } from "./ProjectsEditor";
 import "./editor.css";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -96,6 +96,11 @@ export default function SiteEditor() {
   const [frameSrc, setFrameSrc] = useState<string>(SITE_PAGES[0].file);
   const [frameKey, setFrameKey] = useState(0);
   const [image, setImage] = useState<{ id: string; index: number; src: string } | null>(null);
+  // 이미지 바꾸기 창에서 파일을 바로 올리기(공개 소개 편집기와 같은 업로드).
+  const imageUpload = useImageUpload("body");
+  const imagePicker = useFilePicker((file) =>
+    void imageUpload.upload(file).then((src) => src && setImage((current) => current && { ...current, src })),
+  );
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -370,11 +375,18 @@ export default function SiteEditor() {
             setImage(null);
           }}
         >
-          <Input
-            placeholder="https://…"
-            value={image?.src}
-            onChange={(event) => setImage((current) => current && { ...current, src: event.target.value })}
-          />
+          <div className="pi-row">
+            <Input
+              placeholder="https://…"
+              value={image?.src}
+              onChange={(event) => setImage((current) => current && { ...current, src: event.target.value })}
+            />
+            <Button onClick={imagePicker.pick} loading={imageUpload.progress !== null}>
+              파일 올리기
+            </Button>
+            {imagePicker.input}
+          </div>
+          {imageUpload.error && <Alert type="error" showIcon message={imageUpload.error} style={{ marginTop: 8 }} />}
           {image?.src && <img className="pr-image-preview" src={image.src} alt="" />}
         </Modal>
       </main>

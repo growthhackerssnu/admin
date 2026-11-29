@@ -182,3 +182,22 @@ export function quarterOptions(now = new Date()): string[] {
   for (let y = last; y >= 24; y--) for (let q = 4; q >= 1; q--) out.push(`${y}-${q}Q`);
   return out;
 }
+
+const sameId = (a: string | null, b: string) => !!a && a.replace(/-/g, "") === b.replace(/-/g, "");
+const nameKey = (name: string) => name.replace(/\s+/g, "").toLowerCase();
+
+/** "기존 썸네일 쓰기"에 보일 이미지: 지금 썸네일 → 연결한 백서의 썸네일·로고 → 같은 기업(이름이 같은) 다른 프로젝트 것. 주소가 같으면 한 번만. */
+export function pickThumbnails<T extends { url: string; label: string; notionPageId: string | null; names: string[] }>(
+  all: T[],
+  record: { notionPageId: string; nameKo: string | null; nameEn: string | null; thumbnailUrl: string | null },
+): { url: string; label: string }[] {
+  const linked = all.filter((c) => sameId(c.notionPageId, record.notionPageId));
+  const names = new Set(
+    [record.nameKo, record.nameEn, ...linked.flatMap((c) => c.names)].filter((n): n is string => !!n?.trim()).map(nameKey),
+  );
+  const sameCompany = all.filter((c) => !linked.includes(c) && c.names.some((n) => names.has(nameKey(n))));
+  const out = new Map<string, string>();
+  if (record.thumbnailUrl) out.set(record.thumbnailUrl, "지금 썸네일");
+  for (const c of [...linked, ...sameCompany]) if (!out.has(c.url)) out.set(c.url, c.label);
+  return [...out].map(([url, label]) => ({ url, label }));
+}

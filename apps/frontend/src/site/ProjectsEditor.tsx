@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
-import { Alert, Button, Checkbox, Collapse, Drawer, Dropdown, Input, Select, Tag } from "antd";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Button, Checkbox, Collapse, Drawer, Dropdown, Input, Modal, Progress, Select, Tag } from "antd";
 import type { TextAreaRef } from "antd/es/input/TextArea";
 import type { PublicProject, WhitepaperOption } from "./content";
+import { fetchThumbnailCandidates, uploadSiteImage } from "./api";
 import { PublicBlocks } from "../projects/components/PublicBlocks";
 import {
   EXTRA_SECTIONS,
@@ -10,6 +11,7 @@ import {
   guideFor,
   introProblems,
   joinLabel,
+  pickThumbnails,
   quarterOptions,
   splitLabel,
   textToBody,
@@ -43,6 +45,140 @@ const toggleBold = (line: string) => {
   return prefix + (m ? m[1] : `**${rest}**`);
 };
 
+/** 이미지 파일 하나 올리기(진행률·오류 포함). 올린 공개 주소를 돌려주고, 실패하면 null. */
+export function useImageUpload(kind: "thumbnail" | "body") {
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const upload = async (file: File | undefined) => {
+    if (!file) return null;
+    setError(null);
+    setProgress(0);
+    try {
+      return await uploadSiteImage(file, kind, setProgress);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "이미지를 올리지 못했습니다.");
+      return null;
+    } finally {
+      setProgress(null);
+    }
+  };
+  return { upload, progress, error };
+}
+
+/** 숨긴 파일 선택창. pick()으로 열고, 고른 파일을 onFile로 넘긴다. */
+export function useFilePicker(onFile: (file: File) => void) {
+  const ref = useRef<HTMLInputElement>(null);
+  const input = (
+    <input
+      ref={ref}
+      type="file"
+      accept="image/png,image/jpeg,image/webp,image/gif"
+      hidden
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) onFile(file);
+      }}
+    />
+  );
+  return { input, pick: () => ref.current?.click() };
+}
+
+type Mode = "candidates" | "url" | null;
+
+// 썸네일: 왼쪽 미리보기(파일을 끌어다 놓아도 된다) + 파일 올리기 · 기존 썸네일 쓰기 · 주소 입력.
+// canUpload는 PR팀 편집기만(올리기는 홈페이지 저장과 같은 권한). 프로젝트 앱 요청 창은 고르기·주소만.
+function ThumbnailPicker({ record, onChange, canUpload }: { record: PublicProject; onChange: (next: PublicProject) => void; canUpload: boolean }) {
+  // 올리는 사이 다른 칸을 고쳐도 덮어쓰지 않게 가장 최근 값을 쓴다.
+  const latest = useRef({ record, onChange });
+  latest.current = { record, onChange };
+  const setUrl = (thumbnailUrl: string | null) => latest.current.onChange({ ...latest.current.record, thumbnailUrl });
+  const { upload, progress, error } = useImageUpload("thumbnail");
+  const uploadFile = async (file: File | undefined) => {
+    const url = await upload(file);
+    if (url) setUrl(url);
+  };
+  const { input, pick } = useFilePicker((file) => void uploadFile(file));
+  const [all, setAll] = useState<Awaited<ReturnType<typeof fetchThumbnailCandidates>>>([]);
+  useEffect(() => {
+    fetchThumbnailCandidates().then(setAll, () => setAll([]));
+  }, []);
+  const choices = pickThumbnails(all, record);
+  const [mode, setMode] = useState<Mode>(null);
+  const [over, setOver] = useState(false);
+  const toggle = (next: Mode) => setMode(mode === next ? null : next);
+  return (
+    <div className="pi-thumbpick">
+      <div
+        className={`pi-thumbpick__preview${over ? " is-over" : ""}`}
+        onDragOver={(e) => {
+          if (!canUpload) return;
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          if (!canUpload) return;
+          e.preventDefault();
+          setOver(false);
+          void uploadFile(e.dataTransfer.files[0]);
+        }}
+      >
+        {record.thumbnailUrl ? <img src={record.thumbnailUrl} alt="썸네일 미리보기" /> : <span>{canUpload ? "이미지를 여기에 끌어다 놓기" : "썸네일 없음"}</span>}
+      </div>
+      <div className="pi-thumbpick__side">
+        <div className="pi-toolbar">
+          {canUpload && (
+            <Button size="small" onClick={pick} loading={progress !== null}>
+              파일 올리기
+            </Button>
+          )}
+          {choices.length > 0 && (
+            <Button size="small" type={mode === "candidates" ? "primary" : "default"} onClick={() => toggle("candidates")}>
+              기존 썸네일 쓰기 ({choices.length})
+            </Button>
+          )}
+          <Button size="small" type={mode === "url" ? "primary" : "default"} onClick={() => toggle("url")}>
+            주소 입력
+          </Button>
+          {record.thumbnailUrl && (
+            <Button size="small" type="text" danger onClick={() => setUrl(null)}>
+              빼기
+            </Button>
+          )}
+        </div>
+        {input}
+        {progress !== null && <Progress percent={progress} size="small" />}
+        {error && <Alert type="error" showIcon message={error} />}
+        {mode === "candidates" && (
+          <div className="pi-thumbpick__tiles">
+            {choices.map((c) => (
+              <button
+                type="button"
+                key={c.url}
+                title={c.label}
+                className={`pi-thumbpick__tile${c.url === record.thumbnailUrl ? " is-current" : ""}`}
+                onClick={() => setUrl(c.url)}
+              >
+                <img src={c.url} alt={c.label} loading="lazy" />
+                <span>{c.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {mode === "url" && (
+          <Input
+            placeholder="https://…/thevc-logo.png"
+            value={record.thumbnailUrl ?? ""}
+            onChange={(e) => setUrl(e.target.value.trim() || null)}
+          />
+        )}
+        <span className="pr-hint">{canUpload ? "PNG·JPG·WEBP·GIF, 10MB까지 · 600px로 줄여 저장합니다." : "기존 썸네일을 고르거나 이미지 주소를 넣으세요."}</span>
+      </div>
+    </div>
+  );
+}
+
 function SectionCard({
   section,
   index,
@@ -50,7 +186,9 @@ function SectionCard({
   onChange,
   onMove,
   onRemove,
+  canUpload,
 }: {
+  canUpload: boolean;
   section: EditSection;
   index: number;
   count: number;
@@ -65,15 +203,20 @@ function SectionCard({
     const el = ref.current?.resizableTextArea?.textArea;
     if (el) onChange({ ...section, body: fn(el) });
   };
-  const addImage = () => {
-    const url = window.prompt("이미지 주소(URL)를 붙여 넣으세요.")?.trim();
-    if (!url) return;
-    edit((el) => {
-      const before = section.body.slice(0, el.selectionEnd).replace(/\s*$/, "");
-      const after = section.body.slice(el.selectionEnd).replace(/^\s*/, "");
-      return [before, url, after].filter(Boolean).join("\n\n");
-    });
+  // 이미지 주소를 커서 자리에 한 줄로 넣는다. 올리는 사이 고친 글을 덮지 않게 가장 최근 값을 쓴다.
+  const latest = useRef({ section, onChange });
+  latest.current = { section, onChange };
+  const insertImage = (url: string) => {
+    const el = ref.current?.resizableTextArea?.textArea;
+    const { section: s, onChange: change } = latest.current;
+    const at = el ? el.selectionEnd : s.body.length;
+    const before = s.body.slice(0, at).replace(/\s*$/, "");
+    const after = s.body.slice(at).replace(/^\s*/, "");
+    change({ ...s, body: [before, url, after].filter(Boolean).join("\n\n") });
   };
+  const { upload, progress, error } = useImageUpload("body");
+  const { input, pick } = useFilePicker((file) => void upload(file).then((url) => url && insertImage(url)));
+  const [pasting, setPasting] = useState<string | null>(null);
   const blocks = textToBody(section.body);
   return (
     <section className="pi-card">
@@ -115,15 +258,44 @@ function SectionCard({
             <Button size="small" onClick={() => edit((el) => editLines(el, section.body, togglePrefix("> ")))}>
               ❝ 인용
             </Button>
-            <Button size="small" onClick={addImage}>
-              이미지 추가
-            </Button>
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: [
+                  ...(canUpload ? [{ key: "file", label: "파일 올리기" }] : []),
+                  { key: "url", label: "주소 붙여넣기" },
+                ],
+                onClick: ({ key }) => (key === "file" ? pick() : setPasting("")),
+              }}
+            >
+              <Button size="small" loading={progress !== null}>
+                이미지 추가
+              </Button>
+            </Dropdown>
+            {input}
             {guide && !section.body.trim() && !guide.placeholder.startsWith("http") && (
               <Button size="small" type="link" onClick={() => onChange({ ...section, body: guide.placeholder })}>
                 예시로 시작하기
               </Button>
             )}
           </div>
+          {progress !== null && <Progress percent={progress} size="small" />}
+          {error && <Alert type="error" showIcon message={error} />}
+          <Modal
+            open={pasting !== null}
+            title="이미지 주소 붙여넣기"
+            okText="넣기"
+            cancelText="취소"
+            okButtonProps={{ disabled: !pasting?.trim() }}
+            onCancel={() => setPasting(null)}
+            onOk={() => {
+              if (pasting?.trim()) insertImage(pasting.trim());
+              setPasting(null);
+            }}
+            destroyOnClose
+          >
+            <Input autoFocus placeholder="https://…/image.png" value={pasting ?? ""} onChange={(e) => setPasting(e.target.value)} />
+          </Modal>
           <Input.TextArea
             ref={ref}
             autoSize={{ minRows: 6 }}
@@ -147,7 +319,16 @@ function SectionCard({
 /** 공개 소개 한 건의 내용(기본 정보 + 양식 구역). 백서 연결·숨김은 /pr 목록에서만 고른다.
  *  열 때 한 번 blocks를 구역으로 나누고, 고칠 때마다 blocks로 다시 합쳐 onChange로 올린다
  *  (다른 소개를 열려면 key를 바꿔 새로 그린다). */
-export function PublicProjectFields({ record, onChange }: { record: PublicProject; onChange: (next: PublicProject) => void }) {
+export function PublicProjectFields({
+  record,
+  onChange,
+  canUpload = false,
+}: {
+  record: PublicProject;
+  onChange: (next: PublicProject) => void;
+  // 이미지 파일 올리기(PR팀 편집기만 — 홈페이지 저장과 같은 권한).
+  canUpload?: boolean;
+}) {
   const [sections, setSections] = useState<EditSection[]>(() =>
     withTemplate(toSections(record.blocks)).map((s) => ({ ...s, key: crypto.randomUUID() })),
   );
@@ -210,22 +391,15 @@ export function PublicProjectFields({ record, onChange }: { record: PublicProjec
             <span>한 줄 제목 (필수 · 홈페이지 카드와 상세 맨 위에 크게 보입니다 · 줄을 바꾸면 여러 줄 제목)</span>
             <Input.TextArea
               autoSize={{ minRows: 1 }}
-              placeholder="캐릭터 개인화 추천 알고리즘 설계"
+              placeholder="LLM 기반 R&D 과제 및 기업 정보 요약 파이프라인 구축"
               value={record.headline.join("\n")}
               onChange={(e) => onChange({ ...record, headline: e.target.value.split("\n") })}
             />
           </label>
-          <label className="pr-field pi-basics__wide">
-            <span>썸네일 (기업 로고 이미지 주소)</span>
-            <div className="pi-row">
-              <Input
-                placeholder="https://…/logo.png"
-                value={record.thumbnailUrl ?? ""}
-                onChange={(e) => onChange({ ...record, thumbnailUrl: e.target.value.trim() || null })}
-              />
-              {record.thumbnailUrl && <img className="pi-thumb" src={record.thumbnailUrl} alt="썸네일 미리보기" />}
-            </div>
-          </label>
+          <div className="pr-field pi-basics__wide">
+            <span>썸네일 (기업 로고 · 예: 더브이씨 로고)</span>
+            <ThumbnailPicker record={record} onChange={onChange} canUpload={canUpload} />
+          </div>
         </div>
       </section>
 
@@ -247,6 +421,7 @@ export function PublicProjectFields({ record, onChange }: { record: PublicProjec
             setAll(next);
           }}
           onRemove={() => setAll(sections.filter((_, i) => i !== index))}
+          canUpload={canUpload}
         />
       ))}
 
@@ -397,7 +572,7 @@ export function ProjectsEditor({
         destroyOnClose
       >
         {current && editing !== null && (
-          <PublicProjectFields key={editing} record={current} onChange={(next) => set(editing, next)} />
+          <PublicProjectFields key={editing} record={current} onChange={(next) => set(editing, next)} canUpload />
         )}
       </Drawer>
     </fieldset>
