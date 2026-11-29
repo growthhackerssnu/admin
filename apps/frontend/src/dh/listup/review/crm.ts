@@ -26,6 +26,17 @@ export const activityLabels: Record<ActivityType, string> = {
   stage_change: "단계 변경",
 };
 export const manualActivityTypes: ManualActivityType[] = ["note", "meeting", "call", "email"];
+/** 노션 수주 현황의 우선순위. 서버는 앞 글자만 저장한다(src/dh/lib/crm/notionPipelineMap.ts). */
+export const priorityLabels = {
+  "1": "1 이변 없으면 진행",
+  "2": "2 긍정-보류",
+  "3": "3 중립-보류",
+  "-": "- 회신 없음",
+  "4": "4 부정-보류",
+  "5": "5 사실상 거절",
+} as const;
+export type Priority = keyof typeof priorityLabels;
+export const priorities = Object.keys(priorityLabels) as Priority[];
 
 export interface CrmContact {
   id: string;
@@ -49,8 +60,30 @@ export interface Engagement {
   nextAction: string | null;
   /** YYYY-MM-DD */
   nextActionDueDate: string | null;
+  priority: Priority | null;
+  projectKinds: string[];
+  /** 노션 주제 및 특이사항 */
+  notes: string | null;
+  /** 노션 최근 상태. 앱에서 메모를 남기면 그 메모가 된다. */
+  latestStatus: string | null;
+  notionUrl: string | null;
+  /** 마지막 노션 쓰기 실패 사유. 성공하면 null. */
+  notionSyncError: string | null;
   createdAt: string;
   updatedAt: string;
+}
+export type NotionPipelineStatus =
+  | { connected: true; databaseId: string; title: string }
+  | { connected: false; databaseId: string; message: string };
+export interface NotionImportResult {
+  rows: number;
+  companiesCreated: number;
+  engagementsCreated: number;
+  engagementsLinked: number;
+  engagementsUpdated: number;
+  meetings: number;
+  skipped: { title: string; reason: string }[];
+  errors: { title: string; message: string }[];
 }
 export interface Activity {
   id: string;
@@ -119,6 +152,7 @@ export type EngagementPatch = Partial<{
   startedAt: string;
   nextAction: string | null;
   nextActionDueDate: string | null;
+  priority: Priority | null;
 }>;
 export interface ActivityInput {
   type: ManualActivityType;
@@ -144,6 +178,9 @@ export interface CrmApi {
   addActivity(engagementId: string, input: ActivityInput): Promise<Activity>;
   updateActivity(id: string, input: ActivityInput): Promise<Activity>;
   deleteActivity(id: string): Promise<void>;
+  retryNotionSync(engagementId: string): Promise<Engagement>;
+  notionStatus(fresh?: boolean): Promise<NotionPipelineStatus>;
+  importFromNotion(): Promise<NotionImportResult>;
 }
 
 const enc = encodeURIComponent;
@@ -187,6 +224,15 @@ export class LiveCrmApi implements CrmApi {
   }
   async deleteActivity(id: string) {
     await this.send(`/engagement-activities/${enc(id)}`, "DELETE");
+  }
+  retryNotionSync(engagementId: string) {
+    return this.send<Engagement>(`/engagements/${enc(engagementId)}/notion-sync`, "POST");
+  }
+  notionStatus(fresh = false) {
+    return this.get<NotionPipelineStatus>(`/notion-pipeline${fresh ? "?fresh=1" : ""}`);
+  }
+  importFromNotion() {
+    return this.send<NotionImportResult>("/notion-pipeline", "POST");
   }
 }
 

@@ -11,6 +11,7 @@ import {
   serializeEngagement,
 } from "@/dh/lib/crm/engagement";
 import { ApiError } from "@/dh/lib/errors";
+import { queueNotionPush } from "@/dh/lib/crm/notionPipeline";
 
 // POST /engagements — 인바운드·소개·재수주 등 대협봇 밖의 컨택을 직접 등록한다. 대외협력 팀원 누구나.
 // 기업은 고르거나 새로 만들고, 상대 담당자는 고르거나 이름·직함·이메일·전화로 바로 추가한다.
@@ -18,7 +19,7 @@ import { ApiError } from "@/dh/lib/errors";
 export const POST = withListupApiHandler(async (req, { member }) => {
   requireExternalReader(member);
   const input = parseInput(createEngagementInput, await req.json().catch(() => null), "컨택 정보를 다시 확인해주세요.");
-  return withIdempotency(req, member, "POST /engagements", input, async (tx) => {
+  const result = await withIdempotency(req, member, "POST /engagements", input, async (tx) => {
     const company =
       "id" in input.company
         ? await tx.company.findUnique({ where: { id: input.company.id }, select: { id: true } })
@@ -80,4 +81,7 @@ export const POST = withListupApiHandler(async (req, { member }) => {
       });
     return { status: 201, body: { data: serializeEngagement(engagement, await memberNames(tx, [engagement.ownerId])) } };
   });
+  // 인바운드·소개 등은 노션 수주 현황에도 행을 만든다(비동기).
+  await queueNotionPush(result.body.data.id);
+  return result;
 });

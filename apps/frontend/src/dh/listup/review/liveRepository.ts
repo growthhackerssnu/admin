@@ -1,6 +1,7 @@
 import { HumanReviewApi, HumanReviewApiError, type ApiEnvelope as Envelope } from "./humanReviewApi";
 import { SavedReviewRefreshError, ReviewActionError, quarterLabel } from "./contracts";
 import { AcquisitionQuarterApi } from "./acquisitionQuarter";
+import { LiveCrmApi } from "./crm";
 import type {
   Actor,
   AcquisitionRound,
@@ -240,6 +241,9 @@ export class LiveReviewRepository implements ReviewRepository {
   private readonly api = new HumanReviewApi();
   readonly acquisitionQuarters = new AcquisitionQuarterApi(this.api);
   readonly messageTemplates = new MessageTemplateApi(this.api);
+  notionPipelineStatus(fresh = false) {
+    return new LiveCrmApi(this.api).notionStatus(fresh);
+  }
   private generations = new Map<string, { roundId: string | null; outreachId?: string; version?: number; purposeSaved?: boolean }>();
   private data: ReviewData | null = null;
   private details = new Map<string, Candidate>();

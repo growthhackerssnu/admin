@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   ArrowRightLeft,
   CalendarClock,
+  ExternalLink,
   GitMerge,
   Mail,
   Pencil,
@@ -38,6 +39,8 @@ import {
   manualSources,
   overdue,
   parseAliases,
+  priorities,
+  priorityLabels,
   sourceLabels,
   type Activity,
   type ActivityInput,
@@ -48,6 +51,7 @@ import {
   type EngagementStage,
   type ManualActivityType,
   type ManualSource,
+  type Priority,
 } from "./crm";
 import { EngagementDialog, MergeDialog, type SearchCompanies } from "./CrmDialogs";
 import "./crm.css";
@@ -184,6 +188,10 @@ export function CompanyCrmPanel({
                 onCreateProject={onCreateProject}
                 onSave={async (patch) => {
                   await api.updateEngagement(e.id, patch);
+                  await changed();
+                }}
+                onRetryNotion={async () => {
+                  await api.retryNotionSync(e.id);
                   await changed();
                 }}
               />
@@ -337,12 +345,15 @@ function EngagementCard({
   crm,
   members,
   onSave,
+  onRetryNotion,
   onCreateProject,
 }: {
   engagement: Engagement;
   crm: CompanyCrm;
   members: Actor[];
   onSave: (patch: EngagementPatch) => Promise<void>;
+  /** 노션 쓰기가 실패한 컨택을 바로 다시 맞춘다. */
+  onRetryNotion: () => Promise<void>;
   onCreateProject?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -364,6 +375,17 @@ function EngagementCard({
     } catch (err) {
       setError(message(err, "컨택을 저장하지 못했습니다."));
       return false;
+    } finally {
+      setPending(false);
+    }
+  };
+  const retryNotion = async () => {
+    setPending(true);
+    setError("");
+    try {
+      await onRetryNotion();
+    } catch (err) {
+      setError(message(err, "노션에 다시 쓰지 못했습니다."));
     } finally {
       setPending(false);
     }
@@ -499,6 +521,26 @@ function EngagementCard({
       ) : (
         <>
           <dl className="crm-facts">
+            <dt>우선순위</dt>
+            <dd>
+              <Select
+                disabled={pending}
+                value={e.priority ?? "none"}
+                onValueChange={(v) => void save({ priority: v === "none" ? null : (v as Priority) })}
+              >
+                <SelectTrigger size="sm" aria-label="우선순위" className="crm-priority-trigger">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="dw-select-content">
+                  <SelectItem value="none">미정</SelectItem>
+                  {priorities.map((p) => (
+                    <SelectItem key={p} value={p}>
+                      {priorityLabels[p]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </dd>
             <dt>담당</dt>
             <dd>{e.owner.name}</dd>
             <dt>상대 담당자</dt>
@@ -526,8 +568,40 @@ function EngagementCard({
                 <span className="hw-muted">없음</span>
               )}
             </dd>
+            {e.latestStatus && (
+              <>
+                <dt>최근 상태</dt>
+                <dd className="crm-multiline">{e.latestStatus}</dd>
+              </>
+            )}
+            {(e.notes || e.projectKinds.length > 0) && (
+              <>
+                <dt>주제·특이사항</dt>
+                <dd className="crm-multiline">
+                  {e.projectKinds.length > 0 && <span className="crm-due">[{e.projectKinds.join(", ")}] </span>}
+                  {e.notes}
+                </dd>
+              </>
+            )}
           </dl>
+          {e.notionSyncError && (
+            <p className="crm-notion-error" role="alert">
+              <WorkspaceStatus tone="danger">노션 동기화 실패</WorkspaceStatus>
+              <span className="hw-muted">{e.notionSyncError}</span>
+              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void retryNotion()}>
+                다시 시도
+              </Button>
+            </p>
+          )}
           <div className="crm-actions">
+            {e.notionUrl && (
+              <Button variant="ghost" size="sm" asChild>
+                <a href={e.notionUrl} target="_blank" rel="noreferrer">
+                  <ExternalLink size={14} />
+                  노션에서 열기
+                </a>
+              </Button>
+            )}
             <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
               <Pencil size={14} />
               편집
