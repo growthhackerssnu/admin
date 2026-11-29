@@ -37,3 +37,35 @@ html.ghs-editing [data-linked="logos"]::before {
 /* 첫 화면 연락처의 전화번호(tel: 링크) — 글자색 그대로 */
 [data-ghs-leader="contacts"] a[href^="tel:"] { color: inherit; text-decoration: none; }
 [data-ghs-leader="contacts"] a[href^="tel:"]:hover { text-decoration: underline; }
+
+/* 첫 화면 로고 줄: 정사각 칸(174px)과 원본 슬릭 점 자리(103px) 때문에 위아래가 휑했다. 로고 높이만큼만 쓴다. */
+html body [data-linked="logos"] .slick.slick-slider { margin-bottom: 0 !important; }
+html body [data-linked="logos"] .slick .sync-item .item-wrap { height: 88px !important; padding: 0 !important; }
+html body .userEL20792011 { padding-top: 60px !important; padding-bottom: 60px !important; }
+@media (max-width: 767px) {
+  html body [data-linked="logos"] .slick .sync-item .item-wrap { height: 56px !important; }
+  html body .userEL20792011 { padding-top: 32px !important; padding-bottom: 32px !important; }
+}
+
+/* 첫 화면 연락처: 라벨 칸(col-md-2)이 좁아 "사업자등록번호"가 두 줄로 넘쳤다. 라벨 칸을 글자 폭에 맞춘다. */
+[data-ghs-leader="contacts"] .item { display: flex; }
+[data-ghs-leader="contacts"] .item > .caption-box { flex: 0 0 132px; width: 132px !important; padding-right: 16px !important; white-space: nowrap; float: none; }
+[data-ghs-leader="contacts"] .item > .caption-box + div { flex: 1 1 auto; width: auto !important; min-width: 0; float: none; }
+
+/* 푸터 SNS 아이콘: 좁은 화면에서 저작권 문구 옆에 다 못 들어가 한 개만 아랫줄로 떨어졌다. 모바일은 문구 아래 한 줄로. */
+@media (max-width: 767px) {
+  .cl-footer-company-info > div > span { display: block; margin-bottom: 14px; }
+  .cl-footer-company-info img.fr-fir { float: none !important; display: inline-block; margin: 0 18px 0 0 !important; }
+}
+img[data-external-link] { cursor: pointer; }
+
+@media (max-width: 767px) {
+  /* 모바일: 화살표가 로고를 덮어서 숨기고(자동으로 흐른다), 연락처 위 빈 줄(<br>)을 뺀다. */
+  html body [data-linked="logos"] .slick-arrow { display: none !important; }
+  html body [data-linked="logos"] .slick-list { margin: 0 16px; }
+  html body .userEL16999496 { padding-top: 36px !important; }
+  [data-ghs-leader="contacts"] .item > .caption-box { flex-basis: 118px; width: 118px !important; }
+  [data-ghs-leader="contacts"] .caption-text > div:has(> br:only-child),
+  [data-ghs-leader="contacts"] .content-text > div:has(> br:only-child),
+  [data-ghs-leader="contacts"] .cl_caption > div:has(> br:only-child) { display: none; }
+}

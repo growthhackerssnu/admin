@@ -663,6 +663,14 @@
     post({ type: "ghs-ready", page: PAGE, id: params.get("id") });
   }
 
+  // 원본 편집기가 이미지에 단 바깥 링크(푸터 SNS 아이콘 등). 원본 JS가 없어 눌러도 안 열리던 것을 연다.
+  if (!EDIT)
+    document.addEventListener("click", function (event) {
+      var img = event.target && event.target.closest && event.target.closest("img[data-external-link]");
+      var url = img && img.getAttribute("data-external-link");
+      if (url && /^https?:\/\//.test(url)) window.open(url, "_blank", "noopener");
+    });
+
   // ---------- 시작 ----------
   if (EDIT) {
     startEditing();
