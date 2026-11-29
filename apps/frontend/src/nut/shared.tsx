@@ -67,6 +67,34 @@ export function incomeCategories(data: FinanceOverview) {
   return [...names];
 }
 
+// 항목 고르기: 지출은 예산 항목 id로 고른다(항목 이름을 바꿔도 거래가 그 항목에 남는다), 수입은 수입 계획 이름.
+export function categoryOptions(data: FinanceOverview, type: "income" | "expense") {
+  return type === "expense"
+    ? expenseCategories(data).map((node) => ({ value: node.id, label: node.name }))
+    : incomeCategories(data).map((name) => ({ value: name, label: name }));
+}
+
+// 고른 값(지출은 항목 id, 수입은 이름) → 저장할 이름과 항목 id.
+export function pickCategory(data: FinanceOverview, value: string) {
+  const node = data.budgetTree.find((item) => item.id === value);
+  return node
+    ? { bucket: node.name, budgetNodeId: node.id }
+    : { bucket: value, budgetNodeId: null };
+}
+
+// 항목 이름(지금 이름). 기록한 뒤 항목 이름이 바뀌었으면 마우스를 올리면 기록 당시 이름이 보인다.
+export function BucketName({
+  row,
+}: {
+  row: { bucket: string; bucketRecorded?: string };
+}) {
+  return row.bucketRecorded ? (
+    <span title={`기록 당시 이름: ${row.bucketRecorded}`}>{row.bucket}</span>
+  ) : (
+    <>{row.bucket}</>
+  );
+}
+
 // 항목이 속한 대분류 이름. 목록에서 "어디에 쓴 돈인지"를 한눈에 보여주는 데 쓴다.
 export function majorOf(data: FinanceOverview, name: string) {
   const byId = new Map(data.budgetTree.map((node) => [node.id, node]));

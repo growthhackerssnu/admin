@@ -6,7 +6,9 @@ import { claimApi } from "../api";
 import {
   defaultDate,
   defaultTeamId,
-  expenseCategories,
+  BucketName,
+  categoryOptions,
+  pickCategory,
   money,
   payMethodChipClass,
   payMethodLabel,
@@ -118,7 +120,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
             photo={claim.claimantPhoto}
           /> · {shortDate(claim.date)} 사용 ·{" "}
           <span className={uncategorized ? "nut-negative" : undefined}>
-            {uncategorized ? "예산 항목 미정" : claim.bucket}
+            {uncategorized ? "예산 항목 미정" : <BucketName row={claim} />}
           </span>
           {claim.source === "Slack" ? " · Slack으로 접수" : ""}
         </span>
@@ -309,9 +311,11 @@ function RejectForm({ claim, onDone }: FormProps) {
 function PayForm({ claim, onDone }: FormProps) {
   const { data, run } = useNut();
   const [date, setDate] = useState(defaultDate(data.period));
+  // 예산 항목은 id로 고른다. 아직 못 이은 청구서(이름만 있음)는 그 이름을 보여주고, 안 바꾸면 그 이름으로 지급한다.
   const [bucket, setBucket] = useState(
     claim.bucket === "미분류" ? "" : claim.bucket,
   );
+  const [budgetNodeId, setBudgetNodeId] = useState(claim.budgetNodeId);
   const [teamId, setTeamId] = useState<string | undefined>(
     defaultTeamId(data, claim.bucket),
   );
@@ -331,14 +335,13 @@ function PayForm({ claim, onDone }: FormProps) {
         <Select
           showSearch
           placeholder="어느 예산에서?"
-          value={bucket || undefined}
-          options={expenseCategories(data).map((node) => ({
-            value: node.name,
-            label: node.name,
-          }))}
+          value={budgetNodeId ?? (bucket || undefined)}
+          options={categoryOptions(data, "expense")}
           onChange={(value) => {
-            setBucket(value);
-            setTeamId(defaultTeamId(data, value));
+            const picked = pickCategory(data, value);
+            setBucket(picked.bucket);
+            setBudgetNodeId(picked.budgetNodeId ?? undefined);
+            setTeamId(defaultTeamId(data, picked.bucket));
           }}
         />
       </label>
@@ -371,7 +374,7 @@ function PayForm({ claim, onDone }: FormProps) {
           onClick={async () => {
             if (
               await run(
-                () => claimApi.pay(claim.id, date, bucket, teamId),
+                () => claimApi.pay(claim.id, date, budgetNodeId, teamId),
                 claim.prepaid
                   ? `${claim.claimant}님에게 ${money(claim.amount)} 지급을 기록했습니다.`
                   : `${payMethodLabel[claim.payMethod]} ${money(claim.amount)} 결제를 기록했습니다.`,

@@ -1,5 +1,5 @@
 import { AppButton as Button } from "@/components/ui/app-button";
-import { Meter, money, shortDate, signed, useNut } from "../shared";
+import { BucketName, Meter, money, shortDate, signed, useNut } from "../shared";
 
 type Tab = "ledger" | "claims" | "budget";
 
@@ -76,7 +76,7 @@ export default function OverviewView({
                     <strong>{claim.detail}</strong>
                     <span>
                       {claim.claimant} · {shortDate(claim.date)} ·{" "}
-                      {claim.bucket}
+                      <BucketName row={claim} />
                     </span>
                   </div>
                   <div className="nut-list__end">
@@ -146,7 +146,7 @@ export default function OverviewView({
                 <div>
                   <strong>{entry.detail}</strong>
                   <span>
-                    {shortDate(entry.date)} · {entry.bucket}
+                    {shortDate(entry.date)} · <BucketName row={entry} />
                     {entry.claimant ? ` · ${entry.claimant}` : ""}
                   </span>
                 </div>

@@ -119,7 +119,12 @@ export interface LedgerEntry {
   date: string;
   month: number;
   type: LedgerType;
+  // 항목 이름. 예산 항목에 이어져 있으면 그 항목의 지금 이름이다.
   bucket: string;
+  // 기록 당시 이름. 그 뒤 항목 이름을 바꿔 지금 이름과 다를 때만 있다(툴팁).
+  bucketRecorded?: string;
+  // 이은 예산 항목(지출만). 없으면 이름으로 집계된다.
+  budgetNodeId?: string;
   detail: string;
   income: number;
   expense: number;
@@ -239,7 +244,10 @@ export interface Claim {
   // 회원 ID로 찾은 청구자의 그핵드인 페이지·사진. 없으면 화면이 이름으로 찾는다.
   claimantPersonId?: string;
   claimantPhoto?: string;
+  // 예산 항목 이름(이어져 있으면 지금 이름). Slack으로 들어오면 '미분류'.
   bucket: string;
+  bucketRecorded?: string;
+  budgetNodeId?: string;
   status: ClaimStatus;
   source: string;
   // true = 개인카드(돌려줄 돈, 영수증 필요). payMethod === "personal_card"와 같다.
