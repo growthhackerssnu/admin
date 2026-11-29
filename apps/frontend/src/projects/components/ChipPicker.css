@@ -1,0 +1,82 @@
+/* 노션 사람·태그 속성 같은 칩 입력. 칩 모양은 상세의 .member-chip과 같다. */
+.chip-picker { position: relative; width: 100%; font-size: var(--ds-type-body-2); }
+.chip-picker__box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 6px);
+  background: var(--background);
+  cursor: text;
+}
+.chip-picker--open .chip-picker__box,
+.chip-picker__box:focus-within { border-color: var(--ring); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 20%, transparent); }
+.chip-picker--disabled .chip-picker__box { background: var(--muted); cursor: default; }
+.chip-picker__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 4px 2px 2px;
+  border-radius: 999px;
+  background: var(--ds-gray-100);
+  color: var(--ds-text-strong, inherit);
+  line-height: 20px;
+}
+.chip-picker__chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-picker__chip:not(:has(.person-avatar)) { padding-left: 8px; }
+.chip-picker__chip small,
+.chip-picker__list small { color: var(--ds-gray-600); font-size: var(--ds-type-caption); }
+.chip-picker__remove {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ds-gray-600);
+  cursor: pointer;
+}
+.chip-picker__remove:hover { background: var(--ds-gray-200); color: var(--ds-text-strong, inherit); }
+.chip-picker__input {
+  flex: 1 0 80px;
+  min-width: 80px;
+  height: 26px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.chip-picker__list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 248px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 6px);
+  background: var(--popover, var(--background));
+  color: var(--popover-foreground, inherit);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.chip-picker__list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.chip-picker__list li.is-active { background: var(--accent, var(--ds-gray-100)); }
+.chip-picker__list .chip-picker__empty { color: var(--muted-foreground); cursor: default; }
+.chip-picker__create { color: var(--ds-brand-700, var(--primary)); font-weight: 500; }

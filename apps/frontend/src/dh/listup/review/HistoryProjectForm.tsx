@@ -4,7 +4,6 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkspaceCombobox } from "@/components/ui/workspace-combobox";
-import { WorkspaceError } from "@/components/ui/workspace-error";
 import type { Actor } from "./contracts";
 import {
   Select,
@@ -26,8 +25,9 @@ export interface ProjectFormMemory {
   newDescription: string;
   project: HistoryProject;
 }
+// 등록된 프로젝트 고치기(대협 기록: 진행 상태·요약·담당자·관계자·결과 링크). 새로 만들기는
+// 프로젝트 탭과 같은 ProjectCreateForm(projects/components)이 한다.
 export function HistoryProjectForm({
-  companies,
   company,
   project,
   memory,
@@ -35,121 +35,25 @@ export function HistoryProjectForm({
   onSave,
   onCancel,
   members,
-  searchCompanies,
-  loadCompany,
 }: {
-  companies: HistoryCompany[];
   company?: HistoryCompany;
-  project?: HistoryProject;
+  project: HistoryProject;
   memory: Record<string, ProjectFormMemory>;
   pending: boolean;
-  onSave: (
-    companyId: string,
-    project: HistoryProject,
-    newCompany?: { name: string; description: string },
-  ) => Promise<boolean>;
+  onSave: (companyId: string, project: HistoryProject) => Promise<boolean>;
   onCancel: () => void;
   members?: Actor[];
-  searchCompanies?: (query: string) => Promise<HistoryCompany[]>;
-  loadCompany?: (id: string) => Promise<HistoryCompany>;
 }) {
-  const key = project?.id ?? company?.id ?? "new";
-  const liveSource = !project
-    ? company?.wonSources?.find((s) => s.quarter)
-    : undefined;
-  const inferred = (liveSource?.quarter ?? company?.wonQuarter)?.match(
-    /^(\d{4})-Q([1-4])$/,
-  );
-  const wonSource =
-    !project && !company?.projects.length
-      ? company?.sends.find((s) => s.outcome === "won")
-      : undefined;
+  const key = project.id;
   const [form, setForm] = useState<ProjectFormMemory>(
     () =>
       memory[key] ?? {
         companyId: company?.id ?? "",
         newName: "",
         newDescription: "",
-        project: project
-          ? { ...project }
-          : {
-              id: crypto.randomUUID(),
-              title: "",
-              year: inferred ? Number(inferred[1]) : null,
-              quarter: inferred ? Number(inferred[2]) : null,
-              status: null,
-              summary: "",
-              ownerName: "",
-              contactName: "",
-              resultUrl: "",
-              version: 0,
-              sourceOutreachId: company?.wonSources
-                ? liveSource?.outreachId
-                : wonSource?.id,
-              expectedSourceOutreachVersion: liveSource?.version,
-            },
+        project: { ...project },
       },
   );
-  const [query, setQuery] = useState("");
-  const [options, setOptions] = useState<HistoryCompany[]>([]);
-  const [selectedDetail, setSelectedDetail] = useState<HistoryCompany>();
-  const [searching, setSearching] = useState(false);
-  const [companyLoading, setCompanyLoading] = useState(false);
-  const [lookupError, setLookupError] = useState("");
-  useEffect(() => {
-    if (!searchCompanies) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      setSearching(true);
-      setLookupError("");
-      void searchCompanies(query)
-        .then((rows) => {
-          if (active) setOptions(rows);
-        })
-        .catch((e) => {
-          if (active)
-            setLookupError(
-              e instanceof Error ? e.message : "기업 검색에 실패했습니다.",
-            );
-        })
-        .finally(() => {
-          if (active) setSearching(false);
-        });
-    }, 300);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [query, searchCompanies]);
-  useEffect(() => {
-    if (
-      !loadCompany ||
-      !form.companyId ||
-      form.companyId === "new" ||
-      company?.id === form.companyId
-    )
-      return;
-    let active = true;
-    setSelectedDetail(undefined);
-    setCompanyLoading(true);
-    setLookupError("");
-    void loadCompany(form.companyId)
-      .then((c) => {
-        if (active) setSelectedDetail(c);
-      })
-      .catch((e) => {
-        if (active)
-          setLookupError(
-            e instanceof Error ? e.message : "관계자를 불러오지 못했습니다.",
-          );
-      })
-      .finally(() => {
-        if (active) setCompanyLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [form.companyId, loadCompany, company?.id]);
   const patch = (value: Partial<ProjectFormMemory>) =>
     setForm((old) => {
       const next = { ...old, ...value };
@@ -158,29 +62,9 @@ export function HistoryProjectForm({
     });
   const patchProject = (value: Partial<HistoryProject>) =>
     patch({ project: { ...form.project, ...value } });
-  const choices = [
-    ...new Map(
-      [
-        ...(searchCompanies && query.trim() ? [] : companies),
-        ...options,
-        ...(company ? [company] : []),
-        ...(selectedDetail &&
-        (!query.trim() || selectedDetail.name.includes(query.trim()))
-          ? [selectedDetail]
-          : []),
-      ].map((c) => [c.id, c]),
-    ).values(),
-  ];
-  const selected =
-    selectedDetail?.id === form.companyId
-      ? selectedDetail
-      : company?.id === form.companyId
-        ? company
-        : (companies.find((c) => c.id === form.companyId) ??
-          options.find((c) => c.id === form.companyId));
   const contacts = [
     ...new Map(
-      (selected?.contacts ?? []).map((c) => [
+      (company?.contacts ?? []).map((c) => [
         members ? c.contactId : c.name,
         c,
       ]),
@@ -189,15 +73,7 @@ export function HistoryProjectForm({
   const p = form.project;
   const sourceLocked = Boolean(p.sourceOutreachId);
   const missing = [
-    ...(!(form.companyId === "new" ? form.newName.trim() : form.companyId)
-      ? [
-          {
-            label: "기업",
-            id: form.companyId === "new" ? "hp-name" : "hp-company",
-          },
-        ]
-      : []),
-    ...(!p.title.trim() ? [{ label: "프로젝트명", id: "hp-title" }] : []),
+    ...(!p.title.trim() ? [{ label: "한줄설명", id: "hp-title" }] : []),
     ...(!p.year || !Number.isInteger(p.year) || p.year < 2000 || p.year > 2100
       ? [{ label: "진행 연도", id: "hp-year" }]
       : []),
@@ -212,7 +88,7 @@ export function HistoryProjectForm({
     return () => window.removeEventListener("beforeunload", guard);
   }, [memory, key]);
   const valid =
-    (form.companyId === "new" ? form.newName.trim() : form.companyId) &&
+    form.companyId &&
     p.title.trim() &&
     p.year &&
     Number.isInteger(p.year) &&
@@ -225,89 +101,21 @@ export function HistoryProjectForm({
       className="hw-project-form"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!valid || pending || companyLoading || lookupError) return;
-        if (
-          await onSave(
-            form.companyId,
-            p,
-            form.companyId === "new"
-              ? {
-                  name: form.newName.trim(),
-                  description: form.newDescription.trim(),
-                }
-              : undefined,
-          )
-        ) {
+        if (!valid || pending) return;
+        if (await onSave(form.companyId, p)) {
           delete memory[key];
           onCancel();
         }
       }}
     >
       <div className="hw-drawer-scroll">
-        {lookupError && <WorkspaceError message={lookupError} />}
         <Field>
-          <FieldLabel htmlFor="hp-company" required>
-            기업
-          </FieldLabel>
-          <WorkspaceCombobox
-            id="hp-company"
-            required
-            value={form.companyId}
-            disabled={pending || Boolean(company || project)}
-            onChange={(companyId) =>
-              patch({
-                companyId,
-                project: {
-                  ...form.project,
-                  contactId: null,
-                  contactName: "",
-                  sourceOutreachId: undefined,
-                  expectedSourceOutreachVersion: undefined,
-                },
-              })
-            }
-            onSearch={searchCompanies ? setQuery : undefined}
-            loading={searching}
-            placeholder="기업 선택"
-            searchLabel="기업명 검색"
-            options={[
-              ...choices.map((c) => ({
-                value: c.id,
-                label: c.name,
-                keywords: [c.description],
-              })),
-              { value: "new", label: "새 기업 등록" },
-            ]}
-          />
+          <FieldLabel htmlFor="hp-company">기업</FieldLabel>
+          <Input id="hp-company" disabled readOnly value={company?.name ?? ""} />
         </Field>
-        {form.companyId === "new" && (
-          <>
-            <Field>
-              <FieldLabel htmlFor="hp-name" required>
-                기업명
-              </FieldLabel>
-              <Input
-                id="hp-name"
-                required
-                disabled={pending}
-                value={form.newName}
-                onChange={(e) => patch({ newName: e.target.value })}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="hp-description">한 줄 설명</FieldLabel>
-              <Input
-                id="hp-description"
-                disabled={pending}
-                value={form.newDescription}
-                onChange={(e) => patch({ newDescription: e.target.value })}
-              />
-            </Field>
-          </>
-        )}
         <Field>
           <FieldLabel htmlFor="hp-title" required>
-            프로젝트명
+            한줄설명
           </FieldLabel>
           <Input
             id="hp-title"
@@ -363,42 +171,6 @@ export function HistoryProjectForm({
           </Field>
         </div>
         {sourceLocked && <p className="hw-muted">수주 기록의 진행 분기</p>}
-        {!project && company?.wonSources && company.wonSources.length > 0 && (
-          <Field>
-            <FieldLabel htmlFor="hp-source">연결할 수주 기록</FieldLabel>
-            <Select
-              disabled={pending}
-              value={p.sourceOutreachId ?? "none"}
-              onValueChange={(value) => {
-                const source = company.wonSources!.find(
-                  (s) => s.outreachId === value,
-                );
-                const quarter = source?.quarter?.match(/^(\d{4})-Q([1-4])$/);
-                patchProject({
-                  sourceOutreachId: source?.outreachId,
-                  expectedSourceOutreachVersion: source?.version,
-                  ...(quarter
-                    ? { year: Number(quarter[1]), quarter: Number(quarter[2]) }
-                    : {}),
-                });
-              }}
-            >
-              <SelectTrigger id="hp-source">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="dw-select-content">
-                <SelectItem value="none">수동 등록</SelectItem>
-                {company.wonSources
-                  .filter((s) => s.quarter)
-                  .map((s) => (
-                    <SelectItem key={s.outreachId} value={s.outreachId}>
-                      {s.quarter} · {s.outreachId.slice(-6)}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
         <Field>
           <FieldLabel htmlFor="hp-status" required>
             진행 상태
@@ -471,7 +243,7 @@ export function HistoryProjectForm({
           <Field>
             <FieldLabel htmlFor="hp-contact">관계자</FieldLabel>
             <Select
-              disabled={pending || companyLoading || !contacts.length}
+              disabled={pending || !contacts.length}
               value={(members ? p.contactId : p.contactName) || "none"}
               onValueChange={(value) =>
                 patchProject(
@@ -553,7 +325,7 @@ export function HistoryProjectForm({
         </Button>
         <Button
           type="submit"
-          disabled={!valid || pending || companyLoading || Boolean(lookupError)}
+          disabled={!valid || pending}
         >
           프로젝트 저장
         </Button>

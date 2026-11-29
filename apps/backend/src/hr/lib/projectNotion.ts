@@ -3,10 +3,12 @@
 // createProject() 하나뿐이고, 이 파일은 그 안에서와 상세 화면의 수정(updateProject)에서만 쓴다.
 //
 // 쓰는 속성: Name(제목, "기업 (26.4Q)" / Side면 "(26.4Q-S)"), 분기("26-4Q"), 한줄설명,
-// 기술분류(multi_select), PM·참여인원(People DB relation). "산업 분류"·"로고"는 기업 DB에서
-// 끌어오는 rollup이라 쓸 수 없다 — 고른 산업 분류는 dh.past_projects.industry_category에만 남는다.
+// 기술분류(multi_select), PM·참여인원(People DB relation), 기업(Companies DB relation).
+// "산업 분류"·"로고"는 기업 relation을 따라 끌어오는 rollup이라 프로젝트에선 못 쓴다 — 산업 분류는
+// 연결된 Companies 페이지의 multi_select에 쓴다(writeCompanyIndustry). relation 이름·Companies DB는
+// "산업 분류" rollup 설정에서 읽는다(companyLinkFromSchema).
 import { callNotionRateLimited, getNotionClient } from "./notion";
-import { memoryGet, memorySet } from "./memoryCache";
+import { memoryDelete, memoryGet, memorySet } from "./memoryCache";
 import { listChildren, PROPERTY, projectsDatabaseId, sameNotionId, TEMPLATE_TITLE, type NotionBlock } from "./whitepapers";
 
 // --- 순수 함수(테스트 대상) ---
@@ -37,6 +39,8 @@ export type ProjectPropertyInput = {
   technology?: string[];
   pmIds?: string[];
   memberIds?: string[];
+  // Companies DB 페이지 relation. property는 스키마에서 찾은 relation 이름("기업").
+  company?: { property: string; pageId: string };
 };
 
 // propertyTypes: DB 스키마의 속성 이름 → 타입("select" 등). 분기처럼 select인지 글자인지
@@ -64,7 +68,33 @@ export function toNotionProperties(
   if (input.pmIds !== undefined && propertyTypes[PROPERTY.pm] === "relation") out[PROPERTY.pm] = relation(input.pmIds);
   if (input.memberIds !== undefined && propertyTypes[PROPERTY.members] === "relation")
     out[PROPERTY.members] = relation([...(input.pmIds ?? []), ...input.memberIds]);
+  if (input.company && propertyTypes[input.company.property] === "relation")
+    out[input.company.property] = relation([input.company.pageId]);
   return out;
+}
+
+export type CompanyLink = { relation: string; databaseId: string; industryProperty: string };
+
+type SchemaProperty = {
+  type: string;
+  multi_select?: { options?: { name: string }[] };
+  relation?: { database_id?: string };
+  rollup?: { relation_property_name?: string; rollup_property_name?: string };
+};
+
+// "산업 분류" rollup이 어느 relation(→ Companies DB)의 어느 속성을 끌어오는지 읽는다.
+// rollup이 아니거나 relation을 못 찾으면 null(연결하지 않는다).
+export function companyLinkFromSchema(properties: Record<string, SchemaProperty>): CompanyLink | null {
+  const rollup = properties[PROPERTY.industry]?.rollup;
+  const relation = rollup?.relation_property_name;
+  const databaseId = relation ? properties[relation]?.relation?.database_id : undefined;
+  if (!relation || !databaseId || !rollup?.rollup_property_name) return null;
+  return { relation, databaseId, industryProperty: rollup.rollup_property_name };
+}
+
+// 이름 목록 합치기(앞뒤 공백·빈 값·중복 제거, 순서 유지).
+export function mergeNames(...lists: string[][]): string[] {
+  return [...new Set(lists.flat().map((v) => v.trim()).filter(Boolean))];
 }
 
 type RichTextItem = { plain_text?: string; href?: string | null; annotations?: Record<string, unknown> };
@@ -142,20 +172,106 @@ const SCHEMA_KEY = "projects-db-schema";
 const TEMPLATE_KEY = "projects-db-template";
 const LONG_TTL_MS = 60 * 60 * 1000;
 
-export type ProjectsSchema = { types: Record<string, string>; technologyOptions: string[] };
+export type ProjectsSchema = { types: Record<string, string>; technologyOptions: string[]; companyLink: CompanyLink | null };
 
 export async function getProjectsSchema(): Promise<ProjectsSchema> {
   const cached = memoryGet<ProjectsSchema>(SCHEMA_KEY, LONG_TTL_MS);
   if (cached) return cached;
   const notion = getNotionClient();
   const db = await callNotionRateLimited(() => notion.databases.retrieve({ database_id: projectsDatabaseId() }));
-  const properties = db.properties as Record<string, { type: string; multi_select?: { options?: { name: string }[] } }>;
+  const properties = db.properties as Record<string, SchemaProperty>;
   const schema: ProjectsSchema = {
     types: Object.fromEntries(Object.entries(properties).map(([name, p]) => [name, p.type])),
     technologyOptions: (properties[PROPERTY.technology]?.multi_select?.options ?? []).map((o) => o.name),
+    companyLink: companyLinkFromSchema(properties),
   };
   memorySet(SCHEMA_KEY, schema);
   return schema;
+}
+
+// --- Companies DB(기업 relation 대상) ---
+
+const COMPANIES_SCHEMA_KEY = "companies-db-schema";
+type CompaniesSchema = { link: CompanyLink; titleProperty: string; industryType: string | null; industryOptions: string[] };
+
+// Companies DB의 제목 속성 이름과 산업 분류 선택지. 기업 relation이 없는 DB면 null.
+export async function getCompaniesSchema(): Promise<CompaniesSchema | null> {
+  const cached = memoryGet<CompaniesSchema>(COMPANIES_SCHEMA_KEY, LONG_TTL_MS);
+  if (cached) return cached;
+  const { companyLink } = await getProjectsSchema();
+  if (!companyLink) return null;
+  const notion = getNotionClient();
+  const db = await callNotionRateLimited(() => notion.databases.retrieve({ database_id: companyLink.databaseId }));
+  const properties = db.properties as Record<string, SchemaProperty>;
+  const industry = properties[companyLink.industryProperty];
+  const schema: CompaniesSchema = {
+    link: companyLink,
+    titleProperty: Object.entries(properties).find(([, p]) => p.type === "title")?.[0] ?? "Name",
+    industryType: industry?.type ?? null,
+    industryOptions: (industry?.multi_select?.options ?? []).map((o) => o.name),
+  };
+  memorySet(COMPANIES_SCHEMA_KEY, schema);
+  return schema;
+}
+
+// 새 산업 분류 이름을 쓰면 Notion이 옵션을 만든다 — 다음 폼에서 바로 보이게 스키마 캐시를 비운다.
+export function forgetCompaniesSchema(): void {
+  memoryDelete(COMPANIES_SCHEMA_KEY);
+}
+
+// 기업 이름(+별칭)으로 Companies 페이지를 찾는다. 제목이 정확히 같은 첫 페이지.
+// create=true면 없을 때 이름만 넣어 새로 만든다. 못 찾고 안 만들면 null.
+// property는 프로젝트 쪽 relation 이름 — 그대로 ProjectPropertyInput.company로 넘기면 된다.
+export async function findCompanyPage(
+  names: string[],
+  create: boolean,
+): Promise<{ property: string; pageId: string; created: boolean } | null> {
+  const schema = await getCompaniesSchema();
+  const candidates = mergeNames(names);
+  if (!schema || !candidates.length) return null;
+  const notion = getNotionClient();
+  for (const name of candidates) {
+    const found = await callNotionRateLimited(() =>
+      notion.databases.query({
+        database_id: schema.link.databaseId,
+        filter: { property: schema.titleProperty, title: { equals: name } },
+        page_size: 1,
+      }),
+    );
+    if (found.results[0]) return { property: schema.link.relation, pageId: found.results[0].id, created: false };
+  }
+  if (!create) return null;
+  const page = await callNotionRateLimited(() =>
+    notion.pages.create({
+      parent: { database_id: schema.link.databaseId },
+      properties: { [schema.titleProperty]: { title: [{ type: "text", text: { content: candidates[0] as string } }] } },
+    }),
+  );
+  return { property: schema.link.relation, pageId: page.id, created: true };
+}
+
+// Companies 페이지의 산업 분류(multi_select)를 쓴다. merge면 지금 값에 더하고, 아니면 바꾼다.
+// 없는 이름은 Notion이 옵션으로 만든다.
+export async function writeCompanyIndustry(pageId: string, names: string[], merge: boolean): Promise<void> {
+  const schema = await getCompaniesSchema();
+  if (!schema || schema.industryType !== "multi_select") return;
+  const notion = getNotionClient();
+  const property = schema.link.industryProperty;
+  let current: string[] = [];
+  if (merge) {
+    const page = await callNotionRateLimited(() => notion.pages.retrieve({ page_id: pageId }));
+    const value = ("properties" in page ? page.properties[property] : undefined) as { multi_select?: { name: string }[] } | undefined;
+    current = (value?.multi_select ?? []).map((o) => o.name);
+  }
+  const next = mergeNames(current, names);
+  if (merge && next.length === current.length) return;
+  await callNotionRateLimited(() =>
+    notion.pages.update({
+      page_id: pageId,
+      properties: { [property]: { multi_select: next.map((name) => ({ name })) } },
+    }),
+  );
+  if (next.some((name) => !schema.industryOptions.includes(name))) forgetCompaniesSchema();
 }
 
 // 템플릿 행("백서 템플릿")의 본문을 새 페이지에 붙일 블록으로. Notion은 한 요청에 두 단계까지만
@@ -202,15 +318,21 @@ export function notionErrorMessage(err: unknown, action: string): string {
 
 // 새 프로젝트 페이지를 만들고 템플릿 본문을 붙인다. 본문 복사가 실패해도 페이지는 남기고
 // templateCopied=false로 알린다(속성은 이미 다 들어가 있다).
+// 새 기술분류 이름을 쓰면 Notion이 옵션을 만든다 — 다음 폼에서 보이게 스키마 캐시를 비운다.
+function forgetNewTechnology(technology: string[] | undefined, known: string[]): void {
+  if (technology?.some((name) => name.trim() && !known.includes(name.trim()))) memoryDelete(SCHEMA_KEY);
+}
+
 export async function createProjectPage(input: ProjectPropertyInput): Promise<{ id: string; url: string; templateCopied: boolean }> {
   const notion = getNotionClient();
-  const { types } = await getProjectsSchema();
+  const { types, technologyOptions } = await getProjectsSchema();
   const page = await callNotionRateLimited(() =>
     notion.pages.create({
       parent: { database_id: projectsDatabaseId() },
       properties: toNotionProperties(input, types) as Parameters<typeof notion.pages.create>[0]["properties"],
     }),
   );
+  forgetNewTechnology(input.technology, technologyOptions);
   let templateCopied = true;
   try {
     const blocks = await templateBlocks();
@@ -232,13 +354,16 @@ export async function createProjectPage(input: ProjectPropertyInput): Promise<{ 
 
 export async function updateProjectPage(pageId: string, input: ProjectPropertyInput): Promise<void> {
   const notion = getNotionClient();
-  const { types } = await getProjectsSchema();
+  const { types, technologyOptions } = await getProjectsSchema();
+  const properties = toNotionProperties(input, types);
+  if (!Object.keys(properties).length) return;
   await callNotionRateLimited(() =>
     notion.pages.update({
       page_id: pageId,
-      properties: toNotionProperties(input, types) as Parameters<typeof notion.pages.update>[0]["properties"],
+      properties: properties as Parameters<typeof notion.pages.update>[0]["properties"],
     }),
   );
+  forgetNewTechnology(input.technology, technologyOptions);
 }
 
 // DB 저장이 실패했을 때 방금 만든 페이지를 되돌린다(Notion 휴지통으로).
@@ -250,7 +375,7 @@ export async function archiveProjectPage(pageId: string): Promise<void> {
 // 수정 권한 판단과 쓰기 전 확인용. Projects DB의 페이지가 아니면 null.
 export async function readProjectPage(
   pageId: string,
-): Promise<{ id: string; name: string; pmIds: string[]; memberIds: string[] } | null> {
+): Promise<{ id: string; name: string; pmIds: string[]; memberIds: string[]; companyIds: string[] } | null> {
   const notion = getNotionClient();
   const page = await callNotionRateLimited(() => notion.pages.retrieve({ page_id: pageId })).catch((err: unknown) => {
     if ((err as { code?: string })?.code === "object_not_found") return null;
@@ -266,5 +391,6 @@ export async function readProjectPage(
     name: (props[PROPERTY.title]?.title ?? []).map((t) => t.plain_text ?? "").join(""),
     pmIds: ids(props[PROPERTY.pm]),
     memberIds: ids(props[PROPERTY.members]),
+    companyIds: ids(props[(await getProjectsSchema()).companyLink?.relation ?? "기업"]),
   };
 }

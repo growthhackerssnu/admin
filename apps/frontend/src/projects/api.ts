@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase";
 import type { PublicProject, SiteProjectBlock } from "../site/content";
+import type { CreateProjectPayload } from "./lib/projectForm";
 
 // Projects 앱(/projects) API. 백엔드 경로는 /api/v1/whitepapers다(/api/v1/projects는 dh가 쓴다).
 const baseUrl = (
@@ -203,21 +204,8 @@ export function getProjectOptions(): Promise<ProjectOptions> {
   return request<ProjectOptions>("/api/v1/whitepapers/options");
 }
 
-export interface CreateProjectInput {
-  company: { id: string } | { name: string };
-  pageName?: string;
-  title: string;
-  year: number;
-  quarter: number;
-  side?: boolean;
-  technology?: string[];
-  industry?: string[];
-  pmIds?: string[];
-  memberIds?: string[];
-}
-
 export async function createProject(
-  input: CreateProjectInput,
+  input: CreateProjectPayload,
 ): Promise<{ notionPageId: string; templateCopied: boolean }> {
   const result = await request<{ notionPageId: string; templateCopied: boolean }>(
     "/api/v1/whitepapers",
@@ -231,6 +219,7 @@ export interface UpdateProjectInput {
   pmIds?: string[];
   memberIds?: string[];
   oneLiner?: string;
+  industry?: string[];
   technology?: string[];
   year?: number;
   quarter?: number;

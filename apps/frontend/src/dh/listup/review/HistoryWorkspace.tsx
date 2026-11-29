@@ -61,7 +61,27 @@ import {
   HistoryProjectForm,
   type ProjectFormMemory,
 } from "./HistoryProjectForm";
+import { ProjectCreateForm } from "../../../projects/components/ProjectCreateForm";
+import type { CreateProjectPayload } from "../../../projects/lib/projectForm";
 import "./history-workspace.css";
+
+// 만들기 폼 본문 → 목업 저장소도 알아듣는 이력 프로젝트(실서버는 command.create를 그대로 보낸다).
+function historyProjectFromPayload(payload: CreateProjectPayload): HistoryProject {
+  return {
+    id: crypto.randomUUID(),
+    title: payload.title,
+    year: payload.year,
+    quarter: payload.quarter,
+    status: payload.status,
+    summary: payload.summary ?? "",
+    ownerName: "",
+    contactName: "",
+    resultUrl: payload.resultUrl ?? "",
+    version: 0,
+    sourceOutreachId: payload.sourceOutreachId,
+    expectedSourceOutreachVersion: payload.expectedSourceOutreachVersion,
+  };
+}
 
 const initialFilters = (): Filters => ({
   query: "",
@@ -1066,24 +1086,66 @@ export function HistoryWorkspace({
           {mode === "project" &&
             data?.canManage &&
             !detailPending &&
-            !detailError && (
-              <HistoryProjectForm
-                key={project?.id ?? selected?.id ?? "new"}
-                companies={companies}
-                company={addingProject ? undefined : selected}
-                project={project}
-                memory={memory.projects}
-                pending={actionPending}
-                members={live ? data.members : undefined}
+            !detailError &&
+            !project && (
+              // 만들기는 프로젝트 탭 "프로젝트 만들기"와 같은 폼·같은 본문이다.
+              <ProjectCreateForm
+                key={addingProject ? "new" : (selected?.id ?? "new")}
+                lockedCompany={
+                  !addingProject && selected
+                    ? { id: selected.id, name: selected.name }
+                    : undefined
+                }
+                sources={addingProject ? undefined : selected?.wonSources}
+                defaultQuarter={
+                  addingProject
+                    ? undefined
+                    : selected?.wonQuarter?.replace(/^(\d{4})-Q([1-4])$/, "$1-$2")
+                }
                 searchCompanies={live ? searchCompanies : undefined}
-                loadCompany={live ? fetchCompany : undefined}
+                submitting={actionPending}
+                bodyClassName="hw-drawer-scroll"
+                footerClassName="hw-composer-footer"
                 onCancel={() => {
                   if (addingProject) setAddingProject(false);
                   else setMode("detail");
                 }}
-                onSave={(id, project, newCompany) =>
-                  execute({ type: "project", project, newCompany }, id)
-                }
+                onSubmit={async (payload) => {
+                  const saved = await execute(
+                    {
+                      type: "project",
+                      project: historyProjectFromPayload(payload),
+                      newCompany:
+                        "name" in payload.company
+                          ? {
+                              name: payload.company.name,
+                              description: payload.company.description ?? "",
+                            }
+                          : undefined,
+                      create: payload,
+                    },
+                    "id" in payload.company ? payload.company.id : "new",
+                  );
+                  if (!saved) return;
+                  if (addingProject) setAddingProject(false);
+                  else setMode("detail");
+                }}
+              />
+            )}
+          {mode === "project" &&
+            data?.canManage &&
+            !detailPending &&
+            !detailError &&
+            project && (
+              <HistoryProjectForm
+                key={project.id}
+                company={selected}
+                project={project}
+                memory={memory.projects}
+                pending={actionPending}
+                members={live ? data.members : undefined}
+                onCancel={() => setMode("detail")}
+                onSave={(id, project) => execute({ type: "project", project }, id)}
               />
             )}
           {mode === "compose" &&

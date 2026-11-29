@@ -163,7 +163,6 @@ export function ProjectDetail() {
         {editing && project && (
           <ProjectEditModal
             project={project}
-            token={session.access_token}
             userId={session.user.id}
             onClose={() => setEditing(false)}
             onSaved={() => {

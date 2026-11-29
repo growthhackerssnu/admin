@@ -5,9 +5,12 @@ import { prisma } from "@/lib/prisma";
 import { hasOpsRole } from "@/portal/lib/opsRoles";
 import { getPeopleList } from "@/hr/lib/peopleCache";
 import { invalidateWhitepaperList } from "@/hr/lib/whitepapers";
+import { companyName as companyFromTitle } from "@/hr/lib/projectTextMatch";
 import {
   archiveProjectPage,
   createProjectPage,
+  findCompanyPage,
+  writeCompanyIndustry,
   isSideName,
   notionErrorMessage,
   projectPageName,
@@ -99,6 +102,34 @@ export function assertQuarterMatchesSource(
     });
 }
 
+const names = z.array(z.string().trim().min(1).max(100)).max(30);
+const personIds = z.array(z.string().min(1).max(64)).max(50);
+
+// 두 화면(프로젝트 탭 "프로젝트 만들기", 기업 관리 "협업 추가")이 같은 폼으로 보내는 같은 본문.
+// POST /api/v1/whitepapers와 POST /api/v1/projects가 이것 하나로 검사한다.
+export const createProjectBody = z.object({
+  company: z.union([
+    z.object({ id: z.string().min(1) }).strict(),
+    z.object({ name: z.string().trim().min(1).max(200), description: z.string().trim().max(1000).optional() }).strict(),
+  ]),
+  pageName: z.string().trim().max(200).optional(),
+  title: projectFields.title, // 한줄설명
+  year: projectFields.year,
+  quarter: projectFields.quarter,
+  side: z.boolean().optional(),
+  status: projectFields.status,
+  summary: projectFields.summary.optional(),
+  resultUrl: projectFields.resultUrl.optional(),
+  ownerId: projectFields.ownerId.optional(),
+  contactId: projectFields.contactId.optional(),
+  technology: names.optional(),
+  industry: names.optional(),
+  pmIds: personIds.optional(),
+  memberIds: personIds.optional(),
+  sourceOutreachId: z.string().min(1).optional(),
+  expectedSourceOutreachVersion: z.number().int().positive().optional(),
+}).strict();
+
 // ---------------------------------------------------------------------------
 // 프로젝트를 새로 만드는 경로는 이 함수 하나뿐이다. 프로젝트 = Notion Projects DB 한 페이지 =
 // dh.past_projects 한 행(notionPageId로 1:1). 대협 "협업 추가"(POST /api/v1/projects)와
@@ -117,7 +148,7 @@ export type CreateProjectInput = {
   side?: boolean;
   pageName?: string; // Notion 제목. 없으면 "기업 (26.4Q)"
   technology?: string[];
-  industry?: string[]; // Notion에선 기업 DB rollup이라 못 쓴다 — DB에만 남는다
+  industry?: string[]; // Notion에선 기업 DB rollup — 연결된 Companies 페이지의 산업 분류에 더한다
   pmIds?: string[];
   memberIds?: string[];
   status?: z.infer<typeof projectStatus> | null;
@@ -134,14 +165,19 @@ const duplicateSource = (projectId: string) =>
 
 // 기업·수주 출처·담당자 확인. Notion을 만들기 전(prisma)과 트랜잭션 안(tx)에서 두 번 부른다.
 // 새 기업이면 companyId 없이 이름만 돌려준다(만들기는 트랜잭션 안에서만).
-async function checkCreateInput(db: Tx, input: CreateProjectInput): Promise<{ companyId: string | null; companyName: string }> {
+async function checkCreateInput(
+  db: Tx,
+  input: CreateProjectInput,
+): Promise<{ companyId: string | null; companyName: string; aliases: string[] }> {
   let companyId: string | null = null;
   let companyName: string;
+  let aliases: string[] = [];
   if ("id" in input.company) {
-    const company = await db.company.findUnique({ where: { id: input.company.id }, select: { id: true, name: true } });
+    const company = await db.company.findUnique({ where: { id: input.company.id }, select: { id: true, name: true, aliases: true } });
     if (!company) throw new ApiError("VALIDATION_ERROR", "기업을 찾지 못했습니다.", { fieldErrors: { company: "없는 기업" } });
     companyId = company.id;
     companyName = company.name;
+    aliases = company.aliases;
   } else {
     // 이름이 같은 기업을 자동으로 합치지 않는다. 후보를 돌려주고 사람이 고르게 한다.
     const same = await db.company.findMany({
@@ -179,7 +215,7 @@ async function checkCreateInput(db: Tx, input: CreateProjectInput): Promise<{ co
     assertQuarterMatchesSource(source, input.year, input.quarter);
   }
   await assertProjectRefs(db, companyId ?? "", input);
-  return { companyId, companyName };
+  return { companyId, companyName, aliases };
 }
 
 const sameIdKey = (id: string) => id.replace(/-/g, "");
@@ -204,7 +240,14 @@ export async function createProject<R>(
   commit: (write: (tx: Tx) => Promise<PastProject>) => Promise<R>,
 ): Promise<{ result: R; templateCopied: boolean }> {
   const people = [...(input.pmIds ?? []), ...(input.memberIds ?? [])];
-  const [{ companyName }] = await Promise.all([checkCreateInput(prisma, input), assertKnownPeople(people)]);
+  const [{ companyName, aliases }] = await Promise.all([checkCreateInput(prisma, input), assertKnownPeople(people)]);
+
+  // Notion 기업 relation(산업 분류·로고 rollup의 출처). Companies 페이지를 이름으로 찾고 없으면 만든다.
+  // Notion이 실패해도 프로젝트는 만든다 — 연결은 scripts/dh/linkProjectCompanies.ts로 다시 잇는다.
+  const companyPage = await findCompanyPage([companyName, ...aliases], true).catch((err) => {
+    console.error("[createProject] 노션 기업 페이지 찾기 실패 — 기업 연결 없이 만든다", err);
+    return null;
+  });
 
   let page: Awaited<ReturnType<typeof createProjectPage>>;
   try {
@@ -215,6 +258,7 @@ export async function createProject<R>(
       technology: input.technology ?? [],
       pmIds: input.pmIds ?? [],
       memberIds: input.memberIds ?? [],
+      ...(companyPage ? { company: companyPage } : {}),
     });
   } catch (err) {
     throw new ApiError("SERVICE_UNAVAILABLE", notionErrorMessage(err, "프로젝트 페이지를 만들"));
@@ -266,6 +310,10 @@ export async function createProject<R>(
   // 멱등 재생 경합이면 commit이 먼저 끝난 요청의 응답을 돌려주고 우리 행은 롤백됐을 수 있다.
   const saved = await prisma.pastProject.findUnique({ where: { notionPageId: page.id }, select: { id: true } });
   if (!saved) await discardPage();
+  else if (companyPage && input.industry?.length)
+    await writeCompanyIndustry(companyPage.pageId, input.industry, true).catch((err) =>
+      console.error("[createProject] 노션 기업 산업 분류 쓰기 실패", companyPage.pageId, err),
+    );
   await invalidateWhitepaperList().catch((err) => console.error("[createProject] 백서 캐시 비우기 실패", err));
   return { result, templateCopied: page.templateCopied };
 }
@@ -276,6 +324,7 @@ export type UpdateProjectInput = {
   memberIds?: string[];
   oneLiner?: string;
   technology?: string[];
+  industry?: string[]; // 연결된 Companies 페이지의 산업 분류를 이 값으로 바꾼다
   year?: number;
   quarter?: number;
   side?: boolean;
@@ -314,8 +363,26 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
   const year = input.year;
   const quarter = input.quarter;
   const quarterChanged = year !== undefined && quarter !== undefined;
+  // 기업 relation이 비어 있으면(옛 행) 이번에 잇는다. 대협 행의 기업 이름 → 없으면 제목 "기업 (분기)".
+  let companyLink: Awaited<ReturnType<typeof findCompanyPage>> = null;
+  if (!page.companyIds.length) {
+    const row = await prisma.pastProject.findUnique({
+      where: { notionPageId: page.id },
+      select: { company: { select: { name: true, aliases: true } } },
+    });
+    const names = row ? [row.company.name, ...row.company.aliases] : [companyFromTitle(page.name)];
+    companyLink = await findCompanyPage(names, true).catch((err) => {
+      if (input.industry !== undefined) throw new ApiError("SERVICE_UNAVAILABLE", notionErrorMessage(err, "기업 페이지를 찾"));
+      console.error("[updateProject] 노션 기업 연결 실패 — 건너뛴다", err);
+      return null;
+    });
+  }
+  const companyPageId = page.companyIds[0] ?? companyLink?.pageId;
+  if (input.industry !== undefined && !companyPageId)
+    throw new ApiError("VALIDATION_ERROR", "이 프로젝트에 연결된 노션 기업을 찾지 못해 산업 분류를 쓸 수 없습니다.");
   try {
     await updateProjectPage(page.id, {
+      ...(companyLink ? { company: companyLink } : {}),
       ...(quarterChanged
         ? {
             quarter: quarterLabel(year, quarter),
@@ -328,6 +395,7 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
       // PM만 바꿔도 참여인원에 PM이 들어가게 지금 참여인원을 기준으로 맞춘다.
       memberIds: input.memberIds ?? (input.pmIds ? page.memberIds : undefined),
     });
+    if (input.industry !== undefined && companyPageId) await writeCompanyIndustry(companyPageId, input.industry, false);
   } catch (err) {
     throw new ApiError("SERVICE_UNAVAILABLE", notionErrorMessage(err, "프로젝트를 고치"));
   }
@@ -336,6 +404,7 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
   const data: Prisma.PastProjectUpdateManyMutationInput = {
     ...(input.oneLiner !== undefined ? { title: input.oneLiner } : {}),
     ...(input.technology !== undefined ? { technologyCategory: joinOrNull(input.technology) } : {}),
+    ...(input.industry !== undefined ? { industryCategory: joinOrNull(input.industry) } : {}),
     ...(quarterChanged ? { year, quarter } : {}),
   };
   if (Object.keys(data).length)

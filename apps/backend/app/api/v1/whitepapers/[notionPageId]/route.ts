@@ -35,6 +35,7 @@ const patchInput = z.object({
   memberIds: personIds.optional(),
   oneLiner: projectFields.title.optional(),
   technology: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
+  industry: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
   year: projectFields.year.optional(),
   quarter: projectFields.quarter.optional(),
   side: z.boolean().optional(),
