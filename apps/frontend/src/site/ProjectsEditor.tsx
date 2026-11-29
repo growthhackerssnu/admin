@@ -170,7 +170,7 @@ export function PublicProjectFields({ record, onChange }: { record: PublicProjec
           <label className="pr-field">
             <span>기업명 (한글)</span>
             <Input
-              placeholder="워프스페이스"
+              placeholder="더브이씨"
               value={record.nameKo ?? ""}
               onChange={(e) => {
                 const nameKo = e.target.value;
@@ -183,7 +183,7 @@ export function PublicProjectFields({ record, onChange }: { record: PublicProjec
           </label>
           <label className="pr-field">
             <span>기업명 (영문)</span>
-            <Input placeholder="WARPSPACE" value={record.nameEn ?? ""} onChange={(e) => onChange({ ...record, nameEn: e.target.value || null })} />
+            <Input placeholder="THE VC" value={record.nameEn ?? ""} onChange={(e) => onChange({ ...record, nameEn: e.target.value || null })} />
           </label>
           <div className="pr-field">
             <span>분기</span>
@@ -204,7 +204,7 @@ export function PublicProjectFields({ record, onChange }: { record: PublicProjec
           </div>
           <label className="pr-field">
             <span>목록 이름 (분기·기업명으로 자동으로 채워집니다)</span>
-            <Input placeholder="26-3Q | 워프스페이스" value={record.label} onChange={(e) => onChange({ ...record, label: e.target.value })} />
+            <Input placeholder="26-2Q | 더브이씨" value={record.label} onChange={(e) => onChange({ ...record, label: e.target.value })} />
           </label>
           <label className="pr-field pi-basics__wide">
             <span>한 줄 제목 (필수 · 홈페이지 카드와 상세 맨 위에 크게 보입니다 · 줄을 바꾸면 여러 줄 제목)</span>
