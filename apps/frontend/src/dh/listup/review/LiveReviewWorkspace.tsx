@@ -8,6 +8,9 @@ import { SettingsPage } from "./SettingsPage";
 import { createPreviewSettingsRepository } from "./previewSettings";
 import { AutoExcludedPage } from "./AutoExcludedPage";
 import { LiveHistoryRepository } from "./liveHistoryRepository";
+import { SalesHome } from "../../sales/SalesHome";
+import { SalesPipeline } from "../../sales/SalesPipeline";
+import { SalesDeal } from "../../sales/SalesDeal";
 
 export default function LiveReviewWorkspace() {
   const [params] = useSearchParams();
@@ -43,5 +46,9 @@ export default function LiveReviewWorkspace() {
   // 설정·자동 제외된 기업은 사이드바 대외협력 묶음의 항목이라, 페이지가 직접 다른 화면과 같은 AppShell을 그린다.
   if (settingsView) return <SettingsPage repository={repository} />;
   if (params.get("view") === "auto-excluded") return <AutoExcludedPage repository={repository} />;
+  // 수주 관리(사이드바 대외협력 첫 항목): 오늘 할 일 · 시즌 파이프라인 · 컨택 상세.
+  if (params.get("view") === "sales") return <SalesHome />;
+  if (params.get("view") === "sales-pipeline") return <SalesPipeline />;
+  if (params.get("view") === "sales-deal") return <SalesDeal />;
   return <ReviewWorkspace repository={repository} liveHistoryRepository={historyRepository} />;
 }

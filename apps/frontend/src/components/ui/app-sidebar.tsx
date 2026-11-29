@@ -7,6 +7,7 @@ import {
   FolderKanban,
   Globe,
   Handshake,
+  ListChecks,
   PencilLine,
   PiggyBank,
   Receipt,
@@ -49,6 +50,7 @@ import { useNotifications } from "./use-notifications";
 const icons: Record<AppKey, typeof Wallet> = {
   admin: ShieldCheck,
   dh: Handshake,
+  dhSales: ListChecks,
   dhCompanies: Building2,
   dhExcluded: FolderX,
   dhSettings: Settings,

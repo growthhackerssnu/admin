@@ -69,6 +69,11 @@ export interface Engagement {
   notionUrl: string | null;
   /** 마지막 노션 쓰기 실패 사유. 성공하면 null. */
   notionSyncError: string | null;
+  /** 사전조사 담당자(노션 "사전조사 담당자"). */
+  researcher?: Actor | null;
+  lostReason?: string | null;
+  recontactOn?: string | null;
+  contractSignedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

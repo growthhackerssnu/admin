@@ -1,0 +1,179 @@
+/* 수주 관리(오늘 할 일·시즌 파이프라인·컨택 상세). 색은 디자인 토큰만 쓴다(밝은·어두운 화면 모두). */
+.sales-page {
+  --sales-danger: var(--ds-danger-foreground);
+  --sales-warning: var(--ds-warning-foreground);
+  --sales-info: var(--ds-info-foreground);
+  --sales-success: var(--ds-success-foreground);
+  --sales-accent: color-mix(in srgb, var(--ds-info-foreground) 55%, #7c3aed);
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-field-gap);
+  min-width: 0;
+  font-size: var(--ds-type-body-2);
+}
+.sales-page a { color: var(--ds-link); }
+.sales-page .page-header { margin-bottom: 0; }
+.sales-count { color: var(--ds-action-primary); font-variant-numeric: tabular-nums; }
+.sales-muted { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.sales-caption { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.sales-caption[data-warn] { color: var(--sales-warning); }
+.sales-back { color: var(--ds-gray-700) !important; font-size: var(--ds-type-caption); text-decoration: none; }
+.sales-back:hover { color: var(--ds-text-strong) !important; }
+.sales-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap); }
+.sales-danger-button { color: var(--sales-danger); border-color: color-mix(in srgb, var(--sales-danger) 45%, var(--border)); }
+
+/* 카드 */
+.sales-card {
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--background);
+}
+.sales-columns { display: flex; flex-wrap: wrap; gap: var(--layout-field-gap); align-items: flex-start; }
+.sales-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: var(--layout-field-gap); }
+.sales-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: var(--layout-field-gap); }
+.sales-side-card { display: flex; flex-direction: column; gap: var(--layout-label-gap); padding: var(--ds-space-4) var(--ds-space-5); }
+/* 앱 셸의 h2·h1 크기(layout.css)보다 이 화면의 크기가 이기도록 셸 선택자를 앞에 붙인다. */
+.app-shell-layout .app-shell-content .sales-page h2 { margin: 0; font-size: var(--ds-type-body-1); font-weight: 700; line-height: 1.4; color: var(--ds-text-strong); }
+.app-shell-layout .app-shell-content .sales-page .sales-column h2 { font-size: var(--ds-type-body-2); }
+.app-shell-layout .app-shell-content .sales-page .sales-deal-title h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.3; }
+.sales-side-card > .sales-muted { margin: 0; }
+.sales-side-card .sales-muted, .sales-side-card a { overflow-wrap: anywhere; }
+
+/* 시즌 고르기 */
+.sales-seasons { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--ds-gray-200); }
+.sales-seasons button {
+  height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--ds-gray-700); font: inherit; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.sales-seasons button[aria-pressed="true"] { background: var(--background); color: var(--ds-text-strong); box-shadow: 0 1px 2px var(--ds-shadow, rgba(15, 23, 42, 0.12)); }
+.sales-seasons button:focus-visible, .sales-filter:focus-visible, .sales-more:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+
+/* 목표 */
+.sales-goal { display: flex; flex-wrap: wrap; gap: var(--ds-space-6); align-items: center; padding: var(--ds-space-5) var(--ds-space-6); }
+.sales-goal-meter { flex: 1 1 340px; display: flex; flex-direction: column; gap: var(--layout-label-gap); min-width: 0; }
+.sales-goal-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--layout-label-gap) var(--ds-space-3); }
+.sales-goal-number { font-size: var(--ds-type-headline-4); font-weight: 700; color: var(--ds-text-strong); font-variant-numeric: tabular-nums; }
+.sales-bar { display: flex; height: 12px; overflow: hidden; border-radius: 999px; background: var(--ds-gray-200); }
+.sales-bar-won { background: var(--ds-action-primary); }
+.sales-bar-likely { background: color-mix(in srgb, var(--ds-action-primary) 35%, var(--ds-gray-200)); }
+.sales-funnel { flex: 1 1 480px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ds-space-4); margin: 0; }
+.sales-funnel > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sales-funnel dt { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.sales-funnel dd { margin: 0; color: var(--ds-text-strong); font-size: var(--ds-type-headline-5); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sales-funnel .sales-caption { overflow-wrap: anywhere; }
+
+/* 오늘 할 일 칸 */
+.sales-queue { overflow: hidden; }
+.sales-queue-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap) var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-5); border-bottom: 1px solid var(--border); }
+.sales-queue-count { margin-left: auto; font-weight: 600; color: var(--ds-gray-800); font-variant-numeric: tabular-nums; }
+.sales-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--ds-gray-500); }
+.sales-dot[data-tone="danger"] { background: var(--sales-danger); }
+.sales-dot[data-tone="info"] { background: var(--sales-info); }
+.sales-dot[data-tone="accent"] { background: var(--sales-accent); }
+.sales-empty { margin: 0; padding: var(--ds-space-4) var(--ds-space-5); color: var(--ds-gray-700); }
+.sales-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3) var(--ds-space-4); padding: var(--ds-space-3) var(--ds-space-5); border-bottom: 1px solid var(--border); }
+.sales-row:last-of-type { border-bottom: 0; }
+.sales-row-body { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sales-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap); }
+.sales-company { word-break: keep-all; color: var(--ds-text-strong) !important; font-size: var(--ds-type-body-1); font-weight: 700; text-decoration: none; }
+.sales-company:hover { text-decoration: underline; }
+.sales-row-action { color: var(--ds-text-strong); overflow-wrap: anywhere; }
+.sales-row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.sales-when { font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
+.sales-when[data-tone="danger"] { color: var(--sales-danger); }
+.sales-when[data-tone="warning"] { color: var(--sales-warning); }
+.sales-when[data-tone="info"] { color: var(--sales-info); }
+.sales-when[data-tone="success"] { color: var(--sales-success); }
+.sales-more { width: 100%; padding: var(--ds-space-2); border: 0; border-top: 1px solid var(--border); background: none; color: var(--ds-gray-800); font: inherit; font-size: var(--ds-type-caption); cursor: pointer; }
+.sales-more:hover { background: var(--ds-surface-canvas); }
+
+/* 알약(출처·우선순위)·칩 */
+.sales-pill, .sales-chip {
+  display: inline-flex; align-items: center; min-height: 22px; padding: 1px 8px; border: 0; border-radius: 999px;
+  background: var(--ds-gray-100); color: var(--ds-gray-800); font: inherit; font-size: var(--ds-type-caption); white-space: nowrap;
+}
+.sales-pill[data-tone="accent"] { background: color-mix(in srgb, var(--sales-accent) 14%, var(--background)); color: var(--sales-accent); }
+.sales-pill[data-tone="success"], .sales-chip[data-tone="success"] { background: color-mix(in srgb, var(--sales-success) 16%, var(--background)); color: var(--sales-success); }
+.sales-pill[data-tone="danger"], .sales-chip[data-tone="danger"] { background: color-mix(in srgb, var(--sales-danger) 14%, var(--background)); color: var(--sales-danger); }
+.sales-chip[data-tone="warning"] { background: color-mix(in srgb, var(--sales-warning) 16%, var(--background)); color: var(--sales-warning); }
+.sales-chip[data-tone="info"] { background: color-mix(in srgb, var(--sales-info) 14%, var(--background)); color: var(--sales-info); }
+button.sales-chip { cursor: pointer; }
+
+/* 오른쪽 */
+.sales-meeting { display: flex; gap: var(--ds-space-3); align-items: flex-start; color: inherit !important; text-decoration: none; }
+.sales-meeting-day { width: 52px; flex: none; padding: 6px 0; border-radius: 10px; background: color-mix(in srgb, var(--sales-info) 12%, var(--background)); text-align: center; }
+.sales-meeting-day span { display: block; font-size: 11px; color: var(--sales-info); }
+.sales-meeting-day strong { display: block; font-size: var(--ds-type-headline-6); color: var(--ds-text-strong); }
+.sales-meeting-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sales-meeting-body strong { color: var(--ds-text-strong); }
+.sales-rehire { display: flex; align-items: center; gap: var(--layout-label-gap); }
+.sales-rehire > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sales-lost { display: flex; justify-content: space-between; }
+
+/* 파이프라인 */
+.sales-filters { display: flex; flex-wrap: wrap; gap: var(--layout-label-gap); }
+.sales-filter { height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--background); color: var(--ds-text-strong); font: inherit; font-size: var(--ds-type-caption); cursor: pointer; }
+.sales-filter[aria-pressed="true"] { border-color: var(--ds-action-primary); background: var(--ds-surface-selected); color: var(--ds-text-strong); font-weight: 600; }
+.sales-pipeline-page > .sales-muted { margin: 0; }
+.sales-board { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)) minmax(170px, 190px); gap: var(--ds-space-3); overflow-x: auto; padding-bottom: var(--ds-space-1); align-items: start; }
+.sales-column { display: flex; flex-direction: column; gap: var(--layout-label-gap); min-width: 0; padding: var(--ds-space-3); border-radius: calc(var(--radius) + 4px); background: var(--ds-gray-100); outline: 2px dashed transparent; outline-offset: -2px; transition: outline-color 120ms ease, background 120ms ease; }
+.sales-column[data-drop] { outline-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); }
+.sales-column-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--layout-label-gap); }
+.sales-column-head > span { white-space: nowrap; }
+.sales-column h2 { margin: 0; font-size: var(--ds-type-body-2); font-weight: 600; color: var(--ds-text-strong); }
+.sales-guide { margin: 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); line-height: 1.5; }
+.sales-column-lost { background: transparent; border: 1px dashed var(--ds-gray-300); }
+.sales-column-lost[data-open] { background: var(--ds-gray-100); }
+.sales-deal { display: flex; flex-direction: column; gap: 6px; padding: var(--ds-space-3); border: 1px solid var(--border); border-radius: 10px; background: var(--background); cursor: grab; }
+.sales-deal:hover { border-color: var(--ds-gray-400); }
+.sales-deal:active { cursor: grabbing; }
+.sales-deal[data-tone="danger"] { border-color: color-mix(in srgb, var(--sales-danger) 40%, var(--border)); }
+.sales-deal[data-tone="warning"] { border-color: color-mix(in srgb, var(--sales-warning) 45%, var(--border)); }
+.sales-deal[data-tone="info"] { border-color: color-mix(in srgb, var(--sales-info) 35%, var(--border)); }
+.sales-deal[data-tone="success"] { border-color: color-mix(in srgb, var(--sales-success) 45%, var(--border)); }
+.sales-deal-head { display: flex; align-items: center; gap: 6px; }
+.sales-deal-head > button:last-child { margin: -4px -8px -4px 0; flex: none; }
+.sales-deal-name { flex: 1; min-width: 0; word-break: keep-all; color: var(--ds-text-strong) !important; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.sales-deal-name:hover { text-decoration: underline; }
+.sales-deal-line { color: var(--ds-gray-800); font-size: var(--ds-type-caption); overflow-wrap: anywhere; }
+.sales-deal-line[data-tone="danger"] { color: var(--sales-danger); }
+.sales-deal-meta { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.sales-deal-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* 컨택 상세 */
+.sales-deal-header { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: flex-end; justify-content: space-between; }
+.sales-deal-title { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sales-deal-title h1 { color: var(--ds-text-strong); overflow-wrap: anywhere; }
+.sales-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sales-steps li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--ds-gray-200); color: var(--ds-gray-800); font-size: var(--ds-type-caption); min-width: 0; }
+.sales-steps li strong { font-size: var(--ds-type-body-2); overflow-wrap: anywhere; }
+.sales-steps li[data-state="done"] { background: color-mix(in srgb, var(--ds-action-primary) 70%, #000); color: #fff; }
+.sales-steps li[data-state="current"] { background: var(--ds-brand-500); color: #fff; }
+.sales-steps li[data-state="done"] span, .sales-steps li[data-state="current"] span { opacity: 0.88; }
+.sales-next { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-5); border: 2px solid var(--ds-action-primary); }
+.sales-next[data-empty] { border-color: color-mix(in srgb, var(--sales-warning) 70%, var(--border)); background: color-mix(in srgb, var(--sales-warning) 7%, var(--background)); }
+.sales-next-head { display: flex; justify-content: space-between; align-items: center; gap: var(--layout-label-gap); flex-wrap: wrap; }
+.sales-next-text { margin: 0; color: var(--ds-text-strong); font-size: var(--ds-type-body-1); font-weight: 600; overflow-wrap: anywhere; }
+.sales-next-text[data-tone="warning"] { color: var(--sales-warning); }
+.sales-guide-box { display: flex; flex-direction: column; gap: 4px; padding: var(--ds-space-3) var(--ds-space-4); border-radius: 10px; background: var(--ds-surface-canvas); color: var(--ds-gray-800); font-size: var(--ds-type-caption); }
+.sales-guide-box strong { color: var(--ds-text-strong); }
+.sales-timeline { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-5); }
+.sales-tl { display: flex; gap: var(--ds-space-3); }
+.sales-tl > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sales-tl strong { color: var(--ds-text-strong); }
+.sales-tl span:not(.sales-tl-dot) { color: var(--ds-gray-800); font-size: var(--ds-type-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sales-tl-dot { width: 8px; height: 8px; margin-top: 7px; flex: none; border-radius: 50%; background: var(--ds-gray-500); }
+.sales-tl-dot[data-tone="info"] { background: var(--sales-info); }
+.sales-templates { display: flex; flex-direction: column; gap: var(--ds-space-4); max-height: 60vh; overflow-y: auto; }
+.sales-templates pre { margin: var(--ds-space-2) 0 0; padding: var(--ds-space-3); border-radius: 8px; background: var(--ds-surface-canvas); color: var(--ds-text-strong); font: inherit; font-size: var(--ds-type-caption); white-space: pre-wrap; }
+.sales-project-dialog { max-width: 640px; }
+
+@media (max-width: 720px) {
+  .sales-funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sales-goal { padding: var(--ds-space-4); gap: var(--ds-space-4); }
+  .sales-row, .sales-queue-head { padding-inline: var(--ds-space-4); }
+  .sales-steps { grid-template-columns: repeat(5, minmax(96px, 1fr)); overflow-x: auto; }
+  .sales-board { grid-template-columns: repeat(5, minmax(240px, 82vw)); scroll-snap-type: x mandatory; }
+  .sales-column { scroll-snap-align: start; }
+  .sales-seasons { max-width: 100%; overflow-x: auto; }
+}

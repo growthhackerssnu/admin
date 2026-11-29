@@ -3,6 +3,7 @@ import type { EngagementActivityType, EngagementSource, OutcomeStatus, PipelineS
 import { ApiError } from "@/dh/lib/errors";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { notionPageUrl, priorityKeys } from "./notionPipelineMap";
+import { lostReasons } from "./sales";
 
 type Tx = Prisma.TransactionClient;
 
@@ -90,6 +91,13 @@ export const updateEngagementInput = z
     nextActionDueDate: dateOnly.nullable().optional(),
     // 노션 우선순위의 앞 글자("1"~"5", "-"). null은 지운다.
     priority: z.enum(priorityKeys as [string, ...string[]]).nullable().optional(),
+    // 사전조사 담당자(회원). 노션 "사전조사 담당자"에서도 들어온다.
+    researcherId: id.nullable().optional(),
+    // 확정 뒤 모두싸인 계약·NDA 서명일. null은 지운다.
+    contractSignedAt: dateOnly.nullable().optional(),
+    // 무산 사유·재연락 시점. 무산 처리는 보통 POST /engagements/{id}/move로 한다(노션 최근 상태 머리말까지).
+    lostReason: z.enum(lostReasons).nullable().optional(),
+    recontactOn: dateOnly.nullable().optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, "바꿀 항목이 없습니다.");
@@ -166,6 +174,7 @@ export const engagementInclude = {
   counterpartContact: { select: { id: true, name: true, title: true } },
   targetQuarter: { select: { id: true, year: true, quarter: true } },
   company: { select: { id: true, name: true } },
+  researcher: { select: { id: true, displayName: true } },
 } satisfies Prisma.EngagementInclude;
 export type EngagementRow = Prisma.EngagementGetPayload<{ include: typeof engagementInclude }>;
 
@@ -202,6 +211,10 @@ export function serializeEngagement(row: EngagementRow, names: Map<string, strin
     latestStatus: row.latestStatus,
     notionUrl: row.notionPageId ? notionPageUrl(row.notionPageId) : null,
     notionSyncError: row.notionSyncError,
+    researcher: row.researcher ? { id: row.researcher.id, name: row.researcher.displayName } : null,
+    lostReason: row.lostReason,
+    recontactOn: formatDate(row.recontactOn),
+    contractSignedAt: formatDate(row.contractSignedAt),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

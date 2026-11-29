@@ -17,9 +17,11 @@ import { QueueAssignmentSettings } from "./QueueAssignmentSettings";
 import type { SettingsRepository } from "./settingsRepository";
 import type { NotionPipelineStatus } from "./crm";
 import "./operations.css";
+import { SalesSettingsForm } from "../../sales/SalesSettingsForm";
 
 export const settingsSections = [
   { value: "quarter", label: "수주 분기" },
+  { value: "sales", label: "수주 관리" },
   { value: "queue", label: "검토 큐와 배정" },
   { value: "templates", label: "메일 양식" },
   { value: "sender", label: "발신 정보" },
@@ -198,7 +200,7 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
     <main className="uw-ops uw-settings">
         <PageHeader
           title="대협 설정"
-          subtitle="수주 분기, 검토 큐와 배정, 메일 양식, 발신 정보, 노션 연동을 관리합니다."
+          subtitle="수주 분기, 수주 관리 목표·킥오프, 검토 큐와 배정, 메일 양식, 발신 정보, 노션 연동을 관리합니다."
         />
         {error && (
           <WorkspaceError
@@ -240,6 +242,15 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
             <TabsContent value="quarter" forceMount>
               <div className="uw-settings-panel">
                 <AcquisitionQuarterSettings api={repository.acquisitionQuarters} />
+              </div>
+            </TabsContent>
+            <TabsContent value="sales" forceMount>
+              <div className="uw-settings-panel">
+                {repository.sales ? (
+                  <SalesSettingsForm api={repository.sales} />
+                ) : (
+                  <p className="hw-muted">샘플 화면에서는 수주 관리 설정을 불러오지 않습니다.</p>
+                )}
               </div>
             </TabsContent>
             <TabsContent value="queue" forceMount>
