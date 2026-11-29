@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RULES,
+  inPeriod,
   contractNumbers,
   incomeGroups,
   projectContracts,
@@ -71,24 +72,22 @@ describe("프로젝트 계약", () => {
     expect(vatForecast(rows, "2026-07-01", "2026-12-31")).toMatchObject({ supply: 9_000_000, outputTax: 900_000 });
   });
 
-  it("원천세 예상은 용역비를 줄 달(없으면 반기 말 달)에 잡힌다", () => {
+  it("원천세 예상은 입금 반기 말 달에 잡힌다(예전에 적은 지급 달·계약일은 쓰지 않는다)", () => {
     const rows = [
       { name: "방학", ...contractNumbers(contract({ type: "vacation", payoutMonth: "2026-09" }), DEFAULT_RULES, none, PERIOD_END) },
-      { name: "사이드", ...contractNumbers(contract({ type: "side" }), DEFAULT_RULES, none, PERIOD_END) },
+      { name: "사이드", ...contractNumbers(contract({ type: "side" }), DEFAULT_RULES, none, "2027-06-30") },
       { name: "정규", ...contractNumbers(contract({}), DEFAULT_RULES, none, PERIOD_END) },
     ];
-    expect(withholdingForecast(rows, "2026-09")).toEqual({
+    expect(withholdingForecast(rows, "2026-09").paid).toBe(0);
+    expect(withholdingForecast(rows, "2026-12")).toEqual({
       paid: 5_000_000,
       tax: 165_000,
       names: ["방학"],
       lines: [{ name: "방학", paid: 5_000_000, tax: 165_000 }],
     });
-    expect(withholdingForecast(rows, "2026-12")).toEqual({
-      paid: 7_500_000,
-      tax: 247_500,
-      names: ["사이드"],
-      lines: [{ name: "사이드", paid: 7_500_000, tax: 247_500 }],
-    });
+    expect(withholdingForecast(rows, "2027-06").names).toEqual(["사이드"]);
+    // 계약일(2026-09-01)이 있어도 부가세 날짜는 입금 반기 말이다.
+    expect(rows[1]!.installments[0]!.date).toBe("2027-06-30");
   });
 
   it("예상 잔액: 들어올 돈은 수입 계획 줄로 세고, 계약에서는 부가세·용역비만 빼서 학회 몫만 남는다", () => {
@@ -132,17 +131,17 @@ describe("프로젝트 계약", () => {
     expect(incomeGroups("2026-2h", [{ id: "c", name: "내부", group: "26-S 비정규 프로젝트", plan, numbers: n }]).size).toBe(0);
   });
 
-  it("끝났고 입금일만 적은(이은 거래 없는) 계약은 받은 걸로 본다 — 수입 계획엔 안 들어간다(실제는 회계 내역에서만)", () => {
-    const done = contract({ type: "vacation", personal: true, supplyAmount: 4_000_000, status: "done", receivedOn: "2026-09-30" });
-    const n = contractNumbers(done, DEFAULT_RULES, none, PERIOD_END);
-    expect(n).toMatchObject({ receivedWithoutRecord: true, received: 0, toReceive: 0, total: 1_934_000 });
-    expect(receiptPlan("2026-2h", new Map(), n.toReceive)).toEqual([]);
-    // 진행 중인 '미리 입금됨'(입금일만 적음)은 아직 받을 돈이다.
-    const early = contractNumbers({ ...done, status: "active" }, DEFAULT_RULES, none, PERIOD_END);
-    expect(early).toMatchObject({ receivedWithoutRecord: false, toReceive: 1_934_000 });
+  it("입금일을 적으면(이은 거래 없이 \'입금 완료\') 받은 걸로 본다 — 상태와 상관없이, 부가세는 입금일의 기", () => {
+    const paid = contract({ type: "side", status: "active", receivedOn: "2026-11-30" });
+    const n = contractNumbers(paid, DEFAULT_RULES, none, PERIOD_END);
+    expect(n).toMatchObject({ receivedWithoutRecord: true, received: 0, toReceive: 0, total: 11_000_000 });
+    expect(n.installments[0]!.date).toBe("2026-11-30");
+    // 입금일이 없으면 아직 받을 돈이다(이번 반기 입금 예정).
+    const planned = contractNumbers({ ...paid, receivedOn: null }, DEFAULT_RULES, none, PERIOD_END);
+    expect(planned).toMatchObject({ receivedWithoutRecord: false, toReceive: 11_000_000 });
     // 거래를 이으면 거래 기준(기록 없음 아님).
-    const linked = contractNumbers(done, DEFAULT_RULES, { received: 1_934_000, paidOut: 0 }, PERIOD_END);
-    expect(linked).toMatchObject({ receivedWithoutRecord: false, received: 1_934_000, toReceive: 0 });
+    const linked = contractNumbers(paid, DEFAULT_RULES, { received: 11_000_000, paidOut: 0 }, PERIOD_END);
+    expect(linked).toMatchObject({ receivedWithoutRecord: false, received: 11_000_000, toReceive: 0 });
   });
 });
 
@@ -164,5 +163,14 @@ describe("입금 반기 옮기기", () => {
     expect(() => receiptTarget({ ...side, status: "cancelled" }, false, "2026-2h")).toThrow(/취소/);
     expect(() => receiptTarget(side, false, "2027-2h")).toThrow(/다음 반기로만/);
     expect(() => receiptTarget(side, false, "2026-1h")).toThrow(/다음 반기로만/);
+  });
+});
+
+describe("입금일은 입금 반기 안이어야 한다", () => {
+  it("반기 경계", () => {
+    expect(inPeriod("2026-07-01", "2026-2h")).toBe(true);
+    expect(inPeriod("2026-12-31", "2026-2h")).toBe(true);
+    expect(inPeriod("2027-01-01", "2026-2h")).toBe(false);
+    expect(inPeriod("2027-06-30", "2027-1h")).toBe(true);
   });
 });

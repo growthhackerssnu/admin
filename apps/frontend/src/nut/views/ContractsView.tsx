@@ -1,10 +1,11 @@
-import { Drawer, Dropdown, Input, InputNumber, Popconfirm, Select, Switch } from "antd";
-import { Ellipsis, GripVertical } from "lucide-react";
-import { Fragment, useState, type DragEvent, type FocusEvent, type ReactNode } from "react";
+import { Drawer, Input, InputNumber, Popconfirm, Select, Switch } from "antd";
+import { ChevronDown, GripVertical, Lock } from "lucide-react";
+import { useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { accountingApi, contractApi, type ContractInput } from "../api";
-import { Meter, ProjectMeta, money, projectName, projectSubtitle, shortDate, today, useNut, usePeriodProjects } from "../shared";
+import { Meter, ProjectMeta, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
 import type {
   AccountingSummary,
   ContractStatus,
@@ -46,6 +47,7 @@ export const PERSONAL_PER_PERSON = 800_000;
 export const personalClubShare = (amount: number) => Math.round((amount * (100 - 3.3)) / 100 / 2);
 
 // 저장된 금액을 폼 값으로. 연결·수정 모두 이걸 고쳐서 보낸다.
+// 계약일·용역비 지급 달·청구 일정은 화면에서 뺐다 — 저장된 값을 그대로 돌려보내 DB를 건드리지 않는다.
 const inputOf = (contract: ProjectContract, ledger: LedgerEntry[]): ContractInput => ({
   id: contract.id,
   name: contract.name,
@@ -58,14 +60,13 @@ const inputOf = (contract: ProjectContract, ledger: LedgerEntry[]): ContractInpu
   schedule: contract.schedule,
   payoutMonth: contract.payoutMonthInput ?? null,
   memberCount: contract.memberCount ?? null,
-  receiptPeriodId: contract.receiptPeriodInput ?? null,
-  receivedOn: contract.receivedOnInput ?? null,
   note: contract.note ?? null,
   ledgerIds: ledger.filter((entry) => entry.contractId === contract.id).map((entry) => entry.id),
 });
 
 // 폼 값 → 보낼 값. 개인 계약은 금액 = 인당 금액 × 인원이고 청구 일정·지급 달이 없다.
 // 금액이 아직 없는 프로젝트는 id 없이 보내고, 서버가 그 프로젝트(pastProjectId)에 붙여 만든다.
+// 입금 상태(입금 반기·입금일)는 줄·편집기의 입금 칸이 바로 저장하므로 여기서는 보내지 않는다(서버가 그대로 둔다).
 export function financeSave(value: ContractInput, perPerson: number): ContractInput {
   const name = value.name.trim();
   // 내부 프로젝트는 받는 돈이 없다 — 금액·청구·입금 반기를 비운다.
@@ -90,6 +91,7 @@ export const nextPeriodId = (periodId: string) =>
 export const rulePeriod = (type: ContractType, periodId: string) =>
   type === "vacation" ? periodId : nextPeriodId(periodId);
 const periodEndOf = (periodId: string) => `${periodId.slice(0, 4)}-${periodId.endsWith("1h") ? "06-30" : "12-31"}`;
+const periodStartOf = (periodId: string) => `${periodId.slice(0, 4)}-${periodId.endsWith("1h") ? "01-01" : "07-01"}`;
 // 부가세 과세기간(1기 1–6월, 2기 7–12월).
 const vatTerm = (date: string) => `${date.slice(0, 4)}년 ${Number(date.slice(5, 7)) <= 6 ? 1 : 2}기`;
 // "2027-1h" → "2027-1"(반기 이름이 없을 때).
@@ -98,7 +100,7 @@ const shortPeriod = (periodId: string) => periodId.replace("h", "");
 export type ReceiptState = "none" | "draft" | "internal" | "done" | "now" | "next" | "late" | "cancelled";
 
 // 줄의 입금 상태: 금액 없음 → 내부 프로젝트 → 입금 완료 → 이번 반기 예정 / 다음 반기 / 지난 반기 미입금.
-// 입금 완료는 이은 입금 거래로 다 받았거나, 끝났고 입금일만 적은 것(receivedWithoutRecord — '기록 없음').
+// 입금 완료는 이은 입금 거래로 다 받았거나, 입금일을 적은 것(receivedWithoutRecord — 프로젝트 탭의 '입금 완료').
 export function receiptState(contract: ProjectContract | undefined, periodId: string): ReceiptState {
   if (!contract) return "none";
   if (contract.status === "cancelled") return "cancelled";
@@ -136,12 +138,33 @@ export type Row = {
   open: () => void;
 };
 
-// 줄을 끌어 입금 반기를 옮길 수 있는지. 이은 입금 거래가 있으면 그 거래의 반기가 이겨서 잠근다(locked).
-// 이 반기 계약만 옮긴다(지난 반기에서 넘어온 돈은 그 반기 계약이라 여기서 못 옮긴다).
+// 입금 상태를 바꿀 수 있는지. 이은 입금 거래가 있으면 그 거래가 이겨서 잠근다(locked — '입금 완료'로 고정).
+// 이 반기 계약과, 지난 반기에서 이 반기로 넘어온 계약(입금 완료·이번 반기 예정만)을 바꿀 수 있다.
 export function movable(contract: ProjectContract | undefined, periodId: string): "yes" | "locked" | "no" {
-  if (!contract || contract.periodId !== periodId || contract.status === "cancelled" || contract.internal) return "no";
-  if (contract.supply === 0 || contract.receivedWithoutRecord) return "no";
+  if (!contract || contract.status === "cancelled" || contract.internal || contract.supply === 0) return "no";
+  if (contract.periodId !== periodId && nextPeriodId(contract.periodId) !== periodId) return "no";
   return contract.receiptSource === "received" ? "locked" : "yes";
+}
+
+// 입금 칸에서 고르는 값. 입금 완료 = 이 반기 + 입금일, 이번 반기 입금 예정 = 이 반기(입금일 없음), 다음 반기로 = 규칙(다음 반기).
+export type ReceiptChoice = "done" | "now" | "next";
+export const receiptChoiceLabel: Record<ReceiptChoice, string> = {
+  done: "입금 완료",
+  now: "이번 반기 입금 예정",
+  next: "다음 반기로",
+};
+export function receiptChoices(contract: ProjectContract, periodId: string): ReceiptChoice[] {
+  // 다음 반기로는 이 반기 계약만(계약 반기의 다음 반기까지만 옮길 수 있다).
+  return contract.periodId === periodId ? ["done", "now", "next"] : ["done", "now"];
+}
+export function currentChoice(contract: ProjectContract, periodId: string): ReceiptChoice | undefined {
+  const state = receiptState(contract, periodId);
+  return state === "done" ? "done" : state === "now" ? "now" : state === "next" ? "next" : undefined;
+}
+// 고른 값 → 서버에 보낼 입금 반기·입금일. 입금일 기본값은 오늘(반기 밖이면 반기 끝 날).
+export function receiptRequest(choice: ReceiptChoice, periodId: string, period: { start: string; end: string }, date?: string) {
+  if (choice === "next") return { target: nextPeriodId(periodId), receivedOn: null };
+  return { target: periodId, receivedOn: choice === "done" ? (date ?? defaultDate(period)) : null };
 }
 
 // 을/를: 받침이 있으면 '을'. 영문은 L·M·N·R(엘·엠·엔·알)로 끝나면 받침으로 본다.
@@ -154,20 +177,23 @@ export const objectParticle = (word: string) => {
 
 const quarterOf = (contract: ProjectContract) =>
   `${String(contract.quarter.year % 100).padStart(2, "0")}-${contract.quarter.quarter}Q`;
+const companyOf = (contract: ProjectContract) => contract.name.split(" · ")[0]!;
 
-// 프로젝트: 프로젝트(기업)마다 금액·입금 반기·팀 지원비를 한 줄에 보고, 입금 반기로 묶는다.
-// 프로젝트 수입은 여기 금액이 원천이다 — 수입 계획의 프로젝트 줄('26-2 정규 프로젝트')은 이 금액에서 계산된다.
-// 4Q 정규·사이드는 보통 다음 반기(다음 총무 예산)에 들어오고, 미리 받으면 편집기에서 '이번 반기에 미리 입금됨'을 켠다.
+// 줄을 끄는 중: 마우스로 끌어 다른 묶음(입금 반기)에 놓는다. HTML5 드래그 대신 포인터 이벤트라 브라우저마다 같다.
+type Drag = { id: string; company: string; x: number; y: number; over: string | null };
+
+// 프로젝트: 프로젝트(기업)마다 금액·입금 상태·팀 지원비를 한 줄에 보고, 입금 반기로 묶는다.
+// 프로젝트 수입은 여기 금액이 원천이다 — 수입 계획의 프로젝트 줄('26-2 정규 프로젝트')과 예산의 부가세 줄은 이 금액에서 계산된다.
+// 입금 상태는 줄의 입금 칸에서 바로 바꾸거나(회원 관리의 상태 칸처럼), 줄을 끌어 다른 묶음에 놓는다.
 // 줄을 누르면 편집기(모바일은 아래 시트)가 열린다. 계산은 서버(src/nut/lib/contracts.ts).
 export default function ContractsView({ initialOpen }: { initialOpen?: string } = {}) {
   const { data, run } = useNut();
   const [editing, setEditing] = useState<Editing>(initialOpen ? { projectId: initialOpen } : null);
-  // 끌어 놓기: 서버 응답 전까지 옮긴 반기를 먼저 보여준다(실패하면 되돌린다).
-  const [moved, setMoved] = useState<Record<string, string>>({});
-  // 이번 반기로 미리 옮길 때 입금일을 묻는 줄.
-  const [pending, setPending] = useState<{ id: string; date: string } | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
+  // 입금 상태를 바꾸면 서버 응답 전까지 바꾼 값을 먼저 보여준다(실패하면 되돌린다).
+  const [moved, setMoved] = useState<Record<string, { target: string; receivedOn: string | null }>>({});
+  const [drag, setDrag] = useState<Drag | null>(null);
+  // 끈 다음 따라오는 click은 편집기를 열지 않는다.
+  const justDragged = useRef(false);
   const projects = usePeriodProjects();
   const periodId = data.period.id;
   const incoming = data.incomingContracts ?? [];
@@ -189,46 +215,43 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
       )
     : [];
   const opsTeams = data.accountingSummaries.filter((team) => team.scope === "team");
-  const openProject =
-    editing && "projectId" in editing
-      ? projects.list?.find((project) => project.id === editing.projectId)
-      : undefined;
-  const openContract =
-    editing && "contractId" in editing
-      ? [...data.contracts, ...incoming].find((row) => row.id === editing.contractId)
-      : undefined;
-
   const nextId = nextPeriodId(periodId);
-  // 옮기는 중인 계약은 옮긴 반기로 보여준다.
+
+  // 바꾸는 중인 계약은 바꾼 상태로 보여준다.
   const shown = (contract: ProjectContract | undefined): ProjectContract | undefined => {
-    const target = contract && moved[contract.id];
-    if (!contract || !target) return contract;
+    const change = contract && moved[contract.id];
+    if (!contract || !change) return contract;
+    const paid = Boolean(change.receivedOn);
     return {
       ...contract,
-      receiptPeriodId: target,
-      receiptSource: target === rulePeriod(contract.type, contract.periodId) ? "rule" : "override",
-      landingHere: target === periodId ? contract.total : 0,
+      receiptPeriodId: change.target,
+      receiptSource: change.target === rulePeriod(contract.type, contract.periodId) ? "rule" : "override",
+      receivedOnInput: change.receivedOn ?? undefined,
+      receivedWithoutRecord: paid,
+      toReceive: paid ? 0 : Math.max(0, contract.total - contract.received),
+      landingHere: change.target === periodId ? contract.total : 0,
     };
   };
   const unmove = (id: string) =>
     setMoved((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)));
-  // 입금 반기 옮기기. 성공하면 '되돌리기'가 있는 안내를 띄운다(되돌리기는 원래 반기·입금일로 다시 옮긴다).
-  const move = async (contract: ProjectContract, target: string, receivedOn: string | null, undo = false) => {
-    const company = contract.name.split(" · ")[0]!;
-    const before = contract.receiptPeriodId;
-    setMoved((current) => ({ ...current, [contract.id]: target }));
+  // 입금 상태 바꾸기. 성공하면 '되돌리기'가 있는 안내를 띄우고, 실패하면 안내와 함께 원래대로 돌린다.
+  const setReceipt = async (contract: ProjectContract, choice: ReceiptChoice, date?: string, undo?: { target: string; receivedOn: string | null }) => {
+    const request = undo ?? receiptRequest(choice, periodId, data.period, date);
+    const before = { target: contract.receiptPeriodId, receivedOn: contract.receivedOnInput ?? null };
+    const company = companyOf(contract);
+    setMoved((current) => ({ ...current, [contract.id]: request }));
     await run(
-      () => contractApi.moveReceipt(periodId, contract.id, target, receivedOn),
+      () => contractApi.moveReceipt(periodId, contract.id, request.target, request.receivedOn),
       undo ? (
-        `${company}${objectParticle(company)} 원래 반기로 되돌렸습니다.`
+        `${company}${objectParticle(company)} 원래대로 되돌렸습니다.`
       ) : (
         <span className="nut-move-toast">
-          {company}
-          {objectParticle(company)} {target === periodId ? "이번 반기 입금" : "다음 반기"}으로 옮겼습니다 ·{" "}
+          {company} · {choice === "done" && date ? `입금일 ${dateLabel(date)}` : receiptChoiceLabel[choice]}
+          {choice === "done" && !date && request.receivedOn ? ` (${dateLabel(request.receivedOn)})` : ""} ·{" "}
           <button
             type="button"
             className="nut-move-toast__undo"
-            onClick={() => void move(contract, before, contract.receivedOnInput ?? null, true)}
+            onClick={() => void setReceipt(contract, choice, undefined, before)}
           >
             되돌리기
           </button>
@@ -237,122 +260,70 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
     );
     unmove(contract.id);
   };
-  // 줄을 어느 묶음에 놓았을 때: 같은 반기면 그대로, 계약 반기로 미리 옮기면 입금일을 묻고, 나머지는 바로 옮긴다.
-  const dropTo = (target: string, id: string) => {
-    setDragging(null);
-    setOver(null);
-    const contract = data.contracts.find((row) => row.id === id);
-    if (!contract || movable(contract, periodId) !== "yes" || shown(contract)!.receiptPeriodId === target) return;
-    if (target === contract.periodId && rulePeriod(contract.type, contract.periodId) !== target) {
-      setMoved((current) => ({ ...current, [id]: target }));
-      setPending({ id, date: today() });
-      return;
-    }
-    void move(contract, target, null);
+  const dropTo = (target: string | null, id: string) => {
+    const contract = shown(data.contracts.find((row) => row.id === id));
+    if (!target || !contract || movable(contract, periodId) !== "yes" || contract.periodId !== periodId) return;
+    const choice: ReceiptChoice = target === periodId ? "now" : "next";
+    // 같은 묶음에 다시 놓으면 그대로(입금 완료 줄을 이번 반기 묶음에 놓아도 그대로).
+    if (contract.receiptPeriodId === target) return;
+    void setReceipt(contract, choice);
   };
-  const cancelPending = () => {
-    if (pending) unmove(pending.id);
-    setPending(null);
+
+  // 끌기: 마우스 왼쪽 버튼으로 줄을 6px 넘게 움직이면 시작한다. 입금 칸·버튼에서 누른 건 끌기가 아니다.
+  const startDrag = (event: ReactPointerEvent, contract: ProjectContract) => {
+    if (event.button !== 0 || event.pointerType === "touch") return;
+    if ((event.target as HTMLElement).closest(".inline-edit-cell, button:not([role=row]), a, input")) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let current: Drag | null = null;
+    const move = (next: PointerEvent) => {
+      if (!current && Math.hypot(next.clientX - startX, next.clientY - startY) < 6) return;
+      next.preventDefault();
+      const zone = document.elementFromPoint(next.clientX, next.clientY)?.closest<HTMLElement>("[data-drop-period]");
+      current = { id: contract.id, company: companyOf(contract), x: next.clientX, y: next.clientY, over: zone?.dataset.dropPeriod ?? null };
+      document.body.classList.add("nut-dragging");
+      setDrag(current);
+    };
+    const end = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      document.body.classList.remove("nut-dragging");
+      if (!current) return;
+      justDragged.current = true;
+      setTimeout(() => (justDragged.current = false), 0);
+      setDrag(null);
+      dropTo(current.over, current.id);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   };
-  const confirmPending = () => {
-    const contract = pending && data.contracts.find((row) => row.id === pending.id);
-    if (!pending || !contract) return;
-    setPending(null);
-    void move(contract, periodId, pending.date || null);
-  };
-  const dropZone = (target: string): DropZone | undefined =>
-    data.viewer.canEdit
-      ? {
-          active: Boolean(dragging),
-          over: over === target,
-          onDragOver: (event) => {
-            if (!dragging) return;
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "move";
-            if (over !== target) setOver(target);
-          },
-          onDragLeave: (event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
-          },
-          onDrop: (event) => {
-            event.preventDefault();
-            dropTo(target, event.dataTransfer.getData("text/plain") || dragging || "");
-          },
-        }
-      : undefined;
-  // 줄 하나: 옮길 수 있으면 끌 수 있고, 오른쪽 ⋯ 메뉴(휴대폰·키보드용)로도 옮긴다.
+
+  const receiptControl = (contract: ProjectContract) => (
+    <ReceiptControl contract={contract} periodId={periodId} onPick={(choice) => void setReceipt(contract, choice)} />
+  );
+
+  // 줄 하나. 옮길 수 있으면 줄 어디를 잡아도 끌 수 있다(손잡이는 마우스를 올리면 보인다).
   const item = (row: Row) => {
     const contract = row.contract;
-    if (!contract) return <ProjectRow key={row.key} row={row} />;
-    const can = data.viewer.canEdit ? movable(contract, periodId) : "no";
+    const can = data.viewer.canEdit && contract ? movable(contract, periodId) : "no";
+    const draggable = can === "yes" && contract!.periodId === periodId;
     return (
-      <Fragment key={row.key}>
-        <div
-          className={["nut-proj-item", can === "yes" && "nut-proj-item--movable", dragging === contract.id && "nut-proj-item--dragging"]
-            .filter(Boolean)
-            .join(" ")}
-          draggable={can === "yes"}
-          title={can === "locked" ? "이은 입금 거래가 있어 옮길 수 없습니다. 거래 연결을 풀면 옮길 수 있습니다." : undefined}
-          onDragStart={(event) => {
-            event.dataTransfer.setData("text/plain", contract.id);
-            event.dataTransfer.effectAllowed = "move";
-            setDragging(contract.id);
-          }}
-          onDragEnd={() => {
-            setDragging(null);
-            setOver(null);
-          }}
-        >
-          {can === "yes" && <GripVertical className="nut-proj-item__grip" aria-hidden size={14} />}
-          <ProjectRow row={row} />
-          {can !== "no" && (
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items:
-                  can === "locked"
-                    ? [{ key: "locked", disabled: true, label: "이은 입금 거래가 있어 옮길 수 없습니다" }]
-                    : [
-                        contract.receiptPeriodId === periodId
-                          ? { key: nextId, label: "다음 반기로 옮기기" }
-                          : { key: periodId, label: "이번 반기로 옮기기" },
-                      ],
-                onClick: ({ key }) => dropTo(key, contract.id),
-              }}
-            >
-              <button type="button" className="nut-proj-item__menu" aria-label={`${row.company} 입금 반기 옮기기`}>
-                <Ellipsis size={16} aria-hidden />
-              </button>
-            </Dropdown>
-          )}
-        </div>
-        {pending?.id === contract.id && (
-          <div className="nut-proj-pending" role="group" aria-label={`${row.company} 입금일`}>
-            <label>
-              입금일
-              <Input
-                type="date"
-                size="small"
-                autoFocus
-                value={pending.date}
-                onChange={(event) => setPending({ ...pending, date: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") confirmPending();
-                  if (event.key === "Escape") cancelPending();
-                }}
-              />
-            </label>
-            <small>모르면 비워 두세요. 나중에 편집기에서 고칩니다.</small>
-            <span className="nut-spacer" />
-            <Button size="small" onClick={cancelPending}>
-              취소
-            </Button>
-            <Button size="small" type="primary" onClick={confirmPending}>
-              이번 반기로 옮기기
-            </Button>
-          </div>
-        )}
-      </Fragment>
+      <div
+        key={row.key}
+        className={["nut-proj-item", draggable && "nut-proj-item--movable", drag?.id === contract?.id && "nut-proj-item--dragging"]
+          .filter(Boolean)
+          .join(" ")}
+        data-contract={contract?.id}
+        onPointerDown={draggable ? (event) => startDrag(event, contract!) : undefined}
+      >
+        {draggable && <GripVertical className="nut-proj-item__grip" aria-hidden size={14} />}
+        <ProjectRow
+          row={{ ...row, open: () => !justDragged.current && row.open() }}
+          status={contract && data.viewer.canEdit ? receiptControl(contract) : undefined}
+        />
+      </div>
     );
   };
 
@@ -369,20 +340,15 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
     })),
     ...incoming.map((contract) => ({
       key: contract.id,
-      company: contract.name.split(" · ")[0],
+      company: companyOf(contract),
       quarter: quarterOf(contract),
-      contract,
+      contract: shown(contract),
       open: () => setEditing({ contractId: contract.id }),
     })),
   ];
   const state = (row: Row) => receiptState(row.contract, periodId);
-  // 이번 반기 입금: 이 반기에 들어오는(들어온) 돈이 있거나, 이 반기에 받았는데 거래 기록이 없는 것.
-  const here = rows.filter(
-    (row) =>
-      ["done", "now", "late"].includes(state(row)) &&
-      (row.contract!.landingHere > 0 ||
-        (row.contract!.receivedWithoutRecord && row.contract!.receiptPeriodId === periodId)),
-  );
+  // 이번 반기 입금: 이 반기에 들어오는(들어온) 돈이 있는 것.
+  const here = rows.filter((row) => ["done", "now", "late"].includes(state(row)) && row.contract!.landingHere > 0);
   const later = rows.filter((row) => state(row) === "next");
   const rest = rows.filter((row) => !here.includes(row) && !later.includes(row));
   const restLabels: Array<[ReceiptState[], string]> = [
@@ -395,10 +361,19 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
     .filter(([states]) => rest.some((row) => states.includes(state(row))))
     .map(([, label]) => label)
     .join(" · ");
-  const canDrag = data.viewer.canEdit && rows.some((row) => movable(row.contract, periodId) === "yes");
+  const canDrag = data.viewer.canEdit && rows.some((row) => row.contract?.periodId === periodId && movable(row.contract, periodId) === "yes");
   const sum = (list: Row[], pick: (contract: ProjectContract) => number) =>
     list.reduce((total, row) => total + (row.contract ? pick(row.contract) : 0), 0);
-  const nextLabel = data.periods.find((item) => item.id === nextPeriodId(periodId))?.label ?? shortPeriod(nextPeriodId(periodId));
+  const nextLabel = data.periods.find((item) => item.id === nextId)?.label ?? shortPeriod(nextId);
+  const openProject =
+    editing && "projectId" in editing
+      ? projects.list?.find((project) => project.id === editing.projectId)
+      : undefined;
+  const openContract =
+    editing && "contractId" in editing
+      ? [...data.contracts, ...incoming].find((row) => row.id === editing.contractId)
+      : undefined;
+  const dropZone = (target: string) => (canDrag ? { target, active: Boolean(drag), over: drag?.over === target } : undefined);
 
   return (
     <div className="nut-contracts">
@@ -407,7 +382,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
           <div>
             <dt>이번 반기에 들어올 돈</dt>
             <dd className="nut-proj-summary__income">{money(sum(here, (c) => c.landingHere))}</dd>
-            <small>받음 {money(sum(here, (c) => Math.min(c.received, c.landingHere)))}</small>
+            <small>받음 {money(sum(here, (c) => (c.receivedWithoutRecord ? c.landingHere : Math.min(c.received, c.landingHere))))}</small>
           </div>
           <div>
             <dt>다음 반기로 넘어갈 돈</dt>
@@ -430,9 +405,9 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
           </div>
         </dl>
         <p className="nut-hint">
-          금액은 부가세를 포함한 입금액입니다(개인 계약은 학회 몫). 수입 계획의 프로젝트 줄은 이 금액으로 계산되니
-          거기서 따로 적지 않습니다.
-          {data.viewer.canEdit && " 줄을 누르면 금액·입금 반기·팀 지원비를 고칩니다."}
+          금액은 부가세를 포함한 입금액입니다(개인 계약은 학회 몫). 수입 계획의 프로젝트 줄과 예산의 부가세는 이 금액과
+          입금 상태로 계산되니 거기서 따로 적지 않습니다.
+          {data.viewer.canEdit && " 입금 칸을 누르면 상태를 바로 바꾸고, 줄을 누르면 금액·팀 지원비를 고칩니다."}
         </p>
       </section>
 
@@ -447,7 +422,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
           {canDrag && (
             <p className="nut-hint nut-proj-dnd-hint">
               <GripVertical size={14} aria-hidden />
-              줄을 끌어 다른 반기로 옮기면 입금 반기가 바뀝니다. 휴대폰에서는 줄 오른쪽 ⋯을 누르세요.
+              줄을 끌어 다른 묶음에 놓으면 입금 반기가 바뀝니다. 입금 칸을 눌러 바꿔도 됩니다.
             </p>
           )}
           <ProjectGroup
@@ -470,8 +445,17 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
               item={data.viewer.canEdit ? item : undefined}
             />
           )}
-          {rest.length > 0 && <ProjectGroup title={restTitle} rows={rest} />}
+          {rest.length > 0 && <ProjectGroup title={restTitle} rows={rest} item={data.viewer.canEdit ? item : undefined} />}
         </>
+      )}
+      {drag && (
+        <div className="nut-drag-ghost" style={{ transform: `translate(${drag.x + 14}px, ${drag.y + 10}px)` }} aria-hidden>
+          <GripVertical size={14} />
+          {drag.company}
+          <small>
+            {drag.over === periodId ? "→ 이번 반기 입금" : drag.over === nextId ? "→ 다음 반기로" : "묶음 위에 놓으세요"}
+          </small>
+        </div>
       )}
 
       {unlinked.length > 0 && (
@@ -503,22 +487,88 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
 
       <Editor
         project={openProject}
-        contract={openContract}
+        contract={shown(openContract)}
         unlinkedTeams={unlinkedTeams}
         open={Boolean(openProject || openContract)}
         onClose={() => setEditing(null)}
+        shown={shown}
+        onReceipt={(contract, choice, date) => void setReceipt(contract, choice, date)}
       />
     </div>
   );
 }
 
-type DropZone = {
-  active: boolean;
-  over: boolean;
-  onDragOver: (event: DragEvent) => void;
-  onDragLeave: (event: DragEvent) => void;
-  onDrop: (event: DragEvent) => void;
-};
+// 입금 칸: 지금 상태 칩. 바꿀 수 있으면 누르면 메뉴(입금 완료 / 이번 반기 입금 예정 / 다음 반기로)가 뜬다.
+export function ReceiptControl({
+  contract,
+  periodId,
+  onPick,
+}: {
+  contract: ProjectContract;
+  periodId: string;
+  onPick: (choice: ReceiptChoice) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const can = movable(contract, periodId);
+  const chip = <ReceiptChip contract={contract} periodId={periodId} />;
+  if (can === "locked")
+    return (
+      <span className="nut-receipt-lock" title="이은 입금 거래가 있어 거래 날짜로 정해집니다. 바꾸려면 거래 연결을 푸세요.">
+        {chip}
+        <Lock size={12} aria-label="잠김" />
+      </span>
+    );
+  if (can === "no") return chip;
+  const current = currentChoice(contract, periodId);
+  return (
+    <InlineCell
+      editable
+      open={open}
+      onOpenChange={setOpen}
+      label={`${companyOf(contract)} 입금 상태 바꾸기`}
+      content={
+        <InlineMenu
+          current={current}
+          items={receiptChoices(contract, periodId).map((value) => ({
+            value,
+            label: <span className={`nut-receipt-chip nut-receipt-chip--${value}`}>{receiptChoiceLabel[value]}</span>,
+          }))}
+          onPick={(value) => {
+            setOpen(false);
+            if (value !== current) onPick(value);
+          }}
+        />
+      }
+    >
+      {chip}
+      <ChevronDown size={12} aria-hidden className="nut-receipt-caret" />
+    </InlineCell>
+  );
+}
+
+function ReceiptChip({ contract, periodId }: { contract?: ProjectContract; periodId: string }) {
+  const state = receiptState(contract, periodId);
+  const chip: Record<ReceiptState, string> = {
+    none: "금액 없음",
+    draft: "금액 입력 전",
+    internal: "내부 프로젝트 · 받는 돈 없음",
+    done: contract?.receivedOnInput && contract.receivedWithoutRecord ? `입금 완료 · ${shortDate(contract.receivedOnInput)}` : "입금 완료",
+    now: "이번 반기 입금 예정",
+    next: `다음 반기 · ${contract ? shortPeriod(contract.receiptPeriodId) : ""}`,
+    late: "입금 안 됨",
+    cancelled: "취소",
+  };
+  return (
+    <span
+      className={`nut-receipt-chip nut-receipt-chip--${state}`}
+      title={contract?.receivedWithoutRecord ? "입금일만 적혀 있고 이은 입금 거래가 없습니다. 거래를 이으면 받은 돈이 회계 내역 기준이 됩니다." : undefined}
+    >
+      {chip[state]}
+    </span>
+  );
+}
+
+type DropZone = { target: string; active: boolean; over: boolean };
 
 function ProjectGroup({
   title,
@@ -547,13 +597,7 @@ function ProjectGroup({
     .filter(Boolean)
     .join(" ");
   return (
-    <section
-      className={className}
-      aria-label={title}
-      onDragOver={drop?.onDragOver}
-      onDragLeave={drop?.onDragLeave}
-      onDrop={drop?.onDrop}
-    >
+    <section className={className} aria-label={title} data-drop-period={drop?.target}>
       <header className="nut-proj-group__head">
         <h2>
           {title}
@@ -581,7 +625,8 @@ function ProjectGroup({
 
 const typeChip: Record<ContractType, string> = { regular: "정규", vacation: "방학", side: "사이드" };
 
-export function ProjectRow({ row }: { row: Row }) {
+// status: 입금 칸에 넣을 조작(ReceiptControl). 없으면 상태 칩만.
+export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
   const { data } = useNut();
   const { contract, team, project } = row;
   const canEdit = data.viewer.canEdit;
@@ -590,16 +635,6 @@ export function ProjectRow({ row }: { row: Row }) {
   const personal = contract ? contract.personal : Boolean(project?.draft?.personal);
   const type = contract?.type ?? project?.draft?.type;
   const task = nextTask(contract, team, periodId);
-  const chip: Record<ReceiptState, string> = {
-    none: "금액 없음",
-    draft: "금액 입력 전",
-    internal: "내부 프로젝트 · 받는 돈 없음",
-    done: contract?.receivedWithoutRecord ? "입금 완료 (기록 없음)" : "입금 완료",
-    now: contract?.receiptSource === "override" ? "이번 반기 · 미리 입금" : "이번 반기 예정",
-    next: `다음 반기 · ${contract ? shortPeriod(contract.receiptPeriodId) : ""}`,
-    late: "입금 안 됨",
-    cancelled: "취소",
-  };
   const cells = (
     <>
       <span className="nut-proj-row__name" role="cell">
@@ -627,12 +662,7 @@ export function ProjectRow({ row }: { row: Row }) {
         )}
       </span>
       <span className="nut-proj-row__receipt" role="cell">
-        <span
-          className={`nut-receipt-chip nut-receipt-chip--${state}`}
-          title={contract?.receivedWithoutRecord ? "입금일만 적혀 있고 이은 입금 거래가 없습니다. 거래를 이으면 받은 돈이 수입에 잡힙니다." : undefined}
-        >
-          {chip[state]}
-        </span>
+        {status ?? <ReceiptChip contract={contract} periodId={periodId} />}
         {contract && state === "now" && contract.received > 0 && (
           <small>{money(contract.received)} 받음</small>
         )}
@@ -666,16 +696,23 @@ export function ProjectRow({ row }: { row: Row }) {
     .filter(Boolean)
     .join(" ");
   // 줄 어디를 눌러도 편집기가 열린다(모바일에서 옆으로 밀어 버튼을 찾지 않게).
+  // <button>이 아니라 div다: 버튼 안에서는 Safari·Firefox가 끌기를 시작하지 않고, 입금 칸(버튼)을 안에 둘 수 없다.
   return canEdit ? (
-    <button
-      type="button"
+    <div
       role="row"
+      tabIndex={0}
       className={`${className} nut-proj-row--editable`}
       aria-label={`${row.company} 편집`}
       onClick={row.open}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          row.open();
+        }
+      }}
     >
       {cells}
-    </button>
+    </div>
   ) : (
     <div role="row" className={className}>
       {cells}
@@ -683,23 +720,27 @@ export function ProjectRow({ row }: { row: Row }) {
   );
 }
 
-// 편집기. 모바일은 아래에서 올라오는 시트, 넓은 화면은 오른쪽 패널. 금액·입금 반기와 팀 지원비를 한곳에서 적는다.
+// 편집기. 모바일은 아래에서 올라오는 시트, 넓은 화면은 오른쪽 패널. 금액·입금 상태와 팀 지원비를 한곳에서 적는다.
 function Editor({
   project,
   contract,
   unlinkedTeams,
   open,
   onClose,
+  shown,
+  onReceipt,
 }: {
   project?: ProjectSuggestion;
   contract?: ProjectContract;
   unlinkedTeams: AccountingSummary[];
   open: boolean;
   onClose: () => void;
+  shown: (contract: ProjectContract | undefined) => ProjectContract | undefined;
+  onReceipt: (contract: ProjectContract, choice: ReceiptChoice, date?: string) => void;
 }) {
   const { data } = useNut();
   const mobile = useIsMobile();
-  const finance = project ? data.contracts.find((row) => row.pastProjectId === project.id) : contract;
+  const finance = project ? shown(data.contracts.find((row) => row.pastProjectId === project.id)) : contract;
   const team = project && data.accountingSummaries.find((row) => row.pastProjectId === project.id);
   return (
     <Drawer
@@ -709,13 +750,7 @@ function Editor({
       placement={mobile ? "bottom" : "right"}
       height="88%"
       width={560}
-      title={
-        project ? (
-          projectName(project)
-        ) : (
-          contract?.name.split(" · ")[0]
-        )
-      }
+      title={project ? projectName(project) : contract && companyOf(contract)}
       className="nut-editor"
     >
       {open && (
@@ -733,6 +768,7 @@ function Editor({
               contract={finance}
               draft={project?.draft}
               onDone={onClose}
+              onReceipt={onReceipt}
             />
           </section>
           {project && (
@@ -952,15 +988,18 @@ function Rules() {
 }
 
 // 프로젝트 금액 폼. 금액이 아직 없으면 프로젝트 초안(draft)에서 이름·유형·상태·인원·개인 계약 여부를 채운다.
-// 자주 쓰는 칸(개인 계약·금액·유형·인원·입금 반기)만 위에 두고 나머지는 '자세히'에 접는다.
+// 위에는 자주 쓰는 칸만(내부 프로젝트·개인 계약·금액·인원·입금 상태), 유형·상태·이은 거래·메모는 '자세히'에 접는다.
+// 계약일·용역비 지급 달·청구 일정은 뺐다: 부가세 날짜는 입금일(없으면 입금 반기 말), 용역비는 입금 반기 말 달로 정해진다.
 function FinanceForm({
   contract,
   draft,
   onDone,
+  onReceipt,
 }: {
   contract?: ProjectContract;
   draft?: ProjectSuggestion["draft"];
   onDone: () => void;
+  onReceipt: (contract: ProjectContract, choice: ReceiptChoice, date?: string) => void;
 }) {
   const { data, run } = useNut();
   const [value, setValue] = useState<ContractInput>(() =>
@@ -976,8 +1015,6 @@ function FinanceForm({
           schedule: [],
           payoutMonth: null,
           memberCount: draft?.memberCount ?? null,
-          receiptPeriodId: null,
-          receivedOn: null,
           note: null,
           pastProjectId: draft?.pastProjectId ?? null,
           ledgerIds: [],
@@ -992,7 +1029,6 @@ function FinanceForm({
   const out = financeSave(value, perPerson);
   const personal = Boolean(value.personal);
   const internal = Boolean(value.internal);
-  const scheduled = value.schedule.reduce((total, row) => total + row.supply, 0);
   const share = data.contractRules.share[value.type];
   const payout = value.supplyAmount - Math.round((value.supplyAmount * share) / 100);
   // 새 금액은 금액을 꼭 적는다(개인 계약은 인당 금액과 인원).
@@ -1001,20 +1037,13 @@ function FinanceForm({
   const linkable = data.ledger.filter(
     (entry) => !entry.contractId || entry.contractId === contract?.id,
   );
-  // 입금 반기: 이은 입금 거래가 있으면 그 반기(고칠 수 없음), 아니면 미리 입금됨 → 규칙.
-  const ownPeriod = contract?.periodId ?? data.period.id;
-  const rule = rulePeriod(value.type, ownPeriod);
-  const byLedger = contract?.receiptSource === "received";
-  const early = !byLedger && value.receiptPeriodId === ownPeriod && rule !== ownPeriod;
-  const landing = byLedger ? contract.receiptPeriodId : (value.receiptPeriodId ?? rule);
+  const periodId = data.period.id;
   const periodName = (id: string) => data.periods.find((item) => item.id === id)?.label ?? shortPeriod(id);
-  // 부가세가 잡히는 과세기간: 청구 일정 → 입금일 → 계약일 → 입금 반기 말(서버 installments와 같다).
-  const vatDate =
-    value.schedule[0]?.date ??
-    value.receivedOn ??
-    (byLedger ? contract.installments[0]?.date : undefined) ??
-    value.contractDate ??
-    periodEndOf(landing);
+  // 부가세가 잡히는 과세기간: 서버가 계산한 공급시기(입금일 → 입금 반기 말). 새 금액은 규칙 반기 말.
+  const landing = contract?.receiptPeriodId ?? rulePeriod(value.type, periodId);
+  const vatDate = contract?.installments[0]?.date ?? periodEndOf(landing);
+  const paidOn = contract?.receiptSource === "received" ? contract.installments[0]?.date : contract?.receivedOnInput;
+  const can = contract ? movable(contract, periodId) : "no";
   const members = (
     <label>
       참여 인원
@@ -1081,157 +1110,71 @@ function FinanceForm({
               {payout > 0 && ` · 용역비 ${money(payout)}`}
             </small>
           </label>
-          <label>
-            유형
-            <Select
-              value={value.type}
-              options={options(contractTypeLabel).map((option) => ({
-                ...option,
-                label: `${option.label} (학회 ${data.contractRules.share[option.value]}%)`,
-              }))}
-              onChange={(type) => set({ type })}
-            />
-            <small>분기로 정해집니다(2·4Q 정규, 1·3Q 방학, Side 사이드).</small>
-          </label>
           {members}
         </>
       )}
 
-      <fieldset className="nut-inline-form__wide nut-receipt" hidden={internal}>
-        <legend>입금 반기</legend>
-        <p className="nut-receipt__now">
-          <strong>{periodName(landing)}</strong>
-          <small>
-            {byLedger
-              ? "이은 입금 거래 기준 — 거래 연결을 풀면 다시 고를 수 있습니다."
-              : early
-                ? "이번 반기에 미리 입금됨"
-                : rule === ownPeriod
-                  ? "방학 프로젝트는 같은 반기에 들어옵니다."
-                  : "정규·사이드는 보통 다음 반기(다음 총무 예산)에 들어옵니다."}
-          </small>
-        </p>
-        {!byLedger && rule !== ownPeriod && (
-          <label className="nut-inline-form__switch">
-            <span>
-              이번 반기에 미리 입금됨
-              <small>켜면 {periodName(ownPeriod)} 수입 계획으로 옮기고, 끄면 되돌립니다.</small>
-            </span>
-            <Switch
-              checked={early}
-              onChange={(next) =>
-                set(next ? { receiptPeriodId: ownPeriod } : { receiptPeriodId: null, receivedOn: null })
-              }
-            />
-          </label>
-        )}
-        {early && (
-          <label>
-            입금일
-            <Input
-              type="date"
-              value={value.receivedOn ?? ""}
-              onChange={(event) => set({ receivedOn: event.target.value || null })}
-            />
-          </label>
-        )}
-        {!personal && value.supplyAmount > 0 && (
-          <small>
-            부가세 {money(Math.round(value.supplyAmount * 0.1))}은 {vatTerm(vatDate)} 부가세(세금 탭)에 잡힙니다.
-          </small>
-        )}
-      </fieldset>
+      {!internal && (
+        <div className="nut-inline-form__wide nut-receipt" role="group" aria-label="입금">
+          <span className="nut-receipt__label">입금</span>
+          <div className="nut-receipt__now">
+            {contract ? (
+              <ReceiptControl contract={contract} periodId={periodId} onPick={(choice) => onReceipt(contract, choice)} />
+            ) : (
+              <span className="nut-receipt-chip nut-receipt-chip--next">{periodName(landing)} 입금 예정</span>
+            )}
+            {contract && receiptState(contract, periodId) === "done" && paidOn && (
+              can === "yes" ? (
+                <label className="nut-receipt__date">
+                  입금일
+                  <Input
+                    type="date"
+                    size="small"
+                    value={paidOn}
+                    min={periodStartOf(periodId)}
+                    max={periodEndOf(periodId)}
+                    onChange={(event) => {
+                      const date = event.target.value;
+                      if (date && date !== paidOn) onReceipt(contract, "done", date);
+                    }}
+                  />
+                </label>
+              ) : (
+                <small>입금일 {dateLabel(paidOn)} (이은 거래)</small>
+              )
+            )}
+          </div>
+          {!personal && value.supplyAmount > 0 && (
+            <small>
+              부가세 {money(Math.round(value.supplyAmount * 0.1))}은 {vatTerm(vatDate)} 부가세에 잡힙니다
+              {contract?.receivedOnInput || contract?.receiptSource === "received" ? "(입금일 기준)" : `(${periodName(landing)} 입금 기준)`}.
+            </small>
+          )}
+        </div>
+      )}
 
       <details className="nut-inline-form__wide nut-editor__more">
-        <summary>자세히 — 상태 · 계약일 · 청구 일정 · 이은 거래 · 메모</summary>
+        <summary>자세히 — 유형 · 상태 · 이은 거래 · 메모</summary>
         <div className="nut-inline-form">
+          {!internal && !personal && (
+            <label>
+              유형
+              <Select
+                value={value.type}
+                options={options(contractTypeLabel).map((option) => ({
+                  ...option,
+                  label: `${option.label} (학회 ${data.contractRules.share[option.value]}%)`,
+                }))}
+                onChange={(type) => set({ type })}
+              />
+              <small>분기로 정해집니다(2·4Q 정규, 1·3Q 방학, Side 사이드).</small>
+            </label>
+          )}
           <label>
             상태
             <Select value={value.status} options={options(statusLabel)} onChange={(status) => set({ status })} />
             {value.status === "cancelled" && <small>계산에서 뺍니다.</small>}
           </label>
-          <label>
-            계약일
-            <Input
-              type="date"
-              value={value.contractDate ?? ""}
-              onChange={(event) => set({ contractDate: event.target.value || null })}
-            />
-          </label>
-          {!personal && (
-            <label>
-              용역비 지급 달
-              <Input
-                type="month"
-                value={value.payoutMonth ?? ""}
-                onChange={(event) => set({ payoutMonth: event.target.value || null })}
-              />
-              <small>비우면 입금 반기 말 달. 원천세는 이 달 지급분으로 잡힙니다.</small>
-            </label>
-          )}
-
-          {!personal && (
-            <fieldset className="nut-inline-form__wide nut-projection-fields">
-              <legend>공급 일정 (세금계산서 발행일 · 공급가액)</legend>
-              {value.schedule.map((row, index) => (
-                <div key={index} className="nut-recurring">
-                  <Input
-                    type="date"
-                    aria-label={`${index + 1}차 청구일`}
-                    value={row.date}
-                    onChange={(event) =>
-                      set({
-                        schedule: value.schedule.map((item, i) =>
-                          i === index ? { ...item, date: event.target.value } : item,
-                        ),
-                      })
-                    }
-                  />
-                  <InputNumber
-                    {...amountProps}
-                    aria-label={`${index + 1}차 공급가액`}
-                    value={row.supply}
-                    onChange={(supply) =>
-                      set({
-                        schedule: value.schedule.map((item, i) =>
-                          i === index ? { ...item, supply: supply ?? 0 } : item,
-                        ),
-                      })
-                    }
-                  />
-                  <Button
-                    type="text"
-                    size="small"
-                    onClick={() => set({ schedule: value.schedule.filter((_, i) => i !== index) })}
-                  >
-                    빼기
-                  </Button>
-                </div>
-              ))}
-              <Button
-                size="small"
-                onClick={() =>
-                  set({
-                    schedule: [
-                      ...value.schedule,
-                      {
-                        date: value.receivedOn ?? value.contractDate ?? periodEndOf(landing),
-                        supply: Math.max(0, value.supplyAmount - scheduled),
-                      },
-                    ],
-                  })
-                }
-              >
-                청구 추가
-              </Button>
-              <small className={value.schedule.length && scheduled !== value.supplyAmount ? "nut-negative" : undefined}>
-                {value.schedule.length
-                  ? `일정 합계 ${money(scheduled)}${scheduled !== value.supplyAmount ? ` — 공급가액과 ${money(Math.abs(value.supplyAmount - scheduled))} 다릅니다` : ""}. 부가세는 청구일이 속한 과세기간에 잡힙니다.`
-                  : "비우면 입금일(없으면 계약일, 그것도 없으면 입금 반기 말)에 전액 청구한다고 봅니다."}
-              </small>
-            </fieldset>
-          )}
-
           <label className="nut-inline-form__wide">
             이은 거래 ({data.period.label})
             <Select
@@ -1245,7 +1188,7 @@ function FinanceForm({
               }))}
               onChange={(ledgerIds) => set({ ledgerIds })}
             />
-            <small>입금을 이으면 받은 돈·입금 반기·부가세 공급시기가 그 거래로 정해집니다.</small>
+            <small>입금을 이으면 받은 돈·입금 반기·부가세 날짜가 그 거래로 정해집니다.</small>
           </label>
           <label className="nut-inline-form__wide">
             메모

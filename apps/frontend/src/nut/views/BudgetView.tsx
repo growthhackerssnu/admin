@@ -294,7 +294,9 @@ function ProjectedBalance() {
                 지금 {money(p.currentCash)} + 들어올 돈 {money(p.incomeToCome)}{" "}
                 − 남은 예산 {money(p.budgetRest)}
                 {p.scheduled ? ` − 정기 지출 ${money(p.scheduled)}` : ""}
-                {p.contracts.toPay ? ` − 프로젝트 부가세·용역비 ${money(p.contracts.toPay)}` : ""}
+                {p.contracts.toPay
+                  ? ` − 프로젝트 ${p.contracts.vatInBudget ? "용역비" : "부가세·용역비"} ${money(p.contracts.toPay)}`
+                  : ""}
               </small>
             </dd>
           </div>
@@ -302,10 +304,13 @@ function ProjectedBalance() {
       </dl>
       {started && p.contracts.toPay > 0 && (
         <dl className="nut-tax__lines">
-          <div>
-            <dt>− 나갈 부가세 <small>이 반기에 들어오는 프로젝트 공급가액의 10%. 학회 돈이 아니라 미리 뺍니다</small></dt>
-            <dd>{money(p.contracts.vat)}</dd>
-          </div>
+          {/* 예산에 부가세 줄이 있으면 부가세는 남은 예산으로 빠진다(여기서 또 빼지 않는다). */}
+          {!p.contracts.vatInBudget && (
+            <div>
+              <dt>− 나갈 부가세 <small>이 반기에 들어오는 프로젝트 공급가액의 10%. 학회 돈이 아니라 미리 뺍니다</small></dt>
+              <dd>{money(p.contracts.vat)}</dd>
+            </div>
+          )}
           <div>
             <dt>− 나갈 용역비 <small>방학·사이드 팀원 몫(원천세 포함)</small></dt>
             <dd>{money(p.contracts.payout)}</dd>
@@ -317,7 +322,13 @@ function ProjectedBalance() {
             </div>
           )}
           <div className="nut-tax__sub">
-            <dt>프로젝트로 나갈 돈 <small>들어올 돈은 수입 계획의 프로젝트 줄에 있습니다</small></dt>
+            <dt>
+              프로젝트로 나갈 돈{" "}
+              <small>
+                들어올 돈은 수입 계획의 프로젝트 줄에 있습니다
+                {p.contracts.vatInBudget ? ". 부가세는 예산의 '부가세' 줄로 뺍니다" : ""}
+              </small>
+            </dt>
             <dd>{money(p.contracts.toPay)}</dd>
           </div>
         </dl>
@@ -438,7 +449,17 @@ function TreeRow({
             {node.formulaExpression && (
               <small>{formulaWithValues(data, node.formulaExpression)}</small>
             )}
-            {node.note && <small>{node.note}</small>}
+            {node.vatLines ? (
+              // 부가세 줄은 프로젝트 탭의 금액·입금 상태에서 계산한다(손으로 적은 메모 대신 내역을 보여준다).
+              <small className="nut-billing">
+                프로젝트에서 계산 ·{" "}
+                {node.vatLines.length
+                  ? node.vatLines.map((line) => `${line.name} ${money(line.vat)}`).join(" + ")
+                  : "이 반기에 들어올 프로젝트 돈이 없습니다"}
+              </small>
+            ) : (
+              node.note && <small>{node.note}</small>
+            )}
             {node.formulaExpression && (
               <button
                 type="button"
@@ -817,6 +838,11 @@ function NodeEditor({
       </label>
       {hasChildren ? (
         <p className="nut-hint">예산은 아래 항목을 더한 값입니다.</p>
+      ) : node.vatLines ? (
+        <p className="nut-hint">
+          부가세 예산은 이 반기에 들어오는 프로젝트 돈의 부가세로 계산합니다. 프로젝트 탭에서 금액이나 입금 반기를 바꾸면
+          따라 바뀝니다.
+        </p>
       ) : (
         <div className="nut-node-editor__budget">
           <span className="nut-node-editor__label" id={`mode-${node.id}`}>
@@ -1026,7 +1052,7 @@ function NodeEditor({
                         recurringCount: value.recurringCount || null,
                       }
                     : {}),
-                  ...(hasChildren
+                  ...(hasChildren || node.vatLines
                     ? {}
                     : expression !== null
                       ? { formulaExpression: expression }
@@ -1172,7 +1198,9 @@ function IncomeRow({ line, actual }: { line: IncomeLine; actual: number }) {
       </div>
       {line.contracts ? (
         <span className="nut-budget-row__sub">
-          {line.contracts.map((item) => `${item.name.split(" · ")[0]} ${money(item.amount)}`).join(" · ")}
+          {line.contracts.length
+            ? line.contracts.map((item) => `${item.name.split(" · ")[0]} ${money(item.amount)}`).join(" · ")
+            : "이 반기에 들어올 프로젝트 돈이 없습니다(입금 반기를 옮겼습니다)"}
         </span>
       ) : (
         line.note && <span className="nut-budget-row__sub">{line.note}</span>

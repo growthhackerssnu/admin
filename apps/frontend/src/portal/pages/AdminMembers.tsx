@@ -10,7 +10,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Popover,
   Segmented,
   Select,
   Skeleton,
@@ -40,6 +39,7 @@ import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import "./AdminMembers.css";
+import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
 import { PageHeader } from "@/components/ui/page-header";
 
 const ROLE_LABEL: Record<AdminMember["role"], string> = {
@@ -178,51 +178,6 @@ function draftFor(m: AdminMember): OpsRoleDraft {
 
 // 노션처럼 칸을 눌러 그 자리에서 고치는 칸. 누르면 content가 팝오버로 열린다.
 // editable이 false(관리자 계정 등)면 그냥 보여주기만 한다.
-function InlineCell({
-  open,
-  onOpenChange,
-  editable,
-  content,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  editable: boolean;
-  content: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  if (!editable) return <>{children}</>;
-  return (
-    <Popover
-      open={open}
-      onOpenChange={onOpenChange}
-      trigger="click"
-      placement="bottomLeft"
-      arrow={false}
-      content={content}
-      destroyOnHidden
-    >
-      <div
-        role="button"
-        tabIndex={0}
-        className={
-          open ? "inline-edit-cell inline-edit-cell-open" : "inline-edit-cell"
-        }
-        // 칸을 눌러도 행 선택이 바뀌지 않게 한다.
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            onOpenChange(true);
-          }
-        }}
-      >
-        {children}
-      </div>
-    </Popover>
-  );
-}
-
 function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleString("ko-KR") : "—";
 }
@@ -639,23 +594,7 @@ export function AdminMembers() {
     items: { value: T; label: React.ReactNode }[],
     onPick: (value: T) => void,
   ) {
-    return (
-      <div className="inline-edit-menu" role="menu">
-        {items.map((item) => (
-          <button
-            key={String(item.value)}
-            type="button"
-            role="menuitem"
-            className="inline-edit-menu-item"
-            disabled={busy}
-            onClick={() => onPick(item.value)}
-          >
-            {item.label}
-            {item.value === current && <span aria-label="현재 값">✓</span>}
-          </button>
-        ))}
-      </div>
-    );
+    return <InlineMenu current={current} items={items} onPick={onPick} disabled={busy} />;
   }
 
   const columns: ColumnsType<AdminMember> = [

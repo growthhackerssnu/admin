@@ -438,6 +438,27 @@
 .nut-entry--static {
   cursor: default;
 }
+/* 거래 줄 앞의 썸네일: 청구인 사진, 청구인이 없으면 수입·지출 표시. */
+.nut-entry__thumb {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.nut-entry__kind {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--ds-gray-100);
+  color: var(--nut-muted);
+}
+.nut-entry__kind--income {
+  background: color-mix(in srgb, var(--nut-income) 12%, var(--background));
+  color: var(--nut-income);
+}
+.nut-entry > .nut-entry__main {
+  flex: 1;
+}
 .nut-entry--static:hover {
   background: none;
 }
@@ -1877,9 +1898,6 @@ button.nut-tree__toggle:hover {
   gap: 6px;
   margin: 0 0 var(--ds-space-2);
 }
-.nut-proj-group--dnd .nut-proj-row {
-  padding-right: 48px;
-}
 .nut-proj-group--droppable {
   outline: 1px dashed var(--nut-line);
   outline-offset: -1px;
@@ -1899,6 +1917,9 @@ button.nut-tree__toggle:hover {
 .nut-proj-item--movable .nut-proj-row--editable {
   cursor: inherit;
 }
+.nut-proj-item--movable:active {
+  cursor: grabbing;
+}
 .nut-proj-item--dragging {
   opacity: 0.45;
 }
@@ -1907,53 +1928,57 @@ button.nut-tree__toggle:hover {
   top: 50%;
   left: 2px;
   color: var(--nut-muted);
-  opacity: 0.5;
+  opacity: 0;
   transform: translateY(-50%);
+  transition: opacity 120ms ease-out;
   pointer-events: none;
 }
-.nut-proj-item--movable:hover .nut-proj-item__grip {
+.nut-proj-item--movable:hover .nut-proj-item__grip,
+.nut-proj-item--movable:focus-within .nut-proj-item__grip {
   opacity: 1;
 }
-.nut-proj-item__menu {
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--nut-muted);
-  cursor: pointer;
-  transform: translateY(-50%);
+/* 끄는 중: 글자 선택 없이 손 모양, 커서를 따라오는 작은 이름표. */
+body.nut-dragging,
+body.nut-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
 }
-.nut-proj-item__menu:hover {
-  background: var(--ds-gray-100);
-  color: var(--ds-text-strong);
-}
-.nut-proj-item__menu:focus-visible {
-  outline: 2px solid var(--ds-focus);
-}
-.nut-proj-pending {
-  display: flex;
-  flex-wrap: wrap;
+.nut-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1100;
+  display: inline-flex;
   align-items: center;
-  gap: var(--ds-space-2) var(--ds-space-3);
-  padding: var(--ds-space-2) var(--ds-space-4) var(--ds-space-3);
-  background: var(--ds-surface-selected);
-}
-.nut-proj-pending label {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--nut-line);
+  border-radius: 8px;
+  background: var(--background);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
   font-weight: 600;
-  white-space: nowrap;
+  pointer-events: none;
 }
-.nut-proj-pending small {
+.nut-drag-ghost small {
   color: var(--nut-muted);
+  font-weight: 500;
+}
+/* 입금 칸: 누르면 상태 메뉴(회원 관리 상태 칸과 같은 InlineCell). 잠긴 줄은 자물쇠. */
+.nut-proj-row__receipt .inline-edit-cell {
+  gap: 4px;
+  margin: -4px -6px;
+}
+.nut-receipt-caret {
+  color: var(--nut-muted);
+}
+.nut-receipt-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--nut-muted);
+}
+.nut-receipt-chip--next {
+  background: var(--ds-gray-100);
 }
 .nut-move-toast__undo {
   padding: 0;
@@ -1997,14 +2022,6 @@ button.nut-tree__toggle:hover {
   .nut-proj-group--dnd .nut-proj-row {
     padding-right: var(--ds-space-4);
   }
-  .nut-proj-item:has(.nut-proj-item__menu) .nut-proj-row {
-    padding-bottom: 44px;
-  }
-  .nut-proj-item__menu {
-    top: auto;
-    bottom: 6px;
-    transform: none;
-  }
 }
 
 /* 편집기: 입금 반기 칸과 접힌 '자세히'. */
@@ -2030,23 +2047,28 @@ button.nut-tree__toggle:hover {
   border-radius: var(--radius);
   background: var(--ds-surface-canvas);
 }
-.nut-receipt legend {
-  float: left;
-  width: 100%;
-  margin-bottom: var(--ds-space-1);
-  padding: 0;
+.nut-receipt__label {
   font-size: var(--ds-type-caption);
   font-weight: 600;
   color: var(--nut-muted);
 }
 .nut-receipt__now {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-4);
   margin: 0;
 }
-.nut-receipt__now strong {
-  font-size: var(--ds-type-subtitle-1);
+.nut-receipt__date {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+}
+.nut-receipt__date .ant-input {
+  width: 9.5rem;
 }
 .nut-receipt small,
 .nut-receipt__now small {

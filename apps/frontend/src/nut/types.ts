@@ -43,6 +43,8 @@ export interface BudgetNode {
   recurringCount?: number;
   paidCount?: number;
   projection?: LineProjection;
+  // 예산의 '부가세' 줄: 금액은 손으로 적지 않고 이 반기에 들어오는 프로젝트 돈의 부가세로 계산된다(계약별 내역).
+  vatLines?: Array<{ name: string; vat: number }>;
 }
 
 // 반기 말까지 이 항목으로 쓸 돈. 종료면 쓴 돈, 정기 지출이면 쓴 돈 + 남은 횟수분, 아니면 max(예산, 쓴 돈).
@@ -177,7 +179,7 @@ export interface ProjectContract {
   personal: boolean;
   // 내부 프로젝트(학회 자체): 받는 돈이 없어 금액이 모두 0이고 수입·부가세 계산에서 빠진다.
   internal?: boolean;
-  // 끝났고 입금일만 적었는데 이은 입금 거래가 없음 — '입금 완료 (기록 없음)'. 더 받을 돈은 0, 실제 수입은 회계 내역에서만.
+  // 입금일을 적었는데(프로젝트 탭 '입금 완료') 이은 입금 거래가 없음. 더 받을 돈은 0, 실제 수입은 회계 내역에서만.
   receivedWithoutRecord?: boolean;
   supply: number;
   vat: number;
@@ -347,7 +349,8 @@ export interface FinanceOverview {
     overrun: number;
     closing: number;
     // 프로젝트 계약: + toReceive − toPay(= vat + payout − paidOut).
-    contracts: { toReceive: number; vat: number; payout: number; paidOut: number; toPay: number };
+    // vatInBudget: 예산에 '부가세' 줄이 있어 부가세는 그 줄(남은 예산)로 빠진다 — 여기 vat는 0.
+    contracts: { toReceive: number; vat: number; vatInBudget?: boolean; payout: number; paidOut: number; toPay: number };
   };
   contracts: ProjectContract[];
   // 다른 반기 계약 중 이 반기에 들어오는 것(지난 반기 4Q 정규 등).
