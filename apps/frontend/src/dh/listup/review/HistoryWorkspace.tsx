@@ -207,6 +207,28 @@ export function HistoryWorkspace({
       : memory.board,
   );
   const [boardRefresh, setBoardRefresh] = useState(0);
+  const [importingNotion, setImportingNotion] = useState(false);
+  // 노션 "프로젝트 수주 현황"을 지금 가져온다(평소엔 10분마다 자동). 팀장·관리자만.
+  const importFromNotion = async () => {
+    if (!repository.crm) return;
+    setImportingNotion(true);
+    try {
+      const r = await repository.crm.importFromNotion();
+      const made = [
+        r.companiesCreated && `기업 ${r.companiesCreated}곳 추가`,
+        r.engagementsCreated && `컨택 ${r.engagementsCreated}건 추가`,
+        r.engagementsLinked && `기존 컨택 ${r.engagementsLinked}건 연결`,
+        r.engagementsUpdated && `${r.engagementsUpdated}건 갱신`,
+      ].filter(Boolean);
+      toast.success(`노션 ${r.rows}행을 확인했습니다. ${made.length ? made.join(", ") : "바뀐 내용은 없습니다"}.`);
+      if (r.errors.length) toast.error(`노션 ${r.errors.length}행을 가져오지 못했습니다: ${r.errors.map((e) => e.title).join(", ")}`);
+      setBoardRefresh((n) => n + 1);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "노션에서 가져오지 못했습니다.");
+    } finally {
+      setImportingNotion(false);
+    }
+  };
   const [openCard, setOpenCard] = useState<PipelineCard>();
   const scroll = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
@@ -745,6 +767,11 @@ export function HistoryWorkspace({
                     </button>
                   ))}
                 </div>
+              )}
+              {data?.canManage && repository.crm && (
+                <Button size="sm" variant="outline" disabled={importingNotion} onClick={() => void importFromNotion()}>
+                  {importingNotion ? "노션에서 가져오는 중…" : "노션에서 가져오기"}
+                </Button>
               )}
               {data?.canManage && (
                 <Button

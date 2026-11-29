@@ -11,6 +11,7 @@ import {
 } from "@/dh/lib/crm/engagement";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { queueNotionPush } from "@/dh/lib/crm/notionPipeline";
 
 async function editable(member: Parameters<typeof assertCanEditActivity>[0], activityId: string) {
   const activity = await prisma.engagementActivity.findUnique({
@@ -34,6 +35,7 @@ export const PATCH = withListupApiHandler<{ activityId: string }>(async (req, { 
   });
   const contacts = await prisma.contact.findMany({ where: { id: { in: input.theirAttendeeIds } }, select: { id: true, name: true } });
   const names = await memberNames(prisma, [activity.authorId, ...input.ourAttendeeIds]);
+  if (activity.type === "meeting" || current.type === "meeting") await queueNotionPush(activity.engagementId);
   return { body: successBody(serializeActivity(activity, names, new Map(contacts.map((c) => [c.id, c.name])))) };
 });
 
@@ -42,5 +44,6 @@ export const DELETE = withListupApiHandler<{ activityId: string }>(async (_req, 
   requireExternalReader(member);
   const current = await editable(member, params.activityId);
   await prisma.engagementActivity.delete({ where: { id: current.id } });
+  if (current.type === "meeting") await queueNotionPush(current.engagementId);
   return { body: successBody({ id: current.id }) };
 });

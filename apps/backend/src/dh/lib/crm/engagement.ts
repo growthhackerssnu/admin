@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { EngagementActivityType, EngagementSource, OutcomeStatus, PipelineStage, Prisma } from "@/generated/prisma";
 import { ApiError } from "@/dh/lib/errors";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { notionPageUrl, priorityKeys } from "./notionPipelineMap";
 
 type Tx = Prisma.TransactionClient;
 
@@ -87,6 +88,8 @@ export const updateEngagementInput = z
     // PATCH라 빠진 항목은 그대로 둔다(빈 문자열·null은 지운다).
     nextAction: text(500).nullable().optional(),
     nextActionDueDate: dateOnly.nullable().optional(),
+    // 노션 우선순위의 앞 글자("1"~"5", "-"). null은 지운다.
+    priority: z.enum(priorityKeys as [string, ...string[]]).nullable().optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, "바꿀 항목이 없습니다.");
@@ -193,6 +196,12 @@ export function serializeEngagement(row: EngagementRow, names: Map<string, strin
     startedAt: row.startedAt.toISOString(),
     nextAction: row.nextAction,
     nextActionDueDate: formatDate(row.nextActionDueDate),
+    priority: row.priority,
+    projectKinds: row.projectKinds,
+    notes: row.notes,
+    latestStatus: row.latestStatus,
+    notionUrl: row.notionPageId ? notionPageUrl(row.notionPageId) : null,
+    notionSyncError: row.notionSyncError,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

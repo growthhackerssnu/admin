@@ -751,6 +751,18 @@ model Engagement {
   nextActionDueDate    DateTime?         @map("next_action_due_date") @db.Date
   createdById          String            @map("created_by_id")
   createdBy            Member            @relation("EngagementCreator", fields: [createdById], references: [id])
+  // 노션 "프로젝트 수주 현황" DB와의 양방향 동기화(src/dh/lib/crm/notionPipeline*.ts).
+  // notion_page_id: 연결된 노션 행. priority: 노션 우선순위의 앞 글자("1"~"5", "-").
+  // project_kinds·notes·latest_status: 노션 프로젝트 종류·주제 및 특이사항·최근 상태.
+  // notion_synced_values: 마지막으로 양쪽을 맞춘 값(필드별로 어느 쪽이 바뀌었는지 가르는 기준).
+  notionPageId         String?           @unique @map("notion_page_id")
+  priority             String?
+  projectKinds         String[]          @default([]) @map("project_kinds")
+  notes                String?
+  latestStatus         String?           @map("latest_status")
+  notionSyncedValues   Json?             @map("notion_synced_values")
+  notionSyncedAt       DateTime?         @map("notion_synced_at")
+  notionSyncError      String?           @map("notion_sync_error")
   createdAt            DateTime          @default(now()) @map("created_at")
   updatedAt            DateTime          @updatedAt @map("updated_at")
 

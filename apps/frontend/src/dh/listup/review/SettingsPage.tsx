@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkspaceError } from "@/components/ui/workspace-error";
@@ -14,6 +15,7 @@ import { MessageTemplateSettings } from "./MessageTemplateSettings";
 import type { MessageTemplateData, SenderInfo } from "./messageTemplates";
 import { QueueAssignmentSettings } from "./QueueAssignmentSettings";
 import type { SettingsRepository } from "./settingsRepository";
+import type { NotionPipelineStatus } from "./crm";
 import "./operations.css";
 
 export const settingsSections = [
@@ -21,6 +23,7 @@ export const settingsSections = [
   { value: "queue", label: "검토 큐와 배정" },
   { value: "templates", label: "메일 양식" },
   { value: "sender", label: "발신 정보" },
+  { value: "notion", label: "노션 연동" },
 ] as const;
 type SectionValue = (typeof settingsSections)[number]["value"];
 export const settingsSection = (value: string | null): SectionValue =>
@@ -77,6 +80,72 @@ function SenderInfoSettings({ sender }: { sender: SenderInfo }) {
   );
 }
 
+/** 노션 "프로젝트 수주 현황" DB 연결 상태. 연결이 안 되면 무엇을 해야 하는지 보여 준다. */
+function NotionPipelineSettings({ load }: { load: (fresh?: boolean) => Promise<NotionPipelineStatus> }) {
+  // load는 저장소 메서드(바뀌지 않는 참조)를 넘겨야 한다 — 매번 새 함수면 확인을 계속 반복한다.
+  const [status, setStatus] = useState<NotionPipelineStatus>();
+  const [error, setError] = useState("");
+  const check = useCallback(
+    (fresh = false) => {
+      setError("");
+      setStatus(undefined);
+      void load(fresh)
+        .then(setStatus)
+        .catch((failure) => setError(message(failure, "노션 연결 상태를 확인하지 못했습니다.")));
+    },
+    [load],
+  );
+  useEffect(() => check(), [check]);
+  return (
+    <section className="uw-ops-section" aria-labelledby="uw-notion-title">
+      <div className="uw-ops-section-head">
+        <div>
+          <h2 id="uw-notion-title">노션 수주 현황 연동</h2>
+          <p>
+            노션 "프로젝트 수주 현황"과 기업 관리의 컨택을 10분마다 맞춥니다. 미팅이 잡히거나 논의 중 이상이 된 컨택,
+            인바운드·소개 컨택은 노션에도 행이 생깁니다.
+          </p>
+        </div>
+      </div>
+      {error ? (
+        <WorkspaceError message={error} onRetry={() => check(true)} />
+      ) : !status ? (
+        <p className="uw-ops-loading" role="status">
+          <Spinner /> 연결 상태를 확인하는 중…
+        </p>
+      ) : (
+        <dl className="uw-sender">
+          <div>
+            <dt>상태</dt>
+            <dd>
+              {status.connected ? (
+                <WorkspaceStatus tone="success">연결됨 · {status.title}</WorkspaceStatus>
+              ) : (
+                <>
+                  <WorkspaceStatus tone="warning">연결 안 됨</WorkspaceStatus>
+                  <span role="alert">{status.message}</span>
+                </>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>DB id</dt>
+            <dd>{status.databaseId}</dd>
+          </div>
+          <div>
+            <dt />
+            <dd>
+              <Button variant="outline" size="sm" onClick={() => check(true)}>
+                다시 확인
+              </Button>
+            </dd>
+          </div>
+        </dl>
+      )}
+    </section>
+  );
+}
+
 /** 대외협력 설정. 관리자와 대외협력 팀장만 내용을 본다(서버의 canManage 기준). */
 export function SettingsPage({ repository }: { repository: SettingsRepository }) {
   const role = useAppRole();
@@ -109,6 +178,10 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
     );
   }, [reloadOperations]);
   const canManage = operations?.summary.canManage === true;
+  const notionStatus = useCallback(
+    (fresh?: boolean) => repository.notionPipelineStatus!(fresh),
+    [repository],
+  );
   useEffect(() => {
     if (canManage) loadTemplates();
   }, [canManage, loadTemplates]);
@@ -125,7 +198,7 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
     <main className="uw-ops uw-settings">
         <PageHeader
           title="대협 설정"
-          subtitle="수주 분기, 검토 큐와 배정, 메일 양식, 발신 정보를 관리합니다."
+          subtitle="수주 분기, 검토 큐와 배정, 메일 양식, 발신 정보, 노션 연동을 관리합니다."
         />
         {error && (
           <WorkspaceError
@@ -188,6 +261,15 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
               ) : (
                 templateFallback
               )}
+            </TabsContent>
+            <TabsContent value="notion" forceMount>
+              <div className="uw-settings-panel">
+                {repository.notionPipelineStatus ? (
+                  <NotionPipelineSettings load={notionStatus} />
+                ) : (
+                  <p className="hw-muted">샘플 화면에서는 노션 연결을 확인하지 않습니다.</p>
+                )}
+              </div>
             </TabsContent>
             <TabsContent value="sender" forceMount>
               <div className="uw-settings-panel">

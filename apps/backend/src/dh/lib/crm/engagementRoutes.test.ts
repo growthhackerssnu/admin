@@ -12,12 +12,14 @@ const mocks = vi.hoisted(() => {
     engagementActivity: { create: vi.fn() },
   };
   return {
+    queueNotionPush: vi.fn(),
     member: { id: "m1", role: "acting", opsRoles: [{ opsRole: "external_member" }] } as Record<string, unknown>,
     tx,
     prisma: { ...tx, $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)) },
   };
 });
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
+vi.mock("@/dh/lib/crm/notionPipeline", () => ({ queueNotionPush: mocks.queueNotionPush }));
 vi.mock("@/dh/lib/idempotency", () => ({
   withIdempotency: (_req: unknown, _m: unknown, _r: unknown, _p: unknown, handler: (tx: unknown) => unknown) => handler(mocks.tx),
 }));
@@ -63,6 +65,19 @@ describe("engagement routes", () => {
       data: expect.objectContaining({ source: "inbound", counterpartContactId: "ct1", stage: "contacted", startedAt: new Date("2026-11-29T00:00:00.000Z") }),
     }));
     expect(mocks.tx.engagementActivity.create).toHaveBeenCalledWith({ data: expect.objectContaining({ type: "note", body: "먼저 연락 옴" }) });
+    expect(mocks.queueNotionPush).toHaveBeenCalledWith("e1");
+  });
+
+  it("PATCH priority saves it and queues a Notion push after commit", async () => {
+    mocks.tx.engagement.findUnique.mockResolvedValue(row());
+    mocks.tx.engagement.findUniqueOrThrow.mockResolvedValue(row({ priority: "2", notionPageId: "abc-def" }));
+    const res = (await PATCH(req("PATCH", { priority: "2" }), { params: { engagementId: "e1" } })) as unknown as {
+      body: { data: { priority: string; notionUrl: string } };
+    };
+    expect(mocks.tx.engagement.update).toHaveBeenCalledWith({ where: { id: "e1" }, data: { priority: "2" } });
+    expect(res.body.data).toMatchObject({ priority: "2", notionUrl: "https://www.notion.so/abcdef" });
+    expect(mocks.queueNotionPush).toHaveBeenCalledWith("e1");
+    await expect(PATCH(req("PATCH", { priority: "9" }), { params: { engagementId: "e1" } })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("PATCH stage auto-logs a stage change; other fields do not", async () => {

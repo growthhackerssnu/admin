@@ -12,6 +12,9 @@ describe("LiveCrmApi", () => {
     await api.updateEngagement("e1", { stage: "won" });
     await api.deleteActivity("a1");
     await api.deleteActivity("a1");
+    await api.retryNotionSync("e1");
+    await api.notionStatus(true);
+    await api.importFromNotion();
     const calls = request.mock.calls as unknown as [string, string?, unknown?, string?][];
     expect(calls.map(([path, method]) => `${method ?? "GET"} ${path}`)).toEqual([
       "GET /companies/c%201/engagements",
@@ -21,6 +24,9 @@ describe("LiveCrmApi", () => {
       "PATCH /engagements/e1",
       "DELETE /engagement-activities/a1",
       "DELETE /engagement-activities/a1",
+      "POST /engagements/e1/notion-sync",
+      "GET /notion-pipeline?fresh=1",
+      "POST /notion-pipeline",
     ]);
     const keys = calls.filter(([, method]) => method).map(([, , , key]) => key);
     expect(keys.every(Boolean)).toBe(true);
