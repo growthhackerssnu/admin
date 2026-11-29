@@ -60,14 +60,17 @@ export type ContractInput = {
   contractDate: string | null;
   schedule: InstallmentInput[];
   payoutMonth: string | null;
+  // 실제 입금일('미리 입금됨'으로 적었거나 이은 입금 거래의 날짜). 청구 일정이 없으면 이 날이 공급시기다.
+  receivedOn?: string | null;
 };
 
-// 청구 일정. 비어 있으면 전액을 계약일(없으면 반기 말)에 청구한다고 본다.
+// 청구 일정. 비어 있으면 전액을 입금일(없으면 계약일, 그것도 없으면 입금 반기 말)에 청구한다고 본다.
 // 세금계산서는 대가를 받기로 한 때(선입금이면 받은 때)에 발급하므로(부가가치세법 제15·17조) 일정의 날짜가 공급시기다.
+// periodEnd는 입금 반기의 말일이다(receiptPeriod) — 다음 반기에 받는 4Q 정규는 부가세도 다음 기에 잡힌다.
 export function installments(contract: ContractInput, periodEnd: string): InstallmentInput[] {
   return contract.schedule.length
     ? contract.schedule
-    : [{ date: contract.contractDate ?? periodEnd, supply: contract.supplyAmount }];
+    : [{ date: contract.receivedOn ?? contract.contractDate ?? periodEnd, supply: contract.supplyAmount }];
 }
 
 // 계약 한 건의 숫자. received·paidOut은 이 계약에 이은 회계 행(수입·지출) 합계.
@@ -165,6 +168,7 @@ export function toContractInput(row: {
   schedule: unknown;
   payoutMonth: string | null;
   personal: boolean;
+  receivedOn?: Date | null;
 }): ContractInput {
   return {
     personal: row.personal,
@@ -174,6 +178,7 @@ export function toContractInput(row: {
     contractDate: row.contractDate ? dateOnly(row.contractDate) : null,
     schedule: Array.isArray(row.schedule) ? (row.schedule as InstallmentInput[]) : [],
     payoutMonth: row.payoutMonth,
+    receivedOn: row.receivedOn ? dateOnly(row.receivedOn) : null,
   };
 }
 
@@ -192,40 +197,182 @@ export function linkedSums(entries: Array<{ contractId: string | null; income: b
 
 // 모든 반기의 계약(세금 탭은 회계연도·과세기간 단위라 반기를 가로지른다).
 export async function allContractNumbers() {
-  const [contracts, periods, rules] = await Promise.all([
-    prisma.nutProjectContract.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.nutFinancePeriod.findMany({ select: { id: true, periodEnd: true } }),
+  const book = await contractBook();
+  return { rules: book.rules, rows: book.rows.map((row) => ({ name: row.name, ...row.numbers })) };
+}
+
+// ---------- 입금 반기와 수입 계획 ----------
+// 프로젝트 수입의 원천은 계약 하나다. 수입 계획의 프로젝트 줄('26-2 정규 프로젝트' 등)은 손으로 적지 않고,
+// 그 반기에 들어올 계약의 합계금액으로 계산한다(입금 반기 기준). 4Q 정규는 보통 다음 반기(다음 총무)에 들어온다.
+
+// 반기 id는 "YYYY-1h"(1–6월) | "YYYY-2h"(7–12월)이다(nut.finance_periods.id).
+export const nextPeriodId = (periodId: string) =>
+  periodId.endsWith("1h") ? `${periodId.slice(0, 4)}-2h` : `${Number(periodId.slice(0, 4)) + 1}-1h`;
+export const periodEndOf = (periodId: string) => `${periodId.slice(0, 4)}-${periodId.endsWith("1h") ? "06-30" : "12-31"}`;
+
+export type ReceiptSource = "received" | "override" | "rule";
+
+// 입금 반기: 이은 입금 거래가 있으면 마지막 입금의 반기 → 직접 정한 반기('미리 입금됨') → 규칙.
+// 규칙: 방학(1·3Q)은 같은 반기, 정규(2·4Q)·사이드는 다음 반기.
+export function receiptPeriod(
+  contract: { type: ContractType; periodId: string; receiptPeriodId: string | null },
+  receivedPeriodIds: string[] = [],
+): { periodId: string; source: ReceiptSource } {
+  const last = [...receivedPeriodIds].sort().at(-1);
+  if (last) return { periodId: last, source: "received" };
+  if (contract.receiptPeriodId) return { periodId: contract.receiptPeriodId, source: "override" };
+  return { periodId: contract.type === "vacation" ? contract.periodId : nextPeriodId(contract.periodId), source: "rule" };
+}
+
+// 계약의 분기: DH 프로젝트의 분기. 프로젝트가 없으면(예전 행) 반기와 유형으로 짐작한다.
+export function contractQuarter(
+  type: ContractType,
+  periodId: string,
+  project?: { year: number | null; quarter: number | null } | null,
+) {
+  if (project?.year && project.quarter) return { year: project.year, quarter: project.quarter };
+  const first = periodId.endsWith("1h");
+  return { year: Number(periodId.slice(0, 4)), quarter: type === "vacation" ? (first ? 1 : 3) : first ? 2 : 4 };
+}
+
+// 예전 시트의 수입 줄 이름. 2Q '26-1', 3Q '26-S'(여름), 4Q '26-2', 1Q는 전 해 겨울 '26-W'(27-1Q).
+export function incomeGroupName(year: number, quarter: number, type: ContractType) {
+  const yy = (value: number) => String(value % 100).padStart(2, "0");
+  const term = quarter === 1 ? `${yy(year - 1)}-W` : `${yy(year)}-${quarter === 2 ? "1" : quarter === 3 ? "S" : "2"}`;
+  return `${term} ${type === "side" ? "비정규" : type === "vacation" ? "방학" : "정규"} 프로젝트`;
+}
+
+// 계약 한 건이 반기마다 들어오는 돈: 이미 받은 돈은 받은 반기에, 남은 돈은 입금 반기(받은 반기보다 앞서면 마지막 받은 반기)에.
+export function receiptPlan(
+  landing: string,
+  receivedByPeriod: Map<string, number>,
+  toReceive: number,
+): Array<{ periodId: string; amount: number }> {
+  const plan = new Map(receivedByPeriod);
+  const lastReceived = [...receivedByPeriod.keys()].sort().at(-1);
+  const rest = lastReceived && lastReceived > landing ? lastReceived : landing;
+  if (toReceive > 0) plan.set(rest, (plan.get(rest) ?? 0) + toReceive);
+  return [...plan].map(([periodId, amount]) => ({ periodId, amount }));
+}
+
+export type BookRow = {
+  id: string;
+  name: string;
+  periodId: string;
+  group: string;
+  receipt: { periodId: string; source: ReceiptSource };
+  plan: Array<{ periodId: string; amount: number }>;
+  numbers: ContractNumbers;
+};
+
+// 반기의 프로젝트 수입 줄: 그 반기에 들어올 계약 합계(이름별).
+export function incomeGroups(periodId: string, rows: Pick<BookRow, "id" | "name" | "group" | "plan" | "numbers">[]) {
+  const groups = new Map<string, { budget: number; contracts: Array<{ id: string; name: string; amount: number }> }>();
+  for (const row of rows) {
+    const here = row.plan.filter((item) => item.periodId === periodId);
+    if (!here.length) continue;
+    const amount = here.reduce((sum, item) => sum + item.amount, 0);
+    const group = groups.get(row.group) ?? { budget: 0, contracts: [] };
+    group.budget += amount;
+    group.contracts.push({ id: row.id, name: row.name, amount });
+    groups.set(row.group, group);
+  }
+  return groups;
+}
+
+// 저장된 수입 계획 줄 + 계약에서 계산한 프로젝트 줄. 같은 이름의 저장된 줄(예전에 손으로 적은 줄)은 계획 금액을
+// 계약 합계로 바꾼다 — 같은 돈을 두 번 세지 않는다. 저장된 줄이 없는 그룹은 새 줄(id auto:…)로 붙인다.
+// 실제 수입은 지금처럼 같은 이름의 회계 수입으로 센다(거래 내역의 수입 항목 이름 = 줄 이름).
+export function mergeIncomeLines<T extends { id: string; name: string; budget: number; sortOrder: number }>(
+  periodId: string,
+  stored: T[],
+  groups: ReturnType<typeof incomeGroups>,
+) {
+  const lastOrder = stored.reduce((max, line) => Math.max(max, line.sortOrder), 0);
+  const names = new Set(stored.map((line) => line.name));
+  const merged = stored.map((line) => {
+    const group = groups.get(line.name);
+    return group ? { ...line, budget: group.budget, contracts: group.contracts } : { ...line, contracts: undefined };
+  });
+  const added = [...groups]
+    .filter(([name]) => !names.has(name))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, group], index) => ({
+      id: `auto:${periodId}:${name}`,
+      name,
+      budget: group.budget,
+      sortOrder: lastOrder + index + 1,
+      contracts: group.contracts,
+    }));
+  return { lines: merged, added };
+}
+
+type Db = Pick<typeof prisma, "nutProjectContract" | "nutLedgerEntry" | "pastProject" | "nutTaxInput">;
+
+// 모든 계약 + 입금 반기·반기별 입금 계획. 표가 작아(반기에 열몇 건) 늘 전부 읽는다.
+export async function contractBook(db: Db = prisma) {
+  const [contracts, rules] = await Promise.all([
+    db.nutProjectContract.findMany({ orderBy: { createdAt: "asc" } }),
     loadRules(),
   ]);
-  const ends = new Map(periods.map((period) => [period.id, dateOnly(period.periodEnd)]));
-  const linked = linkedSums(
-    await prisma.nutLedgerEntry.findMany({
-      where: { contractId: { in: contracts.map((contract) => contract.id) } },
-      select: { contractId: true, income: true, expense: true },
+  const ids = contracts.map((contract) => contract.id);
+  const [entries, projects] = await Promise.all([
+    db.nutLedgerEntry.findMany({
+      where: { contractId: { in: ids } },
+      select: { contractId: true, income: true, expense: true, periodId: true, transactionDate: true },
     }),
-  );
-  return {
-    rules,
-    rows: contracts.map((contract) => ({
+    db.pastProject.findMany({
+      where: { id: { in: contracts.flatMap((contract) => (contract.pastProjectId ? [contract.pastProjectId] : [])) } },
+      select: { id: true, year: true, quarter: true },
+    }),
+  ]);
+  const linked = linkedSums(entries);
+  const projectById = new Map(projects.map((project) => [project.id, project]));
+  const rows = contracts.map((contract): BookRow & { quarter: { year: number; quarter: number }; pastProjectId: string | null } => {
+    const input = toContractInput(contract);
+    const incomes = entries.filter((entry) => entry.contractId === contract.id && entry.income > 0n);
+    const receivedByPeriod = new Map<string, number>();
+    incomes.forEach((entry) =>
+      receivedByPeriod.set(entry.periodId, (receivedByPeriod.get(entry.periodId) ?? 0) + Number(entry.income)),
+    );
+    const receipt = receiptPeriod(
+      { type: input.type, periodId: contract.periodId, receiptPeriodId: contract.receiptPeriodId },
+      [...receivedByPeriod.keys()],
+    );
+    // 입금일을 안 적었으면 이은 입금 거래의 마지막 날짜를 쓴다(부가세 공급시기).
+    const lastIncome = incomes.map((entry) => dateOnly(entry.transactionDate)).sort().at(-1);
+    const numbers = contractNumbers(
+      { ...input, receivedOn: input.receivedOn ?? lastIncome ?? null },
+      rules,
+      linked.get(contract.id) ?? { received: 0, paidOut: 0 },
+      periodEndOf(receipt.periodId),
+    );
+    const quarter = contractQuarter(input.type, contract.periodId, contract.pastProjectId ? projectById.get(contract.pastProjectId) : null);
+    return {
+      id: contract.id,
       name: contract.name,
-      ...contractNumbers(
-        toContractInput(contract),
-        rules,
-        linked.get(contract.id) ?? { received: 0, paidOut: 0 },
-        ends.get(contract.periodId) ?? dateOnly(new Date()),
-      ),
-    })),
-  };
+      periodId: contract.periodId,
+      pastProjectId: contract.pastProjectId,
+      quarter,
+      group: incomeGroupName(quarter.year, quarter.quarter, input.type),
+      receipt,
+      plan: contract.status === "cancelled" ? [...receivedByPeriod].map(([periodId, amount]) => ({ periodId, amount })) : receiptPlan(receipt.periodId, receivedByPeriod, numbers.toReceive),
+      numbers,
+    };
+  });
+  return { rules, rows, raw: new Map(contracts.map((contract) => [contract.id, contract])) };
 }
 
 export type ContractSave = ContractInput & {
   id?: string;
   name: string;
   memberCount: number | null;
-  incomeLineId: string | null;
+  incomeLineId?: string | null;
   note: string | null;
   // 이은 DH 프로젝트(dh.past_projects.id). 새 행은 필수, 고칠 때 undefined면 그대로(null로 풀 수는 없다).
   pastProjectId?: string | null;
+  // 입금 반기(비우면 규칙)·입금일. undefined면 그대로.
+  receiptPeriodId?: string | null;
   // 이 계약에 이을 회계 행 전부. 빠진 행은 연결을 푼다. undefined면 그대로 둔다.
   ledgerIds?: string[];
 };
@@ -246,6 +393,9 @@ export async function saveContract(periodId: string, input: ContractSave) {
       incomeLineId: input.incomeLineId,
       note: input.note,
       pastProjectId: input.pastProjectId,
+      receiptPeriodId: input.receiptPeriodId,
+      receivedOn:
+        input.receivedOn === undefined ? undefined : input.receivedOn ? new Date(`${input.receivedOn}T00:00:00Z`) : null,
     };
     const id = input.id ?? `contract-${crypto.randomUUID()}`;
     if (input.pastProjectId) {
@@ -259,15 +409,15 @@ export async function saveContract(periodId: string, input: ContractSave) {
     const saved = input.id
       ? await tx.nutProjectContract.update({ where: { id }, data })
       : await tx.nutProjectContract.create({ data: { id, periodId, ...data } });
-    // ponytail: 화면은 계약과 같은 반기의 거래만 고를 수 있어서 연결 풀기도 같은 반기 안에서만 한다.
-    // 잔금이 다음 반기에 들어오는 경우까지 이으려면 거래 내역 쪽에서 계약을 고르는 칸을 더한다.
+    // 화면은 보고 있는 반기(periodId)의 거래만 고를 수 있어서 연결 풀기도 그 반기 안에서만 한다.
+    // 다음 반기에 들어온 잔금은 다음 반기 프로젝트 탭('지난 반기 프로젝트에서 들어올 돈')에서 잇는다.
     if (input.ledgerIds) {
       await tx.nutLedgerEntry.updateMany({
-        where: { contractId: id, periodId: saved.periodId, id: { notIn: input.ledgerIds } },
+        where: { contractId: id, periodId, id: { notIn: input.ledgerIds } },
         data: { contractId: null },
       });
       await tx.nutLedgerEntry.updateMany({
-        where: { id: { in: input.ledgerIds }, periodId: saved.periodId },
+        where: { id: { in: input.ledgerIds }, periodId },
         data: { contractId: id },
       });
     }

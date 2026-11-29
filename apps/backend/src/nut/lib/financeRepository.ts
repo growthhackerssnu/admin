@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeName } from "@/portal/lib/normalize";
 import { memberPeople } from "@/hr/lib/memberPhotos";
 import { toPayMethod, type PayMethod } from "./payMethod";
-import { contractNumbers, linkedSums, loadRules, projectContracts, toContractInput } from "./contracts";
+import { contractBook, incomeGroups, mergeIncomeLines, projectContracts, toContractInput } from "./contracts";
 import { assertProjectExists, assertTeamProject } from "./contractProjects";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
@@ -598,8 +598,7 @@ export async function getFinanceOverview(
     claims,
     tax,
     refundAccounts,
-    rawContracts,
-    rules,
+    book,
   ] = await Promise.all([
     db.nutFinancePeriod.findMany({
       orderBy: { periodStart: "desc" },
@@ -624,8 +623,7 @@ export async function getFinanceOverview(
     db.nutClaim.findMany({ where: { periodId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
     db.nutTaxSummary.findUnique({ where: { periodId } }),
     viewer.canEdit ? db.nutRefundAccount.findMany({ orderBy: [{ cohort: "asc" }, { name: "asc" }] }) : Promise.resolve([]),
-    db.nutProjectContract.findMany({ where: { periodId }, orderBy: { createdAt: "asc" } }),
-    loadRules(),
+    contractBook(db),
   ]);
   if (!period)
     throw new Error(`NUT finance period ${periodId} was not found`);
@@ -760,47 +758,62 @@ export async function getFinanceOverview(
           amount,
         }))
       : undefined;
-  // 계약에 이은 회계 행은 다른 반기에 있을 수도 있다(잔금이 다음 반기에 들어오는 등).
-  const linked = linkedSums(
-    await db.nutLedgerEntry.findMany({
-      where: { contractId: { in: rawContracts.map((contract) => contract.id) } },
-      select: { contractId: true, income: true, expense: true },
-    }),
-  );
-  const periodEnd = dateOnly(period.periodEnd);
-  const contracts = rawContracts.map((contract) => {
+  // 프로젝트 금액(계약). 이 반기 분기의 계약 + 다른 반기 계약 중 이 반기에 들어오는 것(incomingContracts).
+  const periodLabels = new Map(periods.map((item) => [item.id, item.label]));
+  const contractView = (row: (typeof book.rows)[number]) => {
+    const contract = book.raw.get(row.id)!;
     const input = toContractInput(contract);
     return {
-      id: contract.id,
-      name: contract.name,
+      id: row.id,
+      periodId: row.periodId,
+      name: row.name,
       type: input.type,
       status: input.status,
       contractDate: input.contractDate ?? undefined,
       schedule: input.schedule,
-      // 직접 정한 용역비 지급 달(없으면 반기 말 달 — 계산값은 payoutMonth).
+      // 직접 정한 용역비 지급 달(없으면 입금 반기 말 달 — 계산값은 payoutMonth).
       payoutMonthInput: contract.payoutMonth ?? undefined,
       memberCount: contract.memberCount ?? undefined,
-      incomeLineId: contract.incomeLineId ?? undefined,
       note: contract.note ?? undefined,
       pastProjectId: contract.pastProjectId ?? undefined,
-      ...contractNumbers(input, rules, linked.get(contract.id) ?? { received: 0, paidOut: 0 }, periodEnd),
+      quarter: row.quarter,
+      incomeGroup: row.group,
+      // 입금 반기. receiptPeriodInput은 직접 정한 값('미리 입금됨'), receivedOnInput은 직접 적은 입금일.
+      receiptPeriodId: row.receipt.periodId,
+      receiptPeriodLabel: periodLabels.get(row.receipt.periodId) ?? row.receipt.periodId,
+      receiptSource: row.receipt.source,
+      receiptPeriodInput: contract.receiptPeriodId ?? undefined,
+      receivedOnInput: contract.receivedOn ? dateOnly(contract.receivedOn) : undefined,
+      // 이 반기에 들어오는(들어온) 돈.
+      landingHere: row.plan.filter((item) => item.periodId === periodId).reduce((sum, item) => sum + item.amount, 0),
+      ...row.numbers,
     };
-  });
-  // 계약이 채우는 수입 계획 줄은 계약 쪽에서 센다(같은 돈을 두 번 더하지 않게).
-  const contractLines = new Set(
-    rawContracts.filter((contract) => contract.status !== "cancelled").map((contract) => contract.incomeLineId),
+  };
+  const contracts = book.rows.filter((row) => row.periodId === periodId).map(contractView);
+  const landing = book.rows.filter((row) => row.plan.some((item) => item.periodId === periodId));
+  const incomingContracts = landing.filter((row) => row.periodId !== periodId).map(contractView);
+  // 수입 계획: 프로젝트 줄은 계약에서 계산한다(같은 이름의 예전 줄은 계획 금액만 바뀐다).
+  const merged = mergeIncomeLines(
+    periodId,
+    incomeLines.map((line) => ({ ...line, budget: toNumber(line.budget) })),
+    incomeGroups(periodId, book.rows),
   );
+  const allIncomeLines = [
+    ...merged.lines,
+    ...merged.added.map((line) => ({ ...line, note: null, taxClass: "taxable_gain" as const, closed: false })),
+  ];
+  // 예상 잔액: 수입은 수입 계획 줄(프로젝트 줄 포함)로만 센다. 계약은 이 반기에 들어오는 것의 부가세·용역비만 뺀다.
   const { lines: _lines, ...projection } = projectPeriod({
     currentCash,
     lines: projectionLines,
-    contracts: projectContracts(contracts),
-    incomes: incomeLines.filter((line) => !contractLines.has(line.id)).map((line) => ({
-      budget: toNumber(line.budget),
+    contracts: projectContracts(landing.map((row) => row.numbers)),
+    incomes: allIncomeLines.map((line) => ({
+      budget: line.budget,
       actual: incomeByBucket.get(line.name) ?? 0,
       closed: line.closed,
     })),
   });
-  const incomeBudget = incomeLines.reduce((sum, line) => sum + toNumber(line.budget), 0);
+  const incomeBudget = allIncomeLines.reduce((sum, line) => sum + line.budget, 0);
   // 지출 예산도 저장값 대신 예산 트리(대분류 합계)에서 계산한다. 저장값은 가져오기 등으로 어긋날 수 있다.
   const expenseBudget = budgetTree
     .filter((node) => node.parentId === null && node.kind === "expense")
@@ -855,13 +868,14 @@ export async function getFinanceOverview(
     remaining,
     projection,
     contracts,
-    contractRules: rules,
+    incomingContracts,
+    contractRules: book.rules,
     budgetTree,
     parameters,
     derivedParameters,
     budgetLines: expenseLines,
-    incomeLines: incomeLines.map((line) => {
-      const budget = toNumber(line.budget);
+    incomeLines: allIncomeLines.map((line) => {
+      const budget = line.budget;
       const lineActual = incomeByBucket.get(line.name) ?? 0;
       return {
         id: line.id,
@@ -874,7 +888,9 @@ export async function getFinanceOverview(
         note: line.note ?? undefined,
         taxClass: line.taxClass,
         closed: line.closed,
-        byContract: contractLines.has(line.id),
+        // 프로젝트 줄: 계획 금액은 이 반기에 들어올 계약 합계다(손으로 고치지 않는다).
+        byContract: Boolean(line.contracts),
+        contracts: line.contracts,
       };
     }),
     monthlyFlows: monthlyFlows.map((flow) => {
@@ -993,7 +1009,8 @@ export function projectPeriod(input: {
   currentCash: number;
   lines: ProjectionLine[];
   incomes: Array<{ budget: number; actual: number; closed: boolean }>;
-  // 프로젝트 계약에서 들어올 돈·나갈 돈(projectContracts). 계약이 채우는 수입 계획 줄은 incomes에서 뺀 채로 넘긴다.
+  // 이 반기에 들어오는 프로젝트 계약(projectContracts). 들어올 돈은 수입 계획의 프로젝트 줄(incomes)에 이미 있어서
+  // 여기서는 나갈 돈(부가세·용역비)만 뺀다 — 같은 돈을 두 번 세지 않는다.
   contracts?: ReturnType<typeof projectContracts>;
 }) {
   const contracts = input.contracts ?? projectContracts([]);
@@ -1015,7 +1032,7 @@ export function projectPeriod(input: {
     closedSaved,
     overrun: lines.reduce((total, line) => total + Math.max(0, line.overrun), 0),
     contracts,
-    closing: input.currentCash + incomeToCome - budgetRest - scheduled + contracts.toReceive - contracts.toPay,
+    closing: input.currentCash + incomeToCome - budgetRest - scheduled - contracts.toPay,
     lines,
   };
 }

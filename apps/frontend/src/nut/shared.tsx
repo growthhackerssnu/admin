@@ -191,14 +191,17 @@ export function usePeriodProjects() {
   return { list, error };
 }
 
-export const projectName = (project: ProjectSuggestion) => `${project.company} · ${project.title}`;
+// 프로젝트는 기업마다 분기에 하나라 기업 이름이 곧 프로젝트 이름이다(분기·유형은 칩으로).
+export const projectName = (project: Pick<ProjectSuggestion, "company">) => project.company;
+// 제목이 기업 이름의 되풀이('볼라 (26.4Q)')가 아니면 한 줄 설명으로 보여준다.
+export const projectSubtitle = (project: Pick<ProjectSuggestion, "company" | "title">) =>
+  project.title.startsWith(project.company) || /\(\d{2}\.\dQ(-S)?\)$/.test(project.title) ? undefined : project.title;
 
-// 분기 · 기업 · 인원 · 백서 한 줄.
+// 분기 · 인원 · 백서 한 줄(기업 이름은 제목에 있다).
 export function ProjectMeta({ project }: { project: ProjectSuggestion }) {
   return (
     <small>
-      <span className="nut-card-chip">{project.label}</span> {project.company}
-      {" · "}
+      <span className="nut-card-chip">{project.label}</span>{" "}
       {project.memberCount ? `${project.memberCount}명` : "인원 미상"}
       {project.notionPageId && (
         <>

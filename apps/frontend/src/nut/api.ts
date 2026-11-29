@@ -180,7 +180,9 @@ export type ContractInput = {
   schedule: Array<{ date: string; supply: number }>;
   payoutMonth: string | null;
   memberCount: number | null;
-  incomeLineId: string | null;
+  // 입금 반기(비우면 규칙)·입금일. 빠지면 그대로.
+  receiptPeriodId?: string | null;
+  receivedOn?: string | null;
   note: string | null;
   pastProjectId?: string | null;
   ledgerIds?: string[];

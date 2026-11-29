@@ -100,8 +100,9 @@ export interface IncomeLine {
   taxClass: TaxClass;
   // 이번 반기에 더 들어올 돈 없음.
   closed: boolean;
-  // 프로젝트 계약이 이 줄을 채운다 — 예상 잔액에서 이 줄 대신 계약의 받을 돈을 센다.
+  // 프로젝트 줄: 계획 금액은 이 반기에 들어올 계약 합계다(서버가 계산, 손으로 고치지 않는다).
   byContract: boolean;
+  contracts?: Array<{ id: string; name: string; amount: number }>;
 }
 
 export interface MonthlyFlow {
@@ -144,9 +145,24 @@ export type ContractType = "regular" | "vacation" | "side";
 export type ContractStatus = "planned" | "signed" | "active" | "done" | "cancelled";
 
 // 프로젝트 계약(발생 기준). 금액은 서버(src/nut/lib/contracts.ts)가 계산한다.
+export type ReceiptSource = "received" | "override" | "rule";
+
 export interface ProjectContract {
   id: string;
+  // 계약의 반기(프로젝트 분기가 속한 반기).
+  periodId: string;
   name: string;
+  quarter: { year: number; quarter: number };
+  // 수입 계획의 프로젝트 줄 이름('26-2 정규 프로젝트').
+  incomeGroup: string;
+  // 입금 반기: 이은 입금 거래(received) → 직접 정함(override, 미리 입금됨) → 규칙(방학 같은 반기, 정규·사이드 다음 반기).
+  receiptPeriodId: string;
+  receiptPeriodLabel: string;
+  receiptSource: ReceiptSource;
+  receiptPeriodInput?: string;
+  receivedOnInput?: string;
+  // 보고 있는 반기에 들어오는(들어온) 돈.
+  landingHere: number;
   type: ContractType;
   status: ContractStatus;
   contractDate?: string;
@@ -154,7 +170,6 @@ export interface ProjectContract {
   schedule: Array<{ date: string; supply: number }>;
   payoutMonthInput?: string;
   memberCount?: number;
-  incomeLineId?: string;
   note?: string;
   // 이은 DH 프로젝트(dh.past_projects.id).
   pastProjectId?: string;
@@ -331,6 +346,8 @@ export interface FinanceOverview {
     contracts: { toReceive: number; vat: number; payout: number; paidOut: number; toPay: number };
   };
   contracts: ProjectContract[];
+  // 다른 반기 계약 중 이 반기에 들어오는 것(지난 반기 4Q 정규 등).
+  incomingContracts: ProjectContract[];
   contractRules: ContractRules;
   budgetTree: BudgetNode[];
   parameters: BudgetParameter[];
