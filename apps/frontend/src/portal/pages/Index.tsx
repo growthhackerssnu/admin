@@ -5,6 +5,7 @@ import { Alert } from "antd";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import {
   APP_PATH,
+  isExternalPath,
   reachableGroups,
   type AppKey,
 } from "@dhbot/ui-shell";
@@ -170,7 +171,7 @@ export function Index() {
             return (
               <Link
                 key={group.key}
-                to={APP_PATH[app]}
+                to={APP_PATH[group.apps.find((a) => !isExternalPath(APP_PATH[a])) ?? app]}
                 className={`index-tile index-tile-${tile.tone}`}
                 style={{
                   background: tile.bg,
