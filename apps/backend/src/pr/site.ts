@@ -6,6 +6,8 @@ import { loadPublicProjects, type PublicBlock, type PublicProjectRecord } from "
 import { quarterKey } from "@/hr/lib/whitepapers";
 import { currentOperatingCohort } from "@/nut/lib/attendance";
 
+const norm = (id: string) => id.replace(/-/g, "");
+
 // 홈페이지(/site)의 프로젝트·멤버는 따로 적지 않고 이미 있는 데이터를 그대로 읽는다.
 //   - 프로젝트: 프로젝트 앱이 "누구에게나" 보여주는 공개 소개(publicProjects.ts — /pr에서 PR팀이 쓴다)만.
 //     백서(Notion 본문·한 줄 설명·참여자 등 내부 문서)는 외부 사이트에 절대 내보내지 않는다.
@@ -65,11 +67,25 @@ export function settingsFrom(content: unknown): SiteSettings {
   };
 }
 
+/**
+ * 현재 운영 기수: /pr에서 정한 값, 없으면 acting인 기수 중 가장 오래된 기수(새 기수는 선출만 됐고 임기 전이다).
+ * acting이 하나도 없으면 오늘 기준 운영 기수.
+ */
+export function operatingCohortOf(people: PersonSummary[], acting: Set<string>, settings: SiteSettings): number {
+  if (settings.termCohort) return settings.termCohort;
+  const actingIds = new Set([...acting].map(norm));
+  const cohorts = people.filter((p) => actingIds.has(norm(p.notionPageId))).map((p) => p.cohort);
+  return cohorts.length ? Math.min(...cohorts) : currentOperatingCohort();
+}
+
 /** acting: 지금 acting인 회원의 Notion People 페이지 ID들. */
 export function toSitePeople(people: PersonSummary[], acting: Set<string>, settings: SiteSettings): SitePerson[] {
-  const norm = (id: string) => id.replace(/-/g, "");
   const actingIds = new Set([...acting].map(norm));
   const isActing = (person: PersonSummary) => actingIds.has(norm(person.notionPageId));
+  const operating = operatingCohortOf(people, acting, settings);
+  // 운영 기수보다 새 기수는 선출만 됐고 임기 전이라 직책을 보여 주지 않고 이름순으로만 둔다.
+  const shownPosition = (person: PersonSummary) =>
+    (isActing(person) && person.cohort <= operating && person.position?.split("/")[0]!.trim()) || null;
   return [...people]
     // ghsnu.com MEMBERS와 같은 순서: acting(기수 오름차순 → 같은 기수 안에서 임원 → 이름순) 다음 알럼나이(최근 기수부터, 이름순).
     // 알럼나이의 노션 직책은 지난 이력이라 순서에 쓰지 않는다.
@@ -78,15 +94,15 @@ export function toSitePeople(people: PersonSummary[], acting: Set<string>, setti
       const actingB = isActing(b);
       if (actingA !== actingB) return actingA ? -1 : 1;
       if (actingA)
-        return a.cohort - b.cohort || positionRank(a.position) - positionRank(b.position) || a.name.localeCompare(b.name, "ko");
+        return a.cohort - b.cohort || positionRank(shownPosition(a) && a.position) - positionRank(shownPosition(b) && b.position) || a.name.localeCompare(b.name, "ko");
       return b.cohort - a.cohort || a.name.localeCompare(b.name, "ko");
     })
     .map((person) => ({
       id: person.notionPageId,
       name: person.name,
       cohort: person.cohort,
-      // 알럼나이에겐 지난 직책을 붙이지 않는다(ghsnu.com도 이름만).
-      position: (isActing(person) && person.position?.split("/")[0]!.trim()) || null,
+      // 알럼나이에겐 지난 직책을, 임기 전 새 기수에겐 당선 직책을 붙이지 않는다.
+      position: shownPosition(person),
       acting: isActing(person),
       department: person.department,
       photo: person.profileImageUrl,
@@ -96,7 +112,6 @@ export function toSitePeople(people: PersonSummary[], acting: Set<string>, setti
 
 // 노션 "직책"의 앞부분이 회장/부회장인지("부회장 / PR팀장" → 부회장).
 const office = (position: string | null) => position?.split("/")[0]!.trim() ?? null;
-const norm = (id: string) => id.replace(/-/g, "");
 
 /** 운영 기수(cohort)의 회장·부회장. contacts: People 페이지 ID → people_directory의 전화번호·이메일. */
 export function toSiteLeaders(
@@ -116,7 +131,7 @@ export function toSiteLeaders(
 }
 
 async function getSiteLeaders(people: PersonSummary[], acting: Set<string>, settings: SiteSettings) {
-  const cohort = settings.termCohort ?? currentOperatingCohort();
+  const cohort = operatingCohortOf(people, acting, settings);
   const leaderIds = people
     .filter((p) => p.cohort === cohort && ["회장", "부회장"].includes(office(p.position) ?? ""))
     .map((p) => p.notionPageId);
