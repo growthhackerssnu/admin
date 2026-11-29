@@ -353,6 +353,18 @@ export async function uploadQuestAttachment(id: string, file: File, token: strin
   return json.data as QuestAttachment;
 }
 
+/** 이전 기수 참고용 마크다운. 바꾸지 못하면 markdown: null과 이유. */
+export type QuestMarkdown = { markdown: string } | { markdown: null; message: string };
+
+export function getQuestMarkdown(id: string, token: string) {
+  return request<QuestMarkdown>(`/api/v1/quests/files/${encodeURIComponent(id)}/markdown`, { token });
+}
+
+/** 새 기수의 앱 작성 퀘스트를 모두 지운다. 지난 기수는 CONFLICT. 드라이브에 올린 파일은 남는다. */
+export function deleteQuestCohort(cohort: number, token: string) {
+  return request<{ cohort: number; deleted: number; uploadedToDrive: number }>(`/api/v1/quests/cohorts/${cohort}`, { method: "DELETE", token });
+}
+
 export async function getQuestContent(id: string, token: string) {
   return request<QuestContent>(`/api/v1/quests/files/${encodeURIComponent(id)}/content`, { token });
 }
