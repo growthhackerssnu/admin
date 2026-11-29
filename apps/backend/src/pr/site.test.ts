@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTermCohort, settingsFrom, siteEditAccess, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
+import { settingsFrom, siteEditAccess, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
 
 const person = (name: string, cohort: number, position: string | null = null) => ({
   notionPageId: name, name, cohort, department: [], jobField: [], team: [], position,
@@ -50,12 +50,6 @@ describe("site leaders", () => {
     person("병", 20, "총무 / 내부운영팀장"),
     person("정", 18, "회장"),
   ];
-
-  it("defaults to the newest cohort with an acting president, else 19", () => {
-    expect(defaultTermCohort(people, new Set(["a1", "갑"]))).toBe(20);
-    expect(defaultTermCohort(people, new Set(["a-1", "을"]))).toBe(19);
-    expect(defaultTermCohort(people, new Set())).toBe(19);
-  });
 
   it("picks that cohort's president and vice presidents with directory contacts", () => {
     const contacts = new Map([["a1", { phone: "010-9129-7581", email: "han@snu.ac.kr" }]]);

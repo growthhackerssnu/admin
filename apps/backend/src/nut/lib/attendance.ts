@@ -222,6 +222,9 @@ export function fallbackOperatingCohort(quarter: Quarter) {
   return 19 + (quarter.year - 2026) * 2 + (quarter.quarter <= 2 ? -1 : 0);
 }
 
+// 오늘(KST) 기준 운영 기수. 새 기수가 뽑혀도 지난 기수 회장단 임기(그 반기)가 끝날 때까지는 지난 기수다.
+export const currentOperatingCohort = () => fallbackOperatingCohort(quarterOfDate(todayKst()));
+
 // 쿼터 중 초기화(clearedThrough가 쿼터 안). 합계는 그중 가장 최근에 한 초기화 다음 날부터 센다.
 // 쿼터 마지막 날까지 초기화한 것은 쿼터가 바뀌며 어차피 새로 시작하는 것이라 합계에 영향이 없다
 // (예전에 분기 말마다 손으로 하던 초기화가 지난 쿼터 합계를 0으로 만들지 않게).
