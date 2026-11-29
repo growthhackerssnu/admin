@@ -225,3 +225,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* 컨택 카드 머리: 날짜 글이 단계 선택 칸에 밀려 한 글자씩 줄바꿈되지 않게 한 줄로 둔다. */
+.crm-engagement > .hw-section-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--layout-label-gap);
+}
+.crm-engagement > .hw-section-head > .crm-engagement-title { flex: 1 1 auto; min-width: 0; }
+.crm-engagement > .hw-section-head > :not(.crm-engagement-title) { flex: 0 0 128px; width: 128px; }
