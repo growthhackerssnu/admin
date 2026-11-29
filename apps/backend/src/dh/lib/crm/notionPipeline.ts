@@ -285,6 +285,9 @@ export async function applyPlan(
   } else {
     engagementId = plan.engagement.id;
     if (plan.link) await tx.engagement.update({ where: { id: engagementId }, data: { notionPageId: row.pageId } });
+    // 처음엔 노션에 사람이 없어 기본 담당자로 들어갔다가 나중에 노션에 담당자가 채워지면 따라간다.
+    if (plan.ownerMatched && plan.engagement.ownerId === ctx.actorId && plan.ownerId !== ctx.actorId)
+      await tx.engagement.update({ where: { id: engagementId }, data: { ownerId: plan.ownerId } });
     if (toApp.stage) await changeEngagementStage(tx, { id: engagementId, ...stageInputOf(plan.engagement) }, toApp.stage, ctx.actorId, ctx.now);
   }
   await applyContact(tx, engagementId, companyId, plan.engagement?.counterpartContact ?? null, toApp.phone, toApp.linkedin);
@@ -329,13 +332,23 @@ async function writeNotion(row: PipelineRow, fields: Partial<SyncFields>, synced
 }
 
 // --- 노션 → 앱 전체 ---
+// 노션에 사람이 없을 때 담당자: 운영 기수(acting 중 가장 오래된 기수)의 대외협력 팀장. 관리자 서비스 계정은 마지막 수단.
 async function defaultActorId(db: Db): Promise<string> {
+  const leads = await db.member.findMany({
+    where: { active: true, role: "acting", opsRoles: { some: { opsRole: "external_lead" } } },
+    select: { id: true, opsRoles: { where: { opsRole: "external_lead" }, select: { cohort: true } } },
+  });
+  const acting = await db.member.findMany({
+    where: { active: true, role: "acting" },
+    select: { claimedPersonEntry: { select: { cohortNormalized: true } } },
+  });
+  const cohorts = acting.map((m) => Number(m.claimedPersonEntry?.cohortNormalized)).filter((c) => Number.isInteger(c) && c > 0);
+  const operating = cohorts.length ? Math.min(...cohorts) : null;
+  const pick = (cohort: number | null) => leads.find((l) => l.opsRoles.some((r) => r.cohort === cohort));
   const lead =
-    (await db.member.findFirst({
-      where: { active: true, opsRoles: { some: { opsRole: "external_lead" } } },
-      orderBy: { createdAt: "asc" },
-      select: { id: true },
-    })) ?? (await db.member.findFirst({ where: { active: true, role: "admin" }, orderBy: { createdAt: "asc" }, select: { id: true } }));
+    (operating !== null ? pick(operating) : undefined) ??
+    leads.sort((a, b) => (b.opsRoles[0]?.cohort ?? 0) - (a.opsRoles[0]?.cohort ?? 0))[0] ??
+    (await db.member.findFirst({ where: { active: true, role: "admin" }, orderBy: { createdAt: "asc" }, select: { id: true } }));
   if (!lead) throw new Error("노션 동기화에 쓸 회원(대외협력 팀장·관리자)이 없습니다.");
   return lead.id;
 }
