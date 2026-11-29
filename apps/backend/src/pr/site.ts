@@ -4,6 +4,7 @@ import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { getPeopleList, getPersonDetail, type PersonSummary } from "@/hr/lib/peopleCache";
 import { loadPublicProjects, type PublicBlock, type PublicProjectRecord } from "@/hr/lib/publicProjects";
 import { quarterKey } from "@/hr/lib/whitepapers";
+import { currentOperatingCohort } from "@/nut/lib/attendance";
 
 // 홈페이지(/site)의 프로젝트·멤버는 따로 적지 않고 이미 있는 데이터를 그대로 읽는다.
 //   - 프로젝트: 프로젝트 앱이 "누구에게나" 보여주는 공개 소개(publicProjects.ts — /pr에서 PR팀이 쓴다)만.
@@ -35,7 +36,7 @@ export type SitePerson = {
 };
 export type SiteLeader = { name: string; photo: string | null; phone: string | null; email: string | null };
 export type SiteLeaders = { cohort: number; president: SiteLeader | null; vicePresidents: SiteLeader[] };
-// termCohort: /pr에서 정한 현재 운영 기수. 정한 적이 없으면 null(→ defaultTermCohort).
+// termCohort: /pr에서 정한 현재 운영 기수. 정한 적이 없으면 null(→ 오늘 기준 운영 기수, currentOperatingCohort).
 export type SiteSettings = { hiddenProjects: string[]; hiddenPeople: string[]; termCohort: number | null };
 
 // 직책이 있는 사람을 이 순서로 맨 앞에(ghsnu.com MEMBERS와 같은 순서).
@@ -97,13 +98,6 @@ export function toSitePeople(people: PersonSummary[], acting: Set<string>, setti
 const office = (position: string | null) => position?.split("/")[0]!.trim() ?? null;
 const norm = (id: string) => id.replace(/-/g, "");
 
-// 운영 기수를 정한 적이 없으면: acting 중 회장이 있는 가장 최근 기수, 그것도 없으면 19기.
-export function defaultTermCohort(people: PersonSummary[], acting: Set<string>) {
-  const actingIds = new Set([...acting].map(norm));
-  const cohorts = people.filter((p) => actingIds.has(norm(p.notionPageId)) && office(p.position) === "회장").map((p) => p.cohort);
-  return cohorts.length ? Math.max(...cohorts) : 19;
-}
-
 /** 운영 기수(cohort)의 회장·부회장. contacts: People 페이지 ID → people_directory의 전화번호·이메일. */
 export function toSiteLeaders(
   people: PersonSummary[],
@@ -122,7 +116,7 @@ export function toSiteLeaders(
 }
 
 async function getSiteLeaders(people: PersonSummary[], acting: Set<string>, settings: SiteSettings) {
-  const cohort = settings.termCohort ?? defaultTermCohort(people, acting);
+  const cohort = settings.termCohort ?? currentOperatingCohort();
   const leaderIds = people
     .filter((p) => p.cohort === cohort && ["회장", "부회장"].includes(office(p.position) ?? ""))
     .map((p) => p.notionPageId);

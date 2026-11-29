@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { SOCIETY_EMAIL, suggestTemplate, type TemplateKind } from "@/dh/lib/humanReview/messageTemplate";
-import { fallbackOperatingCohort, quarterOfDate } from "@/nut/lib/attendance";
+import { currentOperatingCohort } from "@/nut/lib/attendance";
 import { settingsFrom } from "@/pr/site";
 
 type Tx = Prisma.TransactionClient;
@@ -55,7 +55,7 @@ export async function loadSender(tx: Tx) {
     }),
     tx.prSiteContent.findUnique({ where: { key: "home" }, select: { data: true } }),
   ]);
-  const operating = settingsFrom(site?.data).termCohort ?? fallbackOperatingCohort(quarterOfDate(todayKst()));
+  const operating = settingsFrom(site?.data).termCohort ?? currentOperatingCohort();
   const row = pickSenderRow(rows, operating);
   return {
     leadName: row?.member.displayName ?? null,
@@ -64,7 +64,6 @@ export async function loadSender(tx: Tx) {
   };
 }
 
-const todayKst = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 /** rows: 최근 기수부터. 운영 기수의 팀장, 없으면 맨 앞(가장 최근 기수). */
 export function pickSenderRow<T extends { cohort: number | null }>(rows: T[], operatingCohort: number) {
