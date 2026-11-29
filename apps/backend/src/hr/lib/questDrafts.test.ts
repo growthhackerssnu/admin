@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
-import { canEditQuests, contentToMarkdown, extractDataImages, htmlToMarkdown, notebookToMarkdown, requireQuestEditor } from "./questDrafts";
+import { canEditQuests, contentToMarkdown, extractDataImages, htmlToMarkdown, notebookToMarkdown, pastCohorts, requireQuestEditor } from "./questDrafts";
+import type { QuestGroup } from "./quests";
 
 describe("htmlToMarkdown", () => {
   it("mammoth가 만드는 제목·문단·강조·링크·목록을 마크다운으로 옮긴다", () => {
@@ -81,5 +82,13 @@ describe("퀘스트 작성 권한", () => {
     expect(() => requireQuestEditor(member("alumni"))).toThrow(/admin과 acting/);
     expect(() => requireQuestEditor(member("acting", "external_member"))).toThrow(/HR팀·교육팀/);
     expect(() => requireQuestEditor(member("acting", "edu_member"))).not.toThrow();
+  });
+});
+
+describe("pastCohorts", () => {
+  const group = (cohort: number, ...ids: string[]) => ({ cohort, kind: "서류", files: ids.map((id) => ({ id })) }) as unknown as QuestGroup;
+  it("드라이브에 원래 있던 파일이 있는 기수만 지난 기수다(앱에서 올린 파일은 세지 않는다)", () => {
+    const past = pastCohorts([group(20, "a"), group(21, "up"), group(19, "b", "up2")], ["up", "up2", null]);
+    expect([...past].sort()).toEqual([19, 20]);
   });
 });

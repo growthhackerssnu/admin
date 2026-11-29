@@ -289,6 +289,15 @@
   margin-top: var(--ds-space-2);
   border: 1px dashed var(--ds-gray-200);
 }
+.quest-past-hint,
+.quest-new-cohort-hint {
+  margin: 0 0 var(--ds-space-4);
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-600);
+}
+.quest-new-cohort-hint {
+  margin-bottom: var(--ds-space-3);
+}
 .quest-cohort-new .quest-cohort-name {
   display: inline-flex;
   gap: 4px;

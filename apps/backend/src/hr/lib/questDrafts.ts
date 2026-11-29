@@ -4,7 +4,7 @@ import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError } from "./errors";
 import { getStorageAdminClient } from "./profileImage";
 import { QUEST_FILE_BUCKET, codeMarkdown, ensureBucket, getQuestContent, type NotebookCell, type QuestContent } from "./questContent";
-import { QUEST_ROOTS, driveToken, findQuestFile, requireQuestAccess, type QuestKind, type QuestTrack, type QuestType } from "./quests";
+import { QUEST_ROOTS, driveToken, findQuestFile, listQuests, requireQuestAccess, type QuestGroup, type QuestKind, type QuestTrack, type QuestType } from "./quests";
 
 // 앱에서 작성하는 새 기수 퀘스트(hr.quest_drafts). 드라이브는 서비스 계정이 보기 권한뿐이라
 // 새 기수 퀘스트는 여기서 쓰고, 완성본은 내려받아(.docx·.md) HR이 드라이브에 올린다.
@@ -370,8 +370,23 @@ async function copyDraftSource(sourceId: string, draftId: string): Promise<{ bod
   return { body: source.body, attachments };
 }
 
+// 지난 기수 = 드라이브에 원래 있던 퀘스트가 있는 기수. 앱에서 써서 드라이브에 올린 파일은 세지 않는다
+// (새 기수를 쓰다가 올려도 계속 쓸 수 있게). 지난 기수에는 새 퀘스트를 만들지 않는다 — 새 기수를 추가해서 쓴다.
+export function pastCohorts(groups: QuestGroup[], uploadedIds: Iterable<string | null>): Set<number> {
+  const uploaded = new Set(uploadedIds);
+  return new Set(groups.filter((g) => g.files.some((f) => !uploaded.has(f.id))).map((g) => g.cohort));
+}
+
+async function requireNewCohort(cohort: number) {
+  const [groups, drafts] = await Promise.all([listQuests(), prisma.questDraft.findMany({ select: { driveFileId: true } })]);
+  if (pastCohorts(groups, drafts.map((d) => d.driveFileId)).has(cohort)) {
+    throw new ApiError("CONFLICT", `${cohort}기는 지난 기수라 퀘스트를 추가할 수 없습니다. 새 기수를 추가해서 작성하세요.`);
+  }
+}
+
 export async function createDraft(member: MemberWithOpsRoles, input: z.infer<typeof DraftCreateInput>) {
   const { basedOnDraftId, ...fields } = input;
+  await requireNewCohort(input.cohort);
   let body = "";
   if (input.basedOnFileId) {
     const file = await findQuestFile(input.basedOnFileId); // 목록에 있는(=규칙을 통과한) 파일만
