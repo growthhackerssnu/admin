@@ -2,7 +2,12 @@
 // 이후 신규·교체분은 uploadProfileImage가 같이 만든다. Notion 속성은 건드리지 않는다.
 // 사용법: npx dotenv -e .env.local -- tsx scripts/hr/backfillSitePortraits.ts
 import { getPeopleList } from "@/hr/lib/peopleCache";
-import { fetchFirstImageUrl, getStorageAdminClient, uploadSitePortrait } from "@/hr/lib/profileImage";
+import {
+  fetchFirstImageUrl,
+  getStorageAdminClient,
+  PROFILE_IMAGE_BUCKET,
+  uploadSitePortrait,
+} from "@/hr/lib/profileImage";
 
 async function main() {
   const storage = getStorageAdminClient();
@@ -12,6 +17,8 @@ async function main() {
   let skipped = 0;
   for (const person of people) {
     try {
+      const existing = storage.storage.from(PROFILE_IMAGE_BUCKET).getPublicUrl(`site/${person.notionPageId}.jpg`).data.publicUrl;
+      if ((await fetch(existing, { method: "HEAD" })).ok) { done++; continue; }
       const url = await fetchFirstImageUrl(person.notionPageId);
       if (!url) { skipped++; continue; }
       const res = await fetch(url);
