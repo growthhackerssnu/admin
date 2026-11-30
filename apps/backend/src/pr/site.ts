@@ -33,6 +33,7 @@ export type SitePerson = {
   position: string | null;
   acting: boolean;
   department: string[];
+  studentId: number | null;
   photo: string | null;
   hidden: boolean;
 };
@@ -105,6 +106,8 @@ export function toSitePeople(people: PersonSummary[], acting: Set<string>, setti
       position: shownPosition(person),
       acting: isActing(person),
       department: person.department,
+      // 배포 직후 남은 옛 캐시 행엔 학번이 없다.
+      studentId: person.studentId ?? null,
       photo: person.profileImageUrl,
       hidden: settings.hiddenPeople.includes(person.notionPageId),
     }));
