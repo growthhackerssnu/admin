@@ -23,7 +23,7 @@ async function body(all: boolean, requestId: string) {
   // Notion이 잠깐 안 돼도 홈페이지 글은 보여준다.
   const lists = await getSiteLists(settings).catch((error) => {
     console.error(`[${requestId}] site lists`, error);
-    return { records: [], projects: [], people: [], leaders: null };
+    return { records: [], projects: [], people: [], leaders: null, stats: null };
   });
   const whitepapers = all
     ? await getWhitepaperList()
@@ -37,6 +37,7 @@ async function body(all: boolean, requestId: string) {
       projects: all ? lists.projects : lists.projects.filter((p) => !p.hidden),
       people: all ? lists.people : lists.people.filter((p) => !p.hidden),
       leaders: lists.leaders,
+      stats: lists.stats,
       ...(all ? { publicProjects: lists.records, whitepapers } : {}),
     },
     requestId,

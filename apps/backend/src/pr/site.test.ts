@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settingsFrom, siteEditAccess, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
+import { settingsFrom, siteEditAccess, siteStats, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
 
 const person = (name: string, cohort: number, position: string | null = null) => ({
   notionPageId: name, name, cohort, department: [], studentId: null, jobField: [], team: [], position,
@@ -88,5 +88,11 @@ describe("홈페이지 저장 권한", () => {
     expect(siteEditAccess.allow(member("acting", "pr_member"))).toBe(true);
     expect(siteEditAccess.allow(member("acting"))).toBe(false);
     expect(siteEditAccess.allow(member("acting", "president", "hr_lead"))).toBe(false);
+  });
+});
+
+describe("siteStats", () => {
+  it("25-2Q까지 64개에서 출발해 그 뒤 분기 프로젝트만 더한다", () => {
+    expect(siteStats(284, ["25-2Q", "25-3Q", "26-4Q", null, "21-1Q"])).toEqual({ members: 284, projects: 66 });
   });
 });

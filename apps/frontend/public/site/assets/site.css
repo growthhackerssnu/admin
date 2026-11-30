@@ -72,3 +72,10 @@ img[data-external-link] { cursor: pointer; }
 
 /* 멤버 사진: 노션 사진은 정사각형이 많다. 옛 사이트처럼 2:3 세로로 잘라 보여 준다. */
 [data-linked="members"] .gallery-item .img-wrapper img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: center top; }
+
+/* INDUSTRIAL COLLABORATION DA·DS 카드: 도식이 카드 위로 튀어나와(-120px) 왼쪽 위에 붙어 있던 것을
+   카드 안에 넣고, PC에선 글과 세로 가운데로 맞춘다. */
+.userEL18028601 .img-wrapper img, .userEL18027245 .img-wrapper img { margin-top: 0 !important; }
+@media (min-width: 992px) {
+  .userEL18028601 .inner-box, .userEL18027245 .inner-box { display: flex; align-items: center; }
+}

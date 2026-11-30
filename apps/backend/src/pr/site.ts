@@ -3,7 +3,7 @@ import { canReviewEditRequests } from "@/hr/lib/auth";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { getPeopleList, getPersonDetail, type PersonSummary } from "@/hr/lib/peopleCache";
 import { loadPublicProjects, type PublicBlock, type PublicProjectRecord } from "@/hr/lib/publicProjects";
-import { quarterKey } from "@/hr/lib/whitepapers";
+import { getWhitepaperList, quarterKey } from "@/hr/lib/whitepapers";
 import { currentOperatingCohort } from "@/nut/lib/attendance";
 
 const norm = (id: string) => id.replace(/-/g, "");
@@ -170,9 +170,22 @@ async function actingPeopleIds() {
   return new Set(rows.map((row) => row.claimedPersonEntry!.notionPageId));
 }
 
+// INTRODUCTION 숫자. 프로젝트는 PR팀 기준 "25-1학기(25-2Q)까지 64개"에서 출발해
+// 노션 Projects에 그 뒤 분기로 생긴 프로젝트를 더한다(노션엔 그 전 기록이 다 있진 않다).
+const PROJECTS_THROUGH_25_2Q = 64;
+export function siteStats(peopleCount: number, quarters: (string | null)[]) {
+  return { members: peopleCount, projects: PROJECTS_THROUGH_25_2Q + quarters.filter((q) => quarterKey(q) > 2502).length };
+}
+
 export async function getSiteLists(settings: SiteSettings) {
-  const [records, people, acting] = await Promise.all([loadPublicProjects(), getPeopleList(), actingPeopleIds()]);
+  const [records, people, acting, whitepapers] = await Promise.all([
+    loadPublicProjects(),
+    getPeopleList(),
+    actingPeopleIds(),
+    getWhitepaperList(),
+  ]);
   return {
+    stats: siteStats(people.length, whitepapers.map((w) => w.quarter)),
     records,
     projects: toSiteProjects(records, settings),
     people: toSitePeople(people, acting, settings),

@@ -582,7 +582,34 @@
     item.after(row);
   }
 
+  // INTRODUCTION Members·Projects: 화면에 들어오면 0부터 최종 숫자까지 룰렛처럼 돌다가 멈춘다.
+  function renderStats(stats) {
+    if (!stats) return;
+    $$("[data-ghs-stat]").forEach(function (el) {
+      var target = stats[el.getAttribute("data-ghs-stat")];
+      if (typeof target !== "number") return;
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduce || !("IntersectionObserver" in window)) { el.textContent = String(target); return; }
+      el.textContent = "0";
+      el.style.fontVariantNumeric = "tabular-nums";
+      var observer = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        observer.disconnect();
+        var start = performance.now();
+        var duration = 1800;
+        (function tick(now) {
+          var t = Math.min(1, (now - start) / duration);
+          var eased = 1 - Math.pow(1 - t, 4); // 처음엔 빠르게, 끝에서 천천히 멈춤
+          el.textContent = String(Math.round(target * eased));
+          if (t < 1) requestAnimationFrame(tick);
+        })(start);
+      }, { threshold: 0.4 });
+      observer.observe(el);
+    });
+  }
+
   function renderLinked(data) {
+    renderStats(data.stats);
     renderLeaders(data.leaders);
     renderProjects(data.projects || []);
     renderLogos(data.projects || []);
