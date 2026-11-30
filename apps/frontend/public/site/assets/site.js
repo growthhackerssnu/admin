@@ -234,6 +234,16 @@
     depts[0] = "서울대학교 " + depts[0] + id;
     return depts;
   };
+  // 멤버 사진: 세로 원본(hr-profile-photos/site/…)을 먼저, 없으면 정사각형 사진.
+  function setPortrait(imgs, person) {
+    var square = person.photo || BLANK_PHOTO;
+    var portrait = person.photo ? person.photo.replace(/\/hr-profile-photos\/([^/?]+)/, "/hr-profile-photos/site/$1") : square;
+    imgs.forEach(function (img) {
+      img.alt = person.name;
+      img.onerror = function () { img.onerror = null; img.src = square; };
+      img.src = portrait;
+    });
+  }
   var memberState = { people: [], cohort: null, shown: 0 };
   function renderPeople(people) {
     var block = document.querySelector('[data-linked="members"]');
@@ -291,8 +301,7 @@
           link.href = "/site/member-view.html?id=" + encodeURIComponent(person.id);
           link.setAttribute("data-title", person.name);
         }
-        setImage(el, person.photo || BLANK_PHOTO);
-        $$("img", el).forEach(function (img) { img.alt = person.name; });
+        setPortrait($$("img", el), person);
         var title = el.querySelector("h5.figure");
         if (title) title.textContent = person.position ? person.name + " | " + person.cohort + "대 " + person.position : person.name;
         var caption = el.querySelector("p.figure.caption");
@@ -450,10 +459,7 @@
     }
     var person = people[index];
     document.title = person.name + " | Growth Hackers in SNU";
-    if (img) {
-      img.src = person.photo || BLANK_PHOTO;
-      img.alt = person.name;
-    }
+    if (img) setPortrait([img], person);
     if (!caption) return;
     var bold = function (text, size) {
       return '<div><span style="font-weight:700;color:rgb(0,0,0)" class="fsize' + size + '">' + escapeHtml(text) + "</span></div>";

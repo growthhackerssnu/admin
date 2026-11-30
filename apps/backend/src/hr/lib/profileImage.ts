@@ -65,13 +65,23 @@ export async function uploadProfileImage(
   pageId: string,
   sourceUrl: string,
 ): Promise<{ publicUrl: string; originalBytes: number; resizedBytes: number }> {
+  const original = await fetch(sourceUrl);
+  if (!original.ok) throw new Error(`이미지 다운로드 실패: HTTP ${original.status}`);
+  const source = Buffer.from(await original.arrayBuffer());
+  await uploadSitePortrait(storage, pageId, source);
   return uploadResizedImage(storage, {
     path: `${pageId}.jpg`,
-    sourceUrl,
+    source,
     width: RESIZE_SIZE,
     height: RESIZE_SIZE,
     fit: "cover",
   });
+}
+
+// ghsnu.com 멤버 사진용 세로 원본(옛 사이트와 같은 670×1005). 노션 원본이 2:3이라
+// 거의 안 잘린다. 사이트는 정사각형 경로의 "site/" 쪽을 먼저 쓰고 없으면 정사각형으로.
+export function uploadSitePortrait(storage: SupabaseClient, pageId: string, source: Buffer) {
+  return uploadResizedImage(storage, { path: `site/${pageId}.jpg`, source, width: 670, height: 1005, fit: "cover" });
 }
 
 // 프로필 사진·프로젝트 썸네일(whitepaperThumbnails.ts)·홈페이지 소개 복사본
