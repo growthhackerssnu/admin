@@ -21,8 +21,7 @@ import {
   taxClassFor,
   teamsFor,
   teamTarget,
-  useNut,
-} from "../shared";
+  useNut, labelSearch } from "../shared";
 import type { FinanceOverview, LedgerEntry, PayMethod, TaxClass } from "../types";
 
 type Draft = Omit<LedgerInput, "taxClass" | "amount"> & {
@@ -173,7 +172,7 @@ export default function LedgerView() {
             }
           />
           <Select
-            showSearch
+            {...labelSearch}
             aria-label="항목"
             className="nut-quick-add__category"
             placeholder={
@@ -273,7 +272,7 @@ export default function LedgerView() {
         />
         <Select
           allowClear
-          showSearch
+          {...labelSearch}
           className="nut-toolbar__select nut-toolbar__select--wide"
           placeholder="모든 항목"
           value={category ?? undefined}
@@ -285,8 +284,7 @@ export default function LedgerView() {
         {teamOptions.length > 0 && (
           <Select
             allowClear
-            showSearch
-            optionFilterProp="label"
+            {...labelSearch}
             aria-label="팀"
             className="nut-toolbar__select nut-toolbar__select--wide"
             placeholder="모든 팀"
@@ -479,7 +477,7 @@ function LedgerEditor({
         <label>
           항목
           <Select
-            showSearch
+            {...labelSearch}
             value={value.budgetNodeId ?? value.bucket}
             options={categoryOptions(data, entry.type)}
             onChange={(picked) => {

@@ -2,7 +2,7 @@ import { Input, InputNumber, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { accountingApi } from "../api";
-import { Meter, ProjectMeta, money, projectName, useNut } from "../shared";
+import { Meter, ProjectMeta, money, projectName, useNut, labelSearch } from "../shared";
 import type { AccountingSummary, LedgerEntry, ProjectSuggestion } from "../types";
 import { LedgerDays } from "./LedgerView";
 
@@ -115,8 +115,7 @@ export function TeamSection({
         (data.viewer.canEdit ? (
           <Select
             size="small"
-            showSearch
-            optionFilterProp="label"
+            {...labelSearch}
             placeholder="프로젝트 연결 필요 — 프로젝트를 고르세요"
             aria-label={`${team.name} 프로젝트 연결`}
             options={projects

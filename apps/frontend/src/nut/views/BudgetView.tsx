@@ -25,7 +25,7 @@ import {
   type Op,
   type Term,
 } from "../formula";
-import { Meter, money, taxClassFor, useNut } from "../shared";
+import { Meter, money, taxClassFor, useNut, labelSearch } from "../shared";
 import type {
   Billing,
   BudgetNode,
@@ -607,9 +607,8 @@ function TermPicker({
   return (
     <span className="nut-term">
       <Select
-        showSearch
+        {...labelSearch}
         aria-label={label}
-        optionFilterProp="label"
         popupMatchSelectWidth={false}
         value={term.type === "param" ? term.id : NUMBER}
         options={[{ value: NUMBER, label: "숫자" }, ...options]}

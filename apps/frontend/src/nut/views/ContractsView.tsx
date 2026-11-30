@@ -5,7 +5,7 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { accountingApi, contractApi, type ContractInput } from "../api";
-import { Meter, ProjectMeta, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
+import { Meter, ProjectMeta, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects, labelSearch } from "../shared";
 import type {
   AccountingSummary,
   ContractStatus,
@@ -904,8 +904,7 @@ function UnlinkedContracts({
                 {data.viewer.canEdit ? (
                   <Select
                     size="small"
-                    showSearch
-                    optionFilterProp="label"
+                    {...labelSearch}
                     placeholder="프로젝트 고르기"
                     aria-label={`${row.name} 프로젝트 연결`}
                     options={free.map((project) => ({
@@ -1179,7 +1178,7 @@ function FinanceForm({
             이은 거래 ({data.period.label})
             <Select
               mode="multiple"
-              optionFilterProp="label"
+              {...labelSearch}
               placeholder={personal ? "학회 몫으로 들어온 거래를 고르세요" : "입금, 용역비·원천세 지급 거래를 고르세요"}
               value={value.ledgerIds}
               options={linkable.map((entry) => ({

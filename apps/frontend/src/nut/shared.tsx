@@ -68,6 +68,32 @@ export function incomeCategories(data: FinanceOverview) {
 }
 
 // 항목 고르기: 지출은 예산 항목 id로 고른다(항목 이름을 바꿔도 거래가 그 항목에 남는다), 수입은 수입 계획 이름.
+// 검색 칸이 있는 Select 공통. 보이는 이름(label)으로 찾고 — antd 기본은 value(항목 id)로 찾아서
+// "26-2"를 쳐도 엉뚱한 게 떴다 — 잘 맞는 것부터 보여 준다. 띄어쓰기·하이픈·점은 무시("26-2"·"26.2"·"262" 같음).
+const squash = (text: string) => text.toLowerCase().replace(/[\s.\-_/·()[\]]/g, "");
+export function matchRank(label: string, query: string): number {
+  const q = squash(query);
+  if (!q) return 0;
+  const l = squash(label);
+  if (l === q) return 0;
+  if (l.startsWith(q)) return 1;
+  if (label.split(/[\s·/()[\]]+/).some((word) => squash(word).startsWith(q))) return 2;
+  if (l.includes(q)) return 3;
+  // 여러 낱말을 치면 다 들어 있으면 맞는 것으로("정규 지원비" → "26-2Q 정규 프로젝트 지원비").
+  const words = query.split(/\s+/).map(squash).filter(Boolean);
+  if (words.length > 1 && words.every((word) => l.includes(word))) return 4;
+  return Number.POSITIVE_INFINITY;
+}
+const labelOf = (option?: { label?: ReactNode }) => (typeof option?.label === "string" ? option.label : "");
+export const labelSearch = {
+  showSearch: true,
+  filterOption: (input: string, option?: { label?: ReactNode }) => matchRank(labelOf(option), input) < Number.POSITIVE_INFINITY,
+  filterSort: (a: { label?: ReactNode }, b: { label?: ReactNode }, info: { searchValue: string }) =>
+    info.searchValue
+      ? matchRank(labelOf(a), info.searchValue) - matchRank(labelOf(b), info.searchValue) || labelOf(a).length - labelOf(b).length
+      : 0,
+};
+
 export function categoryOptions(data: FinanceOverview, type: "income" | "expense") {
   return type === "expense"
     ? expenseCategories(data).map((node) => ({ value: node.id, label: node.name }))
