@@ -36,8 +36,8 @@ import { PageHeader } from "@/components/ui/page-header";
 // 페이지 안 스크립트(public/site/assets/site.js)와는 postMessage로 주고받는다:
 //   페이지 → 여기: ghs-ready(떴음) · ghs-edit(블록 HTML이 바뀜) · ghs-image(이 이미지 바꿔 줘)
 //   여기 → 페이지: ghs-data(고친 내용·연동 목록, 저장 전 상태) · ghs-image-set(새 이미지 주소)
-// 프로젝트(공개 소개)·멤버 목록은 왼쪽 패널에서 고치고, '저장'을 눌러야 /site에 반영된다.
-// 프로젝트 앱에서 참여자가 올린 공개 소개 요청은 '공개 소개 승인 요청'에서 승인하면 바로 반영된다(관리자·PR팀만 보임).
+// 프로젝트(공개 소개)·멤버 목록은 왼쪽 패널에서 고친다. '저장'은 초안에만 들어가고, 관리자·PR 팀장이
+// /pr/publish(미리보기·공개)에서 공개해야 ghsnu.com에 보인다. 승인한 공개 소개 요청도 초안에 들어간다.
 
 // 연동 목록 체크박스(멤버 숨기기).
 function LinkedList({
@@ -87,6 +87,7 @@ export default function SiteEditor() {
   // null: 못 받았거나 승인 권한이 없음(관리자·PR팀만) — 그 구역을 안 보여준다.
   const [requests, setRequests] = useState<ProjectRequest[] | null>(null);
   const [savedAt, setSavedAt] = useState<string>();
+  const [draftPending, setDraftPending] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +114,7 @@ export default function SiteEditor() {
         setRecords(saved.publicProjects);
         setWhitepapers(saved.whitepapers);
         setSavedAt(saved.updatedAt);
+        setDraftPending(saved.draft.pending);
       },
       (err: Error) => setError(err.message),
     );
@@ -168,7 +170,8 @@ export default function SiteEditor() {
       setRecords(saved.publicProjects);
       setRecordsDirty(false);
       setDirty(false);
-      message.success("저장했습니다. 홈페이지에 반영됐습니다.");
+      setDraftPending(saved.draft.pending);
+      message.success("초안에 저장했습니다. 미리보기·공개에서 공개하면 홈페이지에 반영됩니다.");
     } catch (err) {
       message.error(err instanceof Error ? err.message : "저장하지 못했습니다.");
     } finally {
@@ -195,7 +198,7 @@ export default function SiteEditor() {
           title="홈페이지"
           subtitle={
             <>
-              ghsnu.com 복제본 · 오른쪽 페이지에서 글자를 바로 고치고, 이미지를 눌러 바꿉니다 ·{" "}
+              ghsnu.com 복제본 · 오른쪽 페이지에서 글자를 바로 고치고, 이미지를 눌러 바꿉니다 · 저장은 초안으로 ·{" "}
               {savedAt ? `마지막 저장 ${new Date(savedAt).toLocaleString("ko-KR")}` : "아직 저장 안 함"}
             </>
           }
@@ -211,6 +214,18 @@ export default function SiteEditor() {
           }
         />
         {error && <Alert type="error" showIcon message={error} />}
+        {draftPending && (
+          <Alert
+            type="info"
+            showIcon
+            message="아직 공개하지 않은 변경이 있습니다. 관리자·PR 팀장이 '미리보기·공개'에서 확인하고 공개해야 ghsnu.com에 보입니다."
+            action={
+              <Button size="small" onClick={() => navigate("/pr/publish")}>
+                미리보기·공개
+              </Button>
+            }
+          />
+        )}
         {!lists ? (
           !error && <Skeleton active paragraph={{ rows: 10 }} />
         ) : (

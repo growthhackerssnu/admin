@@ -107,3 +107,32 @@ export function visibleLists(content: SiteContent, lists: SiteLists): SiteLists 
     people: lists.people.filter((p) => !content.members.hidden.includes(p.id)),
   };
 }
+
+// 초안과 지금 공개된 것의 차이를 사람이 읽을 줄로(/pr/publish).
+export function describeChanges(
+  draft: { content: SiteContent; publicProjects: PublicProject[] },
+  live: { content: SiteContent; publicProjects: PublicProject[] },
+): string[] {
+  const lines: string[] = [];
+  for (const { page, label } of SITE_PAGES) {
+    const a = draft.content.pages[page] ?? {};
+    const b = live.content.pages[page] ?? {};
+    const changed = new Set([...Object.keys(a), ...Object.keys(b)].filter((id) => a[id] !== b[id])).size;
+    if (changed) lines.push(`${label}: 블록 ${changed}개 수정`);
+  }
+  const sameList = (x: string[], y: string[]) => x.length === y.length && x.every((id) => y.includes(id));
+  if (!sameList(draft.content.projects.hidden, live.content.projects.hidden)) lines.push("프로젝트 숨김 목록 변경");
+  if (!sameList(draft.content.members.hidden, live.content.members.hidden)) lines.push("멤버 숨김 목록 변경");
+  if (draft.content.term?.cohort !== live.content.term?.cohort)
+    lines.push(`운영 기수 ${live.content.term?.cohort ?? "자동"} → ${draft.content.term?.cohort ?? "자동"}`);
+  const byId = (records: PublicProject[]) => new Map(records.map((r) => [r.notionPageId.replace(/-/g, ""), r]));
+  const before = byId(live.publicProjects);
+  const after = byId(draft.publicProjects);
+  for (const [id, record] of after) {
+    const old = before.get(id);
+    if (!old) lines.push(`공개 소개 추가: ${record.label}`);
+    else if (JSON.stringify(old) !== JSON.stringify(record)) lines.push(`공개 소개 수정: ${record.label}`);
+  }
+  for (const [id, record] of before) if (!after.has(id)) lines.push(`공개 소개 삭제: ${record.label}`);
+  return lines;
+}

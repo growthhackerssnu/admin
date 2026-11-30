@@ -6,17 +6,24 @@
 //      /pr에서 고친 글자(블록 단위)도 덮어쓴다. 데이터는 GET /api/v1/site 하나.
 //   3. 편집(?edit=1): /pr 탭의 iframe 안에서 글자를 바로 고치고, 이미지를 바꾸고, 바뀐 블록을 부모 창에 알린다.
 //      편집 모드에선 API를 부르지 않고 부모 창이 보내 주는 데이터(저장 전 상태)를 쓴다.
+//   4. 미리보기(?preview=1): /pr/publish의 iframe. 편집처럼 부모 창이 보내 주는 데이터(초안·공개본)로 그리되 고칠 수는 없다.
 (function () {
   "use strict";
 
   var params = new URLSearchParams(location.search);
   var EDIT = params.get("edit") === "1" && window.parent !== window;
+  var PREVIEW = !EDIT && params.get("preview") === "1" && window.parent !== window;
+  // 다른 페이지로 옮겨 갈 때도 편집·미리보기를 유지하는 꼬리표.
+  var MODE_PARAM = EDIT ? "edit=1" : PREVIEW ? "preview=1" : "";
   var file = location.pathname.split("/").pop() || "index.html";
   var PAGE = file === "index.html" ? "INTRO" : file.replace(/\.html$/, "");
+  // staging.ghsnu.com(staging 브랜치)은 Cloud Run의 staging 태그 리비전(트래픽 0%)을 본다.
   var API =
     /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
       ? "http://localhost:3000"
-      : "https://admin-backend-ebyvikzkma-du.a.run.app";
+      : location.hostname === "staging.ghsnu.com"
+        ? "https://staging---admin-backend-ebyvikzkma-du.a.run.app"
+        : "https://admin-backend-ebyvikzkma-du.a.run.app";
 
   function $$(selector, root) {
     return Array.prototype.slice.call((root || document).querySelectorAll(selector));
@@ -427,8 +434,8 @@
     var nav = document.querySelector('[data-linked="' + kind + '-nav"]');
     if (!nav || nav._ghsBound) return;
     nav._ghsBound = true;
-    var suffix = EDIT ? (listPage.indexOf("?") === -1 ? "?edit=1" : "&edit=1") : "";
-    var go = function (target) { if (target) location.href = hrefOf(target) + (EDIT ? "&edit=1" : ""); };
+    var suffix = MODE_PARAM ? (listPage.indexOf("?") === -1 ? "?" : "&") + MODE_PARAM : "";
+    var go = function (target) { if (target) location.href = hrefOf(target) + (MODE_PARAM ? "&" + MODE_PARAM : ""); };
     var back = nav.querySelector(".data-page-back");
     var prev = nav.querySelector(".data-page-prev");
     var next = nav.querySelector(".data-page-next");
@@ -623,8 +630,9 @@
     return $$(".element[data-id]:not([data-linked]):not(.el-footer):not([data-ghs-section])");
   }
 
-  function startEditing() {
-    document.documentElement.classList.add("ghs-editing");
+  // readonly: 미리보기 — 데이터만 받아 그리고, 글자·이미지는 고칠 수 없게 둔다.
+  function startEditing(readonly) {
+    if (!readonly) document.documentElement.classList.add("ghs-editing");
     var post = function (message) { window.parent.postMessage(message, location.origin); };
     var report = function (block) {
       post({ type: "ghs-edit", page: PAGE, id: block.getAttribute("data-id"), html: cleanForSave(block) });
@@ -639,6 +647,7 @@
 
     // 덮어쓴 HTML로 블록 내용이 바뀌므로, 편집 표시·이미지 클릭은 덮어쓴 뒤에 한 번 붙인다.
     function bindBlocks() {
+    if (readonly) return;
     editableBlocks().forEach(function (block) {
       // 원본이 "편집 가능한 글자"로 표시해 둔 곳(data-edit)만 연다. 레이아웃은 건드리지 않는다.
       $$('[data-edit="true"]', block).forEach(function (el) {
@@ -673,7 +682,7 @@
         var href = link.getAttribute("href");
         event.preventDefault();
         if (href && href.indexOf("/site/") === 0)
-          location.href = href + (href.indexOf("?") === -1 ? "?" : "&") + "edit=1";
+          location.href = href + (href.indexOf("?") === -1 ? "?" : "&") + MODE_PARAM;
       },
       true,
     );
@@ -705,7 +714,7 @@
   }
 
   // 원본 편집기가 이미지에 단 바깥 링크(푸터 SNS 아이콘 등). 원본 JS가 없어 눌러도 안 열리던 것을 연다.
-  if (!EDIT)
+  if (!EDIT && !PREVIEW)
     document.addEventListener("click", function (event) {
       var img = event.target && event.target.closest && event.target.closest("img[data-external-link]");
       var url = img && img.getAttribute("data-external-link");
@@ -713,8 +722,8 @@
     });
 
   // ---------- 시작 ----------
-  if (EDIT) {
-    startEditing();
+  if (EDIT || PREVIEW) {
+    startEditing(PREVIEW);
   } else {
     fetch(API + "/api/v1/site")
       .then(function (response) { return response.json(); })

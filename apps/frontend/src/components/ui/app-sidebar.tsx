@@ -1,5 +1,7 @@
 import {
   Archive,
+  Eye,
+  FlaskConical,
   Building2,
   FolderX,
   ClipboardCheck,
@@ -63,6 +65,8 @@ const icons: Record<AppKey, typeof Wallet> = {
   attendance: CalendarCheck,
   site: PencilLine,
   siteView: Globe,
+  sitePublish: Eye,
+  siteStaging: FlaskConical,
   approvals: ClipboardCheck,
   slack: Archive,
 };

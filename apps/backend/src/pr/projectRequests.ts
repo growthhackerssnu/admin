@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/hr/lib/errors";
-import { loadPublicProjects, normalizeId, savePublicProjects, type PublicProjectRecord } from "@/hr/lib/publicProjects";
+import { normalizeId, type PublicProjectRecord } from "@/hr/lib/publicProjects";
+import { updateDraftProjects } from "./sitePublish";
 
 // 프로젝트 공개 소개 수정 요청. 참여자(백서 본문을 볼 수 있는 사람)가 프로젝트 앱에서 올리고,
 // PR팀이 /pr에서 승인해야 공개 소개(publicProjects.ts)에 들어가 홈페이지·프로젝트 앱에 보인다.
@@ -70,7 +71,7 @@ export function mergeRecord(records: PublicProjectRecord[], record: PublicProjec
   return index === -1 ? [...records, record] : records.map((r, i) => (i === index ? record : r));
 }
 
-/** PR팀 승인·반려. 승인하면 요청한 소개를 공개 소개 목록에 바로 넣는다(홈페이지·프로젝트 앱에 보임). */
+/** PR팀 승인·반려. 승인하면 요청한 소개를 공개 소개 초안에 넣는다. */
 export async function reviewProjectRequest(
   id: string,
   status: "approved" | "rejected",
@@ -84,7 +85,8 @@ export async function reviewProjectRequest(
     note,
   });
   if (!done) throw new ApiError("NOT_FOUND", "대기 중인 요청이 아닙니다. 새로고침해 주세요.");
-  if (status === "approved") await savePublicProjects(mergeRecord(await loadPublicProjects(true), done.request.record), reviewer);
+  // 승인한 소개는 초안에 들어간다 — 관리자·PR 팀장이 /pr/publish에서 공개해야 홈페이지·프로젝트 앱에 보인다.
+  if (status === "approved") await updateDraftProjects((records) => mergeRecord(records, done.request.record), reviewer);
   await saveProjectRequests(done.list, reviewer);
   return done.request;
 }

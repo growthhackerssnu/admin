@@ -26,6 +26,8 @@ export type AppKey =
   | "attendance"
   | "site"
   | "siteView"
+  | "sitePublish"
+  | "siteStaging"
   | "approvals"
   | "slack";
 
@@ -50,6 +52,8 @@ export const APP_PATH: Record<AppKey, string> = {
   attendance: "/attendance",
   site: "/pr",
   siteView: "https://ghsnu.com", // 공개 홈페이지. 새 창으로 연다(isExternalPath).
+  sitePublish: "/pr/publish",
+  siteStaging: "/pr/staging",
   approvals: "/pr/approvals",
   slack: "/slack",
 };
@@ -70,6 +74,8 @@ export const APP_LABEL: Record<AppKey, string> = {
   attendance: "출석체크",
   site: "홈페이지 편집",
   siteView: "홈페이지",
+  sitePublish: "미리보기·공개",
+  siteStaging: "스테이징",
   approvals: "승인 요청",
   slack: "슬랙 백업",
 };
@@ -83,7 +89,7 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
   { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
   { key: "partnership", label: "대외협력", apps: ["dhSales", "projects", "dh", "dhCompanies", "dhExcluded", "dhSettings"] },
   { key: "hr", label: "HR", apps: ["hr", "quest"] },
-  { key: "pr", label: "PR", apps: ["siteView", "site", "approvals"] },
+  { key: "pr", label: "PR", apps: ["siteView", "site", "sitePublish", "approvals", "siteStaging"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
 ];
 
@@ -119,7 +125,9 @@ const ACTING_APPS: AppKey[] = [
   "quest",
   "siteView",
   "site",
+  "sitePublish",
   "approvals",
+  "siteStaging",
   "slack",
 ];
 

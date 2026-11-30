@@ -80,3 +80,9 @@
 @media (max-width: 900px) {
   .pi-card__body, .pi-basics { grid-template-columns: 1fr; }
 }
+
+/* /pr/publish 미리보기·공개 */
+.pr-publish h3 { margin: 4px 0 8px; font-size: 14px; }
+.pr-publish__changes { margin: 0 0 8px; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.pr-publish__bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pr-publish__bar .pr-editor__page { flex: 1 1 240px; }

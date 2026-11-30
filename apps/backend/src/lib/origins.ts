@@ -6,7 +6,8 @@ export const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "http://localhost
   .filter(Boolean);
 
 // 공개 홈페이지(ghsnu.com)는 로그인 없는 공개 데이터 GET /api/v1/site* 만 읽는다. 다른 API는 열지 않는다.
-const PUBLIC_SITE_ORIGINS = ["https://ghsnu.com", "https://www.ghsnu.com"];
+// staging.ghsnu.com: staging 브랜치 사이트(Vercel 브랜치 도메인). 보통 staging 백엔드를 보지만 운영 API도 읽을 수 있게 둔다.
+const PUBLIC_SITE_ORIGINS = ["https://ghsnu.com", "https://www.ghsnu.com", "https://staging.ghsnu.com"];
 
 export function allowOrigin(origin: string | null, pathname: string, method: string): boolean {
   if (!origin) return false;
