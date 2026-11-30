@@ -15,8 +15,7 @@ import {
   payMethodOptions,
   shortDate,
   teamsFor,
-  useNut,
-} from "../shared";
+  useNut, labelSearch } from "../shared";
 import type { Claim, ClaimStatus, PayMethod } from "../types";
 import { statusLabel } from "./OverviewView";
 
@@ -333,7 +332,7 @@ function PayForm({ claim, onDone }: FormProps) {
       <label>
         예산 항목
         <Select
-          showSearch
+          {...labelSearch}
           placeholder="어느 예산에서?"
           value={budgetNodeId ?? (bucket || undefined)}
           options={categoryOptions(data, "expense")}
