@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { settingsFrom, siteEditAccess, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
 
 const person = (name: string, cohort: number, position: string | null = null) => ({
-  notionPageId: name, name, cohort, department: [], jobField: [], team: [], position,
+  notionPageId: name, name, cohort, department: [], studentId: null, jobField: [], team: [], position,
   currentCareerOneLine: null, linkedin: null, profileImageUrl: null,
 });
 

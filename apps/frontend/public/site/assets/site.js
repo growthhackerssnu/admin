@@ -226,6 +226,14 @@
   }
 
   // 멤버: 원본처럼 기수 탭(All·20기·19기…)과 더보기(27명씩)가 있다. All은 acting이 맨 앞.
+  // 옛 사이트 캡션처럼 "서울대학교 지리학과 21" 다음 줄에 나머지 학과.
+  var departmentLines = function (person) {
+    var depts = person.department.slice();
+    var id = person.studentId == null ? "" : " " + String(person.studentId).padStart(2, "0");
+    if (!depts.length) return id ? ["서울대학교" + id + "학번"] : [];
+    depts[0] = "서울대학교 " + depts[0] + id;
+    return depts;
+  };
   var memberState = { people: [], cohort: null, shown: 0 };
   function renderPeople(people) {
     var block = document.querySelector('[data-linked="members"]');
@@ -288,7 +296,7 @@
         var title = el.querySelector("h5.figure");
         if (title) title.textContent = person.position ? person.name + " | " + person.cohort + "대 " + person.position : person.name;
         var caption = el.querySelector("p.figure.caption");
-        if (caption) caption.innerHTML = person.department.map(escapeHtml).join("<br>");
+        if (caption) caption.innerHTML = departmentLines(person).map(escapeHtml).join("<br>");
       });
       if (loadMore) {
         loadMore.style.display = visible.length < filtered.length ? "" : "none";
@@ -453,7 +461,7 @@
     var head =
       bold(person.name, 30) +
       "<div><br></div>" +
-      person.department.map(function (d) { return bold(d, 16); }).join("") +
+      departmentLines(person).map(function (d) { return bold(d, 16); }).join("") +
       '<div><br></div><hr class="fr-hr" style="width:100%;margin-top:10px;margin-bottom:10px;border-bottom:1px solid #ccc;border-top:none">';
     caption.innerHTML = head + '<div class="ghs-member-sections"><div><br></div></div>';
     // 경력 등은 상세 API에서 따로 온다(목록 응답엔 없다).
