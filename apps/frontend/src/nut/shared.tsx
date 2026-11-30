@@ -67,7 +67,6 @@ export function incomeCategories(data: FinanceOverview) {
   return [...names];
 }
 
-// 항목 고르기: 지출은 예산 항목 id로 고른다(항목 이름을 바꿔도 거래가 그 항목에 남는다), 수입은 수입 계획 이름.
 // 검색 칸이 있는 Select 공통. 보이는 이름(label)으로 찾고 — antd 기본은 value(항목 id)로 찾아서
 // "26-2"를 쳐도 엉뚱한 게 떴다 — 잘 맞는 것부터 보여 준다. 띄어쓰기·하이픈·점은 무시("26-2"·"26.2"·"262" 같음).
 const squash = (text: string) => text.toLowerCase().replace(/[\s.\-_/·()[\]]/g, "");
@@ -94,6 +93,7 @@ export const labelSearch = {
       : 0,
 };
 
+// 항목 고르기: 지출은 예산 항목 id로 고른다(항목 이름을 바꿔도 거래가 그 항목에 남는다), 수입은 수입 계획 이름.
 export function categoryOptions(data: FinanceOverview, type: "income" | "expense") {
   return type === "expense"
     ? expenseCategories(data).map((node) => ({ value: node.id, label: node.name }))

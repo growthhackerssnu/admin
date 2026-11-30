@@ -917,6 +917,16 @@ export async function getFinanceOverview(
       };
     }),
     ledger,
+    // 내용(내역명)으로 항목을 추천하는 데 쓰는 지난 반기 기록. 거래를 적는 사람(편집 권한)에게만.
+    categoryHints: viewer.canEdit
+      ? await db.nutLedgerEntry.findMany({
+          where: { periodId: { not: periodId } },
+          select: { type: true, bucket: true, detail: true },
+          distinct: ["type", "bucket", "detail"],
+          orderBy: { transactionDate: "desc" },
+          take: 3000,
+        })
+      : [],
     ...accountingView(accountingSummaries, rawLedger, nodeNames),
     refundAccounts: refundAccounts.map((account) => ({
       id: account.id,
