@@ -1,4 +1,4 @@
-import { Input, InputNumber, Popconfirm, Segmented, Select } from "antd";
+import { Input, InputNumber, Popconfirm, Segmented, Select, Tag } from "antd";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -22,6 +22,7 @@ import {
   teamsFor,
   teamTarget,
   useNut, labelSearch } from "../shared";
+import { suggestCategories, withSuggested } from "../suggest";
 import type { FinanceOverview, LedgerEntry, PayMethod, TaxClass } from "../types";
 
 type Draft = Omit<LedgerInput, "taxClass" | "amount"> & {
@@ -60,6 +61,20 @@ export default function LedgerView() {
   const months = [...new Set(data.ledger.map((entry) => entry.month))].sort(
     (a, b) => a - b,
   );
+
+  // 내용을 보고 고른 추천 항목(suggest.ts). 항목 칸 맨 위와 내용 아래 칩으로 보여 준다.
+  const suggested = useMemo(
+    () => suggestCategories(data, draft.type, draft.detail),
+    [data, draft.type, draft.detail],
+  );
+  const pickDraft = (value: string) => {
+    const picked = pickCategory(data, value);
+    setDraft((current) => ({
+      ...current,
+      ...picked,
+      teamId: defaultTeamId(data, picked.bucket) ?? null,
+    }));
+  };
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -179,15 +194,8 @@ export default function LedgerView() {
               draft.type === "expense" ? "어느 예산에서?" : "어떤 수입?"
             }
             value={draft.budgetNodeId ?? (draft.bucket || undefined)}
-            options={categoryOptions(data, draft.type)}
-            onChange={(value) => {
-              const picked = pickCategory(data, value);
-              setDraft({
-                ...draft,
-                ...picked,
-                teamId: defaultTeamId(data, picked.bucket) ?? null,
-              });
-            }}
+            options={withSuggested(categoryOptions(data, draft.type), suggested)}
+            onChange={pickDraft}
           />
           {teamsFor(data, draft.bucket).length > 0 && (
             <Select
@@ -210,6 +218,11 @@ export default function LedgerView() {
             onChange={(event) =>
               setDraft({ ...draft, detail: event.target.value })
             }
+          />
+          <SuggestedCategories
+            options={suggested}
+            current={draft.budgetNodeId ?? draft.bucket}
+            onPick={pickDraft}
           />
           <InputNumber
             aria-label="금액"
@@ -456,6 +469,18 @@ function LedgerEditor({
     teamId: entry.teamId ?? null,
     taxClass: entry.taxClass,
   });
+  const suggested = useMemo(
+    () => suggestCategories(data, entry.type, value.detail),
+    [data, entry.type, value.detail],
+  );
+  const pickValue = (picked: string) => {
+    const next = pickCategory(data, picked);
+    setValue((current) => ({
+      ...current,
+      ...next,
+      teamId: defaultTeamId(data, next.bucket) ?? null,
+    }));
+  };
   // 청구서에서 온 행은 결제 수단(법인카드/개인카드/법인계좌이체)을 여기서 고친다. 값은 청구서에 있다.
   const claim = data.claims.find((item) => item.id === entry.claimId);
   const [payMethod, setPayMethod] = useState(claim?.payMethod);
@@ -479,15 +504,13 @@ function LedgerEditor({
           <Select
             {...labelSearch}
             value={value.budgetNodeId ?? value.bucket}
-            options={categoryOptions(data, entry.type)}
-            onChange={(picked) => {
-              const next = pickCategory(data, picked);
-              setValue({
-                ...value,
-                ...next,
-                teamId: defaultTeamId(data, next.bucket) ?? null,
-              });
-            }}
+            options={withSuggested(categoryOptions(data, entry.type), suggested)}
+            onChange={pickValue}
+          />
+          <SuggestedCategories
+            options={suggested}
+            current={value.budgetNodeId ?? value.bucket}
+            onPick={pickValue}
           />
           {entry.bucketRecorded && (
             <small className="nut-hint">
@@ -643,4 +666,31 @@ function ClaimThreadLink({ claimId }: { claimId?: string }) {
       Slack 스레드 (영수증)
     </a>
   ) : null;
+}
+
+// 내용으로 고른 추천 항목. 누르면 그 항목으로 바꾼다(지금 고른 것은 눌린 모양).
+function SuggestedCategories({
+  options,
+  current,
+  onPick,
+}: {
+  options: { value: string; label: string }[];
+  current?: string | null;
+  onPick: (value: string) => void;
+}) {
+  if (!options.length) return null;
+  return (
+    <div className="nut-suggest" role="group" aria-label="추천 항목">
+      <span>추천</span>
+      {options.map((option) => (
+        <Tag.CheckableTag
+          key={option.value}
+          checked={current === option.value}
+          onChange={() => onPick(option.value)}
+        >
+          {option.label}
+        </Tag.CheckableTag>
+      ))}
+    </div>
+  );
 }

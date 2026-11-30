@@ -2094,3 +2094,9 @@ body.nut-dragging * {
   border-radius: 4px; background: var(--muted, #f1f3f5); color: var(--muted-foreground, #6b7280);
   font-size: 11px; text-align: center;
 }
+
+/* 내용으로 고른 추천 항목(LedgerView SuggestedCategories). 빠른 입력에선 한 줄을 다 쓴다. */
+.nut-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; grid-column: 1 / -1; flex-basis: 100%; font-size: 12px; }
+.nut-suggest > span { color: var(--ds-gray-600, #777); margin-right: 2px; }
+.nut-suggest .ant-tag-checkable { margin: 0; border: 1px solid var(--ds-gray-300, #d4d4d8); white-space: normal; }
+.nut-quick-add > .nut-suggest { order: 10; }

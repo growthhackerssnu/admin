@@ -363,6 +363,8 @@ export interface FinanceOverview {
   incomeLines: IncomeLine[];
   monthlyFlows: MonthlyFlow[];
   ledger: LedgerEntry[];
+  // 지난 반기 거래의 (종류, 항목 이름, 내용). 항목 추천(suggest.ts)용, 편집 권한자에게만 온다.
+  categoryHints?: { type: LedgerType; bucket: string; detail: string }[];
   accountingDetails: AccountingDetail[];
   accountingSummaries: AccountingSummary[];
   claims: Claim[];
