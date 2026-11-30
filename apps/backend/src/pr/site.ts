@@ -177,9 +177,10 @@ export function siteStats(peopleCount: number, quarters: (string | null)[]) {
   return { members: peopleCount, projects: PROJECTS_THROUGH_25_2Q + quarters.filter((q) => quarterKey(q) > 2502).length };
 }
 
-export async function getSiteLists(settings: SiteSettings) {
+// records: 초안 미리보기처럼 공개 소개 목록을 따로 줄 때. 없으면 지금 공개된 목록.
+export async function getSiteLists(settings: SiteSettings, draftRecords?: PublicProjectRecord[]) {
   const [records, people, acting, whitepapers] = await Promise.all([
-    loadPublicProjects(),
+    draftRecords ?? loadPublicProjects(),
     getPeopleList(),
     actingPeopleIds(),
     getWhitepaperList(),

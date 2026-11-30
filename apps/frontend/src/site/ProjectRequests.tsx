@@ -28,7 +28,7 @@ export function ProjectRequests({
       const done = await reviewProjectRequest(request.id, action, notes[request.id]?.trim() || undefined);
       onReviewed(done);
       if (action === "approve") onApproved(done.record);
-      message.success(action === "approve" ? "승인했습니다. 홈페이지와 프로젝트 앱에 반영됐습니다." : "반려했습니다.");
+      message.success(action === "approve" ? "승인했습니다. 초안에 들어갔고, 공개하면 홈페이지와 프로젝트 앱에 보입니다." : "반려했습니다.");
     } catch (err) {
       message.error(err instanceof Error ? err.message : "처리하지 못했습니다.");
     } finally {

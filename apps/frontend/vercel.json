@@ -12,6 +12,13 @@
       "permanent": true
     }
   ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "staging.ghsnu.com" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    }
+  ],
   "rewrites": [
     { "source": "/", "destination": "/site/index.html" },
     { "source": "/:page([A-Za-z0-9-]+)", "destination": "/site/:page.html" }

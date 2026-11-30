@@ -12,12 +12,17 @@ const baseUrl = (
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000"
 ).replace(/\/$/, "");
 
-type Saved = SiteLists & {
+export type DraftState = { pending: boolean; updatedAt: string | null; updatedBy: string | null };
+
+export type Saved = SiteLists & {
   content: SiteContent;
   updatedAt?: string;
-  // 편집 탭(all)에서만 온다.
+  // 편집 탭(all)에서만 온다. content·publicProjects는 초안(없으면 공개본), published는 지금 ghsnu.com에 보이는 것.
   publicProjects: PublicProject[];
   whitepapers: WhitepaperOption[];
+  published: { content: SiteContent; publicProjects: PublicProject[]; updatedAt: string | null; leaders: SiteLists["leaders"] };
+  draft: DraftState;
+  canPublish: boolean;
 };
 
 async function send(path: string, init?: RequestInit) {
@@ -49,6 +54,14 @@ async function call(query: string, init?: RequestInit): Promise<Saved> {
     leaders: payload?.data?.leaders ?? null,
     publicProjects: payload?.data?.publicProjects ?? [],
     whitepapers: payload?.data?.whitepapers ?? [],
+    published: {
+      content: withDefaults(payload?.data?.published?.content),
+      publicProjects: payload?.data?.published?.publicProjects ?? [],
+      updatedAt: payload?.data?.published?.updatedAt ?? null,
+      leaders: payload?.data?.published?.leaders ?? null,
+    },
+    draft: payload?.data?.draft ?? { pending: false, updatedAt: null, updatedBy: null },
+    canPublish: Boolean(payload?.data?.canPublish),
   };
 }
 
@@ -58,6 +71,17 @@ export const fetchSite = (all = false) => call(all ? "?all=1" : "");
 // 승인된 소개를 옛 목록으로 덮어쓴다.
 export const saveSite = (content: SiteContent, publicProjects?: PublicProject[]) =>
   call("", { method: "PUT", body: JSON.stringify({ content, publicProjects }) });
+
+// 초안 공개(관리자·PR 팀장) · 예전 공개본으로 되돌리기 · 초안 버리기 · 공개 기록. 백엔드 src/pr/sitePublish.ts.
+export type PublishRecord = { id: string; kind: "publish" | "restore"; at: string; by: string | null };
+export const fetchPublishHistory = async (): Promise<PublishRecord[]> => (await send("/publish")).data.history;
+export const publishSite = async (): Promise<PublishRecord[]> =>
+  (await send("/publish", { method: "POST", body: JSON.stringify({ action: "publish" }) })).data.history;
+export const restoreSite = async (id: string): Promise<PublishRecord[]> =>
+  (await send("/publish", { method: "POST", body: JSON.stringify({ action: "restore", id }) })).data.history;
+export const discardDraft = async () => {
+  await send("/publish", { method: "DELETE" });
+};
 
 // 프로젝트 앱에서 올라온 공개 소개 수정 요청(관리자·PR팀만). 백엔드 src/pr/projectRequests.ts.
 export type ProjectRequest = {
@@ -126,3 +150,13 @@ export function fetchThumbnailCandidates(): Promise<ThumbnailCandidate[]> {
   );
   return candidates;
 }
+
+// /pr/staging: staging 브랜치에만 있는 커밋과 운영 반영(관리자·PR 팀장). 백엔드 src/pr/staging.ts.
+export type StagingStatus = {
+  configured: boolean;
+  compareUrl: string;
+  ahead: { sha: string; message: string; author: string | null; date: string | null }[];
+  canPromote: boolean;
+};
+export const fetchStaging = async (): Promise<StagingStatus> => (await send("/staging")).data;
+export const promoteStaging = async (): Promise<StagingStatus> => (await send("/staging", { method: "POST", body: "{}" })).data;

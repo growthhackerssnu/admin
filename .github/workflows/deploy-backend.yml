@@ -1,11 +1,13 @@
 # main에 backend 관련 변경이 push되면 이미지를 빌드해 Cloud Run에 배포한다.
+# staging 브랜치는 같은 서비스에 트래픽 0%·"staging" 태그 리비전으로 올린다
+# (https://staging---<서비스 URL>, staging.ghsnu.com이 이 주소를 본다). 운영 DB·시크릿을 같이 쓴다.
 # GCP 인증은 Workload Identity Federation이라 저장소에 키 파일이 없다.
 # 환경변수·시크릿은 Cloud Run 서비스에 직접 설정돼 있고, 여기선 이미지만 바꾼다.
 name: Deploy backend
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
     paths:
       - apps/backend/**
       - packages/auth/**
@@ -16,6 +18,7 @@ on:
   workflow_dispatch:
 
 concurrency:
+  # main·staging이 같은 서비스를 바꾸므로 한 줄로 세운다.
   group: deploy-backend
   cancel-in-progress: false
 
@@ -50,6 +53,8 @@ jobs:
           service: ${{ env.SERVICE }}
           region: ${{ env.REGION }}
           image: ${{ env.IMAGE }}
+          no_traffic: ${{ github.ref_name == 'staging' }}
+          tag: ${{ github.ref_name == 'staging' && 'staging' || '' }}
           # API는 앱이 자체 인증한다(Supabase JWT 등). Cloud Run 단에선 공개.
           flags: >-
             --service-account=admin-backend-run@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
@@ -58,3 +63,7 @@ jobs:
             --cpu-boost
             --memory=1Gi
             --max-instances=3
+
+      # staging을 올리면(no_traffic) 그때 운영 리비전에 트래픽이 고정된다. main 배포는 항상 새 리비전이 100% 받게 되돌린다.
+      - if: github.ref_name == 'main'
+        run: gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-latest --quiet
