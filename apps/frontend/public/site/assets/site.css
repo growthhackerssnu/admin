@@ -69,3 +69,6 @@ img[data-external-link] { cursor: pointer; }
   [data-ghs-leader="contacts"] .content-text > div:has(> br:only-child),
   [data-ghs-leader="contacts"] .cl_caption > div:has(> br:only-child) { display: none; }
 }
+
+/* 멤버 사진: 노션 사진은 정사각형이 많다. 옛 사이트처럼 2:3 세로로 잘라 보여 준다. */
+[data-linked="members"] .gallery-item .img-wrapper img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: center top; }
