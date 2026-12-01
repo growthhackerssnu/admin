@@ -150,18 +150,23 @@ export default function App({ section = "status" }: { section?: NutSection }) {
   const allTabs: Array<{ id: View; label: string; badge?: number }> = [
     { id: "overview", label: "요약" },
     { id: "ledger", label: "거래 내역" },
-    { id: "claims", label: "청구서", badge: waiting || undefined },
+    // 청구서·설정·환급 계좌는 총무(와 admin)만 본다. 세금은 사이드바에서 회장단·총무만(roleNav TEAM_APPS.nutTax).
+    ...(data.viewer.canEdit ? [{ id: "claims" as const, label: "청구서", badge: waiting || undefined }] : []),
     { id: "budget", label: "예산" },
     { id: "contracts", label: "프로젝트" },
     { id: "corporate", label: "법인세" },
     { id: "vat", label: "부가세" },
     { id: "withholding", label: "원천징수세" },
-    { id: "settings", label: "설정" },
     ...(data.viewer.canEdit
-      ? [{ id: "accounts" as const, label: "환급 계좌" }]
+      ? [
+          { id: "settings" as const, label: "설정" },
+          { id: "accounts" as const, label: "환급 계좌" },
+        ]
       : []),
   ];
   const tabs = allTabs.filter((tab) => SECTION_VIEWS[section].includes(tab.id));
+  // 못 보는 탭 주소(?tab=claims 등)로 들어오면 첫 탭을 연다.
+  const current = tabs.some((tab) => tab.id === view) ? view : tabs[0]!.id;
 
   return (
     <NutContext.Provider value={context}>
@@ -233,9 +238,9 @@ export default function App({ section = "status" }: { section?: NutSection }) {
                 key={tab.id}
                 type="button"
                 className={
-                  "nut-tab" + (view === tab.id ? " nut-tab--active" : "")
+                  "nut-tab" + (current === tab.id ? " nut-tab--active" : "")
                 }
-                aria-current={view === tab.id ? "page" : undefined}
+                aria-current={current === tab.id ? "page" : undefined}
                 onClick={() => setView(tab.id)}
               >
                 {tab.label}
@@ -247,7 +252,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
           </nav>}
 
           <section className="nut-body">
-            {view === "overview" && (
+            {current === "overview" && (
               <OverviewView
                 onOpen={(next) => {
                   // 요약에서 다른 항목(예산 등)으로 가는 링크는 그 항목 주소로 옮긴다.
@@ -257,15 +262,15 @@ export default function App({ section = "status" }: { section?: NutSection }) {
                 }}
               />
             )}
-            {view === "ledger" && <LedgerView />}
-            {view === "claims" && <ClaimsView />}
-            {view === "budget" && <BudgetView />}
-            {view === "contracts" && <ContractsView />}
-            {view === "settings" && <SettingsView />}
-            {(view === "corporate" || view === "vat" || view === "withholding") && (
+            {current === "ledger" && <LedgerView />}
+            {current === "claims" && <ClaimsView />}
+            {current === "budget" && <BudgetView />}
+            {current === "contracts" && <ContractsView />}
+            {current === "settings" && <SettingsView />}
+            {(current === "corporate" || current === "vat" || current === "withholding") && (
               <TaxView kind={view} />
             )}
-            {view === "accounts" && data.viewer.canEdit && (
+            {current === "accounts" && data.viewer.canEdit && (
               <RefundAccountsView />
             )}
           </section>
