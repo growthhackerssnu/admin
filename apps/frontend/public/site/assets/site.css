@@ -79,3 +79,42 @@ img[data-external-link] { cursor: pointer; }
 @media (min-width: 992px) {
   .userEL18028601 .inner-box, .userEL18027245 .inner-box { display: flex; align-items: center; }
 }
+
+/* 프로젝트 상세 공개 소개(site.js sectionHtml). 원본 .element p 크기(모바일 12px)를 이기려고 .element를 붙였다. 원본 스냅샷의 한 줄짜리 div 나열 대신 읽는 글로:
+   가운데 760px 칸, 문단 사이 숨, 굵은 줄은 소제목, 목록·인용·이미지를 제 모양으로. */
+.element .ghs-intro {
+  max-width: 760px; margin: 0 auto;
+  font-family: Pretendard, "Noto Sans KR", sans-serif; font-size: 17px; line-height: 1.8; color: #3a3a3c;
+  letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: anywhere; text-align: left;
+}
+.element .ghs-intro h2 {
+  margin: 0 0 28px; font-family: inherit; font-size: 28px; line-height: 1.35; font-weight: 700; color: #000; letter-spacing: -0.025em;
+}
+.element .ghs-intro p { margin: 0 0 12px; font-size: inherit; line-height: inherit; }
+.element .ghs-intro .ghs-lead { margin: 36px 0 10px; font-size: 19px; line-height: 1.5; font-weight: 700; color: #000; }
+.element .ghs-intro h2 + .ghs-lead, .element .ghs-intro .ghs-lead + .ghs-lead { margin-top: 0; }
+.element .ghs-intro strong { font-weight: 700; color: #000; }
+.element .ghs-intro ul { margin: 4px 0 18px; padding: 0; list-style: none; }
+.element .ghs-intro li { position: relative; margin: 0 0 8px; padding-left: 20px; }
+.element .ghs-intro li::before {
+  content: ""; position: absolute; left: 4px; top: calc(0.9em - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: #9a9aa0;
+}
+.element .ghs-intro blockquote {
+  margin: 32px 0 12px; padding: 2px 0 2px 16px; border-left: 3px solid #000;
+  font-size: 18px; line-height: 1.6; font-weight: 600; color: #000;
+}
+.element .ghs-intro figure { margin: 32px 0; text-align: center; }
+.element .ghs-intro figure img {
+  display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.element .ghs-intro > :first-child { margin-top: 0; }
+.element .ghs-intro > :last-child { margin-bottom: 0; }
+@media (max-width: 767px) {
+  .element .ghs-intro { font-size: 16px; line-height: 1.75; }
+  .element .ghs-intro h2 { margin-bottom: 20px; font-size: 22px; }
+  .element .ghs-intro .ghs-lead { margin-top: 28px; font-size: 17px; }
+  .element .ghs-intro blockquote { margin-top: 26px; font-size: 16.5px; }
+  .element .ghs-intro figure { margin: 24px 0; }
+  .element .ghs-intro figure img { border-radius: 8px; }
+}
