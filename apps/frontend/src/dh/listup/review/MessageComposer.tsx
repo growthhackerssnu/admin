@@ -174,7 +174,7 @@ export function MessageComposer({
               {quarterIssue && <div className="uw-message-period" role={roundError ? "alert" : "status"}>
                 {quarterIssue}
                 {!candidate.outreachId && roundError && retryRound && <Button variant="link" size="sm" disabled={pending} onClick={retryRound}>다시 불러오기</Button>}
-                {!candidate.outreachId && !roundError && !currentRound && canManageOps && <a href="/dh?view=settings&section=quarter">수주 분기 설정</a>}
+                {!candidate.outreachId && !roundError && !currentRound && canManageOps && <a href="/dh/settings?section=quarter">수주 분기 설정</a>}
               </div>}
               {candidate.draft && !current && (
                 <p className="uw-message-warning" role="status">
@@ -215,7 +215,7 @@ export function MessageComposer({
                 <p className="uw-message-warning" role="status">
                   {template.blockedMessage}
                   {canManageOps && (
-                    <a href="/dh?view=settings&section=templates">
+                    <a href="/dh/settings?section=templates">
                       메일 양식 설정
                     </a>
                   )}

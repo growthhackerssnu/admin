@@ -11,6 +11,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: db }));
 const dueTodayCount = vi.fn(async (_ownerId?: string) => 5);
 vi.mock("@/dh/lib/crm/salesRows", () => ({ dueTodayCount: (ownerId?: string) => dueTodayCount(ownerId) }));
 vi.mock("@/nut/lib/financeRepository", () => ({ resolvePeriodId: async () => "2026-2" }));
+vi.mock("@/pr/sitePublish", () => ({ pagesAwaitingPublish: async () => 1 }));
 vi.mock("@/pr/projectRequests", () => ({
   loadProjectRequests: async () => [{ status: "pending" }, { status: "approved" }, { status: "pending" }],
 }));
@@ -39,7 +40,7 @@ describe("사이드바 알림", () => {
   });
 
   it("admin은 전체를 센다", async () => {
-    expect(await getNotificationCounts(member("admin"))).toEqual({ nut: 2, approvals: 3, dh: 4, dhSales: 5 });
+    expect(await getNotificationCounts(member("admin"))).toEqual({ nut: 2, sitePublish: 4, dh: 4, dhSales: 5 });
     expect(db.nutClaim.count.mock.lastCall![0].where).toEqual({ periodId: "2026-2", status: { in: ["review", "approved"] } });
     expect(db.candidate.count.mock.lastCall![0].where.reviewOwnerId).toEqual({ not: null });
     expect(dueTodayCount.mock.lastCall![0]).toBeUndefined();
@@ -61,6 +62,6 @@ describe("사이드바 알림", () => {
   it("한 출처가 실패해도 나머지는 보여준다", async () => {
     db.editRequest.count.mockRejectedValue(new Error("down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await getNotificationCounts(member("acting", "pr_member"))).toEqual({ nut: 2, approvals: 2 });
+    expect(await getNotificationCounts(member("acting", "pr_member"))).toEqual({ nut: 2, sitePublish: 3 });
   });
 });

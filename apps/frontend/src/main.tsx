@@ -13,6 +13,7 @@ import { antdTheme } from "./design-system/antd-theme";
 import { useTheme } from "./lib/theme";
 import { LoadingScreen } from "./lib/LoadingScreen";
 import { RequireApp } from "./portal/components/RequireApp";
+import { dhHref, viewOfPath } from "./dh/dhRoutes";
 import { ViewAsBar } from "./components/ui/view-as";
 import { installViewAsHeader } from "./lib/viewAs";
 import "antd/dist/reset.css";
@@ -91,13 +92,11 @@ function isAppScreenPath(pathname: string) {
   return (
     pathname === "/hr" ||
     pathname.startsWith("/hr/") ||
-    pathname === "/projects" ||
-    pathname.startsWith("/projects/") ||
     pathname === "/admin" ||
     pathname === "/dh" ||
+    pathname.startsWith("/dh/") ||
     pathname === "/nut" ||
     pathname.startsWith("/nut/") ||
-    pathname === "/attendance" ||
     pathname === "/pr" ||
     pathname === "/pr/approvals" ||
     pathname === "/pr/publish" ||
@@ -127,14 +126,22 @@ function SiteHome() {
   return null;
 }
 
-function LegacyDhRedirect() {
+// 대외협력 화면 입구. 경로가 화면을 정한다(/dh/sales 등). /dh·/dh/listup·/dh?view=… 예전 주소는 새 주소로 옮긴다.
+function DhEntry() {
   const location = useLocation();
-  return (
-    <Navigate
-      to={{ pathname: "/dh", search: location.search, hash: location.hash }}
-      replace
-    />
-  );
+  const href = dhHref(new URLSearchParams(location.search));
+  const legacy = location.pathname === "/dh" || location.pathname === "/dh/" || location.pathname === "/dh/listup";
+  // 경로 주소인데 ?view=가 다른 화면을 가리키면(화면 안에서 예전 방식으로 옮긴 경우) 그 경로로.
+  const current = viewOfPath(location.pathname) ?? "discovery";
+  const target = new URLSearchParams(location.search).get("view");
+  const stray = target !== null && !["review", "messages", "collection"].includes(target) && target !== current;
+  if (legacy || stray) return <Navigate to={{ pathname: href.split("?")[0], search: href.split("?")[1] ?? "", hash: location.hash }} replace />;
+  return <DhReviewWorkspace />;
+}
+
+function PrefixRedirect({ from, to }: { from: string; to: string }) {
+  const location = useLocation();
+  return <Navigate to={{ pathname: to + location.pathname.slice(from.length), search: location.search, hash: location.hash }} replace />;
 }
 
 installViewAsHeader();
@@ -178,31 +185,27 @@ function Root() {
                   }
                 />
                 {/* 프로젝트(백서)는 모든 role이 들어온다 — 본문 열람 범위는 백엔드가 정한다. */}
-                <Route path="/projects" element={<ProjectList />} />
+                <Route path="/dh/projects" element={<ProjectList />} />
                 <Route
-                  path="/projects/:notionPageId"
+                  path="/dh/projects/:notionPageId"
                   element={<ProjectDetail />}
                 />
+                {/* 예전 주소: /projects → /dh/projects */}
+                <Route path="/projects/*" element={<PrefixRedirect from="/projects" to="/dh/projects" />} />
                 <Route path="/admin" element={<AdminMembers />} />
                 <Route path="/admin/ghbot" element={<AdminGhbotTokens />} />
                 <Route path="/admin/costs" element={<AdminCosts />} />
                 {/* 대협·NUT도 그핵드인·관리자와 같은 밝은 앱 화면(테마·폰트)으로 보인다. */}
+                {/* 대외협력: /dh/discovery·/dh/sales(…)·/dh/settings (dh/dhRoutes.ts). /dh?view=… 예전 주소는 DhEntry가 옮긴다. */}
                 <Route
-                  path="/dh"
+                  path="/dh/*"
                   element={
                     <RequireApp app="dh">
-                      <DhReviewWorkspace />
+                      <DhEntry />
                     </RequireApp>
                   }
                 />
-                <Route
-                  path="/dh/listup"
-                  element={
-                    <RequireApp app="dh">
-                      <LegacyDhRedirect />
-                    </RequireApp>
-                  }
-                />
+                <Route path="/dh" element={<DhEntry />} />
                 <Route
                   path="/nut/*"
                   element={
@@ -211,8 +214,9 @@ function Root() {
                     </RequireApp>
                   }
                 />
+                <Route path="/attendance" element={<Navigate to="/nut/attendance" replace />} />
                 <Route
-                  path="/attendance"
+                  path="/nut/attendance"
                   element={
                     <RequireApp app="attendance">
                       <Attendance />

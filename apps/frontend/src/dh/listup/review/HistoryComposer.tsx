@@ -447,7 +447,7 @@ export function HistoryComposer({
             <div className="hw-block-reason" role="status">
               <span>{template.blockedMessage}</span>
               {canManage && (
-                <a href="/dh?view=settings&section=templates">메일 양식 설정</a>
+                <a href="/dh/settings?section=templates">메일 양식 설정</a>
               )}
             </div>
           )}

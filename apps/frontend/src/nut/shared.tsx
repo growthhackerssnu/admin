@@ -252,7 +252,7 @@ export function ProjectMeta({ project }: { project: ProjectSuggestion }) {
       {project.notionPageId && (
         <>
           {" · "}
-          <a href={`/projects/${project.notionPageId}`}>백서</a>
+          <a href={`/dh/projects/${project.notionPageId}`}>백서</a>
         </>
       )}
     </small>

@@ -283,9 +283,11 @@ export class SalesApi {
 }
 
 export const salesPath = {
-  home: (season?: string) => `/dh?view=sales${season ? `&season=${encodeURIComponent(season)}` : ""}`,
-  pipeline: (season?: string) => `/dh?view=sales-pipeline${season ? `&season=${encodeURIComponent(season)}` : ""}`,
-  deal: (companyId: string, id: string) => `/dh?view=sales-deal&company=${encodeURIComponent(companyId)}&id=${encodeURIComponent(id)}`,
+  home: (season?: string) => `/dh/sales${season ? `?season=${encodeURIComponent(season)}` : ""}`,
+  pipeline: (season?: string) => `/dh/sales/pipeline${season ? `?season=${encodeURIComponent(season)}` : ""}`,
+  deal: (companyId: string, id: string) => `/dh/sales/deal?company=${encodeURIComponent(companyId)}&id=${encodeURIComponent(id)}`,
+  /** 기업 페이지: 그 기업의 가장 최근 컨택 상세(SalesDeal이 고른다). */
+  company: (companyId: string) => `/dh/sales/deal?company=${encodeURIComponent(companyId)}`,
   /** 파이프라인의 기업 목록(예전 기업 탭·기업 관리). companyId를 주면 그 기업 상세가 열린다. */
-  companies: (companyId?: string) => `/dh?view=sales-pipeline&lens=companies${companyId ? `&historyCompany=${encodeURIComponent(companyId)}` : ""}`,
+  companies: (companyId?: string) => `/dh/sales/pipeline?lens=companies${companyId ? `&historyCompany=${encodeURIComponent(companyId)}` : ""}`,
 };

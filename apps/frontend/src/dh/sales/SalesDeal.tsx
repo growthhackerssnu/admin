@@ -1,9 +1,10 @@
+import { useDhParams } from "@/dh/dhRoutes";
 import "@/design-system/workspace.css";
 import "@/design-system/globals.css";
 import "../listup/review/crm.css";
 import "./sales.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,8 @@ const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse
 // 기업 정보·다른 컨택·활동 기록 고치기·기업 합치기는 수주 관리 기업 탭의 기업 상세에서 한다(링크로 연다).
 export function SalesDeal() {
   const role = useAppRole();
-  const [params] = useSearchParams();
+  const [params, setParams] = useDhParams();
+  const navigate = useNavigate();
   const companyId = params.get("company") ?? "";
   const id = params.get("id") ?? "";
   const api = useMemo(() => new SalesApi(), []);
@@ -83,6 +85,14 @@ export function SalesDeal() {
     }
   }, [api, companyId, id]);
   useEffect(() => { void reload(); }, [reload]);
+  // 기업만 가리킨 주소(프로젝트의 '연결된 기업' 등)는 그 기업의 가장 최근 컨택을 연다 — 기업 페이지는 이 화면 하나로.
+  // 컨택이 하나도 없으면 기업 목록의 기업 상세로 간다.
+  useEffect(() => {
+    if (id || !crm) return;
+    const latest = [...crm.engagements].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+    if (latest) setParams(new URLSearchParams({ view: "sales-deal", company: companyId, id: latest.id }), { replace: true });
+    else navigate(salesPath.companies(companyId), { replace: true });
+  }, [id, crm, companyId, setParams, navigate]);
   // "이 기업은"은 컨택과 따로 불러온다(느려도 화면을 막지 않게). 실패하면 빈 상태로 둔다.
   useEffect(() => {
     if (!companyId) return;
@@ -123,7 +133,7 @@ export function SalesDeal() {
       <main className="sales-page sales-deal-page">
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!crm && !error && <Skeleton className="h-60 w-full" />}
-        {crm && !engagement && <WorkspaceError message="이 컨택을 찾지 못했어요. 합쳐졌거나 지워졌을 수 있어요." />}
+        {crm && id && !engagement && <WorkspaceError message="이 컨택을 찾지 못했어요. 합쳐졌거나 지워졌을 수 있어요." />}
         {crm && engagement && (
           <>
             <PageHeader
@@ -268,7 +278,7 @@ export function SalesDeal() {
                   {projects.length ? (
                     projects.map((p) => (
                       <span key={p.id} className="sales-muted">
-                        {p.notionPageId ? <Link to={`/projects/${p.notionPageId}`}>{p.title}</Link> : p.title}
+                        {p.notionPageId ? <Link to={`/dh/projects/${p.notionPageId}`}>{p.title}</Link> : p.title}
                         {p.year ? ` · ${String(p.year).slice(2)}-${p.quarter}Q` : ""}
                       </span>
                     ))

@@ -1,5 +1,6 @@
+import { useDhParams } from "@/dh/dhRoutes";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ListFilter } from "@/components/ui/list-filter";
@@ -109,7 +110,7 @@ export function GoalCard({ board }: { board: SalesBoard }) {
  * 검색어·담당자·우선순위 필터는 주소에 있어 바꿔도 그대로다.
  */
 export function SalesLensSwitch({ current }: { current: SalesLens }) {
-  const [params] = useSearchParams();
+  const [params] = useDhParams();
   const lenses = [
     { key: "board", label: "이번 시즌", hint: "이번 시즌 컨택을 단계별 보드로" },
     { key: "companies", label: "전체 기업", hint: "연락·컨택·프로젝트가 있는 모든 기업을 한 줄씩" },
@@ -128,7 +129,7 @@ export function SalesLensSwitch({ current }: { current: SalesLens }) {
  * 값은 주소(q·owner·prio)에 쓰고 읽는다. children은 그 보기에만 있는 필터.
  */
 export function SalesToolbar({ lens, owners, children }: { lens: SalesLens; owners: Actor[]; children?: ReactNode }) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useDhParams();
   const f = sharedFiltersOf(params);
   // 검색어는 입력 중에 주소를 매번 바꾸지 않도록 화면 값으로 먼저 받고 잠깐 뒤에 쓴다.
   const [query, setQuery] = useState(f.query);

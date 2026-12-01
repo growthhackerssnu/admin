@@ -680,7 +680,7 @@ export class LiveHistoryRepository implements HistoryRepository {
         resultUrl: p.resultUrl || null,
       };
       if (p.version > 0) {
-        path = `/projects/${encodeURIComponent(p.id)}`;
+        path = `/dh/projects/${encodeURIComponent(p.id)}`;
         method = "PATCH";
         const previous = c?.projects.find((item) => item.id === p.id);
         const { ownerId, contactId, ...otherFields } = fields;
@@ -695,7 +695,7 @@ export class LiveHistoryRepository implements HistoryRepository {
             : {}),
         };
       } else {
-        path = "/projects";
+        path = "/dh/projects";
         method = "POST";
         body = command.create ?? {
           company: command.newCompany ?? { id: companyId },
