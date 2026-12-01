@@ -102,3 +102,9 @@
   line-height: 18px;
   text-align: center;
 }
+
+/* 공지·FAQ 목록(BoardsEditor) */
+.pr-board-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pr-board-list li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pr-board-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-board-list small { color: var(--ds-gray-600); flex: none; }

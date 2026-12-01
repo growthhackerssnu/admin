@@ -136,7 +136,22 @@ export async function uploadSiteImage(file: File, kind: "thumbnail" | "body", on
   });
 }
 
-export type ThumbnailCandidate = { url: string; label: string; notionPageId: string | null; names: string[] };
+// 내려받기 파일(PDF). 서버가 site-files 버킷에 서명된 업로드 주소를 만들고(백엔드 site/files), 파일은 여기서 바로 올린다
+// (50MB짜리가 Cloud Run 요청 크기 제한에 걸리지 않게).
+export async function uploadSiteFile(file: File): Promise<string> {
+  if (file.type !== "application/pdf") throw new Error("PDF 파일만 올릴 수 있습니다.");
+  if (file.size > 50 * 1024 * 1024) throw new Error("파일은 50MB까지 올릴 수 있습니다.");
+  const { data } = await send("/files", {
+    method: "POST",
+    body: JSON.stringify({ name: file.name, type: file.type, size: file.size }),
+  });
+  const { bucket, path, token, publicUrl } = data as { bucket: string; path: string; token: string; publicUrl: string };
+  const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(path, token, file, { contentType: file.type });
+  if (error) throw new Error(`파일을 올리지 못했습니다: ${error.message}`);
+  return publicUrl;
+}
+
+export type ThumbnailCandidate ={ url: string; label: string; notionPageId: string | null; names: string[] };
 
 // 후보는 편집기를 여는 동안 한 번만 받는다(이름을 칠 때마다 부르지 않는다 — 고르는 건 화면에서).
 let candidates: Promise<ThumbnailCandidate[]> | null = null;

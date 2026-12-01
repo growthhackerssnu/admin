@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { sanitizeBlockHtml, sanitizeSiteContent } from "./sanitize";
 
+describe("sanitizeBoards / sanitizeFiles", () => {
+  it("공지·FAQ 본문을 거르고, 모양이 다른 항목과 위험한 주소는 버린다", () => {
+    const out = sanitizeSiteContent({
+      boards: {
+        announcements: [
+          { id: "1", title: "20기 모집", date: "2026-08-09", thumbnail: "javascript:alert(1)", html: '<p onclick="x">안녕<script>a()</script></p>' },
+          { id: "", title: "빈 id" },
+          "junk",
+        ],
+        faq: [{ id: "f1", question: "[지원] 자격?", html: "<b>재학생</b>" }],
+      },
+      files: { briefing: { label: "20기 자료", url: "https://example.com/a.pdf" }, bad: { label: "x", url: "javascript:alert(1)" } },
+    });
+    expect(out.boards).toEqual({
+      announcements: [{ id: "1", title: "20기 모집", date: "2026-08-09", thumbnail: null, html: "<p>안녕</p>" }],
+      faq: [{ id: "f1", question: "[지원] 자격?", html: "<b>재학생</b>" }],
+    });
+    expect(out.files).toEqual({ briefing: { label: "20기 자료", url: "https://example.com/a.pdf" } });
+  });
+});
+
 describe("홈페이지 블록 HTML 정리(저장할 때)", () => {
   it("keeps the snapshot's ordinary markup", () => {
     const html =
