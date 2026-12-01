@@ -47,8 +47,11 @@ export const processListupTask = inngest.createFunction(
   {
     id: "process-listup-task",
     retries: 2,
+    // 11시에 꺼낸 조사가 한꺼번에 Gemini를 부르면 할당량 초과로 실패가 몰린다.
+    concurrency: { limit: 10 },
     onFailure: async ({ event, error }) => {
-      const taskId = (event.data as { taskId?: string }).taskId;
+      // 실패 이벤트(inngest/function.failed)는 원래 이벤트를 data.event에 담아 준다.
+      const taskId = (event.data.event.data as { taskId?: string }).taskId;
       if (taskId) {
         const task = await prisma.researchTask.findUnique({
           where: { id: taskId },
@@ -145,13 +148,23 @@ export const reconcileQueuedListupTasks = inngest.createFunction(
   },
 );
 
+// 하루에 꺼내는 조사 건수. Cloud Run 환경 변수로 바꾸고, 없거나 잘못된 값이면 200건.
+export function humanReviewResearchDailyLimit(
+  raw = process.env.HUMAN_REVIEW_RESEARCH_DAILY_LIMIT,
+) {
+  const value = Number(raw);
+  return raw?.trim() && Number.isInteger(value) && value >= 0 ? value : 200;
+}
+
 export const queueHumanReviewResearch = inngest.createFunction(
   { id: "queue-human-review-research", retries: 2 },
   { cron: "0 2 * * *" },
   async ({ step }) => {
     if (process.env.HUMAN_REVIEW_PIPELINE_ENABLED !== "true") return { disabled: true };
+    const limit = humanReviewResearchDailyLimit();
+    if (!limit) return { taskCount: 0 };
     const taskIds = await step.run("find-human-review-research", () =>
-      queuedCompanyResearchTaskIds(200, "human_review"),
+      queuedCompanyResearchTaskIds(limit, "human_review"),
     );
     await step.run("notify-human-review-research", () =>
       Promise.all(taskIds.map(notifyWorker)),

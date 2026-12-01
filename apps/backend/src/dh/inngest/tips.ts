@@ -37,8 +37,23 @@ export type TipsCompany = {
   name: string;
   summary: string;
   detailUrl: string;
+  // TIPS에 등록된 회사 홈페이지. 조사 1단계에서 검색 없이 읽는다.
+  homepageUrl: string | null;
   industryCodes: string[];
 };
+
+/** TIPS 홈페이지 칸은 "www.example.com"처럼 스킴 없이 들어오기도 해서 https를 붙이고 형식을 확인한다. */
+export function normalizeHomepageUrl(raw: string | undefined) {
+  const value = raw?.trim();
+  if (!value) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+    if (!/^https?:$/.test(url.protocol) || !/\.[a-z]{2,}$/i.test(url.hostname)) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
 
 export function tipsListUrl(page: number, size = TIPS_PAGE_SIZE) {
   const params = new URLSearchParams({
@@ -135,6 +150,7 @@ export function toTipsCompany(
     name: record.name.trim(),
     summary: summary.slice(0, 500),
     detailUrl: tipsDetailUrl(record.id),
+    homepageUrl: normalizeHomepageUrl(record.homepageUrl),
     industryCodes: tipsIndustryCodes(
       parseCodeArray(record.industry12Codes),
       parseCodeArray(record.industryStdCodes),

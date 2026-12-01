@@ -47,7 +47,9 @@ async function persistCompany(input: {
       include: { candidates: { select: { id: true }, take: 1 } },
       orderBy: { createdAt: "asc" },
     });
-    const target = priorCompany ?? await tx.company.create({ data: { name: company.name } });
+    const target = priorCompany ?? await tx.company.create({
+      data: { name: company.name, websiteUrl: company.homepageUrl },
+    });
     if (!existing) {
       await tx.companyNameKey.create({
         data: { sourceId, normalizedName, companyId: target.id },
@@ -109,19 +111,32 @@ async function persistCompany(input: {
   });
 }
 
-// 이미 처리한 페이지도 매 실행마다 산업분류 코드를 갱신한다.
+// 이미 처리한 페이지도 매 실행마다 산업분류 코드와 홈페이지를 갱신한다.
 // 코드 저장 전에 들어온 기존 후보의 백필과, StartupRecipe로 먼저 들어온 같은 회사(이름 일치)도 함께 처리된다.
-async function syncIndustryCodes(sourceId: string, companies: TipsCompany[]) {
+// 홈페이지는 비어 있을 때만 채운다. 조사나 사람이 이미 넣은 주소를 덮어쓰지 않는다.
+export async function syncTipsCompanyFields(sourceId: string, companies: TipsCompany[]) {
   const keys = await prisma.companyNameKey.findMany({
     where: { sourceId, normalizedName: { in: companies.map((company) => normalizeCollectedName(company.name)) } },
-    select: { normalizedName: true, company: { select: { id: true, industryCodes: true } } },
+    select: { normalizedName: true, company: { select: { id: true, industryCodes: true, websiteUrl: true } } },
   });
   const byName = new Map(keys.map((key) => [key.normalizedName, key.company]));
+  let homepagesFilled = 0;
   for (const company of companies) {
     const target = byName.get(normalizeCollectedName(company.name));
-    if (!target || target.industryCodes.join() === company.industryCodes.join()) continue;
-    await prisma.company.update({ where: { id: target.id }, data: { industryCodes: company.industryCodes } });
+    if (!target) continue;
+    const industryChanged = target.industryCodes.join() !== company.industryCodes.join();
+    const fillHomepage = !target.websiteUrl && company.homepageUrl;
+    if (!industryChanged && !fillHomepage) continue;
+    await prisma.company.update({
+      where: { id: target.id },
+      data: {
+        ...(industryChanged ? { industryCodes: company.industryCodes } : {}),
+        ...(fillHomepage ? { websiteUrl: company.homepageUrl } : {}),
+      },
+    });
+    if (fillHomepage) homepagesFilled += 1;
   }
+  return { homepagesFilled };
 }
 
 async function processPage(input: {
@@ -171,7 +186,7 @@ async function processPage(input: {
   });
   const companies = records.map((record) => toTipsCompany(record, filters));
   if (!claimed.count) {
-    await syncIndustryCodes(sourceId, companies);
+    await syncTipsCompanyFields(sourceId, companies);
     return { skipped: true, created: 0, total };
   }
 
@@ -181,7 +196,7 @@ async function processPage(input: {
       const result = await persistCompany({ sourceId, itemId: item.id, runId, company });
       if (result.created) created += 1;
     }
-    await syncIndustryCodes(sourceId, companies);
+    await syncTipsCompanyFields(sourceId, companies);
     await prisma.collectionItem.updateMany({
       where: { id: item.id, leaseToken },
       data: { status: "completed", extractedAt: new Date(), leaseToken: null, leaseUntil: null },

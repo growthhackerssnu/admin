@@ -11,7 +11,7 @@ const claimLabels: Record<string, string> = {
   revenue_model: "돈 버는 방식",
   user_journey: "고객 경험",
   operations: "운영",
-  recent_change: "최근 변화",
+  recent_change: "관련 기사",
   public_challenge: "드러난 고민",
 };
 const SHOW = 4;
