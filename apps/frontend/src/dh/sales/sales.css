@@ -287,3 +287,7 @@
 }
 .hw-drawer .cp { padding: 0 0 var(--ds-space-4); border-bottom: 1px solid var(--ds-gray-200); }
 .hw-page .sales-toolbar { margin-bottom: var(--layout-field-gap); }
+
+/* 오늘 할 일 줄: 기업 이름이 먼저 보이게 크게(한 줄을 차지), 할 일 문구는 작게 */
+.sales-row .sales-company { flex-basis: 100%; font-size: 1.0625rem; font-weight: 700; }
+.sales-row .sales-row-action { font-size: var(--ds-type-caption); color: var(--ds-gray-700); }

@@ -142,9 +142,7 @@ export function suggestNext(
     case "meeting": {
       const at = nextMeeting(f, now);
       const before = at ? addDays(new Date(+at + 9 * 3600_000).toISOString().slice(0, 10), -1) : addDays(today, 1);
-      const action = f.researcherId
-        ? "관련 과거 프로젝트로 피칭덱 정리 · 참석자 2~4명 정하기"
-        : "사전조사 담당자 배정 · 관련 과거 프로젝트로 피칭덱 정리";
+      const action = f.researcherId ? "참석자 2~4명 정하기" : "사전조사 담당자 배정";
       return { action, dueDate: before < today ? today : before };
     }
     case "after":
@@ -159,9 +157,10 @@ export function suggestNext(
 }
 
 /** 오늘 할 일 줄의 주 버튼. */
-export type PrimaryAction = { kind: "mail" | "sms" | "call" | "assign" | "deck" | "thanks" | "plan"; label: string };
-export function primaryAction(section: QueueSection, f: Pick<DealFacts, "nextAction" | "researcherId">): PrimaryAction {
-  if (section === "prep") return f.researcherId ? { kind: "deck", label: "피칭덱 만들기" } : { kind: "assign", label: "사전조사 배정" };
+export type PrimaryAction = { kind: "mail" | "sms" | "call" | "assign" | "thanks" | "plan"; label: string };
+// 미팅 준비에서 사전조사 담당자가 있으면 따로 누를 버튼이 없다(null).
+export function primaryAction(section: QueueSection, f: Pick<DealFacts, "nextAction" | "researcherId">): PrimaryAction | null {
+  if (section === "prep") return f.researcherId ? null : { kind: "assign", label: "사전조사 배정" };
   if (section === "after") return { kind: "thanks", label: "후속 메일 쓰기" };
   if (section === "stale") return { kind: "plan", label: "다음 할 일 정하기" };
   const action = f.nextAction ?? "";

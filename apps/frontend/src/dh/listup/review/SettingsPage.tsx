@@ -2,21 +2,18 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkspaceError } from "@/components/ui/workspace-error";
-import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { AutoExcludedPanel, type AutoExcludedRepository } from "./AutoExcludedPage";
 import "@/design-system/globals.css";
 import "@/design-system/workspace.css";
 import { AcquisitionQuarterSettings } from "./AcquisitionQuarterSettings";
 import type { AssignmentMember, OperationsSummary } from "./liveRepository";
 import { MessageTemplateSettings } from "./MessageTemplateSettings";
-import type { MessageTemplateData, SenderInfo } from "./messageTemplates";
+import type { MessageTemplateData } from "./messageTemplates";
 import { QueueAssignmentSettings } from "./QueueAssignmentSettings";
 import type { SettingsRepository } from "./settingsRepository";
-import type { NotionPipelineStatus } from "./crm";
 import "./operations.css";
 import { SalesSettingsForm } from "../../sales/SalesSettingsForm";
 
@@ -25,8 +22,6 @@ export const settingsSections = [
   { value: "sales", label: "수주 관리" },
   { value: "queue", label: "검토 큐와 배정" },
   { value: "templates", label: "메일 양식" },
-  { value: "sender", label: "발신 정보" },
-  { value: "notion", label: "노션 연동" },
   { value: "excluded", label: "자동 제외된 기업" },
 ] as const;
 type SectionValue = (typeof settingsSections)[number]["value"];
@@ -36,119 +31,7 @@ export const settingsSection = (value: string | null): SectionValue =>
 const message = (failure: unknown, fallback: string) =>
   failure instanceof Error && failure.message ? failure.message : fallback;
 
-function SenderInfoSettings({ sender }: { sender: SenderInfo }) {
-  const rows = [
-    {
-      label: "팀장 이름",
-      value: sender.leadName,
-      missing:
-        "노션 명단에서 대외협력 팀장을 찾지 못했습니다. 노션 명단을 채우면 동기화됩니다.",
-    },
-    {
-      label: "팀장 전화번호",
-      value: sender.leadPhone,
-      missing:
-        "노션 명단에 전화번호가 없습니다. 노션 명단을 채우면 동기화됩니다.",
-    },
-    { label: "학회 메일", value: sender.email, missing: "" },
-  ];
-  return (
-    <section className="uw-ops-section" aria-labelledby="uw-sender-title">
-      <div className="uw-ops-section-head">
-        <div>
-          <h2 id="uw-sender-title">발신 정보</h2>
-          <p>
-            메일 양식의 자동 입력에 쓰는 값입니다. 노션 명단에서 가져오며 이
-            화면에서는 고칠 수 없습니다.
-          </p>
-        </div>
-      </div>
-      <dl className="uw-sender">
-        {rows.map((row) => (
-          <div key={row.label}>
-            <dt>{row.label}</dt>
-            <dd>
-              {row.value ? (
-                row.value
-              ) : (
-                <>
-                  <WorkspaceStatus tone="warning">없음</WorkspaceStatus>
-                  <span role="alert">{row.missing}</span>
-                </>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
 
-/** 노션 "프로젝트 수주 현황" DB 연결 상태. 연결이 안 되면 무엇을 해야 하는지 보여 준다. */
-function NotionPipelineSettings({ load }: { load: (fresh?: boolean) => Promise<NotionPipelineStatus> }) {
-  // load는 저장소 메서드(바뀌지 않는 참조)를 넘겨야 한다 — 매번 새 함수면 확인을 계속 반복한다.
-  const [status, setStatus] = useState<NotionPipelineStatus>();
-  const [error, setError] = useState("");
-  const check = useCallback(
-    (fresh = false) => {
-      setError("");
-      setStatus(undefined);
-      void load(fresh)
-        .then(setStatus)
-        .catch((failure) => setError(message(failure, "노션 연결 상태를 확인하지 못했습니다.")));
-    },
-    [load],
-  );
-  useEffect(() => check(), [check]);
-  return (
-    <section className="uw-ops-section" aria-labelledby="uw-notion-title">
-      <div className="uw-ops-section-head">
-        <div>
-          <h2 id="uw-notion-title">노션 수주 현황 연동</h2>
-          <p>
-            노션 "프로젝트 수주 현황"과 수주 관리의 컨택을 10분마다 맞춥니다. 미팅이 잡히거나 논의 중 이상이 된 컨택,
-            인바운드·소개 컨택은 노션에도 행이 생깁니다.
-          </p>
-        </div>
-      </div>
-      {error ? (
-        <WorkspaceError message={error} onRetry={() => check(true)} />
-      ) : !status ? (
-        <p className="uw-ops-loading" role="status">
-          <Spinner /> 연결 상태를 확인하는 중…
-        </p>
-      ) : (
-        <dl className="uw-sender">
-          <div>
-            <dt>상태</dt>
-            <dd>
-              {status.connected ? (
-                <WorkspaceStatus tone="success">연결됨 · {status.title}</WorkspaceStatus>
-              ) : (
-                <>
-                  <WorkspaceStatus tone="warning">연결 안 됨</WorkspaceStatus>
-                  <span role="alert">{status.message}</span>
-                </>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>DB id</dt>
-            <dd>{status.databaseId}</dd>
-          </div>
-          <div>
-            <dt />
-            <dd>
-              <Button variant="outline" size="sm" onClick={() => check(true)}>
-                다시 확인
-              </Button>
-            </dd>
-          </div>
-        </dl>
-      )}
-    </section>
-  );
-}
 
 /** 대외협력 설정. 관리자와 대외협력 팀장만 내용을 본다(서버의 canManage 기준). */
 export function SettingsPage({
@@ -189,10 +72,6 @@ export function SettingsPage({
     );
   }, [reloadOperations]);
   const canManage = operations?.summary.canManage === true;
-  const notionStatus = useCallback(
-    (fresh?: boolean) => repository.notionPipelineStatus!(fresh),
-    [repository],
-  );
   useEffect(() => {
     if (canManage) loadTemplates();
   }, [canManage, loadTemplates]);
@@ -210,7 +89,7 @@ export function SettingsPage({
         <PageHeader
           eyebrow="대외협력"
           title="대협 설정"
-          subtitle="수주 분기, 수주 관리 목표·킥오프, 검토 큐와 배정, 메일 양식, 발신 정보, 노션 연동, 자동 제외된 기업을 관리합니다."
+          subtitle="수주 분기, 수주 관리 목표·킥오프, 검토 큐와 배정, 메일 양식, 자동 제외된 기업을 관리합니다."
         />
         {error && (
           <WorkspaceError
@@ -288,30 +167,12 @@ export function SettingsPage({
                 templateFallback
               )}
             </TabsContent>
-            <TabsContent value="notion" forceMount>
-              <div className="uw-settings-panel">
-                {repository.notionPipelineStatus ? (
-                  <NotionPipelineSettings load={notionStatus} />
-                ) : (
-                  <p className="hw-muted">샘플 화면에서는 노션 연결을 확인하지 않습니다.</p>
-                )}
-              </div>
-            </TabsContent>
             <TabsContent value="excluded">
               {excluded ? (
                 <AutoExcludedPanel repository={excluded} />
               ) : (
                 <p className="hw-muted">샘플 화면에서는 자동 제외 목록을 불러오지 않습니다.</p>
               )}
-            </TabsContent>
-            <TabsContent value="sender" forceMount>
-              <div className="uw-settings-panel">
-                {templateData ? (
-                  <SenderInfoSettings sender={templateData.sender} />
-                ) : (
-                  templateFallback
-                )}
-              </div>
             </TabsContent>
           </Tabs>
         )}

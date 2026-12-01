@@ -178,14 +178,6 @@ export default function AttendancePage() {
           }
         />
       </Modal>
-      <p className="nut-claims__intro">
-        Slack 출석핑 워크플로의 출석체크·'지각했어용' 답변이 여기 쌓입니다. 지각
-        비율은 세션 {data.sessionMinutes}분 기준이고, 벌점·벌금 기준은 오른쪽 위
-        톱니바퀴에서 봅니다.
-        {canEdit
-          ? " 사유가 일부만 인정되면 기록을 눌러 '부분 사유'로 바꾸세요."
-          : " 수정은 회장단·총무·관리자만 할 수 있습니다."}
-      </p>
       {missing > 0 && (
         <Alert
           className="nut-past-banner"
@@ -580,8 +572,7 @@ function Summary({
         <div>
           <h2 id="attendance-summary">벌점·벌금</h2>
           <p className="nut-panel__sub">
-            {data.quarter.key} 합계. 벌금 총액 {money(totalFine)}. 벌점·벌금은
-            새 쿼터가 시작되면 새로 셉니다(지난 쿼터 기록은 위에서 쿼터를 바꿔 봅니다). 기수를 눌러 접고, 기록 수를 눌러 종류별로 봅니다.
+            {data.quarter.key} 합계 · 벌금 총액 {money(totalFine)}
           </p>
 
         </div>
