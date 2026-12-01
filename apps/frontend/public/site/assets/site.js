@@ -373,6 +373,13 @@
     // 구역 하나를 읽기 좋은 글(.ghs-intro)로 그린다. 서식은 site.css의 .ghs-intro.
     // 옛 소개는 "• "·"· "·"- "를 글자로 박아 둔 줄이 많아, 그런 줄도 목록으로 묶는다. 이어진 목록 줄은 <ul> 하나로.
     var BULLET = /^\s*[•·∙◦▪‣\-–]\s+/;
+    // "주제 1." · "주제 1-1." 줄은 문단이지만 소제목이다. 둘 다 같은 굵은 문단이면 단계가 안 보여서
+    // 주제 N.은 h3, 주제 N-M.은 h4로 그린다(프로젝트 앱 PublicBlocks.tsx topicLevel과 같은 규칙).
+    function topicLevel(text) {
+      if (/^\s*주제\s*\d+\s*-\s*\d+/.test(text)) return 2;
+      if (/^\s*주제\s*\d+\s*[.:)]/.test(text)) return 1;
+      return 0;
+    }
     function sectionHtml(section) {
       var out = [];
       var listOpen = false;
@@ -388,6 +395,8 @@
           return out.push(block.bold ? "<li><strong>" + text + "</strong></li>" : "<li>" + text + "</li>");
         }
         if (block.quote) return out.push("<blockquote>" + text + "</blockquote>");
+        var level = topicLevel(block.text);
+        if (level) return out.push("<h" + (level + 2) + ">" + text + "</h" + (level + 2) + ">");
         out.push(block.bold ? '<p class="ghs-lead">' + text + "</p>" : "<p>" + text + "</p>");
       });
       if (listOpen) out.push("</ul>");
