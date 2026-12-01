@@ -1,5 +1,6 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
+import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import {
@@ -42,6 +43,13 @@ function formatDate(value: string) {
   return new Date(value).toLocaleDateString("ko-KR");
 }
 
+// "2026-11" → 한 달 앞/뒤.
+function shiftMonth(month: string, delta: number) {
+  const [year, m] = month.split("-").map(Number) as [number, number];
+  const date = new Date(Date.UTC(year, m - 1 + delta, 1));
+  return date.toISOString().slice(0, 7);
+}
+
 const CATEGORY_LABEL: Record<CostLine["category"], string> = {
   server: "서버",
   llm: "LLM",
@@ -53,6 +61,8 @@ export function AdminCosts() {
   const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<CostSummary>();
+  // 보고 있는 달(YYYY-MM). undefined면 이번 달.
+  const [month, setMonth] = useState<string>();
   const [error, setError] = useState<string>();
   // 입력 중인 LLM 월 한도. null이면 한도 없음.
   const [limitInput, setLimitInput] = useState<number | null>(null);
@@ -65,7 +75,7 @@ export function AdminCosts() {
     setLoading(true);
     setError(undefined);
     try {
-      const next = await getCostSummary(accessToken);
+      const next = await getCostSummary(accessToken, month);
       setSummary(next);
       setLimitInput(next.llmLimit.limitUsd);
     } catch (e) {
@@ -77,7 +87,7 @@ export function AdminCosts() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken]);
+  }, [accessToken, month]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -157,7 +167,7 @@ export function AdminCosts() {
         <PageHeader
           eyebrow="관리자"
           title="비용"
-          subtitle="이번 달 사용량에 공개 단가를 곱한 추정치입니다. 실제 청구 금액과 다를 수 있습니다."
+          subtitle="그 달 사용량에 공개 단가를 곱한 추정치입니다. 실제 청구 금액과 다를 수 있습니다."
         />
         <AdminNav />
         {error && (
@@ -182,14 +192,30 @@ export function AdminCosts() {
             <Skeleton active paragraph={{ rows: 8 }} />
           ) : (
             <>
-              <Typography.Paragraph type="secondary">
-                {formatDate(summary.period.start)} ~{" "}
-                {formatDate(summary.period.end)} (UTC 기준 월)
-              </Typography.Paragraph>
+              <Space style={{ marginBottom: 16 }}>
+                <Button
+                  aria-label="지난 달"
+                  icon={<LeftOutlined />}
+                  onClick={() => setMonth(shiftMonth(summary.period.month, -1))}
+                />
+                <Typography.Text strong>
+                  {summary.period.month.replace("-", "년 ")}월
+                </Typography.Text>
+                <Button
+                  aria-label="다음 달"
+                  icon={<RightOutlined />}
+                  disabled={summary.period.current}
+                  onClick={() => setMonth(shiftMonth(summary.period.month, 1))}
+                />
+                <Typography.Text type="secondary">
+                  {formatDate(summary.period.start)} ~{" "}
+                  {formatDate(summary.period.end)} (UTC)
+                </Typography.Text>
+              </Space>
               <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
                 <Col xs={12} md={6}>
                   <Statistic
-                    title="이번 달 합계"
+                    title={summary.period.current ? "이번 달 합계" : "합계"}
                     value={usd(summary.totals.totalUsd)}
                   />
                 </Col>
@@ -202,20 +228,24 @@ export function AdminCosts() {
                 <Col xs={12} md={6}>
                   <Statistic title="LLM" value={usd(summary.totals.llmUsd)} />
                 </Col>
-                <Col xs={12} md={6}>
-                  <Statistic
-                    title="월말 예상"
-                    value={usd(summary.totals.forecastUsd)}
-                  />
-                </Col>
+                {summary.period.current && (
+                  <Col xs={12} md={6}>
+                    <Statistic
+                      title="월말 예상"
+                      value={usd(summary.totals.forecastUsd)}
+                    />
+                  </Col>
+                )}
               </Row>
-              <LlmLimitPanel
-                limit={summary.llmLimit}
-                value={limitInput}
-                onChange={setLimitInput}
-                onSave={() => void saveLimit()}
-                saving={savingLimit}
-              />
+              {summary.period.current && (
+                <LlmLimitPanel
+                  limit={summary.llmLimit}
+                  value={limitInput}
+                  onChange={setLimitInput}
+                  onSave={() => void saveLimit()}
+                  saving={savingLimit}
+                />
+              )}
               <Table
                 rowKey="key"
                 dataSource={summary.lines}

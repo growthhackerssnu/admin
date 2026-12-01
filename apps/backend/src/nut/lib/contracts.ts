@@ -284,18 +284,39 @@ export type BookRow = {
 };
 
 // 반기의 프로젝트 수입 줄: 그 반기에 들어올 계약 합계(이름별).
-export function incomeGroups(periodId: string, rows: Pick<BookRow, "id" | "name" | "group" | "plan" | "numbers">[]) {
-  const groups = new Map<string, { budget: number; contracts: Array<{ id: string; name: string; amount: number }> }>();
+export type IncomeGroupContract = { id: string; name: string; amount: number; pastProjectId?: string | null };
+export function incomeGroups(
+  periodId: string,
+  rows: Array<Pick<BookRow, "id" | "name" | "group" | "plan" | "numbers"> & { pastProjectId?: string | null }>,
+) {
+  const groups = new Map<string, { budget: number; contracts: IncomeGroupContract[] }>();
   for (const row of rows) {
     const here = row.plan.filter((item) => item.periodId === periodId);
     if (!here.length) continue;
     const amount = here.reduce((sum, item) => sum + item.amount, 0);
     const group = groups.get(row.group) ?? { budget: 0, contracts: [] };
     group.budget += amount;
-    group.contracts.push({ id: row.id, name: row.name, amount });
+    group.contracts.push({ id: row.id, name: row.name, amount, pastProjectId: row.pastProjectId ?? null });
     groups.set(row.group, group);
   }
   return groups;
+}
+
+// 더미 프로젝트(아직 이을 계약이 없는 예상 수입)를 그룹 금액에 더한다: 그룹 계획 금액 = 계약 합계 + 더미 합계.
+export function addPlaceholders(groups: ReturnType<typeof incomeGroups>, placeholders: Array<{ groupName: string; amount: number }>) {
+  for (const placeholder of placeholders) {
+    const group = groups.get(placeholder.groupName) ?? { budget: 0, contracts: [] };
+    group.budget += placeholder.amount;
+    groups.set(placeholder.groupName, group);
+  }
+  return groups;
+}
+
+// 부가세·인건비 예산 계산용: 더미 프로젝트를 그룹별로 합친 '계약 없는 수입 줄'.
+export function placeholderLines(placeholders: Array<{ groupName: string; amount: number }>) {
+  const sums = new Map<string, number>();
+  placeholders.forEach((p) => sums.set(p.groupName, (sums.get(p.groupName) ?? 0) + p.amount));
+  return [...sums].map(([name, budget]) => ({ name, budget }));
 }
 
 // 저장된 수입 계획 줄 + 계약에서 계산한 프로젝트 줄. 같은 이름의 저장된 줄(예전에 손으로 적은 줄)은 계획 금액을
@@ -549,4 +570,18 @@ export async function deleteContract(id: string) {
     await tx.nutLedgerEntry.updateMany({ where: { contractId: id }, data: { contractId: null } });
     return (await tx.nutProjectContract.delete({ where: { id } })).periodId;
   });
+}
+
+// 프로젝트 팀 지원비·기술 지원비 예산(예산안 설정에서 계산). 정규는 next-*, 방학은 summer-* 설정.
+// 팀지원비 = 1인당 팀지원비 × 인원, 기술지원비 = 팀당 한 달 기술지원비 × 개월 수. 사이드 프로젝트는 기본 0원.
+// 인원을 모르면 null(저장된 금액을 쓴다).
+export function teamBudget(type: ContractType, memberCount: number | null, values: Map<string, number>) {
+  if (type === "side") return { support: 0, technical: 0 };
+  if (memberCount === null) return null;
+  const prefix = type === "vacation" ? "summer" : "next";
+  const value = (key: string) => values.get(`${prefix}-${key}`) ?? 0;
+  return {
+    support: Math.round(value("support-per-person") * memberCount),
+    technical: Math.round(value("tech-per-month") * value("tech-months")),
+  };
 }

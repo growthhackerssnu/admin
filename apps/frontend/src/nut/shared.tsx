@@ -165,6 +165,25 @@ export function teamsFor(data: FinanceOverview, bucket: string) {
   );
 }
 
+// 거래를 이을 프로젝트 금액(계약). 수입: 프로젝트 수입 줄('26-2 정규 프로젝트')이면 그 줄의 계약(받을 돈).
+// 지출: '인건비' 항목(또는 그 아래)이면 팀원 용역비가 있는 계약(방학·사이드). 해당 없으면 빈 배열.
+export function contractsFor(data: FinanceOverview, type: "income" | "expense", bucket: string, budgetNodeId?: string | null) {
+  const all = [...data.contracts, ...(data.incomingContracts ?? [])].filter(
+    (contract, index, list) =>
+      contract.status !== "cancelled" && !contract.internal && list.findIndex((item) => item.id === contract.id) === index,
+  );
+  if (type === "income") {
+    const line = data.incomeLines.find((item) => item.name === bucket);
+    if (!line?.projectGroup) return [];
+    const same = all.filter((contract) => contract.incomeGroup === bucket);
+    return same.length ? same : all.filter((contract) => contract.total > 0);
+  }
+  const node = data.budgetTree.find((item) => (budgetNodeId ? item.id === budgetNodeId : item.name === bucket));
+  const parent = node?.parentId ? data.budgetTree.find((item) => item.id === node.parentId) : undefined;
+  const payroll = node?.name.trim() === "인건비" || parent?.name.trim() === "인건비";
+  return payroll ? all.filter((contract) => contract.payout > 0) : [];
+}
+
 // 운영팀 지원비처럼 항목 이름으로 팀이 정해지면 그 팀을 바로 고른다.
 export function defaultTeamId(data: FinanceOverview, bucket: string) {
   const target = teamTarget(bucket);

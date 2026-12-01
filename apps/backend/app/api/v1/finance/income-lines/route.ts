@@ -10,6 +10,8 @@ const line = z.object({
   budget: z.number().int().nonnegative("금액은 0 이상이어야 합니다."),
   note: z.string().trim().nullish(),
   closed: z.boolean().optional(),
+  // 잔금 줄: 지난 반기 예상 잔액과 자동 연동.
+  carryAuto: z.boolean().optional(),
 });
 
 export const POST = withApiHandler(async (req, { member, requestId }) => {

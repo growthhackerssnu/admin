@@ -196,7 +196,8 @@ Supabase Data API로 직접 노출하지 않는다. 현재 11개 테이블은 �
 | `finance_buckets` | 비과세 수익·과세 수익·손금산입/불산입 비용·세금 bucket | 아니오 |
 | `budget_nodes` | 엑셀 예산안의 대/중/소분류 | 아니오 |
 | `budget_parameters` | 산출식에 사용하는 환경설정 변수 | 아니오 |
-| `income_lines` | 진행안 수입 항목과 결산안 실제 수입 | 아니오 |
+| `income_lines` | 진행안 수입 항목과 결산안 실제 수입. `carry_auto`면 잔금 줄 계획 금액을 지난 반기 예상 잔액에서 가져온다 | 아니오 |
+| `income_placeholders` | 수입 계획의 더미 프로젝트(아직 이을 계약이 없을 때 숫자만). `group_name` = 프로젝트 수입 줄 이름 | 아니오 |
 | `monthly_flows` | 월별 진행안·결산안 흐름 | 아니오 |
 | `ledger_entries` | 회계 상세 행 | 아니오 |
 | `accounting_details` | 프로젝트별·운영팀별 상세 회계 | 아니오 |

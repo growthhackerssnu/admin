@@ -470,7 +470,7 @@ export function AdminMembers() {
     modal.confirm({
       title: `${selectedIds.length}명을 alumni로 변경할까요?`,
       content:
-        "alumni에게는 운영팀 직책이 없습니다 — 지금 지정된 직책은 지워집니다. 다시 acting으로 올릴 때 새로 지정하면 됩니다.",
+        "alumni에게는 운영팀 직책이 없습니다 — 지금 지정된 직책과 NUT 환급 계좌는 지워집니다. 다시 acting으로 올릴 때 새로 지정하면 됩니다.",
       okText: "alumni로 변경",
       cancelText: "취소",
       onOk: () =>
@@ -953,7 +953,7 @@ export function AdminMembers() {
               <>
                 <Typography.Text>
                   {alumniCohort}기 acting {alumniTargets.length}명을 alumni로
-                  변경합니다.
+                  변경합니다. {alumniCohort}기 NUT 환급 계좌도 함께 지워집니다.
                 </Typography.Text>
                 <ul className="alumni-targets">
                   {alumniTargets.map((m) => (

@@ -106,7 +106,25 @@ export interface IncomeLine {
   closed: boolean;
   // 프로젝트 줄: 계획 금액은 이 반기에 들어올 계약 합계다(서버가 계산, 손으로 고치지 않는다).
   byContract: boolean;
-  contracts?: Array<{ id: string; name: string; amount: number }>;
+  contracts?: Array<{
+    id: string;
+    name: string;
+    amount: number;
+    pastProjectId?: string | null;
+    thumbnailUrl?: string | null;
+  }>;
+  // 잔금 줄: 계획 금액을 지난 반기 예상 잔액에서 자동으로 가져온다.
+  carryAuto?: boolean;
+  // 프로젝트 수입 줄('26-2 정규 프로젝트' 꼴).
+  projectGroup?: boolean;
+}
+
+// 수입 계획의 더미 프로젝트(아직 이을 계약이 없을 때 숫자만).
+export interface IncomePlaceholder {
+  id: string;
+  groupName: string;
+  name: string;
+  amount: number;
 }
 
 export interface MonthlyFlow {
@@ -256,6 +274,8 @@ export interface AccountingSummary {
   note?: string;
   // 프로젝트 팀의 DH 프로젝트(dh.past_projects.id). 운영팀·예전 팀은 없다.
   pastProjectId?: string;
+  // 예산을 예산안 설정(1인당 팀지원비 × 인원, 팀당 한 달 기술지원비 × 개월 수)으로 계산했는지. 사이드는 0원.
+  budgetAuto?: boolean;
 }
 
 export interface Claim {
@@ -363,6 +383,7 @@ export interface FinanceOverview {
   derivedParameters: DerivedParameter[];
   budgetLines: BudgetLine[];
   incomeLines: IncomeLine[];
+  incomePlaceholders?: IncomePlaceholder[];
   monthlyFlows: MonthlyFlow[];
   ledger: LedgerEntry[];
   // 지난 반기 거래의 (종류, 항목 이름, 내용). 항목 추천(suggest.ts)용, 편집 권한자에게만 온다.

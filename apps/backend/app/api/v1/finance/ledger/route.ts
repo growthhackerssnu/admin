@@ -17,6 +17,8 @@ const entry = z.object({
   taxClass,
   // 팀지원비·기술지원비·운영팀 지원비면 어느 팀 돈인지. null이면 연결 해제.
   teamId: z.string().nullish(),
+  // 프로젝트 금액(계약): 수입이면 받은 돈, 지출이면 팀원 용역비. null이면 연결 해제.
+  contractId: z.string().nullish(),
 });
 
 export const POST = withApiHandler(async (req, { member, requestId }) => {

@@ -48,7 +48,8 @@ export type Value = string | number | Formula | null;
 type Style =
   | "title" | "section" | "head" | "no" | "text" | "money"
   | "subLabel" | "subMoney" | "totalLabel" | "totalMoney" | "grandLabel" | "grandMoney"
-  | "paramHead" | "paramLabel" | "paramValue" | "sumLabel" | "sumMoney" | "diffMoney";
+  | "paramHead" | "paramLabel" | "paramValue" | "sumLabel" | "sumMoney" | "diffMoney"
+  | "incomeMoney" | "incomeSum" | "expenseMoney";
 export type Grid = { cells: Map<string, { value: Value; style: Style }>; merges: string[]; lastRow: number };
 
 const BILLING_LABEL: Record<string, string> = { spring: "봄·여름 반기만", fall: "가을·겨울 반기만", once: "이번 반기만" };
@@ -160,7 +161,7 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
       incomeRows.push(row);
       put(`B${row}`, i + 1, "no");
       put(`C${row}`, line.name, "text");
-      put(`D${row}`, settle ? line.actual : line.budget, "money");
+      put(`D${row}`, settle ? line.actual : line.budget, "incomeMoney");
       put(`E${row}`, [line.closed && "종료", line.note].filter(Boolean).join(" / ") || null, "text");
     });
   row++;
@@ -168,7 +169,7 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
   const income = input.incomeLines.reduce((s, l) => s + (settle ? l.actual : l.budget), 0);
   put(`B${row}`, "총 수 입", "sumLabel");
   merges.push(`B${row}:C${row}`);
-  put(`D${row}`, f(incomeRows.length ? `SUM(D${incomeRows[0]}:D${incomeRows.at(-1)})` : "0", income), "sumMoney");
+  put(`D${row}`, f(incomeRows.length ? `SUM(D${incomeRows[0]}:D${incomeRows.at(-1)})` : "0", income), "incomeSum");
   const settlementTop = row + 3;
 
   // ---- 오른쪽: 지출. 대분류 블록 = [중분류 블록(항목들 + 소계)]… + 합계, 맨 끝 누계.
@@ -272,30 +273,34 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
   put(`B${row}`, "내 역", "head");
   merges.push(`B${row}:C${row}`);
   put(`D${row}`, "금 액 (원)", "head");
-  const lines: Array<[string, string, number, boolean]> = [
-    ["수 입", `$D$${incomeTotal}`, income, false],
-    ["지 출", `$L$${grand}`, spend, false],
-    ["합 계", `D${row + 1}-D${row + 2}`, income - spend, true],
+  const lines: Array<[string, string, number, Style]> = [
+    ["수 입", `$D$${incomeTotal}`, income, "incomeMoney"],
+    ["지 출", `$L$${grand}`, spend, "expenseMoney"],
+    ["합 계", `D${row + 1}-D${row + 2}`, income - spend, "diffMoney"],
   ];
-  for (const [label, formula, result, strong] of lines) {
+  for (const [label, formula, result, style] of lines) {
     row++;
-    put(`B${row}`, label, strong ? "sumLabel" : "text");
+    put(`B${row}`, label, style === "diffMoney" ? "sumLabel" : "text");
     merges.push(`B${row}:C${row}`);
-    put(`D${row}`, f(formula, result), strong ? "sumMoney" : "money");
+    put(`D${row}`, f(formula, result), style);
   }
   return { cells, merges, lastRow: Math.max(row, grand) };
 }
 
 // ---------- 스타일 (옛 시트: 나눔고딕, 회색 머리글 D9D9D9, 합계 434343, 누계 검정) ----------
 const FONT = "Nanum Gothic";
-const KRW = "#,##0";
-const LEDGER_KRW = '_([$₩-412]* #,##0_);_([$₩-412]* (#,##0);_([$₩-412]* "-"??_);_(@_)';
+// 음수는 빨강. 잔액·결산 합계처럼 부호가 뜻을 가진 칸은 +초록 / −빨강. 수입은 초록, 지출 합계는 빨강 글자.
+const KRW = "#,##0;[Red]-#,##0";
+const SIGNED_KRW = "[Color10]+#,##0;[Red]-#,##0;0";
+const GREEN = "FF1E7B34";
+const RED = "FFC00000";
+const LEDGER_KRW = '_([$₩-412]* #,##0_);[Red]_([$₩-412]* -#,##0_);_([$₩-412]* "-"??_);_(@_)';
 const thin = { style: "thin" as const };
 const box: Partial<ExcelJS.Borders> = { top: thin, bottom: thin, left: thin, right: thin };
 const fill = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
 const center: Partial<ExcelJS.Alignment> = { horizontal: "center", vertical: "middle", wrapText: true };
 const right: Partial<ExcelJS.Alignment> = { horizontal: "right", vertical: "middle" };
-const STYLES: Record<Style, { size: number; bold?: boolean; color?: string; bg?: string; money?: boolean; border?: boolean }> = {
+const STYLES: Record<Style, { size: number; bold?: boolean; color?: string; bg?: string; money?: boolean; signed?: boolean; border?: boolean }> = {
   title: { size: 18, bold: true, bg: "FFD9D9D9" },
   section: { size: 14, bold: true, bg: "FFD9D9D9", border: true },
   head: { size: 12, bold: true, bg: "FFD9D9D9", border: true },
@@ -313,7 +318,10 @@ const STYLES: Record<Style, { size: number; bold?: boolean; color?: string; bg?:
   paramValue: { size: 11, bold: true, border: true },
   sumLabel: { size: 12, bold: true, bg: "FFD9D9D9", border: true },
   sumMoney: { size: 12, bold: true, money: true, border: true },
-  diffMoney: { size: 11, bold: true, money: true, border: true },
+  diffMoney: { size: 11, bold: true, money: true, signed: true, border: true },
+  incomeMoney: { size: 11, color: GREEN, money: true, border: true },
+  incomeSum: { size: 12, bold: true, color: GREEN, money: true, border: true },
+  expenseMoney: { size: 11, color: RED, money: true, border: true },
 };
 // 옛 시트 열 너비(A~N). N은 결산안 잔액.
 const WIDTHS = [6.38, 15.25, 33.25, 16.38, 20.25, 43.13, 13.88, 11.38, 18.88, 18.88, 49, 16.38, 66.5, 16.38];
@@ -327,7 +335,7 @@ function writeGrid(ws: ExcelJS.Worksheet, grid: Grid) {
     cell.font = { name: FONT, size: s.size, bold: s.bold, color: s.color ? { argb: s.color } : undefined };
     if (s.bg) cell.fill = fill(s.bg);
     if (s.border) cell.border = box;
-    if (s.money) cell.numFmt = KRW;
+    if (s.money) cell.numFmt = s.signed ? SIGNED_KRW : KRW;
     const number = typeof value === "number" ? value : value && typeof value === "object" ? value.result : null;
     if (style === "paramValue" && number !== null) cell.numFmt = Number.isInteger(number) ? KRW : "#,##0.0#";
     cell.alignment = s.money ? right : center;
@@ -407,6 +415,8 @@ export async function budgetWorkbook(input: BudgetExportInput): Promise<Buffer> 
       cell.font = font;
       if (col === 3) cell.numFmt = "yyyy. M. d";
       if (col >= 6 && col <= 8) cell.numFmt = LEDGER_KRW;
+      if (col === 6) cell.font = { ...font, color: { argb: GREEN } };
+      if (col === 7) cell.font = { ...font, color: { argb: RED } };
       if (col !== 4 && col < 6) cell.alignment = { horizontal: "center" };
       if (col >= 9) cell.alignment = { horizontal: "center" };
     });
