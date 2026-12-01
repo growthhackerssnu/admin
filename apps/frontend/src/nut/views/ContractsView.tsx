@@ -197,12 +197,6 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   const projects = usePeriodProjects();
   const periodId = data.period.id;
   const incoming = data.incomingContracts ?? [];
-  const projectTeams = data.accountingSummaries.filter((team) => team.pastProjectId);
-  // 팀 지원비와 기술 지원비는 따로 쓰고 따로 본다.
-  const supportBudget = projectTeams.reduce((total, team) => total + team.supportBudget, 0);
-  const supportSpent = projectTeams.reduce((total, team) => total + team.supportSpent, 0);
-  const technicalBudget = projectTeams.reduce((total, team) => total + team.technicalBudget, 0);
-  const technicalSpent = projectTeams.reduce((total, team) => total + team.technicalSpent, 0);
   // 프로젝트 목록에 안 보이는 금액: 예전에 이름으로만 만든 것, 이 반기 분기 밖 프로젝트에 이은 것.
   const listed = new Set((projects.list ?? []).map((project) => project.id));
   const unlinked = projects.list
@@ -273,6 +267,9 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   const startDrag = (event: ReactPointerEvent, contract: ProjectContract) => {
     if (event.button !== 0 || event.pointerType === "touch") return;
     if ((event.target as HTMLElement).closest(".inline-edit-cell, button:not([role=row]), a, input")) return;
+    // 글자 선택·브라우저 기본 끌기(선택된 글자를 끌면 시작된다)를 막는다. 막지 않으면 pointercancel로 끌기가 끊긴다.
+    event.preventDefault();
+    window.getSelection()?.removeAllRanges();
     const startX = event.clientX;
     const startY = event.clientY;
     let current: Drag | null = null;
@@ -377,40 +374,6 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
 
   return (
     <div className="nut-contracts">
-      <section className="nut-panel nut-proj-summary" aria-label="프로젝트 돈 요약">
-        <dl className="nut-balance__facts">
-          <div>
-            <dt>이번 반기에 들어올 돈</dt>
-            <dd className="nut-proj-summary__income">{money(sum(here, (c) => c.landingHere))}</dd>
-            <small>받음 {money(sum(here, (c) => (c.receivedWithoutRecord ? c.landingHere : Math.min(c.received, c.landingHere))))}</small>
-          </div>
-          <div>
-            <dt>다음 반기로 넘어갈 돈</dt>
-            <dd>{money(sum(later, (c) => c.toReceive))}</dd>
-            <small>{nextLabel} 수입 계획으로</small>
-          </div>
-          <div>
-            <dt>팀 지원비</dt>
-            <dd>
-              {money(supportSpent)} <small>/ {money(supportBudget)}</small>
-            </dd>
-            <small>사용 / 예산</small>
-          </div>
-          <div>
-            <dt>기술 지원비</dt>
-            <dd>
-              {money(technicalSpent)} <small>/ {money(technicalBudget)}</small>
-            </dd>
-            <small>사용 / 예산</small>
-          </div>
-        </dl>
-        <p className="nut-hint">
-          금액은 부가세를 포함한 입금액입니다(개인 계약은 학회 몫). 수입 계획의 프로젝트 줄과 예산의 부가세는 이 금액과
-          입금 상태로 계산되니 거기서 따로 적지 않습니다.
-          {data.viewer.canEdit && " 입금 칸을 누르면 상태를 바로 바꾸고, 줄을 누르면 금액·팀 지원비를 고칩니다."}
-        </p>
-      </section>
-
       {projects.error ? (
         <p className="nut-negative">{projects.error}</p>
       ) : !projects.list ? (
@@ -433,6 +396,8 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
             empty="이번 반기에 들어올 프로젝트 돈이 없습니다."
             drop={dropZone(periodId)}
             item={data.viewer.canEdit ? item : undefined}
+            kinds
+            amountOf={(row) => row.contract?.landingHere ?? 0}
           />
           {(later.length > 0 || canDrag) && (
             <ProjectGroup
@@ -443,6 +408,8 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
               empty="다음 반기로 넘길 프로젝트가 없습니다. 줄을 여기로 끌어 오면 다음 반기 입금이 됩니다."
               drop={dropZone(nextId)}
               item={data.viewer.canEdit ? item : undefined}
+              kinds
+              amountOf={(row) => row.contract?.toReceive ?? 0}
             />
           )}
           {rest.length > 0 && <ProjectGroup title={restTitle} rows={rest} item={data.viewer.canEdit ? item : undefined} />}
@@ -578,7 +545,12 @@ function ProjectGroup({
   empty,
   drop,
   item,
+  kinds,
+  amountOf,
 }: {
+  // 방학 분기 / 정규 학기 분기로 나눠 접을 수 있게.
+  kinds?: boolean;
+  amountOf?: (row: Row) => number;
   title: string;
   caption?: string;
   total?: number;
@@ -607,19 +579,48 @@ function ProjectGroup({
       </header>
       {rows.length === 0 ? (
         <p className="nut-empty">{empty}</p>
+      ) : kinds ? (
+        (["vacation", "regular"] as const).map((kind) => {
+          const list = rows.filter((row) => quarterKind(row) === kind);
+          if (!list.length) return null;
+          const quarters = [...new Set(list.map((row) => row.quarter.replace(/ Side$/i, "")))].sort().join(", ");
+          return (
+            <details key={kind} className="nut-proj-kind" open>
+              <summary>
+                <span>
+                  {kind === "vacation" ? "방학 분기" : "정규 학기 분기"}
+                  <small>{quarters}</small>
+                </span>
+                {amountOf && <strong>{money(list.reduce((sum, row) => sum + amountOf(row), 0))}</strong>}
+              </summary>
+              <ProjectTable title={title} rows={list} item={item} />
+            </details>
+          );
+        })
       ) : (
+        <ProjectTable title={title} rows={rows} item={item} />
+      )}
+    </section>
+  );
+}
+
+// 줄의 분기가 방학(1·3Q)인지 정규 학기(2·4Q)인지. 사이드도 분기로 가른다.
+function quarterKind(row: Row): "vacation" | "regular" {
+  const quarter = row.contract?.quarter.quarter ?? row.project?.quarter ?? Number(/-(\d)Q/.exec(row.quarter)?.[1] ?? 2);
+  return quarter % 2 === 1 ? "vacation" : "regular";
+}
+
+function ProjectTable({ title, rows, item }: { title: string; rows: Row[]; item?: (row: Row) => ReactNode }) {
+  return (
         <div className="nut-proj-table" role="table" aria-label={title}>
           <div className="nut-proj-row nut-proj-row--head" role="row">
             <span role="columnheader">프로젝트</span>
             <span role="columnheader">입금액</span>
             <span role="columnheader">입금</span>
             <span role="columnheader">팀 지원비 · 기술 지원비</span>
-            <span role="columnheader">남은 일</span>
           </div>
           {rows.map((row) => (item ? item(row) : <ProjectRow key={row.key} row={row} />))}
         </div>
-      )}
-    </section>
   );
 }
 
@@ -634,7 +635,6 @@ export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
   const state = receiptState(contract, periodId);
   const personal = contract ? contract.personal : Boolean(project?.draft?.personal);
   const type = contract?.type ?? project?.draft?.type;
-  const task = nextTask(contract, team, periodId);
   const cells = (
     <>
       <span className="nut-proj-row__name" role="cell">
@@ -686,9 +686,6 @@ export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
         ) : (
           <span className="nut-hint">—</span>
         )}
-      </span>
-      <span className="nut-proj-row__task" role="cell">
-        {task ? <span className="nut-proj-row__todo">{task}</span> : <span className="nut-hint">없음</span>}
       </span>
     </>
   );

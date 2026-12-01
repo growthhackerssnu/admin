@@ -118,6 +118,8 @@ export type LedgerInput = {
   note?: string | null;
   taxClass: TaxClass;
   teamId?: string | null;
+  // 프로젝트 금액(계약): 수입이면 받은 돈, 지출이면 팀원 용역비.
+  contractId?: string | null;
 };
 
 export const ledgerApi = {
@@ -152,6 +154,7 @@ export type TeamInput = {
   technicalBudget: number;
   note?: string | null;
   pastProjectId?: string | null;
+  budgetAuto?: boolean;
 };
 
 export const accountingApi = {
@@ -163,10 +166,29 @@ export const accountingApi = {
 export const incomeApi = {
   save: (
     periodId: string,
-    input: { id?: string; name: string; budget: number; note?: string | null; closed?: boolean },
+    input: {
+      id?: string;
+      name: string;
+      budget: number;
+      note?: string | null;
+      closed?: boolean;
+      carryAuto?: boolean;
+    },
   ) =>
     send("income-lines", input.id ? "PATCH" : "POST", { periodId, ...input }),
   remove: (id: string) => send("income-lines", "DELETE", { id }),
+};
+
+export const placeholderApi = {
+  save: (
+    periodId: string,
+    input: { id?: string; groupName: string; name: string; amount: number },
+  ) =>
+    send("income-placeholders", input.id ? "PATCH" : "POST", {
+      periodId,
+      ...input,
+    }),
+  remove: (id: string) => send("income-placeholders", "DELETE", { id }),
 };
 
 export type ContractInput = {

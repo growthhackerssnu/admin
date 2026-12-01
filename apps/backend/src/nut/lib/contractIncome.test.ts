@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RULES,
+  addPlaceholders,
+  placeholderLines,
   contractNumbers,
   contractQuarter,
   incomeGroupName,
@@ -220,5 +222,22 @@ describe("입금 반기를 옮기면 부가세가 따라간다 (PWC·인포시�
     expect(groupQuarter("26-2 비정규 프로젝트")).toEqual({ year: 2026, quarter: 4 });
     expect(groupQuarter("26-1 잔금")).toBeNull();
     expect(periodVat([], [{ name: "26-1 정규 프로젝트", budget: 19_340_000 }]).total).toBe(0);
+  });
+});
+
+describe("더미 프로젝트", () => {
+  it("그룹 금액 = 계약 합계 + 더미 합계, 계약 없는 그룹도 생긴다", () => {
+    const groups = new Map([["26-2 정규 프로젝트", { budget: 5_500_000, contracts: [{ id: "c1", name: "A", amount: 5_500_000 }] }]]);
+    addPlaceholders(groups, [
+      { groupName: "26-2 정규 프로젝트", amount: 1_100_000 },
+      { groupName: "26-W 방학 프로젝트", amount: 6_600_000 },
+      { groupName: "26-W 방학 프로젝트", amount: 6_600_000 },
+    ]);
+    expect(groups.get("26-2 정규 프로젝트")?.budget).toBe(6_600_000);
+    expect(groups.get("26-W 방학 프로젝트")).toEqual({ budget: 13_200_000, contracts: [] });
+    expect(placeholderLines([
+      { groupName: "26-W 방학 프로젝트", amount: 6_600_000 },
+      { groupName: "26-W 방학 프로젝트", amount: 6_600_000 },
+    ])).toEqual([{ name: "26-W 방학 프로젝트", budget: 13_200_000 }]);
   });
 });

@@ -53,7 +53,6 @@ describe("프로젝트 줄", () => {
     const html = render(baseRow);
     expect(html).toContain("nut-proj-row--editable");
     expect(html).toContain("개인 계약");
-    expect(html).toContain("금액 입력");
     expect(html).not.toMatch(/만들기/);
   });
 

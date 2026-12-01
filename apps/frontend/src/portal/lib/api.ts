@@ -299,7 +299,7 @@ export interface CostLine {
 }
 
 export interface CostSummary {
-  period: { start: string; end: string };
+  period: { month: string; start: string; end: string; current: boolean };
   currency: "USD";
   totals: {
     serverUsd: number;
@@ -320,8 +320,11 @@ export interface LlmLimit {
   alerted: boolean;
 }
 
-export function getCostSummary(token: string) {
-  return request<CostSummary>("/api/v1/admin/costs", { token });
+export function getCostSummary(token: string, month?: string) {
+  return request<CostSummary>(
+    `/api/v1/admin/costs${month ? `?month=${month}` : ""}`,
+    { token },
+  );
 }
 
 export function setLlmLimit(token: string, limitUsd: number | null) {

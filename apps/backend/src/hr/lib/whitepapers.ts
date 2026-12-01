@@ -154,6 +154,13 @@ export async function listWhitepapersFor(viewer: Viewer): Promise<WhitepaperList
   return list.map((w) => withPhotos(toListItem(w, viewer, resolved, getPublicProject)));
 }
 
+// 프로젝트(Notion 페이지 id, 하이픈 없이) → 썸네일 URL. NUT 수입 계획 카드가 쓴다.
+export async function projectThumbnails(): Promise<Map<string, string>> {
+  const [list, thumbnails, publics] = await Promise.all([getWhitepaperList(), getThumbnailUrls(), loadPublicProjects()]);
+  const resolved = resolveThumbnails(list, thumbnails, publicProjectLookup(publics));
+  return new Map([...resolved].map(([id, url]) => [sameIdKey(id), url]));
+}
+
 export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Promise<WhitepaperView | null> {
   const [list, thumbnails, publics, withPhotos] = await Promise.all([
     getWhitepaperList(),

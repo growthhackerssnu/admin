@@ -25,6 +25,15 @@ const TEAMS = [
 // 운영 기수·신입 기수. 열 제목은 반기의 운영팀 기수로 채운다(2026-2 → 19기·20기).
 const COHORTS = ["senior", "junior"] as const;
 
+// '방학 프로젝트'·'정규 프로젝트' 묶음은 반기의 분기로 부른다: 2026-2h → 26-3Q·26-4Q, 2027-1h → 27-1Q·27-2Q.
+function categoryTitle(category: string, periodId: string) {
+  const yy = periodId.slice(2, 4);
+  const first = periodId.endsWith("1h");
+  if (category === "방학 프로젝트") return `${yy}-${first ? 1 : 3}Q 프로젝트`;
+  if (category === "정규 프로젝트") return `${yy}-${first ? 2 : 4}Q 프로젝트`;
+  return category;
+}
+
 function identifiers(expression: string | undefined) {
   return new Set(expression?.match(/[a-z][a-z0-9-]*/g) ?? []);
 }
@@ -175,7 +184,7 @@ export default function SettingsView() {
             aria-label={group.category}
           >
             <header className="nut-panel__head">
-              <h2>{group.category}</h2>
+              <h2>{categoryTitle(group.category, data.period.id)}</h2>
             </header>
             {data.derivedParameters.some(
               (item) =>
@@ -239,7 +248,7 @@ function SettingRow({
           <span className="nut-setting__uses">
             쓰는 곳:{" "}
             {uses
-              .map((node) => `${node.name} ${money(node.budget)}`)
+              .map((node) => `${node.name} (항목 합계 ${money(node.budget)})`)
               .join(" · ")}
           </span>
         ) : (
@@ -390,7 +399,7 @@ function NewSetting({ onDone }: { onDone: () => void }) {
           value={draft.category}
           options={CATEGORIES.map((category) => ({
             value: category,
-            label: category,
+            label: categoryTitle(category, data.period.id),
           }))}
           onChange={(category) => setDraft({ ...draft, category })}
         />

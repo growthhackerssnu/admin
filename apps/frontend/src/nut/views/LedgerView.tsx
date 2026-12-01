@@ -21,10 +21,11 @@ import {
   taxClassFor,
   teamsFor,
   teamTarget,
+  contractsFor,
   useNut, labelSearch } from "../shared";
 import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
 import { SuggestedCategories } from "../shared";
-import type { FinanceOverview, LedgerEntry, PayMethod, TaxClass } from "../types";
+import type { FinanceOverview, LedgerEntry, PayMethod, ProjectContract, TaxClass } from "../types";
 
 type Draft = Omit<LedgerInput, "taxClass" | "amount"> & {
   amount: number | null;
@@ -41,7 +42,20 @@ function emptyDraft(date: string): Draft {
     claimant: "",
     note: "",
     teamId: null,
+    contractId: null,
   };
+}
+
+// 프로젝트 금액 고르기 칸: "볼라 · 5,500,000원 (남은 돈 …)".
+function contractOptions(contracts: ProjectContract[], type: "income" | "expense") {
+  return contracts.map((contract) => ({
+    value: contract.id,
+    label: `${contract.name.split(" · ")[0]} · ${
+      type === "income"
+        ? `받을 돈 ${money(contract.toReceive)}`
+        : `용역비 ${money(Math.max(0, contract.payout - contract.paidOut))} 남음`
+    }`,
+  }));
 }
 
 // 거래 내역: 가계부처럼 날짜별로 묶어서 보여주고, 맨 위에서 바로 기록한다.
@@ -74,6 +88,7 @@ export default function LedgerView() {
       ...current,
       ...picked,
       teamId: defaultTeamId(data, picked.bucket) ?? null,
+      contractId: null,
     }));
   };
 
@@ -120,6 +135,7 @@ export default function LedgerView() {
   const filtering = Boolean(query || category || month || team || type !== "all");
   // 팀지원비·기술지원비·운영팀 지원비면 팀까지 골라야 프로젝트 화면의 팀 지원비와 맞는다.
   const needsTeam = teamsFor(data, draft.bucket).length > 0;
+  const draftContracts = contractsFor(data, draft.type, draft.bucket, draft.budgetNodeId);
   const canSave =
     (!needsTeam || Boolean(draft.teamId)) &&
     draft.bucket &&
@@ -209,6 +225,17 @@ export default function LedgerView() {
                 label: team.name,
               }))}
               onChange={(teamId) => setDraft({ ...draft, teamId })}
+            />
+          )}
+          {draftContracts.length > 0 && (
+            <Select
+              allowClear
+              aria-label="프로젝트"
+              className="nut-quick-add__team"
+              placeholder={draft.type === "income" ? "어느 프로젝트 돈?" : "어느 프로젝트 용역비?"}
+              value={draft.contractId ?? undefined}
+              options={contractOptions(draftContracts, draft.type)}
+              onChange={(contractId) => setDraft({ ...draft, contractId: contractId ?? null })}
             />
           )}
           <Input
@@ -466,6 +493,7 @@ function LedgerEditor({
     claimant: entry.claimant ?? "",
     note: entry.note ?? "",
     teamId: entry.teamId ?? null,
+    contractId: entry.contractId ?? null,
     taxClass: entry.taxClass,
   });
   const suggested = useMemo(
@@ -478,12 +506,14 @@ function LedgerEditor({
       ...current,
       ...next,
       teamId: defaultTeamId(data, next.bucket) ?? null,
+      contractId: null,
     }));
   };
   // 청구서에서 온 행은 결제 수단(법인카드/개인카드/법인계좌이체)을 여기서 고친다. 값은 청구서에 있다.
   const claim = data.claims.find((item) => item.id === entry.claimId);
   const [payMethod, setPayMethod] = useState(claim?.payMethod);
   const teams = teamsFor(data, value.bucket);
+  const contracts = contractsFor(data, entry.type, value.bucket, value.budgetNodeId);
 
   return (
     <li className="nut-entry-editor">
@@ -550,6 +580,23 @@ function LedgerEditor({
                 label: team.name,
               }))}
               onChange={(teamId) => setValue({ ...value, teamId })}
+            />
+          </label>
+        )}
+        {(contracts.length > 0 || value.contractId) && (
+          <label>
+            {entry.type === "income" ? "프로젝트 수입" : "프로젝트 용역비"}
+            <Select
+              allowClear
+              placeholder="어느 프로젝트?"
+              value={value.contractId ?? undefined}
+              options={contractOptions(
+                contracts.length
+                  ? contracts
+                  : [...data.contracts, ...(data.incomingContracts ?? [])].filter((c) => c.id === value.contractId),
+                entry.type,
+              )}
+              onChange={(contractId) => setValue({ ...value, contractId: contractId ?? null })}
             />
           </label>
         )}

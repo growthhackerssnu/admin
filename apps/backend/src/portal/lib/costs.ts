@@ -244,21 +244,23 @@ function formatNumber(value: number, digits = 0) {
   return value.toLocaleString("en-US", { maximumFractionDigits: digits });
 }
 
-// 이번 달(UTC) 1일부터 지금까지의 추정 비용. 저장 비용처럼 월 단위로 붙는 항목은
-// 지난 날짜 비율만큼 나눠 담고, forecastUsd는 같은 속도로 한 달을 채운 값이다.
-export async function estimateMonthToDateCosts(now = new Date()) {
-  const start = utcMonthStart(now);
+// 한 달(UTC)의 추정 비용. month(YYYY-MM)를 안 주면 이번 달 1일부터 지금까지.
+// 저장 비용처럼 월 단위로 붙는 항목은 지난 날짜 비율만큼 나눠 담고(지금 저장량 기준 — 지난 달도 같은 값으로 본다),
+// forecastUsd는 같은 속도로 한 달을 채운 값이다. 지난 달은 끝까지 지났으므로 합계와 같다.
+export async function estimateMonthToDateCosts(now = new Date(), month?: string) {
+  const start = month ? new Date(`${month}-01T00:00:00Z`) : utcMonthStart(now);
   const nextMonth = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+    Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1),
   );
+  const end = nextMonth < now ? nextMonth : now;
   const monthFraction =
-    (now.getTime() - start.getTime()) / (nextMonth.getTime() - start.getTime());
+    (end.getTime() - start.getTime()) / (nextMonth.getTime() - start.getTime());
   const rates = costRates();
   const lines: CostLine[] = [];
 
   const [token, ai, aiSince] = await Promise.all([
     accessToken().catch((error: unknown) => error),
-    summarizeAiUsage(start, now),
+    summarizeAiUsage(start, end),
     firstAiUsageAt(),
   ]);
 
@@ -274,7 +276,7 @@ export async function estimateMonthToDateCosts(now = new Date()) {
     });
   } else {
     const [run, repos, secrets] = await Promise.allSettled([
-      cloudRun(token, start, now, rates),
+      cloudRun(token, start, end, rates),
       registry(token),
       secretVersions(token),
     ]);
@@ -381,7 +383,12 @@ export async function estimateMonthToDateCosts(now = new Date()) {
       .reduce((total, line) => total + line.costUsd!, 0);
 
   return {
-    period: { start: start.toISOString(), end: now.toISOString() },
+    period: {
+      month: start.toISOString().slice(0, 7),
+      start: start.toISOString(),
+      end: end.toISOString(),
+      current: end === now,
+    },
     currency: "USD" as const,
     totals: {
       serverUsd: sum("server"),
