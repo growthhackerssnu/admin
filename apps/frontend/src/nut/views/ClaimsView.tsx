@@ -1,6 +1,7 @@
 import { PersonLink } from "../../lib/PersonLink";
 import { Checkbox, Dropdown, Input, Segmented, Select } from "antd";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { suggestCategories, withSuggested } from "../suggest";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { claimApi } from "../api";
 import {
@@ -15,7 +16,7 @@ import {
   payMethodOptions,
   shortDate,
   teamsFor,
-  useNut, labelSearch } from "../shared";
+  useNut, labelSearch, SuggestedCategories } from "../shared";
 import type { Claim, ClaimStatus, PayMethod } from "../types";
 import { statusLabel } from "./OverviewView";
 
@@ -318,6 +319,17 @@ function PayForm({ claim, onDone }: FormProps) {
   const [teamId, setTeamId] = useState<string | undefined>(
     defaultTeamId(data, claim.bucket),
   );
+  // 청구서 내용으로 고른 추천 항목(suggest.ts) — 거래 내역 빠른 입력과 같다.
+  const suggested = useMemo(
+    () => suggestCategories(data, "expense", claim.detail),
+    [data, claim.detail],
+  );
+  const pick = (value: string) => {
+    const picked = pickCategory(data, value);
+    setBucket(picked.bucket);
+    setBudgetNodeId(picked.budgetNodeId ?? undefined);
+    setTeamId(defaultTeamId(data, picked.bucket));
+  };
   const teams = teamsFor(data, bucket);
   return (
     <div className="nut-inline-form nut-claim__form">
@@ -335,13 +347,13 @@ function PayForm({ claim, onDone }: FormProps) {
           {...labelSearch}
           placeholder="어느 예산에서?"
           value={budgetNodeId ?? (bucket || undefined)}
-          options={categoryOptions(data, "expense")}
-          onChange={(value) => {
-            const picked = pickCategory(data, value);
-            setBucket(picked.bucket);
-            setBudgetNodeId(picked.budgetNodeId ?? undefined);
-            setTeamId(defaultTeamId(data, picked.bucket));
-          }}
+          options={withSuggested(categoryOptions(data, "expense"), suggested)}
+          onChange={pick}
+        />
+        <SuggestedCategories
+          options={suggested}
+          current={budgetNodeId ?? bucket}
+          onPick={pick}
         />
       </label>
       {teams.length > 0 && (
