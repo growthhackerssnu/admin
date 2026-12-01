@@ -17,7 +17,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Pencil, Plus, Settings, Trash2 } from "lucide-react";
+import { CalendarDays, List, Pencil, Plus, Settings, Trash2 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { PersonLink } from "../lib/PersonLink";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -37,7 +37,9 @@ import { PageHeader } from "@/components/ui/page-header";
 // 보기는 전원, 고치기는 회장단·총무·관리자만(서버가 canEdit으로 알려준다).
 export default function AttendancePage() {
   // 기록을 목록 또는 달력으로 본다.
-  const [recordView, setRecordView] = useState<"list" | "calendar">("list");
+  const [recordView, setRecordView] = useState<"list" | "calendar">("calendar");
+  // 달력에서 날짜를 우클릭(또는 두 번 클릭)해 연 기록 추가 창의 날짜.
+  const [addingOn, setAddingOn] = useState<string | null>(null);
   const { message } = AntApp.useApp();
   // 쿼터를 주소에 남겨서 새로고침·링크 공유에도 같은 쿼터가 열리게 한다. 없으면 서버가 지금 쿼터를 고른다.
   const [quarter, setQuarter] = useState(
@@ -193,18 +195,22 @@ export default function AttendancePage() {
         />
       )}
       <Summary data={data} />
-      <section className="nut-panel" aria-labelledby="attendance-records">
+      <section className="nut-panel" aria-label="출석 기록">
         <header className="nut-panel__head">
-          <h2 id="attendance-records">기록</h2>
           <Segmented
             size="small"
+            aria-label="보기"
             value={recordView}
             options={[
-              { value: "list", label: "목록" },
-              { value: "calendar", label: "캘린더" },
+              { value: "calendar", icon: <CalendarDays size={15} aria-label="캘린더" />, title: "캘린더" },
+              { value: "list", icon: <List size={15} aria-label="목록" />, title: "목록" },
             ]}
             onChange={(next) => setRecordView(next as "list" | "calendar")}
           />
+          {canEdit && recordView === "calendar" && (
+            <span className="nut-hint att-calendar__hint">날짜를 우클릭하거나 두 번 눌러 기록 추가</span>
+          )}
+          <span className="nut-spacer" />
           {canEdit && (
             <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>기록</Button>
           )}
@@ -223,10 +229,37 @@ export default function AttendancePage() {
             onDone={() => setAdding(false)}
           />
         )}
-        {data.records.length === 0 ? (
+        <Modal
+          open={addingOn !== null}
+          title="출석 기록 추가"
+          footer={null}
+          destroyOnHidden
+          onCancel={() => setAddingOn(null)}
+        >
+          {addingOn && (
+            <RecordForm
+              period={data.quarter}
+              roster={data.roster}
+              rules={data.rules}
+              initialDate={addingOn}
+              onSave={(input) =>
+                save(
+                  () => attendanceApi.save(data.quarter.key, input),
+                  `${input.name} 기록을 저장했습니다.`,
+                )
+              }
+              onDone={() => setAddingOn(null)}
+            />
+          )}
+        </Modal>
+        {recordView === "calendar" ? (
+          <RecordCalendar
+            records={data.records}
+            quarter={data.quarter}
+            onAdd={canEdit ? setAddingOn : undefined}
+          />
+        ) : data.records.length === 0 ? (
           <p className="nut-empty">이 쿼터의 출석 기록이 없습니다.</p>
-        ) : recordView === "calendar" ? (
-          <RecordCalendar records={data.records} quarter={data.quarter} />
         ) : (
           // 줄마다 열 너비가 같도록 표로 그린다. 좁은 화면에서는 표만 옆으로 넘긴다.
           <div className="nut-attendance__records-wrap">
@@ -611,12 +644,22 @@ function Summary({
 
 // 기록 달력: 쿼터의 달마다 7칸 달력에 그날 기록(이름·종류)을 놓는다.
 const SHORT_TYPE: Record<AttendanceType, string> = { late: "지각", absent: "결석", quest: "퀘스트" };
+// 달력 칸 이름: '사유지각', '무단결석', '부분사유결석'. 퀘스트는 무단이면 그냥 '퀘스트 미제출'.
+const EXCUSE_PREFIX: Record<Excuse, string> = { excused: "사유", partial: "부분사유", unexcused: "무단" };
+export function calendarLabel(record: Pick<AttendanceRecord, "type" | "excuse">) {
+  if (record.type === "quest") return record.excuse === "unexcused" ? "퀘스트 미제출" : `${EXCUSE_PREFIX[record.excuse]} 퀘스트 미제출`;
+  return `${EXCUSE_PREFIX[record.excuse]}${SHORT_TYPE[record.type]}`;
+}
+
 function RecordCalendar({
   records,
   quarter,
+  onAdd,
 }: {
   records: AttendanceRecord[];
   quarter: AttendanceData["quarter"];
+  // 날짜를 우클릭·두 번 클릭하면 그날 기록 추가(편집 권한자만).
+  onAdd?: (date: string) => void;
 }) {
   const byDate = new Map<string, AttendanceRecord[]>();
   records.forEach((record) => byDate.set(record.date, [...(byDate.get(record.date) ?? []), record]));
@@ -651,9 +694,19 @@ function RecordCalendar({
               {cells.map((date, index) => {
                 const list = date ? (byDate.get(date) ?? []) : [];
                 const outside = date !== null && (date < quarter.start || date > quarter.end);
+                const add = onAdd && date && !outside ? () => onAdd(date) : undefined;
                 return (
                   <div
                     key={date ?? `blank-${index}`}
+                    onContextMenu={
+                      add
+                        ? (event) => {
+                            event.preventDefault();
+                            add();
+                          }
+                        : undefined
+                    }
+                    onDoubleClick={add}
                     className={[
                       "att-calendar__day",
                       !date && "att-calendar__day--blank",
@@ -667,9 +720,9 @@ function RecordCalendar({
                       <span
                         key={record.id}
                         className={`att-calendar__chip att-calendar__chip--${record.type}`}
-                        title={`${record.name} · ${SHORT_TYPE[record.type]}${record.penalty.points ? ` · 벌점 ${record.penalty.points}점` : ""}`}
+                        title={`${record.name} · ${calendarLabel(record)}${record.penalty.points ? ` · 벌점 ${record.penalty.points}점` : ""}`}
                       >
-                        {record.name} {SHORT_TYPE[record.type]}
+                        {record.name} {calendarLabel(record)}
                       </span>
                     ))}
                   </div>
@@ -854,6 +907,7 @@ const EXCUSE_LABEL: Record<Excuse, string> = {
 
 function RecordForm({
   record,
+  initialDate,
   period,
   roster,
   rules,
@@ -862,6 +916,8 @@ function RecordForm({
   onDone,
 }: {
   record?: AttendanceRecord;
+  // 달력에서 고른 날짜.
+  initialDate?: string;
   period: AttendanceData["quarter"];
   roster: AttendanceData["roster"];
   rules: AttendanceData["rules"];
@@ -871,7 +927,7 @@ function RecordForm({
 }) {
   const [value, setValue] = useState<AttendanceInput>({
     id: record?.id,
-    date: record?.date ?? defaultDate(period),
+    date: record?.date ?? initialDate ?? defaultDate(period),
     name: record?.name ?? "",
     email: record?.email ?? null,
     project: record?.project ?? "",

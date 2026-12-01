@@ -103,3 +103,10 @@
     padding: var(--ds-space-3) var(--ds-space-4);
   }
 }
+
+/* 편집 가능한 개요: 칸 안에서 바로 고친다 */
+.project-inline .project-inline-quarter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
