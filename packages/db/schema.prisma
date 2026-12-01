@@ -1312,7 +1312,13 @@ model CollectionSource {
 // 전체 수집 유입 스위치. id="dh" 한 행만 사용하며 개별 CollectionSource.enabled와 별개다.
 model CollectionIntakeControl {
   id          String   @id
+  // 대협봇 파이프라인 수도꼭지. paused = 수집(새 기업 유입) 보류.
   paused      Boolean  @default(false)
+  // 수집 뒤 도메인 자동 제외 보류.
+  exclusionPaused    Boolean @default(false) @map("exclusion_paused")
+  // 조사 보류(매일 큐에서 꺼내지 않는다). 하루 한도가 NULL이면 서버 기본값.
+  researchPaused     Boolean @default(false) @map("research_paused")
+  researchDailyLimit Int?    @map("research_daily_limit")
   version     Int      @default(1)
   changedById String?  @map("changed_by_id")
   changedBy   Member?  @relation("CollectionIntakeChangedBy", fields: [changedById], references: [id])

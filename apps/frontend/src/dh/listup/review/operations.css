@@ -126,3 +126,18 @@
   gap: 12px;
   margin-bottom: 12px;
 }
+
+/* 대협봇 파이프라인 수도꼭지: 수집 → 자동 제외 → 조사 */
+.uw-valves { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.uw-valve { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--ds-gray-200); border-radius: 10px; background: var(--background); }
+.uw-valve[data-paused] { background: var(--ds-surface-canvas); }
+.uw-valve-head { display: flex; align-items: flex-start; gap: 10px; }
+.uw-valve-head > div { flex: 1; display: flex; flex-direction: column; }
+.uw-valve-head small { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.uw-valve-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ds-gray-100); font-size: 12px; font-weight: 600; }
+.uw-valve-body { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.uw-valve-cost { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.uw-valve-limit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.uw-valve-limit input { width: 96px; }
+.uw-valve-limit small { color: var(--ds-gray-700); }
+.uw-valve > button { align-self: flex-start; }

@@ -303,6 +303,13 @@ export function createPreviewSettingsRepository(
     intakeVersion: 1,
     canManage,
     pipelineEnabled: true,
+    exclusionPaused: false,
+    researchPaused: false,
+    researchDailyLimit: 100,
+    researchDailyLimitSet: true,
+    researchQueued: 812,
+    researchUnitCostUsd: 0.012,
+    researchUnitBasis: { finished: 742, days: 30 },
   };
   return {
     acquisitionQuarters: new AcquisitionQuarterApi(transport),
@@ -311,10 +318,13 @@ export function createPreviewSettingsRepository(
       summary: { ...summary },
       members: canManage ? previewMembers : [],
     }),
-    setIntake: async (paused) => {
-      summary.intakePaused = paused;
+    setPipeline: async (patch) => {
+      if (patch.paused !== undefined) summary.intakePaused = patch.paused;
+      if (patch.exclusionPaused !== undefined) summary.exclusionPaused = patch.exclusionPaused;
+      if (patch.researchPaused !== undefined) summary.researchPaused = patch.researchPaused;
+      if (patch.researchDailyLimit !== undefined) summary.researchDailyLimit = patch.researchDailyLimit ?? 200;
       summary.intakeVersion += 1;
-      return { paused, version: summary.intakeVersion };
+      return { paused: summary.intakePaused, version: summary.intakeVersion };
     },
     previewAssignment: async (input: AssignmentInput) => {
       const items = input.memberIds.flatMap((memberId, memberIndex) =>
