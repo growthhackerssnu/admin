@@ -58,10 +58,11 @@ export function currentSeason(today: string, settings: Pick<SalesSettings, "kick
   return label;
 }
 
-/** 시즌 고르기 목록: 컨택이 있는 시즌 + 지금 시즌과 다음 시즌. 지금 시즌 앞으로 두 시즌까지만. */
-export function seasonChoices(withEngagements: string[], current: string): string[] {
-  const all = new Set([...withEngagements.filter((l) => parseSeason(l)), current, shiftSeason(current, 1)]);
-  return [...all].filter((l) => seasonOrder(l) >= seasonOrder(current) - 2).sort((a, b) => seasonOrder(a) - seasonOrder(b));
+/** 시즌 고르기 목록: 컨택이나 프로젝트가 있는 모든 시즌 + 지금 시즌과 다음 시즌. 최신 시즌이 먼저. */
+export function seasonChoices(withData: string[], current: string): string[] {
+  // 시즌은 계속 늘어나므로 자르지 않는다. 화면은 드롭다운(+이전·다음)이라 개수와 상관없다.
+  const all = new Set([...withData.filter((l) => parseSeason(l)), current, shiftSeason(current, 1)]);
+  return [...all].sort((a, b) => seasonOrder(b) - seasonOrder(a));
 }
 
 export const daysBetween = (fromYmd: string, toYmd: string) => Math.round((Date.parse(toYmd) - Date.parse(fromYmd)) / DAY);

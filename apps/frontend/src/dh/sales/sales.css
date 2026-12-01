@@ -53,11 +53,14 @@
 .sales-side-card > .sales-muted { margin: 0; }
 .sales-side-card .sales-muted, .sales-side-card a { overflow-wrap: anywhere; }
 
-/* 시즌 고르기(기업 탭의 보드·표 전환과 같은 모양) */
+/* 시즌 고르기: 이전·다음 + 드롭다운(시즌 수와 상관없이 같은 폭) */
+.sales-season-picker { display: inline-flex; align-items: center; gap: 4px; }
+.sales-season-trigger { min-width: 96px; font-variant-numeric: tabular-nums; }
+/* 통화·메일 기록 종류 고르기(두 칸) */
 .sales-seasons { display: inline-flex; padding: 2px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); }
 .sales-seasons button {
   height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent;
-  color: var(--ds-gray-700); font: inherit; font-size: var(--ds-type-caption); cursor: pointer; font-variant-numeric: tabular-nums;
+  color: var(--ds-gray-700); font: inherit; font-size: var(--ds-type-caption); cursor: pointer;
 }
 .sales-seasons button[aria-pressed="true"] { background: var(--ds-gray-100); color: var(--ds-text-strong); font-weight: 600; }
 .sales-seasons button:focus-visible, .sales-filter:focus-visible, .sales-more:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
@@ -179,5 +182,4 @@
   .sales-steps { grid-template-columns: repeat(5, minmax(96px, 1fr)); overflow-x: auto; }
   .sales-board { grid-template-columns: repeat(5, minmax(240px, 82vw)); scroll-snap-type: x mandatory; }
   .sales-column { scroll-snap-align: start; }
-  .sales-seasons { max-width: 100%; overflow-x: auto; }
 }
