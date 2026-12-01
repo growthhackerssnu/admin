@@ -104,6 +104,11 @@ describe("앱 → 노션 매핑", () => {
     expect(isoToNotionDate("2026-11-05T15:00:00.000Z")).toBe("2026-11-06");
   });
 
+  it("앞 시즌으로 옮기면 더 늦은 시즌은 뺀다", () => {
+    const props = toNotionProperties({ quarter: "26-4Q" }, { hasFutureMeeting: false, currentSeasons: ["26-3Q", "27-1Q"] });
+    expect(props["수주 시즌"]).toEqual({ multi_select: [{ name: "26-3Q" }, { name: "26-4Q" }] });
+  });
+
   it("노션 행을 만들 컨택", () => {
     expect(shouldCreateNotionRow({ stage: "contacted", source: "outbound_bot", hasFutureMeeting: false })).toBe(false);
     expect(shouldCreateNotionRow({ stage: "contacted", source: "outbound_bot", hasFutureMeeting: true })).toBe(true);

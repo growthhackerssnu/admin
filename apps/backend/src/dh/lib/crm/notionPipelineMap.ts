@@ -300,8 +300,10 @@ export function toNotionProperties(
   if (fields.stage) out[PROPS.status] = { status: { name: stageToStatus(fields.stage, ctx.hasFutureMeeting) } };
   if (fields.priority !== undefined) out[PROPS.priority] = { select: fields.priority ? { name: priorityLabels[fields.priority] } : null };
   if (fields.quarter) {
-    // 시즌은 지난 기록이라 지우지 않고 더한다.
-    const seasons = [...new Set([...(ctx.currentSeasons ?? []), fields.quarter])];
+    // 시즌은 지난 기록이라 지우지 않고 더한다. 다만 더 늦은 시즌은 뺀다 — 앱은 가장 늦은 시즌을 읽으므로(latestSeason),
+    // 남겨 두면 앞 시즌으로 옮긴 것(예: 27-1Q → 26-4Q)이 다음 동기화에서 되돌아간다.
+    const order = (label: string) => { const s = parseSeason(label); return s ? s.year * 4 + s.quarter : 0; };
+    const seasons = [...new Set([...(ctx.currentSeasons ?? []).filter((l) => order(l) <= order(fields.quarter!)), fields.quarter])];
     out[PROPS.season] = { multi_select: seasons.map((name) => ({ name })) };
   }
   if (fields.meetingAt !== undefined)
