@@ -1,0 +1,27 @@
+# ghsnu.com(apps/frontend/public/site) 변경은 staging을 거쳐야 main에 들어간다.
+# main 규칙(ruleset)이 이 검사를 필수로 요구한다: staging이 아닌 브랜치의 PR이 사이트 파일을 바꾸면 실패.
+# staging 푸시에서도 돌려 그 커밋에 통과 표시를 남긴다 — /pr/staging [운영 반영]이 main을 그 커밋으로 앞당긴다.
+name: site-via-staging
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [staging]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  site-via-staging:
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.event_name == 'pull_request' && github.head_ref != 'staging'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(gh pr diff ${{ github.event.number }} --repo ${{ github.repository }} --name-only | grep '^apps/frontend/public/site/' || true)
+          if [ -n "$files" ]; then
+            echo "::error::ghsnu.com 파일은 staging 브랜치로 먼저 올리세요(PR base를 staging으로). 운영 반영은 /pr/staging에서."
+            echo "$files"
+            exit 1
+          fi
+      - run: echo ok

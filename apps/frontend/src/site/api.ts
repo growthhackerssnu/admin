@@ -159,4 +159,4 @@ export type StagingStatus = {
   canPromote: boolean;
 };
 export const fetchStaging = async (): Promise<StagingStatus> => (await send("/staging")).data;
-export const promoteStaging = async (): Promise<StagingStatus> => (await send("/staging", { method: "POST", body: "{}" })).data;
+export const promoteStaging = async (): Promise<StagingStatus & { result: string }> => (await send("/staging", { method: "POST", body: "{}" })).data;

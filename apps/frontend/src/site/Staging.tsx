@@ -29,8 +29,9 @@ export default function Staging() {
   async function promote() {
     setBusy(true);
     try {
-      setStatus(await promoteStaging());
-      message.success("운영에 반영했습니다. 몇 분 뒤 ghsnu.com에 보입니다.");
+      const next = await promoteStaging();
+      setStatus(next);
+      message.info(next.result);
     } catch (err) {
       message.error(err instanceof Error ? err.message : "반영하지 못했습니다.");
     } finally {
