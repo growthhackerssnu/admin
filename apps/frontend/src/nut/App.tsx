@@ -268,7 +268,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
             {current === "contracts" && <ContractsView />}
             {current === "settings" && <SettingsView />}
             {(current === "corporate" || current === "vat" || current === "withholding") && (
-              <TaxView kind={view} />
+              <TaxView kind={current} />
             )}
             {current === "accounts" && data.viewer.canEdit && (
               <RefundAccountsView />
