@@ -3,16 +3,15 @@ import "@/design-system/globals.css";
 import "./operations.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { AppShell, useAppRole } from "@/components/ui/app-shell";
-import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { AutoExcludedCandidate, LiveReviewRepository } from "./liveRepository";
 
 // 학회와 맞지 않는 도메인으로 자동 제외된 기업을 분야별로 모아 보고, 필요하면 검토 목록으로 복원한다.
-export function AutoExcludedPage({ repository }: { repository: LiveReviewRepository }) {
-  const role = useAppRole();
+// 대협 설정의 '자동 제외된 기업' 탭(예전엔 사이드바의 따로 화면). 대협 팀원 누구나 보고 복원한다.
+export type AutoExcludedRepository = Pick<LiveReviewRepository, "loadAutoExcluded" | "restoreAutoExcluded">;
+export function AutoExcludedPanel({ repository }: { repository: AutoExcludedRepository }) {
   const [rows, setRows] = useState<AutoExcludedCandidate[] | null>(null);
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -50,10 +49,11 @@ export function AutoExcludedPage({ repository }: { repository: LiveReviewReposit
     }
   };
 
-  return <AppShell role={role} current="dhExcluded"><main className="uw-ops">
-      <PageHeader eyebrow="대외협력" title="자동 제외된 기업"
-        subtitle="TIPS 산업분류상 신약·반도체·소재 등 학회 프로젝트와 맞지 않는 도메인이라 검토 목록과 배정에서 뺀 기업입니다. 복원하면 다시 검토 대상이 되고, 다시 자동 제외되지 않습니다."
-        actions={<Button variant="outline" size="sm" disabled={rows === null} onClick={() => { setRows(null); void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "새로고침에 실패했습니다.")); }}><RefreshCw size={15} /> 새로고침</Button>} />
+  return <div className="uw-settings-panel">
+      <div className="uw-excluded-head">
+        <p className="hw-muted">TIPS 산업분류상 신약·반도체·소재 등 학회 프로젝트와 맞지 않는 도메인이라 검토 목록과 배정에서 뺀 기업입니다. 복원하면 다시 검토 대상이 되고, 다시 자동 제외되지 않습니다.</p>
+        <Button variant="outline" size="sm" disabled={rows === null} onClick={() => { setRows(null); void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "새로고침에 실패했습니다.")); }}><RefreshCw size={15} /> 새로고침</Button>
+      </div>
       {error && <p className="uw-ops-error" role="alert">{error}</p>}
       {notice && <p className="uw-ops-notice" role="status">{notice}</p>}
       {rows === null ? <p className="uw-ops-loading" role="status"><Spinner /> 목록을 불러오는 중…</p> : <>
@@ -78,5 +78,5 @@ export function AutoExcludedPage({ repository }: { repository: LiveReviewReposit
           </ul>
         </section>)}
       </>}
-  </main></AppShell>;
+  </div>;
 }

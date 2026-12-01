@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Input, InputNumber, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -262,20 +262,18 @@ function SettingRow({
         <ParameterInput parameter={parameter} canEdit={canEdit} />
         {canEdit && uses.length === 0 && (
           <Popconfirm
-            title={`'${parameter.label}' 기준을 지울까요?`}
-            okText="지우기"
+            title={`'${parameter.label}' 기준을 삭제할까요?`}
+            okText="삭제"
             cancelText="그대로 두기"
             okButtonProps={{ danger: true }}
             onConfirm={() =>
               void run(
                 () => budgetApi.removeParameter(data.period.id, parameter.id),
-                "기준을 지웠습니다.",
+                "기준을 삭제했습니다.",
               )
             }
           >
-            <Button type="text" size="small">
-              지우기
-            </Button>
+            <Button type="text" size="small" icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
           </Popconfirm>
         )}
       </div>

@@ -10,8 +10,8 @@ import "./HrNav.css";
 // 없이 src/hr 안에서만 끝나는 변경).
 const DIRECTORY_ITEM = { to: "/hr", label: "디렉토리" };
 const MY_REQUESTS_ITEM = { to: "/hr/requests", label: "내 수정 요청" };
-// 승인 큐는 PR 묶음의 '승인 요청'(/pr/approvals)에 프로젝트 공개 소개 요청과 함께 있다.
-const ADMIN_ITEM = { to: "/pr/approvals", label: "승인 큐" };
+// 승인 큐는 PR 묶음의 미리보기·공개 > 프로필 변경 탭(/pr/publish?tab=profiles)에 있다.
+const ADMIN_ITEM = { to: "/pr/publish?tab=profiles", label: "승인 큐" };
 
 export function HrNav({ me }: { me: Pick<Me, "role" | "canReview"> }) {
   const { pathname } = useLocation();

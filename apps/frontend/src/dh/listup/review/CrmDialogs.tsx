@@ -1,3 +1,4 @@
+import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -178,7 +179,7 @@ export function EngagementDialog({
     (form.company === "new" ? form.newName.trim() : form.company) &&
     form.ownerId &&
     form.startedAt &&
-    (!newPerson || form.person.name.trim());
+    (!newPerson || (form.person.name.trim() && isEmailOrEmpty(form.person.email)));
   const submit = async () => {
     if (!valid || pending) return;
     setPending(true);
@@ -327,7 +328,8 @@ export function EngagementDialog({
               </Field>
               <Field>
                 <FieldLabel htmlFor="crm-person-email">이메일</FieldLabel>
-                <Input id="crm-person-email" type="email" disabled={pending} value={form.person.email} onChange={(e) => patch({ person: { ...form.person, email: e.target.value } })} />
+                <Input id="crm-person-email" type="email" disabled={pending} aria-invalid={!isEmailOrEmpty(form.person.email)} value={form.person.email} onChange={(e) => patch({ person: { ...form.person, email: e.target.value } })} />
+                {!isEmailOrEmpty(form.person.email) && <p className="text-destructive text-sm">{EMAIL_ERROR}</p>}
               </Field>
               <Field>
                 <FieldLabel htmlFor="crm-person-phone">전화</FieldLabel>

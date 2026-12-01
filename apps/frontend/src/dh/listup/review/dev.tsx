@@ -11,7 +11,6 @@ import { BrowserRouter, useSearchParams } from "react-router-dom";
 import ReviewWorkspace from "./ReviewWorkspace";
 import { SettingsPage } from "./SettingsPage";
 import { createPreviewSettingsRepository } from "./previewSettings";
-import { AutoExcludedPage } from "./AutoExcludedPage";
 import type { LiveReviewRepository } from "./liveRepository";
 import { setThemePreference } from "../../../lib/theme";
 
@@ -44,7 +43,8 @@ function DevRoot() {
         }
       />
     );
-  if (params.get("view") === "auto-excluded") return <AutoExcludedPage repository={autoExcludedPreview} />;
+  if (params.get("view") === "auto-excluded")
+    return <SettingsPage repository={settingsRepositories.lead} excluded={autoExcludedPreview} />;
   return <ReviewWorkspace />;
 }
 

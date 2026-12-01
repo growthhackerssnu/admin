@@ -46,6 +46,7 @@ import { SidebarAccount } from "./sidebar-account";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
 import { useNotifications } from "./use-notifications";
+import { useNavAccess } from "./use-nav-access";
 
 const icons: Record<AppKey, typeof Wallet> = {
   admin: ShieldCheck,
@@ -73,6 +74,7 @@ export function AppNavigationLinks({
   onNavigate,
   iconOnly = false,
   slackBackup = false,
+  opsRoles = [],
   apps,
   onAppClick,
 }: {
@@ -81,6 +83,7 @@ export function AppNavigationLinks({
   onNavigate?: () => void;
   iconOnly?: boolean;
   slackBackup?: boolean;
+  opsRoles?: readonly string[];
   /** 이 화면들만 그린다(묶음 하나). 없으면 갈 수 있는 화면 전부. */
   apps?: readonly AppKey[];
   /** 링크 대신 화면이 직접 옮겨 가게 할 때(대협봇: 저장 안 한 내용 확인). false를 돌려주면 링크를 따라가지 않는다. */
@@ -90,7 +93,7 @@ export function AppNavigationLinks({
   const notifications = useNotifications();
   return (
     <SidebarMenu>
-      {(apps ?? reachableApps(role, { slackBackup })).map((app) => {
+      {(apps ?? reachableApps(role, { slackBackup, opsRoles })).map((app) => {
         const Icon = icons[app];
         // 이 화면에서 처리할 일(청구서·승인 요청·배정된 기업). 펼치면 숫자, 아이콘만 보일 땐 점.
         const count = notifications[app] ?? 0;
@@ -161,7 +164,7 @@ export function AppNavigationLinks({
 export function AppNavigationGroups(
   props: Omit<Parameters<typeof AppNavigationLinks>[0], "apps">,
 ) {
-  return reachableGroups(props.role, { slackBackup: props.slackBackup }).map(
+  return reachableGroups(props.role, { slackBackup: props.slackBackup, opsRoles: props.opsRoles }).map(
     (group) => (
       <SidebarGroup key={group.key}>
         {!(group.apps.length === 1 && APP_LABEL[group.apps[0]!] === group.label) && (
@@ -180,7 +183,6 @@ export function AppSidebar({
   current,
   canManageOps = false,
   appearance = "full",
-  slackBackup = false,
   onAppClick,
   footer,
 }: {
@@ -191,10 +193,9 @@ export function AppSidebar({
   onAppClick?: (app: AppKey) => boolean | void;
   /** 지금 앱 전용 링크(대협봇의 자동 제외된 기업·설정). 사이드바 아래쪽에 붙는다. */
   footer?: ReactNode;
-  /** 19기 이후 알럼나이면 true — 그핵드인과 슬랙 백업 두 곳이라 패널이 보인다. */
-  slackBackup?: boolean;
 }) {
-  const inRouter = useInRouterContext();
+  // 슬랙 백업(19기 이후 알럼나이)·운영팀 직책(대협·PR 팀 화면)은 /me에서 읽는다.
+  const { slackBackup, opsRoles } = useNavAccess(role);
   // 갈 화면이 하나뿐인 알럼나이도 사이드바를 그린다 — 계정·테마·로그아웃이 모든 화면에서 같은 자리에 있게.
   const content = (
     <>
@@ -215,6 +216,7 @@ export function AppSidebar({
                 role={role}
                 current={current}
                 slackBackup={slackBackup}
+                opsRoles={opsRoles}
                 iconOnly
               />
             </SidebarGroupContent>
@@ -224,6 +226,7 @@ export function AppSidebar({
             role={role}
             current={current}
             slackBackup={slackBackup}
+            opsRoles={opsRoles}
             onAppClick={onAppClick}
           />
         )}

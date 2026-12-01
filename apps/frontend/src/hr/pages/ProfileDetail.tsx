@@ -1,3 +1,4 @@
+import { EMAIL_ERROR } from "@/lib/email";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Fragment, useEffect, useState } from "react";
@@ -330,7 +331,7 @@ function ProfileEditForm({
       onFinish={onSubmit}
       className="section-gap"
     >
-      <Form.Item name="email" label="이메일">
+      <Form.Item name="email" label="이메일" rules={[{ type: "email", message: EMAIL_ERROR }]}>
         <Input />
       </Form.Item>
       <Form.Item name="linkedin" label="LinkedIn">

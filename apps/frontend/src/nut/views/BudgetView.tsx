@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CircleCheck, Pencil, Plus, RotateCcw } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleCheck, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
   App as AntApp,
   Checkbox,
@@ -1429,6 +1429,9 @@ function DummyCard({
       <div className="nut-form-actions">
         {dummy && (
           <Button
+            aria-label="삭제"
+            title="삭제"
+            icon={<Trash2 size={14} aria-hidden />}
             type="text"
             danger
             size="small"
@@ -1436,14 +1439,12 @@ function DummyCard({
               if (
                 await run(
                   () => placeholderApi.remove(dummy.id),
-                  `${dummy.name}을 지웠습니다.`,
+                  `${dummy.name}을 삭제했습니다.`,
                 )
               )
                 close();
             }}
-          >
-            지우기
-          </Button>
+          />
         )}
         <span className="nut-spacer" />
         <Button size="small" onClick={close}>
@@ -1604,24 +1605,22 @@ function IncomeForm({
       <div className="nut-form-actions">
         {line && (
           <Popconfirm
-            title={`'${line.name}'을 수입 계획에서 지울까요?`}
+            title={`'${line.name}'을 수입 계획에서 삭제할까요?`}
             description="이 이름으로 기록된 수입 거래는 그대로 남습니다."
-            okText="지우기"
+            okText="삭제"
             cancelText="그대로 두기"
             okButtonProps={{ danger: true }}
             onConfirm={async () => {
               if (
                 await run(
                   () => incomeApi.remove(line.id),
-                  `${line.name}을 지웠습니다.`,
+                  `${line.name}을 삭제했습니다.`,
                 )
               )
                 onDone();
             }}
           >
-            <Button type="text" danger>
-              지우기
-            </Button>
+            <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
           </Popconfirm>
         )}
         <span className="nut-spacer" />

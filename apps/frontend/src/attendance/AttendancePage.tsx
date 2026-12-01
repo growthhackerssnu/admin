@@ -17,7 +17,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Pencil, Plus, Settings } from "lucide-react";
+import { Pencil, Plus, Settings, Trash2 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { PersonLink } from "../lib/PersonLink";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -280,7 +280,7 @@ export default function AttendancePage() {
                     onRemove={() =>
                       save(
                         () => attendanceApi.remove(data.quarter.key, record.id),
-                        "기록을 지웠습니다.",
+                        "기록을 삭제했습니다.",
                       )
                     }
                   />
@@ -994,17 +994,15 @@ function RecordForm({
       <div className="nut-form-actions">
         {record && onRemove && (
           <Popconfirm
-            title={`${record.name}의 이 기록을 지울까요?`}
-            okText="지우기"
+            title={`${record.name}의 이 기록을 삭제할까요?`}
+            okText="삭제"
             cancelText="그대로 두기"
             okButtonProps={{ danger: true }}
             onConfirm={async () => {
               if (await onRemove()) onDone();
             }}
           >
-            <Button type="text" danger>
-              지우기
-            </Button>
+            <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
           </Popconfirm>
         )}
         <span className="nut-spacer" />

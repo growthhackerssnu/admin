@@ -234,7 +234,7 @@ export function CompanyCrmPanel({
                 }}
                 onDelete={async () => {
                   await api.deleteActivity(a.id);
-                  toast.success("기록을 지웠습니다.");
+                  toast.success("기록을 삭제했습니다.");
                   await reload();
                 }}
               />
@@ -801,9 +801,9 @@ function ActivityItem({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label="기록 지우기"
+                aria-label="기록 삭제" title="삭제"
                 onClick={async () => {
-                  if (!(await confirm("이 기록을 지웁니다. 되돌릴 수 없습니다.", "기록 지우기", "지우기"))) return;
+                  if (!(await confirm("이 기록을 삭제합니다. 되돌릴 수 없습니다.", "기록 삭제", "삭제"))) return;
                   try {
                     await onDelete();
                   } catch (e) {

@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
+import { AutoExcludedPanel, type AutoExcludedRepository } from "./AutoExcludedPage";
 import "@/design-system/globals.css";
 import "@/design-system/workspace.css";
 import { AcquisitionQuarterSettings } from "./AcquisitionQuarterSettings";
@@ -26,6 +27,7 @@ export const settingsSections = [
   { value: "templates", label: "메일 양식" },
   { value: "sender", label: "발신 정보" },
   { value: "notion", label: "노션 연동" },
+  { value: "excluded", label: "자동 제외된 기업" },
 ] as const;
 type SectionValue = (typeof settingsSections)[number]["value"];
 export const settingsSection = (value: string | null): SectionValue =>
@@ -149,7 +151,14 @@ function NotionPipelineSettings({ load }: { load: (fresh?: boolean) => Promise<N
 }
 
 /** 대외협력 설정. 관리자와 대외협력 팀장만 내용을 본다(서버의 canManage 기준). */
-export function SettingsPage({ repository }: { repository: SettingsRepository }) {
+export function SettingsPage({
+  repository,
+  excluded,
+}: {
+  repository: SettingsRepository;
+  /** 자동 제외된 기업 탭(대협 팀원 누구나). 샘플 화면은 없을 수 있다. */
+  excluded?: AutoExcludedRepository;
+}) {
   const role = useAppRole();
   const [params, setParams] = useSearchParams();
   const section = settingsSection(params.get("section"));
@@ -201,7 +210,7 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
         <PageHeader
           eyebrow="대외협력"
           title="대협 설정"
-          subtitle="수주 분기, 수주 관리 목표·킥오프, 검토 큐와 배정, 메일 양식, 발신 정보, 노션 연동을 관리합니다."
+          subtitle="수주 분기, 수주 관리 목표·킥오프, 검토 큐와 배정, 메일 양식, 발신 정보, 노션 연동, 자동 제외된 기업을 관리합니다."
         />
         {error && (
           <WorkspaceError
@@ -221,7 +230,12 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
             </p>
           )
         ) : !canManage ? (
-          <p role="alert">팀장 또는 관리자만 설정을 볼 수 있습니다.</p>
+          // 팀원: 설정은 팀장·관리자 몫이라 자동 제외된 기업만 본다.
+          excluded ? (
+            <AutoExcludedPanel repository={excluded} />
+          ) : (
+            <p className="hw-muted">수주 분기·배정·메일 양식 설정은 대외협력 팀장과 관리자가 관리합니다.</p>
+          )
         ) : (
           <Tabs
             className="uw-settings-tabs"
@@ -282,6 +296,13 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
                   <p className="hw-muted">샘플 화면에서는 노션 연결을 확인하지 않습니다.</p>
                 )}
               </div>
+            </TabsContent>
+            <TabsContent value="excluded">
+              {excluded ? (
+                <AutoExcludedPanel repository={excluded} />
+              ) : (
+                <p className="hw-muted">샘플 화면에서는 자동 제외 목록을 불러오지 않습니다.</p>
+              )}
             </TabsContent>
             <TabsContent value="sender" forceMount>
               <div className="uw-settings-panel">

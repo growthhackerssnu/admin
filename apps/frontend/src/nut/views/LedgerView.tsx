@@ -1,5 +1,5 @@
 import { Input, InputNumber, Popconfirm, Segmented, Select } from "antd";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { loadDirectory, usePersonPhoto } from "@/lib/PersonLink";
@@ -648,25 +648,23 @@ function LedgerEditor({
       </div>
       <div className="nut-entry-editor__actions">
         <Popconfirm
-          title="이 거래를 지울까요?"
+          title="이 거래를 삭제할까요?"
           description={
             entry.claimId
               ? "청구서로 지급한 거래입니다. 지우면 청구서는 '승인'으로 돌아갑니다."
               : "지운 거래는 되돌릴 수 없습니다."
           }
-          okText="지우기"
+          okText="삭제"
           cancelText="그대로 두기"
           okButtonProps={{ danger: true }}
           onConfirm={async () => {
             if (
-              await run(() => ledgerApi.remove(entry.id), "거래를 지웠습니다.")
+              await run(() => ledgerApi.remove(entry.id), "거래를 삭제했습니다.")
             )
               onDone();
           }}
         >
-          <Button type="text" danger>
-            지우기
-          </Button>
+          <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
         </Popconfirm>
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>

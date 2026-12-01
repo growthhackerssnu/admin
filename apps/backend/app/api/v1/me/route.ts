@@ -17,6 +17,8 @@ export const GET = withApiHandler(async (_req, { member, requestId }) => ({
       role: member.role,
       redirectPath: redirectPathFor(member.role),
       slackBackup: await canUseSlackBackup(member),
+      // 운영팀 직책(external_member 등). 사이드바가 팀 화면(대협·PR)을 이 값으로 보이고 숨긴다(roleNav.ts).
+      opsRoles: [...new Set(member.opsRoles.map((r) => r.opsRole))],
     },
     requestId,
   ),

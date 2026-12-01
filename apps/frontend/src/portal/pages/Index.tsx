@@ -145,7 +145,7 @@ export function Index() {
     );
   }
 
-  const groups = reachableGroups(me.role, { slackBackup: me.slackBackup });
+  const groups = reachableGroups(me.role, { slackBackup: me.slackBackup, opsRoles: me.opsRoles });
 
   return (
     <AuthStage vivid>
