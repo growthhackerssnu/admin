@@ -4,6 +4,7 @@
 // 관리자·PR 팀장이 /pr/publish에서 [공개]를 눌러야 ghsnu.com이 읽는 키("home"·"projects")로 옮겨진다.
 // 공개할 때마다 그때 공개된 내용을 "history:<시각>"에 통째로 남겨, 그 버전으로 되돌릴 수 있다.
 // 모두 pr.site_content(키-값) 한 테이블이라 스키마 변경이 없다.
+import { stagingStatus } from "./staging";
 import { prisma } from "@/lib/prisma";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { loadPublicProjects, savePublicProjects, type PublicProjectRecord } from "@/hr/lib/publicProjects";
@@ -34,6 +35,18 @@ export type DraftState = {
   updatedAt: Date | null;
   updatedBy: string | null;
 };
+
+/**
+ * 공개 대기 중인 페이지 변경 수(사이드바 알림): 글·사진 초안(홈·공개 프로젝트 각각 1) + staging에만 있는 코드 변경(있으면 1).
+ * GitHub를 못 읽으면 초안만 센다.
+ */
+export async function pagesAwaitingPublish(): Promise<number> {
+  const [drafts, code] = await Promise.all([
+    prisma.prSiteContent.count({ where: { key: { in: [HOME_DRAFT, PROJECTS_DRAFT] } } }),
+    stagingStatus().then((status) => (status.ahead.length ? 1 : 0)).catch(() => 0),
+  ]);
+  return drafts + code;
+}
 
 /** 편집 화면이 쓰는 내용: 초안이 있으면 초안, 없으면 지금 공개된 것. */
 export async function loadEditable() {

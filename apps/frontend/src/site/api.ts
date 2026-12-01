@@ -70,7 +70,7 @@ export const fetchSite = (all = false) => call(all ? "?all=1" : "");
 // publicProjects는 이 화면에서 공개 소개를 고쳤을 때만 보낸다. 안 고쳤는데 보내면, 그사이 '승인 요청'에서
 // 승인된 소개를 옛 목록으로 덮어쓴다.
 export const saveSite = (content: SiteContent, publicProjects?: PublicProject[]) =>
-  call("", { method: "PUT", body: JSON.stringify({ content, publicProjects }) });
+  call("", { method: "PUT", body: JSON.stringify({ content, publicProjects }) }).finally(() => void refreshNotifications());
 
 // 초안 공개(관리자·PR 팀장) · 예전 공개본으로 되돌리기 · 초안 버리기 · 공개 기록. 백엔드 src/pr/sitePublish.ts.
 export type PublishRecord = { id: string; kind: "publish" | "restore"; at: string; by: string | null };

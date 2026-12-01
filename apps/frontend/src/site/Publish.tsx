@@ -19,6 +19,7 @@ import {
 } from "./api";
 import { describeChanges, SITE_PAGES } from "./content";
 import "./editor.css";
+import { refreshNotifications } from "@/components/ui/use-notifications";
 
 // /pr/publish — 공개 전 홈페이지(staging.ghsnu.com)를 보고 한 번에 공개한다.
 // staging.ghsnu.com은 글·사진 초안(/pr에서 저장·승인한 것, site.js ?draft=1)과 staging 브랜치 코드(디자인·기능)를 함께 보여 준다.
@@ -65,6 +66,8 @@ export default function Publish() {
       message.error(err instanceof Error ? err.message : "처리하지 못했습니다.");
     } finally {
       setBusy(false);
+      // 공개·초안 버리기 뒤 사이드바의 '공개 대기' 숫자를 바로 맞춘다.
+      void refreshNotifications();
     }
   }
 

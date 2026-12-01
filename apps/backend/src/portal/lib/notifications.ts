@@ -5,14 +5,15 @@ import { canReviewEditRequests } from "@/hr/lib/auth";
 import { canEditFinance } from "@/nut/lib/respond";
 import { resolvePeriodId } from "@/nut/lib/financeRepository";
 import { loadProjectRequests } from "@/pr/projectRequests";
+import { pagesAwaitingPublish } from "@/pr/sitePublish";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // 사이드바 알림 배지. "이 사람이 지금 처리해야 할 일"을 사이드바 화면(AppKey)별 개수로 센다.
-// 화면 키는 packages/ui-shell의 AppKey와 같다(nut·approvals·dh·dhSales).
+// 화면 키는 packages/ui-shell의 AppKey와 같다(nut·sitePublish·dh·dhSales).
 // admin은 모든 계정의 알림을 본다 — "내게 배정된 것" 대신 전체 개수.
 // 누가 무엇을 보는지는 notificationPlan 한 곳에서 정하고, 실제 세기는 getNotificationCounts가 한다.
 
-export type NotificationKey = "nut" | "approvals" | "dh" | "dhSales";
+export type NotificationKey = "nut" | "sitePublish" | "dh" | "dhSales";
 export type NotificationCounts = Partial<Record<NotificationKey, number>>;
 
 type Scope = "all" | "mine" | null;
@@ -70,10 +71,12 @@ export async function getNotificationCounts(member: MemberWithOpsRoles): Promise
   }
 
   if (plan.approvals) {
-    put("approvals", "그핵드인 수정 요청", () =>
+    // 미리보기·공개(예전 승인 요청을 합쳤다): 프로필 변경 + 프로젝트 변경 + 공개 대기 중인 페이지 변경.
+    put("sitePublish", "그핵드인 수정 요청", () =>
       prisma.editRequest.count({ where: { status: "pending", requesterMemberId: { not: member.id } } }),
     );
-    put("approvals", "프로젝트 소개 요청", async () =>
+    put("sitePublish", "페이지 공개 대기", () => pagesAwaitingPublish());
+    put("sitePublish", "프로젝트 소개 요청", async () =>
       (await loadProjectRequests()).filter((r) => r.status === "pending").length,
     );
   }
