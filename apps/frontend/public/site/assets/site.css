@@ -125,6 +125,20 @@ img[data-external-link] { cursor: pointer; }
   .element .ghs-intro figure img { border-radius: 8px; }
 }
 
+/* JOIN US 공지 글 하나(site.js renderAnnouncements) */
+.ghs-board-view { padding: 24px 15px 40px; font-family: Pretendard, "Nanum Gothic", sans-serif; color: #191919; }
+.ghs-board-view .ghs-board-title { margin: 0 0 8px; font-size: 26px; font-weight: 700; line-height: 1.4; color: #000; }
+.ghs-board-view .ghs-board-date { margin: 0; font-size: 13px; color: #8d8d8d; }
+.ghs-board-view hr { margin: 20px 0; border: 0; border-top: 1px solid #e5e5e5; }
+.ghs-board-view .ghs-board-body { font-size: 15px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; }
+.ghs-board-view .ghs-board-body img { max-width: 100%; height: auto; }
+.ghs-board-view .ghs-board-body ul, .ghs-board-view .ghs-board-body ol { padding-left: 1.4em; }
+.ghs-board-view .ghs-board-body figure { margin: 16px 0; }
+.ghs-board-view .ghs-board-back a { font-size: 14px; color: #000; text-decoration: underline; }
+/* FAQ 답: 편집기로 고친 글의 목록·그림 */
+[data-linked="faq"] .answer ul, [data-linked="faq"] .answer ol { padding-left: 1.4em; }
+[data-linked="faq"] .answer img { max-width: 100%; height: auto; }
+@media (max-width: 767px) { .ghs-board-view .ghs-board-title { font-size: 21px; } }
 /* ---------- 움직임(site.js 움직임 부분). 편집 모드에선 붙지 않는다. ---------- */
 /* INTRODUCTION VISION 세 원: 가운데(DATA)를 축으로 천천히 돌고 글자·아이콘은 똑바로 선다. 화면에 있을 때만 돈다. */
 .ghs-venn svg { display: block; width: 100%; height: auto; font-family: Pretendard, "Apple SD Gothic Neo", sans-serif; }
