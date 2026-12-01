@@ -17,7 +17,8 @@ vi.mock("@/dh/lib/listup/apiHandler", () => ({
     (req: unknown, context: { params: unknown }) => handler(req, { member: mocks.member, params: context.params }),
 }));
 vi.mock("@/hr/lib/projectNotion", () => ({ readProjectPage: async () => mocks.page, notionErrorMessage: () => "노션 오류" }));
-vi.mock("@/hr/lib/whitepapers", () => ({
+vi.mock("@/hr/lib/whitepapers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./whitepapers")>()),
   getViewer: async () => mocks.viewer,
   invalidateWhitepaperDetail: mocks.invalidate,
   invalidateWhitepaperList: mocks.invalidate,
@@ -28,7 +29,10 @@ vi.mock("@/hr/lib/notion", () => ({
   getNotionClient: () => ({ blocks: { children: { append: mocks.append }, delete: mocks.del } }),
 }));
 
-import { blocksToSource, colorsByType, splitUnits, blockToText, textToBlock, parseInline, planBodyWrite, type SourceUnit } from "./whitepaperBody";
+import {
+  blocksToSource, colorsByType, splitUnits, blockToText, textToBlock, parseInline, planBodyWrite, toEditBlock, editBlockToText, unitsToSource,
+  type SourceUnit,
+} from "./whitepaperBody";
 import { GET, PUT } from "../../../app/api/v1/whitepapers/[notionPageId]/body/route";
 
 const rt = (plain_text: string, annotations: Record<string, unknown> = {}, href: string | null = null) => ({
@@ -172,14 +176,23 @@ describe("GET·PUT /whitepapers/:id/body", () => {
   });
 
   it("lets participants read and write, and clears caches after writing", async () => {
-    expect(((await GET(new NextRequest("https://api.example.test/x"), params)) as unknown as { body: { data: unknown } }).body.data).toEqual({ source: "옛 글", keptCount: 0 });
-    await put({ base: "옛 글", source: "새 글" });
+    expect(((await GET(new NextRequest("https://api.example.test/x"), params)) as unknown as { body: { data: unknown } }).body.data).toEqual({
+      source: "옛 글",
+      units: [{ type: "paragraph", richText: [{ text: "옛 글", href: null }] }],
+    });
+    await put({ base: "옛 글", units: [{ type: "paragraph", richText: [{ text: "옛 글", href: null }] }] });
+    expect(mocks.append).not.toHaveBeenCalled();
+    expect(mocks.del).not.toHaveBeenCalled();
+    await put({ base: "옛 글", units: [{ type: "paragraph", richText: [{ text: "새 글" }] }] });
     expect(mocks.append).toHaveBeenCalledWith(expect.objectContaining({ block_id: "np-1", after: "a" }));
     expect(mocks.del).toHaveBeenCalledWith({ block_id: "a" });
-    expect(mocks.invalidate).toHaveBeenCalledTimes(2);
+    expect(mocks.invalidate).toHaveBeenCalledTimes(4); // 저장 두 번
   });
 
   it("rejects non-participants and alumni, and stale bases", async () => {
+    await expect(put({ base: "옛 글", units: [{ type: "image", url: "x" }] })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(put({ base: "옛 글", units: [{ type: "paragraph", richText: [{ text: "x", bold: true, italic: true }] }] })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(put({ base: "옛 글", units: [{ kept: "[[보존 1 · 표]]" }] })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     mocks.viewer = { fullAccess: true, notionPageId: "other" };
     await expect(put({ base: "옛 글", source: "x" })).rejects.toMatchObject({ code: "FORBIDDEN" });
     mocks.member = { id: "x", role: "acting", opsRoles: [{ opsRole: "external_lead" }] };
@@ -188,5 +201,39 @@ describe("GET·PUT /whitepapers/:id/body", () => {
     mocks.viewer = { fullAccess: false, notionPageId: "m-1" };
     await expect(GET(new NextRequest("https://api.example.test/x"), params)).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(mocks.append).not.toHaveBeenCalled();
+  });
+});
+
+describe("편집기 블록 모양 ↔ 글", () => {
+  const row = (id: string, ...cells: unknown[][]) => ({ id, type: "table_row", table_row: { cells } }) as never;
+
+  it("gives the same line for every editable block after a trip through the editor shape", () => {
+    const samples = [
+      block("a", "heading_1", { rich_text: [rt("개요")], color: "blue_background" }),
+      block("b", "paragraph", { rich_text: [rt("앞 "), rt("굵"), rt("게", {}), rt("굵", { bold: true }), rt("게", { bold: true }), rt(" [x] ", {}), rt("링", {}, "https://a.b"), rt("크", {}, "https://a.b")] }),
+      block("c", "to_do", { rich_text: [rt("할 일\n둘째 줄")], checked: true }),
+      block("d", "callout", { rich_text: [rt("안내", { code: true })], icon: { type: "emoji", emoji: "💡" }, color: "gray_background" }),
+      block("e", "paragraph", { rich_text: [rt("- 목록 아님 | <br> \\")] }),
+      block("f", "divider"),
+      block("g", "numbered_list_item", { rich_text: [] }),
+      block("h", "quote", { rich_text: [rt("인용", { italic: true }), rt("!", { italic: true })] }),
+    ];
+    const colors = colorsByType(samples);
+    for (const b of samples) expect(editBlockToText(toEditBlock(b))).toBe(blockToText(b, colors));
+    expect(blockToText(samples[1]!)).toBe("앞 굵게**굵게** \\[x\\] [링크](https://a.b)");
+    expect(toEditBlock(samples[3]!)).toEqual({ type: "callout", richText: [{ text: "안내", href: null, code: true }], icon: "💡" });
+
+    const table = block("t", "table", { has_column_header: true, table_width: 2 }, true);
+    const rows = [row("r1", [rt("항목")], [rt("내용")]), row("r2", [rt("기간")], [rt("a|b"), rt("c", { bold: true })])];
+    expect(editBlockToText(toEditBlock(table, rows))).toBe(blockToText(table, {}, rows));
+  });
+
+  it("passes kept lines through and rejects what the line format cannot hold", () => {
+    const p = { type: "paragraph", richText: [{ text: "글", href: null }] };
+    const t = { type: "table", rows: [[[{ text: "칸", href: null }]]] };
+    expect(unitsToSource([p, { kept: "[[보존 1 · 이미지]]" }, t])).toBe("글\n[[보존 1 · 이미지]]\n| 칸 |");
+    expect(() => unitsToSource([t, t])).toThrow(/표 두 개/);
+    expect(() => unitsToSource([{ type: "paragraph", richText: [{ text: "x", href: "https://a.b", bold: true }] }])).toThrow(/옮길 수 없/);
+    expect(() => unitsToSource([{ type: "toggle", richText: [] }])).toThrow(/옮길 수 없/);
   });
 });
