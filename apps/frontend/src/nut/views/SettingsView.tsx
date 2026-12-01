@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { Input, InputNumber, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -223,7 +224,7 @@ export default function SettingsView() {
           <NewSetting onDone={() => setAdding(false)} />
         ) : (
           <div>
-            <Button onClick={() => setAdding(true)}>기준 추가</Button>
+            <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>기준</Button>
           </div>
         ))}
     </div>

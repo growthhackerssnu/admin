@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, CircleCheck, Pencil, Plus, RotateCcw } from "lucide-react";
 import {
   App as AntApp,
   Checkbox,
@@ -213,8 +214,11 @@ export default function BudgetView() {
               {collapsed.size ? "모두 펼치기" : "대분류만 보기"}
             </Button>
             {data.viewer.canEdit && (
-              <Button onClick={() => setAdding({ parent: null })}>
-                대분류 추가
+              <Button
+                icon={<Plus size={14} aria-hidden />}
+                onClick={() => setAdding({ parent: null })}
+              >
+                대분류
               </Button>
             )}
           </div>
@@ -501,35 +505,41 @@ function TreeRow({
                 size="small"
                 disabled={index <= 0}
                 aria-label={`${node.name} 위로`}
+                title="위로"
+                icon={<ArrowUp size={14} aria-hidden />}
                 onClick={() => move(-1)}
-              >
-                ↑
-              </Button>
+              />
               <Button
                 type="text"
                 size="small"
                 disabled={index >= siblings.length - 1}
                 aria-label={`${node.name} 아래로`}
+                title="아래로"
+                icon={<ArrowDown size={14} aria-hidden />}
                 onClick={() => move(1)}
-              >
-                ↓
-              </Button>
+              />
               {node.level !== "minor" && (
-                <Button type="text" size="small" onClick={onAddChild}>
-                  {levelName[levelBelow[node.level]]} 추가
-                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label={`${node.name} 아래 ${levelName[levelBelow[node.level]]} 추가`}
+                  title={`${levelName[levelBelow[node.level]]} 추가`}
+                  icon={<Plus size={14} aria-hidden />}
+                  onClick={onAddChild}
+                />
               )}
               {node.kind === "expense" && !node.closedByParent && (
                 <Button
                   type="text"
                   size="small"
                   aria-pressed={!!node.closed}
+                  aria-label={node.closed ? `${node.name} 종료 취소` : `${node.name} 종료`}
                   title={
                     node.closed
-                      ? "다시 남은 예산을 쓴다고 보고 계산합니다."
+                      ? "종료 취소 — 다시 남은 예산을 쓴다고 보고 계산합니다."
                       : hasChildren
-                        ? "이번 반기에 이 항목과 아래 항목으로 더 나갈 돈이 없습니다."
-                        : "이번 반기에 이 항목으로 더 나갈 돈이 없습니다."
+                        ? "종료 — 이번 반기에 이 항목과 아래 항목으로 더 나갈 돈이 없습니다."
+                        : "종료 — 이번 반기에 이 항목으로 더 나갈 돈이 없습니다."
                   }
                   onClick={() =>
                     void run(
@@ -541,16 +551,21 @@ function TreeRow({
                     )
                   }
                 >
-                  {node.closed ? "종료 취소" : "종료"}
+                  {node.closed ? (
+                    <RotateCcw size={14} aria-hidden />
+                  ) : (
+                    <CircleCheck size={14} aria-hidden />
+                  )}
                 </Button>
               )}
               <Button
                 type="text"
                 size="small"
+                aria-label={`${node.name} 수정`}
+                title="수정"
+                icon={<Pencil size={14} aria-hidden />}
                 onClick={() => setEditing((value) => !value)}
-              >
-                수정
-              </Button>
+              />
             </>
           )}
         </span>
@@ -1228,7 +1243,9 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
           </p>
         </div>
         {data.viewer.canEdit && !adding && (
-          <Button onClick={() => setAdding(true)}>수입 추가</Button>
+          <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
+            수입
+          </Button>
         )}
       </header>
       {adding && <IncomeForm onDone={() => setAdding(false)} />}
@@ -1295,9 +1312,14 @@ function IncomeGroup({
         <span>
           {money(actual)} / {money(line?.budget ?? 0)}
           {data.viewer.canEdit && manual && (
-            <Button type="text" size="small" onClick={() => setEditing(true)}>
-              {line ? "수정" : "금액 적기"}
-            </Button>
+            <Button
+              type="text"
+              size="small"
+              aria-label={line ? `${label} 수정` : `${label} 금액 적기`}
+              title={line ? "수정" : "금액 적기"}
+              icon={line ? <Pencil size={14} aria-hidden /> : <Plus size={14} aria-hidden />}
+              onClick={() => setEditing(true)}
+            />
           )}
         </span>
       </div>
@@ -1333,9 +1355,10 @@ function IncomeGroup({
           type="text"
           size="small"
           className="nut-income-add"
+          icon={<Plus size={14} aria-hidden />}
           onClick={() => setAddingDummy(true)}
         >
-          + 더미 프로젝트
+          더미 프로젝트
         </Button>
       )}
     </div>
@@ -1373,9 +1396,14 @@ function DummyCard({
           <span>{dummy.name}</span>
           <strong>{money(dummy.amount)}</strong>
           {data.viewer.canEdit && (
-            <Button type="text" size="small" onClick={() => setEditing(true)}>
-              수정
-            </Button>
+            <Button
+              type="text"
+              size="small"
+              aria-label={`${dummy.name} 수정`}
+              title="수정"
+              icon={<Pencil size={14} aria-hidden />}
+              onClick={() => setEditing(true)}
+            />
           )}
         </div>
       </li>
@@ -1464,9 +1492,14 @@ function IncomeRow({ line, actual }: { line: IncomeLine; actual: number }) {
         <span>
           {money(actual)} / {money(line.budget)}
           {data.viewer.canEdit && !line.byContract && (
-            <Button type="text" size="small" onClick={() => setEditing(true)}>
-              수정
-            </Button>
+            <Button
+              type="text"
+              size="small"
+              aria-label={`${line.name} 수정`}
+              title="수정"
+              icon={<Pencil size={14} aria-hidden />}
+              onClick={() => setEditing(true)}
+            />
           )}
         </span>
       </div>

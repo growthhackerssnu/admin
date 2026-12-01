@@ -17,7 +17,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Settings } from "lucide-react";
+import { Pencil, Plus, Settings } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { PersonLink } from "../lib/PersonLink";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -216,7 +216,7 @@ export default function AttendancePage() {
         <header className="nut-panel__head">
           <h2 id="attendance-records">기록</h2>
           {canEdit && (
-            <Button onClick={() => setAdding(true)}>기록 추가</Button>
+            <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>기록</Button>
           )}
         </header>
         {adding && (
@@ -851,9 +851,9 @@ function RecordRow({
             size="small"
             onClick={() => setEditing(true)}
             aria-label={`${record.name} 기록 수정`}
-          >
-            수정
-          </Button>
+            title="수정"
+            icon={<Pencil size={14} aria-hidden />}
+          />
         )}
       </td>
     </tr>

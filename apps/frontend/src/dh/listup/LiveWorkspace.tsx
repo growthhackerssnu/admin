@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -1131,8 +1132,10 @@ function LiveMessage({
                               });
                               setEditing(true);
                             }}
+                            aria-label="초안 수정"
+                            title="수정"
                           >
-                            수정
+                            <Pencil size={14} aria-hidden />
                           </button>
                         )}
                       {current.draft &&

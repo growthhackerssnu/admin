@@ -1,17 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import {
-  ArrowRightLeft,
-  CalendarClock,
-  ExternalLink,
-  GitMerge,
-  Mail,
-  Pencil,
-  Phone,
-  Plus,
-  StickyNote,
-  Trash2,
-} from "lucide-react";
+import { ArrowRightLeft, CalendarClock, ExternalLink, GitMerge, Mail, Pencil, Phone, Plus, StickyNote, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -131,9 +120,8 @@ export function CompanyCrmPanel({
           <h3>기업 정보</h3>
           <div className="crm-actions">
             {!editingCompany && (
-              <Button variant="ghost" size="sm" onClick={() => setEditingCompany(true)}>
-                <Pencil size={14} />
-                수정
+              <Button variant="ghost" size="icon" aria-label="기업 정보 수정" title="수정" onClick={() => setEditingCompany(true)}>
+                <Pencil size={14} aria-hidden />
               </Button>
             )}
             {canManage && (
@@ -602,9 +590,8 @@ function EngagementCard({
                 </a>
               </Button>
             )}
-            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-              <Pencil size={14} />
-              편집
+            <Button variant="ghost" size="icon" aria-label="편집" title="편집" onClick={() => setEditing(true)}>
+              <Pencil size={14} aria-hidden />
             </Button>
             {e.stage === "won" && onCreateProject && (
               <Button size="sm" onClick={onCreateProject}>

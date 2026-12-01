@@ -1,3 +1,4 @@
+import { Pencil, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   Batch,
@@ -1074,7 +1075,7 @@ export function WorkspacePage({
                             <button
                               onClick={() => setNewPersonOpen((open) => !open)}
                             >
-                              직접 추가
+                              <Plus size={14} aria-hidden /> 직접 추가
                             </button>
                           )}
                         </div>
@@ -1193,7 +1194,7 @@ export function WorkspacePage({
                                 setNewPersonOpen(false);
                               }}
                             >
-                              연락 창구 추가
+                              <Plus size={14} aria-hidden /> 연락 창구 추가
                             </button>
                           </div>
                         )}
@@ -1508,8 +1509,10 @@ export function WorkspacePage({
                                 setEditing(true);
                                 setMessageExpanded(true);
                               }}
+                              aria-label="메일 수정"
+                              title="수정"
                             >
-                              수정
+                              <Pencil size={14} aria-hidden />
                             </button>
                             <button
                               onClick={() => {

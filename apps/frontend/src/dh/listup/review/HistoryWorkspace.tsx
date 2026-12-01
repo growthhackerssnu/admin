@@ -1,7 +1,7 @@
 import { PersonName, RoundAvatar } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus, ArrowLeft } from "lucide-react";
+import { Plus, ArrowLeft, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ListFilter } from "@/components/ui/list-filter";
@@ -1480,8 +1480,8 @@ function ProjectItem({
             : "분기 미기록"}
         </span>
         {canManage && (
-          <Button variant="ghost" size="sm" onClick={onEdit}>
-            수정
+          <Button variant="ghost" size="icon" aria-label="수정" title="수정" onClick={onEdit}>
+            <Pencil size={14} aria-hidden />
           </Button>
         )}
       </div>

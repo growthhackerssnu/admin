@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -165,8 +166,8 @@ export function ProjectDetail() {
             )}
             {project?.canEdit && (
               <div>
-                <Button size="small" onClick={() => setEditing(true)}>
-                  정보·분류·사람 연결 수정
+                <Button size="small" icon={<Pencil size={14} aria-hidden />} onClick={() => setEditing(true)}>
+                  정보·분류·사람
                 </Button>
               </div>
             )}
@@ -232,9 +233,14 @@ export function ProjectDetail() {
             <h2 className="project-section-title">
               백서 <span className="project-section-note">내부 문서</span>{" "}
               {project.canEdit && project.canRead && !editingBody && (
-                <Button size="small" onClick={() => setEditingBody(true)}>
-                  편집
-                </Button>
+                <Button
+                  size="small"
+                  type="text"
+                  aria-label="백서 편집"
+                  title="편집"
+                  icon={<Pencil size={14} aria-hidden />}
+                  onClick={() => setEditingBody(true)}
+                />
               )}
             </h2>
             {project.canRead ? (
