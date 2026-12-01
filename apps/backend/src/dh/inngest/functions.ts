@@ -162,7 +162,15 @@ export const queueHumanReviewResearch = inngest.createFunction(
   { cron: "0 2 * * *" },
   async ({ step }) => {
     if (process.env.HUMAN_REVIEW_PIPELINE_ENABLED !== "true") return { disabled: true };
-    const limit = humanReviewResearchDailyLimit();
+    // 대협 설정의 파이프라인 수도꼭지: 조사 보류면 꺼내지 않고, 하루 한도를 정했으면 그 수만큼.
+    const valve = await step.run("read-research-valve", () =>
+      prisma.collectionIntakeControl.findUnique({
+        where: { id: "dh" },
+        select: { researchPaused: true, researchDailyLimit: true },
+      }),
+    );
+    if (valve?.researchPaused) return { paused: true };
+    const limit = valve?.researchDailyLimit ?? humanReviewResearchDailyLimit();
     if (!limit) return { taskCount: 0 };
     const taskIds = await step.run("find-human-review-research", () =>
       queuedCompanyResearchTaskIds(limit, "human_review"),

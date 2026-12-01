@@ -4,6 +4,7 @@ import type {
   AssignmentMember,
   AssignmentPreview,
   OperationsSummary,
+  PipelinePatch,
 } from "./liveRepository";
 import type { MessageTemplateStore } from "./messageTemplates";
 import type { NotionPipelineStatus } from "./crm";
@@ -21,8 +22,8 @@ export interface SettingsRepository {
     summary: OperationsSummary;
     members: AssignmentMember[];
   }>;
-  setIntake(
-    paused: boolean,
+  setPipeline(
+    patch: PipelinePatch,
     expectedVersion: number,
     key: string,
   ): Promise<unknown>;

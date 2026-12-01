@@ -171,7 +171,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | 테이블 | 내용 | 프론트 직접 조회 |
 |---|---|---|
 | `collection_sources` | 수집원 설정(종류·설정·파서 버전). `kind`는 `web_archive`\|`gmail`\|`public_api`. 인증 비밀은 넣지 않고 서버 환경에서 읽는다 | 미정 |
-| `collection_intake_controls` | 전체 수집 유입 on/off 스위치. `id="dh"` 한 행만 쓰며 개별 소스의 `enabled`와 별개다 | 아니오 |
+| `collection_intake_controls` | 대협봇 파이프라인 수도꼭지: 수집(`paused`)·자동 제외(`exclusion_paused`)·조사(`research_paused`, 하루 한도 `research_daily_limit`). `id="dh"` 한 행만 쓰며 개별 소스의 `enabled`와 별개다 | 아니오 |
 | `collection_items` | 웹 아카이브 글 하나(또는 페이지 하나) 단위. `source_id`+`external_key`가 재실행 방지 키다 | 아니오 |
 | `collected_companies` | 원문에서 뽑아낸 기업 1건과 한 줄 설명. 중복이어도 추출 사실은 남긴다 | 아니오 |
 | `company_name_keys` | 같은 소스에서 재등장한 이름을 이미 저장된 기업에 연결하는 키 | 아니오 |

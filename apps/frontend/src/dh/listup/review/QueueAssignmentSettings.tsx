@@ -6,7 +6,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { WorkspaceError } from "@/components/ui/workspace-error";
-import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { WorkspaceTable } from "@/components/ui/workspace-table";
 import type {
   AssignmentInput,
@@ -15,6 +14,7 @@ import type {
   OperationsSummary,
 } from "./liveRepository";
 import type { SettingsRepository } from "./settingsRepository";
+import { PipelineValves } from "./PipelineValves";
 
 const dateText = (offsetDays: number) => {
   const day = new Date();
@@ -22,7 +22,7 @@ const dateText = (offsetDays: number) => {
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 };
 
-/** 검토 큐 지표, 새 기업 유입 일시정지, 배정 회차. 권한 확인은 설정 페이지가 먼저 한다. */
+/** 검토 큐 지표, 대협봇 파이프라인 수도꼭지(수집·자동 제외·조사), 배정 회차. 권한 확인은 설정 페이지가 먼저 한다. */
 export function QueueAssignmentSettings({
   repository,
   summary,
@@ -45,7 +45,6 @@ export function QueueAssignmentSettings({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const confirmKey = useRef<string | null>(null);
-  const intakeKey = useRef<string | null>(null);
   const { confirm, dialog } = useConfirmation();
   const changeInput = (next: AssignmentInput) => {
     setInput(next);
@@ -115,57 +114,7 @@ export function QueueAssignmentSettings({
           </a>
         </p>
       </section>
-      <section className="uw-ops-section" aria-labelledby="uw-ops-intake-title">
-        <div className="uw-ops-section-head">
-          <div>
-            <h2 id="uw-ops-intake-title">새 기업 유입</h2>
-            <p>
-              일시정지는 새 수집에 적용됩니다. 이미 쌓인 후보와 진행 중인 조사는
-              유지됩니다.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              void act(async () => {
-                intakeKey.current ??= crypto.randomUUID();
-                await repository.setIntake(
-                  !summary.intakePaused,
-                  summary.intakeVersion,
-                  intakeKey.current,
-                );
-                intakeKey.current = null;
-                await reload();
-                setNotice(
-                  summary.intakePaused
-                    ? "새 기업 유입을 재개했습니다."
-                    : "새 기업 유입을 일시정지했습니다.",
-                );
-              })
-            }
-          >
-            {summary.intakePaused ? "유입 재개" : "유입 일시정지"}
-          </Button>
-        </div>
-        <div className="uw-ops-inline-status">
-          <WorkspaceStatus
-            tone={
-              summary.intakePaused
-                ? "warning"
-                : summary.pipelineEnabled
-                  ? "info"
-                  : "neutral"
-            }
-          >
-            {summary.intakePaused
-              ? "일시정지됨"
-              : summary.pipelineEnabled
-                ? "자동 수집 운영 중"
-                : "자동 수집 대기 · 서버 일정이 활성화되면 시작"}
-          </WorkspaceStatus>
-        </div>
-      </section>
+      <PipelineValves repository={repository} summary={summary} reload={reload} onError={setError} />
       <section className="uw-ops-section" aria-labelledby="uw-ops-batch-title">
         <div className="uw-ops-section-head">
           <div>
