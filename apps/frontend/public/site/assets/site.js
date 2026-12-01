@@ -256,7 +256,7 @@
     var block = document.querySelector('[data-linked="members"]');
     if (!block) return;
     var loadMore = block.querySelector(".gallery-loadmore");
-    var pageSize = Number((loadMore && loadMore.getAttribute("data-view")) || 27);
+    var pageSize = Number((loadMore && loadMore.getAttribute("data-view")) || 28);
     memberState.people = people;
     memberState.shown = pageSize;
 
