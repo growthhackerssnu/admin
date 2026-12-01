@@ -1,4 +1,4 @@
-import { Plus, Pencil } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Checkbox, Input, InputNumber, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -280,23 +280,23 @@ export function TeamForm({
       <div className="nut-form-actions">
         {team && team.entryCount === 0 && (
           <Popconfirm
-            title={`'${team.name}'을 지울까요?`}
-            okText="지우기"
+            title={`'${team.name}'을 삭제할까요?`}
+            okText="삭제"
             cancelText="그대로 두기"
             okButtonProps={{ danger: true }}
             onConfirm={async () => {
               if (
                 await run(
                   () => accountingApi.removeTeam(team.id),
-                  `${team.name}을 지웠습니다.`,
+                  `${team.name}을 삭제했습니다.`,
                 )
               )
                 onDone();
             }}
           >
-            <Button type="text" danger>
-              팀 지우기
-            </Button>
+            <Button type="text" danger icon={<Trash2 size={14} aria-hidden />}>
+              팀 삭제
+</Button>
           </Popconfirm>
         )}
         <span className="nut-spacer" />

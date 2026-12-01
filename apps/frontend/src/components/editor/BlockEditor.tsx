@@ -138,7 +138,7 @@ class ImageView implements NodeView {
     const svg = (d: string) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
     button("위로", svg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'), (pos) => moveBlock(-1, pos)(view.state, view.dispatch));
     button("아래로", svg('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'), (pos) => moveBlock(1, pos)(view.state, view.dispatch));
-    button("지우기", svg('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'), (pos) => {
+    button("삭제", svg('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'), (pos) => {
       const n = view.state.doc.nodeAt(pos);
       if (n) view.dispatch(view.state.tr.delete(pos, pos + n.nodeSize));
     });

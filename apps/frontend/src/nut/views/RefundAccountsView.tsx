@@ -1,4 +1,5 @@
-import { Pencil, Plus } from "lucide-react";
+import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { App as AntApp, Input, Popconfirm, Select } from "antd";
 import { useEffect, useMemo, useState } from "react";
@@ -116,16 +117,16 @@ export default function RefundAccountsView() {
   function removeCohort(group: RefundCohortGroup) {
     const ids = group.accounts.map((account) => account.id);
     modal.confirm({
-      title: `${group.cohort} 환급 계좌 ${ids.length}개를 모두 지울까요?`,
+      title: `${group.cohort} 환급 계좌 ${ids.length}개를 모두 삭제할까요?`,
       content:
         "지운 계좌는 되돌릴 수 없습니다. 활동 중인 회원은 빈 칸으로 다시 보입니다.",
-      okText: `${ids.length}개 모두 지우기`,
+      okText: `${ids.length}개 모두 삭제`,
       okButtonProps: { danger: true },
       cancelText: "그대로 두기",
       onOk: () =>
         run(
           () => refundApi.removeMany(data.period.id, ids),
-          `${group.cohort} 계좌 ${ids.length}개를 지웠습니다.`,
+          `${group.cohort} 계좌 ${ids.length}개를 삭제했습니다.`,
         ),
     });
   }
@@ -163,7 +164,7 @@ export default function RefundAccountsView() {
         )}
         <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>계좌</Button>
       </div>
-      {adding && <AccountForm onDone={() => setAdding(false)} />}
+      {adding && <AccountForm cohorts={cohorts} onDone={() => setAdding(false)} />}
       {visible.length === 0 ? (
         <p className="nut-empty">
           {query ? "찾는 사람이 없습니다." : "등록된 환급 계좌가 없습니다."}
@@ -227,7 +228,7 @@ export default function RefundAccountsView() {
                   </thead>
                   <tbody>
                     {accounts.map((account) => (
-                      <AccountRow key={account.id} account={account} />
+                      <AccountRow key={account.id} account={account} cohorts={cohorts} />
                     ))}
                     {placeholders.map((placeholder) => (
                       <PlaceholderRow
@@ -297,14 +298,14 @@ function PlaceholderRow({
   );
 }
 
-function AccountRow({ account }: { account: RefundAccount }) {
+function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: string[] }) {
   const { data, run } = useNut();
   const [editing, setEditing] = useState(false);
   if (editing)
     return (
       <tr>
         <td colSpan={5}>
-          <AccountForm account={account} onDone={() => setEditing(false)} />
+          <AccountForm account={account} cohorts={cohorts} onDone={() => setEditing(false)} />
         </td>
       </tr>
     );
@@ -328,20 +329,18 @@ function AccountRow({ account }: { account: RefundAccount }) {
           onClick={() => setEditing(true)}
         />
         <Popconfirm
-          title={`${account.name} 계좌를 지울까요?`}
-          okText="지우기"
+          title={`${account.name} 계좌를 삭제할까요?`}
+          okText="삭제"
           cancelText="그대로 두기"
           okButtonProps={{ danger: true }}
           onConfirm={() =>
             void run(
               () => refundApi.remove(data.period.id, account.id),
-              `${account.name} 계좌를 지웠습니다.`,
+              `${account.name} 계좌를 삭제했습니다.`,
             )
           }
         >
-          <Button type="text" size="small" danger>
-            지우기
-          </Button>
+          <Button type="text" size="small" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
         </Popconfirm>
       </td>
     </tr>
@@ -350,9 +349,12 @@ function AccountRow({ account }: { account: RefundAccount }) {
 
 function AccountForm({
   account,
+  cohorts,
   onDone,
 }: {
   account?: RefundAccount;
+  // 고를 수 있는 기수: 그핵드인 명단의 기수(새 기수가 등록되면 바로 생긴다).
+  cohorts: string[];
   onDone: () => void;
 }) {
   const { data, run } = useNut();
@@ -363,7 +365,8 @@ function AccountForm({
     email: account?.email ?? "",
     bankAccount: account?.bankAccount ?? "",
   });
-  const ready = value.name.trim() && value.bankAccount.trim();
+  const emailOk = isEmailOrEmpty(value.email);
+  const ready = value.name.trim() && value.bankAccount.trim() && emailOk;
   return (
     <form
       className="nut-inline-form"
@@ -387,23 +390,29 @@ function AccountForm({
       </label>
       <label>
         기수
-        <Input
-          placeholder="예: 20기"
-          value={value.cohort ?? ""}
-          onChange={(event) =>
-            setValue({ ...value, cohort: event.target.value })
-          }
+        <Select
+          allowClear
+          placeholder="기수"
+          value={value.cohort || undefined}
+          options={[...new Set([...cohorts, ...(value.cohort ? [value.cohort] : [])])].map((cohort) => ({
+            value: cohort,
+            label: cohort,
+          }))}
+          onChange={(cohort) => setValue({ ...value, cohort: cohort ?? "" })}
         />
       </label>
       <label>
         Slack 이메일
         <Input
           placeholder="Slack에 쓰는 이메일"
+          type="email"
+          status={emailOk ? undefined : "error"}
           value={value.email ?? ""}
           onChange={(event) =>
             setValue({ ...value, email: event.target.value })
           }
         />
+        {!emailOk && <small className="nut-negative">{EMAIL_ERROR}</small>}
       </label>
       <label className="nut-inline-form__wide">
         환급 계좌
@@ -418,23 +427,21 @@ function AccountForm({
       <div className="nut-form-actions">
         {account && (
           <Popconfirm
-            title={`${account.name} 계좌를 지울까요?`}
-            okText="지우기"
+            title={`${account.name} 계좌를 삭제할까요?`}
+            okText="삭제"
             cancelText="그대로 두기"
             okButtonProps={{ danger: true }}
             onConfirm={async () => {
               if (
                 await run(
                   () => refundApi.remove(data.period.id, account.id),
-                  "계좌를 지웠습니다.",
+                  "계좌를 삭제했습니다.",
                 )
               )
                 onDone();
             }}
           >
-            <Button type="text" danger>
-              지우기
-            </Button>
+            <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
           </Popconfirm>
         )}
         <span className="nut-spacer" />

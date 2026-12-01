@@ -1,3 +1,4 @@
+import { isEmailOrEmpty } from "@/lib/email";
 import { Pencil, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -1171,6 +1172,7 @@ export function WorkspacePage({
                               className="lu-primary"
                               disabled={
                                 !newPerson.name.trim() ||
+                                !isEmailOrEmpty(newPerson.email) ||
                                 (!newPerson.email.trim() &&
                                   !newPerson.linkedin.trim())
                               }

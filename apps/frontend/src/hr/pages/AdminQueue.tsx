@@ -38,7 +38,7 @@ type StatusFilter = "all" | EditRequestStatus;
 // 요청은 서버가 다른 검토자에게 넘기도록 거절한다. 벤치마크는
 // AdminMembers.tsx(Table+rowSelection 체크박스+Modal) 패턴(§12.4, 원래
 // 참고하려던 dh SourcingPage.tsx는 개편으로 없어짐).
-// embedded: PR 묶음의 '승인 요청' 화면(/pr/approvals) 안에 탭으로 넣을 때 — 겉옷(AppShell·제목·HR 탭) 없이 본문만.
+// embedded: PR 묶음의 미리보기·공개 화면(/pr/publish) 프로필 변경 탭에 넣을 때 — 겉옷(AppShell·제목·HR 탭) 없이 본문만.
 export function AdminQueue({ embedded = false }: { embedded?: boolean } = {}) {
   const session = useSession();
   const navigate = useNavigate();

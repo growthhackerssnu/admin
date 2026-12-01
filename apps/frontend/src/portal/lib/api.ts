@@ -95,6 +95,8 @@ export interface Me {
   redirectPath: string;
   /** 슬랙 백업(/slack)을 쓸 수 있는지 — admin·acting과 19기 이후 알럼나이 */
   slackBackup: boolean;
+  /** 운영팀 직책(external_member 등). 팀 화면(대협·PR)을 보이고 숨긴다. */
+  opsRoles: string[];
 }
 
 export function getMe(token: string) {

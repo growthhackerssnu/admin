@@ -38,7 +38,7 @@ export const APP_PATH: Record<AppKey, string> = {
   admin: "/admin",
   dh: "/dh",
   dhSales: "/dh?view=sales", // 예전 기업 관리(?view=contact-history)도 수주 관리의 "기업" 탭으로 합쳤다.
-  dhExcluded: "/dh?view=auto-excluded",
+  dhExcluded: "/dh?view=settings&section=excluded", // 대협 설정의 탭
   dhSettings: "/dh?view=settings",
   hr: "/hr",
   quest: "/hr/quests",
@@ -50,7 +50,7 @@ export const APP_PATH: Record<AppKey, string> = {
   site: "/pr",
   siteView: "https://ghsnu.com", // 공개 홈페이지. 새 창으로 연다(isExternalPath).
   sitePublish: "/pr/publish",
-  approvals: "/pr/approvals",
+  approvals: "/pr/publish?tab=profiles",
   slack: "/slack",
 };
 
@@ -61,7 +61,7 @@ export const APP_LABEL: Record<AppKey, string> = {
   dhExcluded: "자동 제외된 기업",
   dhSettings: "대협 설정",
   hr: "그핵드인",
-  quest: "퀘스트",
+  quest: "리크루팅 퀘스트",
   projects: "프로젝트",
   nut: "재무 현황",
   nutBudget: "예산·운영",
@@ -70,7 +70,7 @@ export const APP_LABEL: Record<AppKey, string> = {
   site: "홈페이지 편집",
   siteView: "홈페이지",
   sitePublish: "미리보기·공개",
-  approvals: "승인 요청",
+  approvals: "미리보기·공개", // 승인 요청은 미리보기·공개 화면의 탭이 됐다(/pr/approvals → /pr/publish).
   slack: "슬랙 백업",
 };
 
@@ -81,9 +81,10 @@ export const APP_LABEL: Record<AppKey, string> = {
 export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: readonly AppKey[] }> = [
   { key: "admin", label: "관리자", apps: ["admin"] },
   { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
-  { key: "partnership", label: "대외협력", apps: ["dhSales", "projects", "dh", "dhExcluded", "dhSettings"] },
+  // 자동 제외된 기업은 대협 설정 안으로 옮겼다(사이드바에는 없다).
+  { key: "partnership", label: "대외협력", apps: ["projects", "dhSales", "dh", "dhSettings"] },
   { key: "hr", label: "HR", apps: ["hr", "quest"] },
-  { key: "pr", label: "PR", apps: ["siteView", "site", "sitePublish", "approvals"] },
+  { key: "pr", label: "PR", apps: ["siteView", "site", "sitePublish"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
 ];
 
@@ -109,8 +110,8 @@ const ACTING_APPS: AppKey[] = [
   "nutBudget",
   "nutTax",
   "attendance",
-  "dhSales",
   "projects",
+  "dhSales",
   "dh",
   "dhExcluded",
   "dhSettings",
@@ -123,12 +124,50 @@ const ACTING_APPS: AppKey[] = [
   "slack",
 ];
 
-export function reachableApps(role: Role, { slackBackup = false }: { slackBackup?: boolean } = {}): AppKey[] {
+/** 운영팀 직책(core.member_ops_roles.ops_role). 백엔드 portal/lib/opsRoles.ts와 같다. */
+export type OpsRole =
+  | "president"
+  | "vice_president"
+  | "treasurer"
+  | "external_lead"
+  | "hr_lead"
+  | "pr_lead"
+  | "edu_lead"
+  | "external_member"
+  | "hr_member"
+  | "pr_member"
+  | "edu_member";
+
+/**
+ * 팀 화면: 그 팀 직책이 있는 acting(과 admin)만 사이드바에 보이고 들어갈 수 있다. 데이터는 백엔드가 같은 규칙으로 막는다
+ * (대협: dh/lib/humanReview/access.ts requireExternalReader, PR: pr/site.ts siteEditAccess·hr/lib/auth.ts requireReviewer).
+ */
+export const TEAM_APPS: Partial<Record<AppKey, readonly OpsRole[]>> = {
+  dhSales: ["external_lead", "external_member"],
+  dh: ["external_lead", "external_member"],
+  dhExcluded: ["external_lead", "external_member"],
+  dhSettings: ["external_lead", "external_member"],
+  site: ["pr_lead", "pr_member"],
+  sitePublish: ["pr_lead", "pr_member"],
+  approvals: ["pr_lead", "pr_member"],
+};
+
+/** 팀 화면을 누가 쓰는지(권한 없음 안내 문구). */
+export function appAudience(app: AppKey): string {
+  const roles = TEAM_APPS[app];
+  if (!roles) return app === "admin" ? "관리자" : "활동 중인 학회원";
+  return roles[0]!.startsWith("external") ? "대외협력팀" : roles[0]!.startsWith("pr") ? "PR팀" : "HR팀";
+}
+
+export function reachableApps(
+  role: Role,
+  { slackBackup = false, opsRoles = [] }: { slackBackup?: boolean; opsRoles?: readonly string[] } = {},
+): AppKey[] {
   const allowed: AppKey[] =
     role === "admin"
       ? ["admin", ...ACTING_APPS]
       : role === "acting"
-        ? ACTING_APPS
+        ? ACTING_APPS.filter((app) => !TEAM_APPS[app] || TEAM_APPS[app]!.some((r) => opsRoles.includes(r)))
         : slackBackup
           ? ["projects", "hr", "slack"]
           : ["projects", "hr"];
@@ -136,7 +175,7 @@ export function reachableApps(role: Role, { slackBackup = false }: { slackBackup
 }
 
 /** reachableApps를 APP_GROUPS로 묶은 것. 갈 수 있는 화면이 없는 묶음은 뺀다. */
-export function reachableGroups(role: Role, options: { slackBackup?: boolean } = {}) {
+export function reachableGroups(role: Role, options: { slackBackup?: boolean; opsRoles?: readonly string[] } = {}) {
   const apps = reachableApps(role, options);
   return APP_GROUPS.map((group) => ({ ...group, apps: group.apps.filter((app) => apps.includes(app)) })).filter(
     (group) => group.apps.length > 0,

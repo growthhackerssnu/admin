@@ -1,6 +1,7 @@
-import { App as AntApp, Alert, Button, Empty, List, Popconfirm, Segmented, Select, Skeleton, Tag } from "antd";
+import { App as AntApp, Alert, Button, Empty, List, Popconfirm, Segmented, Select, Skeleton, Tabs, Tag } from "antd";
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ProfileChanges, ProjectChanges } from "./Approvals";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { useSession } from "../lib/useSession";
@@ -39,6 +40,9 @@ export default function Publish() {
   const [version, setVersion] = useState<"draft" | "live">("draft");
   const [file, setFile] = useState<string>(SITE_PAGES[0].file);
   const [code, setCode] = useState<StagingStatus | null>(null);
+  // 탭: 페이지 변경(공개) · 프로필 변경 · 프로젝트 변경(예전 승인 요청 화면을 합쳤다).
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") ?? "pages";
 
   const load = useCallback(() => {
     fetchSite(true).then(setSaved, (err: Error) => setError(err.message));
@@ -86,9 +90,9 @@ export default function Publish() {
         <PageHeader
           eyebrow="PR"
           title="미리보기·공개"
-          subtitle="공개 전 홈페이지(staging.ghsnu.com)를 확인하고, 관리자·PR 팀장이 ghsnu.com에 공개합니다."
+          subtitle="페이지 변경은 공개 전 홈페이지(staging.ghsnu.com)를 확인하고 관리자·PR 팀장이 공개합니다. 프로필·프로젝트 변경은 PR팀이 승인합니다."
           actions={
-            saved?.canPublish ? (
+            tab === "pages" && saved?.canPublish ? (
               <Popconfirm
                 title="ghsnu.com에 공개할까요?"
                 description="글·사진은 1분 안에, 디자인·기능 변경은 몇 분 뒤 보입니다. 글·사진은 공개 기록에서 되돌릴 수 있습니다."
@@ -104,6 +108,15 @@ export default function Publish() {
             ) : undefined
           }
         />
+        <Tabs
+          activeKey={tab}
+          onChange={(next) => setParams({ tab: next }, { replace: true })}
+          items={[
+            {
+              key: "pages",
+              label: "페이지 변경",
+              children: (
+        <>
         {error && <Alert type="error" showIcon message={error} />}
         {!saved ? (
           !error && <Skeleton active paragraph={{ rows: 10 }} />
@@ -212,6 +225,13 @@ export default function Publish() {
             </section>
           </div>
         )}
+        </>
+              ),
+            },
+            { key: "profiles", label: "프로필 변경", children: <ProfileChanges /> },
+            { key: "projects", label: "프로젝트 변경", children: <ProjectChanges /> },
+          ]}
+        />
       </main>
     </AppShell>
   );

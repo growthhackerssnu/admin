@@ -1,5 +1,5 @@
 import { Drawer, Input, InputNumber, Popconfirm, Select, Switch } from "antd";
-import { ChevronDown, GripVertical, Lock } from "lucide-react";
+import { ChevronDown, GripVertical, Lock, Trash2 } from "lucide-react";
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
@@ -1196,18 +1196,18 @@ function FinanceForm({
       <div className="nut-form-actions">
         {contract && (
           <Popconfirm
-            title="이 프로젝트 금액을 지울까요?"
+            title="이 프로젝트 금액을 삭제할까요?"
             description="프로젝트는 그대로 남습니다. 이은 거래도 남고 연결만 풀립니다."
-            okText="지우기"
+            okText="삭제"
             cancelText="그대로 두기"
             okButtonProps={{ danger: true }}
             onConfirm={async () => {
-              if (await run(() => contractApi.remove(contract.id), "금액을 지웠습니다.")) onDone();
+              if (await run(() => contractApi.remove(contract.id), "금액을 삭제했습니다.")) onDone();
             }}
           >
-            <Button type="text" danger>
-              금액 지우기
-            </Button>
+            <Button type="text" danger icon={<Trash2 size={14} aria-hidden />}>
+              금액 삭제
+</Button>
           </Popconfirm>
         )}
         <span className="nut-spacer" />

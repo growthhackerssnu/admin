@@ -21,7 +21,7 @@ const OptionName = z
   .refine((v) => !v.includes(","), { message: "쉼표(,)는 사용할 수 없습니다." });
 
 export const EditRequestInput = z.object({
-  email: z.string().trim().nullable(),
+  email: z.string().trim().email("이메일 형식이 아닙니다.").or(z.literal("")).nullable(),
   linkedin: z.string().trim().nullable(),
   currentCareerOneLine: z.string().trim().nullable(),
   cohort: z.number().int(),

@@ -1,3 +1,4 @@
+import { NoAccess } from "@/components/ui/no-access";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
@@ -120,14 +121,7 @@ export function AdminCosts() {
   if (session === undefined || checking) return <LoadingScreen />;
   if (session === null) return <Navigate to="/login" replace />;
   if (!isAdmin) {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        message="접근 권한이 없습니다"
-        description="관리자만 비용을 볼 수 있습니다."
-      />
-    );
+    return <NoAccess what="비용" audience="관리자" />;
   }
 
   const columns: ColumnsType<CostLine> = [

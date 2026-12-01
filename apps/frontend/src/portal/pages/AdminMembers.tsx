@@ -1,4 +1,6 @@
-import { Plus } from "lucide-react";
+import { EMAIL_ERROR, isEmail } from "@/lib/email";
+import { NoAccess } from "@/components/ui/no-access";
+import { Plus, Trash2 } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
@@ -37,7 +39,6 @@ import {
 } from "../lib/api";
 import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft } from "../lib/opsRoles";
 import { useSession } from "../../lib/useSession";
-import { signOut } from "../../lib/supabase";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import "./AdminMembers.css";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
@@ -277,15 +278,7 @@ export function AdminMembers() {
   if (session === null) return <Navigate to="/login" replace />;
   if (!isAdmin) {
     return (
-      <main>
-        <Alert
-          type="error"
-          showIcon
-          message="접근 권한이 없습니다"
-          description="관리자 계정만 이 페이지를 볼 수 있습니다."
-          action={<Button onClick={() => void signOut()}>로그아웃</Button>}
-        />
-      </main>
+      <NoAccess what="회원 관리" audience="관리자" />
     );
   }
 
@@ -880,9 +873,7 @@ export function AdminMembers() {
                     danger
                     disabled={busy || hasAdminSelected}
                     onClick={confirmDeactivate}
-                  >
-                    삭제
-                  </Button>
+                   icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
                 )}
               </Space>
             </div>
@@ -999,7 +990,7 @@ export function AdminMembers() {
               busy ||
               !newMember.name.trim() ||
               !newMember.cohort ||
-              !newMember.email.trim(),
+              !isEmail(newMember.email),
           }}
           onOk={async () => {
             setBusy(true);
@@ -1050,11 +1041,15 @@ export function AdminMembers() {
             <Input
               type="email"
               placeholder="Slack 이메일"
+              status={newMember.email.trim() && !isEmail(newMember.email) ? "error" : undefined}
               value={newMember.email}
               onChange={(event) =>
                 setNewMember({ ...newMember, email: event.target.value })
               }
             />
+            {newMember.email.trim() && !isEmail(newMember.email) && (
+              <Typography.Text type="danger">{EMAIL_ERROR}</Typography.Text>
+            )}
           </Space>
         </Modal>
 

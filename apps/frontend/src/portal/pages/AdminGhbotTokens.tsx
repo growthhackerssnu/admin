@@ -1,3 +1,4 @@
+import { NoAccess } from "@/components/ui/no-access";
 import { PersonLink } from "../../lib/PersonLink";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
@@ -114,14 +115,7 @@ export function AdminGhbotTokens() {
   if (!preview && (session === undefined || checking)) return <LoadingScreen />;
   if (!preview && session === null) return <Navigate to="/login" replace />;
   if (!isAdmin) {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        message="접근 권한이 없습니다"
-        description="관리자만 GH Bot 토큰을 관리할 수 있습니다."
-      />
-    );
+    return <NoAccess what="GH Bot 토큰" audience="관리자" />;
   }
 
   async function issue(target: GhbotTokenMember) {

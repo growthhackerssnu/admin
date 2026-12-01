@@ -79,7 +79,6 @@ const Nut = lazy(() => import("./nut"));
 const Attendance = lazy(() => import("./attendance"));
 const Slack = lazy(() => import("./slack"));
 const SiteEditor = lazy(() => import("./site"));
-const Approvals = lazy(() => import("./site/Approvals"));
 const Publish = lazy(() => import("./site/Publish"));
 const Quests = lazy(() => import("./quest"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
@@ -169,7 +168,7 @@ function Root() {
                 />
                 <Route path="/hr/requests" element={<HrMyRequests />} />
                 {/* 옛 승인 큐 주소는 PR '승인 요청'으로 옮겼다. */}
-                <Route path="/hr/admin" element={<Navigate to="/pr/approvals" replace />} />
+                <Route path="/hr/admin" element={<Navigate to="/pr/publish?tab=profiles" replace />} />
                 <Route
                   path="/hr/quests"
                   element={
@@ -237,14 +236,8 @@ function Root() {
                   }
                 />
                 <Route path="/pr/staging" element={<Navigate to="/pr/publish" replace />} />
-                <Route
-                  path="/pr/approvals"
-                  element={
-                    <RequireApp app="approvals">
-                      <Approvals />
-                    </RequireApp>
-                  }
-                />
+                {/* 승인 요청은 미리보기·공개의 프로필 변경·프로젝트 변경 탭이 됐다. */}
+                <Route path="/pr/approvals" element={<ApprovalsRedirect />} />
                 <Route
                   path="/slack"
                   element={
@@ -275,3 +268,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <Root />
   </React.StrictMode>,
 );
+
+// 예전 /pr/approvals?tab=projects 주소를 미리보기·공개의 같은 탭으로.
+function ApprovalsRedirect() {
+  const tab = new URLSearchParams(window.location.search).get("tab") === "projects" ? "projects" : "profiles";
+  return <Navigate to={`/pr/publish?tab=${tab}`} replace />;
+}
