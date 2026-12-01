@@ -295,7 +295,7 @@ function ProjectedBalance() {
                 − 남은 예산 {money(p.budgetRest)}
                 {p.scheduled ? ` − 정기 지출 ${money(p.scheduled)}` : ""}
                 {p.contracts.toPay
-                  ? ` − 프로젝트 ${p.contracts.vatInBudget ? "용역비" : "부가세·용역비"} ${money(p.contracts.toPay)}`
+                  ? ` − 프로젝트 ${[!p.contracts.vatInBudget && "부가세", !p.contracts.payoutInBudget && "용역비"].filter(Boolean).join("·") || "나갈 돈"} ${money(p.contracts.toPay)}`
                   : ""}
               </small>
             </dd>
@@ -311,10 +311,12 @@ function ProjectedBalance() {
               <dd>{money(p.contracts.vat)}</dd>
             </div>
           )}
-          <div>
-            <dt>− 나갈 용역비 <small>방학·사이드 팀원 몫(원천세 포함)</small></dt>
-            <dd>{money(p.contracts.payout)}</dd>
-          </div>
+          {!p.contracts.payoutInBudget && (
+            <div>
+              <dt>− 나갈 용역비 <small>방학·사이드 팀원 몫(원천세 포함)</small></dt>
+              <dd>{money(p.contracts.payout)}</dd>
+            </div>
+          )}
           {p.contracts.paidOut > 0 && (
             <div>
               <dt>+ 프로젝트로 이미 나간 돈</dt>
@@ -327,6 +329,7 @@ function ProjectedBalance() {
               <small>
                 들어올 돈은 수입 계획의 프로젝트 줄에 있습니다
                 {p.contracts.vatInBudget ? ". 부가세는 예산의 '부가세' 줄로 뺍니다" : ""}
+                {p.contracts.payoutInBudget ? ". 용역비는 예산의 '인건비'로 뺍니다" : ""}
               </small>
             </dt>
             <dd>{money(p.contracts.toPay)}</dd>
@@ -456,6 +459,14 @@ function TreeRow({
                 {node.vatLines.length
                   ? node.vatLines.map((line) => `${line.name} ${money(line.vat)}`).join(" + ")
                   : "이 반기에 들어올 프로젝트 돈이 없습니다"}
+              </small>
+            ) : node.payrollLines ? (
+              // 인건비 줄도 프로젝트 탭에서 계산한다: 공급가액 − 학회 몫(정규 100%·방학 50%·사이드 25%).
+              <small className="nut-billing">
+                프로젝트에서 계산(팀원 용역비) ·{" "}
+                {node.payrollLines.length
+                  ? node.payrollLines.map((line) => `${line.name} ${money(line.payout)}`).join(" + ")
+                  : "이 반기에 팀원에게 줄 프로젝트 용역비가 없습니다"}
               </small>
             ) : (
               node.note && <small>{node.note}</small>
@@ -842,6 +853,11 @@ function NodeEditor({
           부가세 예산은 이 반기에 들어오는 프로젝트 돈의 부가세로 계산합니다. 프로젝트 탭에서 금액이나 입금 반기를 바꾸면
           따라 바뀝니다.
         </p>
+      ) : node.payrollLines ? (
+        <p className="nut-hint">
+          인건비 예산은 이 반기에 들어오는 프로젝트 돈 중 팀원 몫(공급가액 − 학회 몫, 원천세 포함)으로 계산합니다. 학회 몫
+          비율은 프로젝트 탭 규칙(정규 100%·방학 50%·사이드 25%)을 따르고, 금액이나 입금 반기를 바꾸면 따라 바뀝니다.
+        </p>
       ) : (
         <div className="nut-node-editor__budget">
           <span className="nut-node-editor__label" id={`mode-${node.id}`}>
@@ -1051,7 +1067,7 @@ function NodeEditor({
                         recurringCount: value.recurringCount || null,
                       }
                     : {}),
-                  ...(hasChildren || node.vatLines
+                  ...(hasChildren || node.vatLines || node.payrollLines
                     ? {}
                     : expression !== null
                       ? { formulaExpression: expression }

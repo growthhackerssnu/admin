@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError, successBody } from "./errors";
-import { getFinanceOverview, resolvePeriodId } from "./financeRepository";
+import { getFinanceOverview, resolvePeriodId, termPeriodId } from "./financeRepository";
 
 // NUT 보기는 admin·acting 전원, 고치기(모든 쓰기)와 청구서 계좌번호 열람은 admin과 총무만.
 export function canEditFinance(member: MemberWithOpsRoles) {
@@ -18,7 +18,7 @@ export async function overviewBody(periodId: string, member: MemberWithOpsRoles,
 }
 
 export async function periodFrom(value: unknown) {
-  return resolvePeriodId(typeof value === "string" && value ? value : null);
+  return typeof value === "string" && value ? resolvePeriodId(value) : termPeriodId();
 }
 
 // JSON 본문을 zod로 검증한다. 첫 오류 메시지를 그대로 화면에 보여준다.

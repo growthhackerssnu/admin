@@ -14,7 +14,10 @@ vi.mock("@google/genai", () => ({
   },
 }));
 
-vi.mock("./aiUsage", () => ({ recordAiUsage: vi.fn() }));
+vi.mock("./aiUsage", () => ({
+  recordAiUsage: vi.fn(),
+  assertLlmWithinLimit: vi.fn(),
+}));
 
 import {
   runRequiredWebSearch,

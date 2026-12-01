@@ -3,8 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { normalizeName } from "@/portal/lib/normalize";
 import { memberPeople } from "@/hr/lib/memberPhotos";
 import { toPayMethod, type PayMethod } from "./payMethod";
-import { contractBook, incomeGroups, mergeIncomeLines, periodVat, projectContracts, toContractInput } from "./contracts";
+import { contractBook, incomeGroups, mergeIncomeLines, periodPayout, periodVat, projectContracts, toContractInput } from "./contracts";
 import { assertProjectExists, assertTeamProject } from "./contractProjects";
+import { loadOperatingCohort } from "@/pr/site";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -27,6 +28,18 @@ export async function resolvePeriodId(requested?: string | null, db: DbClient = 
   const latest = await db.nutFinancePeriod.findFirst({ orderBy: { periodStart: "desc" }, select: { id: true } });
   if (!latest) throw new Error("NUT 반기가 하나도 없습니다.");
   return latest.id;
+}
+
+// 화면(재무 현황 등)을 열 때 기본 반기: 지금 운영팀 임기(운영 기수)의 반기. 기수 단위 alumni 전환으로
+// 운영 기수가 넘어가면 기본 반기도 넘어간다. 그 기수의 반기가 아직 없으면 resolvePeriodId(오늘 기준).
+// Slack 청구서처럼 거래 날짜로 반기를 정해야 하는 곳은 resolvePeriodId를 그대로 쓴다.
+export async function termPeriodId(db: DbClient = prisma) {
+  const term = await db.nutFinancePeriod.findFirst({
+    where: { operatingCohort: await loadOperatingCohort(db) },
+    orderBy: { periodStart: "desc" },
+    select: { id: true },
+  });
+  return term?.id ?? resolvePeriodId(null, db);
 }
 
 const toNumber = (value: bigint | number | null | undefined) =>
@@ -666,6 +679,16 @@ export async function getFinanceOverview(
   const parentIdSet = new Set(rawNodes.map((node) => node.parentId));
   const vatNode = rawNodes.find((node) => node.kind === "expense" && node.name.trim() === "부가세" && !parentIdSet.has(node.id));
   const vat = vatNode ? periodVat(landing, allIncomeLines) : null;
+  // '인건비' 대분류 아래 첫 항목(또는 '인건비'라는 가장 아래 항목)도 같은 방식: 이 반기에 들어오는 프로젝트의 팀원 용역비(periodPayout).
+  const nameOf = new Map(rawNodes.map((node) => [node.id, node.name.trim()]));
+  const payrollNode = rawNodes.find(
+    (node) =>
+      node.kind === "expense" &&
+      !parentIdSet.has(node.id) &&
+      (node.name.trim() === "인건비" || (node.parentId !== null && nameOf.get(node.parentId) === "인건비")),
+  );
+  const payroll = payrollNode ? periodPayout(landing, allIncomeLines, book.rules) : null;
+  const computed = (id: string) => (id === vatNode?.id && vat ? vat.total : id === payrollNode?.id && payroll ? payroll.total : null);
   const nodeSnapshots: NodeSnapshot[] = rawNodes.map((node) => ({
     id: node.id,
     name: node.name,
@@ -673,13 +696,13 @@ export async function getFinanceOverview(
     level: node.level,
     kind: node.kind,
     taxClass: node.taxClass,
-    budget: vat && node.id === vatNode?.id ? vat.total : toNumber(node.budget),
+    budget: computed(node.id) ?? toNumber(node.budget),
     spent: node.kind === "expense" ? (spending.get(node.id)?.spent ?? 0) : 0,
     sortOrder: node.sortOrder,
     formula: node.formula,
-    // 부가세 줄은 계산식이 있어도 쓰지 않는다(위 금액이 이긴다).
-    formulaKey: node.id === vatNode?.id ? null : node.formulaKey,
-    formulaExpression: node.id === vatNode?.id ? null : node.formulaExpression,
+    // 부가세·인건비 줄은 계산식이 있어도 쓰지 않는다(위 금액이 이긴다).
+    formulaKey: computed(node.id) !== null ? null : node.formulaKey,
+    formulaExpression: computed(node.id) !== null ? null : node.formulaExpression,
     note: node.note,
     active: node.active,
     billing: toBilling(node.billing),
@@ -710,6 +733,8 @@ export async function getFinanceOverview(
       ...serializeNode(node),
       // 예산의 부가세 줄: 금액은 이 반기에 들어오는 프로젝트의 부가세(계약별 내역).
       ...(vat && node.id === vatNode?.id && { vatLines: vat.lines }),
+      // 예산의 인건비 줄: 금액은 이 반기에 들어오는 프로젝트의 팀원 용역비(계약별 내역).
+      ...(payroll && node.id === payrollNode?.id && { payrollLines: payroll.lines }),
       // 종료는 어느 단계의 지출 항목에나 둘 수 있다. closed는 자기 표시, closedByParent는 상위 항목이 종료돼서 종료로 보는지.
       ...(node.kind === "expense" && { closed: raw.closed, closedByParent: inheritedClosed.has(node.id) }),
       // 아래 값은 가장 아래 지출 항목에만 있다(상위 항목은 합계라 정기 지출을 따로 두지 않는다).
@@ -816,7 +841,7 @@ export async function getFinanceOverview(
   const { lines: _lines, ...projection } = projectPeriod({
     currentCash,
     lines: projectionLines,
-    contracts: projectContracts(landing.map((row) => row.numbers), { vatInBudget: Boolean(vat) }),
+    contracts: projectContracts(landing.map((row) => row.numbers), { vatInBudget: Boolean(vat), payoutInBudget: Boolean(payroll) }),
     incomes: allIncomeLines.map((line) => ({
       budget: line.budget,
       actual: incomeByBucket.get(line.name) ?? 0,

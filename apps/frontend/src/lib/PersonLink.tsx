@@ -10,7 +10,7 @@ let directory: Promise<Map<string, PersonSummary[]>> | null = null;
 
 const key = (name: string) => name.replace(/\s+/g, "");
 
-function loadDirectory() {
+export function loadDirectory() {
   directory ??= supabase.auth
     .getSession()
     .then(({ data }) => getPeople(data.session?.access_token ?? ""))

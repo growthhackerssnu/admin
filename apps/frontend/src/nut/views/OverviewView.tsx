@@ -1,7 +1,7 @@
 import { AppButton as Button } from "@/components/ui/app-button";
-import { BucketName, Meter, money, shortDate, signed, useNut } from "../shared";
+import { BucketName, Meter, money, shortDate, useNut } from "../shared";
 
-type Tab = "ledger" | "claims" | "budget";
+type Tab = "claims" | "budget";
 
 // 요약: "지금 얼마 있고, 처리할 게 뭐고, 예산은 어디가 빠듯한가"를 한 화면에.
 export default function OverviewView({
@@ -20,8 +20,11 @@ export default function OverviewView({
     .filter((node) => node.parentId === null && node.kind === "expense")
     .sort((a, b) => a.order - b.order);
   const over = majors.filter((node) => node.actual > node.budget);
-  const recent = [...data.ledger].reverse().slice(0, 6);
-  const budgetLeft = data.expenseBudget - data.expenseActual;
+  // 예산 탭 '예상 잔액'(서버 projectPeriod)과 같은 숫자: 통장 + 들어올 돈 − 나갈 돈 = 반기 말 예상 잔액.
+  const p = data.projection;
+  const toPay = p.budgetRest + p.scheduled + p.contracts.toPay;
+  const started = data.ledger.length > 0;
+  const planned = data.openingCash + data.plan.income - data.plan.expense;
 
   return (
     <div className="nut-overview">
@@ -44,13 +47,31 @@ export default function OverviewView({
             <dt>이번 반기 쓴 돈</dt>
             <dd>{money(data.actual.expense)}</dd>
           </div>
-          <div>
-            <dt>남은 지출 예산</dt>
-            <dd className={budgetLeft < 0 ? "nut-negative" : undefined}>
-              {money(budgetLeft)}
-              <small> / {money(data.expenseBudget)}</small>
-            </dd>
-          </div>
+          {started ? (
+            <>
+              <div>
+                <dt>더 들어올 돈</dt>
+                <dd>{money(p.incomeToCome)}</dd>
+              </div>
+              <div>
+                <dt>더 나갈 돈</dt>
+                <dd>{money(toPay)}</dd>
+              </div>
+              <div>
+                <dt>지금 기준 예상 잔액</dt>
+                <dd className={p.closing < 0 ? "nut-negative" : undefined}>
+                  {money(p.closing)}
+                </dd>
+              </div>
+            </>
+          ) : (
+            <div>
+              <dt>예산안 기준 반기 말 잔액</dt>
+              <dd className={planned < 0 ? "nut-negative" : undefined}>
+                {money(planned)}
+              </dd>
+            </div>
+          )}
         </dl>
       </div>
 
@@ -130,36 +151,6 @@ export default function OverviewView({
         </section>
       </div>
 
-      <section className="nut-panel" aria-labelledby="recent-title">
-        <header className="nut-panel__head">
-          <h2 id="recent-title">최근 거래</h2>
-          <Button type="link" onClick={() => onOpen("ledger")}>
-            전체 거래 내역
-          </Button>
-        </header>
-        {recent.length === 0 ? (
-          <p className="nut-empty">이 반기에는 아직 거래가 없습니다.</p>
-        ) : (
-          <ul className="nut-list">
-            {recent.map((entry) => (
-              <li key={entry.id} className="nut-list__row">
-                <div>
-                  <strong>{entry.detail}</strong>
-                  <span>
-                    {shortDate(entry.date)} · <BucketName row={entry} />
-                    {entry.claimant ? ` · ${entry.claimant}` : ""}
-                  </span>
-                </div>
-                <span className={"nut-amount nut-amount--" + entry.type}>
-                  {signed(
-                    entry.type === "income" ? entry.amount : -entry.amount,
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }
