@@ -31,6 +31,7 @@ import {
   statusToStage,
   syncKeys,
   toNotionProperties,
+  unwrittenToNotion,
   type CompanyRef,
   type MeetingPlan,
   type MemberRef,
@@ -269,6 +270,7 @@ export async function applyPlan(
   tx: Prisma.TransactionClient,
   plan: Extract<RowPlan, { kind: "sync" }>,
   ctx: Pick<SyncContext, "actorId" | "now">,
+  syncError: string | null = null,
 ): Promise<{ engagementId: string; companyId: string }> {
   const { row, merge } = plan;
   const toApp = merge.toApp;
@@ -333,10 +335,23 @@ export async function applyPlan(
       ...(plan.researcherId && plan.engagement ? { researcherId: plan.researcherId } : {}),
       notionSyncedValues: { ...merge.synced, researchers: plan.researcherNotionIds } as unknown as Prisma.InputJsonValue,
       notionSyncedAt: ctx.now,
-      notionSyncError: null,
+      notionSyncError: syncError,
     },
   });
   return { engagementId, companyId };
+}
+
+/**
+ * 노션에 먼저 쓰고 앱에 반영한다. 노션 쓰기가 실패해도(또는 write=false) 앱 쪽(toApp)은 반영하되, 쓰지 못한 필드의
+ * 기준은 노션 값으로 둔다(unwrittenToNotion). 앱 값을 기준으로 남기면 재시도·다음 동기화가 앱 값을 노션 값으로 되돌린다.
+ */
+async function syncPlan(db: PrismaClient, plan: Extract<RowPlan, { kind: "sync" }>, ctx: Pick<SyncContext, "actorId" | "now">, write: boolean) {
+  let notionError: unknown = null;
+  if (write) await writeNotion(plan.row, plan.merge.toNotion, plan.merge.synced, ctx.now).catch((err) => { notionError = err; });
+  const applied = write && !notionError ? plan : { ...plan, merge: unwrittenToNotion(plan.merge, notionFields(plan.row)) };
+  const syncError = notionError ? pipelineErrorMessage(notionError) : null;
+  const result = await db.$transaction((tx) => applyPlan(tx, applied, ctx, syncError), { timeout: 30_000 });
+  return { ...result, notionError };
 }
 
 async function writeNotion(row: PipelineRow, fields: Partial<SyncFields>, synced: SyncFields, now: Date) {
@@ -454,15 +469,9 @@ export async function syncFromNotion(
         if (!("id" in plan.company)) ctx.companies.push({ id: `new:${name}`, name, aliases: [] });
         continue;
       }
-      if (opts.writeNotion === false) {
-        // 노션에 쓰지 않으면 그 필드는 아직 맞춰지지 않은 것 — 다음 동기화가 다시 쓰도록 기준을 노션 값으로 둔다.
-        const current = notionFields(row);
-        for (const k of Object.keys(plan.merge.toNotion) as (keyof SyncFields)[])
-          (plan.merge.synced as Record<string, unknown>)[k] = current[k];
-      }
-      const result = await db.$transaction((tx) => applyPlan(tx, plan, ctx), { timeout: 30_000 });
+      const result = await syncPlan(db, plan, ctx, opts.writeNotion !== false);
       if (!("id" in plan.company)) ctx.companies.push({ id: result.companyId, name, aliases: [] });
-      if (opts.writeNotion !== false) await writeNotion(row, plan.merge.toNotion, plan.merge.synced, ctx.now);
+      if (result.notionError) throw result.notionError;
     } catch (err) {
       s.errors.push({ title: row.title, message: pipelineErrorMessage(err) });
       console.error("[notionPipeline] 행 동기화 실패", row.pageId, err);
@@ -536,8 +545,8 @@ export async function pushEngagement(db: PrismaClient, engagementId: string): Pr
     if (!state.notionPageId) await db.engagement.update({ where: { id: state.id }, data: { notionPageId: row.pageId } });
     const plan = await planRow(ctx, row);
     if (plan.kind === "skip") return "skipped";
-    await db.$transaction((tx) => applyPlan(tx, plan, ctx), { timeout: 30_000 });
-    await writeNotion(row, plan.merge.toNotion, plan.merge.synced, now);
+    const { notionError } = await syncPlan(db, plan, ctx, true);
+    if (notionError) throw notionError;
     return "synced";
   } catch (err) {
     await db.engagement
