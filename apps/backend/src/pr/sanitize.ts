@@ -7,7 +7,9 @@ const TAGS = new Set(
   (
     "a abbr b blockquote br button caption center code col colgroup dd del div dl dt em figcaption figure font " +
     "h1 h2 h3 h4 h5 h6 hr i img input label li nav ol option p pre s select small span strike strong sub sup " +
-    "table tbody td tfoot th thead tr u ul iframe svg path rect circle ellipse line polyline polygon g"
+    "table tbody td tfoot th thead tr u ul iframe svg path rect circle ellipse line polyline polygon g " +
+    // INTRODUCTION 세 원 도식(그라데이션·겹친 부분 자르기·글자). 이름은 소문자로 남지만 브라우저가 SVG 안에서 linearGradient·clipPath로 되돌린다.
+    "defs lineargradient stop clippath text"
   ).split(" "),
 );
 // 내용째 지우는 태그(안이 HTML로 읽히지 않는 태그 포함 — 안에 숨긴 태그가 빠져나오지 않게).
@@ -17,7 +19,8 @@ const ATTRS = new Set(
     "class style id title alt href src width height target rel role tabindex type name value placeholder " +
     "colspan rowspan align valign border cellpadding cellspacing color face size disabled selected checked " +
     "frameborder allow allowfullscreen webkitallowfullscreen mozallowfullscreen loading autoplay loop muted preload poster draggable xml:space " +
-    "viewbox d x y x1 y1 x2 y2 cx cy r rx ry points fill stroke stroke-width fill-rule clip-rule transform xmlns opacity"
+    "viewbox d x y x1 y1 x2 y2 cx cy r rx ry points fill stroke stroke-width fill-rule clip-rule transform xmlns opacity " +
+    "offset stop-color clip-path text-anchor font-size font-weight stroke-opacity stroke-linecap stroke-linejoin"
   ).split(" "),
 );
 const URL_ATTRS = new Set(["href", "src", "poster"]);
