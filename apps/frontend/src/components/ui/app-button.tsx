@@ -1,11 +1,26 @@
-import { forwardRef } from "react";
-import type { ButtonProps } from "antd";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Button } from "./button";
 import { Spinner } from "./spinner";
 import { cn } from "cn";
 
+export type AppButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type"> & {
+  type?: "primary" | "default" | "dashed" | "link" | "text";
+  htmlType?: "button" | "submit" | "reset";
+  danger?: boolean;
+  ghost?: boolean;
+  block?: boolean;
+  loading?: boolean;
+  size?: "small" | "middle" | "large";
+  icon?: ReactNode;
+  iconPosition?: "start" | "end";
+  shape?: "default" | "circle" | "round";
+  rootClassName?: string;
+  href?: string;
+  target?: string;
+};
+
 /** Presentation adapter: preserves existing htmlType, loading and event handlers. */
-export const AppButton = forwardRef<HTMLButtonElement, ButtonProps>(
+export const AppButton = forwardRef<HTMLButtonElement, AppButtonProps>(
   function AppButton(
     {
       type = "default",

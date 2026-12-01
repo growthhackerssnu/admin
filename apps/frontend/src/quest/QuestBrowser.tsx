@@ -1,7 +1,16 @@
-import { Trash2 } from "lucide-react";
+import {
+  PlusIcon,
+  Trash2,
+} from "lucide-react";
 import { useState } from "react";
-import { Alert, Empty, InputNumber, Modal, Switch, Tag, message } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { toast } from "sonner";
+import { TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AppTag as Tag } from "@/components/ui/app-tag";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { Switch } from "@/components/ui/switch";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { ApiClientError, type QuestFile, type QuestStage, type QuestTrack, type QuestType } from "../hr/lib/api";
 import { STAGES, TYPE_ORDER, cohortsOf, isShownByDefault, nextCohort, pastCohortsOf, problemType, type BoardGroup, type QuestItem, type QuestSlot } from "./drafts";
@@ -58,7 +67,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
       setCohort(cohorts.find((c) => c !== cohort) ?? 1);
       setDeleting(null);
     } catch (e) {
-      message.error(e instanceof ApiClientError ? e.message : "기수를 지우지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "기수를 지우지 못했습니다.");
       setDeleting("confirm");
     }
   }
@@ -66,7 +75,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
   function addCohort() {
     if (!adding) return;
     if (past.has(adding)) {
-      message.warning(`${adding}기는 이미 자료가 있는 지난 기수입니다. 다른 기수를 적어 주세요.`);
+      toast.warning(`${adding}기는 이미 자료가 있는 지난 기수입니다. 다른 기수를 적어 주세요.`);
       return;
     }
     if (!cohorts.includes(adding)) setAdded((a) => [...a, adding]);
@@ -111,11 +120,9 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
     return (
       <div key={track} className="quest-track">
         <div className="quest-track-head">
-          <Tag color={TRACK_COLOR[track]} bordered={false}>
-            {track}
-          </Tag>
+          <Tag color={TRACK_COLOR[track]}>{track}</Tag>
           {editable && onNew && (
-            <Button size="small" type="text" icon={<PlusOutlined />} onClick={() => onNew({ cohort, stage, track, type: problemType(stage) })}>
+            <Button size="small" type="text" icon={<PlusIcon size="1em" />} onClick={() => onNew({ cohort, stage, track, type: problemType(stage) })}>
               새 퀘스트
             </Button>
           )}
@@ -132,7 +139,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
                   {TYPE_LABEL[type] ?? type}
                   {editable && onNew && (
                     <button type="button" className="quest-type-add" aria-label={`${track} ${type} 새 퀘스트`} onClick={() => onNew({ cohort, stage, track, type })}>
-                      <PlusOutlined />
+                      <PlusIcon size="1em" />
                     </button>
                   )}
                 </div>
@@ -153,7 +160,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
         {canEdit && onNew && (
           <button type="button" className="quest-cohort quest-cohort-new" onClick={() => setAdding(upcoming)}>
             <span className="quest-cohort-name">
-              <PlusOutlined /> 새 기수 추가
+              <PlusIcon size="1em" /> 새 기수 추가
             </span>
             <span className="quest-cohort-count">예: {upcoming}기 퀘스트 작성</span>
           </button>
@@ -168,29 +175,41 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             </span>
           </button>
         ))}
-        <Modal
-          open={adding !== null}
-          title="새 기수 추가"
-          okText="추가"
-          cancelText="취소"
-          onOk={addCohort}
-          onCancel={() => setAdding(null)}
-          width={360}
-          destroyOnHidden
-        >
-          <p className="quest-new-cohort-hint">퀘스트를 새로 쓸 기수를 적어 주세요. 이미 자료가 있는 지난 기수에는 퀘스트를 추가할 수 없습니다.</p>
-          <InputNumber
-            autoFocus
-            min={1}
-            max={999}
-            precision={0}
-            value={adding}
-            onChange={(v) => setAdding(v ?? upcoming)}
-            onPressEnter={addCohort}
-            addonAfter="기"
-            style={{ width: "100%" }}
-          />
-        </Modal>
+        <Dialog open={adding !== null} onOpenChange={(open) => !open && setAdding(null)}>
+          <DialogContent className="sm:max-w-[360px]">
+            <DialogHeader>
+              <DialogTitle>새 기수 추가</DialogTitle>
+            </DialogHeader>
+            <p className="quest-new-cohort-hint">퀘스트를 새로 쓸 기수를 적어 주세요. 이미 자료가 있는 지난 기수에는 퀘스트를 추가할 수 없습니다.</p>
+            <InputGroup>
+              <InputGroupInput
+                autoFocus
+                type="number"
+                inputMode="numeric"
+                aria-label="기수"
+                min={1}
+                max={999}
+                step={1}
+                value={adding ?? ""}
+                onChange={(e) =>
+                  setAdding(e.target.value === "" ? upcoming : Math.min(999, Math.max(1, Math.trunc(Number(e.target.value)))))
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) addCohort();
+                }}
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupText>기</InputGroupText>
+              </InputGroupAddon>
+            </InputGroup>
+            <DialogFooter>
+              <Button onClick={() => setAdding(null)}>취소</Button>
+              <Button type="primary" onClick={addCohort}>
+                추가
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </nav>
 
       <section className="quest-cohort-view">
@@ -204,7 +223,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             )}
           </div>
           <label className="quest-all-toggle">
-            <Switch size="small" checked={showAll} onChange={setShowAll} />
+            <Switch checked={showAll} onCheckedChange={setShowAll} />
             전체 파일 보기
             <span className="quest-all-count">
               {showAll ? `전체 ${allCount}개` : `최종본 ${finalCount}개`}
@@ -212,42 +231,43 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             </span>
           </label>
         </header>
-        <Modal
-          open={deleting !== null}
-          title={`${cohort}기를 삭제할까요?`}
-          okText="삭제"
-          cancelText="취소"
-          okButtonProps={{ danger: true }}
-          confirmLoading={deleting === "busy"}
-          onOk={() => void removeCohort()}
-          onCancel={() => setDeleting(null)}
-          width={480}
-          destroyOnHidden
-        >
-          {cohortDrafts.length === 0 ? (
-            <p className="quest-new-cohort-hint">이 기수에는 아직 퀘스트가 없습니다. 기수 목록에서만 뺍니다.</p>
-          ) : (
-            <>
-              <p className="quest-new-cohort-hint">앱에서 작성한 퀘스트 {cohortDrafts.length}개와 첨부 파일을 모두 지웁니다. 되돌릴 수 없습니다.</p>
-              <ul className="quest-delete-list">
-                {cohortDrafts.map((f) => (
-                  <li key={f.id}>
-                    {f.draft!.stage} · {f.track} · {f.title}
-                    {f.draft!.driveFileId && <span className="quest-row-badge">드라이브에 올림</span>}
-                  </li>
-                ))}
-              </ul>
-              {uploadedCount > 0 && (
-                <Alert
-                  type="warning"
-                  showIcon
-                  message={`드라이브에 올린 ${uploadedCount}개는 드라이브에 그대로 남습니다(앱 자료만 지웁니다).`}
-                  description="지운 뒤에는 그 파일이 드라이브 자료로 보이고, 이 기수는 지난 기수가 되어 다시 퀘스트를 추가할 수 없습니다. 드라이브 파일은 필요하면 직접 지워 주세요."
-                />
-              )}
-            </>
-          )}
-        </Modal>
+        <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+          <DialogContent className="sm:max-w-[480px]">
+            <DialogHeader>
+              <DialogTitle>{`${cohort}기를 삭제할까요?`}</DialogTitle>
+            </DialogHeader>
+            {cohortDrafts.length === 0 ? (
+              <p className="quest-new-cohort-hint">이 기수에는 아직 퀘스트가 없습니다. 기수 목록에서만 뺍니다.</p>
+            ) : (
+              <>
+                <p className="quest-new-cohort-hint">앱에서 작성한 퀘스트 {cohortDrafts.length}개와 첨부 파일을 모두 지웁니다. 되돌릴 수 없습니다.</p>
+                <ul className="quest-delete-list">
+                  {cohortDrafts.map((f) => (
+                    <li key={f.id}>
+                      {f.draft!.stage} · {f.track} · {f.title}
+                      {f.draft!.driveFileId && <span className="quest-row-badge">드라이브에 올림</span>}
+                    </li>
+                  ))}
+                </ul>
+                {uploadedCount > 0 && (
+                  <Alert>
+                    <TriangleAlertIcon />
+                    <AlertTitle className="line-clamp-none">{`드라이브에 올린 ${uploadedCount}개는 드라이브에 그대로 남습니다(앱 자료만 지웁니다).`}</AlertTitle>
+                    <AlertDescription>
+                      지운 뒤에는 그 파일이 드라이브 자료로 보이고, 이 기수는 지난 기수가 되어 다시 퀘스트를 추가할 수 없습니다. 드라이브 파일은 필요하면 직접 지워 주세요.
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </>
+            )}
+            <DialogFooter>
+              <Button onClick={() => setDeleting(null)}>취소</Button>
+              <Button type="primary" danger loading={deleting === "busy"} onClick={() => void removeCohort()}>
+                삭제
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
         {canEdit && !editable && <p className="quest-past-hint">지난 기수라 퀘스트를 추가할 수 없습니다. 새 퀘스트는 「새 기수 추가」로 만든 기수에서 작성하세요.</p>}
 
         {STAGES.map((kind) => {
@@ -270,7 +290,13 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             </section>
           );
         })}
-        {!editable && current.every((g) => shown(g).length === 0) && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="이 기수에는 보여 줄 자료가 없습니다." />}
+        {!editable && current.every((g) => shown(g).length === 0) && (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>이 기수에는 보여 줄 자료가 없습니다.</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        )}
       </section>
     </div>
   );

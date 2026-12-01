@@ -1,4 +1,14 @@
-import { Alert, Button, Input, Modal, Space } from "antd";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { AppButton as Button } from "@/components/ui/app-button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState } from "react";
 import { Collaboration, CompanyEvidence, Field } from "./Shared";
 import { DecisionButtons, TemplateNotice } from "./WorkShared";
@@ -32,10 +42,11 @@ export function MessageEditor(props: WorkProps) {
   }, [dirty, props.onDirtyChange]);
   if (!draft)
     return (
-      <Alert
-        type="warning"
-        message="저장된 초안이 없습니다. 수신자 선택부터 다시 진행해 주세요."
-      />
+      <Alert>
+        <AlertTitle className="line-clamp-none">
+          저장된 초안이 없습니다. 수신자 선택부터 다시 진행해 주세요.
+        </AlertTitle>
+      </Alert>
     );
   const approved = draft.approvedRevision === draft.revision;
   return (
@@ -85,7 +96,7 @@ export function MessageEditor(props: WorkProps) {
             />
           </Field>
           <Field label="본문">
-            <Input.TextArea
+            <Textarea
               disabled={busy}
               rows={13}
               value={values.body}
@@ -103,7 +114,7 @@ export function MessageEditor(props: WorkProps) {
                   ? "저장하지 않은 변경 있음"
                   : `저장됨 · 버전 ${draft.revision}`}
             </span>
-            <Space>
+            <div className="flex flex-wrap gap-2">
               <Button
                 disabled={!dirty || busy}
                 onClick={() => void execute({ type: "saveDraft", values })}
@@ -138,7 +149,7 @@ export function MessageEditor(props: WorkProps) {
                   검토 완료
                 </Button>
               )}
-            </Space>
+            </div>
           </div>
           {dirty && (
             <p className="meta">
@@ -148,34 +159,48 @@ export function MessageEditor(props: WorkProps) {
           )}
         </section>
       </div>
-      <Modal
-        title="발송 전 최종 확인"
+      <Dialog
         open={send}
-        onCancel={() => !busy && setSend(false)}
-        confirmLoading={busy}
-        cancelButtonProps={{ disabled: busy }}
-        okText="발송 시뮬레이션"
-        cancelText="취소"
-        onOk={async () => {
-          if (
-            await execute({
-              type: "recordSimulatedSend",
-              revision: draft.revision,
-            })
-          )
-            setSend(false);
-        }}
+        onOpenChange={(open) => !open && !busy && setSend(false)}
       >
-        <Alert
-          type="info"
-          message="실제 메일을 보내지 않습니다. 개발용 기록만 저장합니다."
-        />
-        <p>
-          {c.name} · {c.recipient?.name} · {c.recipient?.email}
-        </p>
-        <strong>{draft.subject}</strong>
-        <p className="message-body">{draft.body}</p>
-      </Modal>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>발송 전 최종 확인</DialogTitle>
+          </DialogHeader>
+          <div>
+            <Alert>
+              <AlertTitle className="line-clamp-none">
+                실제 메일을 보내지 않습니다. 개발용 기록만 저장합니다.
+              </AlertTitle>
+            </Alert>
+            <p>
+              {c.name} · {c.recipient?.name} · {c.recipient?.email}
+            </p>
+            <strong>{draft.subject}</strong>
+            <p className="message-body">{draft.body}</p>
+          </div>
+          <DialogFooter>
+            <Button disabled={busy} onClick={() => setSend(false)}>
+              취소
+            </Button>
+            <Button
+              type="primary"
+              loading={busy}
+              onClick={async () => {
+                if (
+                  await execute({
+                    type: "recordSimulatedSend",
+                    revision: draft.revision,
+                  })
+                )
+                  setSend(false);
+              }}
+            >
+              발송 시뮬레이션
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

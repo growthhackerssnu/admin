@@ -37,12 +37,12 @@ const neutrals = ["100", "200", "300", "400", "500", "600", "700", "800", "900"]
 const surfaces = [["목록 바탕", "--ds-surface-canvas"], ["작업·정보", "--ds-surface-details"], ["선택 행", "--ds-surface-selected"], ["선택 선", "--ds-surface-selected-border"]];
 const semantic = [["Success · 진행/성공", "--ds-success"], ["Danger · 오류/정지", "--ds-danger"], ["Warning · 주의/알림", "--ds-warning"], ["Info · 정보/진행 중", "--ds-info"]];
 const type = [
-  ["headline 1", "96px", "ds-headline-1"], ["headline 2", "60px", "ds-headline-2"],
-  ["headline 3", "48px", "ds-headline-3"], ["headline 4", "34px", "ds-headline-4"],
-  ["headline 5", "24px", "ds-headline-5"], ["headline 6", "20px", "ds-headline-6"],
-  ["body 1", "16px", "ds-body-1"], ["body 2", "14px", "ds-body-2"],
-  ["subtitle 1", "16px", "ds-subtitle-1"], ["subtitle 2", "14px", "ds-subtitle-2"],
-  ["button", "14px", "ds-button-text"], ["overline", "10px", "ds-overline"],
+  ["headline 1", "34px", "ds-headline-1"], ["headline 2", "28px", "ds-headline-2"],
+  ["headline 3", "24px", "ds-headline-3"], ["headline 4", "22px", "ds-headline-4"],
+  ["headline 5", "20px", "ds-headline-5"], ["headline 6", "17px", "ds-headline-6"],
+  ["body 1", "15px", "ds-body-1"], ["body 2", "14px", "ds-body-2"],
+  ["subtitle 1", "15px", "ds-subtitle-1"], ["subtitle 2", "13px", "ds-subtitle-2"],
+  ["button", "14px", "ds-button-text"], ["overline", "11px", "ds-overline"],
   ["caption", "12px", "ds-caption"],
 ];
 
@@ -70,7 +70,7 @@ function App() {
       <Palette title="Brand / Action · #01397C 기준" items={brand} /><Palette title="Neutral" items={neutrals} /><Palette title="Workspace surfaces" items={surfaces} /><Palette title="Semantic" items={semantic} />
     </section>
     <Separator />
-    <section><p className="ds-overline">02 / Typography</p><h2 className="ds-headline-5">글씨 위계</h2><p className="ds-body-2 ds-muted">영문 Open Sans · 한글 Noto Sans KR. 아래 크기는 요청한 MDC 기준과 동일합니다.</p>
+    <section><p className="ds-overline">02 / Typography</p><h2 className="ds-headline-5">글씨 위계</h2><p className="ds-body-2 ds-muted">영문 SF Pro · 한글 Apple SD Gothic Neo(윈도는 Noto Sans KR). Apple 크기 체계.</p>
       <div className="ds-type-list">{type.map(([role, size, klass]) => <div className="ds-type-row" key={role}><div className="ds-type-meta"><span>{role}</span><span>{size}</span></div><div className={klass}>Review Workspace 검토 화면</div></div>)}</div>
     </section>
     <Separator />

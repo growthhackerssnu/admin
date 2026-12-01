@@ -1,14 +1,32 @@
-import {
-  Alert,
-  App as AntApp,
-  Button,
-  Drawer,
-  Modal,
-  Select,
-  Skeleton,
-  Tag,
-} from "antd";
+import { CircleAlertIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useConfirmation } from "@/components/ui/confirmation-dialog";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { AppTag as Tag } from "@/components/ui/app-tag";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { OutreachRepository } from "./services/outreachRepository";
 import type { Scenario } from "./models/outreach";
 import { useWorkspace } from "./hooks/useWorkspace";
@@ -34,22 +52,22 @@ export default function App({
   const [search, setSearch] = useState<{ fresh: boolean; startedAt: string }>();
   const dirty = useRef(false);
   const scroll = useRef(0);
-  const { modal, message } = AntApp.useApp();
+  const { confirm, dialog } = useConfirmation();
   useEffect(() => {
-    if (error) void message.error({ content: error, duration: 6 });
-  }, [error, message]);
+    if (error) toast.error(error, { duration: 6000 });
+  }, [error]);
   const onDirtyChange = useCallback((value: boolean) => {
     dirty.current = value;
   }, []);
   function guard(fn: () => void) {
     if (busy) return;
     if (dirty.current)
-      modal.confirm({
+      void confirm({
         title: "저장하지 않은 변경을 버릴까요?",
-        content: "현재 입력은 저장되지 않았습니다.",
+        description: "현재 입력은 저장되지 않았습니다.",
         okText: "변경 버리기",
         cancelText: "계속 편집",
-        onOk: () => {
+        onConfirm: () => {
           dirty.current = false;
           fn();
         },
@@ -75,25 +93,27 @@ export default function App({
       </header>
       <main id="main">
         {error && (
-          <Alert
-            className="feedback"
-            role="alert"
-            type="error"
-            showIcon
-            message={error}
-            description="실패한 저장은 반영되지 않았습니다. 입력을 보존한 채 다시 시도할 수 있습니다."
-            action={
+          <Alert className="feedback" variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle className="line-clamp-none">{error}</AlertTitle>
+            <AlertDescription>
+              실패한 저장은 반영되지 않았습니다. 입력을 보존한 채 다시 시도할 수
+              있습니다.
               <Button
                 disabled={busy}
                 onClick={() => guard(() => void controller.reload())}
               >
                 다시 불러오기
               </Button>
-            }
-          />
+            </AlertDescription>
+          </Alert>
         )}{" "}
         {loading ? (
-          <Skeleton active paragraph={{ rows: 8 }} />
+          <div className="stack" role="status" aria-label="불러오는 중">
+            {Array.from({ length: 8 }, (_, i) => (
+              <Skeleton key={i} className="h-4 w-full" />
+            ))}
+          </div>
         ) : data && cycle && templates ? (
           <fieldset disabled={busy} aria-busy={busy}>
             {detail && c && (
@@ -113,7 +133,7 @@ export default function App({
                 }
                 execute={async (command) => {
                   const ok = await controller.execute(c.id, c.version, command);
-                  if (ok) void message.success("저장했습니다.");
+                  if (ok) toast.success("저장했습니다.");
                   return ok;
                 }}
               />
@@ -133,42 +153,51 @@ export default function App({
             </div>
           </fieldset>
         ) : (
-          !error && <Alert message="표시할 데이터가 없습니다." />
+          !error && (
+            <Alert>
+              <AlertTitle>표시할 데이터가 없습니다.</AlertTitle>
+            </Alert>
+          )
         )}
       </main>
-      <Drawer
-        title="기업 요약"
-        open={panel}
-        width={480}
-        onClose={() => setPanel(false)}
-        footer={
-          <Button
-            type="primary"
-            block
-            onClick={() => {
-              scroll.current = window.scrollY;
-              setPanel(false);
-              setDetail(true);
-              window.scrollTo(0, 0);
-            }}
-          >
-            전체 상세 열기 →
-          </Button>
-        }
-      >
-        {c && cycle && (
-          <div className="stack">
-            <h1>{c.name}</h1>
-            <p className="muted">{c.product}</p>
-            <div>
-              <Tag>{c.route}</Tag>
-              <Status company={c} cycleId={cycle.id} />
-            </div>
-            <p>{c.reason}</p>
-            <History company={c} />
+      <Sheet open={panel} onOpenChange={setPanel}>
+        <SheetContent
+          className="w-full sm:max-w-[480px]"
+          aria-describedby={undefined}
+        >
+          <SheetHeader>
+            <SheetTitle>기업 요약</SheetTitle>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto px-4">
+            {c && cycle && (
+              <div className="stack">
+                <h1>{c.name}</h1>
+                <p className="muted">{c.product}</p>
+                <div>
+                  <Tag>{c.route}</Tag>
+                  <Status company={c} cycleId={cycle.id} />
+                </div>
+                <p>{c.reason}</p>
+                <History company={c} />
+              </div>
+            )}
           </div>
-        )}
-      </Drawer>
+          <SheetFooter>
+            <Button
+              type="primary"
+              block
+              onClick={() => {
+                scroll.current = window.scrollY;
+                setPanel(false);
+                setDetail(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              전체 상세 열기 →
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
       {search && (
         <SearchDialog
           {...search}
@@ -177,83 +206,97 @@ export default function App({
           onSearch={controller.search}
         />
       )}
-      <Modal
-        title="운영·개발 설정"
-        open={settings}
-        onCancel={() => setSettings(false)}
-        footer={<Button onClick={() => setSettings(false)}>닫기</Button>}
-      >
-        <div className="stack">
-          <Alert
-            type="info"
-            message="샘플 모드만 제공됩니다. 인증·실제 발송·백엔드는 미연결입니다."
-          />
-          <p>
-            현재 차수: {cycle?.name || "불러오기 전"}
-            <br />
-            시작:{" "}
-            {cycle?.startedAt
-              ? new Date(cycle.startedAt).toLocaleString("ko-KR")
-              : "미기록"}
-          </p>
-          <p>
-            동일 차수 무응답 기업 추가 컨택 금지
-            <br />
-            지정 템플릿: 모든 경로 미연결
-            <br />
-            수주 확정·Notion 연결: 미정
-          </p>
-          <label>
-            개발 시나리오
-            <Select
-              style={{ width: "100%" }}
-              aria-label="개발 시나리오"
-              value={scenario}
-              disabled={busy}
-              onChange={(v) =>
-                guard(() => {
-                  setDetail(false);
-                  setPanel(false);
-                  setSelected(undefined);
-                  setSearch(undefined);
-                  onScenario(v);
-                })
-              }
-              options={[
-                ["normal", "정상"],
-                ["slow", "느린 요청"],
-                ["empty", "빈 목록"],
-                ["read-error", "조회 실패"],
-                ["save-error", "저장 실패"],
-                ["forbidden", "권한 없음"],
-              ].map(([value, label]) => ({ value, label }))}
-            />
-          </label>
-          <Button
-            danger
-            disabled={busy}
-            onClick={() =>
-              modal.confirm({
-                title: "개발용 데이터를 초기화할까요?",
-                content:
-                  "이 프론트의 샘플 편집과 발송 기록만 초기화합니다. 기존 목업 저장 데이터는 그대로 남습니다.",
-                okText: "초기화",
-                cancelText: "취소",
-                onOk: async () => {
-                  if (await controller.reset()) {
-                    setSelected(undefined);
+      <Dialog open={settings} onOpenChange={setSettings}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>운영·개발 설정</DialogTitle>
+          </DialogHeader>
+          <div className="stack">
+            <Alert>
+              <AlertTitle className="line-clamp-none">
+                샘플 모드만 제공됩니다. 인증·실제 발송·백엔드는 미연결입니다.
+              </AlertTitle>
+            </Alert>
+            <p>
+              현재 차수: {cycle?.name || "불러오기 전"}
+              <br />
+              시작:{" "}
+              {cycle?.startedAt
+                ? new Date(cycle.startedAt).toLocaleString("ko-KR")
+                : "미기록"}
+            </p>
+            <p>
+              동일 차수 무응답 기업 추가 컨택 금지
+              <br />
+              지정 템플릿: 모든 경로 미연결
+              <br />
+              수주 확정·Notion 연결: 미정
+            </p>
+            <label>
+              개발 시나리오
+              <Select
+                value={scenario}
+                disabled={busy}
+                onValueChange={(v) =>
+                  guard(() => {
                     setDetail(false);
                     setPanel(false);
-                    setSettings(false);
-                  }
-                },
-              })
-            }
-          >
-            샘플 데이터 초기화
-          </Button>
-        </div>
-      </Modal>
+                    setSelected(undefined);
+                    setSearch(undefined);
+                    onScenario(v as Scenario);
+                  })
+                }
+              >
+                <SelectTrigger className="w-full" aria-label="개발 시나리오">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[
+                    ["normal", "정상"],
+                    ["slow", "느린 요청"],
+                    ["empty", "빈 목록"],
+                    ["read-error", "조회 실패"],
+                    ["save-error", "저장 실패"],
+                    ["forbidden", "권한 없음"],
+                  ].map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+            <Button
+              danger
+              disabled={busy}
+              onClick={() =>
+                void confirm({
+                  danger: true,
+                  title: "개발용 데이터를 초기화할까요?",
+                  description:
+                    "이 프론트의 샘플 편집과 발송 기록만 초기화합니다. 기존 목업 저장 데이터는 그대로 남습니다.",
+                  okText: "초기화",
+                  cancelText: "취소",
+                  onConfirm: async () => {
+                    if (await controller.reset()) {
+                      setSelected(undefined);
+                      setDetail(false);
+                      setPanel(false);
+                      setSettings(false);
+                    }
+                  },
+                })
+              }
+            >
+              샘플 데이터 초기화
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setSettings(false)}>닫기</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {dialog}
     </>
   );
 }

@@ -1,23 +1,16 @@
 import { NoAccess } from "@/components/ui/no-access";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { LeftOutlined, RightOutlined } from "@ant-design/icons";
+import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import {
-  Alert,
-  App as AntApp,
-  Col,
-  InputNumber,
-  Progress,
-  Row,
-  Skeleton,
-  Space,
-  Statistic,
-  Table,
-  Typography,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { toast } from "sonner";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { WorkspaceTable } from "@/components/ui/workspace-table";
 import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
 import {
@@ -68,7 +61,6 @@ export function AdminCosts() {
   // 입력 중인 LLM 월 한도. null이면 한도 없음.
   const [limitInput, setLimitInput] = useState<number | null>(null);
   const [savingLimit, setSavingLimit] = useState(false);
-  const { message } = AntApp.useApp();
   const accessToken = session?.access_token;
 
   const load = useCallback(async () => {
@@ -108,9 +100,9 @@ export function AdminCosts() {
     try {
       const llmLimit = await setLlmLimit(accessToken, limitInput);
       setSummary({ ...summary, llmLimit });
-      void message.success("LLM 월 한도를 저장했습니다.");
+      toast.success("LLM 월 한도를 저장했습니다.");
     } catch (e) {
-      void message.error(
+      toast.error(
         e instanceof ApiClientError ? e.message : "한도를 저장하지 못했습니다.",
       );
     } finally {
@@ -124,36 +116,20 @@ export function AdminCosts() {
     return <NoAccess what="비용" audience="관리자" />;
   }
 
-  const columns: ColumnsType<CostLine> = [
-    {
-      title: "구분",
-      dataIndex: "category",
-      width: 80,
-      render: (value: CostLine["category"]) => (
-        <Tag color={value === "llm" ? undefined : "blue"}>
-          {CATEGORY_LABEL[value]}
-        </Tag>
-      ),
-    },
-    { title: "항목", dataIndex: "name" },
-    {
-      title: "사용량",
-      key: "usage",
-      render: (_, row) =>
-        row.error ? (
-          <Typography.Text type="danger">{row.error}</Typography.Text>
-        ) : (
-          <Typography.Text type="secondary">{row.usage}</Typography.Text>
-        ),
-    },
-    {
-      title: "비용 (USD)",
-      dataIndex: "costUsd",
-      align: "right",
-      width: 120,
-      render: (value: number | null) => usd(value),
-    },
+  const columns = [
+    { key: "category", label: "구분" },
+    { key: "name", label: "항목" },
+    { key: "usage", label: "사용량" },
+    { key: "costUsd", label: <span className="block text-right">비용 (USD)</span> },
   ];
+  const stats = summary
+    ? [
+        { title: summary.period.current ? "이번 달 합계" : "합계", value: summary.totals.totalUsd },
+        { title: "서버", value: summary.totals.serverUsd },
+        { title: "LLM", value: summary.totals.llmUsd },
+        ...(summary.period.current ? [{ title: "월말 예상", value: summary.totals.forecastUsd }] : []),
+      ]
+    : [];
 
   return (
     <AppShell role="admin" current="admin">
@@ -165,72 +141,49 @@ export function AdminCosts() {
         />
         <AdminNav />
         {error && (
-          <Alert
-            className="feedback"
-            type="error"
-            showIcon
-            message={error}
-            action={<Button onClick={() => void load()}>다시 불러오기</Button>}
-          />
+          <Alert variant="destructive" className="feedback flex items-center gap-3">
+            <CircleAlertIcon />
+            <AlertTitle className="flex-1">{error}</AlertTitle>
+            <Button onClick={() => void load()}>다시 불러오기</Button>
+          </Alert>
         )}
         {summary && !summary.totals.complete && (
-          <Alert
-            className="feedback"
-            type="warning"
-            showIcon
-            message="일부 항목을 불러오지 못해 합계에서 빠졌습니다."
-          />
+          <Alert className="feedback">
+            <TriangleAlertIcon />
+            <AlertTitle>일부 항목을 불러오지 못해 합계에서 빠졌습니다.</AlertTitle>
+          </Alert>
         )}
         <div className="surface">
           {loading || !summary ? (
-            <Skeleton active paragraph={{ rows: 8 }} />
+            <Skeleton className="h-48" />
           ) : (
             <>
-              <Space style={{ marginBottom: 16 }}>
+              <div className="mb-4 flex flex-wrap items-center gap-2">
                 <Button
                   aria-label="지난 달"
-                  icon={<LeftOutlined />}
+                  icon={<ChevronLeftIcon size="1em" />}
                   onClick={() => setMonth(shiftMonth(summary.period.month, -1))}
                 />
-                <Typography.Text strong>
-                  {summary.period.month.replace("-", "년 ")}월
-                </Typography.Text>
+                <strong>{summary.period.month.replace("-", "년 ")}월</strong>
                 <Button
                   aria-label="다음 달"
-                  icon={<RightOutlined />}
+                  icon={<ChevronRightIcon size="1em" />}
                   disabled={summary.period.current}
                   onClick={() => setMonth(shiftMonth(summary.period.month, 1))}
                 />
-                <Typography.Text type="secondary">
+                <span className="text-muted-foreground">
                   {formatDate(summary.period.start)} ~{" "}
                   {formatDate(summary.period.end)} (UTC)
-                </Typography.Text>
-              </Space>
-              <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-                <Col xs={12} md={6}>
-                  <Statistic
-                    title={summary.period.current ? "이번 달 합계" : "합계"}
-                    value={usd(summary.totals.totalUsd)}
-                  />
-                </Col>
-                <Col xs={12} md={6}>
-                  <Statistic
-                    title="서버"
-                    value={usd(summary.totals.serverUsd)}
-                  />
-                </Col>
-                <Col xs={12} md={6}>
-                  <Statistic title="LLM" value={usd(summary.totals.llmUsd)} />
-                </Col>
-                {summary.period.current && (
-                  <Col xs={12} md={6}>
-                    <Statistic
-                      title="월말 예상"
-                      value={usd(summary.totals.forecastUsd)}
-                    />
-                  </Col>
-                )}
-              </Row>
+                </span>
+              </div>
+              <dl className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+                {stats.map((stat) => (
+                  <div key={stat.title}>
+                    <dt className="ds-caption text-muted-foreground">{stat.title}</dt>
+                    <dd className="ds-headline-4 m-0">{usd(stat.value)}</dd>
+                  </div>
+                ))}
+              </dl>
               {summary.period.current && (
                 <LlmLimitPanel
                   limit={summary.llmLimit}
@@ -240,21 +193,34 @@ export function AdminCosts() {
                   saving={savingLimit}
                 />
               )}
-              <Table
-                rowKey="key"
-                dataSource={summary.lines}
-                scroll={{ x: "max-content" }}
-                columns={columns}
-                pagination={false}
-              />
-              <Typography.Paragraph type="secondary" style={{ marginTop: 16 }}>
+              <WorkspaceTable caption="비용 항목" columns={columns}>
+                {summary.lines.map((row) => (
+                  <TableRow key={row.key}>
+                    <TableCell className="w-20">
+                      <Tag color={row.category === "llm" ? undefined : "blue"}>
+                        {CATEGORY_LABEL[row.category]}
+                      </Tag>
+                    </TableCell>
+                    <TableCell>{row.name}</TableCell>
+                    <TableCell>
+                      {row.error ? (
+                        <span className="text-destructive">{row.error}</span>
+                      ) : (
+                        <span className="text-muted-foreground">{row.usage}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="w-30 text-right">{usd(row.costUsd)}</TableCell>
+                  </TableRow>
+                ))}
+              </WorkspaceTable>
+              <p className="mt-4 text-muted-foreground">
                 LLM 비용은 백엔드가 기록한 Gemini 호출 사용량 기준입니다
                 {summary.llmTrackingSince
                   ? ` (${formatDate(summary.llmTrackingSince)}부터 기록)`
                   : " (아직 기록된 호출이 없습니다)"}
                 . Vercel·Supabase·Inngest·Resend는 각 서비스 대시보드에서
                 확인해야 합니다.
-              </Typography.Paragraph>
+              </p>
             </>
           )}
         </div>
@@ -284,41 +250,52 @@ function LlmLimitPanel({
         : 0;
   return (
     <div style={{ marginBottom: 24 }}>
-      <Typography.Title level={5}>LLM 월 한도</Typography.Title>
+      <h5 className="ds-headline-6">LLM 월 한도</h5>
       {limit.limitUsd === null ? (
-        <Typography.Paragraph type="secondary">
+        <p className="text-muted-foreground">
           한도 없음 · 이번 달 {usd(limit.spentUsd)} 사용
-        </Typography.Paragraph>
+        </p>
       ) : (
         <>
-          <Progress
-            percent={Math.round(percent * 10) / 10}
-            status={percent >= 100 ? "exception" : "normal"}
-          />
-          <Typography.Paragraph type="secondary">
+          <div className="flex items-center gap-3">
+            <Progress
+              value={percent}
+              className={percent >= 100 ? "[&>[data-slot=progress-indicator]]:bg-destructive" : undefined}
+            />
+            <span className="ds-caption tabular-nums">{Math.round(percent * 10) / 10}%</span>
+          </div>
+          <p className="text-muted-foreground">
             {usd(limit.spentUsd)} / {usd(limit.limitUsd)}
             {limit.alerted ? " · 이번 달 50% 알림을 보냈습니다" : ""}
-          </Typography.Paragraph>
+          </p>
         </>
       )}
-      <Space wrap>
-        <InputNumber
-          min={0}
-          step={1}
-          prefix="$"
-          placeholder="비워 두면 한도 없음"
-          value={value}
-          onChange={(next) => onChange(typeof next === "number" ? next : null)}
-          style={{ width: 200 }}
-        />
+      <div className="flex flex-wrap items-center gap-2">
+        <InputGroup className="w-[200px]">
+          <InputGroupAddon>
+            <InputGroupText>$</InputGroupText>
+          </InputGroupAddon>
+          <InputGroupInput
+            type="number"
+            min={0}
+            step={1}
+            aria-label="LLM 월 한도 (USD)"
+            placeholder="비워 두면 한도 없음"
+            value={value ?? ""}
+            onChange={(event) => {
+              const next = event.target.valueAsNumber;
+              onChange(Number.isFinite(next) ? Math.max(0, next) : null);
+            }}
+          />
+        </InputGroup>
         <Button type="primary" loading={saving} onClick={onSave}>
           저장
         </Button>
-      </Space>
-      <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
+      </div>
+      <p className="mt-2 text-muted-foreground">
         이번 달(UTC) LLM 추정 비용이 한도에 닿으면 Gemini 호출을 멈춥니다. 50%를
         넘으면 총무·대외협력 팀장에게 Slack DM으로 한 번 알립니다.
-      </Typography.Paragraph>
+      </p>
     </div>
   );
 }

@@ -2,7 +2,9 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { AppRoleContext } from "@/components/ui/app-shell";
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
-import { Alert, Skeleton } from "antd";
+import { CircleAlertIcon } from "lucide-react";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
 import { APP_LABEL, appAudience, reachableApps, type AppKey } from "@dhbot/ui-shell";
 import { NoAccess } from "@/components/ui/no-access";
 import { ApiClientError, getMe, type Me } from "../lib/api";
@@ -57,7 +59,11 @@ export function RequireApp({
   if (session === undefined || (!me && !error)) {
     return (
       <main>
-        <Skeleton active paragraph={{ rows: 6 }} />
+        <div className="grid gap-3" aria-busy="true">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-4" />
+          ))}
+        </div>
       </main>
     );
   }
@@ -65,12 +71,11 @@ export function RequireApp({
   if (!me) {
     return (
       <main>
-        <Alert
-          type="error"
-          showIcon
-          message={error ?? "계정 정보를 불러오지 못했습니다."}
-          action={<Button onClick={() => void signOut()}>로그아웃</Button>}
-        />
+        <Alert variant="destructive" className="flex items-center gap-3">
+          <CircleAlertIcon />
+          <AlertTitle className="flex-1">{error ?? "계정 정보를 불러오지 못했습니다."}</AlertTitle>
+          <Button onClick={() => void signOut()}>로그아웃</Button>
+        </Alert>
       </main>
     );
   }

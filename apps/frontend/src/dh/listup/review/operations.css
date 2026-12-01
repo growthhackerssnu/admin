@@ -129,7 +129,7 @@
 
 /* 대협봇 파이프라인 수도꼭지: 수집 → 자동 제외 → 조사 */
 .uw-valves { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.uw-valve { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--ds-gray-200); border-radius: 10px; background: var(--background); }
+.uw-valve { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--ds-gray-200); border-radius: var(--ds-radius-md); background: var(--background); }
 .uw-valve[data-paused] { background: var(--ds-surface-canvas); }
 .uw-valve-head { display: flex; align-items: flex-start; gap: 10px; }
 .uw-valve-head > div { flex: 1; display: flex; flex-direction: column; }

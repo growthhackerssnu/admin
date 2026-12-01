@@ -1,16 +1,15 @@
-import {
-  App as AntApp,
-  Alert,
-  Button,
-  Checkbox,
-  Collapse,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Select,
-  Skeleton,
-} from "antd";
+import { CircleAlertIcon, InfoIcon } from "lucide-react";
+import { toast } from "sonner";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useConfirmation } from "@/components/ui/confirmation-dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
@@ -58,16 +57,18 @@ function LinkedList({
       </legend>
       <div className="pr-linked">
         {items.map((item) => (
-          <Checkbox
-            key={item.id}
-            checked={!hidden.includes(item.id)}
-            onChange={(event) =>
-              onChange(event.target.checked ? hidden.filter((id) => id !== item.id) : [...hidden, item.id])
-            }
-          >
-            {item.label}
-            {item.sub && <small> {item.sub}</small>}
-          </Checkbox>
+          <label key={item.id} className="inline-flex items-center gap-2">
+            <Checkbox
+              checked={!hidden.includes(item.id)}
+              onCheckedChange={(checked) =>
+                onChange(checked === true ? hidden.filter((id) => id !== item.id) : [...hidden, item.id])
+              }
+            />
+            <span>
+              {item.label}
+              {item.sub && <small> {item.sub}</small>}
+            </span>
+          </label>
         ))}
       </div>
     </fieldset>
@@ -78,7 +79,9 @@ export default function SiteEditor() {
   const role = useAppRole();
   const session = useSession();
   const navigate = useNavigate();
-  const { message } = AntApp.useApp();
+  const { confirm, dialog } = useConfirmation();
+  // 운영 기수 칸에 입력 중인 글자(비우거나 범위를 벗어나도 입력은 이어지게). 칸을 떠나면 저장된 값으로 돌아간다.
+  const [cohortDraft, setCohortDraft] = useState<string | null>(null);
   const [content, setContent] = useState<SiteContent>(EMPTY_CONTENT);
   const [lists, setLists] = useState<SiteLists | null>(null);
   const [records, setRecords] = useState<PublicProject[]>([]);
@@ -171,9 +174,9 @@ export default function SiteEditor() {
       setRecordsDirty(false);
       setDirty(false);
       setDraftPending(saved.draft.pending);
-      message.success("초안에 저장했습니다. 미리보기·공개에서 공개하면 홈페이지에 반영됩니다.");
+      toast.success("초안에 저장했습니다. 미리보기·공개에서 공개하면 홈페이지에 반영됩니다.");
     } catch (err) {
-      message.error(err instanceof Error ? err.message : "저장하지 못했습니다.");
+      toast.error(err instanceof Error ? err.message : "저장하지 못했습니다.");
     } finally {
       setSaving(false);
     }
@@ -214,32 +217,32 @@ export default function SiteEditor() {
             </>
           }
         />
-        {error && <Alert type="error" showIcon message={error} />}
-        {draftPending && (
-          <Alert
-            type="info"
-            showIcon
-            message="아직 공개하지 않은 변경이 있습니다. 관리자·PR 팀장이 '미리보기·공개'에서 확인하고 공개해야 ghsnu.com에 보입니다."
-            action={
-              <Button size="small" onClick={() => navigate("/pr/publish")}>
-                미리보기·공개
-              </Button>
-            }
-          />
+        {error && (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{error}</AlertTitle>
+          </Alert>
         )}
+        {draftPending && (
+          <Alert className="flex items-center gap-3">
+            <InfoIcon />
+            <AlertTitle className="line-clamp-none flex-1">
+              아직 공개하지 않은 변경이 있습니다. 관리자·PR 팀장이 '미리보기·공개'에서 확인하고 공개해야 ghsnu.com에 보입니다.
+            </AlertTitle>
+            <Button size="small" onClick={() => navigate("/pr/publish")}>
+              미리보기·공개
+            </Button>
+          </Alert>
+        )}
+        {dialog}
         {!lists ? (
-          !error && <Skeleton active paragraph={{ rows: 10 }} />
+          !error && <Skeleton className="h-64" />
         ) : (
           <div className="pr-editor__body">
-            <Collapse
-              className="pr-editor__form"
-              size="small"
-              defaultActiveKey={["page"]}
-              items={[
-                {
-                  key: "page",
-                  label: "페이지 글자·이미지",
-                  children: (
+            <Accordion type="multiple" defaultValue={["page"]} className="pr-editor__form">
+              <AccordionItem value="page">
+                <AccordionTrigger className="py-2">페이지 글자·이미지</AccordionTrigger>
+                <AccordionContent>
                     <div className="pr-group">
                       <p className="pr-hint">
                         오른쪽에서 점선 테두리가 생기는 글자는 눌러서 바로 고칩니다. 이미지는 누르면 새 주소를 넣을 수 있습니다.
@@ -248,22 +251,25 @@ export default function SiteEditor() {
                       <p className="pr-hint">
                         이 페이지에서 고친 블록 {editedBlocks.length}개
                         {editedBlocks.length > 0 && (
-                          <Popconfirm title="이 페이지에서 고친 내용을 모두 원본으로 되돌릴까요? 저장해야 반영됩니다." onConfirm={resetPage}>
-                            <Button size="small" type="link">
-                              원본으로 되돌리기
-                            </Button>
-                          </Popconfirm>
+                          <Button
+                            size="small"
+                            type="link"
+                            onClick={async () => {
+                              if (await confirm("이 페이지에서 고친 내용을 모두 원본으로 되돌릴까요? 저장해야 반영됩니다.", "원본으로 되돌리기", "확인"))
+                                resetPage();
+                            }}
+                          >
+                            원본으로 되돌리기
+                          </Button>
                         )}
                       </p>
                     </div>
-                  ),
-                },
-                ...(requests
-                  ? [
-                      {
-                        key: "requests",
-                        label: `공개 소개 승인 요청 (${requests.filter((r) => r.status === "pending").length})`,
-                        children: (
+                </AccordionContent>
+              </AccordionItem>
+              {requests && (
+              <AccordionItem value="requests">
+                <AccordionTrigger className="py-2">{`공개 소개 승인 요청 (${requests.filter((r) => r.status === "pending").length})`}</AccordionTrigger>
+                <AccordionContent>
                           <ProjectRequests
                             requests={requests}
                             onReviewed={(done) => setRequests(requests.map((r) => (r.id === done.id ? done : r)))}
@@ -277,14 +283,12 @@ export default function SiteEditor() {
                               );
                             }}
                           />
-                        ),
-                      },
-                    ]
-                  : []),
-                {
-                  key: "projects",
-                  label: "프로젝트 (공개 소개)",
-                  children: (
+                </AccordionContent>
+              </AccordionItem>
+              )}
+              <AccordionItem value="projects">
+                <AccordionTrigger className="py-2">프로젝트 (공개 소개)</AccordionTrigger>
+                <AccordionContent>
                     <ProjectsEditor
                       records={records}
                       whitepapers={whitepapers}
@@ -299,28 +303,36 @@ export default function SiteEditor() {
                         setDirty(true);
                       }}
                     />
-                  ),
-                },
-                {
-                  key: "term",
-                  label: `운영 기수 (${content.term?.cohort ?? lists.leaders?.cohort ?? "-"}기)`,
-                  children: (
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="term">
+                <AccordionTrigger className="py-2">{`운영 기수 (${content.term?.cohort ?? lists.leaders?.cohort ?? "-"}기)`}</AccordionTrigger>
+                <AccordionContent>
                     <div className="pr-group">
                       <p className="pr-hint">
                         이 기수의 회장·부회장 정보가 인사말·하단 연락처에 자동으로 들어갑니다. 임기가 바뀌면 숫자만 바꾸고
                         저장하세요(사진·이름은 그핵드인, 전화번호는 명단에서 가져옵니다).
                       </p>
-                      <InputNumber
-                        min={1}
-                        max={99}
-                        addonAfter="기"
-                        value={content.term?.cohort ?? lists.leaders?.cohort}
-                        onChange={(cohort) => {
-                          if (typeof cohort !== "number") return;
-                          setContent({ ...content, term: { cohort } });
-                          setDirty(true);
-                        }}
-                      />
+                      <InputGroup className="w-32">
+                        <InputGroupInput
+                          type="number"
+                          min={1}
+                          max={99}
+                          aria-label="운영 기수"
+                          value={cohortDraft ?? String(content.term?.cohort ?? lists.leaders?.cohort ?? "")}
+                          onChange={(event) => {
+                            setCohortDraft(event.target.value);
+                            const cohort = Number(event.target.value);
+                            if (event.target.value === "" || !Number.isInteger(cohort) || cohort < 1 || cohort > 99) return;
+                            setContent({ ...content, term: { cohort } });
+                            setDirty(true);
+                          }}
+                          onBlur={() => setCohortDraft(null)}
+                        />
+                        <InputGroupAddon align="inline-end">
+                          <InputGroupText>기</InputGroupText>
+                        </InputGroupAddon>
+                      </InputGroup>
                       {lists.leaders && (
                         <p className="pr-hint">
                           {content.term && content.term.cohort !== lists.leaders.cohort
@@ -332,12 +344,11 @@ export default function SiteEditor() {
                         </p>
                       )}
                     </div>
-                  ),
-                },
-                {
-                  key: "members",
-                  label: "멤버 (그핵드인)",
-                  children: (
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="members">
+                <AccordionTrigger className="py-2">멤버 (그핵드인)</AccordionTrigger>
+                <AccordionContent>
                     <LinkedList
                       source="그핵드인 명단 — acting이 맨 앞"
                       items={lists.people.map((p) => ({
@@ -351,21 +362,29 @@ export default function SiteEditor() {
                         setDirty(true);
                       }}
                     />
-                  ),
-                },
-              ]}
-            />
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
             <section className="pr-editor__preview-wrap">
               <Select
-                className="pr-editor__page"
                 value={file}
-                options={SITE_PAGES.map((p) => ({ value: p.file, label: p.label }))}
-                onChange={(next) => {
+                onValueChange={(next) => {
                   setFile(next);
                   setFrameSrc(next);
                   setFrameKey((key) => key + 1);
                 }}
-              />
+              >
+                <SelectTrigger className="pr-editor__page">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SITE_PAGES.map((p) => (
+                    <SelectItem key={p.file} value={p.file}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <iframe
                 key={`${frameSrc}:${frameKey}`}
                 ref={frame}
@@ -376,35 +395,47 @@ export default function SiteEditor() {
             </section>
           </div>
         )}
-        <Modal
-          open={!!image}
-          title="이미지 바꾸기"
-          okText="바꾸기"
-          cancelText="취소"
-          onCancel={() => setImage(null)}
-          onOk={() => {
-            if (image)
-              frame.current?.contentWindow?.postMessage(
-                { type: "ghs-image-set", id: image.id, index: image.index, src: image.src },
-                window.location.origin,
-              );
-            setImage(null);
-          }}
-        >
-          <div className="pi-row">
-            <Input
-              placeholder="https://…"
-              value={image?.src}
-              onChange={(event) => setImage((current) => current && { ...current, src: event.target.value })}
-            />
-            <Button onClick={imagePicker.pick} loading={imageUpload.progress !== null}>
-              파일 올리기
-            </Button>
-            {imagePicker.input}
-          </div>
-          {imageUpload.error && <Alert type="error" showIcon message={imageUpload.error} style={{ marginTop: 8 }} />}
-          {image?.src && <img className="pr-image-preview" src={image.src} alt="" />}
-        </Modal>
+        <Dialog open={!!image} onOpenChange={(open) => !open && setImage(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>이미지 바꾸기</DialogTitle>
+            </DialogHeader>
+            <div className="pi-row">
+              <Input
+                placeholder="https://…"
+                value={image?.src ?? ""}
+                onChange={(event) => setImage((current) => current && { ...current, src: event.target.value })}
+              />
+              <Button onClick={imagePicker.pick} loading={imageUpload.progress !== null}>
+                파일 올리기
+              </Button>
+              {imagePicker.input}
+            </div>
+            {imageUpload.error && (
+              <Alert variant="destructive">
+                <CircleAlertIcon />
+                <AlertTitle>{imageUpload.error}</AlertTitle>
+              </Alert>
+            )}
+            {image?.src && <img className="pr-image-preview" src={image.src} alt="" />}
+            <DialogFooter>
+              <Button onClick={() => setImage(null)}>취소</Button>
+              <Button
+                type="primary"
+                onClick={() => {
+                  if (image)
+                    frame.current?.contentWindow?.postMessage(
+                      { type: "ghs-image-set", id: image.id, index: image.index, src: image.src },
+                      window.location.origin,
+                    );
+                  setImage(null);
+                }}
+              >
+                바꾸기
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </AppShell>
   );

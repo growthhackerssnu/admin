@@ -1,16 +1,35 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { CircleAlertIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
-  App as AntApp,
-  Alert,
-  Empty,
-  Input,
-  Modal,
-  Segmented,
-  Space,
-  Table,
-} from "antd";
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { WorkspaceTable } from "@/components/ui/workspace-table";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { PersonLink } from "../../lib/PersonLink";
@@ -49,7 +68,6 @@ export function AdminQueue({
 } = {}) {
   const session = useSession();
   const navigate = useNavigate();
-  const { message, modal } = AntApp.useApp();
 
   const [me, setMe] = useState<Me>();
   const [requests, setRequests] = useState<AdminEditRequest[]>();
@@ -60,6 +78,9 @@ export function AdminQueue({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [detail, setDetail] = useState<AdminEditRequest | null>(null);
   const [busy, setBusy] = useState(false);
+  const [rejectId, setRejectId] = useState<string | null>(null);
+  const [rejectNote, setRejectNote] = useState("");
+  const [rejecting, setRejecting] = useState(false);
 
   async function load(token: string) {
     const [meResult, requestsResult] = await Promise.all([
@@ -118,12 +139,12 @@ export function AdminQueue({
     setBusy(true);
     try {
       await approveEditRequest(id, reviewNote, session.access_token);
-      message.success("승인 완료. Notion에 반영됐습니다.");
+      toast.success("승인 완료. Notion에 반영됐습니다.");
       setDetail(null);
       setSelectedIds((ids) => ids.filter((i) => i !== id));
       await reload();
     } catch (e) {
-      message.error(
+      toast.error(
         e instanceof ApiClientError ? e.message : "승인에 실패했습니다.",
       );
     } finally {
@@ -132,35 +153,30 @@ export function AdminQueue({
   }
 
   function handleReject(id: string) {
-    let reviewNote = "";
-    modal.confirm({
-      title: "반려 사유를 입력하세요",
-      content: (
-        <Input.TextArea
-          rows={3}
-          onChange={(e) => (reviewNote = e.target.value)}
-        />
-      ),
-      okText: "반려",
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        if (!reviewNote.trim() || !session) {
-          message.error("반려 사유를 입력하세요.");
-          return Promise.reject(new Error("사유 없음"));
-        }
-        try {
-          await rejectEditRequest(id, reviewNote.trim(), session.access_token);
-          message.success("반려 처리했습니다.");
-          setDetail(null);
-          await reload();
-        } catch (e) {
-          message.error(
-            e instanceof ApiClientError ? e.message : "반려에 실패했습니다.",
-          );
-          throw e;
-        }
-      },
-    });
+    setRejectNote("");
+    setRejectId(id);
+  }
+
+  async function confirmReject() {
+    if (!rejectId) return;
+    if (!rejectNote.trim() || !session) {
+      toast.error("반려 사유를 입력하세요.");
+      return;
+    }
+    setRejecting(true);
+    try {
+      await rejectEditRequest(rejectId, rejectNote.trim(), session.access_token);
+      toast.success("반려 처리했습니다.");
+      setRejectId(null);
+      setDetail(null);
+      await reload();
+    } catch (e) {
+      toast.error(
+        e instanceof ApiClientError ? e.message : "반려에 실패했습니다.",
+      );
+    } finally {
+      setRejecting(false);
+    }
   }
 
   async function handleBulkApprove() {
@@ -170,11 +186,11 @@ export function AdminQueue({
       for (const id of selectedIds) {
         await approveEditRequest(id, undefined, session.access_token);
       }
-      message.success(`${selectedIds.length}건 일괄 승인 완료.`);
+      toast.success(`${selectedIds.length}건 일괄 승인 완료.`);
       setSelectedIds([]);
       await reload();
     } catch (e) {
-      message.error(
+      toast.error(
         e instanceof ApiClientError
           ? e.message
           : "일괄 승인 중 일부가 실패했습니다.",
@@ -193,36 +209,57 @@ export function AdminQueue({
     return (
       <div className="auth-page">
         <div className="auth-card">
-          <Alert
-            type="error"
-            showIcon
-            message={error ?? "승인 큐를 불러오지 못했습니다."}
-            action={<Button onClick={() => void signOut()}>로그아웃</Button>}
-          />
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{error ?? "승인 큐를 불러오지 못했습니다."}</AlertTitle>
+            <AlertDescription>
+              <Button onClick={() => void signOut()}>로그아웃</Button>
+            </AlertDescription>
+          </Alert>
         </div>
       </div>
     );
   }
 
+  const selectable = filtered.filter((r) => r.status === "pending");
+  const allSelected =
+    selectable.length > 0 && selectable.every((r) => selectedIds.includes(r.id));
+  const someSelected = selectable.some((r) => selectedIds.includes(r.id));
+
   const body = (
       <>
         <div className="filters">
-          <Segmented
+          <ToggleGroup
+            type="single"
+            variant="outline"
             value={statusFilter}
-            onChange={(value) => setStatusFilter(value as StatusFilter)}
-            options={[
-              { label: `전체 (${counts.all})`, value: "all" },
-              { label: `대기중 (${counts.pending})`, value: "pending" },
-              { label: `승인됨 (${counts.approved})`, value: "approved" },
-              { label: `반려됨 (${counts.rejected})`, value: "rejected" },
-            ]}
-          />
-          <Input.Search
-            placeholder="요청자 이름 검색"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            allowClear
-          />
+            onValueChange={(value) =>
+              value && setStatusFilter(value as StatusFilter)
+            }
+          >
+            <ToggleGroupItem value="all">전체 ({counts.all})</ToggleGroupItem>
+            <ToggleGroupItem value="pending">
+              대기중 ({counts.pending})
+            </ToggleGroupItem>
+            <ToggleGroupItem value="approved">
+              승인됨 ({counts.approved})
+            </ToggleGroupItem>
+            <ToggleGroupItem value="rejected">
+              반려됨 ({counts.rejected})
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <InputGroup>
+            <InputGroupInput
+              type="search"
+              placeholder="요청자 이름 검색"
+              aria-label="요청자 이름 검색"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+          </InputGroup>
         </div>
 
         {selectedIds.length > 0 && (
@@ -231,44 +268,77 @@ export function AdminQueue({
             style={{ borderTop: "none", marginTop: 0, paddingTop: 0 }}
           >
             <span>{selectedIds.length}건 선택됨</span>
-            <Space>
+            <div className="flex gap-2">
               <Button type="primary" loading={busy} onClick={handleBulkApprove}>
                 선택 일괄 승인
               </Button>
-            </Space>
+            </div>
           </div>
         )}
 
         {filtered.length === 0 ? (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="조건에 맞는 요청이 없습니다"
-            style={{ marginTop: 48 }}
-          />
+          <Empty style={{ marginTop: 48 }}>
+            <EmptyHeader>
+              <EmptyTitle>조건에 맞는 요청이 없습니다</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         ) : (
-          <Table
-            rowKey="id"
-            dataSource={filtered}
-            pagination={false}
-            // 좁은 화면에선 표를 가로로 밀어서 본다(열을 줄이지 않는다).
-            scroll={{ x: "max-content" }}
-            onRow={(record) => ({
-              onClick: () => setDetail(record),
-              style: { cursor: "pointer" },
-            })}
-            rowSelection={{
-              selectedRowKeys: selectedIds,
-              onChange: (keys) => setSelectedIds(keys as string[]),
-              getCheckboxProps: (record) => ({
-                disabled: record.status !== "pending",
-              }),
-            }}
+          // 좁은 화면에선 표를 가로로 밀어서 본다(열을 줄이지 않는다).
+          <WorkspaceTable
+            caption="승인 큐"
             columns={[
               {
-                title: "요청자",
-                dataIndex: "requesterName",
-                render: (_, record) => (
-                  // 행을 누르면 상세가 열리므로 프로필 링크는 행 클릭을 막는다.
+                key: "select",
+                label: (
+                  <Checkbox
+                    aria-label="전체 선택"
+                    disabled={selectable.length === 0}
+                    checked={
+                      allSelected ? true : someSelected ? "indeterminate" : false
+                    }
+                    onCheckedChange={(checked) => {
+                      const ids = selectable.map((r) => r.id);
+                      setSelectedIds((prev) =>
+                        checked === true
+                          ? [...new Set([...prev, ...ids])]
+                          : prev.filter((id) => !ids.includes(id)),
+                      );
+                    }}
+                  />
+                ),
+              },
+              { key: "requesterName", label: "요청자" },
+              { key: "requesterCohort", label: "기수" },
+              { key: "submittedAt", label: "요청일시" },
+              { key: "diff", label: "변경 항목" },
+              { key: "status", label: "상태" },
+            ]}
+          >
+            {filtered.map((record) => (
+              <TableRow
+                key={record.id}
+                onClick={() => setDetail(record)}
+                style={{ cursor: "pointer" }}
+                data-state={
+                  selectedIds.includes(record.id) ? "selected" : undefined
+                }
+              >
+                <TableCell onClick={(event) => event.stopPropagation()}>
+                  <Checkbox
+                    aria-label={`${record.requesterName} 선택`}
+                    disabled={record.status !== "pending"}
+                    checked={selectedIds.includes(record.id)}
+                    onCheckedChange={(checked) =>
+                      setSelectedIds((prev) =>
+                        checked === true
+                          ? [...prev, record.id]
+                          : prev.filter((id) => id !== record.id),
+                      )
+                    }
+                  />
+                </TableCell>
+                <TableCell>
+                  {/* 행을 누르면 상세가 열리므로 프로필 링크는 행 클릭을 막는다. */}
                   <span onClick={(event) => event.stopPropagation()}>
                     <PersonLink
                       avatar
@@ -278,80 +348,94 @@ export function AdminQueue({
                       photo={record.requesterPhoto}
                     />
                   </span>
-                ),
-              },
-              {
-                title: "기수",
-                dataIndex: "requesterCohort",
-                render: (v: string | null) => (v ? `${v}기` : "-"),
-              },
-              {
-                title: "요청일시",
-                dataIndex: "submittedAt",
-                render: (value: string) =>
-                  new Date(value).toLocaleString("ko-KR"),
-              },
-              {
-                title: "변경 항목",
-                render: (_, record) => summarizeDiff(record.diff),
-              },
-              {
-                title: "상태",
-                dataIndex: "status",
-                render: (status: EditRequestStatus) => (
-                  <EditRequestStatusTag status={status} />
-                ),
-              },
-            ]}
-          />
+                </TableCell>
+                <TableCell>
+                  {record.requesterCohort ? `${record.requesterCohort}기` : "-"}
+                </TableCell>
+                <TableCell>
+                  {new Date(record.submittedAt).toLocaleString("ko-KR")}
+                </TableCell>
+                <TableCell>{summarizeDiff(record.diff)}</TableCell>
+                <TableCell>
+                  <EditRequestStatusTag status={record.status} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </WorkspaceTable>
         )}
 
-        <Modal
+        <Dialog
           open={detail !== null}
-          onCancel={() => setDetail(null)}
-          width="min(720px, calc(100vw - 24px))"
-          title={
-            detail
-              ? `${detail.requesterName}(${detail.requesterCohort ?? "-"}기) 수정 요청`
-              : ""
-          }
-          footer={
-            detail?.status === "pending"
-              ? [
-                  <Button
-                    key="reject"
-                    danger
-                    disabled={busy}
-                    onClick={() => detail && handleReject(detail.id)}
-                  >
-                    반려
-                  </Button>,
-                  <Button
-                    key="approve"
-                    type="primary"
-                    loading={busy}
-                    onClick={() => detail && handleApprove(detail.id)}
-                  >
-                    승인
-                  </Button>,
-                ]
-              : null
-          }
+          onOpenChange={(open) => !open && setDetail(null)}
         >
-          {detail && (
-            <EditRequestDiff
-              diff={detail.diff}
-              newOptions={detail.newOptions}
+          <DialogContent className="sm:max-w-[min(720px,calc(100vw-24px))]">
+            <DialogHeader>
+              <DialogTitle>
+                {detail
+                  ? `${detail.requesterName}(${detail.requesterCohort ?? "-"}기) 수정 요청`
+                  : ""}
+              </DialogTitle>
+            </DialogHeader>
+            {detail && (
+              <EditRequestDiff
+                diff={detail.diff}
+                newOptions={detail.newOptions}
+              />
+            )}
+            {detail && detail.status === "rejected" && detail.reviewNote && (
+              <Alert style={{ marginTop: 16 }}>
+                <TriangleAlertIcon />
+                <AlertTitle>{`반려 사유: ${detail.reviewNote}`}</AlertTitle>
+              </Alert>
+            )}
+            {detail?.status === "pending" && (
+              <DialogFooter>
+                <Button
+                  danger
+                  disabled={busy}
+                  onClick={() => detail && handleReject(detail.id)}
+                >
+                  반려
+                </Button>
+                <Button
+                  type="primary"
+                  loading={busy}
+                  onClick={() => detail && handleApprove(detail.id)}
+                >
+                  승인
+                </Button>
+              </DialogFooter>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        <AlertDialog
+          open={rejectId !== null}
+          onOpenChange={(open) => !open && !rejecting && setRejectId(null)}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>반려 사유를 입력하세요</AlertDialogTitle>
+            </AlertDialogHeader>
+            <Textarea
+              rows={3}
+              aria-label="반려 사유"
+              value={rejectNote}
+              onChange={(e) => setRejectNote(e.target.value)}
             />
-          )}
-          {detail && detail.status === "rejected" && detail.reviewNote && (
-            <Alert
-              style={{ marginTop: 16 }}
-              type="warning"
-              message={`반려 사유: ${detail.reviewNote}`}
-            />
-          )}
-        </Modal>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={rejecting}>취소</AlertDialogCancel>
+              <Button
+                type="primary"
+                danger
+                loading={rejecting}
+                onClick={() => void confirmReject()}
+              >
+                반려
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </>
   );
   if (embedded) return body;

@@ -48,10 +48,12 @@
   font-size: var(--ds-type-caption);
   font-variant-numeric: tabular-nums;
 }
-.nut-period-select.ant-select {
+.nut-period-select .nut-select__trigger {
+  height: auto;
   margin-left: -11px;
-}
-.nut-period-select .ant-select-selection-item {
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
   font-size: var(--ds-type-headline-5);
   font-weight: 700;
   color: var(--ds-text-strong);
@@ -88,7 +90,7 @@
 .nut-tab:focus-visible {
   outline: 2px solid var(--ds-focus);
   outline-offset: -2px;
-  border-radius: 4px;
+  border-radius: var(--ds-radius-xs);
 }
 .nut-tab--active {
   color: var(--ds-text-strong);
@@ -103,7 +105,7 @@
 .nut-tab__badge {
   min-width: 20px;
   padding: 0 6px;
-  border-radius: 10px;
+  border-radius: var(--ds-radius-md);
   background: var(--ds-action-primary);
   color: var(--primary-foreground);
   font-size: var(--ds-type-caption);
@@ -424,7 +426,7 @@
   margin: 0 calc(var(--ds-space-2) * -1);
   width: calc(100% + var(--ds-space-4));
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ds-radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -545,7 +547,7 @@
 }
 .nut-entry-editor label,
 .nut-inline-form label,
-.nut-form-grid > label:not(.ant-checkbox-wrapper) {
+.nut-form-grid > label:not(.nut-check) {
   display: flex;
   flex-direction: column;
   gap: var(--layout-label-gap);
@@ -556,7 +558,10 @@
   min-width: 180px;
 }
 /* 체크박스는 위 label 규칙(세로 쌓기)에서 뺀다. */
-.nut-inline-form label.ant-checkbox-wrapper {
+.nut-check,
+.nut-inline-form label.nut-check {
+  display: flex;
+  gap: var(--ds-space-2);
   flex-direction: row;
   align-items: center;
   min-width: 0;
@@ -595,7 +600,7 @@
   gap: var(--ds-space-4);
 }
 .nut-form-grid__wide,
-.nut-form-grid > .ant-checkbox-wrapper {
+.nut-form-grid > .nut-check {
   grid-column: 1 / -1;
 }
 .nut-claim-form .nut-form-actions {
@@ -707,7 +712,7 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ds-radius-xs);
   background: none;
   color: var(--nut-muted);
   cursor: pointer;
@@ -756,7 +761,7 @@ button.nut-tree__toggle:hover {
   gap: var(--ds-space-2);
   font-size: var(--ds-type-caption);
 }
-.nut-recurring .ant-input-number-group-wrapper {
+.nut-recurring [data-slot="input-group"] {
   width: 160px;
 }
 /* 종료 표시. 상위 항목이 종료되면 아래 줄은 흐리게. */
@@ -764,7 +769,7 @@ button.nut-tree__toggle:hover {
   display: inline-block;
   margin-left: var(--ds-space-2);
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: var(--ds-radius-xs);
   background: var(--ds-gray-100);
   color: var(--nut-muted);
   font-size: var(--ds-type-caption);
@@ -817,10 +822,12 @@ button.nut-tree__toggle:hover {
   display: inline-flex;
   gap: var(--ds-space-1);
 }
-.nut-term .ant-select {
+.nut-term [data-slot="select-trigger"],
+.nut-term .nut-select__trigger {
   min-width: 88px;
 }
-.nut-term .ant-input-number {
+.nut-term [data-slot="input-group"],
+.nut-term input[type="number"] {
   width: 120px;
 }
 .nut-formula {
@@ -920,7 +927,7 @@ button.nut-tree__toggle:hover {
   color: var(--nut-muted);
   font-size: var(--ds-type-caption);
 }
-.nut-param .ant-input-number-group-wrapper {
+.nut-param [data-slot="input-group"] {
   width: 130px;
 }
 
@@ -953,7 +960,7 @@ button.nut-tree__toggle:hover {
 .nut-team__toggle:focus-visible {
   outline: 2px solid var(--ds-focus);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--ds-radius-xs);
 }
 .nut-team__count {
   color: var(--nut-muted);
@@ -1041,7 +1048,7 @@ button.nut-tree__toggle:hover {
   .nut-toolbar__search {
     flex-basis: 100%;
   }
-  .nut-toolbar .ant-segmented {
+  .nut-toolbar .nut-choice {
     max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
@@ -1525,7 +1532,7 @@ button.nut-tree__toggle:hover {
   align-items: baseline;
   padding: var(--ds-space-2) var(--ds-space-3);
   border: 1px solid var(--nut-line);
-  border-radius: 8px;
+  border-radius: var(--ds-radius-sm);
   color: var(--nut-muted);
   font-size: var(--ds-type-caption);
 }
@@ -1650,8 +1657,9 @@ button.nut-tree__toggle:hover {
   font-weight: 400;
 }
 /* 프로젝트 연결 고르기 칸 */
-.nut-contracts__table td .ant-select,
-.nut-team > .ant-select {
+.nut-contracts__table td .nut-select,
+.nut-contracts__table td [data-slot="select-trigger"],
+.nut-team > .nut-select {
   min-width: 14rem;
 }
 .nut-contracts__cancelled {
@@ -1953,7 +1961,7 @@ body.nut-dragging * {
   gap: 6px;
   padding: 6px 10px;
   border: 1px solid var(--nut-line);
-  border-radius: 8px;
+  border-radius: var(--ds-radius-sm);
   background: var(--background);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
   font-weight: 600;
@@ -2059,7 +2067,7 @@ body.nut-dragging * {
   font-size: var(--ds-type-caption);
   font-weight: 600;
 }
-.nut-receipt__date .ant-input {
+.nut-receipt__date input {
   width: 9.5rem;
 }
 .nut-receipt small,
@@ -2083,14 +2091,14 @@ body.nut-dragging * {
 .nut-proj-row__fund { display: flex; flex-direction: column; gap: 3px; }
 .nut-proj-row__fund-label {
   display: inline-block; min-width: 2.2em; padding: 0 4px; margin-right: 2px;
-  border-radius: 4px; background: var(--muted, #f1f3f5); color: var(--muted-foreground, #6b7280);
+  border-radius: var(--ds-radius-xs); background: var(--muted, #f1f3f5); color: var(--muted-foreground, #6b7280);
   font-size: 11px; text-align: center;
 }
 
 /* 내용으로 고른 추천 항목(LedgerView SuggestedCategories). 빠른 입력에선 한 줄을 다 쓴다. */
 .nut-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; grid-column: 1 / -1; flex-basis: 100%; font-size: 12px; }
 .nut-suggest > span { color: var(--ds-gray-600, #777); margin-right: 2px; }
-.nut-suggest .ant-tag-checkable { margin: 0; border: 1px solid var(--ds-gray-300, #d4d4d8); white-space: normal; }
+.nut-suggest .nut-suggest__tag { height: auto; min-height: 1.5rem; padding: 0 8px; font-size: 12px; font-weight: 400; white-space: normal; }
 .nut-quick-add > .nut-suggest { order: 10; }
 
 
@@ -2143,7 +2151,7 @@ body.nut-dragging * {
   min-height: 72px;
   padding: 4px;
   border: 1px solid var(--nut-line, var(--color-border));
-  border-radius: 6px;
+  border-radius: var(--ds-radius-sm);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2163,7 +2171,7 @@ body.nut-dragging * {
   font-size: 11px;
   line-height: 1.4;
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--ds-radius-xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2188,7 +2196,7 @@ body.nut-dragging * {
 .nut-income-project .nut-income-thumb {
   width: 40px;
   flex: 0 0 40px;
-  border-radius: 4px;
+  border-radius: var(--ds-radius-xs);
   border: 1px solid var(--nut-line);
 }
 .nut-income-project .project-thumb-fallback span {
@@ -2197,4 +2205,40 @@ body.nut-dragging * {
 .nut-tree__editor {
   padding: var(--ds-space-2) 0;
   border-top: 1px solid var(--nut-line);
+}
+
+/* 고르기 칸(LabelSelect·PlainSelect): 지우기 버튼은 칸 오른쪽 안에 겹친다. */
+.nut-select {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.nut-select__trigger {
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+  font-weight: 400;
+}
+.nut-select:has(.nut-select__clear) .nut-select__trigger {
+  padding-right: 2.25rem;
+}
+.nut-select__clear {
+  position: absolute;
+  top: 50%;
+  right: 1.75rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  color: var(--nut-muted);
+}
+.nut-select__clear:hover {
+  background: var(--ds-gray-200, #e4e4e7);
+}
+.nut-entry-editor label .nut-select,
+.nut-inline-form label .nut-select {
+  display: flex;
 }

@@ -95,7 +95,7 @@
   min-width: 18px;
   margin-left: 6px;
   padding: 0 6px;
-  border-radius: 9px;
+  border-radius: var(--ds-radius-md);
   background: var(--ds-danger, #e5484d);
   color: #fff;
   font-size: 11px;

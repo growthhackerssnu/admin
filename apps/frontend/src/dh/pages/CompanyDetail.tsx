@@ -1,4 +1,5 @@
-import { Button, Tabs } from "antd";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useState } from "react";
 import {
   Collaboration,
@@ -31,15 +32,13 @@ export function CompanyDetail(
         </div>
       </div>
       <section className="surface">
-        <Tabs
-          activeKey={tab}
-          onChange={(v) => guard(() => setTab(v))}
-          items={[
-            { key: "current", label: "이번 컨택" },
-            { key: "info", label: "기업 자료" },
-            { key: "history", label: "발송·컨택 이력" },
-          ]}
-        />
+        <Tabs value={tab} onValueChange={(v) => guard(() => setTab(v))}>
+          <TabsList>
+            <TabsTrigger value="current">이번 컨택</TabsTrigger>
+            <TabsTrigger value="info">기업 자료</TabsTrigger>
+            <TabsTrigger value="history">발송·컨택 이력</TabsTrigger>
+          </TabsList>
+        </Tabs>
         {tab === "current" ? (
           <>
             <p className="muted">

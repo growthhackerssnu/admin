@@ -289,7 +289,7 @@ blockquote.ed-placeholder::after {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
-  box-shadow: var(--ds-shadow);
+  box-shadow: var(--ds-shadow-pop);
 }
 .ed-slash {
   display: grid;

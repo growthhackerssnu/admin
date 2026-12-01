@@ -1,9 +1,11 @@
-import { App as AntApp, Alert, ConfigProvider, Modal, Select, Skeleton } from "antd";
+import { toast } from "sonner";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { fetchOverview } from "./api";
-import { NutContext, today } from "./shared";
+import { NutContext, Notice, PlainSelect, today } from "./shared";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { FinanceOverview } from "./types";
 import OverviewView from "./views/OverviewView";
 import LedgerView from "./views/LedgerView";
@@ -46,7 +48,6 @@ function initialView(section: NutSection): View {
 const NEW_PERIOD = "__new-period";
 
 export default function App({ section = "status" }: { section?: NutSection }) {
-  const { message } = AntApp.useApp();
   const navigate = useNavigate();
   const [data, setData] = useState<FinanceOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,12 +96,12 @@ export default function App({ section = "status" }: { section?: NutSection }) {
       try {
         const next = await action();
         setData(next);
-        message.success(
+        toast.success(
           typeof success === "function" ? success(next) : success,
         );
         return next;
       } catch (err) {
-        message.error(
+        toast.error(
           err instanceof Error
             ? err.message
             : "저장하지 못했습니다. 다시 시도하세요.",
@@ -108,7 +109,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
         return null;
       }
     },
-    [message],
+    [],
   );
 
   const context = useMemo(
@@ -124,10 +125,9 @@ export default function App({ section = "status" }: { section?: NutSection }) {
   if (error && !data)
     return (
       <div className="nut">
-        <Alert
-          type="error"
-          showIcon
-          message="NUT를 열 수 없습니다"
+        <Notice
+          tone="error"
+          title="NUT를 열 수 없습니다"
           description={error}
           action={<Button onClick={() => void load()}>다시 시도</Button>}
         />
@@ -137,8 +137,8 @@ export default function App({ section = "status" }: { section?: NutSection }) {
   if (!data || !context || !view)
     return (
       <div className="nut" aria-busy="true">
-        <Skeleton active paragraph={{ rows: 1 }} />
-        <Skeleton active paragraph={{ rows: 8 }} />
+        <Skeleton className="mb-6 h-8 w-1/3" />
+        <Skeleton className="h-64 w-full" />
       </div>
     );
 
@@ -170,112 +170,102 @@ export default function App({ section = "status" }: { section?: NutSection }) {
 
   return (
     <NutContext.Provider value={context}>
-      <ConfigProvider
-        renderEmpty={() => (
-          <span className="nut-hint">맞는 항목이 없습니다</span>
-        )}
-      >
-        <div className="nut">
-          <PageHeader
-            eyebrow="NUT 재무"
-            title={
-              <Select
-                className="nut-period-select"
-                variant="borderless"
-                value={data.period.id}
-                popupMatchSelectWidth={false}
-                aria-label="반기 선택"
-                options={[
-                  // 반기 목록 맨 위: 새 반기(임기) 추가. 총무·admin만.
-                  ...(data.viewer.canEdit
-                    ? [{ value: NEW_PERIOD, label: "+ 새 반기 추가" }]
-                    : []),
-                  ...data.periods.map((period) => ({
-                    value: period.id,
-                    label: period.label,
-                  })),
-                ]}
-                onChange={(periodId) =>
-                  periodId === NEW_PERIOD
-                    ? setCreatingPeriod(true)
-                    : void load(periodId)
-                }
-              />
-            }
-            subtitle={
-              <span className="nut-header__dates">
-                {data.period.start.replaceAll("-", ".")} –{" "}
-                {data.period.end.replaceAll("-", ".")}
-              </span>
-            }
-          />
+      <div className="nut">
+        <PageHeader
+          eyebrow="NUT 재무"
+          title={
+            <PlainSelect
+              className="nut-period-select"
+              value={data.period.id}
+              aria-label="반기 선택"
+              options={[
+                // 반기 목록 맨 위: 새 반기(임기) 추가. 총무·admin만.
+                ...(data.viewer.canEdit
+                  ? [{ value: NEW_PERIOD, label: "+ 새 반기 추가" }]
+                  : []),
+                ...data.periods.map((period) => ({
+                  value: period.id,
+                  label: period.label,
+                })),
+              ]}
+              onChange={(periodId) =>
+                periodId === NEW_PERIOD
+                  ? setCreatingPeriod(true)
+                  : void load(periodId)
+              }
+            />
+          }
+          subtitle={
+            <span className="nut-header__dates">
+              {data.period.start.replaceAll("-", ".")} –{" "}
+              {data.period.end.replaceAll("-", ".")}
+            </span>
+          }
+        />
 
-          <Modal
-            open={creatingPeriod}
-            title="새 반기 추가"
-            footer={null}
-            destroyOnHidden
-            onCancel={() => setCreatingPeriod(false)}
-          >
+        <Dialog open={creatingPeriod} onOpenChange={setCreatingPeriod}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>새 반기 추가</DialogTitle>
+            </DialogHeader>
             <NewPeriod
               onClose={() => setCreatingPeriod(false)}
               onCreated={(id) => void load(id)}
             />
-          </Modal>
+          </DialogContent>
+        </Dialog>
 
-          {context.isPastPeriod && (
-            <Alert
-              className="nut-past-banner"
-              type="info"
-              showIcon
-              message={`지난 반기(${data.period.label})를 보고 있습니다. 고칠 수는 있지만 새 거래는 지금 반기에 기록하세요.`}
+        {context.isPastPeriod && (
+          <Notice
+            className="nut-past-banner"
+            tone="info"
+            title={`지난 반기(${data.period.label})를 보고 있습니다. 고칠 수는 있지만 새 거래는 지금 반기에 기록하세요.`}
+          />
+        )}
+
+        {tabs.length > 1 && <nav className="nut-tabs" aria-label="NUT 화면">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={
+                "nut-tab" + (current === tab.id ? " nut-tab--active" : "")
+              }
+              aria-current={current === tab.id ? "page" : undefined}
+              onClick={() => setView(tab.id)}
+            >
+              {tab.label}
+              {tab.badge ? (
+                <span className="nut-tab__badge">{tab.badge}</span>
+              ) : null}
+            </button>
+          ))}
+        </nav>}
+
+        <section className="nut-body">
+          {current === "overview" && (
+            <OverviewView
+              onOpen={(next) => {
+                // 요약에서 다른 항목(예산 등)으로 가는 링크는 그 항목 주소로 옮긴다.
+                const target = (Object.keys(SECTION_VIEWS) as NutSection[]).find((key) => SECTION_VIEWS[key].includes(next));
+                if (!target || target === section) setView(next);
+                else navigate(`${target === "status" ? "/nut/overview" : `/nut/${target}`}?tab=${next}&period=${data.period.id}`);
+              }}
             />
           )}
-
-          {tabs.length > 1 && <nav className="nut-tabs" aria-label="NUT 화면">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={
-                  "nut-tab" + (current === tab.id ? " nut-tab--active" : "")
-                }
-                aria-current={current === tab.id ? "page" : undefined}
-                onClick={() => setView(tab.id)}
-              >
-                {tab.label}
-                {tab.badge ? (
-                  <span className="nut-tab__badge">{tab.badge}</span>
-                ) : null}
-              </button>
-            ))}
-          </nav>}
-
-          <section className="nut-body">
-            {current === "overview" && (
-              <OverviewView
-                onOpen={(next) => {
-                  // 요약에서 다른 항목(예산 등)으로 가는 링크는 그 항목 주소로 옮긴다.
-                  const target = (Object.keys(SECTION_VIEWS) as NutSection[]).find((key) => SECTION_VIEWS[key].includes(next));
-                  if (!target || target === section) setView(next);
-                  else navigate(`${target === "status" ? "/nut/overview" : `/nut/${target}`}?tab=${next}&period=${data.period.id}`);
-                }}
-              />
-            )}
-            {current === "ledger" && <LedgerView />}
-            {current === "claims" && <ClaimsView />}
-            {current === "budget" && <BudgetView />}
-            {current === "contracts" && <ContractsView />}
-            {current === "settings" && <SettingsView />}
-            {(current === "corporate" || current === "vat" || current === "withholding") && (
-              <TaxView kind={current} />
-            )}
-            {current === "accounts" && data.viewer.canEdit && (
-              <RefundAccountsView />
-            )}
-          </section>
-        </div>
-      </ConfigProvider>
+          {current === "ledger" && <LedgerView />}
+          {current === "claims" && <ClaimsView />}
+          {current === "budget" && <BudgetView />}
+          {current === "contracts" && <ContractsView />}
+          {current === "settings" && <SettingsView />}
+          {(current === "corporate" || current === "vat" || current === "withholding") && (
+            <TaxView kind={current} />
+          )}
+          {current === "accounts" && data.viewer.canEdit && (
+            <RefundAccountsView />
+          )}
+        </section>
+      </div>
     </NutContext.Provider>
   );
 }

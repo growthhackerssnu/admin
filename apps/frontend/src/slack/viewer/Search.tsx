@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Input, Select } from "antd";
+import { SearchIcon, XIcon } from "lucide-react";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { WorkspaceCombobox } from "@/components/ui/workspace-combobox";
 import type { SlackMessage } from "../types";
 import {
   conversationLabel,
@@ -12,6 +19,9 @@ import {
 } from "./data";
 import { Mrkdwn } from "./mrkdwn";
 import { useMrkdwnContext } from "./Message";
+
+// 필터 비우기 항목 값(검색창에서 찾을 수 있게 placeholder를 라벨로 쓴다).
+const ALL = "__all";
 
 type Entry = {
   conversationId: string;
@@ -107,31 +117,43 @@ export function SearchPanel({
 
   return (
     <div className="slk-search">
-      <Input.Search
-        autoFocus
-        allowClear
-        placeholder="메시지 검색"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      <div className="slk-search-filters">
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder="대화"
-          options={conversationOptions}
-          value={conversationId}
-          onChange={setConversationId}
+      <InputGroup>
+        <InputGroupAddon>
+          <SearchIcon />
+        </InputGroupAddon>
+        <InputGroupInput
+          autoFocus
+          aria-label="메시지 검색"
+          placeholder="메시지 검색"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
         />
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
+        {query && (
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              size="icon-xs"
+              aria-label="검색어 지우기"
+              onClick={() => setQuery("")}
+            >
+              <XIcon />
+            </InputGroupButton>
+          </InputGroupAddon>
+        )}
+      </InputGroup>
+      <div className="slk-search-filters">
+        <WorkspaceCombobox
+          placeholder="대화"
+          searchLabel="대화 검색"
+          options={[{ value: ALL, label: "대화" }, ...conversationOptions]}
+          value={conversationId ?? ALL}
+          onChange={(v) => setConversationId(v === ALL ? undefined : v)}
+        />
+        <WorkspaceCombobox
           placeholder="보낸 사람"
-          options={userOptions}
-          value={userId}
-          onChange={setUserId}
+          searchLabel="보낸 사람 검색"
+          options={[{ value: ALL, label: "보낸 사람" }, ...userOptions]}
+          value={userId ?? ALL}
+          onChange={(v) => setUserId(v === ALL ? undefined : v)}
         />
       </div>
       {!entries ? (

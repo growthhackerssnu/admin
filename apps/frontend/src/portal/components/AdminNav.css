@@ -26,7 +26,7 @@
 
 .admin-nav-item-current {
   color: var(--color-text);
-  font-weight: 800;
+  font-weight: 700;
   border-bottom-color: var(--hr-accent, var(--ds-brand-700));
 }
 
