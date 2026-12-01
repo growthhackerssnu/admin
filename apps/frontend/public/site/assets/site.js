@@ -370,12 +370,23 @@
       if (block.type === "heading" || sections.length === 0) sections.push([]);
       sections[sections.length - 1].push(block);
     });
+    function topicLevel(text) {
+      if (/^\s*주제\s*\d+\s*-\s*\d+/.test(text)) return 2;
+      if (/^\s*주제\s*\d+\s*[.:)]/.test(text)) return 1;
+      return 0;
+    }
     function blockHtml(block) {
       if (block.type === "heading")
         return '<div><span style="font-weight:700;color:#000" class="fsize25">' + escapeHtml(block.text) + "</span></div><div><br></div>";
       if (block.type === "image")
         return '<div><img src="' + escapeHtml(block.url) + '" alt="" class="fr-fic fr-dib fr-fil" style="max-width:100%"></div>';
       var text = escapeHtml(block.text).replace(/\n/g, "<br>");
+      // "주제 1." · "주제 1-1." 줄은 문단이지만 소제목이다. 같은 굵은 16px이면 단계가 안 보여서
+      // 주제 N.은 20px 굵게, 주제 N-M.은 16px 굵게 그린다(프로젝트 앱 PublicBlocks.tsx topicLevel과 같은 규칙).
+      var level = block.list || block.quote ? 0 : topicLevel(block.text);
+      if (level === 1)
+        return '<div style="margin-top:12px"><span style="font-weight:700;color:#000" class="fsize20">' + text + "</span></div>";
+      if (level === 2) return '<div style="margin-top:4px"><span style="font-weight:700;color:#000" class="fsize16">' + text + "</span></div>";
       if (block.bold) text = '<span style="font-weight:700;color:#000">' + text + "</span>";
       if (block.list) text = "&nbsp; &nbsp; · " + text;
       return '<div><span class="fsize16">' + text + "</span></div>";
