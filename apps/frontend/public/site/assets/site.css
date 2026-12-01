@@ -141,11 +141,6 @@ img[data-external-link] { cursor: pointer; }
 @media (max-width: 767px) { .ghs-board-view .ghs-board-title { font-size: 21px; } }
 /* ---------- 움직임(site.js 움직임 부분). 편집 모드에선 붙지 않는다. ---------- */
 /* INTRODUCTION VISION 세 원: 가운데(DATA)를 축으로 천천히 돌고 글자·아이콘은 똑바로 선다. 화면에 있을 때만 돈다. */
-.ghs-venn svg { display: block; width: 100%; height: auto; font-family: Pretendard, "Apple SD Gothic Neo", sans-serif; }
-.ghs-venn__spin { transform-box: view-box; transform-origin: 962px 1007px; animation: ghs-venn-spin 40s linear infinite paused; }
-.ghs-venn__label { transform-box: fill-box; transform-origin: center; animation: ghs-venn-spin 40s linear infinite reverse paused; }
-.ghs-venn--on .ghs-venn__spin, .ghs-venn--on .ghs-venn__label { animation-play-state: running; }
-@keyframes ghs-venn-spin { to { transform: rotate(360deg); } }
 
 /* INTRODUCTION ALUMNI 진로 표(원래 이미지와 같은 배치). 글자 크기는 표 너비 기준(cqw)이라 이미지처럼 함께 줄어든다. */
 .ghs-outcomes { position: relative; width: 100%; aspect-ratio: 1920 / 1139; background: #f8f9fa; container-type: inline-size; font-family: Pretendard, sans-serif; }
