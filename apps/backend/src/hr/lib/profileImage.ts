@@ -83,7 +83,11 @@ export async function uploadProfileImage(
     throw new Error("로컬 Supabase에는 프로필 사진을 올리지 않습니다(노션에 로컬 주소가 남는다).");
   const original = await fetch(sourceUrl);
   if (!original.ok) throw new Error(`이미지 다운로드 실패: HTTP ${original.status}`);
-  const source = Buffer.from(await original.arrayBuffer());
+  return uploadProfilePhoto(storage, pageId, Buffer.from(await original.arrayBuffer()));
+}
+
+/** 사진 파일 하나를 프로필 사진(정사각형)과 홈페이지 세로 사진으로 올린다. 프로필 화면에서 직접 올릴 때도 쓴다. */
+export async function uploadProfilePhoto(storage: SupabaseClient, pageId: string, source: Buffer) {
   await uploadSitePortrait(storage, pageId, source);
   return uploadResizedImage(storage, {
     path: `${pageId}.jpg`,

@@ -123,6 +123,27 @@ export async function getPerson(notionPageId: string, token: string): Promise<Pe
   return { ...person, jobField: toStringArray(person.jobField), projectsTextLinks: person.projectsTextLinks ?? [] };
 }
 
+// --- 프로필 사진 (본인·관리자·HR 팀장, 승인 없이 바로 바뀐다) ---
+
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+export async function uploadProfilePhoto(notionPageId: string, file: File, token: string): Promise<string | null> {
+  if (!PHOTO_TYPES.includes(file.type)) throw new ApiClientError("VALIDATION_ERROR", "JPG·PNG·WEBP 사진만 올릴 수 있습니다.");
+  if (file.size > PHOTO_MAX_BYTES) throw new ApiClientError("VALIDATION_ERROR", "사진은 5MB까지 올릴 수 있습니다.");
+  const form = new FormData();
+  form.append("file", file);
+  // FormData는 브라우저가 Content-Type(경계 포함)을 정해야 해서 request()를 쓰지 않는다.
+  const res = await fetch(`${BASE_URL}/api/v1/people/${notionPageId}/photo`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "사진을 올리지 못했습니다.");
+  return (json.data as { profileImageUrl: string | null }).profileImageUrl;
+}
+
 // --- 수정 제출 (ARCHITECTURE.md §12.3, §12.3.1) ---
 
 export interface EditRequestFormValues {

@@ -195,19 +195,16 @@ export async function getPersonDetail(id: string): Promise<PersonDetail | null> 
   if (inMemory) return inMemory;
 
   return singleFlight(notionPageId, async () => {
-    // DB에 없으면 Notion에서 읽는다. 가져오기를 이미 했으면(표가 비어 있지 않으면) 그 사람도 DB에 넣어 둔다 —
-    // 가져오기 전에 넣으면 목록이 그 몇 명만 DB에서 읽게 된다.
+    // DB가 명단이다 — 없으면 없는 사람이다. 가져오기 전(표가 비어 있음)에만 예전처럼 Notion에서 읽는다.
     const detail =
       (await prisma.profile.findUnique({ where: { notionPageId }, select: DETAIL_SELECT })) ??
-      ((await prisma.profile.count()) > 0
-        ? await importProfileFromNotion(notionPageId)
-        : await readNotionPerson(notionPageId));
+      ((await prisma.profile.count()) > 0 ? null : await readNotionPerson(notionPageId));
     if (detail) memorySet(notionPageId, detail);
     return detail;
   });
 }
 
-/** Notion 페이지 하나를 hr.profiles로 가져온다(이미 있으면 덮어쓴다). 그핵드인 사람이 아니면 null. */
+/** Notion 페이지 하나를 hr.profiles로 가져온다(이미 있으면 덮어쓴다). 그핵드인 사람이 아니면 null. 가져오기 스크립트 전용. */
 export async function importProfileFromNotion(notionPageId: string): Promise<PersonDetail | null> {
   const detail = await readNotionPerson(notionPageId);
   if (!detail) return null;

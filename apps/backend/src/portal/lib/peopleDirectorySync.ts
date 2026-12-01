@@ -16,6 +16,10 @@
 // 운영팀 직책은 여기서 넣지 않고 opsRoleSync가 노션 "직책"·"소속팀"에서 옮긴다.
 // 이미 그 이메일의 회원이 있으면 새로 만들지 않고 연결만 한다.
 //
+// 2026-12부터 그핵드인 명단의 원본은 어드민 DB(hr.profiles)다. 표가 채워진 뒤(scripts/hr/importProfiles.ts)에는
+// 노션에만 있는 새 사람은 명단에 넣지도, 회원으로 만들지도 않는다 — 새 사람은 어드민 일괄 초대로만 들어온다
+// (portal/lib/registerMember.ts). 이미 있는 명단 행의 이름·이메일·전화번호와 운영팀 직책 동기화는 그대로 한다.
+//
 // 필요한 환경변수: NOTION_API_KEY, NOTION_PEOPLE_DATABASE_ID
 // 컬럼명이 기본값(기수/Name/이메일)과 다르면 NOTION_COHORT_PROPERTY /
 // NOTION_NAME_PROPERTY / NOTION_EMAIL_PROPERTY로 지정한다.
@@ -23,7 +27,6 @@ import { prisma } from "@/lib/prisma";
 import { extractPropertyText, getNotionClient } from "@/portal/lib/notion";
 import { normalizeCohort, normalizeName } from "@/portal/lib/normalize";
 import { notifyNewMember, type NewMember } from "@/portal/lib/newMemberNotice";
-import { importProfileFromNotion } from "@/hr/lib/peopleCache";
 import { notionOpsValues, type NotionOpsValues } from "@/portal/lib/opsRoleSync";
 
 type NewRow = { notionPageId: string; cohort: string; name: string; email: string };
@@ -62,6 +65,8 @@ export async function syncPeopleDirectory({ dryRun = false } = {}) {
     select: { notionPageId: true, cohort: true, name: true, knownEmail: true, phone: true },
   });
   const existingByPageId = new Map(existingRows.map((r) => [r.notionPageId, r]));
+  // 그핵드인 명단(DB). 비어 있으면 아직 가져오기 전이라 예전처럼 노션이 명단이다.
+  const roster = new Set((await prisma.profile.findMany({ select: { notionPageId: true } })).map((p) => p.notionPageId));
 
   let cursor: string | undefined;
   let imported = 0;
@@ -97,6 +102,10 @@ export async function syncPeopleDirectory({ dryRun = false } = {}) {
       }
 
       const existing = existingByPageId.get(row.id);
+      if (!existing && roster.size > 0 && !roster.has(row.id)) {
+        skipped.push(`${rowUrl} (노션에만 있음 — 어드민에서 초대하세요)`);
+        continue;
+      }
       // 속성이 없을 때는 저장된 전화번호를 지우지 않는다.
       const phoneUnchanged = !hasPhoneProperty || (existing?.phone ?? null) === phone;
       if (existing && existing.cohort === cohort && existing.name === name && existing.knownEmail === email && phoneUnchanged) {
@@ -130,7 +139,8 @@ export async function syncPeopleDirectory({ dryRun = false } = {}) {
 
   const created: NewMember[] = [];
   const linked: string[] = [];
-  for (const row of newRows) {
+  // 그핵드인 명단이 DB로 옮겨진 뒤에는 자동 가입하지 않는다(회원은 초대·본인 가입으로만).
+  for (const row of roster.size > 0 ? [] : newRows) {
     const role = Number(normalizeCohort(row.cohort)) === latestCohort ? "acting" : "alumni";
     const signedUp = await autoSignup(row, role, dryRun).catch((error) => {
       console.error(`[people-directory] auto signup failed: ${row.notionPageId}`, error);
@@ -140,12 +150,6 @@ export async function syncPeopleDirectory({ dryRun = false } = {}) {
     else if (signedUp) created.push(signedUp);
   }
   if (!dryRun) for (const member of created) await notifyNewMember(member);
-  // 노션에서 먼저 만든 사람도 그핵드인 원본(hr.profiles)에 넣는다. 가져오기 전(표가 비어 있음)이면 가져오기가 한다.
-  if (!dryRun && newRows.length && (await prisma.profile.count()) > 0)
-    for (const row of newRows)
-      await importProfileFromNotion(row.notionPageId).catch((error) =>
-        console.error(`[people-directory] profile import failed: ${row.notionPageId}`, error),
-      );
 
   return { imported, updated, skipped, created, linked, pages };
 }
