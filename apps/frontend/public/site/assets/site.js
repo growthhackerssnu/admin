@@ -856,17 +856,11 @@
     });
   }
 
-  // INTRODUCTION의 움직임. 세 원(data-ghs-motion="circles")과 진로 표(data-ghs-motion="stats-grid")는
-  // INTRODUCTION.html에 SVG·HTML로 들어 있고, 여기선 움직임만 붙인다(모양은 site.css의 .ghs-venn·.ghs-outcomes).
+  // INTRODUCTION의 움직임. 진로 표(data-ghs-motion="stats-grid")는 INTRODUCTION.html에 HTML로 들어 있고,
+  // 여기선 움직임만 붙인다(모양은 site.css의 .ghs-outcomes). 세 원은 원래 이미지 그대로 둔다(회전은 폐기).
   function enhanceIntroduction() {
     // 편집 모드에선 아무것도 붙이지 않는다(저장되는 HTML에 움직임 상태가 섞이지 않게).
     if (PAGE !== "INTRODUCTION" || EDIT) return;
-    // 세 원: 가운데(DATA)를 축으로 천천히 돈다. 화면에 있을 때만.
-    $$('[data-ghs-motion="circles"]').forEach(function (el) {
-      if (!CAN_MOVE || el.hasAttribute("data-ghs-bound")) return;
-      el.setAttribute("data-ghs-bound", "");
-      onEachEnter(el, function () { el.classList.add("ghs-venn--on"); }, function () { el.classList.remove("ghs-venn--on"); });
-    });
     // 진로 표: 200+가 화면에 들어올 때마다 0부터 올라간다(칸 확대는 CSS :hover).
     $$('[data-ghs-motion="stats-grid"] .ghs-outcomes__total span').forEach(function (el) {
       if (el.hasAttribute("data-ghs-bound")) return;
