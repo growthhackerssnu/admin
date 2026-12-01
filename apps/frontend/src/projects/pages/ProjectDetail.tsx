@@ -26,9 +26,10 @@ import {
   type PublicRequest,
 } from "../api";
 import { PublicProjectFields, publicProjectProblems } from "../../site/ProjectsEditor";
+import { joinLabel } from "../../site/publicIntro";
 import { NotionBlocks } from "../components/NotionBlocks";
 import { PublicBlocks } from "../components/PublicBlocks";
-import { ProjectThumbnail } from "../components/ProjectThumbnail";
+import { companyName, ProjectThumbnail } from "../components/ProjectThumbnail";
 import { salesPath } from "../../dh/sales/salesApi";
 import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
@@ -218,6 +219,7 @@ export function ProjectDetail() {
               <PublicIntroRequest
                 project={project}
                 userId={userId}
+                companyKo={dh?.company.name ?? null}
                 onChange={(patch) => setProject({ ...project, ...patch })}
               />
             )}
@@ -320,13 +322,29 @@ function PublicSection({ info }: { info: PublicInfo }) {
 // 공개 소개 작성·수정 요청. 내 임시저장이 있으면 그걸, 내가 올린 대기 요청이 있으면 그걸, 없으면 지금 공개 소개를,
 // 그것도 없으면 빈 양식("프로젝트 소개" 소제목 + 문단)을 채워 연다. 새로 올리면 누가 올렸든 대기 중인 요청을 대신한다.
 // 한 번에 다 못 쓰니 "임시저장"으로 서버에 두고(나만 보인다) 나중에 이어 쓴다. 요청을 올리면 임시저장은 지워진다.
+// 상단 칸(기업 한글명·분기·사이드·한 줄 제목·썸네일)은 프로젝트 보고서에서 알아서 채운다. 이미 쓴 칸은 건드리지 않는다.
+// 기업 한글명은 대협에 연결된 기업 이름, 없으면 프로젝트 제목에서 "(25.2Q)"를 뗀 것. 사이드는 제목 끝 "-S)".
+function prefill(record: PublicInfo, project: Detail, companyKo: string | null): PublicInfo {
+  const name = companyKo || companyName(project.title);
+  const side = /-S\)\s*$/.test(project.title);
+  return {
+    ...record,
+    nameKo: record.nameKo || name,
+    label: !record.label.trim() ? joinLabel(project.quarter ?? undefined, side, name) : record.label,
+    headline: record.headline.some((h) => h.trim()) ? record.headline : [project.oneLiner ?? project.publicTitle ?? ""],
+    thumbnailUrl: record.thumbnailUrl ?? project.thumbnailUrl,
+  };
+}
+
 function PublicIntroRequest({
   project,
   userId,
+  companyKo,
   onChange,
 }: {
   project: Detail;
   userId: string;
+  companyKo: string | null;
   onChange: (patch: { publicRequest?: PublicRequest; publicDraft?: IntroDraft | null }) => void;
 }) {
   const { message, modal } = AntApp.useApp();
@@ -338,20 +356,20 @@ function PublicIntroRequest({
 
   const open = () => {
     setDirty(false);
-    setDraft(
+    const base =
       saved?.record ??
         pending?.record ??
         project.publicInfo ?? {
           notionPageId: project.notionPageId,
           sourceUrl: "",
-          label: [project.quarter, project.title].filter(Boolean).join(" | "),
+          label: "",
           nameKo: null,
           nameEn: null,
           headline: [project.publicTitle ?? ""],
           thumbnailUrl: null,
           blocks: [], // 편집기가 빈 소개는 기본 양식 구역으로 연다
-        },
-    );
+        };
+    setDraft(prefill(base, project, companyKo));
   };
 
   async function saveDraft(close = false) {
