@@ -132,6 +132,8 @@ export interface HistoryData {
   /** 담당자 필터에 보여 줄 사람: 지금 대외협력 팀장·팀원. 없으면 owners를 쓴다. */
   ownerFilter?: Actor[];
   quarters?: string[];
+  /** 목록 도구 줄: 재수주 후보 숫자와 산업 필터 선택지. */
+  meta?: { recontactCount: number; industries: string[] };
 }
 export interface HistoryFilters {
   query: string;
@@ -141,8 +143,12 @@ export interface HistoryFilters {
   work: string;
   sort: string;
   page: number;
-  /** contact-history 목록 범위. all(기본): 이력 있는 모든 기업, none: 수주·프로젝트 이력 없는 기업만. */
-  projects?: "all" | "none";
+  /** contact-history 목록 범위. all(기본): 이력 있는 모든 기업, none: 수주·프로젝트 이력 없는 기업만, recontact: 재수주 후보. */
+  projects?: "all" | "none" | "recontact";
+  /** 우선순위 1–2만(가장 최근 컨택). 두 보기 공통 필터. */
+  priority?: "top";
+  /** 프로젝트 산업 분류. */
+  industry?: string;
 }
 export interface HistoryQuery {
   kind: HistoryKind;
@@ -210,6 +216,8 @@ export interface PipelineQuery {
   owner: string;
   industry: string;
   focus: PipelineFocus | null;
+  /** 기업 하나만(기업 상세 서랍의 기업 단계). */
+  companyId?: string;
   /** 한 열만 더 불러올 때. */
   stage?: PipelineStage;
   offset?: number;

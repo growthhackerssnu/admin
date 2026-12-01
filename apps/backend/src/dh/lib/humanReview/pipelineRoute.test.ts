@@ -55,6 +55,15 @@ describe("GET /pipeline", () => {
     await board("query=루프");
     expect((mocks.prisma.$queryRaw.mock.calls[1]![0] as { sql: string }).sql).toContain("c.name ILIKE");
   });
+
+  it("companyId만 주면 그 기업 하나의 단계를 읽는다(기업 상세 서랍)", async () => {
+    mocks.prisma.$queryRaw.mockResolvedValue([]);
+    await board("companyId=c1&query=무시");
+    const q = mocks.prisma.$queryRaw.mock.calls[0]![0] as { sql: string; values: unknown[] };
+    expect(q.sql).toContain("c.id = ");
+    expect(q.sql).not.toContain("c.name ILIKE");
+    expect(q.values).toContain("c1");
+  });
 });
 
 describe("PATCH /companies/:id/pipeline-stage", () => {

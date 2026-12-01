@@ -68,9 +68,9 @@ export function CompanyProfile({ profile, loading = false }: { profile: CompanyP
       ) : (
         <>
           {lead && <p className="cp-lead">{lead}</p>}
-          {(p!.domain || p!.industries.length > 0) && (
+          {/* 산업 태그: 서버가 도메인과 TIPS 산업분류를 한국어 이름으로, 대소문자 중복 없이 묶어 준다. */}
+          {p!.industries.length > 0 && (
             <div className="cp-tags">
-              {p!.domain && <WorkspaceStatus>{p!.domain}</WorkspaceStatus>}
               {p!.industries.map((i) => <WorkspaceStatus key={i}>{i}</WorkspaceStatus>)}
             </div>
           )}

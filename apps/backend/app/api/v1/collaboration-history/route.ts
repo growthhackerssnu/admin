@@ -8,6 +8,7 @@ import { decodeSortCursor, encodeSortCursor, parseLimit } from "@/dh/lib/paginat
 import { serializeProject } from "@/dh/lib/projects";
 import { getActiveRound, roundInclude, serializeRound } from "@/dh/lib/rounds";
 import { prisma } from "@/lib/prisma";
+import { companyListMeta } from "@/dh/lib/humanReview/recontact";
 
 const queryInput = z.object({
   query: z.string().trim().max(200).optional(),
@@ -15,6 +16,9 @@ const queryInput = z.object({
   quarter: z.coerce.number().int().min(1).max(4).optional(),
   status: z.enum(["won", "in_progress", "completed", "unknown", "won_only"]).optional(),
   ownerId: z.string().min(1).optional(),
+  // 수주 관리 기업 목록의 공통 필터(contact-history와 같은 뜻): 우선순위 1–2, 프로젝트 산업 분류.
+  priority: z.enum(["top"]).optional(),
+  industry: z.string().min(1).max(200).optional(),
 });
 const cursorShape = z.object({ k: z.number().int(), id: z.string().min(1) });
 
@@ -28,6 +32,10 @@ type Row = {
   won_round_id: string | null;
   sort_ym: number;
   cur_id: string | null;
+  eng_id: string | null;
+  eng_stage: string | null;
+  eng_priority: string | null;
+  eng_owner_id: string | null;
 };
 
 // 협업 이력: 프로젝트가 있거나 수주 완료 기록이 있는 기업을 기업당 한 행으로 돌려준다.
@@ -42,7 +50,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const limit = parseLimit(searchParams);
   const cursorRaw = searchParams.get("cursor");
 
-  const round = await getActiveRound(prisma);
+  const [round, { meta }] = await Promise.all([getActiveRound(prisma), companyListMeta()]);
   const roundId = round?.id ?? null;
 
   const where: Prisma.Sql[] = [Prisma.sql`(COALESCE(pc.cnt, 0) > 0 OR COALESCE(won.won_count, 0) > 0)`];
@@ -69,8 +77,12 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   if (q.status === "unknown") where.push(Prisma.sql`(proj.project_id IS NOT NULL AND proj.status IS NULL)`);
   else if (q.status === "won_only") where.push(Prisma.sql`(COALESCE(pc.cnt, 0) = 0 AND COALESCE(won.won_count, 0) > 0)`);
   else if (q.status) where.push(Prisma.sql`proj.status = ${q.status}`);
+  // 담당자: 프로젝트 담당자 또는 가장 최근 컨택 담당자.
   if (q.ownerId)
-    where.push(Prisma.sql`EXISTS (SELECT 1 FROM "dh"."past_projects" po WHERE po.company_id = c.id AND po.owner_id = ${q.ownerId})`);
+    where.push(Prisma.sql`(EXISTS (SELECT 1 FROM "dh"."past_projects" po WHERE po.company_id = c.id AND po.owner_id = ${q.ownerId}) OR le.owner_id = ${q.ownerId})`);
+  if (q.priority === "top") where.push(Prisma.sql`le.priority IN ('1', '2')`);
+  if (q.industry)
+    where.push(Prisma.sql`EXISTS (SELECT 1 FROM "dh"."past_projects" ip WHERE ip.company_id = c.id AND ip.industry_category = ${q.industry})`);
   if (cursorRaw) {
     const cursor = decodeSortCursor(cursorRaw, cursorShape);
     where.push(Prisma.sql`(COALESCE(GREATEST(proj.year * 10 + proj.quarter, won.ym), 0), c.id) < (${cursor.k}, ${cursor.id})`);
@@ -107,20 +119,25 @@ export const GET = withListupApiHandler(async (req, { member }) => {
            COALESCE(won.without_project, 0) AS won_without_project,
            won_latest.round_id AS won_round_id,
            COALESCE(GREATEST(proj.year * 10 + proj.quarter, won.ym), 0)::int AS sort_ym,
-           cur.id AS cur_id
+           cur.id AS cur_id,
+           le.id AS eng_id, le.stage::text AS eng_stage, le.priority AS eng_priority, le.owner_id AS eng_owner_id
     FROM "dh"."companies" c
     LEFT JOIN proj ON proj.company_id = c.id
     LEFT JOIN pc ON pc.company_id = c.id
     LEFT JOIN won ON won.company_id = c.id
     LEFT JOIN won_latest ON won_latest.company_id = c.id
     LEFT JOIN "dh"."outreaches" cur ON cur.company_id = c.id AND ${currentJoin}
+    LEFT JOIN LATERAL (
+      SELECT e.id, e.stage, e.priority, e.owner_id FROM "dh"."engagements" e
+      WHERE e.company_id = c.id ORDER BY e.started_at DESC, e.id DESC LIMIT 1
+    ) le ON TRUE
     WHERE ${Prisma.join(where, " AND ")}
     ORDER BY sort_ym DESC, c.id DESC
     LIMIT ${limit + 1}`);
 
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
-  const [projects, rounds, works] = await Promise.all([
+  const [projects, rounds, works, engOwners] = await Promise.all([
     prisma.pastProject.findMany({ where: { id: { in: page.flatMap((row) => (row.project_id ? [row.project_id] : [])) } } }),
     prisma.acquisitionRound.findMany({
       where: { id: { in: page.flatMap((row) => (row.won_round_id ? [row.won_round_id] : [])) } },
@@ -133,7 +150,12 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         acquisitionRound: { select: { endedAt: true } },
       },
     }),
+    prisma.member.findMany({
+      where: { id: { in: page.flatMap((row) => (row.eng_owner_id ? [row.eng_owner_id] : [])) } },
+      select: { id: true, displayName: true },
+    }),
   ]);
+  const engOwnerName = new Map(engOwners.map((m) => [m.id, m.displayName]));
   const projectById = new Map(projects.map((project) => [project.id, project]));
   const roundById = new Map(rounds.map((item) => [item.id, item]));
   const workById = new Map(works.map((work) => [work.id, work]));
@@ -150,6 +172,15 @@ export const GET = withListupApiHandler(async (req, { member }) => {
           latestProject: project ? serializeProject(project) : null,
           projectCount: row.project_count ?? 0,
           wonWithoutProjectCount: row.won_without_project ?? 0,
+          // 가장 최근 컨택(contact-history와 같은 모양).
+          engagement: row.eng_id
+            ? {
+                id: row.eng_id,
+                stage: row.eng_stage,
+                priority: row.eng_priority,
+                owner: row.eng_owner_id ? { id: row.eng_owner_id, name: engOwnerName.get(row.eng_owner_id) ?? "" } : null,
+              }
+            : null,
           latestWonRound: wonRound ? serializeRound(wonRound) : null,
           currentWork: work
             ? buildCurrentWork({ ...work, sendStatus: work.sendStatus ?? "before_send" }, member.id)
@@ -160,6 +191,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         nextCursor: hasMore && last ? encodeSortCursor({ k: last.sort_ym, id: last.company_id }) : null,
         hasMore,
       },
+      meta,
     },
   };
 });

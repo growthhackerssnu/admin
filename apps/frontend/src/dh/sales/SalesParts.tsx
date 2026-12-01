@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { ListFilter } from "@/components/ui/list-filter";
+import { RoundAvatar } from "@/components/ui/person-avatar";
+import type { Actor } from "../listup/review/contracts";
+import { lensHref, sharedFiltersOf, type SalesLens } from "./salesRoutes";
 import { toast } from "sonner";
 import { priorities, priorityLabels, type Priority } from "../listup/review/crm";
 import { Button } from "@/components/ui/button";
@@ -99,18 +104,72 @@ export function GoalCard({ board }: { board: SalesBoard }) {
   );
 }
 
-/** 파이프라인 보기: 이번 시즌 컨택 보드 / 기업 목록(기업당 한 줄, 시즌과 상관없이 전체). */
-export function SalesLensSwitch({ current, season }: { current: "board" | "companies"; season?: string }) {
+/**
+ * 파이프라인 보기 전환: 이번 시즌(이 시즌 컨택 보드) / 전체 기업(기업당 한 줄, 시즌과 상관없이).
+ * 검색어·담당자·우선순위 필터는 주소에 있어 바꿔도 그대로다.
+ */
+export function SalesLensSwitch({ current }: { current: SalesLens }) {
+  const [params] = useSearchParams();
   const lenses = [
-    { key: "board", label: "시즌 보드", to: salesPath.pipeline(season) },
-    { key: "companies", label: "기업 목록", to: salesPath.companies() },
+    { key: "board", label: "이번 시즌", hint: "이번 시즌 컨택을 단계별 보드로" },
+    { key: "companies", label: "전체 기업", hint: "연락·컨택·프로젝트가 있는 모든 기업을 한 줄씩" },
   ] as const;
   return (
     <nav className="sales-lens" aria-label="파이프라인 보기">
       {lenses.map((l) => (
-        <Link key={l.key} to={l.to} aria-current={l.key === current ? "page" : undefined}>{l.label}</Link>
+        <Link key={l.key} to={lensHref(params, l.key)} title={l.hint} aria-current={l.key === current ? "page" : undefined}>{l.label}</Link>
       ))}
     </nav>
+  );
+}
+
+/**
+ * 두 보기 공통 도구 줄 앞부분: 보기 전환 · 검색 · 담당자 · 우선순위 1–2. 자리를 같게 둬서 보기를 바꿔도 손이 같은 곳으로 간다.
+ * 값은 주소(q·owner·prio)에 쓰고 읽는다. children은 그 보기에만 있는 필터.
+ */
+export function SalesToolbar({ lens, owners, children }: { lens: SalesLens; owners: Actor[]; children?: ReactNode }) {
+  const [params, setParams] = useSearchParams();
+  const f = sharedFiltersOf(params);
+  // 검색어는 입력 중에 주소를 매번 바꾸지 않도록 화면 값으로 먼저 받고 잠깐 뒤에 쓴다.
+  const [query, setQuery] = useState(f.query);
+  useEffect(() => setQuery(f.query), [f.query]);
+  const write = (key: string, value: string | null) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  useEffect(() => {
+    if (query === f.query) return;
+    const t = setTimeout(() => write("q", query.trim() || null), 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+  return (
+    <div className="sales-toolbar" role="group" aria-label="파이프라인 검색·필터">
+      <SalesLensSwitch current={lens} />
+      <InputGroup className="sales-search">
+        <InputGroupAddon><Search size={16} /></InputGroupAddon>
+        <InputGroupInput aria-label="기업명 검색" placeholder="기업명 검색" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </InputGroup>
+      <ListFilter
+        label="담당자 필터"
+        value={owners.some((o) => o.id === f.owner) ? f.owner : "all"}
+        options={[
+          { value: "all", label: "전체 담당" },
+          ...owners.map((m) => ({ value: m.id, label: m.name, icon: <RoundAvatar src={m.photo} name={m.name} size={16} /> })),
+        ]}
+        onChange={(v) => write("owner", v === "all" ? null : v)}
+      />
+      <button type="button" className="sales-filter" aria-pressed={f.top} onClick={() => write("prio", f.top ? null : "top")}>
+        우선순위 1–2
+      </button>
+      {children && <div className="sales-toolbar-own">{children}</div>}
+    </div>
   );
 }
 

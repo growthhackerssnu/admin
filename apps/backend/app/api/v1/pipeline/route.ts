@@ -20,6 +20,8 @@ const queryInput = z.object({
   industry: z.string().min(1).max(200).optional(),
   // 상단 숫자 카드: 프로젝트한 기업 · 이번 분기 연락 중 · 재수주 후보.
   focus: z.enum(["projects", "active", "recontact"]).optional(),
+  // 기업 하나의 단계만(기업 상세 서랍의 "기업 단계").
+  companyId: z.string().min(1).optional(),
   // 한 열만 더 불러올 때.
   stage: z.enum(pipelineStages).optional(),
   offset: z.coerce.number().int().min(0).default(0),
@@ -46,7 +48,7 @@ type Row = {
 const maxDate = (...dates: (Date | null)[]) =>
   dates.reduce<Date | null>((max, d) => (d && (!max || d > max) ? d : max), null);
 
-// GET /pipeline — 기업 관리 보드. 연락·프로젝트 기록이 있거나 사람이 보드에 올린 기업만 단계별로 묶는다.
+// GET /pipeline — 기업 단계(예전 기업 관리 보드; 지금은 기업 상세 서랍의 기업 단계가 companyId로 읽는다). 연락·프로젝트 기록이 있거나 사람이 보드에 올린 기업만 단계별로 묶는다.
 // 검색어가 있으면 연락한 적 없는 후보(발굴)도 이름·소개로 찾아 보여 준다.
 // ponytail: 대상이 수백 곳이라 한 번에 읽고 단계·필터·열 페이지를 메모리에서 계산한다. 수천 곳이 되면 단계를 SQL로 옮긴다.
 export const GET = withListupApiHandler(async (req, { member }) => {
@@ -56,7 +58,9 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const q = parsed.data;
 
   const like = q.query ? `%${q.query.replace(/[\\%_]/g, "\\$&")}%` : null;
-  const where = like
+  const where = q.companyId
+    ? Prisma.sql`c.id = ${q.companyId}`
+    : like
     ? Prisma.sql`(c.name ILIKE ${like} OR c.product ILIKE ${like})`
     : Prisma.sql`(ls.sent_at IS NOT NULL OR pc.company_id IS NOT NULL OR c.pipeline_stage IS NOT NULL OR eg.company_id IS NOT NULL)`;
   const rows = await prisma.$queryRaw<Row[]>(Prisma.sql`

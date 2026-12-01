@@ -16,6 +16,14 @@ const EXCLUDED: Record<string, string> = {
   "i12:ECO": "친환경",
 };
 const SOFTWARE = new Set(["std:ICT", "std:KNOW_SVC", "i12:AI", "i12:CONTENT"]);
+/** 기업 상세에 보일 TIPS 산업분류 이름(아는 코드만). 모르는 코드는 코드 이름 그대로 보인다. */
+export const industryCodeLabels: Record<string, string> = {
+  ...EXCLUDED,
+  "std:ICT": "정보통신",
+  "std:KNOW_SVC": "지식서비스",
+  "i12:AI": "인공지능",
+  "i12:CONTENT": "콘텐츠",
+};
 
 export function domainExclusion(codes: string[]) {
   if (codes.some((code) => SOFTWARE.has(code))) return null;

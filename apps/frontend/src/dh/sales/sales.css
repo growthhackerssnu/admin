@@ -129,8 +129,19 @@
 .sales-board { display: grid; grid-template-columns: repeat(4, minmax(232px, 1fr)) minmax(176px, 196px); gap: var(--ds-space-3); overflow-x: auto; padding-bottom: var(--ds-space-1); align-items: start; }
 .sales-column { display: flex; flex-direction: column; gap: var(--layout-label-gap); min-width: 0; padding: var(--ds-space-3); border-radius: var(--radius); background: var(--ds-surface-canvas); border: 1px solid var(--ds-gray-200); outline: 2px dashed transparent; outline-offset: -2px; transition: outline-color 120ms ease, background 120ms ease; }
 .sales-column[data-drop] { outline-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); }
-.sales-column-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--layout-label-gap); }
+/* 칸 머리는 한 줄: 이름·개수 · (i) 할 일 설명(툴팁) · 평균 날수. 설명 문단이 카드를 밀어내지 않는다. */
+.sales-column-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.sales-column-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sales-column-head > span { white-space: nowrap; }
+.sales-avg { margin-left: auto; }
+.sales-count { margin-left: 2px; color: var(--ds-gray-700); font-weight: 500; font-variant-numeric: tabular-nums; }
+.sales-guide-dot {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--ds-gray-600); cursor: help;
+}
+.sales-guide-dot:hover { color: var(--ds-text-strong); background: var(--ds-gray-100); }
+.sales-guide-dot:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 1px; }
+.sales-guide-tip { max-width: 260px; line-height: 1.5; }
 .sales-column h2 { margin: 0; font-size: var(--ds-type-body-2); font-weight: 600; color: var(--ds-text-strong); }
 .sales-guide { margin: 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); line-height: 1.5; }
 .sales-column-lost { background: transparent; border-style: dashed; }
@@ -176,8 +187,11 @@
   background: var(--background); box-shadow: none; color: var(--ds-gray-800); font-size: var(--ds-type-caption); font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.sales-priority[data-slot="select-trigger"][data-compact] { height: 22px; padding: 0 4px 0 6px; }
-.sales-priority[data-compact] svg { width: 12px; height: 12px; }
+/* 카드·줄 안에서는 작은 태그: 정해졌으면 옅은 테두리, 미정이면 테두리 없이 흐린 글씨. 누르면 드롭다운. */
+.sales-priority[data-slot="select-trigger"][data-compact] { height: 22px; padding: 0 4px 0 6px; gap: 2px; }
+.sales-priority[data-compact] svg { width: 12px; height: 12px; opacity: 0; transition: opacity 120ms ease-out; }
+.sales-priority[data-compact]:hover svg, .sales-priority[data-compact]:focus-visible svg, .sales-priority[data-compact][data-state="open"] svg { opacity: 1; }
+.sales-priority[data-slot="select-trigger"][data-compact][data-level="none"] { border-color: transparent; background: transparent; padding-left: 2px; }
 .sales-priority[data-slot="select-trigger"]:hover { border-color: var(--ds-gray-400); }
 .sales-priority[data-slot="select-trigger"][data-level="1"],
 .sales-priority[data-slot="select-trigger"][data-level="2"] { color: var(--ds-text-strong); border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); }
@@ -187,7 +201,10 @@
 
 /* 파이프라인 도구 줄: 보기(시즌 보드 / 기업 목록) · 검색 · 빠른 필터 · 담당자 */
 .sales-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap) var(--ds-space-3); min-width: 0; }
-.sales-search { flex: 0 1 260px; min-width: 160px; box-shadow: none; border-color: var(--ds-gray-200); }
+.sales-search { flex: 0 1 240px; min-width: 160px; box-shadow: none; border-color: var(--ds-gray-200); }
+/* 공통 필터 뒤, 그 보기에만 있는 필터(이번 시즌: 진행 중만 등 / 전체 기업: 프로젝트 이력·산업·분기 등). */
+.sales-toolbar-own { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap); min-width: 0; }
+.sales-hint { margin: 0; }
 .sales-lens { display: inline-flex; flex: none; padding: 2px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); }
 .sales-lens a {
   display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: var(--radius-sm);
@@ -266,6 +283,7 @@
 
 @media (max-width: 720px) {
   .sales-search { flex: 1 1 100%; }
-  .sales-toolbar .sales-filters { width: 100%; }
+  .sales-toolbar-own { width: 100%; padding-left: 0; border-left: 0; }
 }
 .hw-drawer .cp { padding: 0 0 var(--ds-space-4); border-bottom: 1px solid var(--ds-gray-200); }
+.hw-page .sales-toolbar { margin-bottom: var(--layout-field-gap); }
