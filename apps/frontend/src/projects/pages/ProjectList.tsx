@@ -234,7 +234,7 @@ export function ProjectList() {
 }
 
 // onIntent: 마우스를 올리거나 누르기 시작하면 상세를 미리 받는다.
-function ProjectCard({
+export function ProjectCard({
   project,
   onIntent,
 }: {

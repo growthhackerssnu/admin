@@ -11,6 +11,7 @@ export type Role = "admin" | "acting" | "alumni";
 
 /** admin.ghsnu.com 아래에서 role별로 오갈 수 있는 화면. */
 export type AppKey =
+  | "mypage"
   | "admin"
   | "dh"
   | "dhSales"
@@ -34,28 +35,32 @@ export type AppKey =
  */
 export const isExternalPath = (path: string) => /^https?:\/\//.test(path);
 
+// 섹션 뿌리(/hr, /nut, /pr, /admin, /slack)만 치는 주소는 두지 않는다 — 화면마다 /섹션/화면 경로를 갖는다.
+// 예전 주소는 main.tsx가 새 주소로 옮긴다.
 export const APP_PATH: Record<AppKey, string> = {
-  admin: "/admin",
+  mypage: "/mypage",
+  admin: "/admin/members",
   // 대외협력은 /dh 아래(apps/frontend/src/dh/dhRoutes.ts).
   dh: "/dh/discovery",
   dhSales: "/dh/sales",
   dhExcluded: "/dh/settings?section=excluded", // 대협 설정의 탭
   dhSettings: "/dh/settings",
-  hr: "/hr",
+  hr: "/hr/directory",
   quest: "/hr/quests",
   projects: "/dh/projects",
-  nut: "/nut",
+  nut: "/nut/overview",
   nutBudget: "/nut/budget",
   nutTax: "/nut/tax",
   attendance: "/nut/attendance",
-  site: "/pr",
+  site: "/pr/edit",
   siteView: "https://ghsnu.com", // 공개 홈페이지. 새 창으로 연다(isExternalPath).
   sitePublish: "/pr/publish",
   approvals: "/pr/publish?tab=profiles",
-  slack: "/slack",
+  slack: "/slack/backup",
 };
 
 export const APP_LABEL: Record<AppKey, string> = {
+  mypage: "마이페이지",
   admin: "관리자",
   dh: "신규 기업 발굴",
   dhSales: "수주 관리",
@@ -80,6 +85,8 @@ export const APP_LABEL: Record<AppKey, string> = {
  * 묶음 이름과 안의 화면 이름이 같으면(관리자·슬랙 백업) 묶음 이름은 따로 보이지 않는다.
  */
 export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: readonly AppKey[] }> = [
+  // 맨 위는 "내 자리": 관리자에겐 관리자 화면, 다른 사람에겐 마이페이지(reachableApps가 하나만 넣는다).
+  { key: "mypage", label: "마이페이지", apps: ["mypage"] },
   { key: "admin", label: "관리자", apps: ["admin"] },
   { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
   // 자동 제외된 기업은 대협 설정 안으로 옮겼다(사이드바에는 없다).
@@ -171,10 +178,10 @@ export function reachableApps(
     role === "admin"
       ? ["admin", ...ACTING_APPS]
       : role === "acting"
-        ? ACTING_APPS.filter((app) => !TEAM_APPS[app] || TEAM_APPS[app]!.some((r) => opsRoles.includes(r)))
+        ? ["mypage", ...ACTING_APPS.filter((app) => !TEAM_APPS[app] || TEAM_APPS[app]!.some((r) => opsRoles.includes(r)))]
         : slackBackup
-          ? ["projects", "hr", "slack"]
-          : ["projects", "hr"];
+          ? ["mypage", "projects", "hr", "slack"]
+          : ["mypage", "projects", "hr"];
   return allowed;
 }
 

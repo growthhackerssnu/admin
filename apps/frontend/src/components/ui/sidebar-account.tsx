@@ -8,6 +8,8 @@ import {
   SidebarMenuItem,
 } from "./sidebar";
 import { RoundAvatar } from "./person-avatar";
+import { ViewAsHover } from "./view-as";
+import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
 import "./sidebar-account.css";
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -122,6 +124,8 @@ export function SidebarAccount({ role }: { role: Role }) {
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>
+        {/* 진짜 admin만: 계정 줄 위에 "다른 권한으로 보기"(다른 권한으로 보는 중이면 role이 바뀌어 안 보이고, 화면 아래 막대로 돌아간다). */}
+        {role === "admin" && <ViewAsHover />}
         <div className="ds-account">
           {/* 계정(아바타·이름)을 누르면 메뉴: 지금 이메일 · 다른 계정으로 로그인 · 로그아웃. */}
           <Dropdown
@@ -148,11 +152,9 @@ export function SidebarAccount({ role }: { role: Role }) {
             }}
           >
             <button type="button" className="ds-account__trigger" title={account?.email} aria-label="계정 메뉴 열기">
-              {/* admin(공용 계정)은 GH 로고, 그 밖엔 그핵드인 프로필 사진, 사진이 없으면 이름 첫 글자 */}
+              {/* admin(공용 계정)은 GH 앱 아이콘, 그 밖엔 그핵드인 프로필 사진, 사진이 없으면 이름 첫 글자 */}
               {role === "admin" ? (
-                <span className="ds-account__avatar ds-account__avatar--gh" aria-hidden>
-                  GH
-                </span>
+                <img className="ds-account__avatar" src={appIcon} alt="" aria-hidden />
               ) : account?.photo ? (
                 <RoundAvatar src={account.photo} size={28} />
               ) : (

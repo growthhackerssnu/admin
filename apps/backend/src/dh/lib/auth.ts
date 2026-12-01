@@ -55,7 +55,7 @@ export const getAuthenticatedMember = createGetAuthenticatedMember<MemberWithOps
   deny: ["alumni"],
   messages: {
     notMember: "이 계정은 대협봇 접근 권한이 없습니다. 관리자에게 문의하세요.",
-    deniedRole: "알럼나이 계정은 대협봇에 접근할 수 없습니다. admin.ghsnu.com/hr을 이용하세요.",
+    deniedRole: "알럼나이 계정은 대협봇에 접근할 수 없습니다. admin.ghsnu.com/hr/directory를 이용하세요.",
   },
 });
 

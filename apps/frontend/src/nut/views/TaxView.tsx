@@ -1231,7 +1231,7 @@ function EvidenceTools({
           세금계산서·지출증빙 받음
         </Checkbox>
       )}
-      <a href={`/nut?tab=${tab}&period=${row.periodId}`}>
+      <a href={`/nut/overview?tab=${tab}&period=${row.periodId}`}>
         {row.claimId ? "청구서 보기" : "거래 내역에서 보기"}
       </a>
     </span>
