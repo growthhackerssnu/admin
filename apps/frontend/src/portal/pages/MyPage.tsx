@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ChevronRightIcon } from "lucide-react";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { APP_PATH } from "@dhbot/ui-shell";
@@ -11,7 +12,8 @@ import { ProjectCard } from "../../projects/pages/ProjectList";
 import { useSession } from "../../lib/useSession";
 import "./MyPage.css";
 
-// 마이페이지(/mypage) — 관리자가 아닌 사람의 사이드바 맨 위. 관리자에겐 그 자리가 관리자 화면이다.
+// 마이페이지(/mypage) — 관리자가 아닌 사람의 사이드바 맨 위. 관리자에겐 그 자리가 관리자 화면이라
+// 관리자가 이 주소로 오면 ProfileDetail(mine)이 /admin/members로 보낸다.
 // 내 그핵드인 프로필(보기·수정 요청·사진 바꾸기는 ProfileDetail 그대로) 아래에 내가 할 일과 참여한 프로젝트를 붙인다.
 export default function MyPage() {
   return <ProfileDetail mine aside={() => <MyAside />} />;
@@ -54,12 +56,20 @@ function MyAside() {
           <ul className="mypage-todos">
             {todos.map((t) => (
               <li key={t.key}>
-                <Link to={t.to}>{t.label}</Link> <strong>{counts[t.key]}건</strong>
+                <Link to={t.to}>
+                  <span className="mypage-todo-label">{t.label}</span>
+                  <strong>{counts[t.key]}건</strong>
+                  <ChevronRightIcon aria-hidden size={16} />
+                </Link>
               </li>
             ))}
             {pendingEdit && (
               <li>
-                <Link to="/hr/requests">내 프로필 수정 요청</Link> <span>승인 대기 중</span>
+                <Link to="/hr/requests">
+                  <span className="mypage-todo-label">내 프로필 수정 요청</span>
+                  <span>승인 대기 중</span>
+                  <ChevronRightIcon aria-hidden size={16} />
+                </Link>
               </li>
             )}
           </ul>

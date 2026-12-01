@@ -6,7 +6,7 @@ import { useState } from "react";
 import { PersonLink } from "../lib/PersonLink";
 import { PublicBlocks } from "../projects/components/PublicBlocks";
 import { reviewProjectRequest, type ProjectRequest } from "./api";
-import type { PublicProject } from "./content";
+import { stamp, type PublicProject } from "./content";
 
 // 프로젝트 앱에서 참여자가 올린 공개 소개 작성·수정 요청(대기 중인 것만). 승인하면 서버가 바로
 // 공개 소개 목록에 넣고, onApproved로 이 화면의 편집 중인 목록에도 같은 레코드를 넣는다
@@ -53,7 +53,7 @@ export function ProjectRequests({
                   personId={request.requestedByPersonId}
                   photo={request.requestedByPhoto}
                 />{" "}
-                · {new Date(request.requestedAt).toLocaleString("ko-KR")}
+                · {stamp(request.requestedAt)}
               </small>
             </span>
           </AccordionTrigger>

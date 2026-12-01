@@ -27,8 +27,12 @@ import { useSession } from "../../lib/useSession";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { PageHeader } from "@/components/ui/page-header";
 
+// 표 칸에서 한 줄로 보이게 "2026.10.29 11:31"(24시간제) — 회원 관리 표와 같은 모양.
 function formatDate(value: string | null) {
-  return value ? new Date(value).toLocaleString("ko-KR") : "—";
+  if (!value) return "—";
+  const d = new Date(value);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 export function AdminGhbotTokens() {
@@ -276,18 +280,19 @@ export function AdminGhbotTokens() {
             <WorkspaceTable caption="GH Bot 토큰" columns={columns}>
               {members.map((row) => (
                 <TableRow key={row.memberId}>
-                  <TableCell className="w-[90px]">{row.cohort ?? "—"}</TableCell>
+                  <TableCell className="w-[90px] tabular-nums">{row.cohort ?? "—"}</TableCell>
                   <TableCell>
                     <div>
                       <PersonLink avatar name={row.displayName} cohort={row.cohort} />
                     </div>
-                    <span className="text-muted-foreground">{row.email}</span>
+                    <div className="meta">{row.email}</div>
                   </TableCell>
                   <TableCell>
                     {row.token ? (
                       <Button
                         type="text"
                         size="small"
+                        className="-ml-3"
                         loading={busyMemberId === row.memberId}
                         title="클릭하면 원문 토큰을 복사합니다"
                         onClick={() => void copyStoredToken(row)}
@@ -298,8 +303,8 @@ export function AdminGhbotTokens() {
                       <Tag>미발급</Tag>
                     )}
                   </TableCell>
-                  <TableCell>{formatDate(row.token?.issuedAt ?? null)}</TableCell>
-                  <TableCell>{formatDate(row.token?.lastUsedAt ?? null)}</TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">{formatDate(row.token?.issuedAt ?? null)}</TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">{formatDate(row.token?.lastUsedAt ?? null)}</TableCell>
                   <TableCell>
                     <div className="flex gap-2">
                       <Button
@@ -332,7 +337,7 @@ export function AdminGhbotTokens() {
             <DialogHeader>
               <DialogTitle>{`${newToken?.name ?? ""}님의 GH Bot 토큰`}</DialogTitle>
             </DialogHeader>
-            <Alert>
+            <Alert variant="warning">
               <TriangleAlertIcon />
               <AlertTitle>토큰을 안전하게 전달하세요</AlertTitle>
               <AlertDescription>

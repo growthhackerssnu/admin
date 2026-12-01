@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -130,7 +131,7 @@ export function ReplyStatusSection({
             <dd>
               {replyStatusLabels[latest.status]} ·{" "}
               {latest.recordedBy ?? "기록자 미확인"} ·{" "}
-              {new Date(latest.recordedAt).toLocaleString("ko-KR")}
+              {formatStamp(latest.recordedAt)}
             </dd>
           </div>
           {latest.note && (

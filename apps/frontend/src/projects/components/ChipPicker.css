@@ -7,7 +7,8 @@
   gap: 4px;
   min-height: 36px;
   padding: 3px 6px;
-  border: 1px solid var(--border);
+  /* 다른 입력칸(Input·Select)과 같은 테두리 색 */
+  border: 1px solid var(--input);
   border-radius: var(--radius-md, 6px);
   background: var(--background);
   cursor: text;
@@ -46,6 +47,7 @@
   flex: 1 0 80px;
   min-width: 80px;
   height: 26px;
+  padding: 0 4px; /* 빈 칸의 placeholder가 Input 글자 위치(12px)와 맞게 */
   border: 0;
   outline: 0;
   background: transparent;

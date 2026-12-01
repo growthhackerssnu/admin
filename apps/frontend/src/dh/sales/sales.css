@@ -23,14 +23,15 @@
 .sales-danger-button { color: var(--sales-danger); border-color: color-mix(in srgb, var(--sales-danger) 45%, var(--border)); }
 
 /* 탭(NUT 화면 탭과 같은 밑줄 탭) */
-.sales-tabs { display: flex; gap: var(--ds-space-1); border-bottom: 1px solid var(--ds-gray-200); overflow-x: auto; }
+.sales-tabs { display: flex; gap: var(--ds-space-6); border-bottom: 1px solid var(--ds-gray-200); overflow-x: auto; }
 .sales-tab {
   position: relative; display: inline-flex; align-items: center; gap: var(--ds-space-2);
-  padding: var(--ds-space-3); color: var(--ds-gray-700) !important; font-size: var(--ds-type-body-2); font-weight: 600;
+  padding: var(--ds-space-3) 0; color: var(--ds-gray-700) !important; font-size: var(--ds-type-body-2); font-weight: 500;
   white-space: nowrap; text-decoration: none; transition: color 150ms ease-out;
 }
 .sales-tab:hover, .sales-tab[aria-current="page"] { color: var(--ds-text-strong) !important; }
-.sales-tab[aria-current="page"]::after { content: ""; position: absolute; inset: auto var(--ds-space-3) -1px; height: 2px; background: var(--ds-action-primary); }
+.sales-tab[aria-current="page"] { font-weight: 600; }
+.sales-tab[aria-current="page"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--ds-action-primary); }
 .sales-tab:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; border-radius: var(--ds-radius-xs); }
 .sales-tab-badge {
   min-width: 20px; padding: 0 6px; border-radius: var(--ds-radius-md); background: var(--ds-action-primary); color: var(--primary-foreground);

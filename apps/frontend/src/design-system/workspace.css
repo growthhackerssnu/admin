@@ -31,3 +31,4 @@
 .dw-notice[role="alert"] { color: var(--ds-action-reject); }
 .dw-select-content { font: var(--ds-type-body-2)/1.5 var(--ds-font-family); border-color: var(--border); }
 .dw-field-error { font-size: var(--ds-type-caption); color: var(--destructive); }
+.ds-nav-avatar { width: 18px; height: 18px; flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ds-brand-100) 15%, transparent); }

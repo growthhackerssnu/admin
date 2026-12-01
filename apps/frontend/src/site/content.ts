@@ -163,3 +163,6 @@ export function describeChanges(
   for (const [id, record] of before) if (!after.has(id)) lines.push(`공개 소개 삭제: ${record.label}`);
   return lines;
 }
+
+/** 한 줄 날짜·시각 "2026.10.29 11:31"(24시간제). 관리자 표·기록 줄에서 쓰는 모양. */
+export { formatStamp as stamp } from "@/lib/date";

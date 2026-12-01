@@ -111,3 +111,9 @@
   align-items: center;
   gap: 8px;
 }
+/* 칸 높이(36px)가 글자보다 커서 라벨이 위로 떠 보이지 않게 가운데에 맞춘다. */
+.project-inline > dt {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}

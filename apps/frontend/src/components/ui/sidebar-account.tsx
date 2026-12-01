@@ -46,7 +46,7 @@ type Profile = Pick<Account, "photo" | "titles"> & { name?: string | null };
 // 그핵드인 이름·사진·직책은 사람마다 한 번만 읽는다(사이드바는 화면마다 다시 그려진다).
 let profileCache: { userId: string; value: Promise<Profile> } | undefined;
 
-function useAccount() {
+export function useAccount() {
   const [account, setAccount] = useState<Account>();
   useEffect(() => {
     let alive = true;

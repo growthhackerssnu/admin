@@ -1,6 +1,6 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
@@ -147,7 +147,7 @@ export default function RefundAccountsView() {
               }))}
               triggerClassName="min-w-24"
             />
-            <Button onClick={loadCohort}>새 기수 불러오기</Button>
+            <Button icon={<UserPlus size={14} aria-hidden />} onClick={loadCohort}>새 기수 불러오기</Button>
           </>
         )}
         <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>계좌</Button>

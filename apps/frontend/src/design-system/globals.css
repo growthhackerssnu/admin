@@ -278,3 +278,54 @@ a,
 .dw-sidebar [data-slot="sidebar-inner"] {
   box-shadow: inset -0.5px 0 0 var(--sidebar-border);
 }
+
+/* Apple 스위치: 크기·여백을 직접 정해서 화면별 button/label 규칙에 흔들리지 않게. 켜짐은 브랜드 네이비. */
+[data-slot="switch"] {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  width: 38px;
+  height: 22px;
+  min-height: 0;
+  padding: 2px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ds-gray-300);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ds-brand-100) 10%, transparent);
+  transition: background-color 0.25s var(--ds-ease);
+}
+[data-slot="switch"][data-state="checked"] {
+  background: var(--ds-action-primary);
+}
+[data-slot="switch"][data-size="sm"] {
+  width: 30px;
+  height: 18px;
+}
+[data-slot="switch-thumb"] {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.04),
+    0 2px 4px rgb(0 0 0 / 0.18);
+  transform: translateX(0);
+  transition: transform 0.28s var(--ds-ease-spring);
+}
+[data-slot="switch"][data-size="sm"] [data-slot="switch-thumb"] {
+  width: 14px;
+  height: 14px;
+}
+[data-slot="switch"][data-state="checked"] [data-slot="switch-thumb"] {
+  transform: translateX(16px);
+}
+[data-slot="switch"][data-size="sm"][data-state="checked"] [data-slot="switch-thumb"] {
+  transform: translateX(12px);
+}
+[data-theme="dark"] [data-slot="switch-thumb"] {
+  background: #fff;
+}

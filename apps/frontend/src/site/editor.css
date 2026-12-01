@@ -1,6 +1,21 @@
 .pr-editor { display: flex; flex-direction: column; gap: var(--ds-space-4, 16px); }
 .pr-editor__body { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
-.pr-editor__form { max-height: calc(100vh - 160px); overflow-y: auto; background: var(--background); }
+.pr-editor__form { max-height: calc(100vh - 160px); overflow-y: auto; }
+/* 왼쪽 패널은 다른 화면 카드와 같은 모양: 카드 바탕·14px 모서리·부드러운 그림자 */
+.pr-editor__form[data-slot="accordion"], .pr-publish > .pr-list {
+  padding: 0 16px; border: 0;
+  background: var(--card); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-card);
+}
+.pr-publish > .pr-list { padding: 14px 16px 16px; }
+/* 왼쪽 패널: 묶음 목록(grouped list) — 얇은 구분선, 본문 크기 제목 */
+.pr-editor__form > [data-slot="accordion-item"] { border-color: var(--ds-gray-200); }
+.pr-editor__form > [data-slot="accordion-item"] > h3 > [data-slot="accordion-trigger"] {
+  align-items: center; padding: 13px 0; border-radius: 0;
+  font-size: var(--ds-type-body-1); font-weight: 600; line-height: 1.4; color: var(--ds-text-strong);
+}
+.pr-editor__form > [data-slot="accordion-item"] > h3 > [data-slot="accordion-trigger"]:hover { text-decoration: none; color: var(--ds-action-primary); }
+.pr-editor__form > [data-slot="accordion-item"] > h3 > [data-slot="accordion-trigger"] > svg { translate: none; }
+.pr-editor__form > [data-slot="accordion-item"] > [data-slot="accordion-content"] > div { padding-bottom: 16px; }
 .pr-editor__preview-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pr-editor__page { width: 100%; max-width: 420px; }
 .pr-editor__preview {
@@ -84,7 +99,7 @@
 }
 
 /* /pr/publish 미리보기·공개 */
-.pr-publish h3 { margin: 4px 0 8px; font-size: var(--ds-type-body-2); }
+.app-shell-layout .pr-publish h3, .pr-publish h3 { margin: 0 0 8px; font-size: var(--ds-type-body-1); font-weight: 600; color: var(--ds-text-strong); }
 .pr-publish__changes { margin: 0 0 8px; padding-left: 18px; font-size: var(--ds-type-body-2); display: flex; flex-direction: column; gap: 2px; }
 .pr-publish__bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pr-publish__bar .pr-editor__page { flex: 1 1 240px; }

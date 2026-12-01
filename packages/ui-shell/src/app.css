@@ -60,7 +60,8 @@ main {
   border-radius: var(--radius);
   padding: var(--space-lg);
 }
-.block {
+/* 예전 ".block"은 Tailwind의 block(display)과 이름이 겹쳐 모든 block 요소에 여백을 줬다. */
+.ui-block {
   margin-top: var(--space-lg);
 }
 .stack {

@@ -1,26 +1,14 @@
-import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, PencilIcon } from "lucide-react";
+import { APP_PATH } from "@dhbot/ui-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/components/ui/field";
+import { FieldError } from "@/components/ui/field";
+import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ChipPicker, TagPicker } from "../../projects/components/ChipPicker";
 import { AppShell } from "@/components/ui/app-shell";
@@ -42,16 +30,19 @@ import {
   type FieldOptions,
   type Me,
   type PersonDetail,
-  toStringArray,
 } from "../lib/api";
+import { buildInitialFormValues, isPendingField, splitTags, validateProfileValues } from "./profileEdit";
 import { projectPath } from "../../projects/api";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import "./ProfileDetail.css";
 
-// 프로필 상세(/hr/people/:notionPageId) — 조회 모드가 기본, 본인 프로필이면
-// "수정하기"로 같은 화면 안에서 편집 모드로 전환한다(ARCHITECTURE.md §12.3,
-// §12.3.1). 새 라우트도, Drawer/Modal 오버레이도 아니다.
+// 저장 결과: null = 제출됨, "" = 실패(토스트로 이미 알림), 그 밖의 글자 = 칸 아래에 보여줄 검사 오류.
+type SaveField = (patch: Partial<EditRequestFormValues>) => Promise<string | null>;
+
+// 프로필 상세(/hr/people/:notionPageId) — 본인 프로필이면 보이는 자리에서 바로 고친다(칸을 누르면 입력칸,
+// Enter·바깥 클릭으로 제출, Esc로 취소). 고친 값은 예전 수정 폼과 같은 "수정 요청"으로 올라가 관리자
+// 승인 후 반영된다(ARCHITECTURE.md §12.3, §12.3.1). 승인 전까지는 고친 값에 "승인 대기"를 붙여 보여준다.
 // mine이면 주소 대신 로그인한 사람의 프로필을 연다(마이페이지 /mypage). aside(me)는 프로필 아래에 붙는다.
 export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?: (me: Me) => ReactNode } = {}) {
   const params = useParams<{ notionPageId: string }>();
@@ -62,10 +53,8 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
   const [person, setPerson] = useState<PersonDetail>();
   const [error, setError] = useState<string>();
 
-  const [mode, setMode] = useState<"view" | "edit">("view");
   const [fieldOptions, setFieldOptions] = useState<FieldOptions>();
-  const [submitting, setSubmitting] = useState(false);
-  const [formValues, setFormValues] = useState<EditRequestFormValues>();
+  const [pending, setPending] = useState<EditRequest | null>(null);
   const phone = useMediaQuery(PHONE_QUERY);
 
   useEffect(() => {
@@ -78,6 +67,11 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
     (async () => {
       try {
         const meResult = await getMe(session.access_token, session.user.id);
+        // 관리자는 그핵드인 프로필이 없다 — 마이페이지 자리가 관리자 화면이다(계정 전환 직후 등).
+        if (mine && meResult.role === "admin") {
+          navigate(APP_PATH.admin, { replace: true });
+          return;
+        }
         const notionPageId = mine ? meResult.notionPageId : params.notionPageId;
         if (!notionPageId) throw new ApiClientError("NOT_FOUND", "그핵드인 프로필이 아직 연결되지 않았습니다. 관리자에게 문의하세요.");
         const personResult = await getPerson(notionPageId, session.access_token);
@@ -97,6 +91,46 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
     me && person && me.notionPageId === person.notionPageId,
   );
 
+  // 본인 프로필이면 고칠 준비: 선택지와 내 대기 중인 요청(고친 값을 이어서 보여주고 이어서 고친다).
+  useEffect(() => {
+    if (!isOwnProfile || !session) return;
+    Promise.all([getMyEditRequests(session.access_token), getFieldOptions(session.access_token)]).then(
+      ([requests, options]) => {
+        setPending(requests.find((r) => r.status === "pending") ?? null);
+        setFieldOptions(options);
+      },
+      (e) => toast.error(e instanceof ApiClientError ? e.message : "수정 정보를 불러오지 못했습니다."),
+    );
+  }, [isOwnProfile, session]);
+
+  const editable = isOwnProfile && Boolean(fieldOptions);
+  const values = editable && person ? buildInitialFormValues(person, pending) : undefined;
+  // 제출은 한 번에 하나씩, 직전 제출 결과 위에 쌓는다(서버는 매번 폼 전체로 대기 요청을 덮어쓴다).
+  const latest = useRef(values);
+  latest.current = values;
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+
+  const saveField: SaveField = (patch) => {
+    const run = chain.current.then(async () => {
+      if (!session || !person || !latest.current) return "";
+      const next = { ...latest.current, ...patch };
+      const invalid = validateProfileValues(next);
+      if (invalid) return invalid;
+      try {
+        const saved = await submitEditRequest(next, session.access_token);
+        latest.current = buildInitialFormValues(person, saved);
+        setPending(saved);
+        toast.success("수정 요청을 제출했습니다. 관리자 승인 후 반영됩니다.");
+        return null;
+      } catch (e) {
+        toast.error(e instanceof ApiClientError ? e.message : "제출에 실패했습니다.");
+        return "";
+      }
+    });
+    chain.current = run;
+    return run;
+  };
+
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   async function changePhoto(file: File) {
     if (!session || !person) return;
@@ -109,42 +143,6 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
       toast.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했습니다.");
     } finally {
       setUploadingPhoto(false);
-    }
-  }
-
-  async function enterEditMode() {
-    if (!session || !person) return;
-    try {
-      const [requests, options] = await Promise.all([
-        getMyEditRequests(session.access_token),
-        getFieldOptions(session.access_token),
-      ]);
-      const pending = requests.find((r) => r.status === "pending") ?? null;
-      setFieldOptions(options);
-      setFormValues(buildInitialFormValues(person, pending));
-      setMode("edit");
-    } catch (e) {
-      toast.error(
-        e instanceof ApiClientError
-          ? e.message
-          : "수정 폼을 여는 데 실패했습니다.",
-      );
-    }
-  }
-
-  async function handleSubmit(values: EditRequestFormValues) {
-    if (!session) return;
-    setSubmitting(true);
-    try {
-      await submitEditRequest(values, session.access_token);
-      toast.success("수정 요청을 제출했습니다. 관리자 승인 후 반영됩니다.");
-      setMode("view");
-    } catch (e) {
-      toast.error(
-        e instanceof ApiClientError ? e.message : "제출에 실패했습니다.",
-      );
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -168,6 +166,10 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
       </div>
     );
   }
+
+  // 본인 프로필은 승인 대기 중인 값을 보여준다(고친 대로 보이게).
+  const shown: PersonDetail = values ? { ...person, ...values } : person;
+  const isPending = (field: keyof EditRequestFormValues) => editable && isPendingField(pending, field);
 
   return (
     <AppShell role={me.role} current={mine ? "mypage" : "hr"}>
@@ -201,115 +203,452 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
           </div>
           <div>
             <h3 className="hr-page-title">{person.name}</h3>
-            <span className="text-muted-foreground">
-              {person.cohort}기
-              {person.currentCareerOneLine
-                ? ` · ${person.currentCareerOneLine}`
-                : ""}
-            </span>
+            {editable && fieldOptions ? (
+              <span className="profile-subtitle text-muted-foreground">
+                <CohortField
+                  value={shown.cohort}
+                  options={fieldOptions.cohort}
+                  pending={isPending("cohort")}
+                  onSave={(cohort) => saveField({ cohort })}
+                />
+                <span aria-hidden>·</span>
+                <InlineField
+                  label="현재 커리어"
+                  pending={isPending("currentCareerOneLine")}
+                  editor={(close) => (
+                    <TextEditor
+                      initial={shown.currentCareerOneLine ?? ""}
+                      placeholder="예: 회사 · 직무"
+                      onSave={(v) => saveField({ currentCareerOneLine: v })}
+                      onClose={close}
+                    />
+                  )}
+                >
+                  {shown.currentCareerOneLine || <span className="profile-placeholder">현재 커리어 추가</span>}
+                </InlineField>
+              </span>
+            ) : (
+              <span className="text-muted-foreground">
+                {person.cohort}기
+                {person.currentCareerOneLine
+                  ? ` · ${person.currentCareerOneLine}`
+                  : ""}
+              </span>
+            )}
           </div>
         </div>
 
-        {mode === "view" ? (
-          <ProfileView
-            person={person}
-            isOwnProfile={isOwnProfile}
-            onEdit={enterEditMode}
-          />
-        ) : (
-          <ProfileEditForm
-            values={formValues}
-            onChange={setFormValues}
-            fieldOptions={fieldOptions}
-            submitting={submitting}
-            onSubmit={handleSubmit}
-            onCancel={() => setMode("view")}
-          />
+        {editable && (
+          <p className="profile-edit-hint">
+            <PencilIcon aria-hidden size={13} />
+            항목을 누르면 바로 고칠 수 있어요. 고친 내용은 관리자 승인 후 반영돼요.
+            {pending && <Link to="/hr/requests">내 수정 요청 보기</Link>}
+          </p>
         )}
+
+        {/* 휴대폰에선 라벨 위·값 아래로 쌓아 좁은 폭에서도 읽히게 한다(hr/theme.css) */}
+        <dl className="hr-descriptions section-gap">
+          <dt>학과</dt>
+          <dd>
+            <InlineField
+              editable={editable}
+              label="학과"
+              pending={isPending("department")}
+              editor={(close) => (
+                <ChipsEditor
+                  initial={shown.department}
+                  onSave={(v) => saveField({ department: splitTags(v) })}
+                  onClose={close}
+                  render={(value, onChange) => (
+                    <TagPicker options={fieldOptions?.department ?? []} value={value} onChange={onChange} />
+                  )}
+                />
+              )}
+            >
+              {shown.department.join(", ") || "-"}
+            </InlineField>
+          </dd>
+          <dt>직무 계열</dt>
+          <dd>
+            <InlineField
+              editable={editable}
+              label="직무 계열"
+              pending={isPending("jobField")}
+              editor={(close) => (
+                <ChipsEditor
+                  initial={shown.jobField}
+                  onSave={(v) => saveField({ jobField: splitTags(v) })}
+                  onClose={close}
+                  render={(value, onChange) => (
+                    <TagPicker options={fieldOptions?.jobField ?? []} value={value} onChange={onChange} />
+                  )}
+                />
+              )}
+            >
+              {shown.jobField.join(", ") || "-"}
+            </InlineField>
+          </dd>
+          {/* 소속팀은 본인이 고칠 때만 보여준다(예전 수정 폼에만 있던 항목). */}
+          {editable && (
+            <>
+              <dt>소속팀</dt>
+              <dd>
+                <InlineField
+                  label="소속팀"
+                  pending={isPending("team")}
+                  editor={(close) => (
+                    <ChipsEditor
+                      initial={shown.team}
+                      onSave={(team) => saveField({ team })}
+                      onClose={close}
+                      render={(value, onChange) => (
+                        <ChipPicker
+                          options={(fieldOptions?.team ?? []).map((v) => ({ value: v, label: v }))}
+                          value={value}
+                          onChange={onChange}
+                        />
+                      )}
+                    />
+                  )}
+                >
+                  {shown.team.join(", ") || "-"}
+                </InlineField>
+              </dd>
+            </>
+          )}
+          {/* 직책은 읽기 전용 참고 정보(§12.3, 2026-09-28 결정) — 권한 판단엔 안 쓰지만
+              화면에 보여주는 건 별개다. 값 없는 일반 회원은 항목 자체를 숨긴다. */}
+          {person.position && (
+            <>
+              <dt>직책</dt>
+              <dd>{person.position}</dd>
+            </>
+          )}
+          <dt>LinkedIn</dt>
+          <dd>
+            <InlineField
+              editable={editable}
+              label="LinkedIn"
+              pending={isPending("linkedin")}
+              editor={(close) => (
+                <TextEditor
+                  initial={shown.linkedin ?? ""}
+                  placeholder="https://www.linkedin.com/in/…"
+                  onSave={(v) => saveField({ linkedin: v })}
+                  onClose={close}
+                />
+              )}
+            >
+              {shown.linkedin ? (
+                <a href={shown.linkedin} target="_blank" rel="noreferrer">
+                  {shown.linkedin}
+                </a>
+              ) : (
+                "-"
+              )}
+            </InlineField>
+          </dd>
+          <dt>이메일</dt>
+          <dd>
+            <InlineField
+              editable={editable}
+              label="이메일"
+              pending={isPending("email")}
+              editor={(close) => (
+                <TextEditor
+                  initial={shown.email ?? ""}
+                  type="email"
+                  onSave={(v) => saveField({ email: v })}
+                  onClose={close}
+                />
+              )}
+            >
+              {shown.email ? (
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  {shown.email}
+                  {/* 기본은 Gmail 웹 컴포즈. Android는 Gmail 앱(없으면 웹), iPhone·iPad는 기본 메일 앱
+                      (mailto)으로 연다(lib/mailCompose.ts). */}
+                  <a
+                    href={gmailWebUrl(shown.email)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => {
+                      if (shown.email && openMailAppIfPossible(shown.email))
+                        e.preventDefault();
+                    }}
+                  >
+                    <Button size="small">메일 보내기</Button>
+                  </a>
+                </span>
+              ) : (
+                "-"
+              )}
+            </InlineField>
+          </dd>
+        </dl>
+
+        <ProfileSection
+          title="Careers"
+          text={shown.careersText}
+          edit={editable ? { pending: isPending("careersText"), placeholder: "- 회사 | 직무 | 기간", onSave: (careersText) => saveField({ careersText }) } : undefined}
+        />
+        <ProfileSection
+          title="Activities"
+          text={shown.activitiesText}
+          edit={editable ? { pending: isPending("activitiesText"), onSave: (activitiesText) => saveField({ activitiesText }) } : undefined}
+        />
+        <ProfileSection
+          title="Projects"
+          text={shown.projectsText}
+          edit={editable ? { pending: isPending("projectsText"), onSave: (projectsText) => saveField({ projectsText }) } : undefined}
+        >
+          {/* 승인 대기 중인 Projects 글에는 서버의 줄별 프로젝트 링크가 안 맞으므로 글만 보여준다. */}
+          {!isPending("projectsText") && person.projectsText && <ProjectsText person={person} />}
+        </ProfileSection>
         {aside?.(me)}
       </main>
     </AppShell>
   );
 }
 
-function ProfileView({
-  person,
-  isOwnProfile,
-  onEdit,
+// 보기 자리 그대로 고치는 칸. 누르거나(링크·버튼은 제외) Enter·Space로 편집을 연다.
+// 고칠 수 없으면 값만 그린다 — 읽기 전용으로 보는 사람에게는 아무 표시도 없다.
+function InlineField({
+  editable = true,
+  label,
+  pending,
+  block,
+  editor,
+  children,
 }: {
-  person: PersonDetail;
-  isOwnProfile: boolean;
-  onEdit: () => void;
+  editable?: boolean;
+  label: string;
+  pending?: boolean;
+  block?: boolean;
+  editor: (close: () => void) => ReactNode;
+  children: ReactNode;
 }) {
+  const [editing, setEditing] = useState(false);
+  if (!editable) return <>{children}</>;
+  const Box = block ? "div" : "span";
+  if (editing) return <Box className="profile-inline-editor">{editor(() => setEditing(false))}</Box>;
+  return (
+    <Box
+      role="button"
+      tabIndex={0}
+      title={`${label} 고치기`}
+      className={`inline-edit-cell profile-editable${block ? " profile-editable-block" : ""}`}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("a, button")) return;
+        setEditing(true);
+      }}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        setEditing(true);
+      }}
+    >
+      <Box className="profile-editable-value">{children}</Box>
+      {pending && <PendingBadge />}
+      <PencilIcon className="profile-editable-pencil" aria-hidden size={14} />
+    </Box>
+  );
+}
+
+function PendingBadge() {
+  return <Tag color="gold" className="profile-pending-badge">승인 대기</Tag>;
+}
+
+// 편집 칸 공통: 바뀐 게 없으면 그냥 닫고, 제출이 끝나면 닫는다. 검사 오류·실패면 열어 둔 채로 남긴다.
+// Esc로 닫은 뒤 늦게 오는 blur는 무시한다.
+function useDraft<T>(initial: T, onSave: (value: T) => Promise<string | null>, onClose: () => void) {
+  const [draft, setDraft] = useState(initial);
+  const [error, setError] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const closed = useRef(false);
+  const close = () => {
+    closed.current = true;
+    onClose();
+  };
+  const commit = async () => {
+    if (closed.current || saving) return;
+    if (JSON.stringify(draft) === JSON.stringify(initial)) return close();
+    setSaving(true);
+    const result = await onSave(draft);
+    setSaving(false);
+    if (result === null) close();
+    else setError(result || undefined);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    }
+  };
+  const change = (next: T) => {
+    setDraft(next);
+    setError(undefined);
+  };
+  return { draft, change, error, saving, commit, onKeyDown };
+}
+
+function TextEditor({
+  initial,
+  multiline,
+  type,
+  placeholder,
+  onSave,
+  onClose,
+}: {
+  initial: string;
+  multiline?: boolean;
+  type?: string;
+  placeholder?: string;
+  onSave: (value: string) => Promise<string | null>;
+  onClose: () => void;
+}) {
+  const { draft, change, error, saving, commit, onKeyDown } = useDraft(initial, onSave, onClose);
+  const common = {
+    autoFocus: true,
+    value: draft,
+    placeholder,
+    disabled: saving,
+    "aria-invalid": Boolean(error) || undefined,
+    onBlur: () => void commit(),
+  };
   return (
     <>
-      {/* 휴대폰에선 라벨 위·값 아래로 쌓아 좁은 폭에서도 읽히게 한다(hr/theme.css) */}
-      <dl className="hr-descriptions section-gap">
-        <dt>학과</dt>
-        <dd>{person.department.join(", ") || "-"}</dd>
-        <dt>직무 계열</dt>
-        <dd>{person.jobField.join(", ") || "-"}</dd>
-        {/* 직책은 읽기 전용 참고 정보(§12.3, 2026-09-28 결정) — 권한 판단엔 안 쓰지만
-            화면에 보여주는 건 별개다. 값 없는 일반 회원은 항목 자체를 숨긴다. */}
-        {person.position && (
-          <>
-            <dt>직책</dt>
-            <dd>{person.position}</dd>
-          </>
-        )}
-        <dt>LinkedIn</dt>
-        <dd>
-          {person.linkedin ? (
-            <a href={person.linkedin} target="_blank" rel="noreferrer">
-              {person.linkedin}
-            </a>
-          ) : (
-            "-"
-          )}
-        </dd>
-        <dt>이메일</dt>
-        <dd>
-          {person.email ? (
-            <span className="inline-flex flex-wrap items-center gap-2">
-              {person.email}
-              {/* 기본은 Gmail 웹 컴포즈. Android는 Gmail 앱(없으면 웹), iPhone·iPad는 기본 메일 앱
-                  (mailto)으로 연다(lib/mailCompose.ts). */}
-              <a
-                href={gmailWebUrl(person.email)}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => {
-                  if (person.email && openMailAppIfPossible(person.email))
-                    e.preventDefault();
-                }}
-              >
-                <Button size="small">메일 보내기</Button>
-              </a>
-            </span>
-          ) : (
-            "-"
-          )}
-        </dd>
-      </dl>
-
-      <ProfileSection title="Careers" text={person.careersText} />
-      <ProfileSection title="Activities" text={person.activitiesText} />
-      <ProjectsSection person={person} />
-
-      {isOwnProfile && (
-        <Button type="primary" onClick={onEdit}>
-          수정하기
-        </Button>
+      {multiline ? (
+        <Textarea
+          {...common}
+          rows={4}
+          onChange={(e) => change(e.target.value)}
+          onKeyDown={(e) => {
+            onKeyDown(e);
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void commit();
+          }}
+        />
+      ) : (
+        <Input
+          {...common}
+          type={type}
+          onChange={(e) => change(e.target.value)}
+          onKeyDown={(e) => {
+            onKeyDown(e);
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) void commit();
+          }}
+        />
+      )}
+      {error ? (
+        <FieldError>{error}</FieldError>
+      ) : (
+        <small className="profile-editor-hint">
+          {saving ? "제출하는 중…" : multiline ? "⌘/Ctrl+Enter 또는 바깥을 누르면 제출 · Esc 취소" : "Enter 제출 · Esc 취소"}
+        </small>
       )}
     </>
   );
 }
 
-function ProfileSection({ title, text }: { title: string; text: string }) {
+// 칩(학과·직무 계열·소속팀): 칸 밖으로 포커스가 나가면 제출한다. 목록이 열려 있으면 첫 Esc는 목록만 닫는다(ChipPicker).
+function ChipsEditor({
+  initial,
+  render,
+  onSave,
+  onClose,
+}: {
+  initial: string[];
+  render: (value: string[], onChange: (value: string[]) => void) => ReactNode;
+  onSave: (value: string[]) => Promise<string | null>;
+  onClose: () => void;
+}) {
+  const { draft, change, error, saving, commit, onKeyDown } = useDraft(initial, onSave, onClose);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.querySelector("input")?.focus(), []);
+  return (
+    <div
+      ref={box}
+      onKeyDown={onKeyDown}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void commit();
+      }}
+    >
+      {render(draft, change)}
+      {error ? (
+        <FieldError>{error}</FieldError>
+      ) : (
+        <small className="profile-editor-hint">{saving ? "제출하는 중…" : "바깥을 누르면 제출 · Esc 취소"}</small>
+      )}
+    </div>
+  );
+}
+
+// 기수: 누르면 기수 목록이 뜨고, 고르면 바로 제출한다(회원 관리 표의 칸 편집과 같은 InlineCell).
+function CohortField({
+  value,
+  options,
+  pending,
+  onSave,
+}: {
+  value: number;
+  options: number[];
+  pending: boolean;
+  onSave: (cohort: number) => Promise<string | null>;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <InlineCell
+      open={open}
+      onOpenChange={setOpen}
+      editable
+      label="기수 고치기"
+      content={
+        <div className="max-h-72 overflow-y-auto">
+          <InlineMenu
+            current={String(value)}
+            items={options.map((c) => ({ value: String(c), label: `${c}기` }))}
+            onPick={(v) => {
+              setOpen(false);
+              if (Number(v) !== value) void onSave(Number(v)).then((err) => err && toast.error(err));
+            }}
+          />
+        </div>
+      }
+    >
+      <span className="profile-editable">
+        {value === null || value === undefined ? "기수 선택" : `${value}기`}
+        {pending && <PendingBadge />}
+        <PencilIcon className="profile-editable-pencil" aria-hidden size={14} />
+      </span>
+    </InlineCell>
+  );
+}
+
+function ProfileSection({
+  title,
+  text,
+  edit,
+  children,
+}: {
+  title: string;
+  text: string;
+  edit?: { pending: boolean; placeholder?: string; onSave: (value: string) => Promise<string | null> };
+  children?: ReactNode;
+}) {
   return (
     <section className="profile-section section-gap">
       <h5 className="profile-section-title">{title}</h5>
-      <pre className="profile-section-text">{text || "-"}</pre>
+      <InlineField
+        editable={Boolean(edit)}
+        block
+        label={title}
+        pending={edit?.pending}
+        editor={(close) => (
+          <TextEditor multiline initial={text} placeholder={edit?.placeholder} onSave={edit!.onSave} onClose={close} />
+        )}
+      >
+        {children || <pre className="profile-section-text">{text || "-"}</pre>}
+      </InlineField>
     </section>
   );
 }
@@ -317,273 +656,32 @@ function ProfileSection({ title, text }: { title: string; text: string }) {
 // 본인이 쓴 Projects 텍스트를 그대로 보여주되, 그핵 프로젝트로 확인된 줄은 그 프로젝트
 // 백서(/projects/:id)로 링크한다. 줄 → 프로젝트 매칭은 서버가 한다(projectTextMatch.ts).
 // 불릿("- ")은 링크 밖에 둔다.
-function ProjectsSection({ person }: { person: PersonDetail }) {
-  if (!person.projectsText) return <ProfileSection title="Projects" text="" />;
+function ProjectsText({ person }: { person: PersonDetail }) {
   return (
-    <section className="profile-section section-gap">
-      <h5 className="profile-section-title">Projects</h5>
-      <pre className="profile-section-text">
-        {person.projectsText.split("\n").map((line, i) => {
-          const projectId = person.projectsTextLinks[i];
-          const [, bullet = "", body = line] =
-            line.match(/^(\s*-\s+)?(.*)$/) ?? [];
-          return (
-            <Fragment key={i}>
-              {i > 0 && "\n"}
-              {projectId ? (
-                <>
-                  {bullet}
-                  <Link
-                    to={projectPath(projectId)}
-                    className="profile-project-link"
-                  >
-                    {body}
-                  </Link>
-                </>
-              ) : (
-                line
-              )}
-            </Fragment>
-          );
-        })}
-      </pre>
-    </section>
+    <pre className="profile-section-text">
+      {person.projectsText.split("\n").map((line, i) => {
+        const projectId = person.projectsTextLinks[i];
+        const [, bullet = "", body = line] =
+          line.match(/^(\s*-\s+)?(.*)$/) ?? [];
+        return (
+          <Fragment key={i}>
+            {i > 0 && "\n"}
+            {projectId ? (
+              <>
+                {bullet}
+                <Link
+                  to={projectPath(projectId)}
+                  className="profile-project-link"
+                >
+                  {body}
+                </Link>
+              </>
+            ) : (
+              line
+            )}
+          </Fragment>
+        );
+      })}
+    </pre>
   );
-}
-
-function ProfileEditForm({
-  values,
-  onChange,
-  fieldOptions,
-  submitting,
-  onSubmit,
-  onCancel,
-}: {
-  values: EditRequestFormValues | undefined;
-  onChange: (values: EditRequestFormValues) => void;
-  fieldOptions: FieldOptions | undefined;
-  submitting: boolean;
-  onSubmit: (values: EditRequestFormValues) => void;
-  onCancel: () => void;
-}) {
-  const [errors, setErrors] = useState<{ email?: string; cohort?: string }>({});
-  if (!fieldOptions || !values)
-    return (
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-6 w-1/3" />
-        {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="h-4 w-full" />
-        ))}
-      </div>
-    );
-
-  const set = <K extends keyof EditRequestFormValues>(
-    key: K,
-    value: EditRequestFormValues[K],
-  ) => {
-    onChange({ ...values, [key]: value });
-    if (key in errors) setErrors((prev) => ({ ...prev, [key]: undefined }));
-  };
-  // 쉼표는 Notion 옵션 이름에 쓸 수 없어서 구분자로 처리한다.
-  const splitTags = (next: string[]) => [
-    ...new Set(
-      next.flatMap((v) => v.split(",")).map((v) => v.trim()).filter(Boolean),
-    ),
-  ];
-
-  return (
-    <form
-      className="section-gap profile-edit-form"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        const next = {
-          email: isEmailOrEmpty(values.email) ? undefined : EMAIL_ERROR,
-          cohort:
-            values.cohort === undefined || values.cohort === null
-              ? "기수를 선택하세요."
-              : undefined,
-        };
-        setErrors(next);
-        if (next.email || next.cohort) return;
-        onSubmit(values);
-      }}
-    >
-      <Field data-invalid={Boolean(errors.email) || undefined}>
-        <FieldLabel htmlFor="profile-email">이메일</FieldLabel>
-        <Input
-          id="profile-email"
-          aria-invalid={Boolean(errors.email) || undefined}
-          value={values.email ?? ""}
-          onChange={(e) => set("email", e.target.value)}
-        />
-        {errors.email && <FieldError>{errors.email}</FieldError>}
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="profile-linkedin">LinkedIn</FieldLabel>
-        <Input
-          id="profile-linkedin"
-          value={values.linkedin ?? ""}
-          onChange={(e) => set("linkedin", e.target.value)}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="profile-career">현재 커리어</FieldLabel>
-        <Input
-          id="profile-career"
-          value={values.currentCareerOneLine ?? ""}
-          onChange={(e) => set("currentCareerOneLine", e.target.value)}
-        />
-      </Field>
-      <Field data-invalid={Boolean(errors.cohort) || undefined}>
-        <FieldLabel htmlFor="profile-cohort">기수</FieldLabel>
-        <Select
-          value={
-            values.cohort === undefined || values.cohort === null
-              ? undefined
-              : String(values.cohort)
-          }
-          onValueChange={(v) => set("cohort", Number(v))}
-        >
-          <SelectTrigger
-            id="profile-cohort"
-            className="w-full"
-            aria-invalid={Boolean(errors.cohort) || undefined}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {fieldOptions.cohort.map((c) => (
-              <SelectItem key={c} value={String(c)}>
-                {c}기
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {errors.cohort && <FieldError>{errors.cohort}</FieldError>}
-      </Field>
-      {/* 직무 계열·학과는 목록에 없는 값을 직접 입력해서 추가할 수 있다(mode="tags").
-          쉼표는 Notion 옵션 이름에 쓸 수 없어서 구분자로 처리한다. 새 값은 관리자
-          승인 후 Notion 옵션으로 만들어진다. */}
-      <Field>
-        <FieldLabel htmlFor="profile-jobfield">직무 계열</FieldLabel>
-        <TagPicker
-          id="profile-jobfield"
-          options={fieldOptions.jobField}
-          value={values.jobField}
-          onChange={(v) => set("jobField", splitTags(v))}
-        />
-        <FieldDescription>
-          여러 개 선택할 수 있어요. 목록에 없으면 직접 입력해서 추가할 수 있어요(승인 후 반영).
-        </FieldDescription>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="profile-department">학과</FieldLabel>
-        <TagPicker
-          id="profile-department"
-          options={fieldOptions.department}
-          value={values.department}
-          onChange={(v) => set("department", splitTags(v))}
-        />
-        <FieldDescription>
-          목록에 없으면 직접 입력해서 추가할 수 있어요(승인 후 반영).
-        </FieldDescription>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="profile-team">소속팀</FieldLabel>
-        <ChipPicker
-          id="profile-team"
-          options={fieldOptions.team.map((v) => ({ value: v, label: v }))}
-          value={values.team}
-          onChange={(v) => set("team", v)}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="profile-careers">Careers</FieldLabel>
-        <Textarea
-          id="profile-careers"
-          rows={4}
-          placeholder="- 회사 | 직무 | 기간"
-          value={values.careersText ?? ""}
-          onChange={(e) => set("careersText", e.target.value)}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="profile-activities">Activities</FieldLabel>
-        <Textarea
-          id="profile-activities"
-          rows={4}
-          value={values.activitiesText ?? ""}
-          onChange={(e) => set("activitiesText", e.target.value)}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="profile-projects">Projects</FieldLabel>
-        <Textarea
-          id="profile-projects"
-          rows={4}
-          value={values.projectsText ?? ""}
-          onChange={(e) => set("projectsText", e.target.value)}
-        />
-      </Field>
-      <div className="profile-form-actions">
-        <Button type="primary" htmlType="submit" loading={submitting}>
-          제출
-        </Button>
-        <Button onClick={onCancel} disabled={submitting}>
-          취소
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-// 원본 값 위에 "본인의 대기 중인 diff"가 있으면 그 after 값으로 덮어써서
-// 프리필한다(직전 초안을 이어서 고치는 형태, §12.3). diff의 key는 서버가
-// 쓰는 것과 반드시 같아야 한다(apps/backend/src/hr/lib/editRequests.ts 참고).
-function buildInitialFormValues(
-  person: PersonDetail,
-  pending: EditRequest | null,
-): EditRequestFormValues {
-  const base: EditRequestFormValues = {
-    email: person.email,
-    linkedin: person.linkedin,
-    currentCareerOneLine: person.currentCareerOneLine,
-    cohort: person.cohort,
-    jobField: person.jobField,
-    department: person.department,
-    team: person.team,
-    careersText: person.careersText,
-    activitiesText: person.activitiesText,
-    projectsText: person.projectsText,
-  };
-  if (!pending) return base;
-
-  const sf = pending.diff.structuredFields;
-  const fts = pending.diff.freeTextSections;
-  return {
-    email: sf["이메일"] ? (sf["이메일"].after as string | null) : base.email,
-    linkedin: sf["LinkedIn"]
-      ? (sf["LinkedIn"].after as string | null)
-      : base.linkedin,
-    currentCareerOneLine: sf["현재 커리어"]
-      ? (sf["현재 커리어"].after as string | null)
-      : base.currentCareerOneLine,
-    cohort: sf["기수"] ? (sf["기수"].after as number) : base.cohort,
-    // 직무 계열이 단일 값이던 시절 제출된 대기 요청(문자열/null)도 배열로 맞춘다.
-    jobField: sf["직무 계열"]
-      ? toStringArray(sf["직무 계열"].after)
-      : base.jobField,
-    department: sf["학과"] ? (sf["학과"].after as string[]) : base.department,
-    team: sf["소속팀"] ? (sf["소속팀"].after as string[]) : base.team,
-    careersText: fts["careers"]
-      ? (fts["careers"].after as string)
-      : base.careersText,
-    activitiesText: fts["activities"]
-      ? (fts["activities"].after as string)
-      : base.activitiesText,
-    projectsText: fts["projects"]
-      ? (fts["projects"].after as string)
-      : base.projectsText,
-  };
 }

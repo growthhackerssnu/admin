@@ -2,7 +2,7 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CircleAlertIcon, LockIcon, SearchIcon } from "lucide-react";
+import { CircleAlertIcon, LockIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -147,7 +147,7 @@ export function ProjectList() {
           subtitle={`그핵 프로젝트 백서 · ${projects.length}건`}
           actions={
             canCreate && (
-              <Button type="primary" onClick={() => setCreating(true)}>
+              <Button type="primary" icon={<PlusIcon className="size-3.5" />} onClick={() => setCreating(true)}>
                 프로젝트 만들기
               </Button>
             )

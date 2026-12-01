@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import type { WorkProps } from "./workTypes";
 import { DecisionButtons, TemplateNotice } from "./WorkShared";
 import { InfoIcon } from "lucide-react";
@@ -247,7 +248,7 @@ function ResponseForm({
           <p>{c.response.revisit}</p>
           <div className="meta">
             {c.response.by} ·{" "}
-            {new Date(c.response.time).toLocaleString("ko-KR")}
+            {formatStamp(c.response.time)}
           </div>
         </div>
       )}

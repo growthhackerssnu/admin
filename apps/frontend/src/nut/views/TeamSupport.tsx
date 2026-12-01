@@ -1,5 +1,5 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -95,7 +95,7 @@ export function TeamSection({
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          <span aria-hidden>{open ? "▾" : "▸"}</span>
+          {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
           <strong>{team.name}</strong>
           <span className="nut-team__count">내역 {team.entryCount}건</span>
         </button>

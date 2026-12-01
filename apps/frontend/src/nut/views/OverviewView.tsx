@@ -92,20 +92,28 @@ export default function OverviewView({
           ) : (
             <ul className="nut-list">
               {pending.slice(0, 6).map((claim) => (
-                <li key={claim.id} className="nut-list__row">
-                  <div>
-                    <strong>{claim.detail}</strong>
-                    <span>
-                      {claim.claimant} · {shortDate(claim.date)} ·{" "}
-                      <BucketName row={claim} />
-                    </span>
-                  </div>
-                  <div className="nut-list__end">
-                    <span className="nut-amount">{money(claim.amount)}</span>
-                    <span className={"nut-status nut-status--" + claim.status}>
-                      {statusLabel[claim.status]}
-                    </span>
-                  </div>
+                <li key={claim.id}>
+                  <button
+                    type="button"
+                    className="nut-list__row nut-list__link"
+                    onClick={() => onOpen("claims")}
+                  >
+                    <div>
+                      <strong>{claim.detail}</strong>
+                      <span>
+                        {claim.claimant} · {shortDate(claim.date)} ·{" "}
+                        <BucketName row={claim} />
+                      </span>
+                    </div>
+                    <div className="nut-list__end">
+                      <span className="nut-amount">{money(claim.amount)}</span>
+                      <span
+                        className={"nut-status nut-status--" + claim.status}
+                      >
+                        {statusLabel[claim.status]}
+                      </span>
+                    </div>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -150,7 +158,6 @@ export default function OverviewView({
           </ul>
         </section>
       </div>
-
     </div>
   );
 }

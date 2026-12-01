@@ -1,4 +1,27 @@
 .mypage-section { margin-top: var(--ds-space-6, 32px); }
-.mypage-todos { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-.mypage-todos li { display: flex; gap: 8px; align-items: baseline; }
-.mypage-todos span { color: var(--ds-gray-600); }
+/* 내가 할 일: 줄 전체가 그 일을 하는 화면으로 가는 링크(Apple 설정 목록처럼 묶인 카드 + 오른쪽 꺾쇠). */
+.mypage-todos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.mypage-todos li + li { border-top: 1px solid var(--color-border); }
+.mypage-todos a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px 0 16px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.12s ease;
+}
+.mypage-todos a:hover { background: var(--muted); }
+.mypage-todos a:focus-visible { outline: 2px solid var(--ds-surface-selected-border); outline-offset: -2px; }
+.mypage-todo-label { flex: 1; min-width: 0; }
+.mypage-todos span:not(.mypage-todo-label) { color: var(--ds-gray-600); }
+.mypage-todos svg { flex: none; color: var(--ds-gray-600); }

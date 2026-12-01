@@ -6,8 +6,7 @@
   --nut-near: #b45309;
   --nut-line: var(--ds-gray-200);
   --nut-muted: var(--ds-gray-700);
-  max-width: 1120px;
-  margin: 0 auto;
+  /* 폭·좌우 여백은 다른 앱 화면처럼 main(layout.css)이 정한다. */
   padding: 0 0 64px;
   color: var(--ds-text-strong);
   font-size: var(--ds-type-body-2);
@@ -48,23 +47,33 @@
   font-size: var(--ds-type-caption);
   font-variant-numeric: tabular-nums;
 }
+/* 제목 자리의 반기 선택: 글자 길이만큼 넓어진다(전엔 칸이 좁아 "19기 운영팀 임…"이 잘렸다). */
+.nut-period-select {
+  max-width: none;
+  flex: none;
+}
 .nut-period-select .nut-select__trigger {
+  width: auto;
   height: auto;
-  margin-left: -11px;
+  /* 글자가 eyebrow·탭과 같은 왼쪽 선에 오도록 칸 안쪽 여백(12px)+테두리(1px)만큼 당기고, 제목 줄 높이는 다른 화면과 같게. */
+  margin: -3px 0 -3px -13px;
+  padding-block: 2px;
   border-color: transparent;
   box-shadow: none;
   background: transparent;
   font-size: var(--ds-type-headline-5);
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 1.3;
   color: var(--ds-text-strong);
 }
 .nut-past-banner {
   margin-bottom: var(--ds-space-4);
 }
 
+/* 그핵드인 탭(.hr-nav)과 같은 모양: 글자가 제목 왼쪽 선에서 시작하고, 밑줄은 글자 폭만큼. */
 .nut-tabs {
   display: flex;
-  gap: var(--ds-space-1);
+  gap: var(--layout-group-gap);
   margin-bottom: var(--layout-group-gap);
   border-bottom: 1px solid var(--nut-line);
   overflow-x: auto;
@@ -74,12 +83,13 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ds-space-2);
-  padding: var(--ds-space-3) var(--ds-space-3);
+  padding: var(--ds-space-2) 0;
   border: 0;
   background: none;
   color: var(--nut-muted);
   font: inherit;
-  font-weight: 600;
+  font-size: var(--ds-type-body-2);
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: color 150ms ease-out;
@@ -94,11 +104,12 @@
 }
 .nut-tab--active {
   color: var(--ds-text-strong);
+  font-weight: 600;
 }
 .nut-tab--active::after {
   content: "";
   position: absolute;
-  inset: auto var(--ds-space-3) -1px;
+  inset: auto 0 -1px;
   height: 2px;
   background: var(--ds-action-primary);
 }
@@ -136,6 +147,12 @@
   gap: var(--layout-control-gap);
   margin-bottom: var(--ds-space-3);
 }
+/* 머리 오른쪽 '…로 가기' 링크: 버튼 높이·여백을 빼서 제목과 같은 줄, 패널 오른쪽 선에 맞춘다. */
+.nut-panel__head > [data-variant="link"] {
+  height: auto;
+  padding: 0;
+  line-height: inherit;
+}
 .nut .nut-panel__head h2 {
   margin: 0;
   font-size: var(--ds-type-subtitle-1);
@@ -166,6 +183,27 @@
   justify-content: space-between;
   gap: var(--layout-control-gap);
   padding: var(--ds-space-3) 0;
+}
+/* 요약 카드의 줄: 눌러서 해당 탭으로 간다. */
+.nut-list__link {
+  margin: 0 calc(-1 * var(--ds-space-2));
+  width: calc(100% + 2 * var(--ds-space-2));
+  padding-inline: var(--ds-space-2);
+  border: 0;
+  border-radius: var(--ds-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+.nut-list__link:hover {
+  background: var(--ds-gray-100);
+}
+.nut-list__link:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: -2px;
 }
 .nut-list__row > div:first-child,
 .nut-entry__main {
@@ -587,9 +625,11 @@
 }
 
 /* ---------- 청구서 ---------- */
+/* 안내 상자: 페이지 바탕(canvas) 위에서도 상자로 보이도록 선을 둔다(전엔 바탕과 같은 색이라 글만 안쪽으로 밀려 보였다). */
 .nut-claims__intro {
   margin: 0;
   padding: var(--ds-space-3) var(--ds-space-4);
+  border: 1px solid var(--nut-line);
   border-radius: var(--radius);
   background: var(--ds-surface-canvas);
   color: var(--ds-gray-800);
@@ -708,6 +748,9 @@
   color: var(--nut-income);
 }
 .nut-tree__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 24px;
   height: 24px;
   padding: 0;
@@ -954,6 +997,9 @@ button.nut-tree__toggle:hover {
   font: inherit;
   cursor: pointer;
 }
+.nut-team__toggle svg {
+  color: var(--nut-muted);
+}
 .nut-team__toggle strong {
   font-size: var(--ds-type-body-1);
 }
@@ -1188,7 +1234,7 @@ button.nut-tree__toggle:hover {
 
 /* ---------- 출석체크(/attendance, 같은 nut 스타일을 쓴다) ---------- */
 .nut-attendance__table {
-  max-width: 560px;
+  max-width: none;
   table-layout: fixed;
 }
 .nut-attendance__cohort + .nut-attendance__cohort {
@@ -1223,14 +1269,48 @@ button.nut-tree__toggle:hover {
   color: var(--nut-muted);
   font-size: var(--ds-type-caption);
 }
+/* 사람별 기록 수: 눌러서 종류별 내역을 펼치는 작은 칩. */
 .nut-attendance__count {
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -6px;
+  padding: 2px 4px 2px 6px;
   border: 0;
+  border-radius: var(--ds-radius-sm);
   background: none;
   color: inherit;
   font: inherit;
-  text-decoration: underline dotted;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+.nut-attendance__count svg {
+  color: var(--nut-muted);
+}
+.nut-attendance__count:is(:hover, [data-state="open"]) {
+  background: var(--ds-gray-100);
+}
+.nut-attendance__count:focus-visible,
+.nut-attendance__sort:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 1px;
+}
+/* 벌점 열 머리: 눌러서 많은 순 ↔ 적은 순. */
+.nut-attendance__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.nut-attendance__sort:hover {
+  color: var(--ds-text-strong);
 }
 .nut-attendance__person {
   display: inline-flex;
@@ -1535,6 +1615,11 @@ button.nut-tree__toggle:hover {
   border-radius: var(--ds-radius-sm);
   color: var(--nut-muted);
   font-size: var(--ds-type-caption);
+  /* 줄 수가 다른 카드끼리 높이가 같아져도 내용은 위에 붙인다. */
+  align-content: start;
+}
+.nut-deadlines li small {
+  font-size: inherit;
 }
 .nut-deadlines li strong {
   color: var(--ds-text-strong);
@@ -2132,9 +2217,10 @@ body.nut-dragging * {
   display: grid;
   gap: var(--ds-space-5, 20px);
 }
-.att-calendar__month h3 {
+.nut.nut-attendance .att-calendar__month h3 {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-size: var(--ds-type-subtitle-1);
+  font-weight: 600;
 }
 .att-calendar__grid {
   display: grid;
@@ -2142,7 +2228,7 @@ body.nut-dragging * {
   gap: 2px;
 }
 .att-calendar__dow {
-  font-size: 12px;
+  font-size: var(--ds-type-caption);
   color: var(--nut-muted);
   text-align: center;
   padding-bottom: 4px;
@@ -2164,11 +2250,11 @@ body.nut-dragging * {
   opacity: 0.4;
 }
 .att-calendar__num {
-  font-size: 12px;
+  font-size: var(--ds-type-caption);
   color: var(--nut-muted);
 }
 .att-calendar__chip {
-  font-size: 11px;
+  font-size: var(--ds-type-overline);
   line-height: 1.4;
   padding: 0 4px;
   border-radius: var(--ds-radius-xs);
@@ -2184,7 +2270,7 @@ body.nut-dragging * {
   .att-calendar__day { min-height: 48px; }
   .att-calendar__chip { font-size: 10px; }
 }
-.att-calendar__hint { font-size: 12px; margin: 0 0 0 8px; }
+.att-calendar__hint { font-size: var(--ds-type-caption); margin: 0 0 0 8px; }
 .att-calendar__day { cursor: default; }
 
 /* 수입 계획 표: 프로젝트 줄의 작은 썸네일 */

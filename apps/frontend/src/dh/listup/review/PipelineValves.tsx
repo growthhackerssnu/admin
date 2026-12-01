@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -96,7 +97,7 @@ export function PipelineValves({
           paused: summary.intakePaused,
           detail: (
             <span>
-              마지막 수집 {summary.lastCollectedAt ? new Date(summary.lastCollectedAt).toLocaleString("ko-KR") : "기록 없음"}
+              마지막 수집 {summary.lastCollectedAt ? formatStamp(summary.lastCollectedAt) : "기록 없음"}
             </span>
           ),
           cost: "비용 없음(공개 목록을 읽기만 함)",

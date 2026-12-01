@@ -298,12 +298,7 @@ export default function SlackPage() {
 
       {!folder ? (
         <div className="slk-empty">
-          <h2>슬랙 백업</h2>
-          <p>
-            내가 볼 수 있는 모든 채널·비공개 채널·DM의 메시지, 스레드, 파일을 내
-            컴퓨터 폴더에 저장하고 여기서 읽기 전용으로 봅니다. 데이터는 서버에
-            저장되지 않습니다.
-          </p>
+          <h2>시작하기</h2>
           <ol>
             <li>슬랙으로 로그인</li>
             <li>

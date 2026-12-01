@@ -19,6 +19,7 @@ import {
   EMPTY_CONTENT,
   projectsFromRecords,
   SITE_PAGES,
+  stamp,
   visibleLists,
   type PublicProject,
   type SiteContent,
@@ -209,7 +210,7 @@ export default function SiteEditor() {
           subtitle={
             <>
               ghsnu.com 복제본 · 오른쪽 페이지에서 글자를 바로 고치고, 이미지를 눌러 바꿉니다 · 저장은 초안으로 ·{" "}
-              {savedAt ? `마지막 저장 ${new Date(savedAt).toLocaleString("ko-KR")}` : "아직 저장 안 함"}
+              {savedAt ? `마지막 저장 ${stamp(savedAt)}` : "아직 저장 안 함"}
             </>
           }
           actions={
@@ -247,7 +248,7 @@ export default function SiteEditor() {
           <div className="pr-editor__body">
             <Accordion type="multiple" defaultValue={["page"]} className="pr-editor__form">
               <AccordionItem value="page">
-                <AccordionTrigger className="py-2">페이지 글자·이미지</AccordionTrigger>
+                <AccordionTrigger>페이지 글자·이미지</AccordionTrigger>
                 <AccordionContent>
                     <div className="pr-group">
                       <p className="pr-hint">
@@ -274,7 +275,7 @@ export default function SiteEditor() {
               </AccordionItem>
               {requests && (
               <AccordionItem value="requests">
-                <AccordionTrigger className="py-2">{`공개 소개 승인 요청 (${requests.filter((r) => r.status === "pending").length})`}</AccordionTrigger>
+                <AccordionTrigger>{`공개 소개 승인 요청 (${requests.filter((r) => r.status === "pending").length})`}</AccordionTrigger>
                 <AccordionContent>
                           <ProjectRequests
                             requests={requests}
@@ -293,7 +294,7 @@ export default function SiteEditor() {
               </AccordionItem>
               )}
               <AccordionItem value="projects">
-                <AccordionTrigger className="py-2">프로젝트 (공개 소개)</AccordionTrigger>
+                <AccordionTrigger>프로젝트 (공개 소개)</AccordionTrigger>
                 <AccordionContent>
                     <ProjectsEditor
                       records={records}
@@ -312,7 +313,7 @@ export default function SiteEditor() {
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="term">
-                <AccordionTrigger className="py-2">{`운영 기수 (${content.term?.cohort ?? lists.leaders?.cohort ?? "-"}기)`}</AccordionTrigger>
+                <AccordionTrigger>{`운영 기수 (${content.term?.cohort ?? lists.leaders?.cohort ?? "-"}기)`}</AccordionTrigger>
                 <AccordionContent>
                     <div className="pr-group">
                       <p className="pr-hint">
@@ -353,25 +354,25 @@ export default function SiteEditor() {
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="announcements">
-                <AccordionTrigger className="py-2">{`공지 (${content.boards?.announcements.length ?? 0})`}</AccordionTrigger>
+                <AccordionTrigger>{`공지 (${content.boards?.announcements.length ?? 0})`}</AccordionTrigger>
                 <AccordionContent>
                   <AnnouncementsEditor content={content} onChange={edit} />
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="faq">
-                <AccordionTrigger className="py-2">{`FAQ (${content.boards?.faq.length ?? 0})`}</AccordionTrigger>
+                <AccordionTrigger>{`FAQ (${content.boards?.faq.length ?? 0})`}</AccordionTrigger>
                 <AccordionContent>
                   <FaqEditor content={content} onChange={edit} />
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="files">
-                <AccordionTrigger className="py-2">내려받기 파일</AccordionTrigger>
+                <AccordionTrigger>내려받기 파일</AccordionTrigger>
                 <AccordionContent>
                   <FilesEditor content={content} onChange={edit} />
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="members">
-                <AccordionTrigger className="py-2">멤버 (그핵드인)</AccordionTrigger>
+                <AccordionTrigger>멤버 (그핵드인)</AccordionTrigger>
                 <AccordionContent>
                     <LinkedList
                       source="그핵드인 명단 — acting이 맨 앞"

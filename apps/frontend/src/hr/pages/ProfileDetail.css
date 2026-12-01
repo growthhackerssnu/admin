@@ -28,14 +28,70 @@
   margin-bottom: var(--ds-space-1);
 }
 
-.profile-edit-form {
+/* 제자리 편집(본인 프로필). 칸 위에 올리면 옅은 배경(inline-edit.css)과 연필이 뜬다. */
+.profile-subtitle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.profile-editable {
+  gap: var(--ds-space-2);
+}
+.profile-editable-block {
+  display: flex;
+  align-items: flex-start;
+  width: calc(100% + 12px);
+}
+.profile-editable-block .profile-editable-value {
+  flex: 1;
+  min-width: 0;
+}
+.profile-editable-pencil {
+  flex: none;
+  color: var(--ds-text-secondary, #666);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.inline-edit-cell:hover .profile-editable-pencil,
+.inline-edit-cell:focus-visible .profile-editable-pencil {
+  opacity: 1;
+}
+/* 마우스가 없는 기기(휴대폰)는 연필을 늘 옅게 보여준다. */
+@media (hover: none) {
+  .profile-editable-pencil {
+    opacity: 0.5;
+  }
+}
+.profile-pending-badge {
+  flex: none;
+}
+.profile-placeholder {
+  color: var(--ds-text-secondary, #666);
+  opacity: 0.7;
+}
+.profile-inline-editor {
   display: flex;
   flex-direction: column;
-  gap: var(--ds-space-4);
+  gap: var(--ds-space-1);
+  width: 100%;
+  max-width: 560px;
 }
-.profile-form-actions {
+.profile-section .profile-inline-editor {
+  max-width: none;
+}
+.profile-editor-hint {
+  font-size: var(--ds-type-caption, 12px);
+  color: var(--ds-text-secondary, #666);
+}
+.profile-edit-hint {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--ds-space-2);
+  margin: 0 0 var(--ds-space-3);
+  font-size: var(--ds-type-caption, 12px);
+  color: var(--ds-text-secondary, #666);
 }
 
 /* Careers/Activities/Projects: 작은 라벨 제목 + 포인트색 막대, 본문은 흰 카드 */
@@ -80,13 +136,5 @@
   }
   .profile-section {
     padding: var(--ds-space-3) var(--ds-space-4);
-  }
-  /* 수정 폼 버튼은 손가락으로 누르기 쉽게 가로로 가득 */
-  .profile-form-actions {
-    width: 100%;
-  }
-  .profile-form-actions .ds-compat-button {
-    flex: 1;
-    height: 44px;
   }
 }
