@@ -611,34 +611,163 @@
     item.after(row);
   }
 
+  // ---------- 움직임 ----------
+  // 화면에 들어올 때마다 다시 움직인다. 반쯤 걸친 채 오르내릴 땐 다시 부르지 않고, 완전히 나갔다 들어와야 또 부른다.
+  // 움직임 줄이기(prefers-reduced-motion)면 움직이지 않고 최종 상태로 그린다.
+  // 편집 모드에선 아무것도 붙이지 않는다(저장되는 HTML에 움직임 상태가 섞이지 않게).
+  var REDUCE = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var CAN_MOVE = !EDIT && !REDUCE && "IntersectionObserver" in window;
+
+  function onEachEnter(el, enter, leave) {
+    var armed = true;
+    new IntersectionObserver(function (entries) {
+      var entry = entries[0];
+      if (!entry.isIntersecting) { if (!armed && leave) leave(); armed = true; return; }
+      if (!armed || entry.intersectionRatio < 0.4) return;
+      armed = false;
+      enter();
+    }, { threshold: [0, 0.4] }).observe(el);
+  }
+
+  // 0부터 target까지 처음엔 빠르게, 끝에서 천천히 멈춘다. suffix는 끝에 붙는 글자("+").
+  function countUp(el, target, suffix) {
+    suffix = suffix || "";
+    if (!CAN_MOVE) { el.textContent = target + suffix; return; }
+    el.textContent = "0" + suffix;
+    el.style.fontVariantNumeric = "tabular-nums";
+    var frame = 0;
+    onEachEnter(el, function () {
+      var start = performance.now();
+      (function tick(now) {
+        var t = Math.min(1, (now - start) / 1800);
+        el.textContent = Math.round(target * (1 - Math.pow(1 - t, 4))) + suffix;
+        if (t < 1) frame = requestAnimationFrame(tick);
+      })(start);
+    }, function () {
+      cancelAnimationFrame(frame);
+      el.textContent = "0" + suffix;
+    });
+  }
+
   // INTRODUCTION Members·Projects: 화면에 들어올 때마다 0부터 최종 숫자까지 룰렛처럼 돌다가 멈춘다.
-  // 화면 밖으로 나가면 0으로 돌려놓아, 다시 들어오면 또 올라간다.
   function renderStats(stats) {
     if (!stats) return;
     $$("[data-ghs-stat]").forEach(function (el) {
       var target = stats[el.getAttribute("data-ghs-stat")];
-      if (typeof target !== "number") return;
-      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduce || !("IntersectionObserver" in window)) { el.textContent = String(target); return; }
-      el.textContent = "0";
-      el.style.fontVariantNumeric = "tabular-nums";
-      var frame = 0;
-      var armed = true; // 완전히 나갔다 들어와야 다시 돈다(반쯤 걸친 채 오르내릴 때 계속 되감기지 않게).
-      new IntersectionObserver(function (entries) {
-        var entry = entries[0];
-        if (!entry.isIntersecting) { cancelAnimationFrame(frame); el.textContent = "0"; armed = true; return; }
-        if (!armed || entry.intersectionRatio < 0.4) return;
-        armed = false;
-        var start = performance.now();
-        var duration = 1800;
-        (function tick(now) {
-          var t = Math.min(1, (now - start) / duration);
-          var eased = 1 - Math.pow(1 - t, 4); // 처음엔 빠르게, 끝에서 천천히 멈춤
-          el.textContent = String(Math.round(target * eased));
-          if (t < 1) frame = requestAnimationFrame(tick);
-        })(start);
-      }, { threshold: [0, 0.4] }).observe(el);
+      if (typeof target === "number") countUp(el, target);
     });
+  }
+
+  // 이미지(주소의 파일 이름으로 찾는다)를 같은 모양의 HTML로 바꿔 움직임을 붙인다. 편집 모드에선 원래 이미지 그대로.
+  // ponytail: 파일 이름으로 찾으므로 /pr에서 이미지를 다른 파일로 바꾸면 그 이미지가 그대로 보인다(움직임 없음).
+  function replaceImage(fileName, html, label) {
+    if (EDIT) return null;
+    var img = $$("img").filter(function (el) { return (el.getAttribute("src") || "").indexOf(fileName) !== -1; })[0];
+    if (!img) return null;
+    var wrap = document.createElement("div");
+    wrap.innerHTML = html;
+    var el = wrap.firstElementChild;
+    if (label) {
+      el.setAttribute("role", "img");
+      el.setAttribute("aria-label", label);
+    }
+    img.replaceWith(el);
+    return el;
+  }
+
+  // VISION 세 원(비즈니스적 이해·AI·모델링 역량·수리통계적 지식): 원 셋이 가운데(DATA)를 축으로 천천히 돌고, 글자는 똑바로 선다.
+  // 원래 이미지(1920×1875)와 같은 좌표다. 원은 서로 한쪽씩 덮는다(위 원이 오른쪽을, 왼쪽이 위를, 오른쪽이 왼쪽을).
+  function vennDiagram() {
+    var top = { x: 967, y: 724 }, left = { x: 725, y: 1148 }, right = { x: 1194, y: 1148 }, r = 428;
+    var at = function (c) { return 'cx="' + c.x + '" cy="' + c.y + '" r="' + r + '"'; };
+    var circle = function (c, fill, extra) {
+      return "<circle " + at(c) + ' fill="url(#' + fill + ')" stroke="#fff" stroke-opacity=".92" stroke-width="7"' + (extra || "") + "/>";
+    };
+    var label = function (x, y, lines, icon) {
+      return '<g class="ghs-venn__label">' + icon +
+        lines.map(function (line, i) {
+          return '<text x="' + x + '" y="' + (y + i * 88) + '" text-anchor="middle" font-size="64" font-weight="700" fill="#fff">' + line + "</text>";
+        }).join("") + "</g>";
+    };
+    var briefcase =
+      '<g fill="#fff"><rect x="745" y="566" width="118" height="72" rx="9"/><path d="M780 566v-14a10 10 0 0 1 10-10h28a10 10 0 0 1 10 10v14h-10v-12h-28v12z"/>' +
+      '<rect x="745" y="590" width="118" height="5" fill="#3b5aa8"/><rect x="796" y="584" width="16" height="14" rx="2"/></g>';
+    var server =
+      '<g fill="#fff"><rect x="508" y="1000" width="82" height="24" rx="3"/><rect x="508" y="1030" width="82" height="24" rx="3"/>' +
+      '<rect x="545" y="1054" width="8" height="18"/><rect x="510" y="1068" width="78" height="7"/><rect x="510" y="1068" width="7" height="18"/><rect x="581" y="1068" width="7" height="18"/>' +
+      '<rect x="494" y="1084" width="38" height="26" rx="3"/><rect x="531" y="1084" width="36" height="26" rx="3"/><rect x="566" y="1084" width="38" height="26" rx="3"/></g>';
+    var chart =
+      '<g fill="#fff"><rect x="996" y="1330" width="22" height="34" rx="3"/><rect x="1030" y="1314" width="22" height="50" rx="3"/><rect x="1063" y="1302" width="22" height="62" rx="3"/>' +
+      '<path d="M998 1318l30-28 18 14 30-32" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M1058 1262h26v26z"/></g>';
+    return (
+      '<div class="ghs-venn"><svg viewBox="0 0 1920 1875" xmlns="http://www.w3.org/2000/svg">' +
+      "<defs>" +
+      '<linearGradient id="ghsVennTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a4294"/><stop offset="1" stop-color="#4c6fb8"/></linearGradient>' +
+      '<linearGradient id="ghsVennLeft" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#5d728c"/><stop offset="1" stop-color="#0f1630"/></linearGradient>' +
+      '<linearGradient id="ghsVennRight" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a4a8c"/><stop offset="1" stop-color="#05103c"/></linearGradient>' +
+      '<clipPath id="ghsVennClipL"><circle ' + at(left) + "/></clipPath>" +
+      '<clipPath id="ghsVennClipT"><circle ' + at(top) + "/></clipPath>" +
+      "</defs>" +
+      '<g class="ghs-venn__spin">' +
+      circle(right, "ghsVennRight") + circle(top, "ghsVennTop") + circle(left, "ghsVennLeft") +
+      circle(right, "ghsVennRight", ' clip-path="url(#ghsVennClipL)"') +
+      // 세 원이 모두 겹친 가운데는 흰색.
+      '<g clip-path="url(#ghsVennClipL)"><circle ' + at(right) + ' fill="#fff" clip-path="url(#ghsVennClipT)"/></g>' +
+      label(1073, 600, ["비즈니스적", "이해"], briefcase) +
+      label(548, 1232, ["AI·모델링", "역량"], server) +
+      label(1298, 1288, ["수리통계적", "지식"], chart) +
+      "</g>" +
+      '<text x="960" y="1030" text-anchor="middle" font-size="84" font-weight="800" fill="#000">DATA</text>' +
+      "</svg></div>"
+    );
+  }
+
+  // ALUMNI 진로 표(200+ 가운데, 둘레에 분야 여섯 칸): 칸에 마우스를 올리면 살짝 커지고, 200+는 0부터 올라간다.
+  // 원래 이미지(1920×1139)와 같은 배치를 % 좌표로 그린다. [left, top, width, height] 픽셀.
+  var OUTCOMES = [
+    { box: [0, 0, 935, 342], title: "데이터 분야", lines: ["NAVER, KRAFTON, LINER,", "SOCAR, NEXON KR"] },
+    { box: [985, 0, 935, 342], title: "창업 / 스타트업", lines: ["QANDA, Remember, 뱅크샐러드,", "강남언니, 오늘의 집"] },
+    { box: [0, 398, 607, 342], title: "컨설팅", lines: ["McKinsey, Bain &amp; Company,", "BCG, Deloitte, EY 한영"] },
+    { box: [1313, 398, 607, 342], title: "대학원", lines: ["Data Science, AI, 통계학,", "Business Analytics, MBA"] },
+    { box: [0, 795, 935, 344], title: "금융 / 퀀트", lines: ["JP Morgan, Black Rock,", "World Quant Brain Research, Vaccum"] },
+    { box: [985, 795, 935, 344], title: "기타", lines: ["듀폰 코리아, 삼성전자,", "포스코ICT, 현대자동차, 한화솔루션"] },
+  ];
+  function outcomesGrid() {
+    var at = function (b) {
+      return "left:" + b[0] / 19.2 + "%;top:" + b[1] / 11.39 + "%;width:" + b[2] / 19.2 + "%;height:" + b[3] / 11.39 + "%";
+    };
+    return (
+      '<div class="ghs-outcomes">' +
+      OUTCOMES.map(function (o) {
+        return '<div class="ghs-outcomes__box" style="' + at(o.box) + '"><strong>' + o.title + "</strong><span>" + o.lines.join("<br>") + "</span></div>";
+      }).join("") +
+      '<div class="ghs-outcomes__total" style="' + at([656, 398, 608, 342]) + '"><span>200+</span></div>' +
+      "</div>"
+    );
+  }
+
+  // ABOUT US·VISION·ORGANIZATION·ALUMNI의 큰 글씨 줄(굵게 친 문장이 든 줄): 화면에 들어올 때 왼쪽에서 오른쪽으로 쓱 드러난다.
+  function revealTaglines() {
+    if (!CAN_MOVE) return;
+    $$(".txt-column .cl_caption > div").forEach(function (line) {
+      if (!line.querySelector(".fsize25") || line.classList.contains("ghs-reveal")) return;
+      line.classList.add("ghs-reveal");
+      // 두 줄짜리 문장은 아래 줄을 조금 늦게.
+      var prev = line.previousElementSibling;
+      if (prev && prev.classList.contains("ghs-reveal")) line.style.transitionDelay = ".18s";
+      onEachEnter(line, function () { line.classList.add("ghs-reveal--in"); }, function () { line.classList.remove("ghs-reveal--in"); });
+    });
+  }
+
+  function enhanceIntroduction() {
+    if (PAGE !== "INTRODUCTION") return;
+    var venn = replaceImage("243c08f48d1e7c071349", vennDiagram(), "비즈니스적 이해, AI·모델링 역량, 수리통계적 지식이 겹치는 가운데에 DATA");
+    // 화면에 있을 때만 돈다(나가면 멈춘 자리에서 쉰다).
+    if (venn && CAN_MOVE) onEachEnter(venn, function () { venn.classList.add("ghs-venn--on"); }, function () { venn.classList.remove("ghs-venn--on"); });
+    // 표는 글자로 그려 화면 읽기 프로그램이 내용을 읽으므로 그림(role=img)으로 묶지 않는다.
+    var grid = replaceImage("f1b2acd3cd79884f76bb", outcomesGrid(), null);
+    if (grid) countUp(grid.querySelector(".ghs-outcomes__total span"), 200, "+");
+    revealTaglines();
   }
 
   function renderLinked(data) {
@@ -649,6 +778,8 @@
     renderPeople(data.people || []);
     if (PAGE === "project-view") renderProjectDetail(data.projects || []);
     if (PAGE === "member-view") renderMemberDetail(data.people || []);
+    // 덮어쓴 글자(applyOverrides)가 이미지를 되돌려 놓았을 수 있어 그 뒤에 붙인다.
+    enhanceIntroduction();
   }
 
   // ---------- 3. 편집 모드 ----------
@@ -759,7 +890,7 @@
         applyOverrides(data.content);
         renderLinked(data);
       })
-      .catch(function () { /* API가 안 되면 스냅샷 그대로 보여준다 */ })
+      .catch(function () { enhanceIntroduction(); /* API가 안 되면 스냅샷 그대로 보여준다 */ })
       .then(reveal);
   }
 })();
