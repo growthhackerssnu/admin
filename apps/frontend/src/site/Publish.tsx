@@ -84,6 +84,7 @@ export default function Publish() {
     <AppShell role={role} current="sitePublish">
       <main className="pr-editor">
         <PageHeader
+          eyebrow="PR"
           title="미리보기·공개"
           subtitle="공개 전 홈페이지(staging.ghsnu.com)를 확인하고, 관리자·PR 팀장이 ghsnu.com에 공개합니다."
           actions={

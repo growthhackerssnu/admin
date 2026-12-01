@@ -2,7 +2,7 @@
   aspect-ratio: 16 / 9;
   width: 100%;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--background);
   border-bottom: 1px solid var(--color-border);
 }
 .project-thumb img {
@@ -12,19 +12,18 @@
   object-fit: contain;
 }
 
-/* 이미지가 없을 때: 기업명 + 기업마다 다른 옅은 색 */
+/* 이미지가 없을 때: 기업명만(색은 공통 회색 바탕) */
 .project-thumb-fallback {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--ds-space-4);
-  background: hsl(var(--thumb-hue, 220) 45% 94%);
-  color: hsl(var(--thumb-hue, 220) 35% 30%);
+  background: var(--ds-gray-100);
+  color: var(--ds-text-strong);
 }
 .project-thumb-fallback span {
   font-size: var(--ds-type-headline-5);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 600;
   text-align: center;
   line-height: 1.2;
   overflow-wrap: anywhere;

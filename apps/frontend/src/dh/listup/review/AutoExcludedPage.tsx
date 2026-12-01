@@ -51,7 +51,7 @@ export function AutoExcludedPage({ repository }: { repository: LiveReviewReposit
   };
 
   return <AppShell role={role} current="dhExcluded"><main className="uw-ops">
-      <PageHeader title="자동 제외된 기업"
+      <PageHeader eyebrow="대외협력" title="자동 제외된 기업"
         subtitle="TIPS 산업분류상 신약·반도체·소재 등 학회 프로젝트와 맞지 않는 도메인이라 검토 목록과 배정에서 뺀 기업입니다. 복원하면 다시 검토 대상이 되고, 다시 자동 제외되지 않습니다."
         actions={<Button variant="outline" size="sm" disabled={rows === null} onClick={() => { setRows(null); void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "새로고침에 실패했습니다.")); }}><RefreshCw size={15} /> 새로고침</Button>} />
       {error && <p className="uw-ops-error" role="alert">{error}</p>}

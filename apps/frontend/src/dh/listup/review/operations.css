@@ -40,9 +40,6 @@
 
 /* 설정 페이지: 구역 탭. 메일 양식만 넓은 폭을 쓴다. */
 .uw-settings-tabs { gap: var(--layout-group-gap); }
-.uw-settings-tabs [data-slot="tabs-list"] { max-width: 100%; overflow-x: auto; justify-content: flex-start; }
-.uw-settings-tabs [data-slot="tabs-trigger"] { flex: 0 0 auto; padding-inline: var(--layout-control-gap); color: var(--ds-gray-800); font-family: var(--ds-font-family); font-size: var(--ds-type-body-2); }
-.uw-settings-tabs [data-slot="tabs-trigger"][data-state="active"] { color: var(--ds-text-strong); }
 .uw-settings-tabs [data-slot="tabs-content"][data-state="inactive"] { display: none; }
 .uw-settings-panel { max-width: 960px; }
 .uw-settings-panel > .uw-ops-section:first-of-type { padding-top: 0; border-top: 0; }

@@ -17,8 +17,8 @@
 .uw-pane-head h1, .uw-pane-head h2 { margin: 0; color: var(--ds-text-strong); font-size: var(--workspace-title-size, var(--ds-type-headline-6)); font-weight: 600; line-height: 1.4; }
 .uw-head-copy { min-width: 0; flex: 1; }
 .uw-head-copy p { margin: 3px 0 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); line-height: 1.55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.uw-preview-tag { display: inline-block; margin-left: 9px; padding: 2px 6px; border-radius: 4px; background: var(--ds-gray-100); color: var(--ds-gray-700); font-size: var(--ds-type-caption); font-weight: 500; vertical-align: middle; }
-.uw-readonly { flex: 0 0 auto; font-size: var(--ds-type-caption); color: var(--ds-gray-700); background: var(--ds-gray-100); border-radius: 5px; padding: 5px 7px; }
+.uw-preview-tag { display: inline-block; margin-left: 9px; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--ds-gray-100); color: var(--ds-gray-700); font-size: var(--ds-type-caption); font-weight: 500; vertical-align: middle; }
+.uw-readonly { flex: 0 0 auto; font-size: var(--ds-type-caption); color: var(--ds-gray-700); background: var(--ds-gray-100); border-radius: var(--radius-md); padding: 5px 7px; }
 /* Mirror the list's two scrollbar gutters in the non-scrolling toolbar. */
 .uw-queue-tools { min-height: var(--layout-header-height); padding: var(--layout-list-inset) calc(var(--layout-list-inset) + var(--layout-scrollbar-size, 0px) / 2); overflow-x: auto; flex-shrink: 0; }
 .uw-details section { position: relative; border-bottom: 0; }

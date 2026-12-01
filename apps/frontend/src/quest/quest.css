@@ -57,8 +57,8 @@
 }
 .app-shell-layout .quest-cohort-head h2 {
   margin: 0;
-  font-size: var(--ds-type-headline-5);
-  font-weight: 700;
+  font-size: var(--ds-type-headline-6);
+  font-weight: 600;
   color: var(--ds-text-strong);
 }
 .quest-all-toggle {
@@ -190,7 +190,7 @@
 .quest-row-badge {
   flex-shrink: 0;
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--ds-gray-100);
   font-size: var(--ds-type-caption);
   color: var(--ds-gray-700);
@@ -260,7 +260,7 @@
 }
 .quest-markdown :not(pre) > code {
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--ds-gray-100);
 }
 .quest-cell {
@@ -282,8 +282,8 @@
   color: var(--ds-text-strong);
 }
 .quest-row-badge.is-wip {
-  background: #fff4d6;
-  color: #8a5a00;
+  background: color-mix(in srgb, var(--ds-warning-foreground) 12%, var(--background));
+  color: var(--ds-warning-foreground);
 }
 .quest-cohort-new {
   margin-bottom: var(--ds-space-2);
@@ -317,10 +317,10 @@
 .quest-type-add {
   padding: 0 4px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--ds-gray-600);
-  font-size: 10px;
+  font-size: var(--ds-type-caption);
   line-height: 16px;
   cursor: pointer;
   opacity: 0;
@@ -376,7 +376,7 @@
   margin: 0;
   padding-left: 0;
   font-size: var(--ds-type-headline-5);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ds-text-strong);
 }
 .quest-editor-actions {
@@ -393,7 +393,7 @@
 }
 .quest-save.is-error,
 .quest-save.is-conflict {
-  color: #c62828;
+  color: var(--ds-danger-foreground);
   font-weight: 600;
 }
 .quest-editor-alert {
@@ -476,7 +476,7 @@
   align-items: center;
   gap: 4px;
   padding: 0 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: var(--ds-type-body-2);
   cursor: pointer;
 }
@@ -499,7 +499,7 @@
   background: transparent;
   color: var(--ds-text-strong);
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 14px;
+  font-size: var(--ds-type-body-2);
   line-height: 1.7;
   tab-size: 2;
 }

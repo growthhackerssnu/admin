@@ -6,18 +6,18 @@
   max-width: 100%;
   margin: -4px -6px;
   padding: 4px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: background-color 0.12s ease;
 }
 
 .inline-edit-cell:hover,
 .inline-edit-cell-open {
-  background: var(--muted, rgba(55, 53, 47, 0.06));
+  background: var(--muted);
 }
 
 .inline-edit-cell:focus-visible {
-  outline: 2px solid var(--ds-surface-selected-border, #c5d4f1);
+  outline: 2px solid var(--ds-surface-selected-border);
   outline-offset: 1px;
 }
 
@@ -36,7 +36,7 @@
   gap: 12px;
   padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: none;
   font: inherit;
   text-align: left;
@@ -44,7 +44,7 @@
 }
 
 .inline-edit-menu-item:hover:not(:disabled) {
-  background: var(--muted, rgba(55, 53, 47, 0.06));
+  background: var(--muted);
 }
 
 .inline-edit-menu-item:disabled {

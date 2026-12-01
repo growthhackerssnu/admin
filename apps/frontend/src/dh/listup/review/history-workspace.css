@@ -500,7 +500,7 @@
 .hw-layout-toggle button {
   padding: 2px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--ds-gray-700);
   font: inherit;

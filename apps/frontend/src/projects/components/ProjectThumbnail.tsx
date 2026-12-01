@@ -28,11 +28,7 @@ export function ProjectThumbnail({
     );
   }
   return (
-    <div
-      className={`${classes} project-thumb-fallback`}
-      style={{ "--thumb-hue": hue(company) } as React.CSSProperties}
-      aria-hidden="true"
-    >
+    <div className={`${classes} project-thumb-fallback`} aria-hidden="true">
       <span>{company}</span>
     </div>
   );
@@ -41,11 +37,4 @@ export function ProjectThumbnail({
 // "데이블 (25.2Q)" → "데이블"
 export function companyName(title: string) {
   return title.replace(/\s*\([^)]*\)\s*$/, "").trim() || title;
-}
-
-// 같은 기업은 항상 같은 색이 되도록 이름으로 색상(hue)을 정한다.
-function hue(text: string) {
-  let h = 0;
-  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return h;
 }
