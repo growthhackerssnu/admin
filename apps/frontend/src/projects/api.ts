@@ -103,10 +103,17 @@ export interface PublicRequest {
   record?: PublicInfo;
 }
 
+export interface IntroDraft {
+  record: PublicInfo;
+  savedAt: string;
+}
+
 /** canRead가 false면 notionUrl·blocks가 없고 publicRequest는 null이다. */
 export interface ProjectDetail extends Project {
   publicInfo: PublicInfo | null;
   publicRequest: PublicRequest | null;
+  /** 내가 임시저장해 둔 공개 소개 */
+  publicDraft?: IntroDraft | null;
   /** PM·참여인원·한줄설명·분류·분기·백서 본문을 고칠 수 있는지(관리자·대외협력 팀장·이 프로젝트의 운영진 참여자) */
   canEdit?: boolean;
   /** 공개 소개를 쓰고 요청할 수 있는지(관리자·PR팀·이 프로젝트 참여자) */
@@ -177,6 +184,20 @@ export async function submitPublicIntro(
     `/api/v1/whitepapers/${notionPageId}/public-intro`,
     { method: "POST", body: JSON.stringify(record) },
   );
+  details.delete(`${userId}:${notionPageId}`);
+  return result;
+}
+
+/** 쓰던 공개 소개 임시저장(record가 null이면 버린다). */
+export async function saveIntroDraft(
+  notionPageId: string,
+  userId: string,
+  record: PublicInfo | null,
+): Promise<IntroDraft | null> {
+  const path = `/api/v1/whitepapers/${notionPageId}/public-intro/draft`;
+  const result = record
+    ? await request<IntroDraft>(path, { method: "PUT", body: JSON.stringify(record) })
+    : (await request(path, { method: "DELETE" }), null);
   details.delete(`${userId}:${notionPageId}`);
   return result;
 }

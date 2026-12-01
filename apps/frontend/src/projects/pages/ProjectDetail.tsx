@@ -15,12 +15,14 @@ import {
   getProject,
   peekProject,
   ProjectsApiError,
+  saveIntroDraft,
   submitPublicIntro,
   type Project,
   type DhCompanyLink,
   type ProjectDetail as Detail,
   type ProjectMember,
   type PublicInfo,
+  type IntroDraft,
   type PublicRequest,
 } from "../api";
 import { PublicProjectFields, publicProjectProblems } from "../../site/ProjectsEditor";
@@ -216,7 +218,7 @@ export function ProjectDetail() {
               <PublicIntroRequest
                 project={project}
                 userId={userId}
-                onSubmitted={(publicRequest) => setProject({ ...project, publicRequest })}
+                onChange={(patch) => setProject({ ...project, ...patch })}
               />
             )}
 
@@ -315,25 +317,30 @@ function PublicSection({ info }: { info: PublicInfo }) {
   );
 }
 
-// 공개 소개 작성·수정 요청. 내가 올린 대기 요청이 있으면 그걸, 없으면 지금 공개 소개를, 그것도 없으면
-// 빈 양식("프로젝트 소개" 소제목 + 문단)을 채워 연다. 새로 올리면 누가 올렸든 대기 중인 요청을 대신한다.
+// 공개 소개 작성·수정 요청. 내 임시저장이 있으면 그걸, 내가 올린 대기 요청이 있으면 그걸, 없으면 지금 공개 소개를,
+// 그것도 없으면 빈 양식("프로젝트 소개" 소제목 + 문단)을 채워 연다. 새로 올리면 누가 올렸든 대기 중인 요청을 대신한다.
+// 한 번에 다 못 쓰니 "임시저장"으로 서버에 두고(나만 보인다) 나중에 이어 쓴다. 요청을 올리면 임시저장은 지워진다.
 function PublicIntroRequest({
   project,
   userId,
-  onSubmitted,
+  onChange,
 }: {
   project: Detail;
   userId: string;
-  onSubmitted: (request: PublicRequest) => void;
+  onChange: (patch: { publicRequest?: PublicRequest; publicDraft?: IntroDraft | null }) => void;
 }) {
-  const { message } = AntApp.useApp();
+  const { message, modal } = AntApp.useApp();
   const [draft, setDraft] = useState<PublicInfo | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState<"draft" | "submit" | null>(null);
   const pending = project.publicRequest;
+  const saved = project.publicDraft;
 
-  const open = () =>
+  const open = () => {
+    setDirty(false);
     setDraft(
-      pending?.record ??
+      saved?.record ??
+        pending?.record ??
         project.publicInfo ?? {
           notionPageId: project.notionPageId,
           sourceUrl: "",
@@ -345,6 +352,31 @@ function PublicIntroRequest({
           blocks: [], // 편집기가 빈 소개는 기본 양식 구역으로 연다
         },
     );
+  };
+
+  async function saveDraft(close = false) {
+    if (!draft) return;
+    setSaving("draft");
+    try {
+      onChange({ publicDraft: await saveIntroDraft(project.notionPageId, userId, draft) });
+      setDirty(false);
+      if (close) setDraft(null);
+      message.success("임시저장했습니다. 나만 보이고, 나중에 이어 쓸 수 있습니다.");
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : "임시저장하지 못했습니다.");
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  async function discardDraft() {
+    try {
+      onChange({ publicDraft: await saveIntroDraft(project.notionPageId, userId, null) });
+      message.success("임시저장을 지웠습니다.");
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : "지우지 못했습니다.");
+    }
+  }
 
   async function submit() {
     if (!draft) return;
@@ -353,17 +385,32 @@ function PublicIntroRequest({
       message.warning(problems[0]);
       return;
     }
-    setSaving(true);
+    setSaving("submit");
     try {
-      onSubmitted(await submitPublicIntro(project.notionPageId, userId, draft));
+      onChange({ publicRequest: await submitPublicIntro(project.notionPageId, userId, draft), publicDraft: null });
       setDraft(null);
-      message.success("요청했습니다. PR팀이 승인하면 공개됩니다.");
+      message.success("요청했습니다. PR 팀장에게 Slack으로 알렸고, 승인되면 공개됩니다.");
     } catch (e) {
       message.error(e instanceof Error ? e.message : "요청하지 못했습니다.");
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   }
+
+  // 저장 안 한 채 닫으면 날아가지 않게 묻는다.
+  const close = () => {
+    if (!dirty) return setDraft(null);
+    modal.confirm({
+      title: "쓰던 내용을 임시저장할까요?",
+      content: "저장하지 않으면 이번에 고친 내용은 사라집니다.",
+      okText: "임시저장하고 닫기",
+      cancelText: "저장 안 하고 닫기",
+      onOk: () => saveDraft(true),
+      onCancel: () => setDraft(null),
+    });
+  };
+
+  const savedAt = (at: string) => new Date(at).toLocaleString("ko-KR");
 
   return (
     <div className="section-gap">
@@ -373,30 +420,63 @@ function PublicIntroRequest({
           showIcon
           className="section-gap"
           message="공개 소개 PR팀 승인 대기 중"
-          description={`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${new Date(pending.requestedAt).toLocaleString("ko-KR")}에 요청했습니다. 승인되면 홈페이지와 이 화면에 보입니다.`}
+          description={`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${savedAt(pending.requestedAt)}에 요청했습니다. 승인되면 홈페이지와 이 화면에 보입니다.`}
+        />
+      )}
+      {saved && (
+        <Alert
+          type="warning"
+          showIcon
+          className="section-gap"
+          message="쓰다 만 공개 소개가 있습니다"
+          description={`${savedAt(saved.savedAt)}에 임시저장했습니다. 아직 PR팀에 요청하지 않았습니다.`}
+          action={
+            <Button size="small" type="text" onClick={() => void discardDraft()}>
+              임시저장 지우기
+            </Button>
+          }
         />
       )}
       <Button onClick={open}>
-        {pending?.mine ? "대기 중인 요청 고치기" : project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}
+        {saved
+          ? "이어 쓰기"
+          : pending?.mine
+            ? "대기 중인 요청 고치기"
+            : project.publicInfo
+              ? "공개 소개 수정 요청"
+              : "공개 소개 작성"}
       </Button>
       <Modal
         open={!!draft}
         title={project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}
-        okText="PR팀에 승인 요청"
-        cancelText="취소"
         width="min(1280px, 96vw)"
         style={{ top: 24 }}
-        confirmLoading={saving}
-        onCancel={() => setDraft(null)}
-        onOk={() => void submit()}
+        onCancel={close}
+        footer={[
+          <Button key="cancel" onClick={close}>
+            닫기
+          </Button>,
+          <Button key="draft" loading={saving === "draft"} disabled={saving === "submit"} onClick={() => void saveDraft()}>
+            임시저장
+          </Button>,
+          <Button key="submit" type="primary" loading={saving === "submit"} disabled={saving === "draft"} onClick={() => void submit()}>
+            PR팀에 승인 요청
+          </Button>,
+        ]}
       >
         <Typography.Paragraph type="secondary">
           홈페이지(그로스해커스 PROJECT)와 프로젝트 앱에 누구나 보는 소개입니다. 백서 내부 내용은 빼고 써 주세요.
-          PR팀이 승인하면 공개됩니다.
+          한 번에 다 못 쓰면 임시저장해 두고 이어 쓰세요. 요청하면 PR 팀장에게 Slack 알림이 가고, 승인되면 공개됩니다.
           {pending && !pending.mine && ` 지금 ${pending.requestedBy} 님의 요청이 대기 중이고, 새로 올리면 그 요청을 대신합니다.`}
         </Typography.Paragraph>
         {draft && (
-          <PublicProjectFields record={draft} onChange={setDraft} />
+          <PublicProjectFields
+            record={draft}
+            onChange={(next) => {
+              setDraft(next);
+              setDirty(true);
+            }}
+          />
         )}
       </Modal>
     </div>
