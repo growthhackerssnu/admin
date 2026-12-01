@@ -2,8 +2,15 @@ import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/hr/lib/errors";
 import { normalizeId, type PublicProjectRecord } from "@/hr/lib/publicProjects";
 import { updateDraftProjects } from "./sitePublish";
+import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
-// 프로젝트 공개 소개 수정 요청. 참여자(백서 본문을 볼 수 있는 사람)가 프로젝트 앱에서 올리고,
+// 공개 소개를 쓰고 요청할 수 있는 사람: 관리자, PR팀(팀장·팀원 — 승인 큐 권한과 같다), 그 프로젝트의 참여자
+// (참여인원에 PM도 들어 있다). 백서 본문을 볼 수 있는 다른 운영진은 못 쓴다.
+export function canWritePublicIntro(member: Pick<MemberWithOpsRoles, "role" | "opsRoles">, isParticipant: boolean): boolean {
+  return isParticipant || member.role === "admin" || hasOpsRole(member, "pr_lead", "pr_member");
+}
+
+// 프로젝트 공개 소개 수정 요청. 관리자·PR팀·그 프로젝트 참여자(canWritePublicIntro)가 프로젝트 앱에서 올리고,
 // PR팀이 /pr에서 승인해야 공개 소개(publicProjects.ts)에 들어가 홈페이지·프로젝트 앱에 보인다.
 // 그핵드인 수정 요청(hr.edit_requests)과 같은 흐름이지만 새 테이블 없이 pr.site_content의
 // "project-requests" 키에 목록 하나로 둔다. 프로젝트마다 대기 중인 요청은 하나 — 누가 새로 올리면

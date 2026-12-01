@@ -108,6 +108,8 @@ export interface ProjectDetail extends Project {
   publicRequest: PublicRequest | null;
   /** PM·참여인원·한줄설명·분류·분기·백서 본문을 고칠 수 있는지(관리자·대외협력 팀장·이 프로젝트의 운영진 참여자) */
   canEdit?: boolean;
+  /** 공개 소개를 쓰고 요청할 수 있는지(관리자·PR팀·이 프로젝트 참여자) */
+  canWriteIntro?: boolean;
   notionUrl?: string;
   blocks?: WhitepaperBlock[];
 }
