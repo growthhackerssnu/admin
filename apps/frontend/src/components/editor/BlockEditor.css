@@ -1,0 +1,364 @@
+/* 블록 편집기 공통 모양. 글 모양 자체는 쓰는 곳의 클래스(백서·공개 소개는 .notion-body, 퀘스트는 .quest-markdown)를 따르고,
+   여기서는 편집에만 필요한 것(들여쓰기·목록 기호·토글·잠금 블록·떠 있는 메뉴)만 더한다. */
+.ed-wrap {
+  position: relative;
+}
+.ed-surface {
+  outline: none;
+}
+/* 편집 중에는 띄어쓰기를 그대로 보여야 한다(읽기 화면은 pre-line) */
+.ed-surface :is(p, h1, h2, h3, h4, h5, h6, blockquote, .ed-li, .ed-text, td, figcaption) {
+  white-space: pre-wrap;
+}
+.ed-surface .ed-kept :is(p, li, td, th, blockquote, summary) {
+  white-space: pre-line;
+}
+
+/* 하위 블록: depth만큼 들여 쓴다 */
+.ed-surface > *,
+.ed-column > * {
+  margin-left: calc(var(--depth, 0) * 1.6em);
+}
+.ed-hidden {
+  display: none !important;
+}
+
+/* 목록 항목은 블록 하나씩이라 <ul>/<ol> 대신 각자 목록 모양을 그린다(읽기 화면과 같은 간격·기호색) */
+.ed-li {
+  position: relative;
+  padding-left: 1.5em;
+  margin-bottom: var(--ds-space-1);
+}
+.ed-li:not(:has(+ .ed-li)) {
+  margin-bottom: var(--ds-space-3);
+}
+.ed-bullet::before {
+  content: "";
+  position: absolute;
+  left: 0.5em;
+  top: 0.72em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ds-brand-500);
+}
+.ed-numbered::before {
+  content: attr(data-num) ".";
+  position: absolute;
+  right: calc(100% - 1.2em);
+  font-weight: 700;
+  color: var(--ds-brand-400);
+}
+.ed-todo {
+  display: flex;
+  gap: var(--ds-space-2);
+  align-items: baseline;
+  margin-bottom: var(--ds-space-1);
+}
+.ed-todo[data-checked="true"] > .ed-text {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+.ed-check {
+  cursor: pointer;
+}
+:is(.ed-callout, .ed-todo, .ed-toggle-block) > .ed-text {
+  flex: 1;
+  min-width: 1px;
+}
+
+/* 토글: 왼쪽 화살표를 누르면 접고 편다 */
+.ed-toggle {
+  position: relative;
+}
+.ed-toggle-block {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  margin-bottom: var(--ds-space-1);
+}
+.ed-toggle-btn {
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ds-brand-500);
+  cursor: pointer;
+  vertical-align: baseline;
+}
+.ed-toggle-btn::before {
+  content: "";
+  display: inline-block;
+  border: 0.32em solid transparent;
+  border-left: 0.45em solid currentColor;
+  border-right: 0;
+  transform: rotate(90deg);
+  transition: transform 0.12s ease;
+}
+[data-open="false"] > .ed-toggle-btn::before {
+  transform: none;
+}
+.ed-toggle-btn:hover {
+  background: var(--ds-gray-100);
+}
+:is(h1, h2, h3, h4, h5, h6).ed-toggle > .ed-toggle-btn {
+  margin-right: 4px;
+  font-size: 0.8em;
+}
+
+/* 코드 블록 */
+.ed-surface .ed-code {
+  white-space: pre-wrap;
+}
+
+/* 표: 머리글 행은 읽기 화면의 <th>처럼 */
+.ed-surface .notion-table.ed-has-header tr:first-child td,
+.ed-surface .notion-table.ed-has-row-header td:first-child {
+  font-weight: 700;
+  color: var(--ds-brand-200);
+  background: var(--ds-brand-900);
+}
+.ed-surface .notion-table td {
+  min-width: 120px;
+}
+
+/* 열(단 나누기) */
+.ed-surface .ed-columns {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--ds-space-3);
+}
+
+/* 이미지: 마우스를 올리면 위·아래·지우기 */
+.ed-image {
+  position: relative;
+}
+.ed-image figcaption:empty::before {
+  content: attr(data-placeholder);
+  color: var(--color-muted);
+  opacity: 0.6;
+}
+.ed-image-tools {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.ed-image:hover .ed-image-tools,
+.ed-image.ProseMirror-selectednode .ed-image-tools {
+  opacity: 1;
+}
+.ed-image-tools button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.ed-image-tools button:hover {
+  background: var(--ds-gray-100);
+}
+.ed-image.ProseMirror-selectednode img {
+  outline: 2px solid color-mix(in srgb, var(--ds-brand-500) 60%, transparent);
+  outline-offset: 2px;
+}
+
+/* 멘션·수식·글자색 */
+.ed-mention {
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
+  background: var(--ds-gray-100);
+  color: var(--ds-link);
+}
+[class^="ed-color-"][class$="_background"] {
+  border-radius: var(--radius-sm);
+  padding: 0 1px;
+}
+.ed-color-gray { color: #787774; }
+.ed-color-brown { color: #9f6b53; }
+.ed-color-orange { color: #d9730d; }
+.ed-color-yellow { color: #cb912f; }
+.ed-color-green { color: #448361; }
+.ed-color-blue { color: #337ea9; }
+.ed-color-purple { color: #9065b0; }
+.ed-color-pink { color: #c14c8a; }
+.ed-color-red { color: #d44c47; }
+.ed-color-gray_background { background: color-mix(in srgb, #787774 16%, transparent); }
+.ed-color-brown_background { background: color-mix(in srgb, #9f6b53 16%, transparent); }
+.ed-color-orange_background { background: color-mix(in srgb, #d9730d 16%, transparent); }
+.ed-color-yellow_background { background: color-mix(in srgb, #cb912f 18%, transparent); }
+.ed-color-green_background { background: color-mix(in srgb, #448361 16%, transparent); }
+.ed-color-blue_background { background: color-mix(in srgb, #337ea9 16%, transparent); }
+.ed-color-purple_background { background: color-mix(in srgb, #9065b0 16%, transparent); }
+.ed-color-pink_background { background: color-mix(in srgb, #c14c8a 16%, transparent); }
+.ed-color-red_background { background: color-mix(in srgb, #d44c47 16%, transparent); }
+
+/* 빈 줄 안내(커서가 있는 빈 블록에만). ::before는 제목 막대·번호가 쓰고 있어 ::after를 띄운다. */
+.ed-placeholder {
+  position: relative;
+}
+.ed-placeholder::after {
+  content: attr(data-placeholder);
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  color: var(--color-muted);
+  opacity: 0.7;
+}
+.ed-placeholder.ed-li::after {
+  left: 1.5em;
+}
+.notion-body h2.ed-placeholder::after {
+  left: 14px;
+}
+blockquote.ed-placeholder::after {
+  top: 2px;
+  left: var(--ds-space-3);
+}
+:is(.ed-callout, .ed-todo, .ed-toggle-block, .ed-toggle).ed-placeholder::after {
+  display: none;
+}
+
+/* 여기서 고칠 수 없는 블록: 그대로 그리되 옅은 바탕, 마우스를 올리면 이유 */
+.ed-kept {
+  position: relative;
+  margin-bottom: var(--ds-space-2);
+  padding: var(--ds-space-1) var(--ds-space-2);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--ds-gray-100) 70%, transparent);
+  cursor: default;
+  user-select: none;
+}
+.ed-kept > :nth-child(2) {
+  margin-top: 0;
+}
+.ed-kept > :last-child {
+  margin-bottom: 0;
+}
+.ed-kept-badge {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  padding: 1px 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: var(--ds-type-caption);
+  line-height: 1.6;
+  color: var(--color-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.ed-kept:hover {
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+.ed-kept:hover .ed-kept-badge {
+  opacity: 1;
+}
+
+/* 떠 있는 메뉴("/" 블록 메뉴, 서식 막대, 주소 넣기) */
+.ed-pop {
+  position: absolute;
+  z-index: 20;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--ds-shadow);
+}
+.ed-slash {
+  display: grid;
+  width: 220px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: var(--ds-space-1);
+}
+.ed-slash-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px var(--ds-space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  font: inherit;
+  font-size: var(--ds-type-body-2);
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.ed-slash-item[aria-selected="true"],
+.ed-slash-item:hover {
+  background: var(--ds-gray-100);
+}
+.ed-wrap kbd {
+  padding: 0 5px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--ds-type-caption);
+  color: var(--color-muted);
+}
+.ed-bubble {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+}
+.ed-bubble-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.ed-bubble-btn:hover {
+  background: var(--ds-gray-100);
+}
+.ed-bubble-btn.is-active {
+  color: var(--ds-brand-400);
+  background: color-mix(in srgb, var(--ds-brand-500) 14%, transparent);
+}
+.ed-prompt-icon {
+  margin-left: 6px;
+  color: var(--color-muted);
+}
+.ed-link-input {
+  width: 280px;
+  padding: 4px 8px;
+  border: 0;
+  outline: none;
+  background: none;
+  font: inherit;
+  font-size: var(--ds-type-body-2);
+  color: inherit;
+}

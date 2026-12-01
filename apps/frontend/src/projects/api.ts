@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import type { PublicProject, SiteProjectBlock } from "../site/content";
 import type { CreateProjectPayload } from "./lib/projectForm";
+import type { EditUnit } from "./lib/whitepaperDoc";
 
 // Projects 앱(/projects) API. 백엔드 경로는 /api/v1/whitepapers다(/api/v1/projects는 dh가 쓴다).
 const baseUrl = (
@@ -241,14 +242,11 @@ export async function updateProject(
   lastLists.clear();
 }
 
-/** 백서 본문 편집 단위(서버 whitepaperBody.ts의 EditUnit). 고칠 수 있는 블록은 화면 블록 모양 그대로,
- *  Notion에서만 고칠 수 있는 블록은 자리표 글(kept)과 그릴 블록(blocks). */
-export type WhitepaperEditUnit = WhitepaperBlock | { kept: string; blocks?: WhitepaperBlock[] };
-
-/** source는 편집 시작 시점의 본문 글 — 저장할 때 base로 돌려줘 그 사이 Notion에서 바뀌었는지 서버가 본다. */
+/** 백서 본문 편집 단위(서버 whitepaperBody.ts의 EditUnit — 모양은 lib/whitepaperDoc.ts). revision은 편집 시작 시점 표시 —
+ *  저장할 때 base로 돌려줘 그 사이 Notion에서 바뀌었는지 서버가 본다. */
 export interface WhitepaperBody {
-  source: string;
-  units: WhitepaperEditUnit[];
+  revision: string;
+  units: EditUnit[];
 }
 
 export function getWhitepaperBody(notionPageId: string): Promise<WhitepaperBody> {
@@ -259,7 +257,7 @@ export async function saveWhitepaperBody(
   notionPageId: string,
   userId: string,
   base: string,
-  units: WhitepaperEditUnit[],
+  units: EditUnit[],
 ): Promise<void> {
   await request(`/api/v1/whitepapers/${notionPageId}/body`, {
     method: "PUT",
