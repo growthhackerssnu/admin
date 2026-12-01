@@ -3,7 +3,7 @@ import "@/design-system/globals.css";
 import "../listup/review/crm.css";
 import "./sales.css";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
@@ -19,7 +19,6 @@ import { AssignDialog, NextActionDialog, copyText } from "./SalesDialogs";
 import { PrioritySelect, SeasonPicker, GoalCard, SalesTabs } from "./SalesParts";
 import {
   actionOf,
-  addDays,
   meetingLabel,
   salesPath,
   sectionMeta,
@@ -36,7 +35,6 @@ const SHOW = 5;
 // ① 오늘 할 일 — 대외협력 → 수주 관리의 첫 탭(파이프라인·기업 탭과 함께). 시즌 목표·퍼널과 규칙으로 고른 할 일 칸(기한 지남·미팅 준비·미팅 후속·멈춘 곳).
 export function SalesHome() {
   const role = useAppRole();
-  const navigate = useNavigate();
   const { api, board, setBoard, error, reload, season, pickSeason, people } = useSales();
   const [done, setDone] = useState<Deal | null>(null);
   const [assign, setAssign] = useState<Deal | null>(null);
@@ -50,19 +48,6 @@ export function SalesHome() {
   const dueCount = sections.find((s) => s.key === "today")?.deals.length ?? 0;
   const photoOf = (id: string) => people?.members.find((m) => m.id === id)?.photo;
 
-  const snooze = async (deal: Deal) => {
-    setBusy(deal.id);
-    try {
-      const base = deal.nextActionDueDate && deal.nextActionDueDate > board!.today ? deal.nextActionDueDate : board!.today;
-      await api.patch(deal.id, { nextAction: deal.nextAction ?? deal.suggestion.action, nextActionDueDate: addDays(base, 3) });
-      toast.success(`${deal.company.name} 할 일을 3일 뒤로 미뤘어요.`);
-      await reload();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "미루지 못했습니다.");
-    } finally {
-      setBusy(null);
-    }
-  };
   const primary = (deal: Deal) => {
     const t = templates(deal.company.name, deal.counterpart?.name ?? null);
     switch (deal.primary?.kind) {
@@ -74,7 +59,6 @@ export function SalesHome() {
       case "mail": return void copyText(t.followUp.text, "팔로업 메일");
       case "thanks": return void copyText(t.thanks.text, "감사 메일");
       case "assign": return setAssign(deal);
-      case "deck": return navigate("/projects");
       case "plan": return setDone(deal);
     }
   };
@@ -138,7 +122,6 @@ export function SalesHome() {
                             <div className="sales-row-buttons">
                               {deal.primary && <Button variant="outline" size="sm" disabled={busy === deal.id} onClick={() => primary(deal)}>{deal.primary.label}</Button>}
                               {deal.primary?.kind !== "plan" && <Button size="sm" disabled={busy === deal.id} onClick={() => setDone(deal)}>완료</Button>}
-                              <Button variant="outline" size="sm" disabled={busy === deal.id} onClick={() => void snooze(deal)}>3일 뒤로</Button>
                             </div>
                           </div>
                         );

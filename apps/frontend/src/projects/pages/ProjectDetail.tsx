@@ -11,10 +11,6 @@ import { PHONE_QUERY, useMediaQuery } from "../../hr/lib/useMediaQuery";
 import { ApiClientError, getMe, peekCached, type Me } from "../../hr/lib/api";
 import { useSession } from "../../lib/useSession";
 import {
-  outcomeLabels,
-  type Outcome,
-} from "../../dh/listup/review/historyContracts";
-import {
   getDhCompanyLink,
   getProject,
   peekProject,
@@ -31,6 +27,7 @@ import { PublicProjectFields, publicProjectProblems } from "../../site/ProjectsE
 import { NotionBlocks } from "../components/NotionBlocks";
 import { PublicBlocks } from "../components/PublicBlocks";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
+import { salesPath } from "../../dh/sales/salesApi";
 import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
 import { useProjectInlineItems } from "../components/ProjectForm";
@@ -205,7 +202,7 @@ export function ProjectDetail() {
             </Descriptions.Item>
           )}
           {dh && (
-            <Descriptions.Item label="대협봇">
+            <Descriptions.Item label="연결된 기업">
               <DhCompanySummary link={dh} />
             </Descriptions.Item>
           )}
@@ -420,27 +417,9 @@ function TagList({ values, color }: { values: string[]; color?: string }) {
 
 
 // 이 백서의 기업이 대협봇에서 어떻게 연락됐는지 한 줄로 보여주고 기업 관리(프로젝트 있음)로 잇는다.
+// 연결된 기업: 기업 관리(수주 관리 > 기업 목록)의 그 기업 상세로 가는 링크 한 줄.
 function DhCompanySummary({ link }: { link: DhCompanyLink }) {
-  const last = link.lastContact;
-  const outcome =
-    last?.outcomeStatus && last.outcomeStatus in outcomeLabels
-      ? outcomeLabels[last.outcomeStatus as Outcome]
-      : "결과 미기록";
-  return (
-    <span className="project-members">
-      <span>
-        {link.company.name} · 프로젝트 {link.projectCount}건 ·{" "}
-        {last
-          ? `마지막 연락 ${last.sentAt.slice(0, 10)} (${outcome}, ${last.ownerName} 담당)`
-          : "발송 기록 없음"}
-      </span>
-      <Link
-        to={`/dh?${new URLSearchParams({ view: "collaboration-history", historyCompany: link.company.id })}`}
-      >
-        대협봇에서 보기
-      </Link>
-    </span>
-  );
+  return <Link to={salesPath.companies(link.company.id)}>{link.company.name}</Link>;
 }
 
 // 편집할 수 있는 사람의 개요: 칸마다 그 자리에서 고친다(빈 칸도 보여 채울 수 있게).
@@ -467,7 +446,7 @@ function InlineOverview({
       layout={phone ? "vertical" : "horizontal"}
       items={[
         ...items,
-        ...(dh ? [{ key: "dh", label: "대협봇", children: <DhCompanySummary link={dh} /> }] : []),
+        ...(dh ? [{ key: "dh", label: "연결된 기업", children: <DhCompanySummary link={dh} /> }] : []),
       ]}
     />
   );
