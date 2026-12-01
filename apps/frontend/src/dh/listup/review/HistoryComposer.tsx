@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import { PersonName } from "@/components/ui/person-avatar";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -172,7 +173,7 @@ export function HistoryComposer({
         {sent ? (
           <>
             <p className="hw-muted">
-              {new Date(sent.at).toLocaleString("ko-KR")} · {sent.quarter} 발송
+              {formatStamp(sent.at)} · {sent.quarter} 발송
             </p>
             <div className="rs-above-message hw-reply-status">
               <ReplyStatusSection

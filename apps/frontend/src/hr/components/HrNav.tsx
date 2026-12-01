@@ -21,7 +21,7 @@ export function HrNav({ me }: { me: Pick<Me, "role" | "canReview"> }) {
   // 승인 큐는 admin과 PR 팀(팀장·팀원)에게 보인다 — PR 팀원은 자기 요청도 내므로 두 탭 다.
   const items = [
     DIRECTORY_ITEM,
-    ...(me.role === "admin" ? [] : [MY_REQUESTS_ITEM]),
+    ...(me.role === "admin" && pathname !== MY_REQUESTS_ITEM.to ? [] : [MY_REQUESTS_ITEM]),
     ...(me.canReview ? [ADMIN_ITEM] : []),
   ];
   return (

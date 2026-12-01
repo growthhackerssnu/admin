@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import { Pencil } from "lucide-react";
 import {
   useCallback,
@@ -721,7 +722,7 @@ function SearchPanel({
                 </div>
                 <p>
                   {run.sources.map((source) => source.name).join(" · ")} ·{" "}
-                  {new Date(run.createdAt).toLocaleString("ko-KR")}
+                  {formatStamp(run.createdAt)}
                 </p>
                 {run.finishReason && <p>{run.finishReason}</p>}
                 <button onClick={() => onResults(run.id)}>

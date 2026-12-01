@@ -1,3 +1,4 @@
+import { RefreshCwIcon } from "lucide-react";
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -103,6 +104,7 @@ export function AcquisitionQuarterSettings({
           disabled={busy}
           onClick={() => void act(reload)}
         >
+          <RefreshCwIcon aria-hidden />
           다시 불러오기
         </Button>
       </div>

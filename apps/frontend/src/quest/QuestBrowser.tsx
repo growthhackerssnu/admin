@@ -250,7 +250,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
                   ))}
                 </ul>
                 {uploadedCount > 0 && (
-                  <Alert>
+                  <Alert variant="warning">
                     <TriangleAlertIcon />
                     <AlertTitle className="line-clamp-none">{`드라이브에 올린 ${uploadedCount}개는 드라이브에 그대로 남습니다(앱 자료만 지웁니다).`}</AlertTitle>
                     <AlertDescription>

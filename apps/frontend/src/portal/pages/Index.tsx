@@ -48,7 +48,7 @@ const TILE: Partial<Record<
     tone: "dark",
   },
   projects: {
-    en: "PARTNERSHIP",
+    en: "EXTERNAL RELATIONS",
     desc: "프로젝트·기업 발굴·수주 관리",
     bg: "var(--ds-brand-700)",
     tone: "light",

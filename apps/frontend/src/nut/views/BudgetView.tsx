@@ -1,5 +1,5 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
-import { ArrowDown, ArrowUp, CircleCheck, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleCheck, Download, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -177,6 +177,7 @@ export default function BudgetView() {
           <div className="nut-panel__tools">
             <Button
               loading={exporting}
+              icon={<Download size={14} aria-hidden />}
               onClick={() => {
                 setExporting(true);
                 downloadBudgetExcel(
@@ -193,7 +194,7 @@ export default function BudgetView() {
               엑셀로 내보내기
             </Button>
             <Button
-              type="text"
+              icon={collapsed.size ? <ChevronsUpDown size={14} aria-hidden /> : <ChevronsDownUp size={14} aria-hidden />}
               onClick={() =>
                 setCollapsed(
                   collapsed.size
@@ -415,7 +416,7 @@ function TreeRow({
               aria-label={`${node.name} ${collapsed ? "펼치기" : "접기"}`}
               onClick={onToggle}
             >
-              {collapsed ? "▸" : "▾"}
+              {collapsed ? <ChevronRight size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
             </button>
           ) : (
             <span className="nut-tree__toggle" aria-hidden />
@@ -1212,9 +1213,10 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
               type="button"
               className="nut-tree__toggle"
               aria-expanded={open}
+              aria-label={`${opts.name} ${open ? "접기" : "펼치기"}`}
               onClick={() => toggle(opts.toggleKey!)}
             >
-              {open ? "▾" : "▸"}
+              {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
             </button>
           ) : (
             <span className="nut-tree__toggle" aria-hidden />

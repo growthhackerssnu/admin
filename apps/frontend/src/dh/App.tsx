@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import { CircleAlertIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -222,7 +223,7 @@ export default function App({
               <br />
               시작:{" "}
               {cycle?.startedAt
-                ? new Date(cycle.startedAt).toLocaleString("ko-KR")
+                ? formatStamp(cycle.startedAt)
                 : "미기록"}
             </p>
             <p>

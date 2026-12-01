@@ -622,15 +622,17 @@
   var REDUCE = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var CAN_MOVE = !EDIT && !REDUCE && "IntersectionObserver" in window;
 
-  function onEachEnter(el, enter, leave) {
+  // ratio: 얼마나 보여야 부르는지(기본 0.4). 키 큰 상자를 지켜볼 땐 낮춘다.
+  function onEachEnter(el, enter, leave, ratio) {
+    ratio = ratio || 0.4;
     var armed = true;
     new IntersectionObserver(function (entries) {
       var entry = entries[0];
       if (!entry.isIntersecting) { if (!armed && leave) leave(); armed = true; return; }
-      if (!armed || entry.intersectionRatio < 0.4) return;
+      if (!armed || entry.intersectionRatio < ratio) return;
       armed = false;
       enter();
-    }, { threshold: [0, 0.4] }).observe(el);
+    }, { threshold: [0, ratio] }).observe(el);
   }
 
   // 0부터 target까지 처음엔 빠르게, 끝에서 천천히 멈춘다. suffix는 끝에 붙는 글자("+").
@@ -848,7 +850,9 @@
       // 두 줄짜리 문장은 아래 줄을 조금 늦게.
       var prev = line.previousElementSibling;
       if (prev && prev.classList.contains("ghs-reveal")) line.style.transitionDelay = ".18s";
-      onEachEnter(line, function () { line.classList.add("ghs-reveal--in"); }, function () { line.classList.remove("ghs-reveal--in"); });
+      // 줄 자체를 지켜보면 clip-path로 가린 탓에 IntersectionObserver가 늘 0으로 봐서 영영 안 드러난다. 그래서 감싼 글 상자를 본다.
+      var box = line.parentNode;
+      onEachEnter(box, function () { line.classList.add("ghs-reveal--in"); }, function () { line.classList.remove("ghs-reveal--in"); }, 0.15);
     });
   }
 

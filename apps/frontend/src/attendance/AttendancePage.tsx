@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { CalendarDays, List, Pencil, Plus, Settings, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, List, Pencil, Plus, Settings, Trash2 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -122,12 +122,11 @@ export default function AttendancePage() {
         }
         actions={
           <Button
-            type="text"
-            icon={<Settings size={18} />}
-            aria-label="쿼터 기간·벌점·벌금 기준"
-            title="쿼터 기간·벌점·벌금 기준"
+            icon={<Settings size={14} aria-hidden />}
             onClick={() => setRulesOpen(true)}
-          />
+          >
+            기간·벌점 기준
+          </Button>
         }
       />
       {!data.quarter.current && (
@@ -579,10 +578,11 @@ function Summary({
                 >
                   <button
                     type="button"
-                    className="nut-attendance__count"
+                    className="nut-attendance__sort"
                     onClick={() => setOrder(order === "desc" ? "asc" : "desc")}
                   >
-                    벌점 {order === "desc" ? "↓" : "↑"}
+                    벌점
+                    {order === "desc" ? <ArrowDown size={12} aria-hidden /> : <ArrowUp size={12} aria-hidden />}
                   </button>
                 </th>
                 <th scope="col">벌금</th>
@@ -747,7 +747,8 @@ function Breakdown({ records }: { records: AttendanceRecord[] }) {
     <Popover>
       <PopoverTrigger asChild>
         <button type="button" className="nut-attendance__count">
-          {records.length}건 ▾
+          {records.length}건
+          <ChevronDown size={14} aria-hidden />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto">

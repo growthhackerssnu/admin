@@ -26,7 +26,7 @@ export function ProjectChanges({ onPendingCount }: { onPendingCount?: (count: nu
   }, [requests, onPendingCount]);
   if (error)
     return (
-      <Alert>
+      <Alert variant="warning">
         <TriangleAlertIcon />
         <AlertTitle>{error}</AlertTitle>
       </Alert>

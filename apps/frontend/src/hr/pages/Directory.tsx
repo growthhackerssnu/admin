@@ -429,7 +429,8 @@ function PersonCard({
                 ? ` · ${person.jobField.join(", ")}`
                 : ""}
             </div>
-            {person.currentCareerOneLine && (
+            {/* "20기 · 대학생" 아래 또 "대학생"이 붙지 않게, 직무 계열과 같은 한 줄 경력은 뺀다. */}
+            {person.currentCareerOneLine && !person.jobField.includes(person.currentCareerOneLine) && (
               <div className="person-card-career">
                 {person.currentCareerOneLine}
               </div>

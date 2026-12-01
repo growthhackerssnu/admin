@@ -3,6 +3,7 @@ import {
   InfoIcon,
   LockIcon,
   Pencil,
+  PencilLineIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -454,7 +455,7 @@ function PublicIntroRequest({
         </Alert>
       )}
       {saved && (
-        <Alert className="section-gap">
+        <Alert variant="warning" className="section-gap">
           <TriangleAlertIcon />
           <AlertTitle>쓰다 만 공개 소개가 있습니다</AlertTitle>
           <AlertDescription>
@@ -465,7 +466,7 @@ function PublicIntroRequest({
           </AlertDescription>
         </Alert>
       )}
-      <Button onClick={open}>
+      <Button icon={<PencilLineIcon className="size-3.5" />} onClick={open}>
         {saved
           ? "이어 쓰기"
           : pending?.mine

@@ -34,7 +34,9 @@ function usd(value: number | null) {
 }
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("ko-KR");
+  const d = new Date(value);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
 }
 
 // "2026-11" → 한 달 앞/뒤.
@@ -120,7 +122,7 @@ export function AdminCosts() {
     { key: "category", label: "구분" },
     { key: "name", label: "항목" },
     { key: "usage", label: "사용량" },
-    { key: "costUsd", label: <span className="block text-right">비용 (USD)</span> },
+    { key: "costUsd", label: <span className="flex justify-end">비용 (USD)</span> },
   ];
   const stats = summary
     ? [
@@ -148,7 +150,7 @@ export function AdminCosts() {
           </Alert>
         )}
         {summary && !summary.totals.complete && (
-          <Alert className="feedback">
+          <Alert variant="warning" className="feedback">
             <TriangleAlertIcon />
             <AlertTitle>일부 항목을 불러오지 못해 합계에서 빠졌습니다.</AlertTitle>
           </Alert>
@@ -161,12 +163,14 @@ export function AdminCosts() {
               <div className="mb-4 flex flex-wrap items-center gap-2">
                 <Button
                   aria-label="지난 달"
+                  title="지난 달"
                   icon={<ChevronLeftIcon size="1em" />}
                   onClick={() => setMonth(shiftMonth(summary.period.month, -1))}
                 />
-                <strong>{summary.period.month.replace("-", "년 ")}월</strong>
+                <strong className="tabular-nums">{summary.period.month.replace("-", "년 ")}월</strong>
                 <Button
                   aria-label="다음 달"
+                  title="다음 달"
                   icon={<ChevronRightIcon size="1em" />}
                   disabled={summary.period.current}
                   onClick={() => setMonth(shiftMonth(summary.period.month, 1))}
@@ -180,7 +184,7 @@ export function AdminCosts() {
                 {stats.map((stat) => (
                   <div key={stat.title}>
                     <dt className="ds-caption text-muted-foreground">{stat.title}</dt>
-                    <dd className="ds-headline-4 m-0">{usd(stat.value)}</dd>
+                    <dd className="ds-headline-4 m-0 tabular-nums">{usd(stat.value)}</dd>
                   </div>
                 ))}
               </dl>
@@ -209,7 +213,7 @@ export function AdminCosts() {
                         <span className="text-muted-foreground">{row.usage}</span>
                       )}
                     </TableCell>
-                    <TableCell className="w-30 text-right">{usd(row.costUsd)}</TableCell>
+                    <TableCell className="w-30 whitespace-nowrap text-right tabular-nums">{usd(row.costUsd)}</TableCell>
                   </TableRow>
                 ))}
               </WorkspaceTable>
@@ -262,7 +266,7 @@ function LlmLimitPanel({
               value={percent}
               className={percent >= 100 ? "[&>[data-slot=progress-indicator]]:bg-destructive" : undefined}
             />
-            <span className="ds-caption tabular-nums">{Math.round(percent * 10) / 10}%</span>
+            <span className="ds-caption tabular-nums whitespace-nowrap">{Math.round(percent * 10) / 10}%</span>
           </div>
           <p className="text-muted-foreground">
             {usd(limit.spentUsd)} / {usd(limit.limitUsd)}

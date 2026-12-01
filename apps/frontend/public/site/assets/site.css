@@ -162,4 +162,12 @@ img[data-external-link] { cursor: pointer; }
 .ghs-reveal--in { clip-path: inset(-10% -2% -10% -2%); transform: none; }
 
 /* GREETINGS 회장 사진: 그핵드인 프로필 사진(정사각형)이 와도 잘리지 않게 세로 비율로 맞추고, 상자 위로 튀어나오지 않게 한다. */
-[data-ghs-leader="greeting"] .img-wrapper img { aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 25%; margin-top: 0 !important; }
+/* 세로 직사각형(3:4)에 모서리는 사이트의 다른 사진처럼 12px(모바일 8px). css_block_gallery.css가 radius를 덮어써서 !important. 지도교수 사진(16994772)도 같은 모서리로 맞춘다. */
+[data-ghs-leader="greeting"] .img-wrapper img { aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 20%; margin-top: 0 !important; }
+[data-ghs-leader="greeting"] .img-wrapper img, .element[data-id="16994772"] .img-wrapper img { border-radius: 12px !important; }
+@media (max-width: 767px) {
+  [data-ghs-leader="greeting"] .img-wrapper img, .element[data-id="16994772"] .img-wrapper img { border-radius: 8px !important; }
+}
+
+/* JOIN US 공지 검색: 크리에이터링크의 빈 '카테고리' 선택은 쓰지 않는다(분류 없음). */
+[data-linked="announcements"] .forum-category-select-wrap { display: none !important; }

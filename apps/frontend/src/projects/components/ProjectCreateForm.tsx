@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -235,7 +236,7 @@ export function ProjectCreateForm({
           </Field>
         </div>
         <label className="project-create-form__check">
-          <input type="checkbox" checked={values.side} onChange={(e) => set("side", e.target.checked)} />
+          <Checkbox checked={values.side} onCheckedChange={(checked) => set("side", checked === true)} />
           Side 프로젝트
         </label>
         {sourceLocked && <FieldDescription>수주 기록의 진행 분기를 씁니다.</FieldDescription>}

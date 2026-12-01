@@ -19,7 +19,7 @@ import {
   type EditRequest,
   type Me,
 } from "../lib/api";
-import { summarizeDiff } from "../lib/editRequestDisplay";
+import { summarizeDiff, formatSubmittedAt } from "../lib/editRequestDisplay";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import { PageHeader } from "@/components/ui/page-header";
@@ -111,9 +111,7 @@ export function MyRequests() {
                 onClick={() => setSelected(record)}
                 style={{ cursor: "pointer" }}
               >
-                <TableCell>
-                  {new Date(record.submittedAt).toLocaleString("ko-KR")}
-                </TableCell>
+                <TableCell className="whitespace-nowrap tabular-nums">{formatSubmittedAt(record.submittedAt)}</TableCell>
                 <TableCell>{summarizeDiff(record.diff)}</TableCell>
                 <TableCell>
                   <EditRequestStatusTag status={record.status} />
