@@ -1,3 +1,4 @@
+import { Tag } from "antd";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { contractApi } from "./api";
 import type { BudgetNode, FinanceOverview, PayMethod, ProjectSuggestion, TaxClass } from "./types";
@@ -288,3 +289,30 @@ export const payMethodOptions = (Object.keys(payMethodLabel) as PayMethod[]).map
 // 개인카드만 주황 칩, 나머지(학회 돈으로 직접 낸 것)는 같은 색.
 export const payMethodChipClass = (method: PayMethod) =>
   "nut-card-chip nut-card-chip--" + (method === "personal_card" ? "personal" : "biz");
+
+// 내용으로 고른 추천 항목. 누르면 그 항목으로 바꾼다(지금 고른 것은 눌린 모양).
+export function SuggestedCategories({
+  options,
+  current,
+  onPick,
+}: {
+  options: { value: string; label: string }[];
+  current?: string | null;
+  onPick: (value: string) => void;
+}) {
+  if (!options.length) return null;
+  return (
+    <div className="nut-suggest" role="group" aria-label="추천 항목">
+      <span>추천</span>
+      {options.map((option) => (
+        <Tag.CheckableTag
+          key={option.value}
+          checked={current === option.value}
+          onChange={() => onPick(option.value)}
+        >
+          {option.label}
+        </Tag.CheckableTag>
+      ))}
+    </div>
+  );
+}

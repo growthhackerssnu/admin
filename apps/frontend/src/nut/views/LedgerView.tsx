@@ -1,4 +1,4 @@
-import { Input, InputNumber, Popconfirm, Segmented, Select, Tag } from "antd";
+import { Input, InputNumber, Popconfirm, Segmented, Select } from "antd";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -23,6 +23,7 @@ import {
   teamTarget,
   useNut, labelSearch } from "../shared";
 import { suggestCategories, withSuggested } from "../suggest";
+import { SuggestedCategories } from "../shared";
 import type { FinanceOverview, LedgerEntry, PayMethod, TaxClass } from "../types";
 
 type Draft = Omit<LedgerInput, "taxClass" | "amount"> & {
@@ -666,31 +667,4 @@ function ClaimThreadLink({ claimId }: { claimId?: string }) {
       Slack 스레드 (영수증)
     </a>
   ) : null;
-}
-
-// 내용으로 고른 추천 항목. 누르면 그 항목으로 바꾼다(지금 고른 것은 눌린 모양).
-function SuggestedCategories({
-  options,
-  current,
-  onPick,
-}: {
-  options: { value: string; label: string }[];
-  current?: string | null;
-  onPick: (value: string) => void;
-}) {
-  if (!options.length) return null;
-  return (
-    <div className="nut-suggest" role="group" aria-label="추천 항목">
-      <span>추천</span>
-      {options.map((option) => (
-        <Tag.CheckableTag
-          key={option.value}
-          checked={current === option.value}
-          onChange={() => onPick(option.value)}
-        >
-          {option.label}
-        </Tag.CheckableTag>
-      ))}
-    </div>
-  );
 }
