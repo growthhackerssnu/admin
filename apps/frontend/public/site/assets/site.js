@@ -251,14 +251,15 @@
       img.src = portrait;
     });
   }
-  var memberState = { people: [], cohort: null, shown: 0 };
+  // 멤버 목록은 기수 단위로 끊어 보여 준다: 처음 두 기수, LOAD MORE마다 두 기수씩 더(목록 순서 = acting 기수 → 최근 알럼나이 기수).
+  var COHORTS_PER_PAGE = 2;
+  var memberState = { people: [], cohort: null, shown: COHORTS_PER_PAGE };
   function renderPeople(people) {
     var block = document.querySelector('[data-linked="members"]');
     if (!block) return;
     var loadMore = block.querySelector(".gallery-loadmore");
-    var pageSize = Number((loadMore && loadMore.getAttribute("data-view")) || 27);
     memberState.people = people;
-    memberState.shown = pageSize;
+    memberState.shown = COHORTS_PER_PAGE;
 
     var list = block.querySelector(".cl-gcate-list");
     if (list && !list._ghsTemplate) {
@@ -268,7 +269,7 @@
         if (!a) return;
         event.preventDefault();
         memberState.cohort = a.getAttribute("data-cohort") ? Number(a.getAttribute("data-cohort")) : null;
-        memberState.shown = pageSize;
+        memberState.shown = COHORTS_PER_PAGE;
         drawTabs();
         drawPeople();
       });
@@ -276,7 +277,7 @@
     if (loadMore && !loadMore._ghsBound) {
       loadMore._ghsBound = true;
       loadMore.addEventListener("click", function () {
-        memberState.shown += pageSize;
+        memberState.shown += COHORTS_PER_PAGE;
         drawPeople();
       });
     }
@@ -301,7 +302,10 @@
       var filtered = memberState.people.filter(function (p) {
         return memberState.cohort === null || p.cohort === memberState.cohort;
       });
-      var visible = filtered.slice(0, memberState.shown);
+      var order = [];
+      filtered.forEach(function (p) { if (order.indexOf(p.cohort) === -1) order.push(p.cohort); });
+      var shownCohorts = order.slice(0, memberState.shown);
+      var visible = filtered.filter(function (p) { return shownCohorts.indexOf(p.cohort) !== -1; });
       fillGallery("members", visible, function (el, person) {
         var link = el.querySelector("a");
         if (link) {
@@ -611,7 +615,8 @@
     item.after(row);
   }
 
-  // INTRODUCTION Members·Projects: 화면에 들어오면 0부터 최종 숫자까지 룰렛처럼 돌다가 멈춘다.
+  // INTRODUCTION Members·Projects: 화면에 들어올 때마다 0부터 최종 숫자까지 룰렛처럼 돌다가 멈춘다.
+  // 화면 밖으로 나가면 0으로 돌려놓아, 다시 들어오면 또 올라간다.
   function renderStats(stats) {
     if (!stats) return;
     $$("[data-ghs-stat]").forEach(function (el) {
@@ -621,19 +626,22 @@
       if (reduce || !("IntersectionObserver" in window)) { el.textContent = String(target); return; }
       el.textContent = "0";
       el.style.fontVariantNumeric = "tabular-nums";
-      var observer = new IntersectionObserver(function (entries) {
-        if (!entries[0].isIntersecting) return;
-        observer.disconnect();
+      var frame = 0;
+      var armed = true; // 완전히 나갔다 들어와야 다시 돈다(반쯤 걸친 채 오르내릴 때 계속 되감기지 않게).
+      new IntersectionObserver(function (entries) {
+        var entry = entries[0];
+        if (!entry.isIntersecting) { cancelAnimationFrame(frame); el.textContent = "0"; armed = true; return; }
+        if (!armed || entry.intersectionRatio < 0.4) return;
+        armed = false;
         var start = performance.now();
         var duration = 1800;
         (function tick(now) {
           var t = Math.min(1, (now - start) / duration);
           var eased = 1 - Math.pow(1 - t, 4); // 처음엔 빠르게, 끝에서 천천히 멈춤
           el.textContent = String(Math.round(target * eased));
-          if (t < 1) requestAnimationFrame(tick);
+          if (t < 1) frame = requestAnimationFrame(tick);
         })(start);
-      }, { threshold: 0.4 });
-      observer.observe(el);
+      }, { threshold: [0, 0.4] }).observe(el);
     });
   }
 
