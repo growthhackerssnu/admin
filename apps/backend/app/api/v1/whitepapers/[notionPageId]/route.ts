@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withApiHandler } from "@/hr/lib/apiHandler";
 import { ApiError, successBody } from "@/hr/lib/errors";
 import { getViewer, getWhitepaperFor } from "@/hr/lib/whitepapers";
-import { canWritePublicIntro, loadProjectRequests, pendingFor } from "@/pr/projectRequests";
+import { canWritePublicIntro, getIntroDraft, loadProjectRequests, pendingFor } from "@/pr/projectRequests";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { ApiError as DhApiError } from "@/dh/lib/errors";
 import { canEditProject, projectFields, updateProject } from "@/dh/lib/projects";
@@ -12,6 +12,7 @@ import { canEditProject, projectFields, updateProject } from "@/dh/lib/projects"
 // canRead면 공개 소개 수정 요청이 PR팀 승인 대기 중인지(publicRequest)도 알려준다. 요청 내용은 올린 사람에게만.
 // canEdit: PM·참여인원·한줄설명·분류·분기·백서 본문을 여기서 고칠 수 있는지(PATCH와 같은 판단).
 // canWriteIntro: 공개 소개를 쓰고 요청할 수 있는지(public-intro POST와 같은 판단).
+// publicDraft: 내가 임시저장해 둔 공개 소개(canWriteIntro일 때만).
 export const GET = withApiHandler<{ notionPageId: string }>(async (_req, { member, params, requestId }) => {
   const viewer = await getViewer(member);
   const whitepaper = await getWhitepaperFor(viewer, params.notionPageId);
@@ -21,13 +22,14 @@ export const GET = withApiHandler<{ notionPageId: string }>(async (_req, { membe
     memberIds: whitepaper.members.map((m) => m.notionPageId),
   });
   const canWriteIntro = canWritePublicIntro(member, whitepaper.isMine);
-  if (!whitepaper.canRead) return { body: successBody({ ...whitepaper, publicRequest: null, canEdit, canWriteIntro }, requestId) };
+  if (!whitepaper.canRead) return { body: successBody({ ...whitepaper, publicRequest: null, publicDraft: null, canEdit, canWriteIntro }, requestId) };
   const pending = pendingFor(await loadProjectRequests(), whitepaper.notionPageId);
   const mine = pending?.requestedById === member.id;
   const publicRequest = pending
     ? { requestedBy: pending.requestedBy, requestedAt: pending.requestedAt, mine, record: mine ? pending.record : undefined }
     : null;
-  return { body: successBody({ ...whitepaper, publicRequest, canEdit, canWriteIntro }, requestId) };
+  const publicDraft = canWriteIntro ? await getIntroDraft(whitepaper.notionPageId, member.id) : null;
+  return { body: successBody({ ...whitepaper, publicRequest, publicDraft, canEdit, canWriteIntro }, requestId) };
 });
 
 const personIds = z.array(z.string().min(1).max(64)).max(50);

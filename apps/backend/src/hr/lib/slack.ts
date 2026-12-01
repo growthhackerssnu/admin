@@ -13,7 +13,7 @@ import { memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRol
 // #pr-알럼-업데이트
 export const EDIT_REQUEST_CHANNEL_ID = process.env.SLACK_EDIT_REQUEST_CHANNEL_ID ?? "C0C6ZL5GF62";
 // PR 팀 사용자 그룹
-const PR_TEAM_MENTION = "<!subteam^S0BDF7JAJ49>";
+export const PR_TEAM_MENTION = "<!subteam^S0BDF7JAJ49>";
 const QUEUE_URL = "https://admin.ghsnu.com/hr/admin";
 
 export const APPROVE_ACTION = "edit_request_approve";

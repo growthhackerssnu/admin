@@ -151,12 +151,15 @@ export const TEAM_APPS: Partial<Record<AppKey, readonly OpsRole[]>> = {
   site: ["pr_lead", "pr_member"],
   sitePublish: ["pr_lead", "pr_member"],
   approvals: ["pr_lead", "pr_member"],
+  // NUT 세금은 회장단(회장·부회장)과 총무만.
+  nutTax: ["president", "vice_president", "treasurer"],
 };
 
 /** 팀 화면을 누가 쓰는지(권한 없음 안내 문구). */
 export function appAudience(app: AppKey): string {
   const roles = TEAM_APPS[app];
   if (!roles) return app === "admin" ? "관리자" : "활동 중인 학회원";
+  if (roles.includes("treasurer")) return "회장단·총무";
   return roles[0]!.startsWith("external") ? "대외협력팀" : roles[0]!.startsWith("pr") ? "PR팀" : "HR팀";
 }
 

@@ -97,3 +97,45 @@ export async function reviewProjectRequest(
   await saveProjectRequests(done.list, reviewer);
   return done.request;
 }
+
+// --- 임시저장 ---
+// 공개 소개를 한 번에 다 못 쓰니 쓰던 내용을 사람마다(프로젝트 × 회원) 서버에 둔다. 다른 기기에서 열어도 이어 쓴다.
+// 요청을 올리면 그 사람의 임시저장은 지운다. pr.site_content "project-intro-drafts" 키에 객체 하나로 둔다.
+// ponytail: 요청 목록과 같은 통째 저장이라 동시 저장이 겹치면 하나가 덮인다. 쓰는 사람이 늘면 테이블로 옮긴다.
+
+export type IntroDraft = { record: PublicProjectRecord; savedAt: string };
+const DRAFT_KEY = "project-intro-drafts";
+const draftKey = (notionPageId: string, memberId: string) => `${normalizeId(notionPageId)}:${memberId}`;
+
+async function loadDrafts(): Promise<Record<string, IntroDraft>> {
+  const row = await prisma.prSiteContent.findUnique({ where: { key: DRAFT_KEY } });
+  return row?.data && typeof row.data === "object" && !Array.isArray(row.data)
+    ? (row.data as unknown as Record<string, IntroDraft>)
+    : {};
+}
+
+export async function getIntroDraft(notionPageId: string, memberId: string): Promise<IntroDraft | null> {
+  return (await loadDrafts())[draftKey(notionPageId, memberId)] ?? null;
+}
+
+/** record가 null이면 지운다. */
+export async function saveIntroDraft(
+  notionPageId: string,
+  memberId: string,
+  record: PublicProjectRecord | null,
+  by: string,
+): Promise<IntroDraft | null> {
+  const drafts = await loadDrafts();
+  const key = draftKey(notionPageId, memberId);
+  const draft = record ? { record, savedAt: new Date().toISOString() } : null;
+  if (draft) drafts[key] = draft;
+  else if (key in drafts) delete drafts[key];
+  else return null;
+  const data = drafts as unknown as object;
+  await prisma.prSiteContent.upsert({
+    where: { key: DRAFT_KEY },
+    update: { data, updatedBy: by },
+    create: { key: DRAFT_KEY, data, updatedBy: by },
+  });
+  return draft;
+}
