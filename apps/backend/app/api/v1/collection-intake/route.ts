@@ -5,16 +5,31 @@ import { withIdempotency } from "@/dh/lib/idempotency";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
 
-const patchBody = z.object({ expectedVersion: z.number().int().positive(), paused: z.boolean() }).strict();
+// 파이프라인 수도꼭지: 수집(paused)·자동 제외·조사(보류, 하루 한도). 바꿀 것만 보낸다.
+const patchBody = z
+  .object({
+    expectedVersion: z.number().int().positive(),
+    paused: z.boolean().optional(),
+    exclusionPaused: z.boolean().optional(),
+    researchPaused: z.boolean().optional(),
+    researchDailyLimit: z.number().int().min(0).max(10_000).nullable().optional(),
+  })
+  .strict();
 
 function serializeIntake(row: {
   paused: boolean;
+  exclusionPaused: boolean;
+  researchPaused: boolean;
+  researchDailyLimit: number | null;
   version: number;
   changedAt: Date;
   changedBy: { id: string; displayName: string } | null;
 }) {
   return {
     paused: row.paused,
+    exclusionPaused: row.exclusionPaused,
+    researchPaused: row.researchPaused,
+    researchDailyLimit: row.researchDailyLimit,
     version: row.version,
     changedAt: row.changedAt.toISOString(),
     changedBy: row.changedBy
@@ -42,6 +57,9 @@ export const PATCH = withListupApiHandler(async (req, { member }) => {
       where: { id: "dh", version: parsed.data.expectedVersion },
       data: {
         paused: parsed.data.paused,
+        exclusionPaused: parsed.data.exclusionPaused,
+        researchPaused: parsed.data.researchPaused,
+        researchDailyLimit: parsed.data.researchDailyLimit,
         version: { increment: 1 },
         changedById: member.id,
         changedAt: new Date(),

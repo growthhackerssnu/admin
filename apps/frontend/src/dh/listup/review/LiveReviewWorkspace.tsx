@@ -10,7 +10,8 @@ import { LiveHistoryRepository } from "./liveHistoryRepository";
 import { SalesHome } from "../../sales/SalesHome";
 import { SalesPipeline } from "../../sales/SalesPipeline";
 import { SalesDeal } from "../../sales/SalesDeal";
-import { legacySalesRedirect, lensOf } from "../../sales/salesRoutes";
+import { companyListKind, legacySalesRedirect, lensOf } from "../../sales/salesRoutes";
+import { salesPath } from "../../sales/salesApi";
 
 export default function LiveReviewWorkspace() {
   const [params] = useDhParams();
@@ -36,6 +37,9 @@ export default function LiveReviewWorkspace() {
   // 자동 제외된 기업은 대협 설정의 탭이 됐다(예전 주소도 그리로).
   if (params.get("view") === "auto-excluded") return <Navigate to="/dh/settings?section=excluded" replace />;
   // 예전 기업 탭·기업 관리·재수주 주소는 파이프라인의 기업 목록으로 옮긴다(salesRoutes.ts). 나머지 주소 값은 그대로.
+  // 기업 목록에서 기업을 고르면(또는 예전 기업 상세 주소) 기업 페이지 = 컨택 상세로 간다. 기업 페이지는 하나다.
+  if (companyListKind(params) && params.get("historyCompany"))
+    return <Navigate to={salesPath.company(params.get("historyCompany")!)} replace />;
   const legacy = legacySalesRedirect(params);
   if (legacy) return <Navigate to={dhHref(legacy)} replace />;
   // 수주 관리(사이드바 대외협력 첫 항목): 오늘 할 일 · 파이프라인(시즌 보드 / 기업 목록) · 컨택 상세.

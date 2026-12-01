@@ -94,7 +94,23 @@ export type OperationsSummary = {
   autoExcluded: number;
   intakePaused: boolean; intakeVersion: number; canManage: boolean;
   pipelineEnabled: boolean;
+  // 파이프라인 수도꼭지(자동 제외·조사 보류, 조사 하루 한도)와 판단 근거(조사 큐·1건당 비용).
+  exclusionPaused?: boolean;
+  researchPaused?: boolean;
+  researchDailyLimit?: number;
+  researchDailyLimitSet?: boolean;
+  researchQueued?: number;
+  researchUnitCostUsd?: number | null;
+  researchUnitBasis?: { finished: number; days: number };
+  lastCollectedAt?: string | null;
 };
+/** 파이프라인 수도꼭지 바꾸기: 바꿀 것만. paused는 수집(새 기업 유입). */
+export type PipelinePatch = Partial<{
+  paused: boolean;
+  exclusionPaused: boolean;
+  researchPaused: boolean;
+  researchDailyLimit: number | null;
+}>;
 export type AssignmentMember = Actor;
 export type AutoExcludedCandidate = {
   id: string; name: string; summary: string; source: string;
@@ -614,9 +630,9 @@ export class LiveReviewRepository implements ReviewRepository {
     )).data;
   }
 
-  async setIntake(paused: boolean, expectedVersion: number, key: string) {
+  async setPipeline(patch: PipelinePatch, expectedVersion: number, key: string) {
     return (await this.api.request<{ paused: boolean; version: number }>(
-      "/collection-intake", "PATCH", { paused, expectedVersion }, key,
+      "/collection-intake", "PATCH", { ...patch, expectedVersion }, key,
     )).data;
   }
 }

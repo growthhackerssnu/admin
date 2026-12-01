@@ -47,6 +47,16 @@ const optionalText = (max: number) => text(max).nullable().optional().transform(
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
 const id = z.string().min(1).max(100);
 
+// 새 관계자(상대 담당자): 이름·직함·이메일·전화.
+const newPersonInput = z
+  .object({
+    name: text(100).min(1),
+    title: optionalText(100),
+    email: z.string().trim().email().max(320).nullable().optional(),
+    phone: optionalText(50),
+  })
+  .strict();
+
 export const createEngagementInput = z
   .object({
     company: z.union([
@@ -56,17 +66,7 @@ export const createEngagementInput = z
     source: z.enum(manualSources),
     ownerId: id,
     counterpart: z
-      .union([
-        z.object({ contactId: id }).strict(),
-        z
-          .object({
-            name: text(100).min(1),
-            title: optionalText(100),
-            email: z.string().trim().email().max(320).nullable().optional(),
-            phone: optionalText(50),
-          })
-          .strict(),
-      ])
+      .union([z.object({ contactId: id }).strict(), newPersonInput])
       .nullable()
       .optional(),
     startedAt: dateOnly,
@@ -80,6 +80,8 @@ export const createEngagementInput = z
 
 export const updateEngagementInput = z
   .object({
+    // 새 상대 담당자를 이 기업 관계자로 만들고 이 컨택의 상대 담당자로 정한다(컨택 상세에서 바로 추가).
+    newCounterpart: newPersonInput.optional(),
     stage: z.enum(engagementStages).optional(),
     source: z.enum(manualSources).optional(),
     ownerId: id.optional(),
@@ -278,4 +280,22 @@ export async function assertPeople(
   ]);
   if (members !== new Set(memberIds).size) throw new ApiError("VALIDATION_ERROR", "회원을 다시 선택해주세요.");
   if (contacts !== new Set(contactIds).size) throw new ApiError("VALIDATION_ERROR", "상대 담당자를 다시 선택해주세요.");
+}
+
+/** 기업에 새 관계자를 만든다(이메일이 있으면 연락처도). 컨택 만들기·고치기가 같이 쓴다. */
+export async function createCounterpartContact(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  person: z.infer<typeof newPersonInput>,
+) {
+  const contact = await tx.contact.create({
+    data: { companyId, name: person.name, title: person.title, phone: person.phone },
+  });
+  const address = person.email?.toLowerCase();
+  // 같은 주소가 이미 이 기업에 있으면(다른 관계자 것일 수도 있다) 새로 만들지 않는다.
+  if (address && !(await tx.contactEndpoint.findFirst({ where: { companyId, channel: "email", address } })))
+    await tx.contactEndpoint.create({
+      data: { companyId, contactId: contact.id, channel: "email", address, discoveryMethod: "user_provided", ownershipStatus: "supported" },
+    });
+  return contact;
 }

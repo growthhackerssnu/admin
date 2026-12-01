@@ -44,6 +44,10 @@ export default function Publish() {
   // 탭: 페이지 변경(공개) · 프로필 변경 · 프로젝트 변경(예전 승인 요청 화면을 합쳤다).
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") ?? "pages";
+  // 탭 이름의 숫자(사이드바 배지와 같은 규칙): 페이지 = 글·사진 초안 + staging 코드 변경, 프로필·프로젝트 = 대기 중인 요청.
+  // 프로필·프로젝트 숫자는 탭을 열지 않아도 알도록 처음부터 두 탭을 그려 둔다(forceRender).
+  const [pendingProfiles, setPendingProfiles] = useState(0);
+  const [pendingProjects, setPendingProjects] = useState(0);
 
   const load = useCallback(() => {
     fetchSite(true).then(setSaved, (err: Error) => setError(err.message));
@@ -133,7 +137,7 @@ export default function Publish() {
           items={[
             {
               key: "pages",
-              label: "페이지 변경",
+              label: <TabLabel text="페이지 변경" count={(saved?.draft.pending ? 1 : 0) + (commits.length ? 1 : 0)} />,
               children: (
         <>
         {error && <Alert type="error" showIcon message={error} />}
@@ -247,11 +251,30 @@ export default function Publish() {
         </>
               ),
             },
-            { key: "profiles", label: "프로필 변경", children: <ProfileChanges /> },
-            { key: "projects", label: "프로젝트 변경", children: <ProjectChanges /> },
+            {
+              key: "profiles",
+              label: <TabLabel text="프로필 변경" count={pendingProfiles} />,
+              forceRender: true,
+              children: <ProfileChanges onPendingCount={setPendingProfiles} />,
+            },
+            {
+              key: "projects",
+              label: <TabLabel text="프로젝트 변경" count={pendingProjects} />,
+              forceRender: true,
+              children: <ProjectChanges onPendingCount={setPendingProjects} />,
+            },
           ]}
         />
       </main>
     </AppShell>
+  );
+}
+
+function TabLabel({ text, count }: { text: string; count: number }) {
+  return (
+    <span>
+      {text}
+      {count > 0 && <span className="pr-tab-badge">{count}</span>}
+    </span>
   );
 }

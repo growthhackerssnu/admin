@@ -37,7 +37,8 @@ export type DraftState = {
 };
 
 /**
- * 공개 대기 중인 페이지 변경 수(사이드바 알림): 글·사진 초안(홈·공개 프로젝트 각각 1) + staging에만 있는 코드 변경(있으면 1).
+ * 공개 대기 중인 페이지 변경 수(사이드바 알림): 글·사진 초안(있으면 1) + staging에만 있는 코드 변경(있으면 1).
+ * 미리보기·공개 화면의 '페이지 변경' 탭 숫자와 같은 규칙.
  * GitHub를 못 읽으면 초안만 센다.
  */
 export async function pagesAwaitingPublish(): Promise<number> {
@@ -45,7 +46,7 @@ export async function pagesAwaitingPublish(): Promise<number> {
     prisma.prSiteContent.count({ where: { key: { in: [HOME_DRAFT, PROJECTS_DRAFT] } } }),
     stagingStatus().then((status) => (status.ahead.length ? 1 : 0)).catch(() => 0),
   ]);
-  return drafts + code;
+  return (drafts ? 1 : 0) + code;
 }
 
 /** 편집 화면이 쓰는 내용: 초안이 있으면 초안, 없으면 지금 공개된 것. */

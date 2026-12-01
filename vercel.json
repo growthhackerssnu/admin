@@ -3,5 +3,16 @@
   "framework": "vite",
   "buildCommand": "npm run build -w apps/frontend",
   "outputDirectory": "apps/frontend/dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "*": false,
+      "main": true
+    }
+  }
 }

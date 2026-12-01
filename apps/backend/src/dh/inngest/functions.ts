@@ -48,7 +48,8 @@ export const processListupTask = inngest.createFunction(
     id: "process-listup-task",
     retries: 2,
     // 11시에 꺼낸 조사가 한꺼번에 Gemini를 부르면 할당량 초과로 실패가 몰린다.
-    concurrency: { limit: 10 },
+    // Inngest 요금제 상한이 5라 그보다 크게 두면 배포 때 함수 등록(PUT /api/inngest)이 400으로 거절된다.
+    concurrency: { limit: 5 },
     onFailure: async ({ event, error }) => {
       // 실패 이벤트(inngest/function.failed)는 원래 이벤트를 data.event에 담아 준다.
       const taskId = (event.data.event.data as { taskId?: string }).taskId;
@@ -161,7 +162,15 @@ export const queueHumanReviewResearch = inngest.createFunction(
   { cron: "0 2 * * *" },
   async ({ step }) => {
     if (process.env.HUMAN_REVIEW_PIPELINE_ENABLED !== "true") return { disabled: true };
-    const limit = humanReviewResearchDailyLimit();
+    // 대협 설정의 파이프라인 수도꼭지: 조사 보류면 꺼내지 않고, 하루 한도를 정했으면 그 수만큼.
+    const valve = await step.run("read-research-valve", () =>
+      prisma.collectionIntakeControl.findUnique({
+        where: { id: "dh" },
+        select: { researchPaused: true, researchDailyLimit: true },
+      }),
+    );
+    if (valve?.researchPaused) return { paused: true };
+    const limit = valve?.researchDailyLimit ?? humanReviewResearchDailyLimit();
     if (!limit) return { taskCount: 0 };
     const taskIds = await step.run("find-human-review-research", () =>
       queuedCompanyResearchTaskIds(limit, "human_review"),

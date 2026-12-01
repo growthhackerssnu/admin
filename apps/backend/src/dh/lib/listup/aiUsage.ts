@@ -71,6 +71,21 @@ export function envRate(name: string, fallback: number) {
 
 // 리스트업 로컬 관측(localObservability.ts)과 같은 변수 이름을 쓴다. 비용 화면과 월 한도가
 // 같은 단가·같은 식으로 계산해야 화면의 LLM 금액과 한도 판정이 어긋나지 않는다.
+// 조사 1건당 LLM 비용(USD) 추정: 최근 days일 Gemini 사용량 비용 ÷ 그 기간에 끝난 회사 조사 수.
+// 대협봇의 Gemini 호출은 거의 다 회사 조사라 이것으로 단가를 본다. 끝난 조사가 없으면 null.
+export async function researchUnitCostUsd(days = 30, now = new Date()) {
+  const since = new Date(now.getTime() - days * 86_400_000);
+  const [usage, finished] = await Promise.all([
+    summarizeAiUsage(since, now),
+    prisma.researchTask.count({
+      where: { type: "company_research", pipeline: "human_review", status: "succeeded", finishedAt: { gte: since } },
+    }),
+  ]);
+  const rates = llmRates();
+  const cost = usage.reduce((sum, row) => sum + llmCostUsd(row, rates), 0);
+  return { unitUsd: finished ? cost / finished : null, finished, costUsd: cost, days };
+}
+
 export function llmRates() {
   return {
     llmInputPerMillionUsd: envRate("LISTUP_INPUT_COST_PER_MILLION_USD", 0.3),

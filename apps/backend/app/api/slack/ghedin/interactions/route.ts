@@ -15,8 +15,19 @@ import {
   verifySlackSignature,
 } from "@/hr/lib/slack";
 import { prisma } from "@/lib/prisma";
+import { reviewProjectRequest } from "@/pr/projectRequests";
+import {
+  PROJECT_APPROVE_ACTION,
+  PROJECT_REJECT_ACTION,
+  PROJECT_REJECT_VIEW,
+  findProjectRequest,
+  projectRejectModal,
+  projectReplacedMessage,
+  projectResolvedMessage,
+} from "@/pr/projectRequestSlack";
 
-// 그핵드인 Slack 앱(slack-app-ghedin)의 Interactivity 수신점. 수정 요청 알림의 버튼을 처리한다:
+// 그핵드인 Slack 앱(slack-app-ghedin)의 Interactivity 수신점. 프로필 수정 요청 알림의 버튼을 처리한다
+// (프로젝트 공개 소개 요청 알림도 같은 모양으로 아래 project* 함수가 처리한다 — src/pr/projectRequestSlack.ts):
 //   승인 → 확인 창을 거쳐 바로 approveEditRequest(Notion 반영)
 //   반려 → 사유 모달을 열고, 제출되면 rejectEditRequest
 // 승인 큐 API와 같은 함수·같은 권한(admin·PR 팀, 본인 요청 불가)이라 결과가 어드민 화면에 그대로 보인다.
@@ -50,7 +61,7 @@ const ephemeral = (responseUrl: string | undefined, text: string) =>
       }).catch((error) => console.error("[slack:ghedin] ephemeral failed", error))
     : undefined;
 
-async function updateMessage(ref: MessageRef, message: { text: string; blocks: unknown[] }) {
+async function updateMessage(ref: { channel?: string; ts?: string }, message: { text: string; blocks: unknown[] }) {
   if (!ref.channel || !ref.ts) return;
   await slackApi("chat.update", { channel: ref.channel, ts: ref.ts, ...message });
 }
@@ -135,6 +146,60 @@ async function submitReject(payload: Payload) {
   }
 }
 
+// --- 프로젝트 공개 소개 요청 ---
+type ProjectRef = { projectRequestId: string; channel?: string; ts?: string };
+
+// 웹에서 먼저 처리됐거나 새 요청으로 바뀐 요청이면 메시지를 지금 상태로 맞춘다.
+async function syncProjectMessage(ref: ProjectRef) {
+  const request = await findProjectRequest(ref.projectRequestId);
+  if (!request) return updateMessage(ref, projectReplacedMessage);
+  if (request.status !== "pending") await updateMessage(ref, projectResolvedMessage(request));
+}
+
+async function failProject(payload: Payload, ref: ProjectRef, error: unknown) {
+  if (!(error instanceof ApiError)) console.error("[slack:ghedin] project action failed", error);
+  if (error instanceof ApiError && error.code === "NOT_FOUND") await syncProjectMessage(ref);
+  const message = error instanceof ApiError ? error.message : "처리하지 못했습니다. 미리보기·공개에서 다시 시도하세요.";
+  await ephemeral(payload.response_url, `:warning: ${message}`);
+}
+
+async function approveProject(payload: Payload, ref: ProjectRef) {
+  try {
+    const reviewer = await reviewerOf(payload.user.id);
+    const done = await reviewProjectRequest(ref.projectRequestId, "approved", reviewer.displayName);
+    await updateMessage(ref, projectResolvedMessage(done, `<@${payload.user.id}>`));
+  } catch (error) {
+    await failProject(payload, ref, error);
+  }
+}
+
+async function openProjectRejectModal(payload: Payload, ref: ProjectRef) {
+  try {
+    await reviewerOf(payload.user.id);
+    const request = await findProjectRequest(ref.projectRequestId);
+    if (!request || request.status !== "pending") throw new ApiError("NOT_FOUND", "대기 중인 요청이 아닙니다.");
+    await slackApi("views.open", { trigger_id: payload.trigger_id, view: projectRejectModal(JSON.stringify(ref), request.record.label) });
+  } catch (error) {
+    await failProject(payload, ref, error);
+  }
+}
+
+async function submitProjectReject(payload: Payload) {
+  const ref = JSON.parse(payload.view!.private_metadata) as ProjectRef;
+  const note = payload.view!.state.values.reason?.value?.value?.trim() || undefined;
+  try {
+    const reviewer = await reviewerOf(payload.user.id);
+    const done = await reviewProjectRequest(ref.projectRequestId, "rejected", reviewer.displayName, note);
+    await updateMessage(ref, projectResolvedMessage(done, `<@${payload.user.id}>`));
+    return new NextResponse(null, { status: 200 });
+  } catch (error) {
+    if (!(error instanceof ApiError)) console.error("[slack:ghedin] project reject failed", error);
+    if (error instanceof ApiError && error.code === "NOT_FOUND") await syncProjectMessage(ref);
+    const message = error instanceof ApiError ? error.message : "반려하지 못했습니다. 미리보기·공개에서 다시 시도하세요.";
+    return NextResponse.json({ response_action: "errors", errors: { reason: message } });
+  }
+}
+
 export async function POST(req: Request) {
   const rawBody = await req.text();
   if (!verifySlackSignature(rawBody, req.headers)) {
@@ -145,12 +210,16 @@ export async function POST(req: Request) {
   if (!payload) return new NextResponse(null, { status: 400 });
 
   if (payload.type === "view_submission" && payload.view?.callback_id === REJECT_VIEW) return submitReject(payload);
+  if (payload.type === "view_submission" && payload.view?.callback_id === PROJECT_REJECT_VIEW) return submitProjectReject(payload);
 
   const action = payload.type === "block_actions" ? payload.actions?.[0] : undefined;
   if (action?.value) {
     const ref = { editRequestId: action.value, channel: payload.container?.channel_id, ts: payload.container?.message_ts };
     if (action.action_id === APPROVE_ACTION) await approve(payload, ref);
     if (action.action_id === REJECT_ACTION) await openRejectModal(payload, ref);
+    const projectRef = { projectRequestId: action.value, channel: ref.channel, ts: ref.ts };
+    if (action.action_id === PROJECT_APPROVE_ACTION) await approveProject(payload, projectRef);
+    if (action.action_id === PROJECT_REJECT_ACTION) await openProjectRejectModal(payload, projectRef);
   }
   return new NextResponse(null, { status: 200 });
 }
