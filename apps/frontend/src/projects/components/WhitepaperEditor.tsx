@@ -3,16 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CircleAlertIcon, Lock } from "lucide-react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import type { Node } from "prosemirror-model";
 import BlockEditor from "@/components/editor/BlockEditor";
 import { getWhitepaperBody, saveWhitepaperBody, type WhitepaperBlock, type WhitepaperBody } from "../api";
@@ -123,20 +114,16 @@ export default function WhitepaperEditor({
           </Button>
         </span>
       </div>
-      <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>고친 내용을 버릴까요?</AlertDialogTitle>
-            <AlertDialogDescription>저장하지 않은 변경은 사라집니다.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>계속 편집</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => onClose(false)}>
-              버리기
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmDiscard}
+        onOpenChange={setConfirmDiscard}
+        title="고친 내용을 버릴까요?"
+        description="저장하지 않은 변경은 사라집니다."
+        okText="버리기"
+        cancelText="계속 편집"
+        danger
+        onConfirm={() => onClose(false)}
+      />
       {error && (
         <Alert variant="destructive" className="section-gap">
           <CircleAlertIcon />

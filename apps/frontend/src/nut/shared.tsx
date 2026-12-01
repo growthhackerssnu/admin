@@ -1,18 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, InfoIcon, SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { cn } from "cn";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { AppButton } from "@/components/ui/app-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -721,60 +710,6 @@ export function Choice<V extends string>({
 
 // 삭제처럼 되돌릴 수 없는 일을 묻는 창. children(버튼)을 누르면 열린다 — 또는 open/onOpenChange로 연다.
 // onConfirm이 끝날 때까지 확인 버튼이 돌아가고, 끝나면 닫힌다.
-export function Confirm({
-  title,
-  description,
-  okText = "삭제",
-  cancelText = "그대로 두기",
-  onConfirm,
-  children,
-  open,
-  onOpenChange,
-}: {
-  title: ReactNode;
-  description?: ReactNode;
-  okText?: ReactNode;
-  cancelText?: ReactNode;
-  onConfirm: () => unknown;
-  children?: ReactElement;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}) {
-  const [innerOpen, setInnerOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const isOpen = open ?? innerOpen;
-  const setOpen = onOpenChange ?? setInnerOpen;
-  return (
-    <AlertDialog open={isOpen} onOpenChange={(next) => busy || setOpen(next)}>
-      {children && <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>}
-      <AlertDialogContent size="sm">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>{cancelText}</AlertDialogCancel>
-          <AppButton
-            type="primary"
-            danger
-            loading={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await onConfirm();
-              } finally {
-                setBusy(false);
-              }
-              setOpen(false);
-            }}
-          >
-            {okText}
-          </AppButton>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
 
 // 화면 위 안내 띠(지난 반기·지각 시간 없음·불러오기 실패).
 export function Notice({

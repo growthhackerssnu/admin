@@ -155,7 +155,7 @@
   --background: #15181f;
   --card: #15181f;
   --popover: #1c1f26;
-  --sidebar: color-mix(in srgb, #15181f 78%, transparent);
+  --sidebar: color-mix(in srgb, #1c1f26 82%, transparent);
   --sidebar-accent: rgba(125, 175, 232, 0.14);
   --sidebar-border: var(--ds-gray-200);
   --ds-success-foreground: #30d158;

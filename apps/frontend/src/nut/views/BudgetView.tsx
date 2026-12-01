@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { ArrowDown, ArrowUp, CircleCheck, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ import {
   type Op,
   type Term,
 } from "../formula";
-import { CheckLabel, Confirm, LabelSelect, Meter, NumberInput, PlainSelect, money, taxClassFor, useNut } from "../shared";
+import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, money, taxClassFor, useNut } from "../shared";
 import type {
   Billing,
   BudgetNode,
@@ -996,7 +997,7 @@ function NodeEditor({
         </div>
       </details>
       <div className="nut-form-actions">
-        <Confirm
+        <ConfirmDialog danger cancelText="그대로 두기"
           title={`'${node.name}'을 예산에서 뺄까요?`}
           description={
             hasChildren
@@ -1017,7 +1018,7 @@ function NodeEditor({
           <Button type="text" danger>
             예산에서 빼기
           </Button>
-        </Confirm>
+        </ConfirmDialog>
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>
         <Button
@@ -1568,7 +1569,7 @@ function IncomeForm({
       </CheckLabel>
       <div className="nut-form-actions">
         {line && (
-          <Confirm
+          <ConfirmDialog danger cancelText="그대로 두기"
             title={`'${line.name}'을 수입 계획에서 삭제할까요?`}
             description="이 이름으로 기록된 수입 거래는 그대로 남습니다."
             okText="삭제"
@@ -1583,7 +1584,7 @@ function IncomeForm({
             }}
           >
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-          </Confirm>
+          </ConfirmDialog>
         )}
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>

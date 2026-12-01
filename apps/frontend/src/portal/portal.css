@@ -72,9 +72,10 @@ body.portal-theme-active,
 }
 .login-brand h1 {
   margin: var(--layout-field-gap) 0 var(--layout-group-gap);
-  font-size: var(--ds-type-headline-3);
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   color: var(--ds-text-strong);
 }
 .login-brand p {
@@ -410,7 +411,7 @@ body.portal-theme-active:has(.auth-stage-vivid) {
     max-width: 560px;
   }
   .login-brand h1 {
-    font-size: var(--ds-type-headline-4);
+    font-size: var(--ds-type-headline-1);
   }
   .index-layout {
     padding: 28px 20px 32px;

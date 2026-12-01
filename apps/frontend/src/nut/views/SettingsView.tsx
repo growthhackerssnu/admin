@@ -1,9 +1,10 @@
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { budgetApi } from "../api";
-import { Confirm, NumberInput, PlainSelect, money, useNut } from "../shared";
+import { NumberInput, PlainSelect, money, useNut } from "../shared";
 import type { BudgetNode, BudgetParameter, FinanceOverview } from "../types";
 
 // 설정: 예전 시트 '예산안'처럼 인원·단가를 바꾸면 그 값을 쓰는 예산이 바로 다시 계산된다.
@@ -261,7 +262,7 @@ function SettingRow({
       <div className="nut-setting__value">
         <ParameterInput parameter={parameter} canEdit={canEdit} />
         {canEdit && uses.length === 0 && (
-          <Confirm
+          <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
             title={`'${parameter.label}' 기준을 삭제할까요?`}
             onConfirm={() =>
               void run(
@@ -271,7 +272,7 @@ function SettingRow({
             }
           >
             <Button type="text" size="small" icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-          </Confirm>
+          </ConfirmDialog>
         )}
       </div>
     </li>
