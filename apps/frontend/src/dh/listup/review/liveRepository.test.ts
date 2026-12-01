@@ -7,7 +7,7 @@ vi.mock("../../../lib/supabase", () => ({
   supabase: { auth: { getSession: vi.fn(async () => ({ data: { session: { access_token: "test-token" } }, error: null })) } },
 }));
 
-import { LiveReviewRepository } from "./liveRepository";
+import { LiveReviewRepository, splitProducts } from "./liveRepository";
 
 const recipient = { name: "수정 이름", title: "수정 직함", channel: "linkedin" as const, address: "https://www.linkedin.com/in/example-person" };
 const initialCandidate = () => ({
@@ -149,6 +149,7 @@ describe("discovery generation in the fixed acquisition quarter", () => {
   let generationFailure: "network" | "lost" | "closed" | null;
   let currentFailure: boolean;
   const generations: { body: unknown; key: string }[] = [];
+  const purposes: { body: unknown; key: string }[] = [];
   const preparations: { body: unknown; key: string }[] = [];
   const workDto = () => ({ id: "work-1", version: 1, contextFingerprint: "context-1", currentTargetQuarter: quarter,
     acquisitionRound: initialRound, recipient: row.selectedRecipient, owner: row.owner,
@@ -160,7 +161,7 @@ describe("discovery generation in the fixed acquisition quarter", () => {
     fetchMock.mockReset();
     row = { ...initialCandidate(), reviewStatus: "approved", selectedRecipient: { ...recipient, contactId: "person", endpointId: "endpoint" } };
     round = initialRound; work = null; prepareFailure = null; generationFailure = null; currentFailure = false;
-    preparations.length = 0; generations.length = 0;
+    preparations.length = 0; generations.length = 0; purposes.length = 0;
     fetchMock.mockImplementation(async (url: string, options: RequestInit) => {
       const path = new URL(url).pathname;
       if (path.endsWith("/acquisition-rounds/current")) return currentFailure ? response(null, 500) : response(round);
@@ -183,8 +184,14 @@ describe("discovery generation in the fixed acquisition quarter", () => {
         if (generationFailure === "closed") { work = { ...work!, canEdit: false, canGenerate: false, blockReasons: ["round_closed"] }; return apiError("ROUND_CLOSED"); }
         if (generationFailure === "network") throw new Error("offline");
         // Model the backend replay of an idempotent generation request.
-        work = { ...work!, version: 2, draft: { revision: 1, topic: "주제", subject: "제목", body: "본문", generationResearchId: "research-1", contextMatches: true } };
+        work = { ...work!, version: (work!.version as number) + 1, draft: { revision: 1, topic: "주제", subject: "제목", body: "본문", generationResearchId: "research-1", contextMatches: true } };
         if (generationFailure === "lost") { generationFailure = null; throw new Error("lost generated response"); }
+        return response(work);
+      }
+      if (path.endsWith("/review-outreaches/work-1") && options.method === "PATCH") {
+        const body = JSON.parse(options.body as string);
+        purposes.push({ body, key: (options.headers as Record<string,string>)["Idempotency-Key"] });
+        work = { ...work!, version: (work!.version as number) + 1, contactPurpose: body.contactPurpose };
         return response(work);
       }
       if (path.endsWith("/review-outreaches/work-1")) return response(work);
@@ -192,6 +199,18 @@ describe("discovery generation in the fixed acquisition quarter", () => {
     });
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+  it("loads only my companies first, then fills in the full list", async () => {
+    const repository = new LiveReviewRepository();
+    const first = await repository.loadFirst();
+    const listCalls = () => fetchMock.mock.calls.map(([url]) => new URL(url as string)).filter((url) => url.pathname.endsWith("/review-candidates"));
+    expect(listCalls().map((url) => url.searchParams.get("ownerId"))).toEqual(["me"]);
+    expect(first.partial).toBe(true);
+    expect(first.candidates.map((item) => item.id)).toEqual(["candidate-1"]);
+    const full = await repository.load();
+    expect(listCalls().map((url) => url.searchParams.get("ownerId"))).toEqual(["me", null]);
+    expect(full.partial).toBe(false);
+  });
+
   it("prepares with expectedRoundId and generates in one UI command", async () => {
     const repository = await loadedRepository();
     const data = await repository.execute(row.id, 1, { type: "generate" }, "generate-1");
@@ -199,6 +218,61 @@ describe("discovery generation in the fixed acquisition quarter", () => {
     expect(generations[0].body).toEqual({ expectedVersion: 1 });
     expect(data.candidates[0].draft?.subject).toBe("제목");
     expect(data.candidates[0].quarter).toBe("2027-Q1");
+  });
+  it("saves the optional intent first, then generates with the chosen template", async () => {
+    const repository = await loadedRepository();
+    const data = await repository.execute(row.id, 1, { type: "generate", templateId: "template-1", purpose: "다음 분기 재제안" }, "generate-1");
+    expect(purposes).toHaveLength(1);
+    expect(purposes[0].body).toEqual({ expectedVersion: 1, contactPurpose: "다음 분기 재제안" });
+    expect(generations[0].body).toEqual({ expectedVersion: 2, templateId: "template-1" });
+    expect(data.candidates[0].contactPurpose).toBe("다음 분기 재제안");
+  });
+  it("does not save the intent twice when only generation is retried", async () => {
+    const repository = await loadedRepository(); generationFailure = "network";
+    const command = { type: "generate" as const, purpose: "의도" };
+    await expect(repository.execute(row.id, 1, command, "generate-1")).rejects.toBeInstanceOf(ReviewActionError);
+    generationFailure = null;
+    await repository.execute(row.id, 1, command, "generate-1");
+    expect(purposes).toHaveLength(1);
+    expect(generations[0]).toEqual(generations[1]);
+  });
+  it("reads the template fields of the outreach detail", async () => {
+    const repository = await loadedRepository();
+    await repository.execute(row.id, 1, { type: "generate" }, "generate-1");
+    work = { ...work!, messageTemplate: { kind: "new", suggestedTemplateId: "template-2" },
+      draft: { ...(work!.draft as object), messageTemplateId: "template-1", messageTemplateVersion: 3 } };
+    const candidate = await repository.loadCandidate(row.id, true);
+    expect(candidate.messageTemplate).toEqual({ kind: "new", suggestedTemplateId: "template-2" });
+    expect(candidate.draft?.messageTemplateId).toBe("template-1");
+    expect(candidate.draft?.messageTemplateVersion).toBe(3);
+  });
+  it("records the reply status on the sent work and refreshes the stage and last record", async () => {
+    row = { ...row, outreachId: "work-1", stage: "awaiting_reply" } as typeof row;
+    const draft = { revision: 1, topic: "주제", subject: "제목", body: "본문", generationResearchId: "research-1", contextMatches: true };
+    work = { ...workDto(), version: 4, sendStatus: "sent", outcomeStatus: "pending", latestOutcome: null, draft,
+      latestSend: { id: "send-1", sentAt: "2026-11-10T00:00:00Z", draftRevision: 1, subjectSnapshot: "제목", bodySnapshot: "본문", recordedById: "member-1" } };
+    const original = fetchMock.getMockImplementation()!;
+    let outcomeBody: unknown;
+    fetchMock.mockImplementation(async (url: string, options: RequestInit) => {
+      if (new URL(url).pathname.endsWith("/review-outreaches/work-1/outcomes") && options.method === "POST") {
+        outcomeBody = JSON.parse(options.body as string);
+        row = { ...row, stage: "in_discussion" } as typeof row;
+        work = { ...work!, version: 5, outcomeStatus: "in_discussion",
+          latestOutcome: { status: "in_discussion", note: "미팅 조율", revisitCondition: "다음 주", recordedAt: "2026-11-12T00:00:00Z", recordedBy: "담당자" } };
+        return new Response(JSON.stringify({ data: { outreachId: "work-1", version: 5, outcomeStatus: "in_discussion" } }), { status: 201 });
+      }
+      return original(url, options);
+    });
+    const repository = await loadedRepository();
+    const before = await repository.loadCandidate(row.id);
+    expect(before).toMatchObject({ outcomeStatus: "pending", canRecordOutcome: true });
+    const data = await repository.execute(row.id, 1, { type: "outcome", result: "in_discussion", note: " 미팅 조율 ", revisitCondition: "다음 주" }, "outcome-1");
+    expect(outcomeBody).toEqual({ expectedVersion: 4, result: "in_discussion", note: "미팅 조율", revisitCondition: "다음 주" });
+    expect(data.candidates[0]).toMatchObject({
+      outcomeStatus: "in_discussion", outreachVersion: 5,
+      stage: { stage: "in_discussion" },
+      latestOutcome: { note: "미팅 조율", recordedBy: "담당자" },
+    });
   });
   it("keeps prepared work after a generation failure and retries generation only", async () => {
     const repository = await loadedRepository(); generationFailure = "network";
@@ -262,5 +336,13 @@ describe("discovery generation in the fixed acquisition quarter", () => {
     const failure = await repository.execute(row.id, 1, { type: "generate" }, "generate-1").catch((error) => error);
     expect(failure.data.candidates[0].canEditMessage).toBe(false);
     expect(failure.data.candidates[0].quarter).toBe("2027-Q1");
+  });
+});
+
+describe("splitProducts", () => {
+  it("splits on commas outside parentheses only", () => {
+    expect(splitProducts("NOVA(GraphRAG AI 플랫폼), AI 자동매매 시스템(주식/코인, 자동매매), 썸틴(카드게임)"))
+      .toEqual(["NOVA(GraphRAG AI 플랫폼)", "AI 자동매매 시스템(주식/코인, 자동매매)", "썸틴(카드게임)"]);
+    expect(splitProducts("간편결제 앱 제공")).toEqual(["간편결제 앱 제공"]);
   });
 });

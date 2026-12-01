@@ -65,13 +65,23 @@ export async function uploadProfileImage(
   pageId: string,
   sourceUrl: string,
 ): Promise<{ publicUrl: string; originalBytes: number; resizedBytes: number }> {
+  const original = await fetch(sourceUrl);
+  if (!original.ok) throw new Error(`이미지 다운로드 실패: HTTP ${original.status}`);
+  const source = Buffer.from(await original.arrayBuffer());
+  await uploadSitePortrait(storage, pageId, source);
   return uploadResizedImage(storage, {
     path: `${pageId}.jpg`,
-    sourceUrl,
+    source,
     width: RESIZE_SIZE,
     height: RESIZE_SIZE,
     fit: "cover",
   });
+}
+
+// ghsnu.com 멤버 사진용 세로 원본(옛 사이트와 같은 670×1005). 노션 원본이 2:3이라
+// 거의 안 잘린다. 사이트는 정사각형 경로의 "site/" 쪽을 먼저 쓰고 없으면 정사각형으로.
+export function uploadSitePortrait(storage: SupabaseClient, pageId: string, source: Buffer) {
+  return uploadResizedImage(storage, { path: `site/${pageId}.jpg`, source, width: 670, height: 1005, fit: "cover" });
 }
 
 // 프로필 사진·프로젝트 썸네일(whitepaperThumbnails.ts)·홈페이지 소개 복사본
@@ -81,7 +91,9 @@ export async function uploadResizedImage(
   storage: SupabaseClient,
   opts: {
     path: string;
-    sourceUrl: string;
+    // 내려받을 주소, 또는 이미 받은 파일(직접 올린 이미지 — src/pr/siteImages.ts).
+    sourceUrl?: string;
+    source?: Buffer;
     // 기본은 공개 버킷(PROFILE_IMAGE_BUCKET). 백서 본문 이미지는 비공개 버킷에 둔다.
     bucket?: string;
     width: number;
@@ -92,9 +104,12 @@ export async function uploadResizedImage(
   },
 ): Promise<{ publicUrl: string; path: string; originalBytes: number; resizedBytes: number }> {
   const bucket = opts.bucket ?? PROFILE_IMAGE_BUCKET;
-  const original = await fetch(opts.sourceUrl);
-  if (!original.ok) throw new Error(`이미지 다운로드 실패: HTTP ${original.status}`);
-  const originalBuffer = Buffer.from(await original.arrayBuffer());
+  let originalBuffer = opts.source;
+  if (!originalBuffer) {
+    const original = await fetch(opts.sourceUrl!);
+    if (!original.ok) throw new Error(`이미지 다운로드 실패: HTTP ${original.status}`);
+    originalBuffer = Buffer.from(await original.arrayBuffer());
+  }
 
   // .rotate(): 폰 사진은 픽셀은 가로로 둔 채 EXIF Orientation 태그로 "세워서 보라"고만
   // 적어 두는 경우가 많다. sharp는 출력할 때 EXIF를 버리므로, 그 전에 태그대로 픽셀을

@@ -18,17 +18,20 @@
 //     버킷으로 옮겨 Notion URL 만료와 상관없게 한다(whitepaperImages.ts). 목록을 다시
 //     만들 때 아직 안 만든 상세 몇 개를 뒤에서 미리 만들어 둔다(prewarm).
 import { prisma } from "@/lib/prisma";
-import { CACHE_TTL_MS, memoryGet, memorySet, singleFlight } from "./memoryCache";
+import { readThrough } from "./dbCache";
+import { memoryDelete, memoryGet, memorySet, singleFlight } from "./memoryCache";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { callNotionRateLimited, extractMultiSelect, extractPropertyText, getNotionClient } from "./notion";
 import { getPeopleList } from "./peopleCache";
 import { companyName, matchProjectLines } from "./projectTextMatch";
-import { getPublicProject, type PublicProjectRecord } from "./publicProjects";
+import { loadPublicProjects, publicProjectLookup, type PublicProjectRecord } from "./publicProjects";
+
+type PublicLookup = ReturnType<typeof publicProjectLookup>;
 import { companyLogoUrl } from "./companyLogos";
 import { getThumbnailUrls, scheduleThumbnailSync, type ThumbnailCandidate } from "./whitepaperThumbnails";
 import { copyWhitepaperImages, NOTION_URL_SAFE_MS, signWhitepaperImages } from "./whitepaperImages";
 
-const PROPERTY = {
+export const PROPERTY = {
   title: "Name",
   quarter: "분기",
   oneLiner: "한줄설명",
@@ -40,9 +43,16 @@ const PROPERTY = {
 } as const;
 
 // 새 백서를 만들 때 복제하는 원본 행. 실제 프로젝트가 아니라 목록에서 뺀다.
-const TEMPLATE_TITLE = "백서 템플릿";
+export const TEMPLATE_TITLE = "백서 템플릿";
 
-export type WhitepaperMember = { notionPageId: string; name: string; cohort: number; isPm: boolean };
+export type WhitepaperMember = {
+  notionPageId: string;
+  name: string;
+  cohort: number;
+  isPm: boolean;
+  // 그핵드인 프로필 사진(응답할 때 붙인다 — 목록 캐시엔 없다). 없으면 null.
+  photo?: string | null;
+};
 
 export type WhitepaperSummary = {
   notionPageId: string;
@@ -98,8 +108,9 @@ export type WhitepaperListItem = WhitepaperSummary & {
   canRead: boolean;
 };
 
-// 홈페이지 공개 소개(누구나 봄). 홈페이지에 없는 프로젝트(24-3Q 이전 등)는 null.
-export type PublicInfo = Pick<PublicProjectRecord, "sourceUrl" | "nameKo" | "nameEn" | "headline" | "blocks">;
+// 홈페이지 공개 소개(누구나 봄 — 라벨·썸네일도 홈페이지에 그대로 나간다). 홈페이지에 없는 프로젝트(24-3Q 이전 등)는 null.
+// 참여자가 수정 요청을 쓸 때 이걸 그대로 고쳐 올린다(src/pr/projectRequests.ts).
+export type PublicInfo = PublicProjectRecord;
 
 // canRead가 false면 notionUrl·blocks가 없다.
 export type WhitepaperView = WhitepaperListItem & {
@@ -120,23 +131,44 @@ export async function getViewer(member: MemberWithOpsRoles): Promise<Viewer> {
   };
 }
 
+// 참여자 이름 옆 동그란 사진(노션 people 속성처럼). 그핵드인 명단(서버 캐시)에서 찾는다.
+async function memberPhotos() {
+  const people = await getPeopleList().catch(() => []);
+  const photos = new Map(people.map((p) => [sameIdKey(p.notionPageId), p.profileImageUrl]));
+  return <T extends { members: WhitepaperMember[] }>(item: T): T => ({
+    ...item,
+    members: item.members.map((m) => ({ ...m, photo: photos.get(sameIdKey(m.notionPageId)) ?? null })),
+  });
+}
+const sameIdKey = (id: string) => id.replace(/-/g, "");
+
 export async function listWhitepapersFor(viewer: Viewer): Promise<WhitepaperListItem[]> {
-  const [list, thumbnails] = await Promise.all([getWhitepaperList(), getThumbnailUrls()]);
-  const resolved = resolveThumbnails(list, thumbnails);
-  return list.map((w) => toListItem(w, viewer, resolved));
+  const [list, thumbnails, publics, withPhotos] = await Promise.all([
+    getWhitepaperList(),
+    getThumbnailUrls(),
+    loadPublicProjects(),
+    memberPhotos(),
+  ]);
+  const getPublicProject = publicProjectLookup(publics);
+  const resolved = resolveThumbnails(list, thumbnails, getPublicProject);
+  return list.map((w) => withPhotos(toListItem(w, viewer, resolved, getPublicProject)));
 }
 
 export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Promise<WhitepaperView | null> {
-  const [list, thumbnails] = await Promise.all([getWhitepaperList(), getThumbnailUrls()]);
+  const [list, thumbnails, publics, withPhotos] = await Promise.all([
+    getWhitepaperList(),
+    getThumbnailUrls(),
+    loadPublicProjects(),
+    memberPhotos(),
+  ]);
+  const getPublicProject = publicProjectLookup(publics);
   const summary = list.find((w) => sameNotionId(w.notionPageId, notionPageId));
   if (!summary) return null;
   const pub = getPublicProject(summary.notionPageId);
-  const item: WhitepaperView = {
-    ...toListItem(summary, viewer, resolveThumbnails(list, thumbnails)),
-    publicInfo: pub
-      ? { sourceUrl: pub.sourceUrl, nameKo: pub.nameKo, nameEn: pub.nameEn, headline: pub.headline, blocks: pub.blocks }
-      : null,
-  };
+  const item: WhitepaperView = withPhotos({
+    ...toListItem(summary, viewer, resolveThumbnails(list, thumbnails, getPublicProject), getPublicProject),
+    publicInfo: pub ?? null,
+  });
   // 본문을 못 보는 사람에겐 Notion 본문을 읽지도 않고 개요·공개 소개만 준다.
   if (!item.canRead) return item;
   const detail = await getWhitepaperDetail(summary);
@@ -144,7 +176,12 @@ export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Pr
   return { ...item, notionUrl: detail.notionUrl, blocks: await signWhitepaperImages(detail.blocks) };
 }
 
-function toListItem(w: WhitepaperSummary, viewer: Viewer, thumbnails: Map<string, string>): WhitepaperListItem {
+function toListItem(
+  w: WhitepaperSummary,
+  viewer: Viewer,
+  thumbnails: Map<string, string>,
+  getPublicProject: PublicLookup,
+): WhitepaperListItem {
   const isMine = Boolean(viewer.notionPageId && w.members.some((m) => sameNotionId(m.notionPageId, viewer.notionPageId!)));
   const pub = getPublicProject(w.notionPageId);
   return {
@@ -159,7 +196,11 @@ function toListItem(w: WhitepaperSummary, viewer: Viewer, thumbnails: Map<string
 // 프로젝트 ID → 썸네일 URL. 자기 이미지(홈페이지 로고 복사본 → Notion에서 옮긴 이미지)가 없으면
 // 같은 기업의 다른 프로젝트(재수주) 썸네일을 최신 분기 것부터 빌려 쓰고, 그것도 없으면 따로
 // 올려둔 기업 로고(companyLogos.ts)를 쓴다.
-function resolveThumbnails(list: WhitepaperSummary[], thumbnails: Record<string, string>): Map<string, string> {
+function resolveThumbnails(
+  list: WhitepaperSummary[],
+  thumbnails: Record<string, string>,
+  getPublicProject: PublicLookup,
+): Map<string, string> {
   const own = new Map<string, string>();
   const byCompany = new Map<string, string>();
   for (const w of list) {
@@ -178,44 +219,24 @@ function resolveThumbnails(list: WhitepaperSummary[], thumbnails: Record<string,
   return resolved;
 }
 
-function projectsDatabaseId(): string {
+export function projectsDatabaseId(): string {
   const id = process.env.NOTION_PROJECTS_DATABASE_ID;
   if (!id) throw new Error("NOTION_PROJECTS_DATABASE_ID가 설정되지 않았습니다.");
   return id;
 }
 
-// peopleCache.ts와 같은 순서로 캐시를 읽는다. DB에 낡은 값이라도 있으면 일단 그걸 돌려주고
-// 뒤에서 새로 만든다(만료 직후 첫 사람이 Notion을 기다리지 않게). 아예 없을 때만 기다린다.
-async function readThrough<T>(key: string, build: () => Promise<T | null>): Promise<T | null> {
-  const inMemory = memoryGet<T>(key);
-  if (inMemory) return inMemory;
-
-  const refresh = () =>
-    singleFlight(`${key}:build`, async () => {
-      const data = await build();
-      if (data === null) return null;
-      await prisma.peopleCache.upsert({
-        where: { key },
-        create: { key, data: data as unknown as object, fetchedAt: new Date() },
-        update: { data: data as unknown as object, fetchedAt: new Date() },
-      });
-      memorySet(key, data);
-      return data;
-    });
-
-  const row = await singleFlight(key, () => prisma.peopleCache.findUnique({ where: { key } }));
-  if (!row) return refresh();
-  const data = row.data as unknown as T;
-  if (Date.now() - row.fetchedAt.getTime() >= CACHE_TTL_MS) {
-    void refresh().catch((err) => console.error(`[whitepapers] ${key} 재생성 실패`, err));
-  } else {
-    memorySet(key, data, row.fetchedAt.getTime());
-  }
-  return data;
-}
+const LIST_KEY = "whitepapers";
 
 export async function getWhitepaperList(): Promise<WhitepaperSummary[]> {
-  return (await readThrough("whitepapers", buildWhitepaperList)) ?? [];
+  return (await readThrough(LIST_KEY, buildWhitepaperList)) ?? [];
+}
+
+// 앱에서 프로젝트를 만들거나 고친 직후 부른다. 다음 요청이 Notion에서 목록을 다시 만든다
+// (상세는 목록의 수정 시각이 바뀌어 저절로 다시 만들어지고, 프로필 Projects 링크도 이 목록에서 나온다).
+// ponytail: 다른 Cloud Run 인스턴스의 메모리 캐시는 최대 5분(TTL) 늦게 반영된다.
+export async function invalidateWhitepaperList(): Promise<void> {
+  memoryDelete(LIST_KEY);
+  await prisma.peopleCache.deleteMany({ where: { key: LIST_KEY } });
 }
 
 // --- 상세 캐시 ---
@@ -406,7 +427,8 @@ async function peopleById(): Promise<Map<string, { name: string; cohort: number 
   return new Map(people.map((p) => [p.notionPageId, { name: p.name, cohort: p.cohort }]));
 }
 
-// 템플릿 행과 참여인원이 아직 없는 행(분기 초에 만들어만 둔 빈 백서)은 목록에서 뺀다.
+// 템플릿 행과 참여인원·한줄설명이 둘 다 없는 행(분기 초에 만들어만 둔 빈 백서)은 목록에서 뺀다.
+// 한줄설명이 있으면 참여인원이 아직 없어도 보여준다 — 앱에서 막 만든 프로젝트에 사람을 연결하려면 상세에 들어가야 한다.
 function toSummary(
   notionPageId: string,
   props: Record<string, unknown>,
@@ -417,7 +439,8 @@ function toSummary(
   if (!title || title === TEMPLATE_TITLE) return null;
 
   const memberIds = relationIds(props[PROPERTY.members]);
-  if (memberIds.length === 0) return null;
+  const oneLiner = extractPropertyText(props[PROPERTY.oneLiner]);
+  if (memberIds.length === 0 && !oneLiner) return null;
   const pmIds = new Set(relationIds(props[PROPERTY.pm]));
 
   const members = memberIds.flatMap((id) => {
@@ -433,7 +456,7 @@ function toSummary(
     notionPageId,
     title,
     quarter: extractPropertyText(props[PROPERTY.quarter]),
-    oneLiner: extractPropertyText(props[PROPERTY.oneLiner]),
+    oneLiner,
     technology: extractMultiSelect(props[PROPERTY.technology]),
     industry: extractRollupMultiSelect(props[PROPERTY.industry]),
     members,
@@ -441,7 +464,7 @@ function toSummary(
   };
 }
 
-function relationIds(property: unknown): string[] {
+export function relationIds(property: unknown): string[] {
   const p = property as { type?: string; relation?: Array<{ id: string }> } | undefined;
   return p?.type === "relation" ? (p.relation ?? []).map((r) => r.id) : [];
 }
@@ -474,7 +497,7 @@ export function quarterKey(quarter: string | null): number {
   return match ? Number(match[1]) * 100 + Number(match[2]) : -1;
 }
 
-function sameNotionId(a: string | undefined, b: string): boolean {
+export function sameNotionId(a: string | undefined, b: string): boolean {
   return a?.replace(/-/g, "") === b.replace(/-/g, "");
 }
 
@@ -484,12 +507,12 @@ function sameNotionId(a: string | undefined, b: string): boolean {
 // column_list → column → 내용 정도라 깊이 3이면 충분하지만 여유를 둔다.
 const MAX_DEPTH = 5;
 
-type NotionBlock = { id: string; type: string; has_children?: boolean; last_edited_time?: string } & Record<
+export type NotionBlock = { id: string; type: string; has_children?: boolean; last_edited_time?: string } & Record<
   string,
   unknown
 >;
 
-async function listChildren(blockId: string): Promise<NotionBlock[]> {
+export async function listChildren(blockId: string): Promise<NotionBlock[]> {
   const notion = getNotionClient();
   const blocks: NotionBlock[] = [];
   let cursor: string | undefined;

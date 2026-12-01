@@ -1,13 +1,19 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { MessageDraftEditor } from "./MessageDraftEditor";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { useAlignedScroll } from "@/design-system/use-aligned-scroll";
 import { projectSchedule } from "../messageTemplate";
 import { canCopy, draftCurrent, type Actor, type Candidate, type AcquisitionRound, quarterLabel } from "./contracts";
 import { type Change } from "./CandidateReview";
+import { TemplateSelect, useTemplateChoice } from "./MessageTemplateChoice";
+import { needsManualInput } from "./messageTemplates";
+import { ReplyStatusSection } from "./ReplyStatusSection";
+import { canCancelSend, candidateReplyStatus } from "./stage";
 import "./message-composer.css";
 
 /** Same center-pane layout as the agreed unified workspace: recipient/quarter,
@@ -41,26 +47,40 @@ export function MessageComposer({
   const [subject, setSubject] = useState(candidate.draft?.subject ?? "");
   const [body, setBody] = useState(candidate.draft?.body ?? "");
   const [notice, setNotice] = useState("");
+  const [intent, setIntent] = useState(candidate.contactPurpose ?? "");
+  const template = useTemplateChoice(
+    candidate.messageTemplate?.kind ?? "new",
+    candidate.draft?.messageTemplateId,
+    candidate.messageTemplate?.suggestedTemplateId,
+  );
   const { confirm, dialog } = useConfirmation();
   const dirty =
     Boolean(candidate.draft) &&
     (subject !== (candidate.draft?.subject ?? "") ||
       body !== (candidate.draft?.body ?? ""));
+  const [replyDirty, setReplyDirty] = useState(false);
+  const trackReplyDirty = useCallback(
+    (value: boolean) => setReplyDirty(value),
+    [],
+  );
   useEffect(() => {
-    onDirty(dirty);
+    onDirty(dirty || replyDirty);
     return () => onDirty(false);
-  }, [dirty, onDirty]);
+  }, [dirty, replyDirty, onDirty]);
   useEffect(() => {
     setSubject(candidate.draft?.subject ?? "");
     setBody(candidate.draft?.body ?? "");
   }, [candidate.draft]);
   useEffect(() => {
+    setIntent(candidate.contactPurpose ?? "");
+  }, [candidate.contactPurpose]);
+  useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
-      if (dirty) event.preventDefault();
+      if (dirty || replyDirty) event.preventDefault();
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty]);
+  }, [dirty, replyDirty]);
   const sent = candidate.sent.length > 0;
   const owned = candidate.owner?.id === actor.id;
   const locked =
@@ -75,6 +95,23 @@ export function MessageComposer({
   const current = draftCurrent(candidate);
   const copyable = canCopy(candidate) && !dirty;
   const sentRecord = candidate.sent[0];
+  // 발송 뒤 상태는 작업 담당자와 팀장·관리자가 기록한다. 서버가 판단해 준 값이 있으면 그 값을 쓴다.
+  const canRecordReply =
+    candidate.canRecordOutcome ?? (owned || canManageOps === true);
+  const needsInput = Boolean(candidate.draft) && needsManualInput(subject, body);
+  // 잘못 누른 발송 완료는 회신을 기록하기 전까지 기록할 수 있는 사람이 되돌린다.
+  const cancellable = sent && canRecordReply && canCancelSend(candidate);
+  const cancelSend = async () => {
+    if (
+      await confirm(
+        `${candidate.name}의 발송 완료 기록을 취소할까요? 발송 전 상태로 돌아가고, 실제로 보냈다면 다시 발송 완료를 기록해야 합니다.`,
+        "발송 기록 취소",
+        "발송 기록 취소",
+      )
+    )
+      if (await change(candidate, { type: "cancelSend" }))
+        setNotice("발송 기록을 취소했습니다. 발송 전 상태로 돌아갔습니다.");
+  };
   const copy = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
@@ -93,7 +130,16 @@ export function MessageComposer({
       ))
     )
       return;
-    if (await change(candidate, { type: "generate" })) setNotice("");
+    const purpose = intent.trim();
+    if (
+      await change(candidate, {
+        type: "generate",
+        ...(template.selectedId ? { templateId: template.selectedId } : {}),
+        // 담당자 의도는 바뀐 경우에만 생성 직전에 저장한다.
+        ...(purpose !== (candidate.contactPurpose ?? "") ? { purpose } : {}),
+      })
+    )
+      setNotice("");
   };
   return (
     <section className="uw-composer" aria-label="메시지 작성">
@@ -128,7 +174,7 @@ export function MessageComposer({
               {quarterIssue && <div className="uw-message-period" role={roundError ? "alert" : "status"}>
                 {quarterIssue}
                 {!candidate.outreachId && roundError && retryRound && <Button variant="link" size="sm" disabled={pending} onClick={retryRound}>다시 불러오기</Button>}
-                {!candidate.outreachId && !roundError && !currentRound && canManageOps && <a href="/dh?view=operations">수주 분기 설정</a>}
+                {!candidate.outreachId && !roundError && !currentRound && canManageOps && <a href="/dh?view=settings&section=quarter">수주 분기 설정</a>}
               </div>}
               {candidate.draft && !current && (
                 <p className="uw-message-warning" role="status">
@@ -136,12 +182,83 @@ export function MessageComposer({
                   생성해주세요.
                 </p>
               )}
+              {owned && (
+                <div className="uw-message-options">
+                  <TemplateSelect
+                    id="uw-message-template"
+                    options={template.options}
+                    value={template.selectedId}
+                    onChange={template.select}
+                    disabled={locked}
+                  />
+                  <Field>
+                    <FieldLabel htmlFor="uw-message-intent">
+                      담당자 의도 (선택)
+                    </FieldLabel>
+                    <Textarea
+                      id="uw-message-intent"
+                      rows={2}
+                      maxLength={2000}
+                      value={intent}
+                      readOnly={locked}
+                      aria-describedby="uw-message-intent-help"
+                      onChange={(event) => setIntent(event.target.value)}
+                    />
+                    <FieldDescription id="uw-message-intent-help">
+                      AI가 쓰는 부분에 반영할 의도가 있으면 적으세요. 메시지를
+                      생성할 때 함께 저장됩니다.
+                    </FieldDescription>
+                  </Field>
+                </div>
+              )}
+              {template.blockedMessage && (
+                <p className="uw-message-warning" role="status">
+                  {template.blockedMessage}
+                  {canManageOps && (
+                    <a href="/dh?view=settings&section=templates">
+                      메일 양식 설정
+                    </a>
+                  )}
+                </p>
+              )}
+              {needsInput && (
+                <p className="uw-message-warning" role="status">
+                  입력 필요로 표시된 부분을 채운 뒤 기록하세요.
+                </p>
+              )}
             </>
           ) : (
-            <p className="uw-message-sent-meta">
-              {sentRecord.draft.quarter} · {sentRecord.draft.recipient.name} ·{" "}
-              {new Date(sentRecord.at).toLocaleString("ko-KR")} 발송 완료
-            </p>
+            <div className="uw-message-sent-row">
+              <p className="uw-message-sent-meta">
+                {sentRecord.draft.quarter} · {sentRecord.draft.recipient.name} ·{" "}
+                {new Date(sentRecord.at).toLocaleString("ko-KR")} 발송 완료
+              </p>
+              {cancellable && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={pending || replyDirty}
+                  onClick={() => void cancelSend()}
+                >
+                  발송 기록 취소
+                </Button>
+              )}
+            </div>
+          )}
+          {sent && (
+            <div className="rs-above-message">
+              <ReplyStatusSection
+                status={candidateReplyStatus(candidate)}
+                latest={candidate.latestOutcome}
+                subject={candidate.name}
+                canRecord={canRecordReply}
+                pending={pending}
+                onDirty={trackReplyDirty}
+                onRecord={(input) =>
+                  change(candidate, { type: "outcome", ...input })
+                }
+              />
+            </div>
           )}
           {notice && (
             <p className="uw-message-notice" role="status">
@@ -227,7 +344,7 @@ export function MessageComposer({
               <Button
                 size="sm"
                 variant={!candidate.draft || !current ? "default" : "outline"}
-                disabled={locked || Boolean(quarterIssue) || !quarter || !candidate.recipient || !candidate.research}
+                disabled={locked || Boolean(quarterIssue) || !quarter || !candidate.recipient || !candidate.research || template.blocked}
                 onClick={() => void generate()}
               >
                 {pending && <Spinner />}
@@ -253,8 +370,8 @@ export function MessageComposer({
                   </Button>
                   <Button
                     size="sm"
-                    variant={copyable ? "default" : "outline"}
-                    disabled={locked || !copyable}
+                    variant={copyable && !needsInput ? "default" : "outline"}
+                    disabled={locked || !copyable || needsInput}
                     onClick={async () => {
                       if (
                         await confirm(

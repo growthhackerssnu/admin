@@ -7,6 +7,7 @@
 //   core — 세 앱이 공유하는 신원·회원 데이터. 소유자는 portal.
 //   dh   — 대협봇 업무 데이터. 소유자는 dh. 다른 앱은 접근하지 않는다.
 //   ghbot — GH Bot 접근 토큰. 소유자는 portal.
+//   pr   — PR팀 홈페이지(ghsnu.com 복제본) 내용. 소유자는 pr.
 //   hr   — 그핵드인 업무 데이터. 소유자는 hr. edit_requests/people_cache 2개
 //          (DB_SCHEMA_HR.md 참고). 다른 앱은 접근하지 않는다.
 //
@@ -26,7 +27,7 @@ datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
-  schemas   = ["core", "dh", "ghbot", "hr", "nut"]
+  schemas   = ["core", "dh", "ghbot", "hr", "nut", "pr"]
 }
 
 // ---------- Enums ----------
@@ -69,6 +70,14 @@ enum OpsRole {
 enum Channel {
   email
   linkedin
+  @@schema("dh")
+}
+
+// 메일 양식이 쓰이는 경우. 신규 발굴(후보에서 시작), 과거 컨택(이전에 연락한 기업), 재수주(함께 프로젝트를 한 기업).
+enum MessageTemplateKind {
+  new
+  recontact
+  repeat_collaboration
   @@schema("dh")
 }
 
@@ -134,6 +143,8 @@ enum OutreachSendStatus {
 
 enum OutcomeStatus {
   pending
+  // 답이 왔고 이야기가 오가는 중. 사람이 기록한다.
+  in_discussion
   won
   rejected
   unresolved
@@ -147,10 +158,45 @@ enum ProjectStatus {
   @@schema("dh")
 }
 
+// 기업 관리 보드의 퍼널 단계. 사람이 옮긴 단계만 companies.pipeline_stage에 저장하고,
+// 비어 있으면 연락·프로젝트 기록에서 계산한다(src/dh/lib/humanReview/pipeline.ts).
+enum PipelineStage {
+  candidate
+  contacted
+  discussing
+  won
+  completed
+  closed
+  @@schema("dh")
+}
+
+// 컨택(기업과의 한 건의 논의) 출처. enum 값은 추가만 한다(conventions §8).
+enum EngagementSource {
+  outbound_bot // 대협봇 아웃바운드 — outreaches 한 건과 이어진다
+  inbound      // 기업이 먼저 연락
+  referral     // 소개
+  repeat       // 재수주
+  other
+  @@schema("dh")
+}
+
+// 컨택 활동 기록 종류. stage_change는 단계를 바꿀 때 서버가 자동으로 남긴다.
+enum EngagementActivityType {
+  note
+  meeting
+  call
+  email
+  stage_change
+  @@schema("dh")
+}
+
 enum OutcomeEventSource {
   manual
   send_record
   round_close
+  // 잘못 누른 발송 완료를 되돌림. 결과 값은 발송 전(NULL)으로 돌아가지만 to_status가 NOT NULL이라
+  // 취소 직전 값(pending)을 그대로 적는다. 화면과 집계는 이 source로 취소를 구분한다.
+  send_cancel
   @@schema("dh")
 }
 
@@ -207,12 +253,14 @@ model Member {
   dhIdempotencyKeys   DhIdempotencyKey[]   @relation("DhIdempotencyActor")
   coreIdempotencyKeys CoreIdempotencyKey[] @relation("CoreIdempotencyActor")
   reviewCandidates    Candidate[]           @relation("CandidateReviewOwner")
+  pipelineStageMoves  Company[]             @relation("CompanyPipelineStageSetBy")
   reviewDecisions     CandidateReviewDecision[] @relation("CandidateReviewDecider")
   recordedSends       SentMessage[] @relation("SentMessageRecordedBy")
   createdReviewAssignmentBatches ReviewAssignmentBatch[] @relation("ReviewAssignmentBatchCreator")
   reviewAssignmentItems ReviewAssignmentItem[] @relation("ReviewAssignmentItemMember")
   changedCollectionIntake CollectionIntakeControl[] @relation("CollectionIntakeChangedBy")
   claimedPersonEntry  PeopleDirectory?
+  messageTemplateVersions MessageTemplateVersion[] @relation("MessageTemplateVersionAuthor")
   ghbotTokens         GhbotAccessToken[] @relation("GhbotTokenMember")
   ghbotTokensIssued   GhbotAccessToken[] @relation("GhbotTokenIssuer")
   createdAcquisitionRounds AcquisitionRound[] @relation("AcquisitionRoundCreator")
@@ -221,11 +269,20 @@ model Member {
   ownedPastProjects   PastProject[] @relation("PastProjectOwner")
   createdPastProjects PastProject[] @relation("PastProjectCreator")
   updatedPastProjects PastProject[] @relation("PastProjectUpdater")
+  ownedEngagements    Engagement[] @relation("EngagementOwner")
+  createdEngagements  Engagement[] @relation("EngagementCreator")
+  engagementStageMoves Engagement[] @relation("EngagementStageSetBy")
+  researchedEngagements Engagement[] @relation("EngagementResearcher")
+  salesSettingChanges  SalesSetting[] @relation("SalesSettingChangedBy")
+  engagementActivities EngagementActivity[] @relation("EngagementActivityAuthor")
 
   // hr(그핵드인) — 프로필 수정 승인 큐. 본인이 제출한 요청(alumni 포함 누구나)과
   // 자신이 검토한 요청(admin)은 서로 다른 관계다. DB_SCHEMA_HR.md §1 참고.
   editRequestsSubmitted EditRequest[] @relation("EditRequestRequester")
   editRequestsReviewed  EditRequest[] @relation("EditRequestReviewer")
+  // hr — 앱에서 작성한 퀘스트(/hr/quests)
+  questDraftsCreated    QuestDraft[]  @relation("QuestDraftCreator")
+  questDraftsUpdated    QuestDraft[]  @relation("QuestDraftUpdater")
 
   @@map("members")
   @@schema("core")
@@ -314,6 +371,8 @@ model PeopleDirectory {
   // 가르는 기준이다. opsRolesSyncedAt이 NULL이면 아직 한 번도 맞추지 않은 행이다.
   notionOpsRoles    OpsRole[] @default([]) @map("notion_ops_roles")
   opsRolesSyncedAt  DateTime? @map("ops_roles_synced_at")
+  // 노션 명단의 전화번호. 대외협력 메일의 발신 연락처(팀장 전화번호)에 쓴다.
+  phone             String?
   importedAt        DateTime  @default(now()) @map("imported_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
@@ -374,6 +433,7 @@ model TargetQuarter {
   acquisitionRounds  AcquisitionRound[]
   changedFrom        OutreachTargetQuarterChange[] @relation("QuarterChangeFrom")
   changedTo          OutreachTargetQuarterChange[] @relation("QuarterChangeTo")
+  engagements        Engagement[]
 
   @@unique([year, quarter])
   @@index([year(sort: Desc), quarter(sort: Desc)])
@@ -424,6 +484,12 @@ model Company {
   isPrelaunchOnly           Boolean   @default(false) @map("is_prelaunch_only")
   // TIPS 공개 API의 산업분류 코드("i12:BIO", "std:BIO_MED" 형식). 도메인 자동 제외 판단에 쓴다.
   industryCodes             String[]  @default([]) @map("industry_codes")
+  // 기업 관리 보드에서 사람이 옮긴 단계. 이 시각 뒤에 사람의 발송·결과 기록·프로젝트 등록이
+  // 생기면 무시하고 자동 단계를 쓴다. NULL이면 자동 단계.
+  pipelineStage             PipelineStage? @map("pipeline_stage")
+  pipelineStageSetAt        DateTime? @map("pipeline_stage_set_at")
+  pipelineStageSetById      String?   @map("pipeline_stage_set_by_id")
+  pipelineStageSetBy        Member?   @relation("CompanyPipelineStageSetBy", fields: [pipelineStageSetById], references: [id])
   createdAt                 DateTime  @default(now()) @map("created_at")
   updatedAt                 DateTime  @updatedAt @map("updated_at")
 
@@ -437,6 +503,7 @@ model Company {
   candidates         Candidate[]
   collectedCompanies CollectedCompany[]
   nameKeys           CompanyNameKey[]
+  engagements        Engagement[]
 
   @@index([canonicalDomain])
   @@map("companies")
@@ -462,6 +529,8 @@ model Contact {
   evidenceIds         String[]         @default([]) @map("evidence_ids")
   // linkedinUrl은 endpoint와 중복이라 신규 쓰기를 중단한다. 기존 값은 이관 후 읽기 전용.
   linkedinUrl         String?          @map("linkedin_url")
+  // 컨택(상대 담당자)을 사람이 직접 등록할 때 받는 전화번호. 발송 채널(Channel)이 아니라서 endpoint에 넣지 않는다.
+  phone               String?
   createdAt           DateTime         @default(now()) @map("created_at")
 
   endpoints             ContactEndpoint[]
@@ -471,6 +540,7 @@ model Contact {
   candidateReviewDecisions CandidateReviewDecision[] @relation("CandidateDecisionContact")
   draftRecipients MessageDraftRevision[] @relation("DraftRecipientContact")
   pastProjects    PastProject[]
+  counterpartOnEngagements Engagement[]
 
   @@index([companyId])
   @@map("contacts")
@@ -557,6 +627,8 @@ model OutreachOutcomeEvent {
   fromStatus OutcomeStatus?     @map("from_status")
   toStatus   OutcomeStatus      @map("to_status")
   note       String?
+  // 기업이 다시 연락해 달라고 한 시기나 조건. 다음 회차의 과거 컨택 양식 선택과 빈칸 채우기에 쓴다.
+  revisitCondition String?      @map("revisit_condition")
   source     OutcomeEventSource
   actorId    String?            @map("actor_id")
   actor      Member?            @relation("OutcomeEventActor", fields: [actorId], references: [id])
@@ -636,6 +708,7 @@ model Outreach {
   targetQuarterChanges  OutreachTargetQuarterChange[]
   outcomeEvents         OutreachOutcomeEvent[]
   sourcedProject        PastProject?
+  engagement            Engagement?
 
   @@unique([companyId, acquisitionRoundId])
   @@index([candidateId])
@@ -646,6 +719,111 @@ model Outreach {
   @@index([ownerId, updatedAt(sort: Desc)])
   @@index([updatedAt(sort: Desc)])
   @@map("outreaches")
+  @@schema("dh")
+}
+
+// ---------- 컨택(engagement)·활동 기록 ----------
+// 컨택 = 기업과의 한 건의 논의(딜). 대협봇 아웃바운드는 발송된 outreach 한 건마다 컨택 한 건이 생기고
+// (outreach_id unique), 인바운드·소개·재수주 등은 사람이 직접 등록한다. 기업 정보는 companies,
+// 상대 쪽 사람은 contacts(화면 이름: 상대 담당자)다.
+//
+// stage가 NULL이면 대협봇 컨택이라 이어진 outreach의 수주 결과로 단계를 계산한다. 사람이 단계를 바꾸면
+// stage·stage_set_at이 채워지고, 그 뒤 새 결과 기록이 생기면 다시 계산한 단계를 쓴다
+// (companies.pipeline_stage와 같은 방식, src/dh/lib/crm/engagement.ts).
+model Engagement {
+  id                   String            @id @default(cuid())
+  companyId            String            @map("company_id")
+  company              Company           @relation(fields: [companyId], references: [id])
+  source               EngagementSource
+  outreachId           String?           @unique @map("outreach_id")
+  outreach             Outreach?         @relation(fields: [outreachId], references: [id])
+  ownerId              String            @map("owner_id")
+  owner                Member            @relation("EngagementOwner", fields: [ownerId], references: [id])
+  counterpartContactId String?           @map("counterpart_contact_id")
+  counterpartContact   Contact?          @relation(fields: [counterpartContactId], references: [id])
+  stage                PipelineStage?
+  stageSetAt           DateTime?         @map("stage_set_at")
+  stageSetById         String?           @map("stage_set_by_id")
+  stageSetBy           Member?           @relation("EngagementStageSetBy", fields: [stageSetById], references: [id])
+  targetQuarterId      String?           @map("target_quarter_id")
+  targetQuarter        TargetQuarter?    @relation(fields: [targetQuarterId], references: [id])
+  // 첫 연락일. 대협봇 컨택은 첫 발송 시각이다.
+  startedAt            DateTime          @map("started_at")
+  nextAction           String?           @map("next_action")
+  nextActionDueDate    DateTime?         @map("next_action_due_date") @db.Date
+  createdById          String            @map("created_by_id")
+  createdBy            Member            @relation("EngagementCreator", fields: [createdById], references: [id])
+  // 노션 "프로젝트 수주 현황" DB와의 양방향 동기화(src/dh/lib/crm/notionPipeline*.ts).
+  // notion_page_id: 연결된 노션 행. priority: 노션 우선순위의 앞 글자("1"~"5", "-").
+  // project_kinds·notes·latest_status: 노션 프로젝트 종류·주제 및 특이사항·최근 상태.
+  // notion_synced_values: 마지막으로 양쪽을 맞춘 값(필드별로 어느 쪽이 바뀌었는지 가르는 기준).
+  notionPageId         String?           @unique @map("notion_page_id")
+  priority             String?
+  projectKinds         String[]          @default([]) @map("project_kinds")
+  notes                String?
+  latestStatus         String?           @map("latest_status")
+  notionSyncedValues   Json?             @map("notion_synced_values")
+  notionSyncedAt       DateTime?         @map("notion_synced_at")
+  notionSyncError      String?           @map("notion_sync_error")
+  // 수주 관리(src/dh/lib/crm/sales.ts). researcher: 노션 "사전조사 담당자"(노션 → 앱).
+  // lost_reason·recontact_on: 무산 사유(비용·데이터 미적재·사측 사정·답 없음·기타)와 재연락 시점.
+  // contract_signed_at: 확정 뒤 모두싸인 계약·NDA 서명일.
+  researcherId         String?           @map("researcher_id")
+  researcher           Member?           @relation("EngagementResearcher", fields: [researcherId], references: [id])
+  lostReason           String?           @map("lost_reason")
+  recontactOn          DateTime?         @map("recontact_on") @db.Date
+  contractSignedAt     DateTime?         @map("contract_signed_at") @db.Date
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  activities EngagementActivity[]
+
+  @@index([companyId])
+  @@index([nextActionDueDate])
+  @@map("engagements")
+  @@schema("dh")
+}
+
+// 수주 관리 설정(대협 설정). 한 행(id "default")만 쓴다.
+// follow_up_days: 회신 대기 팔로업 간격(일). regular_target·vacation_target: 정규(2Q·4Q)·방학(1Q·3Q) 시즌 수주 목표.
+// kickoffs: 시즌별 킥오프 날짜 덮어쓰기 {"27-1Q": "2027-01-08"}. 없는 시즌은 분기 기본값.
+model SalesSetting {
+  id             String   @id
+  followUpDays   Int      @default(4) @map("follow_up_days")
+  regularTarget  Int      @default(5) @map("regular_target")
+  vacationTarget Int      @default(3) @map("vacation_target")
+  kickoffs       Json     @default("{}")
+  changedById    String?  @map("changed_by_id")
+  changedBy      Member?  @relation("SalesSettingChangedBy", fields: [changedById], references: [id])
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("sales_settings")
+  @@schema("dh")
+}
+
+// 컨택의 활동 기록(메모·미팅·통화·메일·단계 변경). 작성자나 관리자가 고치고 지울 수 있다.
+// 참석자는 id 목록이다 — 우리 쪽은 core.members, 상대 쪽은 dh.contacts. 참조 무결성은 앱이 보장한다(§4).
+model EngagementActivity {
+  id               String                 @id @default(cuid())
+  engagementId     String                 @map("engagement_id")
+  engagement       Engagement             @relation(fields: [engagementId], references: [id])
+  type             EngagementActivityType
+  body             String?
+  // 미팅·통화·메일이 있었던(있을) 시각. 메모·단계 변경은 작성 시각.
+  occurredAt       DateTime               @map("occurred_at")
+  location         String?
+  ourAttendeeIds   String[]               @default([]) @map("our_attendee_ids")
+  theirAttendeeIds String[]               @default([]) @map("their_attendee_ids")
+  fromStage        PipelineStage?         @map("from_stage")
+  toStage          PipelineStage?         @map("to_stage")
+  authorId         String                 @map("author_id")
+  author           Member                 @relation("EngagementActivityAuthor", fields: [authorId], references: [id])
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
+
+  @@index([engagementId, occurredAt])
+  @@index([type, occurredAt])
+  @@map("engagement_activities")
   @@schema("dh")
 }
 
@@ -697,6 +875,9 @@ model MessageDraftRevision {
   targetQuarterId            String?    @map("target_quarter_id")
   targetQuarter              TargetQuarter? @relation("DraftTargetQuarter", fields: [targetQuarterId], references: [id])
   contactPurposeSnapshot     String?    @map("contact_purpose_snapshot")
+  // 이 초안을 만든 메일 양식 버전(설정 > 메일 양식). 예전 초안과 사람이 직접 쓴 초안은 NULL.
+  messageTemplateVersionId   String?    @map("message_template_version_id")
+  messageTemplateVersion     MessageTemplateVersion? @relation(fields: [messageTemplateVersionId], references: [id])
   historySourceIds           Json?      @map("history_source_ids")
   generationHistory          Json?      @map("generation_history")
 
@@ -1700,6 +1881,11 @@ model NutBudgetNode {
   active     Boolean        @default(true)
   // 언제 내는 돈인지: every(매 반기), spring(봄·여름 반기만), fall(가을·겨울 반기만), once(이번 반기만 — 새 반기로 복사하지 않는다).
   billing    String         @default("every")
+  // 이번 반기에 이 항목으로 더 나갈 돈이 없음(종료). 예상 잔액에서 남은 예산을 '나갈 돈'으로 세지 않는다.
+  closed     Boolean        @default(false)
+  // 정기 지출(G-Suite·Slack 등): 회당 금액 × 이번 반기 총 횟수. 남은 횟수 = 총 횟수 − 이 항목 지출 건수.
+  recurringAmount BigInt?   @map("recurring_amount")
+  recurringCount  Int?      @map("recurring_count")
 
   @@index([periodId, parentId, sortOrder])
   @@map("budget_nodes")
@@ -1733,6 +1919,8 @@ model NutIncomeLine {
   sortOrder Int         @map("sort_order")
   note      String?
   taxClass  NutTaxClass @map("tax_class")
+  // 이번 반기에 이 수입으로 더 들어올 돈이 없음(종료). 계획보다 덜 들어왔어도 예상 잔액에 더하지 않는다.
+  closed    Boolean     @default(false)
 
   @@index([periodId, sortOrder])
   @@map("income_lines")
@@ -1773,8 +1961,15 @@ model NutLedgerEntry {
   teamId        String?      @map("team_id")
   // 기록한 시각. 같은 날 거래는 이 순서로 보인다.
   createdAt     DateTime     @default(now()) @map("created_at")
+  // 프로젝트 계약으로 들어온 돈(선입금·잔금, 수입) 또는 그 계약으로 나간 돈(용역비·원천세·부가세, 지출).
+  contractId    String?      @map("contract_id")
+  // 예산 항목(budget_nodes.id). 이름(bucket)을 바꿔도 지출 집계가 이어진다. 없으면 같은 반기의 같은 이름으로 집계한다.
+  // 같은 반기 항목만 잇는다(앱이 확인). 항목 행이 지워지면 SET NULL.
+  budgetNodeId  String?      @map("budget_node_id")
 
   @@index([periodId, transactionDate, createdAt])
+  @@index([contractId])
+  @@index([budgetNodeId])
   @@index([teamId])
   @@index([bucket])
   @@map("ledger_entries")
@@ -1811,6 +2006,9 @@ model NutAccountingSummary {
   technicalSpent BigInt             @map("technical_spent")
   entryCount     Int                @map("entry_count")
   note           String?
+  // 이 팀 지원비의 프로젝트(dh.past_projects.id). 프로젝트 팀만 잇는다 — 운영팀은 null.
+  // 프로젝트 하나에 팀 지원비 하나. 예전에 이름으로만 만든 프로젝트 팀은 null로 남아 화면에서 연결한다.
+  pastProjectId  String?            @unique @map("past_project_id")
 
   @@unique([periodId, scope, term, name])
   @@map("accounting_summaries")
@@ -1845,9 +2043,54 @@ model NutClaim {
   paidAt             DateTime?      @map("paid_at")
   ledgerEntryId      String?        @unique @map("ledger_entry_id")
   createdAt          DateTime       @default(now()) @map("created_at")
+  // 예산 항목(budget_nodes.id). bucket은 고를 때의 이름. '미분류'면 null.
+  budgetNodeId       String?        @map("budget_node_id")
 
   @@index([periodId, status, date])
+  @@index([budgetNodeId])
   @@map("claims")
+  @@schema("nut")
+}
+
+// 프로젝트 계약(발생 기준). 회계(ledger_entries)는 현금 기준이라 '받을 돈'을 모른다 — 계약이 그걸 채운다.
+// 부가세(공급시기별 매출세액)·원천세(용역비 지급 달)·예상 잔액이 이 표에서 나온다. 계산은 src/nut/lib/contracts.ts.
+model NutProjectContract {
+  id           String    @id
+  periodId     String    @map("period_id")
+  name         String
+  // regular(정규 학기) | vacation(방학) | side(사이드). 학회 몫 비율이 다르다(tax_inputs의 rule:share:<type>).
+  type         String
+  // planned(예정) | signed(계약) | active(진행) | done(완료) | cancelled(취소). 취소는 계산에서 뺀다.
+  status       String    @default("planned")
+  // 공급가액(부가세 제외). 부가세는 10%로 계산하고 저장하지 않는다.
+  supplyAmount BigInt    @map("supply_amount")
+  // 개인 계약(법인화 전, 26-3Q까지): 인당 금액 × 인원으로 기업이 팀원 개인과 계약하고 3.3%를 떼서 줬다.
+  // 부가세·원천세가 없고 학회 몫은 (금액 − 3.3%)의 절반. supplyAmount에 계약 금액 합계를 적는다.
+  personal     Boolean   @default(false)
+  contractDate DateTime? @map("contract_date") @db.Date
+  // 청구(세금계산서) 일정: [{ "date": "YYYY-MM-DD", "supply": 공급가액 }].
+  // 비우면 계약 금액 전부를 계약일(없으면 반기 말)에 청구한다고 본다.
+  schedule     Json      @default("[]")
+  // 팀원 용역비를 줄 달(YYYY-MM). 원천세는 지급한 달 기준이다. 비우면 반기 말 달.
+  payoutMonth  String?   @map("payout_month")
+  memberCount  Int?      @map("member_count")
+  // 쓰지 않는다(예전: 계약이 채우는 수입 계획 줄). 지금은 수입 계획의 프로젝트 줄을 계약에서 계산한다(contracts.ts incomeGroupName).
+  incomeLineId String?   @map("income_line_id")
+  // 이 계약의 DH 프로젝트(dh.past_projects.id). 프로젝트 하나에 계약 하나 — 계약은 프로젝트의 '재무' 면이다.
+  // 새 행은 API가 필수로 받는다. nullable은 예전에 이름으로만 만든 행 때문이다(화면 '프로젝트 연결 필요').
+  pastProjectId String?  @unique @map("past_project_id")
+  // 입금 반기(nut.finance_periods.id). 비우면 규칙: 방학은 같은 반기, 정규·사이드는 다음 반기에 들어온다.
+  // '이번 반기에 미리 입금됨'이면 계약의 반기를 적는다. 이은 입금 거래가 있으면 그 거래의 반기가 이긴다.
+  receiptPeriodId String? @map("receipt_period_id")
+  // 실제 입금일(미리 입금됨). 청구 일정이 없으면 이 날이 공급시기라 부가세 과세기간이 여기서 정해진다.
+  receivedOn   DateTime? @map("received_on") @db.Date
+  // 내부 프로젝트(학회 자체 프로젝트): 받는 돈이 없다. 수입·부가세·원천세 계산에서 빠지고 화면은 '내부 프로젝트 · 받는 돈 없음'.
+  internal     Boolean   @default(false)
+  note         String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@index([periodId])
+  @@map("project_contracts")
   @@schema("nut")
 }
 
@@ -1902,7 +2145,8 @@ model NutAttendanceRecord {
 // 출석체크 벌점·벌금 기준(반기별). key = '<규칙 id>.points'·'<규칙 id>.fine'·'session-minutes'.
 // 행이 없으면 코드의 기본값(벌점벌금 시트의 값)을 쓴다.
 // 출석체크 벌점 초기화(분기마다). cleared_through까지의 기록은 지우지 않고 합계에서만 뺀다.
-// 가장 최근 행이 기준이고, 그 행을 지우면 되돌린 것이 된다.
+// 쿼터(그핵 분기)마다 벌점이 새로 시작하므로, cleared_through가 들어 있는 쿼터에서 가장 최근 행이 기준이고
+// 그 행을 지우면 되돌린 것이 된다(src/nut/lib/attendance.ts의 resetsInQuarter).
 model NutAttendanceReset {
   id             String   @id
   clearedThrough DateTime @map("cleared_through") @db.Date
@@ -1943,7 +2187,7 @@ model NutTaxSummary {
 // ---------- hr (그핵드인) — 소유자: hr ----------
 //
 // 설계 스펙 원본은 DB_SCHEMA_HR.md(repo 바깥, 기획 문서). hr이 실제로 소유하는
-// 테이블은 이 2개뿐이다 — 나머지(core.members 등)는 portal 소유를 읽기만 한다
+// 테이블은 아래 3개(EditRequest·PeopleCache·QuestDraft)뿐이다 — 나머지(core.members 등)는 portal 소유를 읽기만 한다
 // (docs/db/conventions.md §3, §4).
 
 enum EditRequestStatus {
@@ -1989,4 +2233,92 @@ model PeopleCache {
 
   @@map("people_cache")
   @@schema("hr")
+}
+
+// 앱에서 작성한 새 기수 퀘스트(/hr/quests). 기존 퀘스트는 드라이브에서 읽기만 하고(서비스 계정이
+// 보기 권한뿐), 새 기수 것은 여기서 쓴다. 이전 기수 드라이브 파일을 가져와 시작하면 basedOnFileId에
+// 그 파일 id가 남는다. 화면은 드라이브 파일과 같은 칸(단계 × 트랙 × 유형)에 섞어 보여 주고,
+// status가 "done"이면 그 기수의 최종본으로 센다.
+// stage·track·type은 드라이브 분류(src/hr/lib/quests.ts의 QuestKind·QuestTrack·QuestType)와 같은
+// 한국어 값이다 — DB enum으로 묶지 않고 앱이 검사한다(분류 규칙이 바뀌면 코드만 고치게).
+model QuestDraft {
+  id            String   @id @default(cuid())
+  cohort        Int
+  stage         String // 서류 | 면접
+  track         String // DA | DS | 공통
+  type          String // 서류 문제 | 면접 문제 | 모범답안·풀이 | 면접 대본 | 채점 기준 | 지원서 양식 | 데이터·코드 | 기타
+  title         String
+  body          String   @default("") // 마크다운. 첨부 그림은 ![](att:<첨부 id>)로 가리킨다
+  // [{ id, path, name, contentType, size }] — path는 비공개 버킷 hr-quest-files 안 경로(drafts/<id>/…)
+  attachments   Json     @default("[]")
+  status        String   @default("draft") // draft(작성 중) | done(완료, 배포본)
+  basedOnFileId String?  @map("based_on_file_id")
+  // 드라이브에 올렸으면 그 파일 id. 드라이브 목록에 같은 파일이 보여도 한 번만 보이게 한다.
+  driveFileId   String?  @map("drive_file_id")
+  createdById   String   @map("created_by_id")
+  createdBy     Member   @relation("QuestDraftCreator", fields: [createdById], references: [id])
+  updatedById   String   @map("updated_by_id")
+  updatedBy     Member   @relation("QuestDraftUpdater", fields: [updatedById], references: [id])
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([cohort])
+  @@map("quest_drafts")
+  @@schema("hr")
+}
+
+// 사람 검토 경로의 메일 양식. 팀장·관리자가 설정 페이지에서 고친다.
+// 내용은 버전 표에 쌓이고, currentVersion이 0이면 아직 내용이 없는 빈 양식이다.
+// 본문의 자리 표기: {{기업명}} 자동 입력, {{AI:이름}} AI 작성, {{입력:이름}} 담당자 입력.
+model MessageTemplate {
+  id             String              @id @default(cuid())
+  kind           MessageTemplateKind
+  // 초기 양식을 코드에서 찾기 위한 고정 이름. 화면에서 만든 양식은 NULL.
+  key            String?             @unique
+  name           String
+  sortOrder      Int                 @default(0) @map("sort_order")
+  currentVersion Int                 @default(0) @map("current_version")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  versions MessageTemplateVersion[]
+
+  @@index([kind, sortOrder])
+  @@map("message_templates")
+  @@schema("dh")
+}
+
+model MessageTemplateVersion {
+  id             String          @id @default(cuid())
+  templateId     String          @map("template_id")
+  template       MessageTemplate @relation(fields: [templateId], references: [id])
+  version        Int
+  subject        String
+  body           String
+  // AI 구간 이름 -> 기본 지시문
+  aiInstructions Json            @default("{}") @map("ai_instructions")
+  // 마이그레이션으로 넣은 초기 양식은 NULL
+  createdById    String?         @map("created_by_id")
+  createdBy      Member?         @relation("MessageTemplateVersionAuthor", fields: [createdById], references: [id])
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  draftRevisions MessageDraftRevision[]
+
+  @@unique([templateId, version])
+  @@map("message_template_versions")
+  @@schema("dh")
+}
+
+// ---------- pr: 홈페이지 ----------
+
+// 홈페이지(/site) 내용 전체를 JSON 문서 하나로 둔다. key는 "home" 하나뿐이다.
+// 편집은 /pr 탭(admin·acting), 보기는 로그인 없이 누구나.
+model PrSiteContent {
+  key       String   @id
+  data      Json
+  updatedBy String?  @map("updated_by")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_content")
+  @@schema("pr")
 }

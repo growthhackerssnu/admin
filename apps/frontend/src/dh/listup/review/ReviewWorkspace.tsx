@@ -1,3 +1,4 @@
+import { PersonName } from "@/components/ui/person-avatar";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { ListFilter } from "@/components/ui/list-filter";
@@ -27,6 +28,7 @@ import {
 } from "./contracts";
 import { CandidateReview, SourceLink, type Change } from "./CandidateReview";
 import { previewRepository } from "./previewRepository";
+import { MessageTemplatesContext, useMessageTemplateList } from "./MessageTemplateChoice";
 import { UnifiedReviewLoading, UnifiedReviewPanel } from "./UnifiedReviewPanel";
 import { HistoryWorkspace, createHistoryMemory } from "./HistoryWorkspace";
 import { PreviewHistoryRepository, unavailableHistoryRepository } from "./historyRepository";
@@ -56,6 +58,7 @@ export default function ReviewWorkspace({
       ? new PreviewHistoryRepository(actor, data?.canManageOps === true, "mock")
       : unavailableHistoryRepository),
     [repository.mode, historyMode, liveHistoryRepository, actor.id, actor.name, data?.canManageOps, historyRole]);
+  const messageTemplates = useMessageTemplateList(repository.messageTemplates);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
@@ -114,8 +117,23 @@ export default function ReviewWorkspace({
       window.removeEventListener("resize", measure);
     };
   }, [data, tab]);
+  const firstLoad = useRef(true);
   const load = useCallback(async () => {
     try {
+      if (firstLoad.current && repository.loadFirst) {
+        const first = await repository.loadFirst();
+        firstLoad.current = false;
+        // 주소가 가리키는 기업이 내 담당 목록에 없으면 전체 목록이 올 때까지 기다린다.
+        // 먼저 그리면 다른 기업이 열렸다가 도중에 바뀐다.
+        const opened = new URLSearchParams(window.location.search);
+        const openedId = opened.get("message") ?? opened.get("candidate");
+        if (active.current) {
+          setData(first);
+          setError("");
+          if (!openedId || openedId === "none" || first.candidates.some((item) => item.id === openedId))
+            setLoading(false);
+        }
+      }
       const value = await repository.load();
       if (active.current) {
         setData(value);
@@ -320,23 +338,23 @@ export default function ReviewWorkspace({
     navigate({ message: null, candidate: id, view: "review", owner: candidates.find(item => item.id === id)?.owner?.id === actor.id ? params.get("owner") : "all" });
   const changeTab = (view: HistoryTab) => navigate({ view, message: null, historyCompany: view === "review" ? null : historyMemory.current.selected[view] });
   if (tab === "contact-history" || tab === "collaboration-history") {
-    return <>{dialog}<HistoryWorkspace key={tab} kind={tab} repository={historyRepository} memory={historyMemory.current}
+    return <MessageTemplatesContext.Provider value={messageTemplates}>{dialog}<HistoryWorkspace key={tab} kind={tab} repository={historyRepository} memory={historyMemory.current}
       selectedId={params.get("historyCompany")} onTabChange={changeTab}
       scenario={repository.mode === "preview" ? params.get("historyScenario") ?? "" : ""}
-      onSelect={id => { historyMemory.current.selected[tab] = id; const next = new URLSearchParams(params); if (id) next.set("historyCompany", id); else next.delete("historyCompany"); setParams(next, { replace: true }); }} /></>;
+      onSelect={id => { historyMemory.current.selected[tab] = id; const next = new URLSearchParams(params); if (id) next.set("historyCompany", id); else next.delete("historyCompany"); setParams(next, { replace: true }); }} /></MessageTemplatesContext.Provider>;
   }
   // Old message links open the same three-pane workspace, never a separate page.
   if (tab === "review" || tab === "messages" || params.has("message")) {
     if (loading) return <UnifiedReviewLoading />;
     if (!data) return <main className="uw-load-error" role="alert"><p>{error}</p><Button variant="outline" onClick={() => void load()}>다시 불러오기</Button></main>;
-    return <>{dialog}<UnifiedReviewPanel candidates={candidates} actor={actor} canManageOps={data.canManageOps === true} onTabChange={changeTab}
+    return <MessageTemplatesContext.Provider value={messageTemplates}>{dialog}<UnifiedReviewPanel candidates={candidates} loadingRest={data.partial === true && !error} actor={actor} canManageOps={data.canManageOps === true} onTabChange={changeTab}
       owner={params.get("owner") === "all" || (message && message.owner?.id !== actor.id) ? "all" : "mine"}
       onOwnerChange={(owner) => navigate({ owner, candidate: null, message: null })}
       selectedId={detailId}
       currentRound={data.currentRound} roundError={data.roundError} retryRound={() => void retryRound()}
       pending={actionPending} error={refreshFailure?.message ?? error} change={change} onDirty={trackDirty}
       reload={refreshFailure ? () => void reloadAfterSave() : undefined} reloading={pending}
-      onSelect={(id) => { void navigate({ candidate: id, message: null, view: "review" }); }} /></>;
+      onSelect={(id) => { void navigate({ candidate: id, message: null, view: "review" }); }} /></MessageTemplatesContext.Provider>;
   }
   return (
     <div className="ds-workspace rv-app">
@@ -384,7 +402,7 @@ export default function ReviewWorkspace({
           </Button>
         </nav>
       )}
-      {loading ? (
+      {loading || data?.partial ? (
         <main className="rv-content" role="status">
           작업 공간을 불러오는 중…
         </main>
@@ -627,7 +645,7 @@ export default function ReviewWorkspace({
                           {c.summary}
                         </span>
                         <small>
-                          {c.owner?.name ?? "미배정"} ·{" "}
+                          {c.owner ? <PersonName name={c.owner.name} photo={c.owner.photo} size={16} /> : "미배정"} ·{" "}
                           {researchLabels[c.researchStatus]}
                         </small>
                       </Button>
@@ -733,7 +751,9 @@ export default function ReviewWorkspace({
                               )}
                             </td>
                             <td>
-                              {c.owner?.name ?? (
+                              {c.owner ? (
+                                <PersonName name={c.owner.name} photo={c.owner.photo} />
+                              ) : (
                                 <span className="rv-muted">미배정</span>
                               )}
                             </td>

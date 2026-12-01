@@ -1,7 +1,10 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { normalizeName } from "@/portal/lib/normalize";
+import { memberPeople } from "@/hr/lib/memberPhotos";
 import { toPayMethod, type PayMethod } from "./payMethod";
+import { contractBook, incomeGroups, mergeIncomeLines, periodVat, projectContracts, toContractInput } from "./contracts";
+import { assertProjectExists, assertTeamProject } from "./contractProjects";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -212,6 +215,51 @@ function formulaUsesParameter(expression: string | null, id: string) {
   );
 }
 
+// 계산식 오류(없는 설정 이름·문법). 화면에 그대로 보여줄 메시지라 400으로 돌려준다.
+export class FormulaError extends Error {}
+
+// 저장 전에 계산식을 확인한다. 없는 이름은 한 번에 모두 알려준다.
+export function checkFormula(expression: string, values: Map<string, number>) {
+  try {
+    const tokens = tokenizeFormula(expression);
+    const isCall = (index: number) => {
+      const next = tokens[index + 1];
+      return next?.type === "punctuation" && next.value === "(";
+    };
+    const unknown = [
+      ...new Set(
+        tokens.flatMap((token, index) =>
+          token.type === "identifier" && !isCall(index) && !values.has(token.value) ? [token.value] : [],
+        ),
+      ),
+    ];
+    if (unknown.length)
+      throw new FormulaError(
+        `설정에 없는 이름이 있습니다: ${unknown.join(", ")}. '설정' 탭에 있는 기준만 쓸 수 있습니다.`,
+      );
+    evaluateFormula(expression, values);
+  } catch (error) {
+    if (error instanceof FormulaError) throw error;
+    throw new FormulaError(error instanceof Error ? error.message : "계산식을 해석할 수 없습니다.");
+  }
+}
+
+// 상위 항목(대분류·중분류)을 종료하면 그 아래 항목도 모두 종료로 본다.
+// 하위 항목 자신의 표시는 덮어쓰지 않는다 — 상위 종료를 풀면 원래대로 돌아간다.
+export function closedByAncestor(nodes: Array<{ id: string; parentId: string | null; closed: boolean }>) {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const result = new Set<string>();
+  for (const node of nodes) {
+    for (let parent = byId.get(node.parentId ?? ""); parent; parent = byId.get(parent.parentId ?? "")) {
+      if (parent.closed) {
+        result.add(node.id);
+        break;
+      }
+    }
+  }
+  return result;
+}
+
 type NodeSnapshot = {
   id: string;
   name: string;
@@ -372,6 +420,7 @@ function serializeNode(node: ReturnType<typeof calculateNodes>[number]) {
 function accountingView(
   summaries: Awaited<ReturnType<typeof prisma.nutAccountingSummary.findMany>>,
   ledger: Awaited<ReturnType<typeof prisma.nutLedgerEntry.findMany>>,
+  nodeNames: Map<string, string>,
 ) {
   const byId = new Map(summaries.map((summary) => [summary.id, summary]));
   const used = new Map<string, number>();
@@ -381,7 +430,9 @@ function accountingView(
     .sort((a, b) => a.transactionDate.getTime() - b.transactionDate.getTime() || a.id.localeCompare(b.id));
   const accountingDetails = tagged.map((entry) => {
     const team = byId.get(entry.teamId!)!;
-    const category = team.scope === "project" && entry.bucket.includes("기술") ? "technical" : "support";
+    // 항목 이름은 이은 항목의 지금 이름으로 본다(이름을 바꿔도 기술/지원 구분이 따라간다).
+    const bucket = bucketView(entry, nodeNames).bucket;
+    const category = team.scope === "project" && bucket.includes("기술") ? "technical" : "support";
     const key = `${team.id}|${category}`;
     const spent = (used.get(key) ?? 0) + toNumber(entry.expense) - toNumber(entry.income);
     used.set(key, spent);
@@ -411,8 +462,123 @@ function accountingView(
     technicalSpent: used.get(`${summary.id}|technical`) ?? 0,
     entryCount: count.get(summary.id) ?? 0,
     note: summary.note ?? undefined,
+    pastProjectId: summary.pastProjectId ?? undefined,
   }));
   return { accountingDetails, accountingSummaries };
+}
+
+// ---------- 예산 항목 연결 ----------
+// 지출 거래·청구서는 예산 항목을 id(budgetNodeId)로 잇는다. 그래서 항목 이름을 바꿔도 집계가 끊기지 않는다.
+// bucket(이름)은 기록 당시 이름으로 남긴다. id가 없는 행(같은 이름이 여럿이거나 맞는 항목이 없던 행)만 예전처럼 이름으로 센다.
+
+type NodeRef = { id: string; name: string };
+
+// 이름 비교 키: 공백·대소문자·유니코드 정규화(NFC) 차이를 무시한다. 마이그레이션 20261204120000의 채우기 규칙과 같다.
+const bucketKey = (name: string) => name.normalize("NFC").replace(/\s/g, "").toLowerCase();
+
+// 이름으로 항목 찾기: 정확히 같은 이름 → 공백 등을 무시한 이름. 그 반기에 하나뿐일 때만 — 여럿이면 어느 쪽인지 모른다.
+export function matchBudgetNode<T extends NodeRef>(nodes: T[], name: string): T | undefined {
+  const exact = nodes.filter((node) => node.name === name);
+  const found = exact.length ? exact : nodes.filter((node) => bucketKey(node.name) === bucketKey(name));
+  return found.length === 1 ? found[0] : undefined;
+}
+
+// 항목별 실제 지출과 지출 건수. id로 이은 행은 그 항목에만, id 없는 행은 같은 이름의 항목에 센다.
+export function spendingByNode(
+  nodes: NodeRef[],
+  ledger: Array<{ budgetNodeId: string | null; bucket: string; expense: bigint | number }>,
+) {
+  const linked = new Map<string, { spent: number; paidCount: number }>();
+  const named = new Map<string, { spent: number; paidCount: number }>();
+  for (const entry of ledger) {
+    const map = entry.budgetNodeId ? linked : named;
+    const key = entry.budgetNodeId ?? entry.bucket;
+    const total = map.get(key) ?? { spent: 0, paidCount: 0 };
+    const expense = toNumber(entry.expense);
+    map.set(key, { spent: total.spent + expense, paidCount: total.paidCount + (expense > 0 ? 1 : 0) });
+  }
+  return new Map(
+    nodes.map((node) => {
+      const byId = linked.get(node.id);
+      const byName = named.get(node.name);
+      return [
+        node.id,
+        {
+          spent: (byId?.spent ?? 0) + (byName?.spent ?? 0),
+          paidCount: (byId?.paidCount ?? 0) + (byName?.paidCount ?? 0),
+        },
+      ];
+    }),
+  );
+}
+
+// 화면에 보일 항목 이름: 이은 항목의 지금 이름. 기록 당시 이름과 다르면 bucketRecorded로 같이 준다(툴팁).
+function bucketView(row: { budgetNodeId: string | null; bucket: string }, names: Map<string, string>) {
+  const current = (row.budgetNodeId && names.get(row.budgetNodeId)) || row.bucket;
+  return {
+    bucket: current,
+    bucketRecorded: current === row.bucket ? undefined : row.bucket,
+    budgetNodeId: row.budgetNodeId ?? undefined,
+  };
+}
+
+// 다른 화면(세금 등)용: 행의 bucket을 이은 항목의 지금 이름으로 바꾼다.
+export async function withCurrentBucket<T extends { budgetNodeId: string | null; bucket: string }>(
+  rows: T[],
+  db: DbClient = prisma,
+) {
+  const ids = [...new Set(rows.flatMap((row) => (row.budgetNodeId ? [row.budgetNodeId] : [])))];
+  if (!ids.length) return rows;
+  const nodes = await db.nutBudgetNode.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+  const names = new Map(nodes.map((node) => [node.id, node.name]));
+  return rows.map((row) => ({ ...row, bucket: bucketView(row, names).bucket }));
+}
+
+// 거래·청구서에 쓸 예산 항목. id를 주면 같은 반기의 항목인지 확인하고 지금 이름을 쓴다.
+// 이름만 주면(가져오기·Slack·예전 화면) 같은 반기에서 이름으로 찾고, 못 찾으면 이름만 남긴다(id 없음 → 이름 집계).
+// 수입 거래는 수입 계획 줄 이름이라 항목에 잇지 않는다.
+async function resolveBudgetNode(
+  db: DbClient,
+  periodId: string,
+  input: { type: "income" | "expense"; bucket?: string; budgetNodeId?: string | null },
+) {
+  const bucket = input.bucket ?? "";
+  if (input.type === "income") return { bucket, budgetNodeId: null, node: undefined };
+  if (input.budgetNodeId) {
+    const node = await db.nutBudgetNode.findUnique({ where: { id: input.budgetNodeId } });
+    if (!node || !node.active || node.periodId !== periodId)
+      throw new ClaimStateError("같은 반기의 예산 항목만 고를 수 있습니다. 새로고침 후 다시 고르세요.");
+    return { bucket: node.name, budgetNodeId: node.id, node };
+  }
+  const nodes = await db.nutBudgetNode.findMany({ where: { periodId, active: true } });
+  const node = matchBudgetNode(nodes, bucket);
+  return { bucket, budgetNodeId: node?.id ?? null, node };
+}
+
+// 아직 못 이은 지출 거래·청구서를 지금 항목 이름으로 다시 찾아 잇는다(마이그레이션 채우기와 같은 규칙).
+// 항목 이름을 바꾸거나 지우기 전에 불러, 예전 이름으로만 이어지던 행이 끊기지 않게 한다.
+async function linkByName(tx: Prisma.TransactionClient, periodId: string) {
+  const [nodes, entries, claims] = await Promise.all([
+    tx.nutBudgetNode.findMany({ where: { periodId, active: true }, select: { id: true, name: true } }),
+    tx.nutLedgerEntry.findMany({ where: { periodId, type: "expense", budgetNodeId: null }, select: { id: true, bucket: true } }),
+    tx.nutClaim.findMany({ where: { periodId, budgetNodeId: null }, select: { id: true, bucket: true } }),
+  ]);
+  const groups = (rows: Array<{ id: string; bucket: string }>) => {
+    const byNode = new Map<string, string[]>();
+    rows.forEach((row) => {
+      const node = matchBudgetNode(nodes, row.bucket);
+      if (node) byNode.set(node.id, [...(byNode.get(node.id) ?? []), row.id]);
+    });
+    return [...byNode];
+  };
+  await Promise.all([
+    ...groups(entries).map(([budgetNodeId, ids]) =>
+      tx.nutLedgerEntry.updateMany({ where: { id: { in: ids } }, data: { budgetNodeId } }),
+    ),
+    ...groups(claims).map(([budgetNodeId, ids]) =>
+      tx.nutClaim.updateMany({ where: { id: { in: ids } }, data: { budgetNodeId } }),
+    ),
+  ]);
 }
 
 export async function getFinanceOverview(
@@ -432,6 +598,7 @@ export async function getFinanceOverview(
     claims,
     tax,
     refundAccounts,
+    book,
   ] = await Promise.all([
     db.nutFinancePeriod.findMany({
       orderBy: { periodStart: "desc" },
@@ -456,9 +623,12 @@ export async function getFinanceOverview(
     db.nutClaim.findMany({ where: { periodId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
     db.nutTaxSummary.findUnique({ where: { periodId } }),
     viewer.canEdit ? db.nutRefundAccount.findMany({ orderBy: [{ cohort: "asc" }, { name: "asc" }] }) : Promise.resolve([]),
+    contractBook(db),
   ]);
   if (!period)
     throw new Error(`NUT finance period ${periodId} was not found`);
+  // 청구자 사진·프로필(회원 ID로 찾는다). 슬랙으로 들어와 회원 ID가 없으면 화면이 이름으로 찾는다.
+  const claimants = await memberPeople(claims.map((claim) => claim.memberId));
 
   const parameters = rawParameters.map((parameter) => ({
     ...parameter,
@@ -476,11 +646,26 @@ export async function getFinanceOverview(
   rawLedger.forEach((entry) =>
     incomeByBucket.set(entry.bucket, (incomeByBucket.get(entry.bucket) ?? 0) + toNumber(entry.income)),
   );
-  // 실제 지출은 회계 내역에서 항목 이름별로 합산한다(저장된 spent는 쓰지 않는다).
-  const spentByBucket = new Map<string, number>();
-  rawLedger.forEach((entry) =>
-    spentByBucket.set(entry.bucket, (spentByBucket.get(entry.bucket) ?? 0) + toNumber(entry.expense)),
+  // 실제 지출은 회계 내역에서 항목별로 합산한다(저장된 spent는 쓰지 않는다). id로 이은 행은 id로, 아니면 이름으로.
+  const spending = spendingByNode(rawNodes, rawLedger);
+  const nodeNames = new Map(rawNodes.map((node) => [node.id, node.name]));
+  // 이 반기에 들어오는 프로젝트 계약(입금 반기 기준)과 수입 계획(프로젝트 줄은 계약에서 계산 — 같은 이름의 예전 줄은 계획 금액만 바뀐다).
+  const landing = book.rows.filter((row) => row.plan.some((item) => item.periodId === periodId));
+  const merged = mergeIncomeLines(
+    periodId,
+    incomeLines.map((line) => ({ ...line, budget: toNumber(line.budget) })),
+    incomeGroups(periodId, book.rows),
+    new Set(book.rows.filter((row) => row.numbers.supply > 0).map((row) => row.group)),
   );
+  const allIncomeLines = [
+    ...merged.lines,
+    ...merged.added.map((line) => ({ ...line, note: null, taxClass: "taxable_gain" as const, closed: false })),
+  ];
+  // 예산 트리의 '부가세' 줄(가장 아래 지출 항목)은 손으로 적지 않고 이 반기에 들어오는 프로젝트 돈의 부가세로 계산한다.
+  // 그래서 프로젝트를 다음 반기로 옮기면 이 반기 부가세 예산이 줄고 다음 반기 것이 는다. 저장된 금액은 쓰지 않는다(DB는 그대로).
+  const parentIdSet = new Set(rawNodes.map((node) => node.parentId));
+  const vatNode = rawNodes.find((node) => node.kind === "expense" && node.name.trim() === "부가세" && !parentIdSet.has(node.id));
+  const vat = vatNode ? periodVat(landing, allIncomeLines) : null;
   const nodeSnapshots: NodeSnapshot[] = rawNodes.map((node) => ({
     id: node.id,
     name: node.name,
@@ -488,18 +673,54 @@ export async function getFinanceOverview(
     level: node.level,
     kind: node.kind,
     taxClass: node.taxClass,
-    budget: toNumber(node.budget),
-    spent: node.kind === "expense" ? (spentByBucket.get(node.name) ?? 0) : 0,
+    budget: vat && node.id === vatNode?.id ? vat.total : toNumber(node.budget),
+    spent: node.kind === "expense" ? (spending.get(node.id)?.spent ?? 0) : 0,
     sortOrder: node.sortOrder,
     formula: node.formula,
-    formulaKey: node.formulaKey,
-    formulaExpression: node.formulaExpression,
+    // 부가세 줄은 계산식이 있어도 쓰지 않는다(위 금액이 이긴다).
+    formulaKey: node.id === vatNode?.id ? null : node.formulaKey,
+    formulaExpression: node.id === vatNode?.id ? null : node.formulaExpression,
     note: node.note,
     active: node.active,
     billing: toBilling(node.billing),
   }));
   const nodes = calculateNodes(nodeSnapshots, parameters, periodSeason(period.periodStart));
-  const budgetTree = nodes.map(serializeNode);
+  const rawById = new Map(rawNodes.map((node) => [node.id, node]));
+  const inheritedClosed = closedByAncestor(rawNodes);
+  const parentIds = new Set(rawNodes.map((node) => node.parentId));
+  const projectionLines: ProjectionLine[] = nodes
+    .filter((node) => node.kind === "expense" && !parentIds.has(node.id))
+    .map((node) => {
+      const raw = rawById.get(node.id)!;
+      return {
+        id: node.id,
+        budget: node.budget,
+        actual: node.spent,
+        closed: raw.closed || inheritedClosed.has(node.id),
+        recurringAmount: raw.recurringAmount === null ? null : toNumber(raw.recurringAmount),
+        recurringCount: raw.recurringCount,
+        paidCount: spending.get(node.id)?.paidCount ?? 0,
+      };
+    });
+  const projectionInput = new Map(projectionLines.map((line) => [line.id, line]));
+  const budgetTree = nodes.map((node) => {
+    const line = projectionInput.get(node.id);
+    const raw = rawById.get(node.id)!;
+    return {
+      ...serializeNode(node),
+      // 예산의 부가세 줄: 금액은 이 반기에 들어오는 프로젝트의 부가세(계약별 내역).
+      ...(vat && node.id === vatNode?.id && { vatLines: vat.lines }),
+      // 종료는 어느 단계의 지출 항목에나 둘 수 있다. closed는 자기 표시, closedByParent는 상위 항목이 종료돼서 종료로 보는지.
+      ...(node.kind === "expense" && { closed: raw.closed, closedByParent: inheritedClosed.has(node.id) }),
+      // 아래 값은 가장 아래 지출 항목에만 있다(상위 항목은 합계라 정기 지출을 따로 두지 않는다).
+      ...(line && {
+        recurringAmount: line.recurringAmount ?? undefined,
+        recurringCount: line.recurringCount ?? undefined,
+        paidCount: line.paidCount,
+        projection: projectLine(line),
+      }),
+    };
+  });
   const expenseLines = budgetTree
     .filter((node) => node.kind === "expense" && node.level === "minor")
     .map((node) => ({
@@ -528,7 +749,7 @@ export async function getFinanceOverview(
       date: dateOnly(entry.transactionDate),
       month: entry.month,
       type: entry.type,
-      bucket: entry.bucket,
+      ...bucketView(entry, nodeNames),
       detail: entry.detail,
       income: toNumber(entry.income),
       expense: toNumber(entry.expense),
@@ -540,6 +761,7 @@ export async function getFinanceOverview(
       note: entry.note ?? undefined,
       source: entry.source,
       taxClass: entry.taxClass,
+      contractId: entry.contractId ?? undefined,
     }));
   const income = ledger.reduce((sum, entry) => sum + entry.income, 0);
   const expense = ledger.reduce((sum, entry) => sum + entry.expense, 0);
@@ -556,7 +778,52 @@ export async function getFinanceOverview(
           amount,
         }))
       : undefined;
-  const incomeBudget = incomeLines.reduce((sum, line) => sum + toNumber(line.budget), 0);
+  // 프로젝트 금액(계약). 이 반기 분기의 계약 + 다른 반기 계약 중 이 반기에 들어오는 것(incomingContracts).
+  const periodLabels = new Map(periods.map((item) => [item.id, item.label]));
+  const contractView = (row: (typeof book.rows)[number]) => {
+    const contract = book.raw.get(row.id)!;
+    const input = toContractInput(contract);
+    return {
+      id: row.id,
+      periodId: row.periodId,
+      name: row.name,
+      type: input.type,
+      status: input.status,
+      contractDate: input.contractDate ?? undefined,
+      schedule: input.schedule,
+      // 직접 정한 용역비 지급 달(없으면 입금 반기 말 달 — 계산값은 payoutMonth).
+      payoutMonthInput: contract.payoutMonth ?? undefined,
+      memberCount: contract.memberCount ?? undefined,
+      note: contract.note ?? undefined,
+      pastProjectId: contract.pastProjectId ?? undefined,
+      quarter: row.quarter,
+      incomeGroup: row.group,
+      // 입금 반기. receiptPeriodInput은 직접 정한 값('미리 입금됨'), receivedOnInput은 직접 적은 입금일.
+      receiptPeriodId: row.receipt.periodId,
+      receiptPeriodLabel: periodLabels.get(row.receipt.periodId) ?? row.receipt.periodId,
+      receiptSource: row.receipt.source,
+      receiptPeriodInput: contract.receiptPeriodId ?? undefined,
+      receivedOnInput: contract.receivedOn ? dateOnly(contract.receivedOn) : undefined,
+      // 이 반기에 들어오는(들어온) 돈.
+      landingHere: row.plan.filter((item) => item.periodId === periodId).reduce((sum, item) => sum + item.amount, 0),
+      ...row.numbers,
+    };
+  };
+  const contracts = book.rows.filter((row) => row.periodId === periodId).map(contractView);
+  const incomingContracts = landing.filter((row) => row.periodId !== periodId).map(contractView);
+  // 예상 잔액: 수입은 수입 계획 줄(프로젝트 줄 포함)로만 센다. 계약은 이 반기에 들어오는 것의 부가세·용역비만 뺀다.
+  // 예산에 '부가세' 줄이 있으면 부가세는 그 줄(남은 예산)로 빠지므로 계약에서는 용역비만 뺀다(두 번 빼지 않는다).
+  const { lines: _lines, ...projection } = projectPeriod({
+    currentCash,
+    lines: projectionLines,
+    contracts: projectContracts(landing.map((row) => row.numbers), { vatInBudget: Boolean(vat) }),
+    incomes: allIncomeLines.map((line) => ({
+      budget: line.budget,
+      actual: incomeByBucket.get(line.name) ?? 0,
+      closed: line.closed,
+    })),
+  });
+  const incomeBudget = allIncomeLines.reduce((sum, line) => sum + line.budget, 0);
   // 지출 예산도 저장값 대신 예산 트리(대분류 합계)에서 계산한다. 저장값은 가져오기 등으로 어긋날 수 있다.
   const expenseBudget = budgetTree
     .filter((node) => node.parentId === null && node.kind === "expense")
@@ -609,12 +876,16 @@ export async function getFinanceOverview(
     actual,
     variance,
     remaining,
+    projection,
+    contracts,
+    incomingContracts,
+    contractRules: book.rules,
     budgetTree,
     parameters,
     derivedParameters,
     budgetLines: expenseLines,
-    incomeLines: incomeLines.map((line) => {
-      const budget = toNumber(line.budget);
+    incomeLines: allIncomeLines.map((line) => {
+      const budget = line.budget;
       const lineActual = incomeByBucket.get(line.name) ?? 0;
       return {
         id: line.id,
@@ -626,6 +897,10 @@ export async function getFinanceOverview(
         sortOrder: line.sortOrder,
         note: line.note ?? undefined,
         taxClass: line.taxClass,
+        closed: line.closed,
+        // 프로젝트 줄: 계획 금액은 이 반기에 들어올 계약 합계다(손으로 고치지 않는다).
+        byContract: Boolean(line.contracts),
+        contracts: line.contracts,
       };
     }),
     monthlyFlows: monthlyFlows.map((flow) => {
@@ -642,7 +917,17 @@ export async function getFinanceOverview(
       };
     }),
     ledger,
-    ...accountingView(accountingSummaries, rawLedger),
+    // 내용(내역명)으로 항목을 추천하는 데 쓰는 지난 반기 기록. 거래를 적는 사람(편집 권한)에게만.
+    categoryHints: viewer.canEdit
+      ? await db.nutLedgerEntry.findMany({
+          where: { periodId: { not: periodId } },
+          select: { type: true, bucket: true, detail: true },
+          distinct: ["type", "bucket", "detail"],
+          orderBy: { transactionDate: "desc" },
+          take: 3000,
+        })
+      : [],
+    ...accountingView(accountingSummaries, rawLedger, nodeNames),
     refundAccounts: refundAccounts.map((account) => ({
       id: account.id,
       name: account.name,
@@ -662,7 +947,9 @@ export async function getFinanceOverview(
         detail: claim.detail,
         amount: toNumber(claim.amount),
         claimant: claim.claimant,
-        bucket: claim.bucket,
+        claimantPersonId: (claim.memberId && claimants.get(claim.memberId)?.personId) || undefined,
+        claimantPhoto: (claim.memberId && claimants.get(claim.memberId)?.photo) || undefined,
+        ...bucketView(claim, nodeNames),
         status: claim.status,
         source: claim.source,
         prepaid: claim.prepaid,
@@ -701,6 +988,72 @@ export async function getFinanceOverview(
           vat: 0,
           totalTax: 0,
         },
+  };
+}
+
+// ---------- 예상 잔액 ----------
+// 반기 말에 남을 돈 = 지금 잔액 + 들어올 돈 − 나갈 돈.
+// 지출 항목마다 반기 말까지 쓸 돈(expected)을 이렇게 본다:
+//   종료        → 지금까지 쓴 돈. 남은 예산은 풀리고, 넘긴 돈은 그대로 확정.
+//   정기 지출   → 쓴 돈 + 회당 금액 × 남은 횟수(총 횟수 − 지출 건수).
+//   아무것도 없음 → max(예산, 쓴 돈). 남은 예산은 다 쓴다고 본다(보수적으로).
+// 수입은 종료면 받은 돈 그대로, 아니면 max(계획, 받은 돈).
+export type ProjectionBasis = "closed" | "recurring" | "budget";
+
+export type ProjectionLine = {
+  id: string;
+  budget: number;
+  actual: number;
+  closed: boolean;
+  recurringAmount: number | null;
+  recurringCount: number | null;
+  // 이 항목으로 기록된 지출 건수. 정기 지출의 남은 횟수를 셀 때만 쓴다.
+  paidCount: number;
+};
+
+export function projectLine(line: ProjectionLine) {
+  const recurring = !line.closed && line.recurringAmount && line.recurringCount;
+  const remainingCount = recurring ? Math.max(0, line.recurringCount! - line.paidCount) : 0;
+  const basis: ProjectionBasis = line.closed ? "closed" : recurring ? "recurring" : "budget";
+  const expected =
+    basis === "closed"
+      ? line.actual
+      : basis === "recurring"
+        ? line.actual + line.recurringAmount! * remainingCount
+        : Math.max(line.budget, line.actual);
+  // overrun > 0이면 반기 말에 예산을 그만큼 넘긴다(초과 예상), < 0이면 남긴다.
+  return { basis, expected, toSpend: expected - line.actual, overrun: expected - line.budget, remainingCount };
+}
+
+export function projectPeriod(input: {
+  currentCash: number;
+  lines: ProjectionLine[];
+  incomes: Array<{ budget: number; actual: number; closed: boolean }>;
+  // 이 반기에 들어오는 프로젝트 계약(projectContracts). 들어올 돈은 수입 계획의 프로젝트 줄(incomes)에 이미 있어서
+  // 여기서는 나갈 돈(부가세·용역비)만 뺀다 — 같은 돈을 두 번 세지 않는다.
+  contracts?: ReturnType<typeof projectContracts>;
+}) {
+  const contracts = input.contracts ?? projectContracts([]);
+  const lines = input.lines.map((line) => ({ id: line.id, ...projectLine(line) }));
+  const sum = (basis: ProjectionBasis) =>
+    lines.filter((line) => line.basis === basis).reduce((total, line) => total + line.toSpend, 0);
+  const incomeToCome = input.incomes
+    .filter((line) => !line.closed)
+    .reduce((total, line) => total + Math.max(0, line.budget - line.actual), 0);
+  const budgetRest = sum("budget");
+  const scheduled = sum("recurring");
+  // 종료한 항목이 예산보다 덜 쓴 돈(+) 또는 더 쓴 돈(−). 이미 지금 잔액에 들어 있어 설명용이다.
+  const closedSaved = -lines.filter((line) => line.basis === "closed").reduce((total, line) => total + line.overrun, 0);
+  return {
+    currentCash: input.currentCash,
+    incomeToCome,
+    budgetRest,
+    scheduled,
+    closedSaved,
+    overrun: lines.reduce((total, line) => total + Math.max(0, line.overrun), 0),
+    contracts,
+    closing: input.currentCash + incomeToCome - budgetRest - scheduled - contracts.toPay,
+    lines,
   };
 }
 
@@ -827,6 +1180,8 @@ export async function createBudgetNode(
   },
 ) {
   return prisma.$transaction(async (tx) => {
+    if (input.formulaExpression)
+      checkFormula(input.formulaExpression, parameterValues(await tx.nutBudgetParameter.findMany({ where: { periodId } })));
     const last = await tx.nutBudgetNode.findFirst({
       where: { periodId, active: true, parentId: input.parentId, level: input.level },
       orderBy: { sortOrder: "desc" },
@@ -872,20 +1227,44 @@ export async function updateBudgetNode(
     sortOrder: number;
     active: boolean;
     billing: Billing;
+    closed: boolean;
+    recurringAmount: number | null;
+    recurringCount: number | null;
   }>,
 ) {
   return prisma.$transaction(async (tx) => {
     const before = await tx.nutBudgetNode.findUniqueOrThrow({ where: { id } });
+    if (input.formulaExpression)
+      checkFormula(
+        input.formulaExpression,
+        parameterValues(await tx.nutBudgetParameter.findMany({ where: { periodId: before.periodId } })),
+      );
+    const renamed = input.name !== undefined && input.name !== before.name;
+    const deleting = input.active === false && before.active;
+    // 이름을 바꾸거나 지우기 전에, 예전 이름으로만 이어지던 행을 id로 잇는다.
+    // 이름은 거래·청구서에 기록 당시 이름으로 남기고 고치지 않는다 — 화면은 id로 지금 이름을 보여준다.
+    if (renamed || deleting) await linkByName(tx, before.periodId);
+    if (deleting) {
+      const [entries, claims] = await Promise.all([
+        tx.nutLedgerEntry.count({ where: { budgetNodeId: id } }),
+        tx.nutClaim.count({ where: { budgetNodeId: id } }),
+      ]);
+      if (entries || claims)
+        throw new ClaimStateError(
+          `'${before.name}' 항목에 연결된 ${[entries && `거래 ${entries}건`, claims && `청구서 ${claims}건`].filter(Boolean).join("·")}이 있어 지울 수 없습니다. ` +
+            "거래 내역·청구서에서 다른 예산 항목으로 바꾼 뒤 지우세요.",
+        );
+    }
     await tx.nutBudgetNode.update({
       where: { id },
-      data: { ...input, ...(input.budget === undefined ? {} : { budget: BigInt(input.budget) }) },
+      data: {
+        ...input,
+        ...(input.budget === undefined ? {} : { budget: BigInt(input.budget) }),
+        ...(input.recurringAmount === undefined
+          ? {}
+          : { recurringAmount: input.recurringAmount === null ? null : BigInt(input.recurringAmount) }),
+      },
     });
-    // 이름을 바꾸면 그 항목으로 기록된 회계 내역도 같이 바꿔야 실제 지출 집계가 끊기지 않는다.
-    if (input.name && input.name !== before.name)
-      await tx.nutLedgerEntry.updateMany({
-        where: { periodId: before.periodId, bucket: before.name },
-        data: { bucket: input.name },
-      });
     await syncBudgetRollups(tx, before.periodId);
     return before.periodId;
   });
@@ -909,6 +1288,8 @@ type LedgerInput = {
   date: string;
   type: "income" | "expense";
   bucket: string;
+  // 지출의 예산 항목 id. 주면 bucket은 그 항목의 지금 이름이 된다. 없으면 bucket 이름으로 찾는다.
+  budgetNodeId?: string | null;
   detail: string;
   amount: number;
   claimant?: string | null;
@@ -945,11 +1326,14 @@ async function assertTeamInPeriod(db: DbClient, teamId: string | null | undefine
 // 잔액·실제 지출·수입 합계는 모두 조회 때 회계 내역에서 계산하므로 행만 쓰면 된다.
 async function insertLedgerEntry(tx: Prisma.TransactionClient, periodId: string, input: LedgerInput) {
   await assertTeamInPeriod(tx, input.teamId, periodId);
+  const { bucket, budgetNodeId } = await resolveBudgetNode(tx, periodId, input);
   return tx.nutLedgerEntry.create({
     data: {
       id: `ledger-${crypto.randomUUID()}`,
       periodId,
       ...ledgerData(input),
+      bucket,
+      budgetNodeId,
       balance: 0n,
       source: input.source ?? "Manual",
     },
@@ -976,7 +1360,20 @@ export async function updateLedgerEntry(id: string, input: Partial<LedgerInput>)
     ...Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)),
   };
   await assertTeamInPeriod(prisma, merged.teamId, before.periodId);
-  await prisma.nutLedgerEntry.update({ where: { id }, data: ledgerData(merged) });
+  // 항목(이름·id)이나 수입/지출을 바꿀 때만 다시 잇는다. 같은 항목 그대로면 기록 당시 이름을 남긴다.
+  let link = { bucket: before.bucket, budgetNodeId: before.budgetNodeId };
+  if (input.bucket !== undefined || input.budgetNodeId !== undefined || merged.type !== before.type) {
+    const resolved = await resolveBudgetNode(prisma, before.periodId, {
+      type: merged.type,
+      bucket: merged.bucket,
+      budgetNodeId: input.budgetNodeId,
+    });
+    link = resolved.budgetNodeId && resolved.budgetNodeId === before.budgetNodeId ? link : resolved;
+  }
+  await prisma.nutLedgerEntry.update({
+    where: { id },
+    data: { ...ledgerData(merged), bucket: link.bucket, budgetNodeId: link.budgetNodeId },
+  });
   return before.periodId;
 }
 
@@ -1018,6 +1415,8 @@ export async function createClaim(
   },
 ) {
   const id = input.id ?? `claim-${crypto.randomUUID()}`;
+  // Slack 양식에 적힌 항목 이름이 그 반기 항목과 맞으면 바로 잇는다('미분류'는 맞는 항목이 없어 비운다).
+  const { budgetNodeId } = await resolveBudgetNode(prisma, periodId, { type: "expense", bucket: input.bucket });
   await prisma.nutClaim.upsert({
     where: { id },
     update: {},
@@ -1030,6 +1429,7 @@ export async function createClaim(
       detail: input.detail,
       amount: BigInt(Math.max(0, Math.round(input.amount))),
       bucket: input.bucket,
+      budgetNodeId,
       bankAccount: input.bankAccount || null,
       prepaid: input.payMethod === "personal_card",
       payMethod: input.payMethod,
@@ -1047,19 +1447,27 @@ export async function createClaim(
 export async function actOnClaim(
   id: string,
   action:
-    | { type: "approve"; bucket?: string }
+    | { type: "approve"; bucket?: string; budgetNodeId?: string }
     | { type: "reject"; reason: string }
     | { type: "reopen" }
     | { type: "card"; payMethod: PayMethod }
     | { type: "taxInvoice"; value: boolean }
-    | { type: "pay"; date: string; bucket?: string; teamId?: string | null },
+    | { type: "pay"; date: string; bucket?: string; budgetNodeId?: string; teamId?: string | null },
   reviewerMemberId: string,
 ) {
   return prisma.$transaction(async (tx) => {
-    const found = await tx.nutClaim.findUniqueOrThrow({ where: { id } });
-    // 승인·지급하면서 예산 항목을 정할 수 있다(Slack 청구서는 '미분류'로 들어온다).
-    const bucket = "bucket" in action && action.bucket ? action.bucket : found.bucket;
-    const claim = { ...found, bucket };
+    const claim = await tx.nutClaim.findUniqueOrThrow({ where: { id } });
+    // 승인·지급하면서 예산 항목을 정할 수 있다(Slack 청구서는 '미분류'로 들어온다). 화면은 항목 id를 보낸다.
+    // 안 고르면 이미 이은 항목(지금 이름) 또는 적힌 이름 그대로.
+    const pickLink = () => {
+      const picked: { bucket?: string; budgetNodeId?: string } = action.type === "approve" || action.type === "pay" ? action : {};
+      return resolveBudgetNode(tx, claim.periodId, {
+        type: "expense",
+        ...(picked.budgetNodeId || picked.bucket
+          ? { budgetNodeId: picked.budgetNodeId, bucket: picked.bucket }
+          : { budgetNodeId: claim.budgetNodeId, bucket: claim.bucket }),
+      });
+    };
     const reviewed = { reviewedByMemberId: reviewerMemberId, reviewedAt: new Date() };
     if (action.type === "card") {
       // 결제 수단은 상태와 상관없이 고친다(Slack 양식에서 잘못 체크한 경우).
@@ -1068,7 +1476,8 @@ export async function actOnClaim(
       await tx.nutClaim.update({ where: { id }, data: { taxInvoice: action.value } });
     } else if (action.type === "approve") {
       if (claim.status !== "review") throw new ClaimStateError("검토 중인 청구서만 승인할 수 있습니다.");
-      await tx.nutClaim.update({ where: { id }, data: { status: "approved", bucket, rejectReason: null, ...reviewed } });
+      const { bucket, budgetNodeId } = await pickLink();
+      await tx.nutClaim.update({ where: { id }, data: { status: "approved", bucket, budgetNodeId, rejectReason: null, ...reviewed } });
     } else if (action.type === "reject") {
       if (claim.status === "paid") throw new ClaimStateError("이미 지급한 청구서는 반려할 수 없습니다. 먼저 지급을 취소하세요.");
       await tx.nutClaim.update({ where: { id }, data: { status: "rejected", rejectReason: action.reason, ...reviewed } });
@@ -1078,25 +1487,24 @@ export async function actOnClaim(
     } else {
       if (claim.status !== "review" && claim.status !== "approved")
         throw new ClaimStateError("검토 중이거나 승인된 청구서만 지급할 수 있습니다.");
-      if (bucket === "미분류") throw new ClaimStateError("지급하기 전에 예산 항목을 정하세요.");
-      const node = await tx.nutBudgetNode.findFirst({
-        where: { periodId: claim.periodId, active: true, kind: "expense", name: claim.bucket },
-      });
+      const { bucket, budgetNodeId, node } = await pickLink();
+      if (!budgetNodeId && bucket === "미분류") throw new ClaimStateError("지급하기 전에 예산 항목을 정하세요.");
       const entry = await insertLedgerEntry(tx, claim.periodId, {
         date: action.date,
         type: "expense",
-        bucket: claim.bucket,
+        bucket,
+        budgetNodeId,
         detail: claim.detail,
         amount: toNumber(claim.amount),
         claimant: claim.claimant,
         note: null,
         source: "청구서",
-        taxClass: node?.taxClass ?? "tax_deductible_expense",
+        taxClass: node?.kind === "expense" ? node.taxClass : "tax_deductible_expense",
         teamId: action.teamId ?? null,
       });
       await tx.nutClaim.update({
         where: { id },
-        data: { status: "paid", bucket, paidAt: new Date(), ledgerEntryId: entry.id, ...reviewed },
+        data: { status: "paid", bucket, budgetNodeId, paidAt: new Date(), ledgerEntryId: entry.id, ...reviewed },
       });
     }
     return claim.periodId;
@@ -1116,9 +1524,20 @@ export async function saveAccountingSummary(
     supportBudget: number;
     technicalBudget: number;
     note?: string | null;
+    // 프로젝트 팀의 DH 프로젝트(dh.past_projects.id). undefined면 그대로, null이면 연결을 푼다.
+    pastProjectId?: string | null;
   },
 ) {
+  assertTeamProject(input.scope, input.pastProjectId);
   return prisma.$transaction(async (tx) => {
+    if (input.pastProjectId) {
+      await assertProjectExists(tx, input.pastProjectId);
+      const taken = await tx.nutAccountingSummary.findFirst({
+        where: { pastProjectId: input.pastProjectId, id: { not: input.id ?? "" } },
+        select: { name: true },
+      });
+      if (taken) throw new ClaimStateError(`이 프로젝트에는 이미 팀 지원비('${taken.name}')가 있습니다.`);
+    }
     if (input.id) {
       const before = await tx.nutAccountingSummary.findUniqueOrThrow({ where: { id: input.id } });
       await tx.nutAccountingSummary.update({
@@ -1129,6 +1548,7 @@ export async function saveAccountingSummary(
           supportBudget: BigInt(input.supportBudget),
           technicalBudget: BigInt(input.technicalBudget),
           note: input.note ?? null,
+          pastProjectId: input.pastProjectId,
         },
       });
       return before.periodId;
@@ -1146,6 +1566,7 @@ export async function saveAccountingSummary(
         technicalSpent: 0n,
         entryCount: 0,
         note: input.note ?? null,
+        pastProjectId: input.pastProjectId ?? null,
       },
     });
     return periodId;
@@ -1164,13 +1585,16 @@ export async function deleteAccountingSummary(id: string) {
 
 // 새 반기는 이전 반기의 예산 구조·변수·운영팀 목록을 복사해서 시작한다(실제 지출은 0).
 // 기초 잔액은 0이다. 이전 반기 잔액은 새 반기에 '잔금' 수입(잔금 인계)으로 들어온다(19기의 '26-1 잔금'처럼).
+// carryOver(보통 이전 반기의 예상 잔액)를 주면 그 잔금 줄의 계획 금액으로 쓴다(carryOverLine).
 // 일회성(once) 항목과, 하위 항목이 모두 일회성이라 비게 되는 상위 항목은 복사하지 않는다.
+// 종료 표시는 반기마다 새로 정하므로 복사하지 않고, 정기 지출(회당 금액 × 횟수)은 다음 반기도 같을 테니 복사한다.
 export async function createPeriod(input: {
   id: string;
   label: string;
   start: string;
   end: string;
   copyFromId: string;
+  carryOver?: number;
 }) {
   return prisma.$transaction(async (tx) => {
     const source = await tx.nutFinancePeriod.findUniqueOrThrow({ where: { id: input.copyFromId } });
@@ -1210,6 +1634,7 @@ export async function createPeriod(input: {
         parentId: node.parentId ? (newIds.get(node.parentId) ?? null) : null,
         periodId: input.id,
         spent: 0n,
+        closed: false,
       })),
     });
     await tx.nutAccountingSummary.createMany({
@@ -1217,23 +1642,50 @@ export async function createPeriod(input: {
         ...team,
         id: `accounting-${crypto.randomUUID()}`,
         periodId: input.id,
+        pastProjectId: null,
         supportSpent: 0n,
         technicalSpent: 0n,
         entryCount: 0,
       })),
     });
-    await tx.nutIncomeLine.createMany({
-      data: incomeLines.map((line) => ({
-        ...line,
-        name: advanceNames(line.name),
-        id: `income-${crypto.randomUUID()}`,
-        periodId: input.id,
-        actual: 0n,
-      })),
-    });
+    const copied = incomeLines.map((line) => ({
+      ...line,
+      name: advanceNames(line.name),
+      id: `income-${crypto.randomUUID()}`,
+      periodId: input.id,
+      actual: 0n,
+      closed: false,
+    }));
+    const carry = input.carryOver === undefined ? null : carryOverLine(copied.map((line) => line.name), source, input.carryOver);
+    if (carry) {
+      const found = copied.find((line) => line.name === carry.name);
+      if (found) Object.assign(found, { budget: BigInt(carry.budget), note: carry.note });
+      else
+        copied.push({
+          id: `income-${crypto.randomUUID()}`,
+          periodId: input.id,
+          name: carry.name,
+          budget: BigInt(carry.budget),
+          actual: 0n,
+          sortOrder: 0,
+          note: carry.note,
+          taxClass: "taxable_gain",
+          closed: false,
+        });
+    }
+    await tx.nutIncomeLine.createMany({ data: copied });
     await syncBudgetRollups(tx, input.id);
     return input.id;
   });
+}
+
+// 이전 반기 잔액은 새 반기의 '잔금' 수입 줄(예: 2026-2h → '26-2 잔금')로 계획한다. 기초 잔액(openingCash)은 0 그대로 —
+// 잔금은 인계될 때 수입으로 기록되므로 기초 잔액에도 넣으면 두 번 세게 된다.
+// 이미 복사된 잔금 줄이 있으면 그 줄의 계획 금액을 바꾸고, 없으면 새로 만든다.
+export function carryOverLine(names: string[], source: { id: string; label: string }, amount: number) {
+  const name = names.find((item) => item.includes("잔금")) ?? `${source.id.slice(2, 4)}-${source.id.slice(5, 6)} 잔금`;
+  const budget = Math.max(0, Math.round(amount));
+  return { name, budget, note: `${source.label} 예상 잔액에서 이월(${budget.toLocaleString("ko-KR")}원)` };
 }
 
 export function nodesToCarry<T extends { id: string; parentId: string | null; billing: string }>(nodes: T[]) {
@@ -1289,16 +1741,39 @@ export async function deleteRefundAccount(id: string) {
   await prisma.nutRefundAccount.delete({ where: { id } });
 }
 
+// '모두 저장': 새 계좌 여러 개를 한 번에 만든다(하나라도 실패하면 아무것도 안 만든다).
+export async function createRefundAccounts(
+  inputs: { name: string; cohort?: string | null; email?: string | null; bankAccount: string }[],
+) {
+  await prisma.nutRefundAccount.createMany({
+    data: inputs.map((input) => ({
+      id: `refund-${crypto.randomUUID()}`,
+      name: input.name,
+      cohort: input.cohort || null,
+      email: input.email ? input.email.toLowerCase() : null,
+      bankAccount: input.bankAccount,
+    })),
+  });
+}
+
+// 기수 통째로 지우기. 화면이 보여준 행만 지운다.
+export async function deleteRefundAccounts(ids: string[]) {
+  await prisma.nutRefundAccount.deleteMany({ where: { id: { in: ids } } });
+}
+
 // ---------- 수입 계획 ----------
 // 실제 수입은 조회 때 같은 이름의 회계 수입에서 계산한다. 이름을 바꾸면 그 이름으로 기록된 수입도 같이 바꾼다.
 
-export async function saveIncomeLine(periodId: string, input: { id?: string; name: string; budget: number; note?: string | null }) {
+export async function saveIncomeLine(
+  periodId: string,
+  input: { id?: string; name: string; budget: number; note?: string | null; closed?: boolean },
+) {
   return prisma.$transaction(async (tx) => {
     if (input.id) {
       const before = await tx.nutIncomeLine.findUniqueOrThrow({ where: { id: input.id } });
       await tx.nutIncomeLine.update({
         where: { id: input.id },
-        data: { name: input.name, budget: BigInt(input.budget), note: input.note ?? null },
+        data: { name: input.name, budget: BigInt(input.budget), note: input.note ?? null, closed: input.closed },
       });
       if (before.name !== input.name)
         await tx.nutLedgerEntry.updateMany({

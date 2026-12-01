@@ -10,10 +10,10 @@ import {
   Segmented,
   Space,
   Table,
-  Typography,
 } from "antd";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
+import { PersonLink } from "../../lib/PersonLink";
 import { HrNav } from "../components/HrNav";
 import { EditRequestDiff } from "../components/EditRequestDiff";
 import { EditRequestStatusTag } from "../components/EditRequestStatusTag";
@@ -30,6 +30,7 @@ import {
 import { summarizeDiff } from "../lib/editRequestDisplay";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
+import { PageHeader } from "@/components/ui/page-header";
 
 type StatusFilter = "all" | EditRequestStatus;
 
@@ -37,7 +38,8 @@ type StatusFilter = "all" | EditRequestStatus;
 // 요청은 서버가 다른 검토자에게 넘기도록 거절한다. 벤치마크는
 // AdminMembers.tsx(Table+rowSelection 체크박스+Modal) 패턴(§12.4, 원래
 // 참고하려던 dh SourcingPage.tsx는 개편으로 없어짐).
-export function AdminQueue() {
+// embedded: PR 묶음의 '승인 요청' 화면(/pr/approvals) 안에 탭으로 넣을 때 — 겉옷(AppShell·제목·HR 탭) 없이 본문만.
+export function AdminQueue({ embedded = false }: { embedded?: boolean } = {}) {
   const session = useSession();
   const navigate = useNavigate();
   const { message, modal } = AntApp.useApp();
@@ -192,18 +194,8 @@ export function AdminQueue() {
     );
   }
 
-  return (
-    <AppShell role={me.role} current="hr">
-      <main>
-        <div className="row section-gap">
-          <Typography.Title level={3} style={{ marginBottom: 4 }}>
-            승인 큐
-          </Typography.Title>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
-
-        <HrNav me={me} />
-
+  const body = (
+      <>
         <div className="filters">
           <Segmented
             value={statusFilter}
@@ -261,7 +253,22 @@ export function AdminQueue() {
               }),
             }}
             columns={[
-              { title: "요청자", dataIndex: "requesterName" },
+              {
+                title: "요청자",
+                dataIndex: "requesterName",
+                render: (_, record) => (
+                  // 행을 누르면 상세가 열리므로 프로필 링크는 행 클릭을 막는다.
+                  <span onClick={(event) => event.stopPropagation()}>
+                    <PersonLink
+                      avatar
+                      name={record.requesterName}
+                      cohort={record.requesterCohort}
+                      personId={record.requesterPersonId}
+                      photo={record.requesterPhoto}
+                    />
+                  </span>
+                ),
+              },
               {
                 title: "기수",
                 dataIndex: "requesterCohort",
@@ -334,6 +341,15 @@ export function AdminQueue() {
             />
           )}
         </Modal>
+      </>
+  );
+  if (embedded) return body;
+  return (
+    <AppShell role={me.role} current="hr">
+      <main>
+        <PageHeader eyebrow="ALUMNI DIRECTORY" title="승인 큐" />
+        <HrNav me={me} />
+        {body}
       </main>
     </AppShell>
   );

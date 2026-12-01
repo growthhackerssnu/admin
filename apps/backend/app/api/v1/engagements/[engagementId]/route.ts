@@ -1,0 +1,63 @@
+import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
+import { successBody } from "@/dh/lib/listup/errors";
+import { requireExternalReader } from "@/dh/lib/humanReview/access";
+import {
+  assertPeople,
+  changeEngagementStage,
+  engagementInclude,
+  memberNames,
+  parseDate,
+  parseInput,
+  serializeEngagement,
+  stageInputOf,
+  updateEngagementInput,
+} from "@/dh/lib/crm/engagement";
+import { ApiError } from "@/dh/lib/errors";
+import { prisma } from "@/lib/prisma";
+import { queueNotionPush } from "@/dh/lib/crm/notionPipeline";
+
+// PATCH /engagements/{id} — 단계·담당자·상대 담당자·분기·다음 할 일을 고친다. 대외협력 팀원 누구나.
+// 단계를 바꾸면 활동 기록에 단계 변경이 자동으로 남는다. 마지막에 저장한 값이 남는다(버전 검사 없음, 보드와 같다).
+// 대협봇 컨택의 출처는 바꿀 수 없다(발송 기록과 이어져 있다). 우선순위는 노션 수주 현황의 우선순위와 같은 값이다.
+export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, { member, params }) => {
+  requireExternalReader(member);
+  const input = parseInput(updateEngagementInput, await req.json().catch(() => null), "컨택 정보를 다시 확인해주세요.");
+  const engagement = await prisma.$transaction(async (tx) => {
+    const current = await tx.engagement.findUnique({ where: { id: params.engagementId }, include: engagementInclude });
+    if (!current) throw new ApiError("NOT_FOUND", "컨택을 찾을 수 없습니다.");
+    if (input.source && current.source === "outbound_bot")
+      throw new ApiError("STATE_CONFLICT", "대협봇 컨택의 출처는 바꿀 수 없습니다.");
+    await assertPeople(tx, current.companyId, {
+      memberIds: [input.ownerId, input.researcherId].filter((v): v is string => Boolean(v)),
+      contactIds: input.counterpartContactId ? [input.counterpartContactId] : [],
+    });
+    if (input.targetQuarterId && !(await tx.targetQuarter.findUnique({ where: { id: input.targetQuarterId } })))
+      throw new ApiError("VALIDATION_ERROR", "목표 분기를 다시 선택해주세요.");
+    await tx.engagement.update({
+      where: { id: current.id },
+      data: {
+        ...(input.source ? { source: input.source } : {}),
+        ...(input.ownerId ? { ownerId: input.ownerId } : {}),
+        ...(input.counterpartContactId !== undefined ? { counterpartContactId: input.counterpartContactId } : {}),
+        ...(input.targetQuarterId !== undefined ? { targetQuarterId: input.targetQuarterId } : {}),
+        ...(input.startedAt ? { startedAt: parseDate(input.startedAt) } : {}),
+        ...(input.nextAction !== undefined ? { nextAction: input.nextAction || null } : {}),
+        ...(input.nextActionDueDate !== undefined
+          ? { nextActionDueDate: input.nextActionDueDate ? parseDate(input.nextActionDueDate) : null }
+          : {}),
+        ...(input.priority !== undefined ? { priority: input.priority } : {}),
+        ...(input.researcherId !== undefined ? { researcherId: input.researcherId } : {}),
+        ...(input.lostReason !== undefined ? { lostReason: input.lostReason } : {}),
+        ...(input.recontactOn !== undefined ? { recontactOn: input.recontactOn ? parseDate(input.recontactOn) : null } : {}),
+        ...(input.contractSignedAt !== undefined
+          ? { contractSignedAt: input.contractSignedAt ? parseDate(input.contractSignedAt) : null }
+          : {}),
+      },
+    });
+    if (input.stage) await changeEngagementStage(tx, { id: current.id, ...stageInputOf(current) }, input.stage, member.id);
+    return tx.engagement.findUniqueOrThrow({ where: { id: current.id }, include: engagementInclude });
+  });
+  // 저장한 뒤 노션 수주 현황에 맞춘다(비동기, 실패는 컨택의 "노션 동기화 실패"로 보인다).
+  await queueNotionPush(engagement.id);
+  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, [engagement.ownerId]))) };
+});

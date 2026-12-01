@@ -1,7 +1,7 @@
 import { PersonLink } from "../../lib/PersonLink";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import {
   App as AntApp,
@@ -10,7 +10,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Popover,
   Segmented,
   Select,
   Skeleton,
@@ -26,6 +25,7 @@ import {
   addMember,
   ApiClientError,
   changeMemberRole,
+  cohortToAlumni,
   deactivateMembers,
   getMe,
   listAdminMembers,
@@ -34,10 +34,13 @@ import {
   type OpsRole,
   type OpsRoleAssignment,
 } from "../lib/api";
+import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft } from "../lib/opsRoles";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import "./AdminMembers.css";
+import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
+import { PageHeader } from "@/components/ui/page-header";
 
 const ROLE_LABEL: Record<AdminMember["role"], string> = {
   admin: "admin",
@@ -175,51 +178,6 @@ function draftFor(m: AdminMember): OpsRoleDraft {
 
 // 노션처럼 칸을 눌러 그 자리에서 고치는 칸. 누르면 content가 팝오버로 열린다.
 // editable이 false(관리자 계정 등)면 그냥 보여주기만 한다.
-function InlineCell({
-  open,
-  onOpenChange,
-  editable,
-  content,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  editable: boolean;
-  content: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  if (!editable) return <>{children}</>;
-  return (
-    <Popover
-      open={open}
-      onOpenChange={onOpenChange}
-      trigger="click"
-      placement="bottomLeft"
-      arrow={false}
-      content={content}
-      destroyOnHidden
-    >
-      <div
-        role="button"
-        tabIndex={0}
-        className={
-          open ? "inline-edit-cell inline-edit-cell-open" : "inline-edit-cell"
-        }
-        // 칸을 눌러도 행 선택이 바뀌지 않게 한다.
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            onOpenChange(true);
-          }
-        }}
-      >
-        {children}
-      </div>
-    </Popover>
-  );
-}
-
 function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleString("ko-KR") : "—";
 }
@@ -264,11 +222,15 @@ export function AdminMembers() {
     initialTeams: [],
   });
   const [adding, setAdding] = useState(false);
+  // 기수 단위 alumni 전환 모달: 고른 기수(undefined면 닫힘).
+  const [alumniCohort, setAlumniCohort] = useState<number>();
   const [newMember, setNewMember] = useState<{
     name: string;
     cohort: number | null;
     email: string;
   }>({ name: "", cohort: null, email: "" });
+  // 운영팀 칸은 고르는 즉시 저장한다. 연달아 고르면 요청이 뒤섞이지 않게 차례로 보낸다.
+  const opsSaveQueue = useRef<Promise<void>>(Promise.resolve());
 
   const token = session?.access_token;
 
@@ -279,6 +241,7 @@ export function AdminMembers() {
     try {
       const result = await listAdminMembers(token);
       setMembers(result.items);
+      return result.items;
     } catch (e) {
       setError(
         e instanceof ApiClientError ? e.message : "명단을 불러오지 못했습니다.",
@@ -379,6 +342,26 @@ export function AdminMembers() {
       value: cohort,
       label: cohort ? `${cohort}기` : "기수 없음",
     }));
+  // 기수 단위 alumni 전환: acting이 남아 있는 기수들(오래된 순). 맨 앞이 지금 운영 기수다.
+  const actingOf = (cohort: number) =>
+    (members ?? []).filter((m) => m.role === "acting" && Number(m.cohort) === cohort);
+  const actingCohorts = [
+    ...new Set(
+      (members ?? [])
+        .filter((m) => m.role === "acting" && Number(m.cohort) > 0)
+        .map((m) => Number(m.cohort)),
+    ),
+  ].sort((a, b) => a - b);
+  const alumniTargets = alumniCohort ? actingOf(alumniCohort) : [];
+  // 백엔드(cohortAlumniTargets)와 같은 기준: 다른 기수에 활성 acting이 없으면 거부된다.
+  const onlyActingCohort = !(members ?? []).some(
+    (m) =>
+      m.role === "acting" &&
+      m.active &&
+      Number(m.cohort) > 0 &&
+      Number(m.cohort) !== alumniCohort,
+  );
+
   const opsFilterOptions = [
     ...OFFICE_GROUPS.map((group) => ({
       label: group.label,
@@ -396,7 +379,8 @@ export function AdminMembers() {
     },
     { value: UNASSIGNED, label: "미지정 (acting인데 직책·팀 없음)" },
   ];
-  const visibleMembers = (members ?? []).filter((m) => {
+  // 기본 순서는 기수 내림차순 → 홈페이지 임원 순 → 이름. 칸 정렬을 고르면 표가 그 위에 다시 정렬한다.
+  const visibleMembers = [...(members ?? [])].sort(compareMembersDefault).filter((m) => {
     if (cohortFilter.length > 0 && !cohortFilter.includes(m.cohort ?? ""))
       return false;
     if (
@@ -536,22 +520,45 @@ export function AdminMembers() {
     });
   }
 
-  function saveOpsInline(m: AdminMember) {
-    const { office, teams } = inlineDraft;
-    if (!office && teams.length === 0) return;
-    setEditing(null);
-    void withBusyReload(
-      () =>
-        changeMemberRole(token!, [m.id], {
+  // 운영팀 칸 편집기에서 직책·팀을 고르면 바로 저장한다. 예전엔 "저장"을 눌러야 했는데, 고른 값이
+  // 편집기에 그대로 보여서 저장된 줄 알고 닫으면 말없이 버려졌다(표·정렬·노션은 옛 값 그대로).
+  // 표는 먼저 바꿔 보여주고(정렬도 바로 따라간다), 서버가 거절하면(같은 기수 회장이 이미 있음 등)
+  // 알려주고 명단을 다시 불러와 실제 값으로 되돌린다. 노션 쓰기는 서버가 저장할 때마다 한다.
+  function changeOpsInline(m: AdminMember, next: OpsRoleDraft) {
+    setInlineDraft(next);
+    // acting에겐 직책이나 팀이 하나 이상 있어야 한다 — 다 빼면 경고만 보이고 저장하지 않는다.
+    if (!next.office && next.teams.length === 0) return;
+    const { office, teams } = next;
+    setMembers((list) =>
+      list?.map((x) =>
+        x.id === m.id
+          ? { ...x, role: "acting", opsRoles: opsRolesFromDraft(next, x.cohort) }
+          : x,
+      ),
+    );
+    opsSaveQueue.current = opsSaveQueue.current.then(async () => {
+      try {
+        await changeMemberRole(token!, [m.id], {
           role: "acting",
           teams,
           office: office ?? null,
-        }),
-      m.role === "acting"
-        ? `${m.displayName} 님의 운영팀 직책을 변경했습니다.`
-        : `${m.displayName} 님을 acting으로 변경했습니다.`,
-      { keepSelection: true },
-    );
+        });
+        void message.success({
+          key: `ops-${m.id}`,
+          content:
+            m.role === "acting"
+              ? `${m.displayName} 님의 운영팀 직책을 저장했습니다.`
+              : `${m.displayName} 님을 acting으로 변경했습니다.`,
+        });
+      } catch (e) {
+        void message.error(
+          e instanceof ApiClientError ? e.message : "저장하지 못했습니다.",
+        );
+        // 편집기를 닫아야 다시 열 때 실제 값에서 시작한다.
+        setEditing(null);
+        await load();
+      }
+    });
   }
 
   function changeActiveInline(m: AdminMember, active: boolean) {
@@ -587,23 +594,7 @@ export function AdminMembers() {
     items: { value: T; label: React.ReactNode }[],
     onPick: (value: T) => void,
   ) {
-    return (
-      <div className="inline-edit-menu" role="menu">
-        {items.map((item) => (
-          <button
-            key={String(item.value)}
-            type="button"
-            role="menuitem"
-            className="inline-edit-menu-item"
-            disabled={busy}
-            onClick={() => onPick(item.value)}
-          >
-            {item.label}
-            {item.value === current && <span aria-label="현재 값">✓</span>}
-          </button>
-        ))}
-      </div>
-    );
+    return <InlineMenu current={current} items={items} onPick={onPick} disabled={busy} />;
   }
 
   const columns: ColumnsType<AdminMember> = [
@@ -624,7 +615,13 @@ export function AdminMembers() {
       render: (_, m) => (
         <div>
           <div>
-            <PersonLink name={m.displayName} cohort={m.cohort} />
+            <PersonLink
+              avatar
+              name={m.displayName}
+              cohort={m.cohort}
+              personId={m.personId}
+              photo={m.photo}
+            />
           </div>
           <div className="meta">{m.email}</div>
         </div>
@@ -657,8 +654,12 @@ export function AdminMembers() {
     },
     {
       title: "운영팀",
+      key: "ops",
       dataIndex: "opsRoles",
       width: 220,
+      // 회장 → 부회장 → … → 팀원 → 미지정. 칸에서 고치면 바로 다시 정렬된다.
+      sorter: compareByOpsRank,
+      sortOrder: sortOrderOf("ops"),
       render: (opsRoles: AdminMember["opsRoles"], m) => (
         <InlineCell
           editable={m.role !== "admin"}
@@ -668,12 +669,12 @@ export function AdminMembers() {
             <div className="inline-ops-editor">
               {m.role !== "acting" && (
                 <Typography.Text type="secondary">
-                  저장하면 {m.displayName} 님이 acting으로 바뀝니다.
+                  고르는 즉시 {m.displayName} 님이 acting으로 바뀝니다.
                 </Typography.Text>
               )}
               <OpsRoleFields
                 draft={inlineDraft}
-                onChange={setInlineDraft}
+                onChange={(next) => changeOpsInline(m, next)}
                 showOffice
               />
               {!inlineDraft.office && inlineDraft.teams.length === 0 && (
@@ -682,22 +683,6 @@ export function AdminMembers() {
                   운영팀에서 빠지는 거라면 권한을 alumni로 바꾸세요.
                 </Typography.Text>
               )}
-              <div className="inline-ops-editor-footer">
-                <Button size="small" onClick={() => setEditing(null)}>
-                  취소
-                </Button>
-                <Button
-                  size="small"
-                  type="primary"
-                  disabled={
-                    busy ||
-                    (!inlineDraft.office && inlineDraft.teams.length === 0)
-                  }
-                  onClick={() => saveOpsInline(m)}
-                >
-                  저장
-                </Button>
-              </div>
             </div>
           }
         >
@@ -779,19 +764,11 @@ export function AdminMembers() {
   return (
     <AppShell role="admin" current="admin">
       <main>
-        <div className="row section-gap">
-          <div>
-            <div className="hr-eyebrow">MEMBER ADMIN</div>
-            <Typography.Title level={3} style={{ marginBottom: 4 }}>
-              회원 관리
-            </Typography.Title>
-            <Typography.Text type="secondary">
-              기수, 이름, 이메일, 권한, 가입일, 최근 접속일 · 권한·운영팀·상태
-              칸을 누르면 그 자리에서 고칠 수 있습니다
-            </Typography.Text>
-          </div>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
+        <PageHeader
+          eyebrow="MEMBER ADMIN"
+          title="회원 관리"
+          subtitle="기수, 이름, 이메일, 권한, 가입일, 최근 접속일 · 권한·운영팀·상태 칸을 누르면 그 자리에서 고칠 수 있습니다(운영팀은 고르는 즉시 저장)"
+        />
 
         <AdminNav />
 
@@ -846,9 +823,17 @@ export function AdminMembers() {
           </Space>
 
           <div style={{ marginBottom: 16 }}>
-            <Button type="primary" onClick={() => setAdding(true)}>
-              회원 추가
-            </Button>
+            <Space wrap>
+              <Button type="primary" onClick={() => setAdding(true)}>
+                회원 추가
+              </Button>
+              <Button
+                disabled={busy || actingCohorts.length === 0}
+                onClick={() => setAlumniCohort(actingCohorts[0])}
+              >
+                기수 단위로 alumni 전환
+              </Button>
+            </Space>
           </div>
 
           {selectedIds.length > 0 && (
@@ -925,6 +910,65 @@ export function AdminMembers() {
             />
           )}
         </div>
+
+        <Modal
+          title="기수 단위로 alumni 전환"
+          open={alumniCohort !== undefined}
+          onCancel={() => setAlumniCohort(undefined)}
+          okText={`${alumniTargets.length}명 alumni로 변경`}
+          cancelText="취소"
+          okButtonProps={{
+            danger: true,
+            disabled: alumniTargets.length === 0 || onlyActingCohort,
+          }}
+          confirmLoading={busy}
+          onOk={async () => {
+            const cohort = alumniCohort!;
+            await withBusyReload(
+              () => cohortToAlumni(token!, cohort),
+              `${cohort}기 acting을 alumni로 변경했습니다.`,
+            );
+            setAlumniCohort(undefined);
+          }}
+        >
+          <Space direction="vertical" style={{ width: "100%" }}>
+            <Select
+              style={{ width: 160 }}
+              value={alumniCohort}
+              onChange={setAlumniCohort}
+              options={actingCohorts.map((cohort) => ({
+                value: cohort,
+                label: `${cohort}기 (${actingOf(cohort).length}명)`,
+              }))}
+            />
+            {onlyActingCohort ? (
+              <Alert
+                type="error"
+                showIcon
+                message={`${alumniCohort}기가 지금 유일한 acting 기수라 통째로 alumni로 내릴 수 없습니다.`}
+                description="다음 기수를 먼저 등록하거나 acting으로 올리세요."
+              />
+            ) : (
+              <>
+                <Typography.Text>
+                  {alumniCohort}기 acting {alumniTargets.length}명을 alumni로
+                  변경합니다.
+                </Typography.Text>
+                <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
+                  {alumniTargets
+                    .map((m) => m.displayName + (m.active ? "" : "(비활성)"))
+                    .join(", ")}
+                </Typography.Paragraph>
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="운영팀 직책·팀원은 모두 지워집니다(노션 이력은 그대로)."
+                  description="운영 기수·홈페이지 임원·DH 발신자는 다음 acting 기수로 넘어갑니다. /pr에서 운영 기수를 직접 정해 두었다면 그 값이 우선합니다."
+                />
+              </>
+            )}
+          </Space>
+        </Modal>
 
         <Modal
           title="회원 추가"

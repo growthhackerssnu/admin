@@ -1,4 +1,6 @@
 import { supabase } from "../lib/supabase";
+import type { PublicProject, SiteProjectBlock } from "../site/content";
+import type { CreateProjectPayload } from "./lib/projectForm";
 
 // Projects 앱(/projects) API. 백엔드 경로는 /api/v1/whitepapers다(/api/v1/projects는 dh가 쓴다).
 const baseUrl = (
@@ -12,11 +14,13 @@ export class ProjectsApiError extends Error {
   }
 }
 
-async function request<T>(path: string): Promise<T> {
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const session = (await supabase.auth.getSession()).data.session;
   const response = await fetch(`${baseUrl}${path}`, {
+    ...init,
     headers: {
       Accept: "application/json",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...(session?.access_token
         ? { Authorization: `Bearer ${session.access_token}` }
         : {}),
@@ -36,6 +40,8 @@ export interface ProjectMember {
   name: string;
   cohort: number;
   isPm: boolean;
+  /** 그핵드인 프로필 사진. 없으면 null(기본 실루엣). */
+  photo?: string | null;
 }
 
 export interface Project {
@@ -83,24 +89,25 @@ export interface WhitepaperBlock {
 }
 
 /** 홈페이지 공개 소개 본문 한 줄(서버에 저장된 복사본, 이미지도 복사본). */
-export type PublicBlock =
-  | { type: "heading"; text: string }
-  | { type: "text"; text: string; bold?: true; list?: true; quote?: true }
-  | { type: "image"; url: string };
+export type PublicBlock = SiteProjectBlock;
 
-/** 홈페이지(ghsnu.com/PROJECT)에 공개된 소개를 복사해 둔 것. 누구나 본다. */
-export interface PublicInfo {
-  /** 원본 홈페이지 주소(출처 표시용) */
-  sourceUrl: string;
-  nameKo: string | null;
-  nameEn: string | null;
-  headline: string[];
-  blocks: PublicBlock[];
+/** 홈페이지 공개 소개(PR팀이 /pr에서 고치는 것과 같은 레코드). 누구나 본다. */
+export type PublicInfo = PublicProject;
+
+/** 공개 소개 수정 요청이 PR팀 승인 대기 중일 때. record는 내가 올린 요청일 때만 온다. */
+export interface PublicRequest {
+  requestedBy: string;
+  requestedAt: string;
+  mine: boolean;
+  record?: PublicInfo;
 }
 
-/** canRead가 false면 notionUrl·blocks가 없다. */
+/** canRead가 false면 notionUrl·blocks가 없고 publicRequest는 null이다. */
 export interface ProjectDetail extends Project {
   publicInfo: PublicInfo | null;
+  publicRequest: PublicRequest | null;
+  /** PM·참여인원·한줄설명·분류·분기를 고칠 수 있는지(관리자·대외협력 팀장·이 프로젝트의 운영진 참여자) */
+  canEdit?: boolean;
   notionUrl?: string;
   blocks?: WhitepaperBlock[];
 }
@@ -112,12 +119,16 @@ export function peekProjects(userId: string): Project[] | undefined {
   return lastLists.get(userId);
 }
 
-export async function getProjects(userId: string): Promise<Project[]> {
-  const { whitepapers } = await request<{ whitepapers: Project[] }>(
-    "/api/v1/whitepapers",
-  );
+/** canCreate: "프로젝트 만들기"를 보여줄지(관리자·대외협력 팀장). */
+export async function getProjects(
+  userId: string,
+): Promise<{ projects: Project[]; canCreate: boolean }> {
+  const { whitepapers, canCreate } = await request<{
+    whitepapers: Project[];
+    canCreate?: boolean;
+  }>("/api/v1/whitepapers");
   lastLists.set(userId, whitepapers);
-  return whitepapers;
+  return { projects: whitepapers, canCreate: Boolean(canCreate) };
 }
 
 // 목록에서 받아둔 개요 — 상세를 받기 전에 머리 부분을 바로 그리는 데 쓴다.
@@ -153,7 +164,103 @@ export function prefetchProject(notionPageId: string, userId: string): void {
   getProject(notionPageId, userId).catch(() => {});
 }
 
+// 공개 소개 작성·수정 요청 — PR팀이 /pr에서 승인해야 공개된다. 받아 둔 상세는 버린다(승인 대기 표시가 바뀌므로).
+export async function submitPublicIntro(
+  notionPageId: string,
+  userId: string,
+  record: PublicInfo,
+): Promise<PublicRequest> {
+  const result = await request<PublicRequest>(
+    `/api/v1/whitepapers/${notionPageId}/public-intro`,
+    { method: "POST", body: JSON.stringify(record) },
+  );
+  details.delete(`${userId}:${notionPageId}`);
+  return result;
+}
+
+// --- 프로젝트 만들기·고치기 ---
+// 만드는 경로는 서버의 createProject() 하나다(대협 "협업 추가"도 같은 함수). Notion 백서 페이지와
+// 대협 프로젝트 행이 함께 생기고, 고친 값은 Notion에 바로 역반영된다.
+
+export interface CompanyOption {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+/** 대협의 기존 기업 검색(/api/v1/company-options)을 그대로 쓴다. */
+export function searchCompanies(query: string): Promise<CompanyOption[]> {
+  return request<CompanyOption[]>(
+    `/api/v1/company-options?${new URLSearchParams({ query })}`,
+  );
+}
+
+export interface ProjectOptions {
+  technology: string[];
+  industry: string[];
+}
+
+export function getProjectOptions(): Promise<ProjectOptions> {
+  return request<ProjectOptions>("/api/v1/whitepapers/options");
+}
+
+export async function createProject(
+  input: CreateProjectPayload,
+): Promise<{ notionPageId: string; templateCopied: boolean }> {
+  const result = await request<{ notionPageId: string; templateCopied: boolean }>(
+    "/api/v1/whitepapers",
+    { method: "POST", body: JSON.stringify(input) },
+  );
+  lastLists.clear();
+  return result;
+}
+
+export interface UpdateProjectInput {
+  pmIds?: string[];
+  memberIds?: string[];
+  oneLiner?: string;
+  industry?: string[];
+  technology?: string[];
+  year?: number;
+  quarter?: number;
+  side?: boolean;
+}
+
+export async function updateProject(
+  notionPageId: string,
+  userId: string,
+  input: UpdateProjectInput,
+): Promise<void> {
+  await request(`/api/v1/whitepapers/${notionPageId}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  details.delete(`${userId}:${notionPageId}`);
+  lastLists.clear();
+}
+
 // 프로필 등 다른 앱에서 백서로 잇는 주소.
 export function projectPath(notionPageId: string): string {
   return `/projects/${notionPageId}`;
+}
+
+/** 이 백서에 이어진 대협봇 기업과 마지막 연락(대협 권한이 있는 사람만 받는다). */
+export interface DhCompanyLink {
+  company: { id: string; name: string };
+  projectCount: number;
+  lastContact: {
+    sentAt: string;
+    outcomeStatus: string | null;
+    ownerName: string;
+  } | null;
+}
+
+// dh의 /api/v1/projects?notionPageId= — 대협이 가져온 프로젝트 행의 Notion ID로 잇는다.
+// 이어진 기업이 없으면 null.
+export function getDhCompanyLink(
+  notionPageId: string,
+): Promise<DhCompanyLink | null> {
+  return request<DhCompanyLink | null>(
+    `/api/v1/projects?${new URLSearchParams({ notionPageId })}`,
+  );
 }

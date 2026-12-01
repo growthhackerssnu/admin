@@ -128,7 +128,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 |---|---|---|---|---|
 | `members` | 접근 허용 회원 화이트리스트. role·활성 여부. (`ops_role`은 옛 1인 1직책 컬럼 — 아무도 읽지 않고, expand-contract 축소 단계에서 지운다) | portal (§5) | portal, dh, hr, nut 백엔드 | 이메일, 이름 |
 | `member_ops_roles` | 운영팀 직책 배정(acting에게만). 한 사람이 직책(임원·팀장) 하나까지 + 팀원 여럿. 직책은 운영팀 기수(`cohort`)와 함께 — 같은 직책은 기수마다 한 명 | portal | portal, dh, hr, nut 백엔드 | — |
-| `people_directory` | 노션 People DB에서 동기화한 "신뢰 이메일" 원장. 가입 시 본인 확인용 | portal | portal, dh, hr 백엔드 | 이메일, 기수, 이름 |
+| `people_directory` | 노션 People DB에서 동기화한 "신뢰 이메일" 원장. 가입 시 본인 확인용 | portal | portal, dh, hr 백엔드 | 이메일, 기수, 이름, 전화번호(`phone`. dh가 대외협력 메일의 팀장 연락처로 읽는다) |
 | `signup_requests` | 가입 신청 + OTP 상태. 수명이 짧은 레코드 | portal | portal | 이메일, OTP 해시 |
 
 `core`는 어느 테이블도 브라우저에 직접 노출하지 않는다 (§6.6).
@@ -140,10 +140,12 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | 테이블 | 내용 | 프론트 직접 조회 |
 |---|---|---|
 | `quarters` | 수주 분기. 라벨(`2026-Q4`)은 담당자가 정한다 | 미정 |
-| `companies`, `contacts`, `contact_endpoints`, `prelaunch_contacts` | 기업과 관계자 | **예정** (§6) |
+| `companies`, `contacts`, `contact_endpoints`, `prelaunch_contacts` | 기업과 관계자(화면의 "상대 담당자". 직접 등록한 사람은 `contacts.phone`에 전화번호) | **예정** (§6) |
 | `outreaches` | 컨택 건 (기업·수주 회차당 1건). 회차 연결 전의 과거 행은 `acquisition_round_id`가 NULL이다 | **예정** (§6) |
+| `engagements`, `engagement_activities` | 컨택(기업과의 한 건의 논의)과 그 활동 기록(메모·미팅·통화·메일·단계 변경). 출처는 대협봇·인바운드·소개·재수주·기타. 대협봇 컨택은 발송된 outreach 한 건과 이어지고(`outreach_id` unique) `stage`가 NULL이면 outreach 결과로 단계를 계산한다. 참석자는 id 목록(`text[]`, 회원·상대 담당자)이다 | 아니오 |
 | `acquisition_rounds`, `outreach_outcome_events` | 수주 회차(진행 중은 한 건, 수기 부분 unique 인덱스)와 수주 결과 변경 이력(append-only) | 아니오 |
 | `templates`, `message_draft_revisions` | 템플릿과 초안 리비전 | 미정 |
+| `message_templates`, `message_template_versions` | 사람 검토 경로의 메일 양식과 수정 이력(버전은 append-only). 팀장·관리자가 설정 페이지에서 고친다 | 아니오 |
 | `sent_messages`, `responses` | 발송 기록과 응답 확인 | 미정 |
 | `past_projects` | 협업 프로젝트 이력(기업, 한줄 설명, Notion 원본, 진행 분기, 기술·산업 분류) + 수동 관리 필드(상태, 담당자, 관계자, 결과 링크, 수주 출처, version). 상태가 확인되지 않은 과거 행은 `status`가 NULL이다 | 미정 |
 | `jobs` | 비동기 작업(발송 쪽) | 아니오 |
@@ -174,7 +176,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | `company_name_keys` | 같은 소스에서 재등장한 이름을 이미 저장된 기업에 연결하는 키 | 아니오 |
 | `candidate_review_decisions` | 사람의 리뷰 판단 이력. 이전 결정을 덮어쓰지 않고 이어서 쌓는다 (append-only) | 미정 |
 
-**`companies`의 컬럼 소유권은 둘로 나뉜다.** 발견 쪽은 `name`, `legal_name`, `aliases`, `website_url`, `canonical_domain`, `created_at`, `updated_at`만 읽고 쓴다. 발송 쪽은 `product`, `domain`, `permanently_excluded*`, `is_prelaunch_only`, `version`을 쓴다. 서로 상대 영역을 건드리지 않는다. `product`·`domain`은 발견 단계에서 채울 수 없어 nullable이다.
+**`companies`의 컬럼 소유권은 둘로 나뉜다.** 발견 쪽은 `name`, `legal_name`, `aliases`, `website_url`, `canonical_domain`, `created_at`, `updated_at`만 읽고 쓴다. 발송 쪽은 `product`, `domain`, `permanently_excluded*`, `is_prelaunch_only`, `version`, `pipeline_stage*`(기업 관리 보드에서 사람이 옮긴 퍼널 단계와 옮긴 사람·시각, NULL이면 자동 단계)를 쓴다. 서로 상대 영역을 건드리지 않는다. 예외: 기업 관리에서 사람이 기업명·별칭을 고치거나(`PATCH /companies/{id}`) 두 기업을 합칠 때(`POST /companies/{id}/merge`, 관리자·대외협력 팀장)는 `name`·`aliases`도 쓴다. 합치면 없어지는 기업의 이름이 남는 기업의 별칭으로 남는다. `product`·`domain`은 발견 단계에서 채울 수 없어 nullable이다.
 
 **evidence 참조는 FK가 아니라 `text[]`다.** `research_claims.evidence_ids`, `candidates.discovery_evidence_ids`, `intervention_assessments.*_evidence_ids`, `company_persons.employment_evidence_ids`, `contact_channels.evidence_ids`가 그렇다. 구조가 같은 join 테이블 다섯 개를 만들 값이 없고 읽기는 항상 id 목록으로 한 번에 가져오기 때문이며, `evidence`가 append-only라 끊긴 참조가 생기지 않는다. **참조 무결성은 DB가 아니라 앱이 보장한다.**
 
@@ -207,16 +209,17 @@ Supabase Data API로 직접 노출하지 않는다. 현재 11개 테이블은 �
 
 ### hr — 소유자: hr
 
-그핵드인(알럼나이 디렉토리)이 소유하는 테이블 2개(2026-09-27 추가, `apps/backend`의
-hr API로만 접근). 나머지 hr 화면 데이터(`core.members`/`core.people_directory`)는
+그핵드인(알럼나이 디렉토리)이 소유하는 테이블 3개(`apps/backend`의 hr API로만 접근.
+`quest_drafts`는 퀘스트 보관함용). 나머지 hr 화면 데이터(`core.members`/`core.people_directory`)는
 portal 소유를 읽기만 한다. 상세 스펙은 `DB_SCHEMA_HR.md` 참고.
 
 | 테이블 | 내용 | 프론트 직접 조회 |
 |---|---|---|
 | `edit_requests` | 알럼나이 프로필 수정 승인 대기 큐(diff, 상태, 검토자) | 아니오 |
 | `people_cache` | Notion People DB 조회 결과 TTL 캐시(`"list"` 또는 개별 notionPageId 키) | 아니오 |
+| `quest_drafts` | 앱에서 작성한 새 기수 퀘스트(기수·단계·트랙·유형·제목·마크다운 본문·첨부 경로·작성 중/완료). 첨부는 비공개 Storage 버킷 `hr-quest-files`의 `drafts/` 아래. 2026-12-01 추가 | 아니오 |
 
-두 테이블 모두 생성 마이그레이션에서 RLS를 활성화했고, 정책은 아직 없다(=`postgres`
+세 테이블 모두 생성 마이그레이션에서 RLS를 활성화했고, 정책은 아직 없다(=`postgres`
 계정 외 전부 거부). 현재는 hr API(`apps/backend/src/hr`)만 접근한다.
 
 ### 4.1 `idempotency_keys`는 앱마다 따로 만든다

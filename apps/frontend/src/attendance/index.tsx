@@ -6,7 +6,7 @@ import { fetchMe, type NutMember } from "../nut/api";
 import AttendancePage from "./AttendancePage";
 import "../nut/nut.css";
 
-// /attendance — NUT와 같은 회원 확인·반기·스타일을 쓰는 별도 화면. 세션이 없으면 로그인으로 보낸다.
+// /attendance — NUT와 같은 회원 확인·스타일을 쓰는 별도 화면(쿼터별로 본다). 세션이 없으면 로그인으로 보낸다.
 export default function Attendance() {
   const role = useAppRole();
   const session = useSession();

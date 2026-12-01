@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { APP_LABEL, APP_PATH, reachableApps, type AppKey, type Role } from "./roleNav";
+import { APP_LABEL, APP_PATH, isExternalPath, reachableApps, type AppKey, type Role } from "./roleNav";
 
 export type SidePaneProps = {
   /** 로그인한 사람의 권한. */
@@ -27,6 +27,10 @@ export function SidePane({ role, current }: SidePaneProps) {
           <span key={app} className="side-pane-item side-pane-item-current">
             {APP_LABEL[app]}
           </span>
+        ) : isExternalPath(APP_PATH[app]) ? (
+          <a key={app} className="side-pane-item" href={APP_PATH[app]} target="_blank" rel="noopener noreferrer">
+            {APP_LABEL[app]}
+          </a>
         ) : (
           <Link key={app} className="side-pane-item" to={APP_PATH[app]}>
             {APP_LABEL[app]}

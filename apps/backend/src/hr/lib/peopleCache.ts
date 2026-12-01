@@ -31,6 +31,7 @@ const PROPERTY = {
   cohort: "기수",
   name: "Name",
   department: "학과",
+  studentId: "학번",
   jobField: "직무 계열",
   team: "소속팀",
   position: "직책",
@@ -51,6 +52,8 @@ export type PersonSummary = {
   name: string;
   cohort: number;
   department: string[];
+  // 노션 "학번"(입학 연도 두 자리, 21 = 21학번). 비어 있으면 null.
+  studentId: number | null;
   // 2026-09-30: Notion "직무 계열"이 select → multi_select로 바뀌어 배열이다.
   jobField: string[];
   team: string[];
@@ -70,6 +73,9 @@ function normalizeJobField(value: unknown): string[] {
 function normalizeSummary<T extends { jobField: unknown }>(person: T): T & { jobField: string[] } {
   return { ...person, jobField: normalizeJobField(person.jobField) };
 }
+
+const studentIdOf = (props: Record<string, unknown>) =>
+  (props[PROPERTY.studentId] as { number?: number | null } | undefined)?.number ?? null;
 
 export async function getPeopleList(): Promise<PersonSummary[]> {
   const inMemory = memoryGet<PersonSummary[]>("list");
@@ -145,6 +151,7 @@ async function buildPeopleList(): Promise<{ list: PersonSummary[]; imageCandidat
         name,
         cohort,
         department: extractMultiSelect(props[PROPERTY.department]),
+        studentId: studentIdOf(props),
         jobField: extractMultiSelect(props[PROPERTY.jobField]),
         team: extractMultiSelect(props[PROPERTY.team]),
         position: extractPropertyText(props[PROPERTY.position]),
@@ -222,6 +229,7 @@ async function buildPersonDetail(notionPageId: string): Promise<PersonDetail | n
     name,
     cohort,
     department: extractMultiSelect(props[PROPERTY.department]),
+    studentId: studentIdOf(props),
     jobField: extractMultiSelect(props[PROPERTY.jobField]),
     team: extractMultiSelect(props[PROPERTY.team]),
     position: extractPropertyText(props[PROPERTY.position]),

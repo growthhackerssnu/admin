@@ -200,7 +200,7 @@
   gap: 28px;
   padding: 0 var(--layout-inset);
   border-bottom: 1px solid var(--rv-line);
-  background: white;
+  background: var(--background);
 }
 .rv-nav button {
   border: 0;
@@ -1469,7 +1469,7 @@
 }
 .rv-focus .rv-drawer-footer {
   padding: 16px var(--rv-detail-padding);
-  background: white;
+  background: var(--background);
 }
 .rv-message .rv-paper,
 .rv-message-aside .rv-card {

@@ -10,11 +10,73 @@ export const supabase = createClient(
 export async function signInWithGoogle() {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: window.location.origin },
+    // select_account: 구글이 늘 계정 고르는 화면을 띄운다 — 브라우저에 마지막으로 쓴 계정으로
+    // 말없이 들어가지 않게(다른 계정으로 바꿔 들어오려는 사람도 같은 길을 쓴다).
+    options: { redirectTo: window.location.origin, queryParams: { prompt: "select_account" } },
   });
   if (error) throw error;
 }
 
+// ---- 이 브라우저에서 로그인했던 계정 기억하기(계정 바로 전환) ----
+// Supabase는 한 번에 세션 하나만 들고 있어서, 로그인했던 계정마다 마지막 refresh token을 따로 적어 둔다.
+// 기본 세션도 같은 localStorage에 refresh token을 두므로 노출 범위는 그대로다. 로그아웃한 계정은 지운다.
+export type SavedAccount = { userId: string; email: string; name: string; refreshToken: string };
+const SAVED_KEY = "gh-saved-accounts";
+
+export function savedAccounts(): SavedAccount[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVED_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((a) => a && a.userId && a.refreshToken) : [];
+  } catch {
+    return [];
+  }
+}
+function writeSaved(list: SavedAccount[]) {
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify(list));
+  } catch {
+    /* 저장 못 해도 로그인은 그대로 된다 */
+  }
+}
+function forget(userId: string) {
+  writeSaved(savedAccounts().filter((a) => a.userId !== userId));
+}
+
+// 토큰이 갱신될 때마다(refresh token이 바뀐다) 기억해 둔 값을 최신으로 맞춘다.
+supabase.auth.onAuthStateChange((_event, session) => {
+  if (!session?.user || !session.refresh_token) return;
+  const meta = session.user.user_metadata as { full_name?: string; name?: string };
+  const email = session.user.email ?? "";
+  const entry: SavedAccount = {
+    userId: session.user.id,
+    email,
+    name: meta.full_name ?? meta.name ?? email,
+    refreshToken: session.refresh_token,
+  };
+  writeSaved([entry, ...savedAccounts().filter((a) => a.userId !== entry.userId)].slice(0, 8));
+});
+
+// 기억해 둔 계정으로 바로 전환. 토큰이 만료·폐기됐으면 그 계정을 지우고 구글 로그인으로 보낸다.
+export async function switchToSaved(userId: string) {
+  const target = savedAccounts().find((a) => a.userId === userId);
+  if (!target) return signInWithGoogle();
+  const { error } = await supabase.auth.refreshSession({ refresh_token: target.refreshToken });
+  if (error) {
+    forget(userId);
+    return signInWithGoogle();
+  }
+  window.location.reload();
+}
+
+// 다른 구글 계정으로 로그인(계정 추가). 지금 계정을 로그아웃하지 않는다 — 로그아웃하면 그 세션의 refresh token이
+// 서버에서 폐기돼 나중에 다시 바로 전환할 수 없다. 새 로그인이 끝나면 새 세션이 지금 세션 자리를 대신한다.
+export async function switchAccount() {
+  await signInWithGoogle();
+}
+
+// 로그아웃한 계정은 기억 목록에서도 지운다.
 export async function signOut() {
+  const { data } = await supabase.auth.getSession();
+  if (data.session?.user) forget(data.session.user.id);
   await supabase.auth.signOut();
 }

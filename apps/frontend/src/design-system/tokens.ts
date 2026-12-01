@@ -106,8 +106,54 @@ export const designTokens = {
   "--layout-page-max": "1400px",
 } as const;
 
-export function token(name: keyof typeof designTokens): string {
-  const value: string = designTokens[name];
+type TokenName = keyof typeof designTokens;
+
+/* 다크 모드: <html data-theme="dark">에서 위 값을 덮어쓴다. 브랜드·회색 단계를 뒤집어
+   "단계가 높을수록 바탕에 가깝다"는 뜻을 유지하고, 글자·버튼·바탕 역할은 직접 정한다. */
+export const darkTokens: Partial<Record<TokenName, string>> = {
+  "--ds-brand-0": "#f5f9ff",
+  "--ds-brand-100": "#e5eff9",
+  "--ds-brand-200": "#b1cff1",
+  "--ds-brand-300": "#7dafe8",
+  "--ds-brand-400": "#498fe0",
+  "--ds-brand-500": "#1671d9",
+  "--ds-brand-600": "#0f5cb8",
+  "--ds-brand-700": "#174a8a",
+  "--ds-brand-800": "#15325a",
+  "--ds-brand-900": "#14233b",
+  "--ds-text-strong": "#e9eef8",
+  "--ds-action-primary": "#2a74d4",
+  "--ds-action-primary-hover": "#4a8ce0",
+  "--ds-link": "var(--ds-brand-300)",
+  "--ds-shadow": "rgba(0, 0, 0, 0.45)",
+  "--ds-action-reject": "#e5484d",
+  "--ds-gray-100": "#1b2335",
+  "--ds-gray-200": "#263049",
+  "--ds-gray-300": "#323e58",
+  "--ds-gray-400": "#45526e",
+  "--ds-gray-500": "#5d6b8c",
+  "--ds-gray-600": "#8996b2",
+  "--ds-gray-700": "#a5b0c8",
+  "--ds-gray-800": "#c6cede",
+  "--ds-gray-900": "#e1e7f2",
+  "--ds-surface-canvas": "#0e1320",
+  "--ds-surface-details": "#151c2c",
+  "--ds-surface-selected": "#1b2a47",
+  "--ds-surface-selected-border": "#2f4673",
+  "--background": "#151c2c",
+  "--card": "#151c2c",
+  "--popover": "#1b2335",
+  "--sidebar": "#111827",
+  "--sidebar-accent": "#1f2a40",
+  "--sidebar-border": "var(--ds-gray-200)",
+  "--ds-success-foreground": "#7fd99a",
+  "--ds-warning-foreground": "#f2c75c",
+  "--ds-info-foreground": "#8dbbf0",
+  "--ds-danger-foreground": "#ff8a8a",
+};
+
+export function token(name: TokenName, dark = false): string {
+  const value: string = (dark && darkTokens[name]) || designTokens[name];
   const alias = /^var\((--[\w-]+)\)$/.exec(value);
-  return alias ? token(alias[1] as keyof typeof designTokens) : value;
+  return alias ? token(alias[1] as TokenName, dark) : value;
 }

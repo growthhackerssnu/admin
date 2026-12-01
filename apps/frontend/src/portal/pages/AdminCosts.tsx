@@ -14,8 +14,8 @@ import {
   type CostSummary,
 } from "../lib/api";
 import { useSession } from "../../lib/useSession";
-import { signOut } from "../../lib/supabase";
 import { LoadingScreen } from "../../lib/LoadingScreen";
+import { PageHeader } from "@/components/ui/page-header";
 
 function usd(value: number | null) {
   if (value === null) return "—";
@@ -119,19 +119,11 @@ export function AdminCosts() {
   return (
     <AppShell role="admin" current="admin">
       <main>
-        <div className="row section-gap">
-          <div>
-            <div className="hr-eyebrow">COSTS</div>
-            <Typography.Title level={3} style={{ marginBottom: 4 }}>
-              비용
-            </Typography.Title>
-            <Typography.Text type="secondary">
-              이번 달 사용량에 공개 단가를 곱한 추정치입니다. 실제 청구 금액과
-              다를 수 있습니다.
-            </Typography.Text>
-          </div>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
+        <PageHeader
+          eyebrow="COSTS"
+          title="비용"
+          subtitle="이번 달 사용량에 공개 단가를 곱한 추정치입니다. 실제 청구 금액과 다를 수 있습니다."
+        />
         <AdminNav />
         {error && (
           <Alert

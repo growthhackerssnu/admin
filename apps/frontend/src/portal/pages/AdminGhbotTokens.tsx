@@ -25,8 +25,8 @@ import {
   type GhbotTokenMember,
 } from "../lib/api";
 import { useSession } from "../../lib/useSession";
-import { signOut } from "../../lib/supabase";
 import { LoadingScreen } from "../../lib/LoadingScreen";
+import { PageHeader } from "@/components/ui/page-header";
 
 function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleString("ko-KR") : "—";
@@ -258,7 +258,7 @@ export function AdminGhbotTokens() {
       render: (_, row) => (
         <>
           <div>
-            <PersonLink name={row.displayName} cohort={row.cohort} />
+            <PersonLink avatar name={row.displayName} cohort={row.cohort} />
           </div>
           <Typography.Text type="secondary">{row.email}</Typography.Text>
         </>
@@ -322,19 +322,11 @@ export function AdminGhbotTokens() {
   return (
     <AppShell role="admin" current="admin">
       <main>
-        <div className="row section-gap">
-          <div>
-            <div className="hr-eyebrow">GH BOT ACCESS</div>
-            <Typography.Title level={3} style={{ marginBottom: 4 }}>
-              GH Bot API 키 발급
-            </Typography.Title>
-            <Typography.Text type="secondary">
-              활성 acting 회원만 발급 대상입니다. 마스킹된 토큰을 클릭하면
-              원문을 복사할 수 있습니다.
-            </Typography.Text>
-          </div>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
+        <PageHeader
+          eyebrow="GH BOT ACCESS"
+          title="GH Bot API 키 발급"
+          subtitle="활성 acting 회원만 발급 대상입니다. 마스킹된 토큰을 클릭하면 원문을 복사할 수 있습니다."
+        />
         <AdminNav />
         {preview && (
           <Alert

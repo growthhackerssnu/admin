@@ -1,0 +1,525 @@
+import { prisma } from "@/lib/prisma";
+import { assertContractProject, assertProjectExists, personalByDefault } from "./contractProjects";
+import { ApiError } from "./errors";
+
+// 프로젝트 계약(발생 기준). 회계 내역은 현금 기준이라 들어온 돈만 안다. 계약은 '받기로 한 돈'을 적어서
+// 부가세(공급시기별 매출세액), 원천세(용역비 지급 달), 예상 잔액(받을 돈 − 낼 부가세 − 줄 용역비)을 자동으로 낸다.
+// 설계 메모: apps/backend/docs/nut-contracts.md
+
+export const CONTRACT_TYPES = ["regular", "vacation", "side"] as const;
+export type ContractType = (typeof CONTRACT_TYPES)[number];
+export const CONTRACT_STATUSES = ["planned", "signed", "active", "done", "cancelled"] as const;
+export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
+
+// 학회 몫(%)과 원천징수율(%, 지방소득세 포함). tax_inputs의 rule:* 키로 고칠 수 있다.
+// 정규 학기 프로젝트는 전부 학회, 방학은 공급가액 합계의 절반, 사이드는 25%가 학회 몫이고 나머지는 팀원 용역비다.
+// 원천징수율: 인적용역 사업소득은 소득세 3% + 지방소득세 0.3% = 3.3%(소득세법 제129조①3호).
+// 2026 세제개편안이 소득세 3% → 2%(합계 2.2%)로 내리고 2027-01-01 이후 지급분부터 적용하자고 했다 —
+// 국회 통과를 확인하면 rule:withholding-rate를 2.2로 바꾼다.
+export type ContractRules = { share: Record<ContractType, number>; withholdingRate: number };
+export const DEFAULT_RULES: ContractRules = { share: { regular: 100, vacation: 50, side: 25 }, withholdingRate: 3.3 };
+export const RULE_KEY = /^rule:(share:(regular|vacation|side)|withholding-rate)$/;
+
+export function rulesFrom(stored: Map<string, number>): ContractRules {
+  return {
+    share: Object.fromEntries(
+      CONTRACT_TYPES.map((type) => [type, stored.get(`rule:share:${type}`) ?? DEFAULT_RULES.share[type]]),
+    ) as Record<ContractType, number>,
+    withholdingRate: stored.get("rule:withholding-rate") ?? DEFAULT_RULES.withholdingRate,
+  };
+}
+
+export async function loadRules() {
+  const rows = await prisma.nutTaxInput.findMany({ where: { key: { startsWith: "rule:" } } });
+  return rulesFrom(new Map(rows.map((row) => [row.key, row.value])));
+}
+
+export const vatOf = (supply: number) => Math.round(supply * 0.1);
+
+// 개인 계약의 학회 몫: 기업이 뗀 3.3%를 빼고 남은 돈의 절반. 그때 받은 돈이라 원천징수율 설정과 상관없이 고정이다.
+export const PERSONAL_WITHHOLDING_RATE = 3.3;
+export const personalClubShare = (amount: number) =>
+  Math.round((amount * (100 - PERSONAL_WITHHOLDING_RATE)) / 100 / 2);
+// 개인 계약의 기본 인당 금액.
+export const PERSONAL_PER_PERSON = 800_000;
+
+// 원천세: 지방소득세는 소득세의 10%라 합계 세율 ÷ 1.1이 소득세율이다. 원 단위 미만이 아니라 10원 미만을 버린다(기존 withholding과 같게).
+export function withholdingOf(paid: number, ratePercent: number) {
+  const national = Math.floor((paid * ratePercent) / 110 / 10) * 10;
+  return national + Math.floor((national * 0.1) / 10) * 10;
+}
+
+export type InstallmentInput = { date: string; supply: number };
+export type ContractInput = {
+  type: ContractType;
+  // 개인 계약(법인화 전, 26-3Q까지): 기업이 팀원 개인마다 인당 금액으로 계약하고 3.3%를 떼서 줬다.
+  // 세금계산서·부가세가 없고, 원천징수는 기업이 이미 했다. 학회는 (금액 − 3.3%)의 절반을 팀원에게서 받았다.
+  personal?: boolean;
+  // 내부 프로젝트(학회 자체 프로젝트): 받는 돈이 없다. 모든 금액을 0으로 보고 수입·부가세·원천세에서 뺀다.
+  internal?: boolean;
+  status: ContractStatus;
+  supplyAmount: number;
+  contractDate: string | null;
+  schedule: InstallmentInput[];
+  payoutMonth: string | null;
+  // 실제 입금일('미리 입금됨'으로 적었거나 이은 입금 거래의 날짜). 청구 일정이 없으면 이 날이 공급시기다.
+  receivedOn?: string | null;
+};
+
+// 청구 일정. 비어 있으면 전액을 입금일(없으면 입금 반기 말)에 청구한다고 본다.
+// 세금계산서는 대가를 받기로 한 때(선입금이면 받은 때)에 발급하므로(부가가치세법 제15·17조) 일정의 날짜가 공급시기다.
+// periodEnd는 입금 반기의 말일이다(receiptPeriod) — 입금 반기를 옮기면 부가세 과세기간도 같이 옮겨진다.
+// 계약일(contract_date)은 화면에서 뺐다. 예전 값이 남아 있어도 부가세 날짜를 붙잡지 않게 쓰지 않는다.
+export function installments(contract: ContractInput, periodEnd: string): InstallmentInput[] {
+  return contract.schedule.length
+    ? contract.schedule
+    : [{ date: contract.receivedOn ?? periodEnd, supply: contract.supplyAmount }];
+}
+
+// 계약 한 건의 숫자. received·paidOut은 이 계약에 이은 회계 행(수입·지출) 합계.
+export function contractNumbers(
+  contract: ContractInput,
+  rules: ContractRules,
+  linked: { received: number; paidOut: number },
+  periodEnd: string,
+) {
+  const internal = Boolean(contract.internal);
+  const supply = internal ? 0 : contract.supplyAmount;
+  const personal = Boolean(contract.personal);
+  // 개인 계약은 부가세·용역비·원천세가 없고, 학회 통장에 들어오는 돈은 학회 몫뿐이다(total = 학회 몫).
+  const vat = personal ? 0 : vatOf(supply);
+  const share = personal ? 50 : rules.share[contract.type];
+  const clubShare = personal ? personalClubShare(supply) : Math.round((supply * share) / 100);
+  const total = personal ? clubShare : supply + vat;
+  // 용역비(원천징수 대상 지급액)는 학회 몫을 뺀 나머지. 팀원은 3.3%를 뗀 돈을 받고, 뗀 돈은 세무서로 간다 —
+  // 그래서 학회 통장에서 나가는 돈은 용역비 전액이다.
+  const payout = personal ? 0 : supply - clubShare;
+  const cancelled = contract.status === "cancelled";
+  const outgoing = vat + payout;
+  // 입금일을 적었는데(프로젝트 탭 '입금 완료') 이은 입금 거래가 없으면 받은 걸로 본다 — 더 받을 돈이 없다.
+  // 실제 수입(수입 계획의 실제)은 그래도 회계 내역에서만 센다. 화면은 '입금 완료'.
+  const receivedWithoutRecord = !cancelled && !internal && Boolean(contract.receivedOn) && linked.received === 0;
+  return {
+    personal,
+    internal,
+    receivedWithoutRecord,
+    supply,
+    vat,
+    total,
+    share,
+    clubShare,
+    payout,
+    withholding: withholdingOf(payout, rules.withholdingRate),
+    // 용역비는 입금 반기 말 달에 준다고 본다(직접 정하는 칸은 뺐다 — 예전 값이 있어도 입금 반기를 따른다).
+    payoutMonth: periodEnd.slice(0, 7),
+    received: linked.received,
+    paidOut: linked.paidOut,
+    // 취소한 계약은 더 받을 돈·낼 돈이 없다(이미 오간 돈은 회계 내역에 그대로 있다).
+    toReceive: cancelled || receivedWithoutRecord ? 0 : Math.max(0, total - linked.received),
+    toPay: cancelled ? 0 : Math.max(0, outgoing - linked.paidOut),
+    // 개인 계약은 세금계산서를 안 끊었으니 부가세 청구 일정이 없다.
+    installments: cancelled || personal || internal
+      ? []
+      : installments(contract, periodEnd).map((row) => ({ ...row, vat: vatOf(row.supply) })),
+  };
+}
+
+export type ContractNumbers = ReturnType<typeof contractNumbers>;
+
+// 예상 잔액에 더할 계약 묶음: + 받을 돈(합계) − 낼 부가세 − 줄 용역비. 이미 이 계약으로 나간 돈은 빼고 센다.
+// 부가세는 신고 기한(1·4·7·10월 25일)에 나가서 반기 말 통장에 남아 있을 수도 있지만 학회 돈이 아니다 —
+// 예상 잔액은 '쓸 수 있는 돈'으로 보고 미리 뺀다.
+// vatInBudget: 예산 트리에 '부가세' 줄이 있으면(periodVat로 계산) 부가세는 그 줄이 남은 예산으로 뺀다 — 여기서는 빼지 않는다.
+export function projectContracts(rows: ContractNumbers[], { vatInBudget = false } = {}) {
+  const sum = (pick: (row: ContractNumbers) => number) => rows.reduce((total, row) => total + pick(row), 0);
+  const live = (row: ContractNumbers) => row.toReceive > 0 || row.toPay > 0;
+  return {
+    toReceive: sum((row) => row.toReceive),
+    vat: vatInBudget ? 0 : sum((row) => (live(row) ? row.vat : 0)),
+    vatInBudget,
+    payout: sum((row) => (live(row) ? row.payout : 0)),
+    paidOut: sum((row) => (live(row) ? row.paidOut : 0)),
+    toPay: sum((row) => (vatInBudget ? Math.max(0, row.toPay - row.vat) : row.toPay)),
+  };
+}
+
+// 부가세 과세기간·원천세 지급 달별 계약 예상. 세금 탭이 회계 기준 숫자 옆에 보여준다.
+export function vatForecast(rows: Array<{ name: string } & ContractNumbers>, start: string, end: string) {
+  const lines = rows.flatMap((row) =>
+    row.installments
+      .filter((item) => item.date >= start && item.date <= end)
+      .map((item) => ({ name: row.name, date: item.date, supply: item.supply, vat: item.vat })),
+  );
+  return {
+    supply: lines.reduce((total, line) => total + line.supply, 0),
+    outputTax: lines.reduce((total, line) => total + line.vat, 0),
+    lines: lines.sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
+
+export function withholdingForecast(rows: Array<{ name: string } & ContractNumbers>, month: string) {
+  const due = rows.filter((row) => row.payout > 0 && row.installments.length && row.payoutMonth === month);
+  return {
+    paid: due.reduce((total, row) => total + row.payout, 0),
+    tax: due.reduce((total, row) => total + row.withholding, 0),
+    names: due.map((row) => row.name),
+    // 계약별 용역비. 간이지급명세서 초안의 줄이 된다(받는 사람별로는 화면에서 나눠 적는다).
+    lines: due.map((row) => ({ name: row.name, paid: row.payout, tax: row.withholding })),
+  };
+}
+
+// ---------- DB ----------
+
+const dateOnly = (value: Date) => value.toISOString().slice(0, 10);
+
+export function toContractInput(row: {
+  type: string;
+  status: string;
+  supplyAmount: bigint;
+  contractDate: Date | null;
+  schedule: unknown;
+  payoutMonth: string | null;
+  personal: boolean;
+  internal?: boolean;
+  receivedOn?: Date | null;
+}): ContractInput {
+  return {
+    personal: row.personal,
+    internal: Boolean(row.internal),
+    type: (CONTRACT_TYPES as readonly string[]).includes(row.type) ? (row.type as ContractType) : "regular",
+    status: (CONTRACT_STATUSES as readonly string[]).includes(row.status) ? (row.status as ContractStatus) : "planned",
+    supplyAmount: Number(row.supplyAmount),
+    contractDate: row.contractDate ? dateOnly(row.contractDate) : null,
+    schedule: Array.isArray(row.schedule) ? (row.schedule as InstallmentInput[]) : [],
+    payoutMonth: row.payoutMonth,
+    receivedOn: row.receivedOn ? dateOnly(row.receivedOn) : null,
+  };
+}
+
+// 계약별로 이은 회계 행 합계.
+export function linkedSums(entries: Array<{ contractId: string | null; income: bigint; expense: bigint }>) {
+  const sums = new Map<string, { received: number; paidOut: number }>();
+  for (const entry of entries) {
+    if (!entry.contractId) continue;
+    const sum = sums.get(entry.contractId) ?? { received: 0, paidOut: 0 };
+    sum.received += Number(entry.income);
+    sum.paidOut += Number(entry.expense);
+    sums.set(entry.contractId, sum);
+  }
+  return sums;
+}
+
+// 모든 반기의 계약(세금 탭은 회계연도·과세기간 단위라 반기를 가로지른다).
+export async function allContractNumbers() {
+  const book = await contractBook();
+  return { rules: book.rules, rows: book.rows.map((row) => ({ name: row.name, ...row.numbers })) };
+}
+
+// ---------- 입금 반기와 수입 계획 ----------
+// 프로젝트 수입의 원천은 계약 하나다. 수입 계획의 프로젝트 줄('26-2 정규 프로젝트' 등)은 손으로 적지 않고,
+// 그 반기에 들어올 계약의 합계금액으로 계산한다(입금 반기 기준). 4Q 정규는 보통 다음 반기(다음 총무)에 들어온다.
+
+// 반기 id는 "YYYY-1h"(1–6월) | "YYYY-2h"(7–12월)이다(nut.finance_periods.id).
+export const nextPeriodId = (periodId: string) =>
+  periodId.endsWith("1h") ? `${periodId.slice(0, 4)}-2h` : `${Number(periodId.slice(0, 4)) + 1}-1h`;
+export const periodEndOf = (periodId: string) => `${periodId.slice(0, 4)}-${periodId.endsWith("1h") ? "06-30" : "12-31"}`;
+const periodStartOf = (periodId: string) => `${periodId.slice(0, 4)}-${periodId.endsWith("1h") ? "01-01" : "07-01"}`;
+export const inPeriod = (date: string, periodId: string) => date >= periodStartOf(periodId) && date <= periodEndOf(periodId);
+
+export type ReceiptSource = "received" | "override" | "rule";
+
+// 입금 반기: 이은 입금 거래가 있으면 마지막 입금의 반기 → 직접 정한 반기('미리 입금됨') → 규칙.
+// 규칙: 방학(1·3Q)은 같은 반기, 정규(2·4Q)·사이드는 다음 반기.
+export function receiptPeriod(
+  contract: { type: ContractType; periodId: string; receiptPeriodId: string | null },
+  receivedPeriodIds: string[] = [],
+): { periodId: string; source: ReceiptSource } {
+  const last = [...receivedPeriodIds].sort().at(-1);
+  if (last) return { periodId: last, source: "received" };
+  if (contract.receiptPeriodId) return { periodId: contract.receiptPeriodId, source: "override" };
+  return { periodId: contract.type === "vacation" ? contract.periodId : nextPeriodId(contract.periodId), source: "rule" };
+}
+
+// 계약의 분기: DH 프로젝트의 분기. 프로젝트가 없으면(예전 행) 반기와 유형으로 짐작한다.
+export function contractQuarter(
+  type: ContractType,
+  periodId: string,
+  project?: { year: number | null; quarter: number | null } | null,
+) {
+  if (project?.year && project.quarter) return { year: project.year, quarter: project.quarter };
+  const first = periodId.endsWith("1h");
+  return { year: Number(periodId.slice(0, 4)), quarter: type === "vacation" ? (first ? 1 : 3) : first ? 2 : 4 };
+}
+
+// 예전 시트의 수입 줄 이름. 2Q '26-1', 3Q '26-S'(여름), 4Q '26-2', 1Q는 전 해 겨울 '26-W'(27-1Q).
+export function incomeGroupName(year: number, quarter: number, type: ContractType) {
+  const yy = (value: number) => String(value % 100).padStart(2, "0");
+  const term = quarter === 1 ? `${yy(year - 1)}-W` : `${yy(year)}-${quarter === 2 ? "1" : quarter === 3 ? "S" : "2"}`;
+  return `${term} ${type === "side" ? "비정규" : type === "vacation" ? "방학" : "정규"} 프로젝트`;
+}
+
+// 계약 한 건이 반기마다 들어오는 돈: 이미 받은 돈은 받은 반기에, 남은 돈은 입금 반기(받은 반기보다 앞서면 마지막 받은 반기)에.
+export function receiptPlan(
+  landing: string,
+  receivedByPeriod: Map<string, number>,
+  toReceive: number,
+): Array<{ periodId: string; amount: number }> {
+  const plan = new Map(receivedByPeriod);
+  const lastReceived = [...receivedByPeriod.keys()].sort().at(-1);
+  const rest = lastReceived && lastReceived > landing ? lastReceived : landing;
+  if (toReceive > 0) plan.set(rest, (plan.get(rest) ?? 0) + toReceive);
+  return [...plan].map(([periodId, amount]) => ({ periodId, amount }));
+}
+
+export type BookRow = {
+  id: string;
+  name: string;
+  periodId: string;
+  group: string;
+  receipt: { periodId: string; source: ReceiptSource };
+  plan: Array<{ periodId: string; amount: number }>;
+  numbers: ContractNumbers;
+};
+
+// 반기의 프로젝트 수입 줄: 그 반기에 들어올 계약 합계(이름별).
+export function incomeGroups(periodId: string, rows: Pick<BookRow, "id" | "name" | "group" | "plan" | "numbers">[]) {
+  const groups = new Map<string, { budget: number; contracts: Array<{ id: string; name: string; amount: number }> }>();
+  for (const row of rows) {
+    const here = row.plan.filter((item) => item.periodId === periodId);
+    if (!here.length) continue;
+    const amount = here.reduce((sum, item) => sum + item.amount, 0);
+    const group = groups.get(row.group) ?? { budget: 0, contracts: [] };
+    group.budget += amount;
+    group.contracts.push({ id: row.id, name: row.name, amount });
+    groups.set(row.group, group);
+  }
+  return groups;
+}
+
+// 저장된 수입 계획 줄 + 계약에서 계산한 프로젝트 줄. 같은 이름의 저장된 줄(예전에 손으로 적은 줄)은 계획 금액을
+// 계약 합계로 바꾼다 — 같은 돈을 두 번 세지 않는다. 저장된 줄이 없는 그룹은 새 줄(id auto:…)로 붙인다.
+// contractGroups는 계약이 하나라도 있는 그룹 이름 전부다. 그 그룹의 계약이 모두 다른 반기로 옮겨 갔으면 이 반기 줄은 0원이다
+// (예전에 손으로 적은 금액이 되살아나면 다음 반기와 두 번 센다). 계약이 아직 없는 그룹(예: 다음 겨울 방학)은 손으로 적은 대로.
+// 실제 수입은 지금처럼 같은 이름의 회계 수입으로 센다(거래 내역의 수입 항목 이름 = 줄 이름).
+export function mergeIncomeLines<T extends { id: string; name: string; budget: number; sortOrder: number }>(
+  periodId: string,
+  stored: T[],
+  groups: ReturnType<typeof incomeGroups>,
+  contractGroups: Set<string> = new Set(groups.keys()),
+) {
+  const lastOrder = stored.reduce((max, line) => Math.max(max, line.sortOrder), 0);
+  const names = new Set(stored.map((line) => line.name));
+  const merged = stored.map((line) => {
+    const group = groups.get(line.name) ?? (contractGroups.has(line.name) ? { budget: 0, contracts: [] } : undefined);
+    return group ? { ...line, budget: group.budget, contracts: group.contracts } : { ...line, contracts: undefined };
+  });
+  const added = [...groups]
+    .filter(([name]) => !names.has(name))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, group], index) => ({
+      id: `auto:${periodId}:${name}`,
+      name,
+      budget: group.budget,
+      sortOrder: lastOrder + index + 1,
+      contracts: group.contracts,
+    }));
+  return { lines: merged, added };
+}
+
+// 예산의 '부가세' 줄: 이 반기에 들어오는 프로젝트 돈의 부가세. 입금 반기를 옮기면 같이 바뀐다(손으로 적지 않는다).
+// 계약이 있는 돈은 계약의 부가세, 계약이 아직 없는 프로젝트 수입 줄(예: 다음 겨울 방학 예상)은 계획 금액(부가세 포함)의 1/11.
+// 법인화 전(26-3Q까지) 분기의 줄은 개인 계약이라 부가세가 없다.
+export function periodVat(
+  landing: Array<{ name: string; numbers: Pick<ContractNumbers, "vat" | "installments"> }>,
+  incomeLines: Array<{ name: string; budget: number; contracts?: unknown }>,
+) {
+  const lines = [
+    // 청구 일정이 없는 계약(취소·개인·내부)은 부가세가 없다.
+    ...landing.filter((row) => row.numbers.vat > 0 && row.numbers.installments.length > 0).map((row) => ({ name: row.name.split(" · ")[0]!, vat: row.numbers.vat })),
+    ...incomeLines.flatMap((line) => {
+      const quarter = line.contracts ? null : groupQuarter(line.name);
+      return quarter && !personalByDefault(quarter.year, quarter.quarter) && line.budget > 0
+        ? [{ name: line.name, vat: Math.round(line.budget / 11) }]
+        : [];
+    }),
+  ];
+  return { total: lines.reduce((sum, line) => sum + line.vat, 0), lines };
+}
+
+// incomeGroupName의 반대: '26-2 정규 프로젝트' → 2026 4Q, '26-W 방학 프로젝트' → 2027 1Q. 프로젝트 줄이 아니면 null.
+export function groupQuarter(name: string) {
+  const match = /^(\d{2})-([12SW]) (정규|비정규|방학) 프로젝트$/.exec(name.trim());
+  if (!match) return null;
+  const year = 2000 + Number(match[1]);
+  return match[2] === "W" ? { year: year + 1, quarter: 1 } : { year, quarter: { "1": 2, S: 3, "2": 4 }[match[2] as "1" | "S" | "2"] };
+}
+
+type Db = Pick<typeof prisma, "nutProjectContract" | "nutLedgerEntry" | "pastProject" | "nutTaxInput">;
+
+// 모든 계약 + 입금 반기·반기별 입금 계획. 표가 작아(반기에 열몇 건) 늘 전부 읽는다.
+export async function contractBook(db: Db = prisma) {
+  const [contracts, rules] = await Promise.all([
+    db.nutProjectContract.findMany({ orderBy: { createdAt: "asc" } }),
+    loadRules(),
+  ]);
+  const ids = contracts.map((contract) => contract.id);
+  const [entries, projects] = await Promise.all([
+    db.nutLedgerEntry.findMany({
+      where: { contractId: { in: ids } },
+      select: { contractId: true, income: true, expense: true, periodId: true, transactionDate: true },
+    }),
+    db.pastProject.findMany({
+      where: { id: { in: contracts.flatMap((contract) => (contract.pastProjectId ? [contract.pastProjectId] : [])) } },
+      select: { id: true, year: true, quarter: true },
+    }),
+  ]);
+  const linked = linkedSums(entries);
+  const projectById = new Map(projects.map((project) => [project.id, project]));
+  const rows = contracts.map((contract): BookRow & { quarter: { year: number; quarter: number }; pastProjectId: string | null } => {
+    const input = toContractInput(contract);
+    const incomes = entries.filter((entry) => entry.contractId === contract.id && entry.income > 0n);
+    const receivedByPeriod = new Map<string, number>();
+    incomes.forEach((entry) =>
+      receivedByPeriod.set(entry.periodId, (receivedByPeriod.get(entry.periodId) ?? 0) + Number(entry.income)),
+    );
+    const receipt = receiptPeriod(
+      { type: input.type, periodId: contract.periodId, receiptPeriodId: contract.receiptPeriodId },
+      [...receivedByPeriod.keys()],
+    );
+    // 입금일을 안 적었으면 이은 입금 거래의 마지막 날짜를 쓴다(부가세 공급시기).
+    const lastIncome = incomes.map((entry) => dateOnly(entry.transactionDate)).sort().at(-1);
+    const numbers = contractNumbers(
+      { ...input, receivedOn: input.receivedOn ?? lastIncome ?? null },
+      rules,
+      linked.get(contract.id) ?? { received: 0, paidOut: 0 },
+      periodEndOf(receipt.periodId),
+    );
+    const quarter = contractQuarter(input.type, contract.periodId, contract.pastProjectId ? projectById.get(contract.pastProjectId) : null);
+    return {
+      id: contract.id,
+      name: contract.name,
+      periodId: contract.periodId,
+      pastProjectId: contract.pastProjectId,
+      quarter,
+      group: incomeGroupName(quarter.year, quarter.quarter, input.type),
+      receipt,
+      // 입금일만 적은 '입금 완료'(거래 기록 없음)도 입금 반기 수입 계획에 남긴다 — 받은 돈이다.
+      plan:
+        contract.status === "cancelled"
+          ? [...receivedByPeriod].map(([periodId, amount]) => ({ periodId, amount }))
+          : receiptPlan(receipt.periodId, receivedByPeriod, numbers.receivedWithoutRecord ? numbers.total : numbers.toReceive),
+      numbers,
+    };
+  });
+  return { rules, rows, raw: new Map(contracts.map((contract) => [contract.id, contract])) };
+}
+
+export type ContractSave = ContractInput & {
+  id?: string;
+  name: string;
+  memberCount: number | null;
+  incomeLineId?: string | null;
+  note: string | null;
+  // 이은 DH 프로젝트(dh.past_projects.id). 새 행은 필수, 고칠 때 undefined면 그대로(null로 풀 수는 없다).
+  pastProjectId?: string | null;
+  // 입금 반기(비우면 규칙)·입금일. undefined면 그대로.
+  receiptPeriodId?: string | null;
+  // 이 계약에 이을 회계 행 전부. 빠진 행은 연결을 푼다. undefined면 그대로 둔다.
+  ledgerIds?: string[];
+};
+
+export async function saveContract(periodId: string, input: ContractSave) {
+  assertContractProject(!input.id, input.pastProjectId);
+  return prisma.$transaction(async (tx) => {
+    const data = {
+      name: input.name,
+      type: input.type,
+      status: input.status,
+      supplyAmount: BigInt(input.supplyAmount),
+      contractDate: input.contractDate ? new Date(`${input.contractDate}T00:00:00Z`) : null,
+      schedule: input.schedule,
+      payoutMonth: input.payoutMonth,
+      personal: input.personal,
+      internal: input.internal,
+      memberCount: input.memberCount,
+      incomeLineId: input.incomeLineId,
+      note: input.note,
+      pastProjectId: input.pastProjectId,
+      receiptPeriodId: input.receiptPeriodId,
+      receivedOn:
+        input.receivedOn === undefined ? undefined : input.receivedOn ? new Date(`${input.receivedOn}T00:00:00Z`) : null,
+    };
+    const id = input.id ?? `contract-${crypto.randomUUID()}`;
+    if (input.pastProjectId) {
+      await assertProjectExists(tx, input.pastProjectId);
+      const taken = await tx.nutProjectContract.findFirst({
+        where: { pastProjectId: input.pastProjectId, id: { not: id } },
+        select: { name: true },
+      });
+      if (taken) throw new ApiError("BAD_REQUEST", `이 프로젝트에는 이미 금액('${taken.name}')이 있습니다.`);
+    }
+    const saved = input.id
+      ? await tx.nutProjectContract.update({ where: { id }, data })
+      : await tx.nutProjectContract.create({ data: { id, periodId, ...data } });
+    // 화면은 보고 있는 반기(periodId)의 거래만 고를 수 있어서 연결 풀기도 그 반기 안에서만 한다.
+    // 다음 반기에 들어온 잔금은 다음 반기 프로젝트 탭('지난 반기 프로젝트에서 들어올 돈')에서 잇는다.
+    if (input.ledgerIds) {
+      await tx.nutLedgerEntry.updateMany({
+        where: { contractId: id, periodId, id: { notIn: input.ledgerIds } },
+        data: { contractId: null },
+      });
+      await tx.nutLedgerEntry.updateMany({
+        where: { id: { in: input.ledgerIds }, periodId },
+        data: { contractId: id },
+      });
+    }
+    return saved.periodId;
+  });
+}
+
+// 입금 반기 옮기기(프로젝트 탭에서 줄을 끌어 놓거나 '이번 반기로 옮기기'). target은 옮길 반기, null이면 규칙으로.
+// 저장할 receipt_period_id를 돌려준다: 규칙과 같으면 null(직접 정한 값 없음).
+// 이은 입금 거래가 있으면 그 거래의 반기가 이기므로 옮길 수 없다. 계약 반기나 그 다음 반기로만 옮긴다.
+export function receiptTarget(
+  contract: { type: ContractType; periodId: string; status: string; internal: boolean },
+  hasReceipt: boolean,
+  target: string | null,
+): string | null {
+  if (hasReceipt)
+    throw new ApiError("BAD_REQUEST", "이은 입금 거래가 있어 입금 반기를 옮길 수 없습니다. 거래 연결을 먼저 푸세요.");
+  if (contract.internal || contract.status === "cancelled")
+    throw new ApiError("BAD_REQUEST", "내부 프로젝트나 취소한 프로젝트는 입금 반기가 없습니다.");
+  const rule = receiptPeriod({ type: contract.type, periodId: contract.periodId, receiptPeriodId: null }).periodId;
+  if (target === null || target === rule) return null;
+  if (target !== contract.periodId && target !== nextPeriodId(contract.periodId))
+    throw new ApiError("BAD_REQUEST", "프로젝트 반기나 그 다음 반기로만 옮길 수 있습니다.");
+  return target;
+}
+
+// 프로젝트 탭의 입금 상태: 입금 완료(target 반기 + 입금일) / 이번 반기 입금 예정(target, 입금일 없음) / 다음 반기로.
+// 입금일은 옮길 반기 안의 날짜여야 한다(부가세 과세기간이 입금 반기와 어긋나지 않게). null이면 지운다.
+export async function moveReceipt(id: string, target: string | null, receivedOn: string | null) {
+  const contract = await prisma.nutProjectContract.findUnique({ where: { id } });
+  if (!contract) throw new ApiError("NOT_FOUND", "프로젝트 금액을 찾을 수 없습니다.");
+  const receipts = await prisma.nutLedgerEntry.count({ where: { contractId: id, income: { gt: 0 } } });
+  const input = toContractInput(contract);
+  const receiptPeriodId = receiptTarget(
+    { type: input.type, periodId: contract.periodId, status: contract.status, internal: contract.internal },
+    receipts > 0,
+    target,
+  );
+  const landing = receiptPeriodId ?? receiptPeriod({ type: input.type, periodId: contract.periodId, receiptPeriodId: null }).periodId;
+  if (receivedOn && !inPeriod(receivedOn, landing))
+    throw new ApiError("BAD_REQUEST", `입금일은 입금 반기(${landing.replace("h", "")}) 안의 날짜여야 합니다.`);
+  await prisma.nutProjectContract.update({
+    where: { id },
+    data: { receiptPeriodId, receivedOn: receivedOn ? new Date(`${receivedOn}T00:00:00Z`) : null },
+  });
+}
+
+export async function deleteContract(id: string) {
+  return prisma.$transaction(async (tx) => {
+    await tx.nutLedgerEntry.updateMany({ where: { contractId: id }, data: { contractId: null } });
+    return (await tx.nutProjectContract.delete({ where: { id } })).periodId;
+  });
+}

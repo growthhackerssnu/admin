@@ -1,0 +1,568 @@
+/* /hr/quests 퀘스트 보관함 */
+
+/* 왼쪽 기수 목록 + 오른쪽 기수 본문. 좁은 화면에서는 기수가 위쪽 가로 탭이 된다. */
+.quest-layout {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: var(--ds-space-6);
+  align-items: start;
+}
+.quest-cohorts {
+  position: sticky;
+  top: var(--ds-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.quest-cohort {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.quest-cohort:hover,
+.quest-cohort:focus-visible {
+  background: var(--ds-gray-100);
+}
+.quest-cohort.is-active {
+  background: var(--ds-surface-selected);
+  box-shadow: inset 3px 0 0 var(--ds-surface-selected-border);
+}
+.quest-cohort-name {
+  font-size: var(--ds-type-body-1);
+  font-weight: 600;
+  color: var(--ds-text-strong);
+}
+.quest-cohort-count {
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-700);
+  white-space: nowrap;
+}
+
+.quest-cohort-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  margin-bottom: var(--ds-space-4);
+}
+.app-shell-layout .quest-cohort-head h2 {
+  margin: 0;
+  font-size: var(--ds-type-headline-5);
+  font-weight: 700;
+  color: var(--ds-text-strong);
+}
+.quest-all-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-type-body-2);
+  cursor: pointer;
+}
+.quest-all-count {
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-700);
+}
+
+.quest-stage {
+  margin-bottom: var(--ds-space-6);
+}
+.app-shell-layout .quest-stage-title {
+  margin: 0 0 var(--ds-space-4);
+  padding-bottom: var(--ds-space-2);
+  border-bottom: 2px solid var(--ds-text-strong);
+  font-size: var(--ds-type-subtitle-1);
+  font-weight: 700;
+  color: var(--ds-text-strong);
+}
+.quest-tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-4);
+}
+.quest-track {
+  margin-bottom: var(--ds-space-4);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border: 1px solid var(--ds-gray-200);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.quest-track-head {
+  margin-bottom: var(--ds-space-2);
+}
+.quest-track-head .ant-tag {
+  margin: 0;
+  font-weight: 600;
+}
+.quest-track-empty {
+  margin: 0;
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-600);
+}
+.quest-type + .quest-type {
+  margin-top: var(--ds-space-3);
+}
+.quest-type-label {
+  margin-bottom: var(--ds-space-1);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+  color: var(--ds-gray-700);
+}
+
+@media (max-width: 900px) {
+  .quest-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+  }
+  .quest-cohorts {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .quest-cohort.is-active {
+    box-shadow: inset 0 -3px 0 var(--ds-surface-selected-border);
+  }
+  .quest-tracks {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+.quest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--ds-gray-200);
+}
+.quest-list li {
+  border-bottom: 1px solid var(--ds-gray-200);
+}
+
+.quest-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  width: 100%;
+  padding: var(--ds-space-2) var(--ds-space-2);
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.quest-row:hover,
+.quest-row:focus-visible,
+.quest-row.is-active {
+  background: var(--ds-gray-100);
+}
+.quest-row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.quest-row-title {
+  font-size: var(--ds-type-body-2);
+  color: var(--ds-text-strong);
+  overflow-wrap: anywhere;
+}
+.quest-row-path {
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-700);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quest-row.is-extra .quest-row-title {
+  color: var(--ds-gray-700);
+}
+.quest-row-badge {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--ds-gray-100);
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-700);
+}
+.quest-row-format {
+  flex-shrink: 0;
+  width: 44px;
+  text-align: right;
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-700);
+}
+/* 읽기 창 */
+.quest-reader-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.quest-reader-title .ant-tag {
+  margin: 0;
+}
+.quest-reader-source {
+  font-size: var(--ds-type-caption);
+}
+.quest-reader-loading {
+  display: flex;
+  justify-content: center;
+  padding: 64px 0;
+}
+.quest-reader-pdf {
+  width: 100%;
+  height: calc(100vh - 180px);
+  border: 0;
+}
+
+.quest-markdown {
+  font-size: var(--ds-type-body-1);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.quest-markdown img {
+  max-width: 100%;
+}
+.quest-markdown table {
+  border-collapse: collapse;
+  margin: var(--ds-space-3) 0;
+  display: block;
+  overflow-x: auto;
+}
+.quest-markdown th,
+.quest-markdown td {
+  border: 1px solid var(--ds-gray-200);
+  padding: var(--ds-space-1) var(--ds-space-2);
+  vertical-align: top;
+}
+.quest-markdown pre,
+.quest-cell-code,
+.quest-cell-output {
+  margin: var(--ds-space-2) 0;
+  padding: var(--ds-space-3);
+  border-radius: var(--radius);
+  background: var(--ds-gray-100);
+  font-size: var(--ds-type-caption);
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+}
+.quest-markdown :not(pre) > code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ds-gray-100);
+}
+.quest-cell {
+  margin: var(--ds-space-3) 0;
+}
+.quest-cell-code {
+  border-left: 3px solid var(--ds-gray-200);
+}
+.quest-cell-output {
+  margin-top: 0;
+  background: none;
+  border: 1px dashed var(--ds-gray-200);
+  white-space: pre-wrap;
+}
+
+/* 앱에서 작성한 퀘스트 */
+.quest-row-badge.is-app {
+  background: var(--ds-surface-selected);
+  color: var(--ds-text-strong);
+}
+.quest-row-badge.is-wip {
+  background: #fff4d6;
+  color: #8a5a00;
+}
+.quest-cohort-new {
+  margin-bottom: var(--ds-space-2);
+  border: 1px dashed var(--ds-gray-200);
+}
+.quest-past-hint,
+.quest-new-cohort-hint {
+  margin: 0 0 var(--ds-space-4);
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-600);
+}
+.quest-new-cohort-hint {
+  margin-bottom: var(--ds-space-3);
+}
+.quest-cohort-new .quest-cohort-name {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.quest-track-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+.quest-type-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.quest-type-add {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ds-gray-600);
+  font-size: 10px;
+  line-height: 16px;
+  cursor: pointer;
+  opacity: 0;
+}
+.quest-type:hover .quest-type-add,
+.quest-type-add:focus-visible {
+  opacity: 1;
+}
+.quest-type-add:hover {
+  background: var(--ds-gray-100);
+  color: var(--ds-text-strong);
+}
+
+/* 새 퀘스트 창 */
+.quest-new-slot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-3);
+}
+.quest-new-filter {
+  margin-top: var(--ds-space-2);
+}
+
+/* 편집 화면 (전체 화면 Drawer) */
+.quest-editor-drawer .ant-drawer-body {
+  padding: var(--ds-space-4) var(--ds-space-6);
+}
+.quest-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  height: 100%;
+}
+.quest-editor-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "meta actions" "title actions";
+  align-items: center;
+  gap: var(--ds-space-1) var(--ds-space-4);
+}
+.quest-editor-meta {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1);
+}
+.quest-editor-meta .ant-tag {
+  margin: 0;
+}
+.quest-editor .quest-editor-title {
+  grid-area: title;
+  margin: 0;
+  padding-left: 0;
+  font-size: var(--ds-type-headline-5);
+  font-weight: 700;
+  color: var(--ds-text-strong);
+}
+.quest-editor-actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ds-space-2);
+}
+.quest-save {
+  margin-left: var(--ds-space-2);
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-700);
+}
+.quest-save.is-error,
+.quest-save.is-conflict {
+  color: #c62828;
+  font-weight: 600;
+}
+.quest-editor-alert {
+  flex-shrink: 0;
+}
+.quest-editor-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-4);
+}
+.quest-editor-body.has-ref {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.quest-ref-select {
+  flex: 1;
+  min-width: 0;
+}
+.quest-ref-hint {
+  margin: 0 0 var(--ds-space-3);
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-600);
+}
+.quest-cohort-title {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.quest-delete-list {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0 0 var(--ds-space-3);
+  padding-left: 20px;
+}
+.quest-delete-list .quest-row-badge {
+  margin-left: var(--ds-space-2);
+}
+.quest-reader-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.quest-md-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--ds-space-2);
+}
+.quest-editor-body.is-readonly {
+  grid-template-columns: minmax(0, 860px);
+  justify-content: center;
+}
+.quest-editor-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--ds-gray-200);
+  border-radius: var(--radius);
+  background: var(--background);
+  overflow: hidden;
+}
+.quest-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: var(--ds-space-1) var(--ds-space-2);
+  border-bottom: 1px solid var(--ds-gray-200);
+  background: var(--ds-gray-100);
+}
+.quest-editor-toolbar.is-label {
+  padding-left: var(--ds-space-3);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+  color: var(--ds-gray-700);
+}
+.quest-editor-attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: var(--ds-type-body-2);
+  cursor: pointer;
+}
+.quest-editor-attach:hover {
+  background: var(--ds-gray-200);
+}
+.quest-editor-hint {
+  margin-left: auto;
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-600);
+}
+.quest-editor-input {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: var(--ds-space-4);
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--ds-text-strong);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.7;
+  tab-size: 2;
+}
+.quest-editor-preview {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: var(--ds-space-4) 20px;
+  overflow-y: auto;
+}
+.quest-editor-uploading {
+  position: absolute;
+  top: var(--ds-space-2);
+  right: var(--ds-space-2);
+}
+
+@media (max-width: 900px) {
+  .quest-editor-head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "meta" "title" "actions";
+  }
+  .quest-editor-actions {
+    justify-content: flex-start;
+  }
+  .quest-editor-body,
+  .quest-editor-body.has-ref {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(320px, 1fr);
+  }
+  .quest-editor-drawer .ant-drawer-body {
+    padding: var(--ds-space-3) var(--ds-space-4);
+  }
+  .quest-new-slot {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* 마크다운 기본 서식(전역 reset이 지운 제목·목록·인용 모양을 되살린다) */
+.quest-markdown h1,
+.quest-markdown h2,
+.quest-markdown h3,
+.quest-markdown h4 {
+  margin: 1.2em 0 0.5em;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ds-text-strong);
+}
+.quest-markdown h1 { font-size: 1.6em; }
+.quest-markdown h2 { font-size: 1.35em; }
+.quest-markdown h3 { font-size: 1.15em; }
+.quest-markdown > :first-child { margin-top: 0; }
+.quest-markdown p { margin: 0 0 0.75em; }
+.quest-markdown ul,
+.quest-markdown ol {
+  margin: 0 0 0.75em;
+  padding-left: 1.5em;
+}
+.quest-markdown ul { list-style: disc; }
+.quest-markdown ol { list-style: decimal; }
+.quest-markdown blockquote {
+  margin: 0 0 0.75em;
+  padding-left: var(--ds-space-3);
+  border-left: 3px solid var(--ds-gray-200);
+  color: var(--ds-gray-700);
+}

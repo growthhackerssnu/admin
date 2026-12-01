@@ -1,0 +1,265 @@
+import "@/design-system/workspace.css";
+import "@/design-system/globals.css";
+import "../listup/review/crm.css";
+import "./sales.css";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
+import { AppShell, useAppRole } from "@/components/ui/app-shell";
+import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { WorkspaceError } from "@/components/ui/workspace-error";
+import { EngagementDialog } from "../listup/review/CrmDialogs";
+import { localDate } from "../listup/review/crm";
+import { NextActionDialog, ResearcherDialog, copyText } from "./SalesDialogs";
+import { SeasonPicker, GoalCard } from "./SalesParts";
+import {
+  actionOf,
+  addDays,
+  meetingLabel,
+  salesPath,
+  sectionMeta,
+  sectionRule,
+  shortSource,
+  templates,
+  whenOf,
+  type Deal,
+} from "./salesApi";
+import { useSales } from "./useSales";
+
+const SHOW = 5;
+
+// ① 오늘 할 일 — 대외협력 → 수주 관리의 첫 화면. 시즌 목표·퍼널과 규칙으로 고른 할 일 칸(기한 지남·미팅 준비·미팅 후속·멈춘 곳).
+export function SalesHome() {
+  const role = useAppRole();
+  const navigate = useNavigate();
+  const { api, board, error, reload, season, pickSeason, people } = useSales();
+  const [done, setDone] = useState<Deal | null>(null);
+  const [assign, setAssign] = useState<Deal | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const byId = new Map(board?.deals.map((d) => [d.id, d]));
+  const sections = board?.sections.map((s) => ({ ...s, deals: s.ids.map((id) => byId.get(id)!).filter(Boolean) })) ?? [];
+  const openCount = sections.reduce((n, s) => n + s.deals.length, 0);
+
+  const snooze = async (deal: Deal) => {
+    setBusy(deal.id);
+    try {
+      const base = deal.nextActionDueDate && deal.nextActionDueDate > board!.today ? deal.nextActionDueDate : board!.today;
+      await api.patch(deal.id, { nextAction: deal.nextAction ?? deal.suggestion.action, nextActionDueDate: addDays(base, 3) });
+      toast.success(`${deal.company.name} 할 일을 3일 뒤로 미뤘어요.`);
+      await reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "미루지 못했습니다.");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const primary = (deal: Deal) => {
+    const t = templates(deal.company.name, deal.counterpart?.name ?? null);
+    switch (deal.primary?.kind) {
+      case "sms": return void copyText(t.sms.text, "문자");
+      case "call":
+        if (deal.counterpart?.phone) window.location.href = `tel:${deal.counterpart.phone}`;
+        else toast.error("상대 담당자 전화번호가 없어요. 컨택 상세에서 추가해 주세요.");
+        return;
+      case "mail": return void copyText(t.followUp.text, "팔로업 메일");
+      case "thanks": return void copyText(t.thanks.text, "감사 메일");
+      case "assign": return setAssign(deal);
+      case "deck": return navigate("/projects");
+      case "plan": return setDone(deal);
+    }
+  };
+
+  return (
+    <AppShell role={role} current="dhSales">
+      <main className="sales-page">
+        <PageHeader
+          eyebrow="대외협력 · 수주 관리"
+          title={<>오늘 할 일 <span className="sales-count">{board ? openCount : ""}</span></>}
+          actions={
+            <div className="sales-actions">
+              {board && <SeasonPicker seasons={board.seasons} value={board.season} onChange={pickSeason} />}
+              <Button variant="outline" asChild><Link to={salesPath.pipeline(season)}>파이프라인 보기</Link></Button>
+              <Button disabled={!people} onClick={() => setAdding(true)}><Plus size={15} /> 컨택 추가</Button>
+            </div>
+          }
+        />
+        {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
+        {!board && !error && <Skeleton className="h-40 w-full" />}
+        {board && (
+          <>
+            <GoalCard board={board} />
+            <div className="sales-columns">
+              <div className="sales-main">
+                {sections.map((s) => {
+                  const meta = sectionMeta[s.key];
+                  const shown = expanded[s.key] ? s.deals : s.deals.slice(0, SHOW);
+                  return (
+                    <section key={s.key} className="sales-card sales-queue" aria-label={meta.title}>
+                      <header className="sales-queue-head">
+                        <span className="sales-dot" data-tone={meta.tone} aria-hidden />
+                        <h2>{meta.title}</h2>
+                        <span className="sales-muted">{sectionRule(s.key, board.settings.followUpDays)}</span>
+                        <span className="sales-queue-count">{s.deals.length}</span>
+                      </header>
+                      {!s.deals.length && <p className="sales-empty">다 처리했어요.</p>}
+                      {shown.map((deal) => {
+                        const when = whenOf(deal, board.today);
+                        return (
+                          <div key={deal.id} className="sales-row">
+                            <div className="sales-row-body">
+                              <div className="sales-row-title">
+                                <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-company">{deal.company.name}</Link>
+                                <span className="sales-pill" data-tone="accent">{shortSource[deal.source]}</span>
+                                <span className="sales-pill">우선 {deal.priority ?? "-"}</span>
+                                <span className="sales-muted">{stageText(deal)} · 담당 {deal.owner.name}</span>
+                              </div>
+                              <span className="sales-row-action">{actionOf(deal)}</span>
+                              <span className="sales-when" data-tone={when.tone}>{when.text}</span>
+                            </div>
+                            <div className="sales-row-buttons">
+                              {deal.primary && <Button variant="outline" size="sm" disabled={busy === deal.id} onClick={() => primary(deal)}>{deal.primary.label}</Button>}
+                              {deal.primary?.kind !== "plan" && <Button size="sm" disabled={busy === deal.id} onClick={() => setDone(deal)}>완료</Button>}
+                              <Button variant="outline" size="sm" disabled={busy === deal.id} onClick={() => void snooze(deal)}>3일 뒤로</Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {s.deals.length > SHOW && (
+                        <button type="button" className="sales-more" onClick={() => setExpanded({ ...expanded, [s.key]: !expanded[s.key] })}>
+                          {expanded[s.key] ? "접기" : `${s.deals.length - SHOW}곳 더 보기`}
+                        </button>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+              <aside className="sales-side">
+                <section className="sales-card sales-side-card" aria-label="이번 주 미팅">
+                  <h2>이번 주 미팅</h2>
+                  {!board.meetings.length && <p className="sales-muted">이번 주 미팅이 없어요.</p>}
+                  {board.meetings.map((m) => {
+                    const d = new Date(m.occurredAt);
+                    return (
+                      <Link key={m.id} to={salesPath.deal(m.company.id, m.engagementId)} className="sales-meeting">
+                        <div className="sales-meeting-day">
+                          <span>{"일월화수목금토"[d.getDay()]}</span>
+                          <strong>{d.getDate()}</strong>
+                        </div>
+                        <div className="sales-meeting-body">
+                          <strong>{m.company.name} · {meetingLabel(m.occurredAt).split(" ").pop()}</strong>
+                          <span className="sales-muted">{m.attendees.length ? `${m.attendees[0]}${m.attendees.length > 1 ? ` 외 ${m.attendees.length - 1}명` : ""}` : (m.owner ?? "참석자 미정")}</span>
+                          <span className="sales-when" data-tone={m.researcher ? "success" : "danger"}>{m.researcher ? `사전조사 ${m.researcher}` : "사전조사 담당자 없음"}</span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </section>
+                <section className="sales-card sales-side-card" aria-label="재수주 후보">
+                  <h2>재수주 후보</h2>
+                  <p className="sales-muted">지난 시즌({prevSeason(board.season)}) 확정 고객 중 이번 시즌 컨택이 없는 곳</p>
+                  {!board.rehire.length && <p className="sales-muted">모두 이번 시즌 컨택이 있어요.</p>}
+                  {board.rehire.map((r) => (
+                    <div key={r.company.id} className="sales-rehire">
+                      <span>{r.company.name}</span>
+                      <span className="sales-muted">{r.last}</span>
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        disabled={!people || busy === r.company.id}
+                        onClick={async () => {
+                          setBusy(r.company.id);
+                          try {
+                            await api.crm.createEngagement({
+                              company: { id: r.company.id },
+                              source: "repeat",
+                              ownerId: people!.me.id,
+                              startedAt: localDate(),
+                              stage: "contacted",
+                              targetQuarterId: board.quarterIds[board.season] ?? null,
+                              nextAction: "재수주 제안 메일 보내기",
+                              nextActionDueDate: board.today,
+                            });
+                            toast.success(`${r.company.name} 재수주 컨택을 만들었어요.`);
+                            await reload();
+                          } catch (e) {
+                            toast.error(e instanceof Error ? e.message : "컨택을 만들지 못했습니다.");
+                          } finally {
+                            setBusy(null);
+                          }
+                        }}
+                      >
+                        컨택 시작
+                      </Button>
+                    </div>
+                  ))}
+                </section>
+                <section className="sales-card sales-side-card" aria-label="무산 사유">
+                  <h2>무산 사유 · 이번 시즌</h2>
+                  {!board.lost.length && <p className="sales-muted">무산된 곳이 없어요.</p>}
+                  {board.lost.map((l) => (
+                    <div key={l.reason} className="sales-lost"><span>{l.reason}</span><strong>{l.count}</strong></div>
+                  ))}
+                </section>
+              </aside>
+            </div>
+          </>
+        )}
+      </main>
+      {board && done && (
+        <NextActionDialog
+          open
+          title={done.nextAction ? `${done.company.name} — 완료` : `${done.company.name} — 다음 할 일 정하기`}
+          description={done.nextAction ? `"${done.nextAction}"을(를) 기록으로 남기고 다음 할 일을 정해요.` : "날짜를 정해 두면 그날 오늘 할 일에 올라와요."}
+          initial={done.suggestion}
+          withNote={Boolean(done.nextAction)}
+          onClose={() => setDone(null)}
+          onSubmit={async (v) => {
+            await api.complete(done.id, { nextAction: v.action, nextActionDueDate: v.dueDate, note: v.note || null });
+            toast.success(`${done.company.name}: 다음 할 일 ${v.dueDate}`);
+            await reload();
+          }}
+        />
+      )}
+      {assign && people && (
+        <ResearcherDialog
+          open
+          company={assign.company.name}
+          members={people.members}
+          current={assign.researcher?.id ?? null}
+          onClose={() => setAssign(null)}
+          onSubmit={async (id) => {
+            await api.patch(assign.id, { researcherId: id });
+            toast.success("사전조사 담당자를 배정했어요.");
+            await reload();
+          }}
+        />
+      )}
+      {people && (
+        <EngagementDialog
+          open={adding}
+          onOpenChange={setAdding}
+          api={api.crm}
+          members={people.members}
+          actor={people.me}
+          searchCompanies={(q) => api.searchCompanies(q)}
+          onCreated={() => void reload()}
+        />
+      )}
+    </AppShell>
+  );
+}
+
+const stageNames = { contacted: "회신 대기", meeting: "미팅 예정", after: "미팅 후 회신 대기", won: "확정", lost: "무산" } as const;
+const stageText = (deal: Deal) => stageNames[deal.column];
+const prevSeason = (label: string) => {
+  const m = /^(\d{2})-([1-4])Q$/.exec(label);
+  if (!m) return "";
+  const q = Number(m[2]) - 1;
+  return q ? `${m[1]}-${q}Q` : `${String(Number(m[1]) - 1).padStart(2, "0")}-4Q`;
+};

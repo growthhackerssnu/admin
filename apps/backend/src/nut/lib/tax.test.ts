@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { autoInputTax, corporateTax, countsForFiscalYear, fiscalYearOf, fiscalYearRange, withholding } from "./taxRepository";
+import {
+  annualStatementDue,
+  autoInputTax,
+  corporateDeadlines,
+  corporateTax,
+  countsForFiscalYear,
+  countsWithDeferral,
+  fiscalYearOf,
+  fiscalYearRange,
+  monthsBetween,
+  nextBusinessDay,
+  simpleStatementDue,
+  TAX_INPUT_KEY,
+  vatSchedule,
+  vatToExclude,
+  withholding,
+  withholdingByMonth,
+  withholdingDue,
+} from "./taxRepository";
 
 describe("NUT tax", () => {
   it("uses the Dec 1 – Nov 30 fiscal year, starting the first one on 2026-10-11", () => {
@@ -26,6 +44,13 @@ describe("NUT tax", () => {
     expect(countsForFiscalYear("2026-12-01", 2026, true)).toBe(false);
   });
 
+  it("moves deferred income (선수금) received in November to the next fiscal year", () => {
+    expect(countsWithDeferral("2026-11-20", 2026, false, true)).toBe(false);
+    expect(countsWithDeferral("2026-11-20", 2027, false, true)).toBe(true);
+    expect(countsWithDeferral("2026-11-20", 2027, false, false)).toBe(false);
+    expect(countsWithDeferral("2026-12-05", 2027, false, false)).toBe(true);
+  });
+
   it("withholds 3.3% for business income and 8.8% for other income", () => {
     const result = withholding(1_000_000, 1_000_000);
     expect(result.business.national + result.business.local).toBe(33_000);
@@ -43,5 +68,65 @@ describe("NUT tax", () => {
       { expense: 99_000, taxClass: "non_tax_deductible_expense", payMethod: "biz_card" },
     ]);
     expect(result).toEqual({ spend: 143_000, count: 4, tax: 13_000 });
+  });
+
+  it("excludes output VAT from taxable gains and credited input VAT from expenses for corporate tax", () => {
+    const rows = [
+      { income: 1_100_000, expense: 0, taxClass: "taxable_gain" },
+      { income: 500_000, expense: 0, taxClass: "non_taxable_gain" },
+      { income: 0, expense: 110_000, taxClass: "tax_deductible_expense", payMethod: "biz_card" as const },
+      // 공제 못 받는 매입세액(개인카드, 증빙 없음)은 비용에 그대로 남는다
+      { income: 0, expense: 55_000, taxClass: "tax_deductible_expense", payMethod: "personal_card" as const },
+    ];
+    expect(vatToExclude(rows, true)).toEqual({ output: 100_000, input: 10_000 });
+    // 입금액에 부가세가 없으면 매출 쪽은 뺄 게 없다
+    expect(vatToExclude(rows, false).output).toBe(0);
+    // 직접 고친 매입세액이 있으면 그걸 뺀다
+    expect(vatToExclude(rows, true, 7_000).input).toBe(7_000);
+  });
+
+  it("moves deadlines that fall on weekends or fixed holidays to the next business day", () => {
+    expect(nextBusinessDay("2027-01-25")).toBe("2027-01-25"); // 월요일
+    expect(nextBusinessDay("2027-04-25")).toBe("2027-04-26"); // 일 → 월
+    // 2027-02-28(일) → 3월 1일(삼일절) → 3월 2일
+    expect(nextBusinessDay("2027-02-28")).toBe("2027-03-02");
+  });
+
+  it("schedules corporate tax by fiscal year end (Nov 30): Feb end, local Mar end, interim from the 2nd year", () => {
+    expect(corporateDeadlines(2026).map((row) => row.date)).toEqual(["2027-03-02", "2027-03-31"]);
+    expect(corporateDeadlines(2027).map((row) => [row.label, row.date])).toEqual([
+      ["법인세 중간예납", "2027-08-02"],
+      ["법인세 신고·납부", "2028-02-29"],
+      ["지방소득세(법인분) 신고·납부", "2028-03-31"],
+    ]);
+  });
+
+  it("schedules VAT preliminary/final filings 25 days after each period", () => {
+    expect(vatSchedule("2027-1")).toEqual({ prelimEnd: "2027-03-31", prelimDue: "2027-04-26", due: "2027-07-26" });
+    expect(vatSchedule("2026-2")).toEqual({ prelimEnd: "2026-09-30", prelimDue: "2026-10-26", due: "2027-01-25" });
+  });
+
+  it("dues withholding by the 10th of the next month, or Jul/Jan 10 when paid semiannually", () => {
+    expect(withholdingDue("2026-11", false)).toBe("2026-12-10");
+    expect(withholdingDue("2026-12", false)).toBe("2027-01-11"); // 1/10 일요일
+    expect(withholdingDue("2027-03", true)).toBe("2027-07-12"); // 7/10 토요일
+    expect(withholdingDue("2026-11", true)).toBe("2027-01-11");
+    expect(simpleStatementDue("2026-11")).toBe("2026-12-31");
+    expect(annualStatementDue(2026)).toEqual({ business: "2027-03-10", other: "2027-03-02" });
+  });
+
+  it("computes withholding per payment month from wh:<month> inputs", () => {
+    expect(monthsBetween("2026-10-11", "2026-11-30")).toEqual(["2026-10", "2026-11"]);
+    expect(monthsBetween("2026-12-01", "2027-11-30")).toHaveLength(12);
+    const rows = withholdingByMonth(new Map([["wh:2026-11:business-paid", 1_000_000], ["wh:2026-11:other-paid", 500_000]]), ["2026-10", "2026-11"], false);
+    expect(rows[0]!.business.national).toBe(0);
+    expect(rows[1]).toMatchObject({ month: "2026-11", due: "2026-12-10", business: { national: 30_000, local: 3_000 }, other: { national: 40_000, local: 4_000 } });
+  });
+
+  it("accepts only known tax input keys, including per-period checklist steps", () => {
+    for (const key of ["fy:2026:corp:step:filed", "vat:2026-2:step:prelim-paid", "wh:2026-11:step:paid", "wh:2026-11:business-paid", "wh:semiannual", "fy:2026:reserve-rate", "deferred:abc_1"])
+      expect(TAX_INPUT_KEY.test(key), key).toBe(true);
+    for (const key of ["wh:2026-13:business-paid", "vat:2026-3:step:x", "fy:2026:corp:step:Bad Id", "wh:2026-11:step:", "other"])
+      expect(TAX_INPUT_KEY.test(key), key).toBe(false);
   });
 });

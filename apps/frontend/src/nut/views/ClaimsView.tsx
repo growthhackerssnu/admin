@@ -1,20 +1,22 @@
 import { PersonLink } from "../../lib/PersonLink";
 import { Checkbox, Dropdown, Input, Segmented, Select } from "antd";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { suggestCategories, withSuggested } from "../suggest";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { claimApi } from "../api";
 import {
   defaultDate,
   defaultTeamId,
-  expenseCategories,
+  BucketName,
+  categoryOptions,
+  pickCategory,
   money,
   payMethodChipClass,
   payMethodLabel,
   payMethodOptions,
   shortDate,
   teamsFor,
-  useNut,
-} from "../shared";
+  useNut, labelSearch, SuggestedCategories } from "../shared";
 import type { Claim, ClaimStatus, PayMethod } from "../types";
 import { statusLabel } from "./OverviewView";
 
@@ -111,9 +113,14 @@ function ClaimRow({ claim }: { claim: Claim }) {
           <CardChip claim={claim} />
         </div>
         <span className="nut-claim__meta">
-          <PersonLink name={claim.claimant} /> · {shortDate(claim.date)} 사용 ·{" "}
+          <PersonLink
+            avatar
+            name={claim.claimant}
+            personId={claim.claimantPersonId}
+            photo={claim.claimantPhoto}
+          /> · {shortDate(claim.date)} 사용 ·{" "}
           <span className={uncategorized ? "nut-negative" : undefined}>
-            {uncategorized ? "예산 항목 미정" : claim.bucket}
+            {uncategorized ? "예산 항목 미정" : <BucketName row={claim} />}
           </span>
           {claim.source === "Slack" ? " · Slack으로 접수" : ""}
         </span>
@@ -304,12 +311,25 @@ function RejectForm({ claim, onDone }: FormProps) {
 function PayForm({ claim, onDone }: FormProps) {
   const { data, run } = useNut();
   const [date, setDate] = useState(defaultDate(data.period));
+  // 예산 항목은 id로 고른다. 아직 못 이은 청구서(이름만 있음)는 그 이름을 보여주고, 안 바꾸면 그 이름으로 지급한다.
   const [bucket, setBucket] = useState(
     claim.bucket === "미분류" ? "" : claim.bucket,
   );
+  const [budgetNodeId, setBudgetNodeId] = useState(claim.budgetNodeId);
   const [teamId, setTeamId] = useState<string | undefined>(
     defaultTeamId(data, claim.bucket),
   );
+  // 청구서 내용으로 고른 추천 항목(suggest.ts) — 거래 내역 빠른 입력과 같다.
+  const suggested = useMemo(
+    () => suggestCategories(data, "expense", claim.detail),
+    [data, claim.detail],
+  );
+  const pick = (value: string) => {
+    const picked = pickCategory(data, value);
+    setBucket(picked.bucket);
+    setBudgetNodeId(picked.budgetNodeId ?? undefined);
+    setTeamId(defaultTeamId(data, picked.bucket));
+  };
   const teams = teamsFor(data, bucket);
   return (
     <div className="nut-inline-form nut-claim__form">
@@ -324,17 +344,16 @@ function PayForm({ claim, onDone }: FormProps) {
       <label>
         예산 항목
         <Select
-          showSearch
+          {...labelSearch}
           placeholder="어느 예산에서?"
-          value={bucket || undefined}
-          options={expenseCategories(data).map((node) => ({
-            value: node.name,
-            label: node.name,
-          }))}
-          onChange={(value) => {
-            setBucket(value);
-            setTeamId(defaultTeamId(data, value));
-          }}
+          value={budgetNodeId ?? (bucket || undefined)}
+          options={withSuggested(categoryOptions(data, "expense"), suggested)}
+          onChange={pick}
+        />
+        <SuggestedCategories
+          options={suggested}
+          current={budgetNodeId ?? bucket}
+          onPick={pick}
         />
       </label>
       {teams.length > 0 && (
@@ -366,7 +385,7 @@ function PayForm({ claim, onDone }: FormProps) {
           onClick={async () => {
             if (
               await run(
-                () => claimApi.pay(claim.id, date, bucket, teamId),
+                () => claimApi.pay(claim.id, date, budgetNodeId, teamId),
                 claim.prepaid
                   ? `${claim.claimant}님에게 ${money(claim.amount)} 지급을 기록했습니다.`
                   : `${payMethodLabel[claim.payMethod]} ${money(claim.amount)} 결제를 기록했습니다.`,

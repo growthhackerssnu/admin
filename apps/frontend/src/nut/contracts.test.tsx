@@ -1,0 +1,229 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { ContractInput } from "./api";
+import { NutContext } from "./shared";
+import type { FinanceOverview, ProjectContract, ProjectSuggestion } from "./types";
+import {
+  ProjectRow,
+  ReceiptControl,
+  currentChoice,
+  financeSave,
+  movable,
+  nextTask,
+  objectParticle,
+  personalClubShare,
+  receiptChoices,
+  receiptRequest,
+  receiptState,
+  rulePeriod,
+  type Row,
+} from "./views/ContractsView";
+import { TeamColumn } from "./views/TeamSupport";
+import { LedgerDays, LedgerRow } from "./views/LedgerView";
+
+const project: ProjectSuggestion = {
+  id: "p1", notionPageId: null, title: "리텐션", company: "가나", year: 2026, quarter: 3, label: "26-3Q",
+  memberCount: 5, contractId: null, teamId: null, team: { name: "가나 · 리텐션", term: "summer" },
+  draft: { name: "가나 · 리텐션", type: "vacation", status: "active", memberCount: 5, personal: true, pastProjectId: "p1" },
+};
+const contract = (overrides: Partial<ProjectContract>): ProjectContract => ({
+  id: "c1", periodId: "2026-2h", name: "볼라 · 볼라 (26.4Q)", type: "regular", status: "active", schedule: [],
+  quarter: { year: 2026, quarter: 4 }, incomeGroup: "26-2 정규 프로젝트", receiptPeriodId: "2027-1h",
+  receiptPeriodLabel: "2027-1 · 20기 운영팀 임기", receiptSource: "rule", landingHere: 0, personal: false,
+  supply: 5_000_000, vat: 500_000, total: 5_500_000, share: 100, clubShare: 5_000_000, payout: 0, withholding: 0,
+  payoutMonth: "2027-06", received: 0, paidOut: 0, toReceive: 5_500_000, toPay: 500_000, installments: [],
+  ...overrides,
+});
+const render = (row: Row, canEdit = true) =>
+  renderToStaticMarkup(
+    <NutContext.Provider
+      value={{
+        data: { viewer: { canEdit }, period: { id: "2026-2h" }, contracts: [], accountingSummaries: [] } as unknown as FinanceOverview,
+        isPastPeriod: false,
+        run: async () => null,
+      }}
+    >
+      <ProjectRow row={row} />
+    </NutContext.Provider>,
+  );
+const baseRow: Row = { key: "p1", company: "가나", subtitle: "리텐션", quarter: "26-3Q", project, open: () => undefined };
+
+describe("프로젝트 줄", () => {
+  it("편집 권한이 있으면 금액이 없는 줄도 눌러서 편집기를 연다(만들기 단계 없음)", () => {
+    const html = render(baseRow);
+    expect(html).toContain("nut-proj-row--editable");
+    expect(html).toContain("개인 계약");
+    expect(html).toContain("금액 입력");
+    expect(html).not.toMatch(/만들기/);
+  });
+
+  it("권한이 없으면 버튼이 아니다", () => {
+    expect(render(baseRow, false)).not.toContain("<button");
+  });
+
+  it("제목은 기업 이름 하나, 입금 반기 상태 칩과 입금액(부가세 포함)을 보여준다", () => {
+    const html = render({ key: "c1", company: "볼라", quarter: "26-4Q", contract: contract({}), open: () => undefined });
+    expect(html).not.toContain("볼라 · 볼라");
+    expect(html).toContain("다음 반기 · 2027-1");
+    expect(html).toContain("5,500,000원");
+    expect(render({ key: "c1", company: "볼라", quarter: "26-4Q", contract: contract({ receiptPeriodId: "2026-2h", receiptSource: "override" }), open: () => undefined }))
+      .toContain("이번 반기 입금 예정");
+  });
+});
+
+describe("입금 상태와 남은 일", () => {
+  it("입금 완료 / 이번 반기 / 다음 반기 / 금액 입력 전", () => {
+    expect(receiptState(undefined, "2026-2h")).toBe("none");
+    expect(receiptState(contract({ supply: 0 }), "2026-2h")).toBe("draft");
+    expect(receiptState(contract({ received: 5_500_000, toReceive: 0 }), "2026-2h")).toBe("done");
+    expect(receiptState(contract({ receiptPeriodId: "2026-2h" }), "2026-2h")).toBe("now");
+    expect(receiptState(contract({}), "2026-2h")).toBe("next");
+    expect(receiptState(contract({}), "2027-1h")).toBe("now");
+  });
+
+  it("남은 일은 하나만: 금액 → 입금 확인 → 용역비 → 팀 지원비", () => {
+    expect(nextTask(undefined, undefined, "2026-2h")).toBe("금액 입력");
+    expect(nextTask(contract({ receiptPeriodId: "2026-2h" }), undefined, "2026-2h")).toBe("입금 확인");
+    expect(nextTask(contract({}), undefined, "2026-2h")).toBe("팀 지원비 잇기");
+    expect(nextTask(contract({ type: "side", payout: 6_750_000, toReceive: 0, payoutMonth: "2026-12" }), undefined, "2026-2h")).toBe("용역비 12월 지급");
+  });
+
+  it("내부 프로젝트는 '받는 돈 없음'으로 조용히 두고 인원·금액 입력을 묻지 않는다", () => {
+    const internal = contract({ internal: true, supply: 0, total: 0, toReceive: 0, personal: true, type: "side" });
+    expect(receiptState(internal, "2026-2h")).toBe("internal");
+    expect(nextTask(internal, { id: "t" } as never, "2026-2h")).toBeUndefined();
+    const html = render({ key: "c1", company: "그로스해커스", quarter: "26-3Q", contract: internal, open: () => undefined });
+    expect(html).toContain("내부 프로젝트 · 받는 돈 없음");
+    expect(html).not.toContain("금액 입력 전");
+    expect(html).not.toContain("개인 계약");
+  });
+
+  it("입금일만 적은(이은 거래 없는) 계약은 '입금 완료 · 날짜'", () => {
+    const done = contract({ receivedWithoutRecord: true, receivedOnInput: "2026-11-30", toReceive: 0, receiptPeriodId: "2026-2h", receiptSource: "override" });
+    expect(receiptState(done, "2026-2h")).toBe("done");
+    const html = render({ key: "c1", company: "트이다", quarter: "26-3Q", contract: done, open: () => undefined });
+    expect(html).toContain("입금 완료 · 11.30");
+  });
+
+  it("입금 칸에서 고르는 값: 입금 완료 / 이번 반기 입금 예정 / 다음 반기로(이 반기 계약만)", () => {
+    expect(receiptChoices(contract({}), "2026-2h")).toEqual(["done", "now", "next"]);
+    // 지난 반기에서 넘어온 계약은 그 다음 반기까지만 옮길 수 있어 '다음 반기로'가 없다.
+    expect(receiptChoices(contract({ periodId: "2026-1h", receiptPeriodId: "2026-2h" }), "2026-2h")).toEqual(["done", "now"]);
+    expect(currentChoice(contract({}), "2026-2h")).toBe("next");
+    expect(currentChoice(contract({ receiptPeriodId: "2026-2h" }), "2026-2h")).toBe("now");
+    expect(currentChoice(contract({ received: 5_500_000, toReceive: 0 }), "2026-2h")).toBe("done");
+    const period = { start: "2026-07-01", end: "2026-12-31" };
+    expect(receiptRequest("next", "2026-2h", period)).toEqual({ target: "2027-1h", receivedOn: null });
+    expect(receiptRequest("now", "2026-2h", period)).toEqual({ target: "2026-2h", receivedOn: null });
+    expect(receiptRequest("done", "2026-2h", period, "2026-11-30")).toEqual({ target: "2026-2h", receivedOn: "2026-11-30" });
+    // 날짜를 안 주면 오늘(반기 밖이면 반기 끝 날).
+    expect(receiptRequest("done", "2020-2h", { start: "2020-07-01", end: "2020-12-31" }).receivedOn).toBe("2020-12-31");
+  });
+
+  it("입금 칸은 누르면 메뉴가 뜨는 칸(회원 관리 상태 칸과 같은 InlineCell), 이은 거래가 있으면 자물쇠", () => {
+    const wrap = (node: React.ReactNode) =>
+      renderToStaticMarkup(
+        <NutContext.Provider value={{ data: { viewer: { canEdit: true }, period: { id: "2026-2h" } } as unknown as FinanceOverview, isPastPeriod: false, run: async () => null }}>
+          {node}
+        </NutContext.Provider>,
+      );
+    const editable = wrap(<ReceiptControl contract={contract({})} periodId="2026-2h" onPick={() => undefined} />);
+    expect(editable).toContain('class="inline-edit-cell"');
+    expect(editable).toContain('aria-label="볼라 입금 상태 바꾸기"');
+    expect(editable).toContain("다음 반기 · 2027-1");
+    const locked = wrap(<ReceiptControl contract={contract({ receiptSource: "received", received: 5_500_000, toReceive: 0, receiptPeriodId: "2026-2h" })} periodId="2026-2h" onPick={() => undefined} />);
+    expect(locked).not.toContain("inline-edit-cell");
+    expect(locked).toContain("입금 완료");
+    expect(locked).toContain('aria-label="잠김"');
+  });
+
+  it("입금 상태 바꾸기: 이 반기·넘어온 계약만, 이은 입금 거래가 있으면 잠근다", () => {
+    expect(movable(contract({}), "2026-2h")).toBe("yes");
+    expect(movable(contract({ receiptSource: "received" }), "2026-2h")).toBe("locked");
+    // 지난 반기에서 넘어온 계약은 바꿀 수 있고(입금 완료·이번 반기 예정), 그보다 전 반기 계약은 못 바꾼다.
+    expect(movable(contract({ periodId: "2026-1h" }), "2026-2h")).toBe("yes");
+    expect(movable(contract({ periodId: "2025-2h" }), "2026-2h")).toBe("no");
+    expect(movable(contract({ receivedWithoutRecord: true, receivedOnInput: "2026-11-30", toReceive: 0 }), "2026-2h")).toBe("yes");
+    expect(movable(contract({ internal: true }), "2026-2h")).toBe("no");
+    expect(movable(contract({ status: "cancelled" }), "2026-2h")).toBe("no");
+    expect(movable(contract({ supply: 0 }), "2026-2h")).toBe("no");
+    expect(movable(undefined, "2026-2h")).toBe("no");
+    expect(objectParticle("PWC")).toBe("를");
+    expect(objectParticle("인포시즈")).toBe("를");
+    expect(objectParticle("사운독")).toBe("을");
+    expect(objectParticle("NNT")).toBe("를");
+  });
+
+  it("입금 반기 규칙: 방학은 같은 반기, 정규·사이드는 다음 반기", () => {
+    expect(rulePeriod("vacation", "2026-2h")).toBe("2026-2h");
+    expect(rulePeriod("regular", "2026-2h")).toBe("2027-1h");
+    expect(rulePeriod("side", "2027-1h")).toBe("2027-2h");
+  });
+});
+
+describe("금액 저장 값", () => {
+  const base: ContractInput = {
+    name: " 가나 · 리텐션 ", type: "vacation", status: "active", supplyAmount: 0, personal: true,
+    contractDate: null, schedule: [{ date: "2026-08-01", supply: 1 }], payoutMonth: "2026-08",
+    memberCount: 5, note: null, pastProjectId: "p1", ledgerIds: [],
+  };
+
+  it("개인 계약은 인당 금액 × 인원이고 청구 일정·지급 달을 비운다. 새 행은 id 없이 프로젝트에 붙인다", () => {
+    expect(financeSave(base, 800_000)).toMatchObject({
+      name: "가나 · 리텐션", supplyAmount: 4_000_000, schedule: [], payoutMonth: null, pastProjectId: "p1",
+    });
+    expect(financeSave(base, 800_000).id).toBeUndefined();
+    expect(personalClubShare(4_000_000)).toBe(1_934_000);
+  });
+
+  it("내부 프로젝트는 금액·청구·입금 반기를 비운다", () => {
+    expect(financeSave({ ...base, internal: true, receiptPeriodId: "2026-2h", receivedOn: "2026-11-01" }, 800_000)).toMatchObject({
+      internal: true, personal: false, supplyAmount: 0, schedule: [], payoutMonth: null, receiptPeriodId: null, receivedOn: null,
+    });
+  });
+
+  it("법인 계약은 적은 공급가액을 그대로 보낸다", () => {
+    expect(financeSave({ ...base, personal: false, supplyAmount: 10_000_000 }, 800_000)).toMatchObject({
+      supplyAmount: 10_000_000, payoutMonth: "2026-08",
+    });
+  });
+});
+
+describe("팀 지원비 칸(프로젝트 화면 안)", () => {
+  const legacy = {
+    id: "t1", scope: "project", term: "summer", name: "예전 팀", pastProjectId: null,
+    supportBudget: 100_000, technicalBudget: 0, supportSpent: 0, technicalSpent: 0, entryCount: 0,
+  };
+  it("프로젝트에 안 이은 예전 프로젝트 팀도 보이고 프로젝트를 골라 이을 수 있다", () => {
+    const html = renderToStaticMarkup(
+      <NutContext.Provider
+        value={{
+          data: { viewer: { canEdit: true }, ledger: [], claims: [], accountingSummaries: [], period: { id: "x" } } as unknown as FinanceOverview,
+          isPastPeriod: false,
+          run: async () => null,
+        }}
+      >
+        <TeamColumn title="연결 필요" teams={[legacy as never]} projects={[project]} />
+      </NutContext.Provider>,
+    );
+    expect(html).toContain("예전 팀");
+    expect(html).toContain("프로젝트 연결 필요 — 프로젝트를 고르세요");
+  });
+
+  it("팀별 사용 내역은 거래 내역과 같은 줄(LedgerRow)이다 — 청구인 썸네일·항목·금액·잔액", () => {
+    const entry = {
+      id: "l1", date: "2026-11-02", month: 11, type: "expense", bucket: "26-2 정규 프로젝트 팀 지원비", detail: "회의 간식",
+      income: 0, expense: 23_000, amount: 23_000, balance: 1_000_000, teamId: "t2", claimant: "홍길동", source: "manual", taxClass: "tax_deductible_expense",
+    };
+    const team = { ...legacy, id: "t2", name: "볼라", pastProjectId: "p1", entryCount: 1 };
+    const data = { viewer: { canEdit: true }, ledger: [entry], claims: [], accountingSummaries: [team], period: { id: "x" } } as unknown as FinanceOverview;
+    const wrap = (node: React.ReactNode) =>
+      renderToStaticMarkup(<NutContext.Provider value={{ data, isPastPeriod: false, run: async () => null }}>{node}</NutContext.Provider>);
+    const fromTeam = wrap(<LedgerDays entries={[entry as never]} empty="" />);
+    const fromLedger = wrap(<ul><LedgerRow entry={entry as never} canEdit onEdit={() => undefined} /></ul>);
+    expect(fromTeam).toContain(fromLedger.replace(/^<ul>|<\/ul>$/g, ""));
+    expect(fromLedger).toContain("person-avatar");
+    expect(fromLedger).toContain("26-2 정규 프로젝트 팀 지원비 · 볼라 · 홍길동");
+    expect(fromLedger).toContain("−23,000원");
+  });
+});

@@ -1,0 +1,81 @@
+/* 복제본 보정. 원본 CSS는 그대로 두고 여기서만 덮는다. */
+
+/* 연동 데이터·고친 글자를 그리기 전 원본 스냅샷이 번쩍이지 않게 잠깐 숨긴다.
+   site.js가 못 뜨더라도 2.5초 뒤엔 보인다. */
+html.ghs-pending body { visibility: hidden; animation: ghs-reveal 0s 2.5s forwards; }
+@keyframes ghs-reveal { to { visibility: visible; } }
+
+/* 원본 스크립트가 붙이던 메뉴 펼침 */
+.ghs-clone .navbar-nav > li.dropdown.open > .dropdown-menu { display: block; }
+
+/* /pr 편집 모드 */
+html.ghs-editing [contenteditable="true"] { outline: 1px dashed rgba(71, 137, 231, 0.6); outline-offset: 4px; cursor: text; }
+html.ghs-editing [contenteditable="true"]:focus { outline: 2px solid #4789e7; }
+html.ghs-editing img.ghs-image-target { cursor: pointer; }
+html.ghs-editing img.ghs-image-target:hover { outline: 3px solid #4789e7; outline-offset: -3px; }
+html.ghs-editing [data-linked="projects"], html.ghs-editing [data-linked="members"], html.ghs-editing [data-linked="logos"] { position: relative; }
+html.ghs-editing [data-linked="projects"]::before, html.ghs-editing [data-linked="members"]::before,
+html.ghs-editing [data-linked="logos"]::before {
+  content: "자동 연동 목록 — 왼쪽 패널에서 고칩니다";
+  position: absolute; top: 8px; right: 8px; z-index: 5;
+  padding: 4px 10px; border-radius: 6px; background: #4789e7; color: #fff; font-size: 12px;
+}
+
+/* 첫 화면 기업 로고 띠: site.js가 slick 대신 흘린다. 한 화면에 6개(태블릿 4개, 휴대폰 3개). */
+[data-linked="logos"] .slick { margin-bottom: 0; }
+[data-linked="logos"] .slick-list { container-type: inline-size; }
+[data-linked="logos"] .slick-track { display: flex; width: max-content; will-change: transform; }
+[data-linked="logos"] .slick-track::before, [data-linked="logos"] .slick-track::after { display: none; }
+[data-linked="logos"] .slick .sync-item { display: block; float: none; flex: 0 0 auto; width: calc(100cqw / 6); }
+[data-linked="logos"] .slick .sync-item .item-wrap > img {
+  min-width: 0; min-height: 0; width: 100%; height: 100%; object-fit: contain;
+}
+[data-linked="logos"] .slick-arrow { z-index: 2; }
+@media (max-width: 991px) { [data-linked="logos"] .slick .sync-item { width: calc(100cqw / 4); } }
+@media (max-width: 767px) { [data-linked="logos"] .slick .sync-item { width: calc(100cqw / 3); } }
+
+/* 첫 화면 연락처의 전화번호(tel: 링크) — 글자색 그대로 */
+[data-ghs-leader="contacts"] a[href^="tel:"] { color: inherit; text-decoration: none; }
+[data-ghs-leader="contacts"] a[href^="tel:"]:hover { text-decoration: underline; }
+
+/* 첫 화면 로고 줄: 정사각 칸(174px)과 원본 슬릭 점 자리(103px) 때문에 위아래가 휑했다. 로고 높이만큼만 쓴다. */
+html body [data-linked="logos"] .slick.slick-slider { margin-bottom: 0 !important; }
+html body [data-linked="logos"] .slick .sync-item .item-wrap { height: 88px !important; padding: 0 !important; }
+html body .userEL20792011 { padding-top: 60px !important; padding-bottom: 60px !important; }
+@media (max-width: 767px) {
+  html body [data-linked="logos"] .slick .sync-item .item-wrap { height: 56px !important; }
+  html body .userEL20792011 { padding-top: 32px !important; padding-bottom: 32px !important; }
+}
+
+/* 첫 화면 연락처: 라벨 칸(col-md-2)이 좁아 "사업자등록번호"가 두 줄로 넘쳤다. 라벨 칸을 글자 폭에 맞춘다. */
+[data-ghs-leader="contacts"] .item { display: flex; }
+[data-ghs-leader="contacts"] .item > .caption-box { flex: 0 0 132px; width: 132px !important; padding-right: 16px !important; white-space: nowrap; float: none; }
+[data-ghs-leader="contacts"] .item > .caption-box + div { flex: 1 1 auto; width: auto !important; min-width: 0; float: none; }
+
+/* 푸터 SNS 아이콘: 좁은 화면에서 저작권 문구 옆에 다 못 들어가 한 개만 아랫줄로 떨어졌다. 모바일은 문구 아래 한 줄로. */
+@media (max-width: 767px) {
+  .cl-footer-company-info > div > span { display: block; margin-bottom: 14px; }
+  .cl-footer-company-info img.fr-fir { float: none !important; display: inline-block; margin: 0 18px 0 0 !important; }
+}
+img[data-external-link] { cursor: pointer; }
+
+@media (max-width: 767px) {
+  /* 모바일: 화살표가 로고를 덮어서 숨기고(자동으로 흐른다), 연락처 위 빈 줄(<br>)을 뺀다. */
+  html body [data-linked="logos"] .slick-arrow { display: none !important; }
+  html body [data-linked="logos"] .slick-list { margin: 0 16px; }
+  html body .userEL16999496 { padding-top: 36px !important; }
+  [data-ghs-leader="contacts"] .item > .caption-box { flex-basis: 118px; width: 118px !important; }
+  [data-ghs-leader="contacts"] .caption-text > div:has(> br:only-child),
+  [data-ghs-leader="contacts"] .content-text > div:has(> br:only-child),
+  [data-ghs-leader="contacts"] .cl_caption > div:has(> br:only-child) { display: none; }
+}
+
+/* 멤버 사진: 노션 사진은 정사각형이 많다. 옛 사이트처럼 2:3 세로로 잘라 보여 준다. */
+[data-linked="members"] .gallery-item .img-wrapper img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: center top; }
+
+/* INDUSTRIAL COLLABORATION DA·DS 카드: 도식이 카드 위로 튀어나와(-120px) 왼쪽 위에 붙어 있던 것을
+   카드 안에 넣고, PC에선 글과 세로 가운데로 맞춘다. */
+.userEL18028601 .img-wrapper img, .userEL18027245 .img-wrapper img { margin-top: 0 !important; }
+@media (min-width: 992px) {
+  .userEL18028601 .inner-box, .userEL18027245 .inner-box { display: flex; align-items: center; }
+}

@@ -1,0 +1,193 @@
+import { useEffect, useState } from "react";
+import { Dropdown } from "antd";
+import { ArrowLeftRight, LogOut, Monitor, Moon, Sun, UserRoundCog } from "lucide-react";
+import type { Role } from "@dhbot/ui-shell";
+import { useTheme, type ThemePreference } from "@/lib/theme";
+import {
+  SidebarMenu,
+  SidebarMenuItem,
+} from "./sidebar";
+import { RoundAvatar } from "./person-avatar";
+import "./sidebar-account.css";
+
+const ROLE_LABEL: Record<Role, string> = {
+  admin: "관리자",
+  acting: "액팅",
+  alumni: "알럼나이",
+};
+
+const THEMES: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
+  { value: "light", label: "라이트", Icon: Sun },
+  { value: "dark", label: "다크", Icon: Moon },
+  { value: "system", label: "시스템", Icon: Monitor },
+];
+
+// supabase는 여기서 불러오지 않고 쓸 때 불러온다 — 사이드바를 그리는 테스트·개발 화면이
+// supabase 설정 없이도 돌게(설정이 없으면 계정 줄만 비고 나머지는 그대로).
+async function loadSupabase() {
+  return import("@/lib/supabase");
+}
+
+// 구글 이름은 "김주형/학생/산업공학과"처럼 붙어 오기도 해서 "/" 앞만 쓴다.
+const shortName = (name: string) => name.split("/")[0]!.trim() || name;
+
+type Account = { name: string; email: string; photo?: string | null; titles?: string[] };
+type Profile = Pick<Account, "photo" | "titles"> & { name?: string | null };
+
+// 그핵드인 이름·사진·직책은 사람마다 한 번만 읽는다(사이드바는 화면마다 다시 그려진다).
+let profileCache: { userId: string; value: Promise<Profile> } | undefined;
+
+function useAccount() {
+  const [account, setAccount] = useState<Account>();
+  useEffect(() => {
+    let alive = true;
+    loadSupabase()
+      .then(({ supabase }) => supabase.auth.getSession())
+      .then(async ({ data }) => {
+        const session = data.session;
+        const user = session?.user;
+        if (!alive || !user || !session) return;
+        const meta = user.user_metadata as { full_name?: string; name?: string };
+        const email = user.email ?? "";
+        const googleName = shortName(meta.full_name ?? meta.name ?? email);
+        setAccount({ name: googleName, email });
+        if (profileCache?.userId !== user.id)
+          profileCache = {
+            userId: user.id,
+            value: import("@/hr/lib/api")
+              .then(({ getMe }) => getMe(session.access_token))
+              .then(
+                (me) => ({ name: me.name, photo: me.photo ?? null, titles: me.opsRoles ?? [] }),
+                () => ({}),
+              ),
+          };
+        const profile = await profileCache.value;
+        if (alive) setAccount({ email, photo: profile.photo, titles: profile.titles, name: profile.name || googleName });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return account;
+}
+
+// 이 브라우저에서 로그인했던 계정 중 지금 계정을 뺀 것(메뉴를 열 때마다 새로 읽는다).
+function useOtherAccounts(currentEmail?: string) {
+  const [others, setOthers] = useState<{ userId: string; email: string; name: string }[]>([]);
+  useEffect(() => {
+    loadSupabase()
+      .then(({ savedAccounts }) => setOthers(savedAccounts().filter((a) => a.email !== currentEmail)))
+      .catch(() => undefined);
+  }, [currentEmail]);
+  return others;
+}
+
+async function logout() {
+  try {
+    const { signOut } = await loadSupabase();
+    await signOut();
+  } finally {
+    window.location.assign("/login");
+  }
+}
+
+async function switchTo(userId: string) {
+  try {
+    const { switchToSaved } = await loadSupabase();
+    await switchToSaved(userId);
+  } catch {
+    window.location.assign("/login");
+  }
+}
+
+async function switchToOtherAccount() {
+  try {
+    const { switchAccount } = await loadSupabase();
+    await switchAccount();
+  } catch {
+    // 구글 로그인을 띄우지 못했으면 로그인 화면에서 다시 고르게 한다.
+    window.location.assign("/login");
+  }
+}
+
+/** 사이드바 맨 아래 한 줄: 로그인한 계정 · 화면 테마 · 로그아웃. 모든 앱 화면이 같은 자리에서 쓴다. */
+export function SidebarAccount({ role }: { role: Role }) {
+  const account = useAccount();
+  const others = useOtherAccounts(account?.email);
+  const { preference, setPreference } = useTheme();
+  const index = Math.max(0, THEMES.findIndex((t) => t.value === preference));
+  const current = THEMES[index]!;
+  const next = THEMES[(index + 1) % THEMES.length]!;
+  return (
+    <SidebarMenu className="ds-sidebar-account">
+      <SidebarMenuItem>
+        <div className="ds-account">
+          {/* 계정(아바타·이름)을 누르면 메뉴: 지금 이메일 · 다른 계정으로 로그인 · 로그아웃. */}
+          <Dropdown
+            trigger={["click"]}
+            placement="topLeft"
+            menu={{
+              items: [
+                ...(account?.email
+                  ? [{ key: "email", label: account.email, disabled: true }, { type: "divider" as const }]
+                  : []),
+                // 이 브라우저에서 로그인했던 다른 계정 — 누르면 바로 바뀐다.
+                ...others.map((a) => ({ key: `to:${a.userId}`, icon: <ArrowLeftRight size={14} />, label: `${shortName(a.name)} (${a.email})` })),
+                { key: "switch", icon: <UserRoundCog size={14} />, label: others.length ? "다른 계정 추가" : "다른 계정으로 로그인" },
+                { key: "logout", icon: <LogOut size={14} />, label: "로그아웃" },
+              ],
+              onClick: ({ key }) =>
+                void (key.startsWith("to:")
+                  ? switchTo(key.slice(3))
+                  : key === "switch"
+                    ? switchToOtherAccount()
+                    : key === "logout"
+                      ? logout()
+                      : undefined),
+            }}
+          >
+            <button type="button" className="ds-account__trigger" title={account?.email} aria-label="계정 메뉴 열기">
+              {/* admin(공용 계정)은 GH 로고, 그 밖엔 그핵드인 프로필 사진, 사진이 없으면 이름 첫 글자 */}
+              {role === "admin" ? (
+                <span className="ds-account__avatar ds-account__avatar--gh" aria-hidden>
+                  GH
+                </span>
+              ) : account?.photo ? (
+                <RoundAvatar src={account.photo} size={28} />
+              ) : (
+                <span className="ds-account__avatar" aria-hidden>
+                  {(account?.name ?? ROLE_LABEL[role]).slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <span className="ds-account__text group-data-[collapsible=icon]:hidden">
+                <strong>{account?.name ?? "내 계정"}</strong>
+                {/* 운영팀 직책(여럿이면 · 로 잇는다), 없으면 회원 구분(관리자·액팅·알럼나이) */}
+                <small>{account?.titles?.length ? account.titles.join(" · ") : ROLE_LABEL[role]}</small>
+              </span>
+            </button>
+          </Dropdown>
+          {/* 사이드바 아래쪽 자리를 아끼려고 테마·로그아웃은 아이콘 버튼 두 개로 둔다. 테마는 누를 때마다 라이트 → 다크 → 시스템. */}
+          <button
+            type="button"
+            className="ds-account__icon group-data-[collapsible=icon]:hidden"
+            title={`화면 테마: ${current.label} (눌러서 바꾸기)`}
+            aria-label={`화면 테마 ${current.label}, 눌러서 ${next.label}로 바꾸기`}
+            onClick={() => setPreference(next.value)}
+          >
+            <current.Icon aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="ds-account__icon group-data-[collapsible=icon]:hidden"
+            title="로그아웃"
+            aria-label="로그아웃"
+            onClick={() => void logout()}
+          >
+            <LogOut aria-hidden />
+          </button>
+        </div>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}

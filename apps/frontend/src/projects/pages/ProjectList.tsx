@@ -19,7 +19,10 @@ import {
 } from "../api";
 import { groupByQuarter, matchesProject } from "../lib/filter";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
+import { MemberStack } from "../components/MemberAvatars";
+import { ProjectCreateModal } from "../components/ProjectForm";
 import "./ProjectList.css";
+import { PageHeader } from "@/components/ui/page-header";
 
 // 프로젝트(/projects) — Notion Projects DB의 프로젝트 백서 목록. 서버가 최신 분기순으로
 // 주고, 화면은 분기별로 묶어 보여준다. 검색(기업·한줄설명·참여자·산업)과 분기·기술분류·내 프로젝트 필터는 메모리에서
@@ -30,6 +33,8 @@ export function ProjectList() {
   const [me, setMe] = useState<Me>();
   const [projects, setProjects] = useState<Project[]>();
   const [error, setError] = useState<string>();
+  const [canCreate, setCanCreate] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const [search, setSearch] = useState("");
   const [quarters, setQuarters] = useState<string[]>([]);
@@ -59,7 +64,8 @@ export function ProjectList() {
           getProjects(userId),
         ]);
         setMe(meResult);
-        setProjects(list);
+        setProjects(list.projects);
+        setCanCreate(list.canCreate);
       } catch (e) {
         if (!cached) {
           setError(
@@ -125,18 +131,24 @@ export function ProjectList() {
   return (
     <AppShell role={me.role} current="projects">
       <main>
-        <div className="row section-gap">
-          <div>
-            <div className="hr-eyebrow">PROJECTS</div>
-            <Typography.Title level={3} className="hr-page-title">
-              프로젝트
-            </Typography.Title>
-            <Typography.Text type="secondary">
-              그핵 프로젝트 백서 · {projects.length}건
-            </Typography.Text>
-          </div>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
+        <PageHeader
+          eyebrow="PROJECTS"
+          title="프로젝트"
+          subtitle={`그핵 프로젝트 백서 · ${projects.length}건`}
+          actions={
+            canCreate && (
+              <Button type="primary" onClick={() => setCreating(true)}>
+                프로젝트 만들기
+              </Button>
+            )
+          }
+        />
+        {creating && (
+          <ProjectCreateModal
+            onClose={() => setCreating(false)}
+            onCreated={(id) => navigate(projectPath(id))}
+          />
+        )}
 
         {hasLocked && (
           <Typography.Paragraph
@@ -264,9 +276,12 @@ function ProjectCard({
           </div>
         )}
         <div className="project-card-meta">
-          <span>
-            {pms.length > 0 && `PM ${pms.map((m) => m.name).join(", ")} · `}
-            참여 {project.members.length}명
+          <span className="project-card-people">
+            {project.members.length > 0 && <MemberStack members={project.members} />}
+            <span>
+              {pms.length > 0 && `PM ${pms.map((m) => m.name).join(", ")} · `}
+              참여 {project.members.length}명
+            </span>
           </span>
           {project.isMine ? (
             <span className="hr-badge">내 프로젝트</span>

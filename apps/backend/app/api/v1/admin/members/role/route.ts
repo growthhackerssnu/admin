@@ -3,9 +3,11 @@ import { withApiHandler } from "@/portal/lib/apiHandler";
 import { requireAdmin } from "@/portal/lib/auth";
 import { ApiError, successBody } from "@/portal/lib/errors";
 import { withIdempotency } from "@/portal/lib/idempotency";
-import { isOfficeOpsRole, nextTeams, opsRoleTitle, sortOpsRoles } from "@/portal/lib/opsRoles";
+import { cohortAlumniTargets, isOfficeOpsRole, nextTeams, opsRoleTitle, sortOpsRoles } from "@/portal/lib/opsRoles";
 import { bulkRoleChangeSchema } from "@/portal/lib/validation/admin";
 import { pushOpsRolesToNotion } from "@/portal/lib/opsRoleSync";
+import { prisma } from "@/lib/prisma";
+import { memoryDelete } from "@/hr/lib/memoryCache";
 
 // PATCH /api/v1/admin/members/role — 여러 명을 한 번에 acting/alumni로 전환하고,
 // acting이면 운영팀 직책(임원·팀장 하나)과 팀원(여러 팀)까지 같이 지정한다.
@@ -18,6 +20,8 @@ import { pushOpsRolesToNotion } from "@/portal/lib/opsRoleSync";
 //   acting → 직책이나 팀원이 하나 이상 남아야 한다. 이미 acting이면 직책·팀원만 바뀐다.
 //            office를 생략하면 각자 지금 직책을 그대로 둔다(여럿을 골라 팀원만 바꿀 때).
 //   alumni → 직책·팀원을 전부 지운다. 운영팀에서 나간 것이니 남겨둘 이유가 없다.
+//            memberIds 대신 cohort를 보내면 그 기수의 acting 전원이 대상이다(기수 단위 전환).
+//            운영 기수·홈페이지 임원·DH 발신자는 acting 기준이라 다음 기수로 저절로 넘어간다.
 //
 // acting이면 저장한 뒤 노션 "직책"·"소속팀"에도 쓴다(opsRoleSync.ts). alumni로 내릴 때는 노션을
 // 건드리지 않는다 — 노션의 직책·소속팀은 그 기수 때의 이력이다. 노션 쓰기가 실패해도 저장은 그대로고
@@ -38,9 +42,19 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
     throw new ApiError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "입력값을 확인하세요.", { fieldErrors });
   }
   const change = parsed.data;
-  const { memberIds } = change;
 
   const result = await withIdempotency(req, member, "PATCH /admin/members/role", change, async (tx) => {
+    let memberIds = change.memberIds ?? [];
+    if (change.role === "alumni" && change.cohort !== undefined) {
+      const acting = await tx.member.findMany({
+        where: { role: "acting" },
+        select: { id: true, active: true, claimedPersonEntry: { select: { cohortNormalized: true } } },
+      });
+      memberIds = cohortAlumniTargets(
+        acting.map((m) => ({ id: m.id, active: m.active, cohort: Number(m.claimedPersonEntry?.cohortNormalized) || null })),
+        change.cohort,
+      );
+    }
     const targets = await tx.member.findMany({
       where: { id: { in: memberIds } },
       include: { opsRoles: true, claimedPersonEntry: { select: { cohortNormalized: true } } },
@@ -148,7 +162,13 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
     };
   });
 
-  if (change.role === "acting") await pushOpsRolesToNotion(memberIds);
+  if (change.role === "acting") {
+    await pushOpsRolesToNotion(change.memberIds);
+    // 노션 "직책"으로 순서를 매기는 그핵드인·홈페이지 명단 캐시를 비운다 — 안 비우면 칩은 바뀌었는데
+    // 명단 순서는 최대 5분(다른 서버 인스턴스는 각자) 옛 직책대로 남는다(회원 추가·수정 승인과 같은 방식).
+    memoryDelete("list");
+    await prisma.peopleCache.deleteMany({ where: { key: "list" } });
+  }
   return result;
 });
 

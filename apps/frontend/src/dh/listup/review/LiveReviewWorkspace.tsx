@@ -4,9 +4,13 @@ import { supabase } from "../../../lib/supabase";
 import { useKeepWarm } from "../../../lib/useKeepWarm";
 import ReviewWorkspace from "./ReviewWorkspace";
 import { LiveReviewRepository } from "./liveRepository";
-import { OperationsPage } from "./OperationsPage";
+import { SettingsPage } from "./SettingsPage";
+import { createPreviewSettingsRepository } from "./previewSettings";
 import { AutoExcludedPage } from "./AutoExcludedPage";
 import { LiveHistoryRepository } from "./liveHistoryRepository";
+import { SalesHome } from "../../sales/SalesHome";
+import { SalesPipeline } from "../../sales/SalesPipeline";
+import { SalesDeal } from "../../sales/SalesDeal";
 
 export default function LiveReviewWorkspace() {
   const [params] = useSearchParams();
@@ -30,12 +34,21 @@ export default function LiveReviewWorkspace() {
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
   useKeepWarm(authenticated === true);
-  if (params.get("reviewPreview") === "1") return <ReviewWorkspace />;
+  // 설정의 새 주소는 view=settings이고, 예전 주소 view=operations도 같은 페이지를 연다.
+  const settingsView = ["settings", "operations"].includes(params.get("view") ?? "");
+  const previewSettings = useMemo(() => createPreviewSettingsRepository(), []);
+  if (params.get("reviewPreview") === "1")
+    return settingsView ? <SettingsPage repository={previewSettings} /> : <ReviewWorkspace />;
   if (repository instanceof Error) return <main role="alert">{repository.message}</main>;
   if (historyRepository instanceof Error) return <main role="alert">{historyRepository.message}</main>;
   if (authenticated === null) return <main role="status">로그인 확인 중…</main>;
   if (!authenticated) return <Navigate to="/login" replace />;
-  if (params.get("view") === "operations") return <OperationsPage repository={repository} />;
+  // 설정·자동 제외된 기업은 사이드바 대외협력 묶음의 항목이라, 페이지가 직접 다른 화면과 같은 AppShell을 그린다.
+  if (settingsView) return <SettingsPage repository={repository} />;
   if (params.get("view") === "auto-excluded") return <AutoExcludedPage repository={repository} />;
+  // 수주 관리(사이드바 대외협력 첫 항목): 오늘 할 일 · 시즌 파이프라인 · 컨택 상세.
+  if (params.get("view") === "sales") return <SalesHome />;
+  if (params.get("view") === "sales-pipeline") return <SalesPipeline />;
+  if (params.get("view") === "sales-deal") return <SalesDeal />;
   return <ReviewWorkspace repository={repository} liveHistoryRepository={historyRepository} />;
 }

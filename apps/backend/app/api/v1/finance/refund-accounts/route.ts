@@ -1,31 +1,39 @@
 import { z } from "zod";
 import { withApiHandler } from "@/nut/lib/apiHandler";
-import { deleteRefundAccount, saveRefundAccount } from "@/nut/lib/financeRepository";
-import { overviewBody, parseBody, periodFrom } from "@/nut/lib/respond";
+import { successBody } from "@/nut/lib/errors";
+import {
+  createRefundAccounts,
+  deleteRefundAccount,
+  deleteRefundAccounts,
+  saveRefundAccount,
+} from "@/nut/lib/financeRepository";
+import { getRefundCandidates, refundAccountInput, refundDeleteBody, refundSaveBody } from "@/nut/lib/refundAccounts";
+import { canEditFinance, overviewBody, parseBody, periodFrom } from "@/nut/lib/respond";
 
 // 회원 환급 계좌. 쓰기는 apiHandler가 총무·admin만 통과시킨다.
-const account = z.object({
-  periodId: z.string().optional(),
-  name: z.string().trim().min(1, "이름을 입력하세요."),
-  cohort: z.string().trim().nullish(),
-  email: z.string().trim().email("이메일 형식이 아닙니다.").or(z.literal("")).nullish(),
-  bankAccount: z.string().trim().min(1, "계좌를 입력하세요.").max(100),
-});
+
+// 빈 칸을 만들 명단(활동 회원·그핵드인). 이것도 총무·admin만 본다.
+export const GET = withApiHandler(
+  async (_req, { requestId }) => ({ body: successBody(await getRefundCandidates(), requestId) }),
+  { allow: (member) => canEditFinance(member), message: "환급 계좌는 총무와 관리자만 볼 수 있습니다." },
+);
 
 export const POST = withApiHandler(async (req, { member, requestId }) => {
-  const body = await parseBody(req, account);
-  await saveRefundAccount(body);
+  const body = await parseBody(req, refundSaveBody);
+  if ("accounts" in body) await createRefundAccounts(body.accounts);
+  else await saveRefundAccount(body);
   return { body: await overviewBody(await periodFrom(body.periodId), member, requestId), status: 201 };
 });
 
 export const PATCH = withApiHandler(async (req, { member, requestId }) => {
-  const body = await parseBody(req, account.extend({ id: z.string() }));
+  const body = await parseBody(req, refundAccountInput.extend({ id: z.string(), periodId: z.string().optional() }));
   await saveRefundAccount(body);
   return { body: await overviewBody(await periodFrom(body.periodId), member, requestId) };
 });
 
 export const DELETE = withApiHandler(async (req, { member, requestId }) => {
-  const body = await parseBody(req, z.object({ id: z.string(), periodId: z.string().optional() }));
-  await deleteRefundAccount(body.id);
+  const body = await parseBody(req, refundDeleteBody);
+  if ("ids" in body) await deleteRefundAccounts(body.ids);
+  else await deleteRefundAccount(body.id);
   return { body: await overviewBody(await periodFrom(body.periodId), member, requestId) };
 });

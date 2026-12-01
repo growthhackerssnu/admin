@@ -77,9 +77,11 @@ describe("history workspace preview boundaries", () => {
     let data = await repo.execute(id, null, { type: "start" });
     const version = () =>
       data.companies.find((c) => c.id === id)!.work!.version;
-    await expect(
-      repo.execute(id, version(), { type: "generate" }),
-    ).rejects.toThrow("연락 목적");
+    // 연락 목적은 선택 입력이라 비어 있어도 초안을 만들 수 있다.
+    data = await repo.execute(id, version(), { type: "generate" });
+    expect(
+      data.companies.find((c) => c.id === id)!.work!.draft?.contextMatches,
+    ).toBe(true);
     data = await repo.execute(id, version(), {
       type: "purpose",
       purpose: "다음 분기 협업 제안",
@@ -173,5 +175,75 @@ describe("history workspace preview boundaries", () => {
         project,
       }),
     ).rejects.toThrow("팀장·관리자");
+  });
+  it("records the reply status of the current send on both the work and the history", async () => {
+    const repo = new PreviewHistoryRepository();
+    let data = await repo.execute("history-sent", 2, {
+      type: "outcome",
+      outreachId: "send-current",
+      result: "in_discussion",
+      note: " 미팅 일정 조율 중 ",
+    });
+    let company = data.companies.find((c) => c.id === "history-sent")!;
+    expect(company.work!.sent!.outcome).toBe("in_discussion");
+    expect(company.work!.version).toBe(3);
+    expect(company.sends[0]).toMatchObject({
+      outcome: "in_discussion",
+      latestOutcome: { note: "미팅 일정 조율 중", revisitCondition: null },
+    });
+    expect(company.sends[1].outcome).toBe("unresolved");
+    await expect(
+      repo.execute("history-sent", 3, {
+        type: "outcome",
+        outreachId: "send-current",
+        result: "in_discussion",
+      }),
+    ).rejects.toThrow("바꿀 수 없습니다");
+    data = await repo.execute("history-sent", 3, {
+      type: "outcome",
+      outreachId: "send-current",
+      result: "rejected",
+      revisitCondition: "내년 1분기에 다시 논의",
+    });
+    company = data.companies.find((c) => c.id === "history-sent")!;
+    expect(company.sends[0].latestOutcome).toMatchObject({
+      status: "rejected",
+      revisitCondition: "내년 1분기에 다시 논의",
+    });
+    const reloaded = (await repo.load()).companies.find(
+      (c) => c.id === "history-sent",
+    )!;
+    expect(reloaded.sends[0].outcome).toBe("rejected");
+    expect(reloaded.work!.sent!.outcome).toBe("rejected");
+  });
+  it("changes an earlier result without a note, but only for its owner or a manager", async () => {
+    const repo = new PreviewHistoryRepository();
+    const data = await repo.execute("history-clearnote", null, {
+      type: "outcome",
+      outreachId: "send-clear",
+      result: "in_discussion",
+    });
+    expect(
+      data.companies.find((c) => c.id === "history-clearnote")!.sends[0]
+        .outcome,
+    ).toBe("in_discussion");
+    await expect(
+      new PreviewHistoryRepository(
+        { id: "someone-else", name: "다른 팀원" },
+        false,
+      ).execute("history-morningloop", null, {
+        type: "outcome",
+        outreachId: "send-morning",
+        result: "won",
+        note: "사유",
+      }),
+    ).rejects.toThrow("담당자와 팀장");
+    await expect(
+      repo.execute("history-morningloop", null, {
+        type: "outcome",
+        outreachId: "missing",
+        result: "won",
+      }),
+    ).rejects.toThrow("찾을 수 없습니다");
   });
 });

@@ -48,7 +48,11 @@ export function useSlackBackup(role: Role) {
   return role !== "alumni" || allowed;
 }
 
-function ShellToolbar() {
+/**
+ * 모든 앱 화면 맨 위 줄. 사이드바 접기 버튼(햄버거)은 화면마다 이 한 곳에서 같은 자리에 그린다.
+ * 대협봇처럼 화면 전체를 쓰는 작업 화면은 children으로 제목·상태를 이 줄 안에 넣어 머리를 한 줄로 줄인다.
+ */
+export function ShellToolbar({ children }: { children?: ReactNode }) {
   const { toggleSidebar } = useSidebar();
   return (
     <header className="app-shell-toolbar">
@@ -57,6 +61,7 @@ function ShellToolbar() {
         label="주 메뉴 열기 또는 닫기"
         onClick={toggleSidebar}
       />
+      {children}
     </header>
   );
 }
@@ -74,7 +79,7 @@ export function AppShell({
     <SidebarProvider className="ds-workspace app-shell-layout">
       <AppSidebar role={role} current={current} slackBackup={slackBackup} />
       <div className="app-shell-content">
-        {(role !== "alumni" || slackBackup) && <ShellToolbar />}
+        <ShellToolbar />
         {children}
       </div>
     </SidebarProvider>

@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { allContractNumbers, vatForecast, withholdingForecast } from "./contracts";
 import { toPayMethod, type PayMethod } from "./payMethod";
+import { withCurrentBucket } from "./financeRepository";
 
 // 세금 탭. 회계연도(사업연도)는 12월 1일 ~ 11월 30일이라 운영팀 반기와 다르다.
 // 회계연도 N = (N-1)년 12월 1일 ~ N년 11월 30일. 계산은 모든 반기의 회계 행을 날짜로 모아서 한다.
@@ -26,6 +28,12 @@ export function countsForFiscalYear(date: string, fy: number, bizCard: boolean) 
   return date <= end && (date >= start || (bizCard && date >= `${fy - 1}-12-01`));
 }
 
+// 선수금: 다음 회계연도에 받을 돈이 미리 들어온 거래(예: 12월분이 11월에 입금). 표시한 거래는
+// 입금된 회계연도에서 빼고 다음 회계연도의 수익으로 센다. 표시는 tax_inputs의 `deferred:<id>` 키에 둔다.
+export function countsWithDeferral(date: string, fy: number, bizCard: boolean, deferred: boolean) {
+  return deferred ? countsForFiscalYear(date, fy - 1, bizCard) : countsForFiscalYear(date, fy, bizCard);
+}
+
 // 학회 돈으로 직접 낸 지출(법인카드·법인계좌이체)인지. 개인카드는 회원이 먼저 낸 것이라 아니다.
 const paidByCorp = (claim?: { payMethod: string }) => !!claim && toPayMethod(claim.payMethod) !== "personal_card";
 
@@ -33,16 +41,30 @@ const paidByCorp = (claim?: { payMethod: string }) => !!claim && toPayMethod(cla
 // 법인카드는 카드 전표가 증빙이라 그대로 넣는다. 개인카드·법인계좌이체는 세금계산서·지출증빙을 받았다고
 // 체크한 것만 넣는다. 인건비·세금·사업소득 지급 등은 손금 분류가 아니거나 부가세가 없어 이미 걸러진다.
 // 직접 적은 거래는 결제 수단을 모르니 법인이 낸 것으로 본다.
+export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean }) =>
+  row.taxClass === "tax_deductible_expense" &&
+  (row.payMethod === undefined || row.payMethod === "biz_card" || row.taxInvoice === true);
+
 export function autoInputTax(
   rows: Array<{ expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean }>,
 ) {
-  const eligible = rows.filter(
-    (row) =>
-      row.taxClass === "tax_deductible_expense" &&
-      (row.payMethod === undefined || row.payMethod === "biz_card" || row.taxInvoice === true),
-  );
+  const eligible = rows.filter(inputTaxEligible);
   const spend = eligible.reduce((total, row) => total + row.expense, 0);
   return { spend, count: eligible.length, tax: Math.floor((spend * 10) / 110) };
+}
+
+// 법인세에서 뺄 부가세. 매출 부가세는 "입금액에 부가세 포함"인 기만 입금액의 1/11(공급가액과의 차이),
+// 매입세액은 직접 고친 값이 있으면 그것, 없으면 autoInputTax와 같은 규칙.
+export function vatToExclude(
+  rows: Array<{ income: number; expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean }>,
+  included: boolean,
+  manualInputTax?: number,
+) {
+  const receipts = rows.filter((row) => row.taxClass === "taxable_gain").reduce((total, row) => total + row.income, 0);
+  return {
+    output: included ? receipts - Math.round(receipts / 1.1) : 0,
+    input: manualInputTax ?? autoInputTax(rows).tax,
+  };
 }
 
 export function fiscalYearOf(date: string) {
@@ -93,6 +115,97 @@ export function withholding(businessPaid: number, otherPaid: number) {
   };
 }
 
+// ── 신고·납부 기한 ──
+// 기한이 토·일·공휴일이면 그다음 날로 미뤄진다(국세기본법 제5조①, 지방세기본법 제24조).
+// ponytail: 양력 고정 공휴일만 안다. 설·추석·대체·임시공휴일 근처 기한은 홈택스 공지로 확인.
+const FIXED_HOLIDAYS = ["01-01", "03-01", "05-05", "06-06", "08-15", "10-03", "10-09", "12-25"];
+export function nextBusinessDay(date: string) {
+  let day = utc(date);
+  while (day.getUTCDay() === 0 || day.getUTCDay() === 6 || FIXED_HOLIDAYS.includes(dateOnly(day).slice(5)))
+    day = new Date(day.getTime() + 86_400_000);
+  return dateOnly(day);
+}
+const pad = (value: number) => String(value).padStart(2, "0");
+// month는 1~12를 넘어도 된다(13 = 다음 해 1월).
+const monthDay = (year: number, month: number, day: number | "last") => {
+  const date = new Date(Date.UTC(year, month - 1, 1));
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(day === "last" ? last : day)}`;
+};
+
+export type Deadline = { label: string; date: string; note?: string };
+
+// 법인세(법인세법 제60조): 사업연도 종료일이 속하는 달의 말일부터 3개월 → 11월 결산이면 다음 해 2월 말.
+// 지방소득세 법인분(지방세법 제103조의23): 4개월 → 3월 말, 위택스/홈택스 연계.
+// 중간예납(법인세법 제63조): 사업연도 첫 6개월(12~5월)분을 그 기간이 끝난 뒤 2개월 안(7월 말)에. 신설법인의 첫
+// 사업연도는 없고, 직전 사업연도 중소기업으로 계산한 중간예납세액이 50만원 미만이면 내지 않는다.
+export function corporateDeadlines(fy: number): Deadline[] {
+  return [
+    ...(fy > FIRST_FISCAL_YEAR
+      ? [{ label: "법인세 중간예납", date: nextBusinessDay(`${fy}-07-31`), note: "직전 사업연도 산출세액 기준 계산액이 50만원 미만(중소기업)이면 면제" }]
+      : []),
+    { label: "법인세 신고·납부", date: nextBusinessDay(monthDay(fy + 1, 2, "last")) },
+    { label: "지방소득세(법인분) 신고·납부", date: nextBusinessDay(`${fy + 1}-03-31`), note: "위택스 또는 홈택스 연계" },
+  ];
+}
+
+// 부가세(부가가치세법 제48·49조): 예정신고기간(1~3월·7~9월) 끝나고 25일, 과세기간 끝나고 25일 안에 신고·납부.
+export function vatSchedule(key: string) {
+  const year = Number(key.slice(0, 4));
+  const first = key.endsWith("-1");
+  return {
+    prelimEnd: first ? `${year}-03-31` : `${year}-09-30`,
+    prelimDue: nextBusinessDay(first ? `${year}-04-25` : `${year}-10-25`),
+    due: nextBusinessDay(first ? `${year}-07-25` : `${year + 1}-01-25`),
+  };
+}
+
+// 원천세(소득세법 제128조): 지급한 달의 다음 달 10일. 반기별 납부 승인(상시고용 20명 이하)이면 7월 10일·1월 10일.
+// 간이지급명세서(소득세법 제164조의3): 사업소득·인적용역 기타소득은 지급한 달의 다음 달 말일.
+export function withholdingDue(month: string, semiannual: boolean) {
+  const [year, mon] = month.split("-").map(Number) as [number, number];
+  if (semiannual) return nextBusinessDay(mon <= 6 ? `${year}-07-10` : `${year + 1}-01-10`);
+  return nextBusinessDay(monthDay(year, mon + 1, 10));
+}
+export function simpleStatementDue(month: string) {
+  const [year, mon] = month.split("-").map(Number) as [number, number];
+  return nextBusinessDay(monthDay(year, mon + 1, "last"));
+}
+// 지급명세서(소득세법 제164조): 지급한 해의 다음 해 — 사업소득 3월 10일, 기타소득 2월 말일.
+// 사업소득은 간이지급명세서를 매월 모두 냈으면 지급명세서를 따로 내지 않는다.
+export function annualStatementDue(year: number) {
+  return {
+    business: nextBusinessDay(`${year + 1}-03-10`),
+    other: nextBusinessDay(monthDay(year + 1, 2, "last")),
+  };
+}
+
+// 회계연도에 들어가는 달(YYYY-MM). 원천세는 지급한 달 단위로 신고한다.
+export function monthsBetween(start: string, end: string) {
+  const months: string[] = [];
+  for (let [year, mon] = start.split("-").map(Number) as [number, number]; `${year}-${pad(mon)}` <= end.slice(0, 7); ) {
+    months.push(`${year}-${pad(mon)}`);
+    mon += 1;
+    if (mon > 12) [year, mon] = [year + 1, 1];
+  }
+  return months;
+}
+
+// 달마다 적은 지급액(wh:<YYYY-MM>:business-paid / other-paid)으로 그 달 원천세와 기한을 낸다.
+export function withholdingByMonth(stored: Map<string, number>, months: string[], semiannual: boolean) {
+  return months.map((month) => ({
+    month,
+    due: withholdingDue(month, semiannual),
+    simpleDue: simpleStatementDue(month),
+    ...withholding(stored.get(`wh:${month}:business-paid`) ?? 0, stored.get(`wh:${month}:other-paid`) ?? 0),
+  }));
+}
+
+// 세금 탭에서 저장할 수 있는 키. 체크리스트 단계는 기간별로: 법인세 fy:<FY>:corp:step:<id>,
+// 부가세 vat:<YYYY-기>:step:<id>, 원천세 wh:<YYYY-MM>:step:<id>.
+export const TAX_INPUT_KEY =
+  /^(fy:\d{4}:(reserve-rate|business-paid|other-paid|corp:step:[a-z0-9-]+)|vat:\d{4}-[12]:(input-tax|vat-included|step:[a-z0-9-]+)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid|step:[a-z0-9-]+)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
+
 async function inputs(keys: string[]) {
   const rows = await prisma.nutTaxInput.findMany({ where: { key: { in: keys } } });
   return new Map(rows.map((row) => [row.key, row.value]));
@@ -123,32 +236,40 @@ export async function getTaxOverview(requestedFy?: number | null) {
   // 세금 계산 시작일 이전 기간은 빼고, 걸치는 기는 시작일부터만 센다.
   const startYear = fy - 1;
   const vatPeriods = [
-    { key: `${startYear}-2`, start: `${startYear}-07-01`, end: `${startYear}-12-31`, due: `${startYear + 1}-01-25` },
-    { key: `${fy}-1`, start: `${fy}-01-01`, end: `${fy}-06-30`, due: `${fy}-07-25` },
-    { key: `${fy}-2`, start: `${fy}-07-01`, end: `${fy}-12-31`, due: `${fy + 1}-01-25` },
+    { key: `${startYear}-2`, start: `${startYear}-07-01`, end: `${startYear}-12-31` },
+    { key: `${fy}-1`, start: `${fy}-01-01`, end: `${fy}-06-30` },
+    { key: `${fy}-2`, start: `${fy}-07-01`, end: `${fy}-12-31` },
   ]
     .filter((period) => period.end >= TAX_START && period.end >= range.start && period.start <= range.end)
     .map((period) => ({ ...period, start: period.start < TAX_START ? TAX_START : period.start }));
   const earliest = vatPeriods[0]?.start ?? range.start;
   const latest = vatPeriods.at(-1)?.end ?? range.end;
-  // 법인카드 지출은 세금 계산 시작일 전 것도 세므로 회계연도 본래 시작일(12월 1일)부터 읽는다.
-  const fyStart = `${fy - 1}-12-01`;
-  const entries = await prisma.nutLedgerEntry.findMany({
-    where: { transactionDate: { gte: utc(earliest < fyStart ? earliest : fyStart), lte: utc(latest > range.end ? latest : range.end) } },
-    orderBy: [{ transactionDate: "asc" }, { createdAt: "asc" }],
-  });
+  // 지난 회계연도에 들어온 선수금도 세야 하므로 지난 회계연도 시작일(12월 1일)부터 읽는다.
+  const prevFyStart = `${fy - 2}-12-01`;
+  // 항목 이름은 이은 예산 항목의 지금 이름으로 보여준다(이름을 바꿔도 따라간다).
+  const entries = await withCurrentBucket(
+    await prisma.nutLedgerEntry.findMany({
+      where: { transactionDate: { gte: utc(earliest < prevFyStart ? earliest : prevFyStart), lte: utc(latest > range.end ? latest : range.end) } },
+      orderBy: [{ transactionDate: "asc" }, { createdAt: "asc" }],
+    }),
+  );
   // 청구서로 들어온 지출은 법인카드인지 개인 카드인지, 영수증 Slack 스레드가 어딘지 안다(직접 적은 행은 모른다).
   const claims = await prisma.nutClaim.findMany({
     where: { ledgerEntryId: { in: entries.map((entry) => entry.id) } },
-    select: { ledgerEntryId: true, payMethod: true, taxInvoice: true, slackLink: true },
+    select: { id: true, ledgerEntryId: true, payMethod: true, taxInvoice: true, slackLink: true },
   });
   const claimByLedger = new Map(claims.map((claim) => [claim.ledgerEntryId!, claim]));
-  const inFy = entries.filter((entry) =>
-    countsForFiscalYear(dateOnly(entry.transactionDate), fy, paidByCorp(claimByLedger.get(entry.id))),
-  );
-  const cardOf = (claim?: { payMethod: string; taxInvoice: boolean; slackLink: string | null }) =>
+  const deferredRows = await prisma.nutTaxInput.findMany({ where: { key: { startsWith: "deferred:" } }, select: { key: true } });
+  const deferred = new Set(deferredRows.map((row) => row.key.slice("deferred:".length)));
+  const counts = (entry: (typeof entries)[number], target: number, isDeferred: boolean) =>
+    countsWithDeferral(dateOnly(entry.transactionDate), target, paidByCorp(claimByLedger.get(entry.id)), isDeferred);
+  const inFy = entries.filter((entry) => counts(entry, fy, deferred.has(entry.id)));
+  // 이 회계연도에 들어왔지만 선수금으로 다음 회계연도에 넘긴 거래. 계산엔 안 넣고 목록에서 되돌릴 수 있게 보여준다.
+  const deferredOut = entries.filter((entry) => deferred.has(entry.id) && counts(entry, fy, false));
+  // 증빙 확인용: 청구서 id(세금계산서 받음 토글)와 반기(거래 내역으로 가는 링크)도 같이 내려준다.
+  const cardOf = (claim?: { id: string; payMethod: string; taxInvoice: boolean; slackLink: string | null }) =>
     claim
-      ? { payMethod: toPayMethod(claim.payMethod), taxInvoice: claim.taxInvoice, slackLink: claim.slackLink ?? undefined }
+      ? { claimId: claim.id, payMethod: toPayMethod(claim.payMethod), taxInvoice: claim.taxInvoice, slackLink: claim.slackLink ?? undefined }
       : {};
 
   const sum = (rows: typeof entries, taxClass: string, field: "income" | "expense") =>
@@ -160,47 +281,102 @@ export async function getTaxOverview(requestedFy?: number | null) {
     nonDeductibleExpenses: sum(inFy, "non_tax_deductible_expense", "expense"),
   };
 
+  // 각 기의 직전 과세기간: 예정신고 대신 예정고지 대상인지(직전 공급가액 1.5억 미만) 판단에 쓴다.
+  const previousPeriod = (key: string) => {
+    const [year, half] = key.split("-").map(Number) as [number, number];
+    return half === 1
+      ? { key: `${year - 1}-2`, start: `${year - 1}-07-01`, end: `${year - 1}-12-31` }
+      : { key: `${year}-1`, start: `${year}-01-01`, end: `${year}-06-30` };
+  };
   const keys = [
     `fy:${fy}:reserve-rate`,
     `fy:${fy}:business-paid`,
     `fy:${fy}:other-paid`,
-    ...vatPeriods.flatMap((period) => [`vat:${period.key}:input-tax`, `vat:${period.key}:vat-included`]),
+    ...vatPeriods.flatMap((period) => [period.key, previousPeriod(period.key).key]).flatMap((key) => [`vat:${key}:input-tax`, `vat:${key}:vat-included`]),
   ];
   const stored = await inputs(keys);
+  // 원천세 달별 지급액·반기별 납부 승인, 그리고 모든 체크리스트 단계. 표가 작아서 한 번에 읽는다.
+  const extraRows = await prisma.nutTaxInput.findMany({
+    where: { OR: [{ key: { startsWith: "wh:" } }, { key: { contains: ":step:" } }] },
+  });
+  const extra = new Map(extraRows.map((row) => [row.key, row.value]));
+  const steps = extraRows.filter((row) => row.key.includes(":step:")).map((row) => row.key);
+  // 프로젝트 계약에서 낸 예상(발생 기준). 회계 기준 숫자 옆에 비교로 보여준다.
+  const contracts = await allContractNumbers();
 
-  // 법인세: 수익사업 소득 = 과세 수익 − 손금. 고유목적사업준비금(비율)을 빼면 과세표준.
-  const businessIncome = Math.max(0, totals.taxableGains - totals.deductibleExpenses);
-  const reserveRate = stored.get(`fy:${fy}:reserve-rate`) ?? 0;
-  const reserve = Math.floor((businessIncome * reserveRate) / 100);
-  const taxBase = businessIncome - reserve;
-  const corporate = corporateTax(taxBase, range.start);
-  const corporateLocal = Math.floor(corporate.tax * 0.1 / 10) * 10;
-
-  const vat = vatPeriods.map((period) => {
-    const rows = entries.filter((entry) => {
+  const inputTaxRow = (row: (typeof entries)[number]) => {
+    const claim = claimByLedger.get(row.id);
+    return {
+      expense: toNumber(row.expense),
+      taxClass: row.taxClass,
+      payMethod: claim ? toPayMethod(claim.payMethod) : undefined,
+      taxInvoice: claim?.taxInvoice,
+    };
+  };
+  const inFyIds = new Set(inFy.map((entry) => entry.id));
+  const vatInFy = { output: 0, input: 0 };
+  const periodRows = (period: { start: string; end: string }) =>
+    entries.filter((entry) => {
       const date = dateOnly(entry.transactionDate);
-      return date >= period.start && date <= period.end;
+      return date >= TAX_START && date >= period.start && date <= period.end;
     });
+  const vatNumbers = (key: string, rows: typeof entries) => {
     const receipts = sum(rows, "taxable_gain", "income");
-    const included = (stored.get(`vat:${period.key}:vat-included`) ?? 1) === 1;
+    const included = (stored.get(`vat:${key}:vat-included`) ?? 1) === 1;
     const supply = included ? Math.round(receipts / 1.1) : receipts;
     const outputTax = Math.round(supply * 0.1);
     // 직접 고친 값이 있으면 그걸, 없으면 지출에서 자동으로 계산한다.
-    const auto = autoInputTax(
-      rows.map((row) => {
-        const claim = claimByLedger.get(row.id);
-        return {
-          expense: toNumber(row.expense),
-          taxClass: row.taxClass,
-          payMethod: claim ? toPayMethod(claim.payMethod) : undefined,
-          taxInvoice: claim?.taxInvoice,
-        };
-      }),
+    const auto = autoInputTax(rows.map(inputTaxRow));
+    const manual = stored.get(`vat:${key}:input-tax`);
+    return { receipts, included, supply, outputTax, auto, manual, inputTax: manual ?? auto.tax };
+  };
+  const vat = vatPeriods.map((period) => {
+    const rows = periodRows(period);
+    const { receipts, included, supply, outputTax, auto, manual, inputTax } = vatNumbers(period.key, rows);
+    const schedule = vatSchedule(period.key);
+    // 예정신고(부가가치세법 제48조): 법인은 원칙적으로 직접 신고하지만, 직전 과세기간 공급가액이 1.5억 미만이면
+    // 예정고지(직전 납부세액의 50%를 고지서로 납부, 50만원 미만이면 고지 없음)로 대신한다.
+    // 예정신고기간이 세금 계산 시작 전에 끝난 기는 예정 단계가 없다.
+    const prev = previousPeriod(period.key);
+    const prevNumbers = vatNumbers(prev.key, periodRows(prev));
+    const prelim =
+      schedule.prelimEnd < TAX_START
+        ? null
+        : {
+            end: schedule.prelimEnd,
+            due: schedule.prelimDue,
+            prevSupply: prevNumbers.supply,
+            notice: prevNumbers.supply < 150_000_000,
+            noticeAmount: Math.max(0, Math.floor((prevNumbers.outputTax - prevNumbers.inputTax) / 2)),
+          };
+    const listed = (row: (typeof entries)[number]) => ({
+      ...cardOf(claimByLedger.get(row.id)),
+      id: row.id,
+      periodId: row.periodId,
+      date: dateOnly(row.transactionDate),
+      detail: row.detail,
+      bucket: row.bucket,
+      amount: toNumber(row.income) || toNumber(row.expense),
+    });
+    // 법인세용: 이 기 중 이 회계연도에 들어가는 거래의 매출 부가세와 공제받는 매입세액.
+    // 직접 고친 매입세액은 기 전체가 이 회계연도 안에 있을 때만 그대로 쓴다(걸치면 나눌 수 없어 자동 값).
+    const whole = period.start >= range.start && period.end <= range.end;
+    const excluded = vatToExclude(
+      rows.filter((row) => inFyIds.has(row.id)).map((row) => ({ ...inputTaxRow(row), income: toNumber(row.income) })),
+      included,
+      whole ? manual : undefined,
     );
-    const manual = stored.get(`vat:${period.key}:input-tax`);
-    const inputTax = manual ?? auto.tax;
+    vatInFy.output += excluded.output;
+    vatInFy.input += excluded.input;
     return {
       ...period,
+      due: schedule.due,
+      prelim,
+      // 매출(세금계산서 발급 확인용)과 매입세액 공제 대상 지출(내려받기용).
+      salesRows: rows.filter((row) => row.taxClass === "taxable_gain").map(listed),
+      inputRows: rows.filter((row) => inputTaxEligible(inputTaxRow(row))).map(listed),
+      // 매입 증빙 확인용: 이 기의 손금 지출 전부(증빙이 없어 공제에서 빠진 것 포함).
+      expenseRows: rows.filter((row) => row.taxClass === "tax_deductible_expense").map(listed),
       receipts,
       included,
       supply,
@@ -211,19 +387,57 @@ export async function getTaxOverview(requestedFy?: number | null) {
       inputTaxCount: auto.count,
       inputTaxManual: manual !== undefined,
       payable: outputTax - inputTax,
+      // 계약의 청구 일정(공급시기)으로 본 이 기의 매출. 아직 안 들어온 돈까지 들어 있다.
+      contracts: vatForecast(contracts.rows, period.start, period.end),
     };
   });
 
-  const withheld = withholding(stored.get(`fy:${fy}:business-paid`) ?? 0, stored.get(`fy:${fy}:other-paid`) ?? 0);
+  // 법인세: 부가세는 법인의 수익·비용이 아니다. 과세 수익에서 매출 부가세를, 손금에서 공제받는 매입세액을 빼고
+  // (공급가액 기준) 수익사업 소득을 낸다. 공제받지 못하는 매입세액은 비용에 그대로 남는다.
+  // 고유목적사업준비금(비율)을 빼면 과세표준.
+  const deferredSum = (rows: typeof entries) =>
+    rows.filter((row) => row.taxClass === "taxable_gain").reduce((total, row) => total + toNumber(row.income), 0);
+  const gains = totals.taxableGains - vatInFy.output;
+  const expenses = totals.deductibleExpenses - vatInFy.input;
+  const businessIncome = Math.max(0, gains - expenses);
+  const reserveRate = stored.get(`fy:${fy}:reserve-rate`) ?? 0;
+  const reserve = Math.floor((businessIncome * reserveRate) / 100);
+  const taxBase = businessIncome - reserve;
+  const corporate = corporateTax(taxBase, range.start);
+  const corporateLocal = Math.floor(corporate.tax * 0.1 / 10) * 10;
+
+  // 원천세는 지급한 달마다. 예전에 회계연도 합계로 적은 값(fy:<FY>:business-paid)은 달별로 다시 나눠 적도록 보여만 준다.
+  const semiannual = extra.get("wh:semiannual") === 1;
+  const months = withholdingByMonth(extra, monthsBetween(range.start, range.end), semiannual).map((row) => ({
+    ...row,
+    // 방학·사이드 계약의 용역비를 줄 달 기준 예상(사업소득). 실제 지급액은 위 business.paid에 적는다.
+    forecast: withholdingForecast(contracts.rows, row.month),
+  }));
+  const legacy = { business: stored.get(`fy:${fy}:business-paid`) ?? 0, other: stored.get(`fy:${fy}:other-paid`) ?? 0 };
+  // 지급명세서는 지급한 해(1~12월) 단위다. 이 회계연도에 걸친 해마다 저장된 모든 달을 모은다.
+  const statementYears = [...new Set(months.map((row) => Number(row.month.slice(0, 4))))].map((year) => {
+    const paid = (kind: string) =>
+      extraRows
+        .filter((row) => row.key.startsWith(`wh:${year}-`) && row.key.endsWith(`:${kind}-paid`))
+        .reduce((total, row) => total + row.value, 0);
+    return { year, businessPaid: paid("business"), otherPaid: paid("other"), ...annualStatementDue(year) };
+  });
 
   return {
     fiscalYear: fy,
     fiscalYears,
     range,
     taxStart: TAX_START,
-    filingDue: `${fy + 1}-02-${new Date(Date.UTC(fy + 1, 2, 0)).getUTCDate()}`,
+    filingDue: corporateDeadlines(fy).at(-2)!.date,
+    deadlines: corporateDeadlines(fy),
+    steps,
     totals,
     corporate: {
+      // 과세 수익에 이미 반영된 선수금: 지난 회계연도에서 넘어온 것(+), 다음 회계연도로 넘긴 것(이미 빠짐).
+      deferredIn: deferredSum(inFy.filter((entry) => deferred.has(entry.id))),
+      deferredOut: deferredSum(deferredOut),
+      outputVat: vatInFy.output,
+      inputVat: vatInFy.input,
       businessIncome,
       reserveRate,
       reserve,
@@ -236,10 +450,18 @@ export async function getTaxOverview(requestedFy?: number | null) {
       total: corporate.tax + corporateLocal,
     },
     vat,
-    withholding: withheld,
-    entries: inFy.map((entry) => ({
+    withholding: {
+      rate: contracts.rules.withholdingRate,
+      semiannual,
+      months,
+      years: statementYears,
+      legacy: legacy.business || legacy.other ? legacy : null,
+    },
+    entries: [...inFy, ...deferredOut].sort((a, b) => +a.transactionDate - +b.transactionDate).map((entry) => ({
       ...cardOf(claimByLedger.get(entry.id)),
+      deferred: deferred.has(entry.id) ? (inFyIds.has(entry.id) ? ("in" as const) : ("out" as const)) : undefined,
       id: entry.id,
+      periodId: entry.periodId,
       date: dateOnly(entry.transactionDate),
       type: entry.type,
       bucket: entry.bucket,

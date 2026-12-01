@@ -1,4 +1,5 @@
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
+import { PageHeader } from "@/components/ui/page-header";
 import SlackPage from "./SlackPage";
 
 // /slack — 슬랙 백업. admin·acting과 19기 이후 알럼나이만(RequireApp이 /me의 slackBackup으로 막고,
@@ -7,6 +8,7 @@ export default function Slack() {
   return (
     <AppShell role={useAppRole()} current="slack">
       <main>
+        <PageHeader title="슬랙 백업" />
         <SlackPage />
       </main>
     </AppShell>

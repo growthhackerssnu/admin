@@ -33,6 +33,28 @@ export interface BudgetNode {
   formulaKey?: string;
   formulaExpression?: string;
   note?: string;
+  // 종료 = 이번 반기에 이 항목으로 더 나갈 돈 없음. 지출 항목이면 어느 단계에나 있다.
+  // closed는 자기 표시, closedByParent는 상위 항목이 종료돼서 종료로 보는지.
+  closed?: boolean;
+  closedByParent?: boolean;
+  // 아래 값은 가장 아래 지출 항목에만 있다.
+  // 정기 지출: 회당 금액 × 이번 반기 총 횟수. paidCount는 이 항목으로 기록된 지출 건수.
+  recurringAmount?: number;
+  recurringCount?: number;
+  paidCount?: number;
+  projection?: LineProjection;
+  // 예산의 '부가세' 줄: 금액은 손으로 적지 않고 이 반기에 들어오는 프로젝트 돈의 부가세로 계산된다(계약별 내역).
+  vatLines?: Array<{ name: string; vat: number }>;
+}
+
+// 반기 말까지 이 항목으로 쓸 돈. 종료면 쓴 돈, 정기 지출이면 쓴 돈 + 남은 횟수분, 아니면 max(예산, 쓴 돈).
+export interface LineProjection {
+  basis: "closed" | "recurring" | "budget";
+  expected: number;
+  toSpend: number;
+  // > 0 초과 예상, < 0 남김.
+  overrun: number;
+  remainingCount: number;
 }
 
 export interface BudgetParameter {
@@ -78,6 +100,11 @@ export interface IncomeLine {
   sortOrder: number;
   note?: string;
   taxClass: TaxClass;
+  // 이번 반기에 더 들어올 돈 없음.
+  closed: boolean;
+  // 프로젝트 줄: 계획 금액은 이 반기에 들어올 계약 합계다(서버가 계산, 손으로 고치지 않는다).
+  byContract: boolean;
+  contracts?: Array<{ id: string; name: string; amount: number }>;
 }
 
 export interface MonthlyFlow {
@@ -95,7 +122,12 @@ export interface LedgerEntry {
   date: string;
   month: number;
   type: LedgerType;
+  // 항목 이름. 예산 항목에 이어져 있으면 그 항목의 지금 이름이다.
   bucket: string;
+  // 기록 당시 이름. 그 뒤 항목 이름을 바꿔 지금 이름과 다를 때만 있다(툴팁).
+  bucketRecorded?: string;
+  // 이은 예산 항목(지출만). 없으면 이름으로 집계된다.
+  budgetNodeId?: string;
   detail: string;
   income: number;
   expense: number;
@@ -107,6 +139,92 @@ export interface LedgerEntry {
   taxClass: TaxClass;
   claimId?: string;
   teamId?: string;
+  // 이 거래가 들어온(또는 나간) 프로젝트 계약.
+  contractId?: string;
+}
+
+export type ContractType = "regular" | "vacation" | "side";
+export type ContractStatus = "planned" | "signed" | "active" | "done" | "cancelled";
+
+// 프로젝트 계약(발생 기준). 금액은 서버(src/nut/lib/contracts.ts)가 계산한다.
+export type ReceiptSource = "received" | "override" | "rule";
+
+export interface ProjectContract {
+  id: string;
+  // 계약의 반기(프로젝트 분기가 속한 반기).
+  periodId: string;
+  name: string;
+  quarter: { year: number; quarter: number };
+  // 수입 계획의 프로젝트 줄 이름('26-2 정규 프로젝트').
+  incomeGroup: string;
+  // 입금 반기: 이은 입금 거래(received) → 직접 정함(override, 미리 입금됨) → 규칙(방학 같은 반기, 정규·사이드 다음 반기).
+  receiptPeriodId: string;
+  receiptPeriodLabel: string;
+  receiptSource: ReceiptSource;
+  receiptPeriodInput?: string;
+  receivedOnInput?: string;
+  // 보고 있는 반기에 들어오는(들어온) 돈.
+  landingHere: number;
+  type: ContractType;
+  status: ContractStatus;
+  contractDate?: string;
+  // 청구(세금계산서) 일정. supply는 공급가액. 비면 계약일(없으면 반기 말)에 전액.
+  schedule: Array<{ date: string; supply: number }>;
+  payoutMonthInput?: string;
+  memberCount?: number;
+  note?: string;
+  // 이은 DH 프로젝트(dh.past_projects.id).
+  pastProjectId?: string;
+  // 개인 계약(법인화 전, 26-3Q까지): 인당 금액 × 인원. 부가세·용역비·원천세 없음, 학회 몫은 (금액 − 3.3%)의 절반.
+  personal: boolean;
+  // 내부 프로젝트(학회 자체): 받는 돈이 없어 금액이 모두 0이고 수입·부가세 계산에서 빠진다.
+  internal?: boolean;
+  // 입금일을 적었는데(프로젝트 탭 '입금 완료') 이은 입금 거래가 없음. 더 받을 돈은 0, 실제 수입은 회계 내역에서만.
+  receivedWithoutRecord?: boolean;
+  supply: number;
+  vat: number;
+  total: number;
+  share: number;
+  clubShare: number;
+  // 팀원 용역비(원천징수 대상 지급액)와 그 원천세.
+  payout: number;
+  withholding: number;
+  payoutMonth: string;
+  received: number;
+  paidOut: number;
+  toReceive: number;
+  toPay: number;
+  installments: Array<{ date: string; supply: number; vat: number }>;
+}
+
+// 이 반기 분기의 DH 프로젝트와, 거기 붙은 금액(계약)·팀 지원비. 금액이 없으면 draft(금액 초안)가 온다.
+export interface ProjectSuggestion {
+  id: string;
+  notionPageId: string | null;
+  title: string;
+  company: string;
+  year: number;
+  quarter: number;
+  // "26-3Q Side" 같은 분기 표기(백서 우선).
+  label: string;
+  memberCount: number | null;
+  contractId: string | null;
+  // 이 프로젝트의 팀 지원비(AccountingSummary.id)와, 없을 때 만들 팀의 이름·학기.
+  teamId: string | null;
+  team: { name: string; term: "summer" | "regular" };
+  draft: {
+    name: string;
+    type: ContractType;
+    status: ContractStatus;
+    memberCount: number | null;
+    personal: boolean;
+    pastProjectId: string;
+  } | null;
+}
+
+export interface ContractRules {
+  share: Record<ContractType, number>;
+  withholdingRate: number;
 }
 
 // 팀이 지정된 회계 행(거래 내역)을 팀별로 모은 것. id는 회계 행 id.
@@ -134,6 +252,8 @@ export interface AccountingSummary {
   technicalSpent: number;
   entryCount: number;
   note?: string;
+  // 프로젝트 팀의 DH 프로젝트(dh.past_projects.id). 운영팀·예전 팀은 없다.
+  pastProjectId?: string;
 }
 
 export interface Claim {
@@ -142,7 +262,13 @@ export interface Claim {
   detail: string;
   amount: number;
   claimant: string;
+  // 회원 ID로 찾은 청구자의 그핵드인 페이지·사진. 없으면 화면이 이름으로 찾는다.
+  claimantPersonId?: string;
+  claimantPhoto?: string;
+  // 예산 항목 이름(이어져 있으면 지금 이름). Slack으로 들어오면 '미분류'.
   bucket: string;
+  bucketRecorded?: string;
+  budgetNodeId?: string;
   status: ClaimStatus;
   source: string;
   // true = 개인카드(돌려줄 돈, 영수증 필요). payMethod === "personal_card"와 같다.
@@ -212,6 +338,24 @@ export interface FinanceOverview {
   actual: { income: number; expense: number; net: number };
   variance: { income: number; expense: number; net: number };
   remaining: { income: number; expense: number; net: number };
+  // 예상 잔액: closing = currentCash + incomeToCome − budgetRest − scheduled.
+  // closedSaved는 종료한 항목이 예산보다 덜 쓴 돈(−면 더 쓴 돈), overrun은 초과 예상 합계(설명용).
+  projection: {
+    currentCash: number;
+    incomeToCome: number;
+    budgetRest: number;
+    scheduled: number;
+    closedSaved: number;
+    overrun: number;
+    closing: number;
+    // 프로젝트 계약: + toReceive − toPay(= vat + payout − paidOut).
+    // vatInBudget: 예산에 '부가세' 줄이 있어 부가세는 그 줄(남은 예산)로 빠진다 — 여기 vat는 0.
+    contracts: { toReceive: number; vat: number; vatInBudget?: boolean; payout: number; paidOut: number; toPay: number };
+  };
+  contracts: ProjectContract[];
+  // 다른 반기 계약 중 이 반기에 들어오는 것(지난 반기 4Q 정규 등).
+  incomingContracts: ProjectContract[];
+  contractRules: ContractRules;
   budgetTree: BudgetNode[];
   parameters: BudgetParameter[];
   derivedParameters: DerivedParameter[];
@@ -219,6 +363,8 @@ export interface FinanceOverview {
   incomeLines: IncomeLine[];
   monthlyFlows: MonthlyFlow[];
   ledger: LedgerEntry[];
+  // 지난 반기 거래의 (종류, 항목 이름, 내용). 항목 추천(suggest.ts)용, 편집 권한자에게만 온다.
+  categoryHints?: { type: LedgerType; bucket: string; detail: string }[];
   accountingDetails: AccountingDetail[];
   accountingSummaries: AccountingSummary[];
   claims: Claim[];
@@ -233,6 +379,10 @@ export interface TaxOverview {
   range: { start: string; end: string };
   taxStart: string;
   filingDue: string;
+  // 법인세 중간예납(둘째 사업연도부터)·신고·지방소득세 기한. 주말·고정 공휴일이면 다음 날로 미룬 날짜.
+  deadlines: TaxDeadline[];
+  // 체크한 신고 단계 키(fy:<FY>:corp:step:<id> / vat:<기>:step:<id> / wh:<YYYY-MM>:step:<id>).
+  steps: string[];
   totals: {
     taxableGains: number;
     nonTaxableGains: number;
@@ -240,6 +390,11 @@ export interface TaxOverview {
     nonDeductibleExpenses: number;
   };
   corporate: {
+    // 과세 수익에 반영된 선수금: 지난 회계연도에서 넘어온 것 / 다음 회계연도로 넘긴 것.
+    deferredIn: number;
+    deferredOut: number;
+    outputVat: number;
+    inputVat: number;
     businessIncome: number;
     reserveRate: number;
     reserve: number;
@@ -256,6 +411,18 @@ export interface TaxOverview {
     start: string;
     end: string;
     due: string;
+    // 예정신고기간이 세금 계산 시작 전에 끝났으면 null. notice면 예정신고 대신 예정고지(직전 공급가액 1.5억 미만).
+    prelim: {
+      end: string;
+      due: string;
+      prevSupply: number;
+      notice: boolean;
+      noticeAmount: number;
+    } | null;
+    salesRows: TaxRow[];
+    inputRows: TaxRow[];
+    // 이 기의 손금 지출 전부. 매입 증빙(세금계산서·카드 전표·영수증) 확인용.
+    expenseRows: TaxRow[];
     receipts: number;
     included: boolean;
     supply: number;
@@ -267,13 +434,39 @@ export interface TaxOverview {
     inputTaxCount: number;
     inputTaxManual: boolean;
     payable: number;
+    // 계약 청구 일정(공급시기) 기준 매출. 아직 안 들어온 돈 포함.
+    contracts: {
+      supply: number;
+      outputTax: number;
+      lines: Array<{ name: string; date: string; supply: number; vat: number }>;
+    };
   }>;
   withholding: {
-    business: { paid: number; national: number; local: number };
-    other: { paid: number; national: number; local: number };
+    // 계약 예상에 쓰는 원천징수율(%, 지방소득세 포함).
+    rate: number;
+    semiannual: boolean;
+    months: Array<{
+      month: string;
+      due: string;
+      simpleDue: string;
+      business: WithheldTax;
+      other: WithheldTax;
+      // 방학·사이드 계약의 용역비를 이 달에 준다고 본 예상.
+      forecast: {
+        paid: number;
+        tax: number;
+        names: string[];
+        lines: Array<{ name: string; paid: number; tax: number }>;
+      };
+    }>;
+    // 지급명세서는 지급한 해 단위. 그 해에 저장된 모든 달의 합계와 제출 기한.
+    years: Array<{ year: number; businessPaid: number; otherPaid: number; business: string; other: string }>;
+    // 예전에 회계연도 합계로 적어 둔 지급액. 달별로 다시 나눠 적은 뒤 지우면 null.
+    legacy: { business: number; other: number } | null;
   };
   entries: Array<{
     id: string;
+    periodId: string;
     date: string;
     type: LedgerType;
     bucket: string;
@@ -284,8 +477,27 @@ export interface TaxOverview {
     payMethod?: PayMethod;
     taxInvoice?: boolean;
     slackLink?: string;
+    claimId?: string;
+    // 선수금: in = 지난 회계연도에 들어와 이번 수익, out = 이번에 들어와 다음 회계연도 수익(계산에서 빠짐).
+    deferred?: "in" | "out";
   }>;
 }
+
+export type TaxDeadline = { label: string; date: string; note?: string };
+export type WithheldTax = { paid: number; national: number; local: number };
+export type TaxRow = {
+  id: string;
+  periodId: string;
+  date: string;
+  detail: string;
+  bucket: string;
+  amount: number;
+  payMethod?: PayMethod;
+  taxInvoice?: boolean;
+  slackLink?: string;
+  // 청구서로 들어온 행만. 세금계산서 받음 토글에 쓴다.
+  claimId?: string;
+};
 
 export type PayMethod = "biz_card" | "personal_card" | "biz_transfer";
 
@@ -298,7 +510,7 @@ export type AttendanceRecord = {
   name: string;
   // 사람을 묶는 키. 이메일 없는 예전 기록은 서버가 이름으로 회원을 찾아 채운다.
   email: string | null;
-  // acting이 아니게 된 회원의 기록이라 합계에서 뺀다.
+  // 그 쿼터 명단에 없는 회원(지금 쿼터에서 acting이 아니게 된 회원)의 기록이라 합계에서 뺀다.
   former: boolean;
   project: string | null;
   type: AttendanceType;
@@ -316,17 +528,31 @@ export type AttendanceRecord = {
     // 직접 고른 구간으로 매긴 벌점.
     manual?: boolean;
   };
-  // 벌점 초기화 날짜 이전 기록이라 합계에 들어가지 않는다.
+  // 이 쿼터 중 벌점 초기화 날짜 이전 기록이라 합계에 들어가지 않는다.
   cleared: boolean;
 };
 
+// 출석체크는 쿼터(그핵 분기, "26-4Q")별로 본다. 벌점·벌금이 쿼터마다 새로 시작한다.
 export type AttendanceData = {
-  period: { id: string; label: string; start: string; end: string };
-  periods: Array<{ id: string; label: string }>;
+  quarter: { key: string; start: string; end: string; current: boolean };
+  // 첫 기록의 쿼터부터 지금 쿼터까지(최근 것이 위로).
+  quarters: string[];
+  // 벌점·벌금 기준을 가져온 NUT 반기. 없으면 기본값이고 기준을 고칠 수 없다.
+  period: { id: string; label: string } | null;
+  // 그 쿼터에 활동하던 기수(명단의 기준).
+  cohorts: string[];
   canEdit: boolean;
   clearedThrough: string | null;
+  // 이 쿼터 중 초기화 기록(최근 것이 위로).
+  resets: Array<{ id: string; clearedThrough: string; createdAt: string }>;
   sessionMinutes: number;
   rules: Array<{ id: string; label: string; points: number; fine: number }>;
-  roster: Array<{ email: string; name: string; cohort: string | null }>;
+  // photo: 그핵드인 프로필 사진(없으면 null).
+  roster: Array<{
+    email: string;
+    name: string;
+    cohort: string | null;
+    photo: string | null;
+  }>;
   records: AttendanceRecord[];
 };

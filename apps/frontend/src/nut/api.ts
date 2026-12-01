@@ -2,13 +2,18 @@ import type {
   AttendanceData,
   AttendanceType,
   Billing,
+  ContractStatus,
+  ContractType,
   Excuse,
   FinanceOverview,
   PayMethod,
+  ProjectSuggestion,
   TaxClass,
   TaxOverview,
 } from "./types";
 import { supabase } from "../lib/supabase";
+import type { RefundCandidate } from "./refundAccounts";
+import { refreshNotifications } from "@/components/ui/use-notifications";
 
 const baseUrl = (
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000"
@@ -54,6 +59,31 @@ export function fetchMe() {
   return request<{ member: NutMember }>("/api/v1/ping").then((d) => d.member);
 }
 
+// 예산안 엑셀(서버가 만든 xlsx)을 내려받는다.
+export async function downloadBudgetExcel(periodId: string, filename: string) {
+  const session = supabase
+    ? (await supabase.auth.getSession()).data.session
+    : null;
+  const response = await fetch(
+    `${baseUrl}/api/v1/finance/budget-export?period=${encodeURIComponent(periodId)}`,
+    session?.access_token
+      ? { headers: { Authorization: `Bearer ${session.access_token}` } }
+      : undefined,
+  );
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new NutApiError(
+      payload?.error?.message ?? "엑셀 파일을 만들지 못했습니다.",
+    );
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export function fetchOverview(periodId?: string) {
   const query = periodId ? `?period=${encodeURIComponent(periodId)}` : "";
   return request<FinanceOverview>(`/api/v1/finance/overview${query}`);
@@ -69,6 +99,10 @@ function send(
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  }).then((overview) => {
+    // 청구서 상태가 바뀌었을 수 있다 — 사이드바 알림 숫자를 다시 읽는다.
+    void refreshNotifications();
+    return overview;
   });
 }
 
@@ -76,6 +110,8 @@ export type LedgerInput = {
   date: string;
   type: "income" | "expense";
   bucket: string;
+  // 지출의 예산 항목 id. 이름을 바꿔도 거래가 그 항목에 남는다.
+  budgetNodeId?: string | null;
   detail: string;
   amount: number;
   claimant?: string | null;
@@ -93,8 +129,8 @@ export const ledgerApi = {
 };
 
 export const claimApi = {
-  approve: (id: string, bucket?: string) =>
-    send("claims", "PATCH", { id, type: "approve", bucket }),
+  approve: (id: string, budgetNodeId?: string) =>
+    send("claims", "PATCH", { id, type: "approve", budgetNodeId }),
   reject: (id: string, reason: string) =>
     send("claims", "PATCH", { id, type: "reject", reason }),
   reopen: (id: string) => send("claims", "PATCH", { id, type: "reopen" }),
@@ -102,8 +138,9 @@ export const claimApi = {
     send("claims", "PATCH", { id, type: "taxInvoice", value }),
   setCard: (id: string, payMethod: PayMethod) =>
     send("claims", "PATCH", { id, type: "card", payMethod }),
-  pay: (id: string, date: string, bucket?: string, teamId?: string | null) =>
-    send("claims", "PATCH", { id, type: "pay", date, bucket, teamId }),
+  // budgetNodeId를 안 주면 청구서에 이미 정해진 항목으로 지급한다.
+  pay: (id: string, date: string, budgetNodeId?: string, teamId?: string | null) =>
+    send("claims", "PATCH", { id, type: "pay", date, budgetNodeId, teamId }),
 };
 
 export type TeamInput = {
@@ -114,6 +151,7 @@ export type TeamInput = {
   supportBudget: number;
   technicalBudget: number;
   note?: string | null;
+  pastProjectId?: string | null;
 };
 
 export const accountingApi = {
@@ -125,10 +163,54 @@ export const accountingApi = {
 export const incomeApi = {
   save: (
     periodId: string,
-    input: { id?: string; name: string; budget: number; note?: string | null },
+    input: { id?: string; name: string; budget: number; note?: string | null; closed?: boolean },
   ) =>
     send("income-lines", input.id ? "PATCH" : "POST", { periodId, ...input }),
   remove: (id: string) => send("income-lines", "DELETE", { id }),
+};
+
+export type ContractInput = {
+  id?: string;
+  name: string;
+  type: ContractType;
+  status: ContractStatus;
+  supplyAmount: number;
+  personal?: boolean;
+  internal?: boolean;
+  contractDate: string | null;
+  schedule: Array<{ date: string; supply: number }>;
+  payoutMonth: string | null;
+  memberCount: number | null;
+  // 입금 반기(비우면 규칙)·입금일. 빠지면 그대로.
+  receiptPeriodId?: string | null;
+  receivedOn?: string | null;
+  note: string | null;
+  pastProjectId?: string | null;
+  ledgerIds?: string[];
+};
+
+export const contractApi = {
+  save: (periodId: string, input: ContractInput) =>
+    send("contracts", input.id ? "PATCH" : "POST", { periodId, ...input }),
+  remove: (id: string) => send("contracts", "DELETE", { id }),
+  // 입금 반기 옮기기(줄 끌어 놓기). receiptPeriodId가 null이면 규칙으로. receivedOn은 미리 받은 날(선택).
+  moveReceipt: (periodId: string, id: string, receiptPeriodId: string | null, receivedOn: string | null) =>
+    request<FinanceOverview>("/api/v1/finance/contracts/receipt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ periodId, id, receiptPeriodId, receivedOn }),
+    }),
+  projects: (periodId: string) =>
+    request<ProjectSuggestion[]>(
+      `/api/v1/finance/contracts/projects?period=${encodeURIComponent(periodId)}`,
+    ),
+  // key: rule:share:<type> | rule:withholding-rate. null이면 기본값.
+  setRule: (periodId: string, key: string, value: number | null) =>
+    request<FinanceOverview>("/api/v1/finance/contracts", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ periodId, key, value }),
+    }),
 };
 
 export type BudgetNodeInput = {
@@ -152,7 +234,11 @@ export const budgetApi = {
       Pick<
         BudgetNodeInput,
         "name" | "budget" | "formulaExpression" | "note" | "billing"
-      >
+      > & {
+        closed: boolean;
+        recurringAmount: number | null;
+        recurringCount: number | null;
+      }
     >,
   ) => send("budget-nodes", "PATCH", { id, ...input }),
   removeNode: (id: string) => send("budget-nodes", "DELETE", { id }),
@@ -180,6 +266,7 @@ export function createPeriod(input: {
   start: string;
   end: string;
   copyFromId: string;
+  carryOver?: number;
 }) {
   return send("periods", "POST", input);
 }
@@ -200,6 +287,17 @@ export const refundApi = {
     }),
   remove: (periodId: string, id: string) =>
     send("refund-accounts", "DELETE", { periodId, id }),
+  // 기수 통째로 지우기: 확인 창에 보여준 계좌들만.
+  removeMany: (periodId: string, ids: string[]) =>
+    send("refund-accounts", "DELETE", { periodId, ids }),
+  // 빈 칸에 계좌를 넣고 '모두 저장'.
+  createMany: (periodId: string, accounts: RefundAccountInput[]) =>
+    send("refund-accounts", "POST", { periodId, accounts }),
+  // 빈 칸을 만들 명단: 활동 회원과 그핵드인 명단(총무·admin만).
+  candidates: () =>
+    request<{ members: RefundCandidate[]; people: RefundCandidate[] }>(
+      "/api/v1/finance/refund-accounts",
+    ),
 };
 
 export function fetchTax(fy?: number) {
@@ -227,42 +325,49 @@ export type AttendanceInput = {
   note?: string | null;
 };
 
-// 출석체크는 재무 화면과 따로 불러온다. 쓰기는 그 반기의 출석 데이터를 돌려준다.
+// 출석체크는 재무 화면과 따로 불러온다(쿼터별, 예: "26-4Q"). 쓰기는 그 쿼터의 출석 데이터를 돌려준다.
 export const attendanceApi = {
-  fetch: (periodId: string) =>
+  fetch: (quarter: string) =>
     request<AttendanceData>(
-      `/api/v1/attendance?period=${encodeURIComponent(periodId)}`,
+      `/api/v1/attendance?quarter=${encodeURIComponent(quarter)}`,
     ),
-  save: (periodId: string, input: AttendanceInput) =>
+  save: (quarter: string, input: AttendanceInput) =>
     request<AttendanceData>("/api/v1/attendance", {
       method: input.id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId, ...input }),
+      body: JSON.stringify({ quarter, ...input }),
     }),
-  // 그 날짜까지의 기록을 벌점·벌금 합계에서 뺀다(분기마다). undoClear는 가장 최근 초기화를 되돌린다.
-  clear: (periodId: string, through: string) =>
+  // 그 날짜까지의 기록을 벌점·벌금 합계에서 뺀다(쿼터 중). undoClear는 그 쿼터의 가장 최근 초기화를 되돌린다.
+  clear: (quarter: string, through: string) =>
     request<AttendanceData>("/api/v1/attendance/resets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId, through }),
+      body: JSON.stringify({ quarter, through }),
     }),
-  undoClear: (periodId: string) =>
+  undoClear: (quarter: string) =>
     request<AttendanceData>("/api/v1/attendance/resets", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId }),
+      body: JSON.stringify({ quarter }),
+    }),
+  // 쿼터 기간(벌금 기간). 끝을 바꾸면 다음 쿼터 시작이, 시작을 바꾸면 앞 쿼터 끝이 따라 바뀐다.
+  saveQuarter: (quarter: string, change: { start: string } | { end: string }) =>
+    request<AttendanceData>("/api/v1/attendance/quarters", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quarter, ...change }),
     }),
   // key: '<규칙 id>.points'·'<규칙 id>.fine'·'session-minutes'
-  saveRule: (periodId: string, key: string, value: number) =>
+  saveRule: (quarter: string, key: string, value: number) =>
     request<AttendanceData>("/api/v1/attendance/rules", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId, key, value }),
+      body: JSON.stringify({ quarter, key, value }),
     }),
-  remove: (periodId: string, id: string) =>
+  remove: (quarter: string, id: string) =>
     request<AttendanceData>("/api/v1/attendance", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId, id }),
+      body: JSON.stringify({ quarter, id }),
     }),
 };

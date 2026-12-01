@@ -1,6 +1,8 @@
 import { HumanReviewApi, HumanReviewApiError, type ApiEnvelope as Envelope } from "./humanReviewApi";
 import { SavedReviewRefreshError, ReviewActionError, quarterLabel } from "./contracts";
 import { AcquisitionQuarterApi } from "./acquisitionQuarter";
+import { SalesApi } from "../../sales/salesApi";
+import { LiveCrmApi } from "./crm";
 import type {
   Actor,
   AcquisitionRound,
@@ -12,6 +14,9 @@ import type {
   ReviewRepository,
   Research,
 } from "./contracts";
+import type { StageInfo } from "./stage";
+import { MessageTemplateApi, type MessageTemplateHint } from "./messageTemplates";
+import { replyRecordBody, type ReplyRecord, type ReplyStatus } from "./replyStatus";
 
 type QuarterDto = { id: string; year: number; quarter: number };
 type RecipientDto = Recipient & { contactId: string; endpointId: string; title: string | null };
@@ -22,6 +27,10 @@ type CandidateDto = {
   discovery: { sourceName: string | null; url: string | null; collectedAt: string };
   researchStatus: Candidate["researchStatus"];
   reviewStatus: Candidate["reviewStatus"];
+  // 단계 필드가 없는 이전 서버 응답도 받을 수 있게 선택 항목으로 둔다.
+  stage?: StageInfo["stage"];
+  closeReason?: StageInfo["closeReason"];
+  researchProgress?: StageInfo["researchProgress"];
   owner: Actor | null;
   selectedRecipient: RecipientDto | null;
   outreachId: string | null;
@@ -57,11 +66,20 @@ type OutreachDto = {
     body: string;
     generationResearchId: string | null;
     contextMatches: boolean;
+    messageTemplateId?: string | null;
+    messageTemplateVersion?: number | null;
   } | null;
+  // 양식 도입 전 서버 응답도 받을 수 있게 선택 항목으로 둔다.
+  contactPurpose?: string | null;
+  messageTemplate?: MessageTemplateHint;
   acquisitionRound?: AcquisitionRound | null;
   canEdit?: boolean;
   canGenerate?: boolean;
   blockReasons?: string[];
+  // 발송 뒤 상태. 이 필드가 없는 이전 서버 응답도 받을 수 있게 선택 항목으로 둔다.
+  owner?: Actor;
+  outcomeStatus?: ReplyStatus | null;
+  latestOutcome?: ReplyRecord | null;
   latestSend: {
     id: string;
     sentAt: string;
@@ -114,6 +132,18 @@ function normalizeRecipient(value: RecipientDto | null): Recipient | null {
   } : null;
 }
 
+// 제품·서비스는 "이름(설명), 이름(설명)" 형식이라 괄호 밖의 ", "에서 나눠 줄 단위 목록으로 만든다.
+export function splitProducts(text: string) {
+  const items: string[] = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === "(") depth += 1;
+    else if (text[i] === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && text.startsWith(", ", i)) { items.push(text.slice(start, i)); start = i + 2; }
+  }
+  return [...items, text.slice(start)].map((item) => item.trim()).filter(Boolean);
+}
+
 function normalizeResearch(value: CandidateDto["research"]): Research | null {
   if (!value) return null;
   return {
@@ -124,7 +154,7 @@ function normalizeResearch(value: CandidateDto["research"]): Research | null {
       const claim = value.claims.find((item) => item.category === category);
       return {
         title,
-        text: claim?.content ?? "공개 정보 없음",
+        text: claim ? (category === "product_service" ? splitProducts(claim.content).join("\n") : claim.content) : "공개 정보 없음",
         evidenceId: claim?.evidenceIds[0] ?? "",
       };
     }),
@@ -149,6 +179,8 @@ function normalizeCandidate(row: CandidateDto, outreach?: OutreachDto): Candidat
     quarter: quarter!,
     researchId: outreach.draft.generationResearchId ?? "",
     recipient: normalizeRecipient(outreach.recipient)!,
+    messageTemplateId: outreach.draft.messageTemplateId ?? null,
+    messageTemplateVersion: outreach.draft.messageTemplateVersion ?? null,
   } : null;
   const latestDecision = row.latestDecision;
   const sent = outreach?.latestSend && draft ? [{
@@ -171,6 +203,11 @@ function normalizeCandidate(row: CandidateDto, outreach?: OutreachDto): Candidat
     error: row.error,
     owner: row.owner,
     reviewStatus: row.reviewStatus,
+    stage: row.stage ? {
+      stage: row.stage,
+      closeReason: row.closeReason ?? null,
+      researchProgress: row.researchProgress ?? null,
+    } : undefined,
     decisions: latestDecision ? [{
       status: row.reviewStatus,
       fit: latestDecision.fit,
@@ -193,6 +230,10 @@ function normalizeCandidate(row: CandidateDto, outreach?: OutreachDto): Candidat
     canEditMessage: outreach?.canEdit,
     canGenerateMessage: outreach?.canGenerate,
     messageBlockReasons: outreach?.blockReasons,
+    contactPurpose: outreach?.contactPurpose ?? "",
+    messageTemplate: outreach?.messageTemplate,
+    outcomeStatus: outreach?.outcomeStatus,
+    latestOutcome: outreach?.latestOutcome,
   };
 }
 
@@ -200,37 +241,53 @@ export class LiveReviewRepository implements ReviewRepository {
   readonly mode = "live" as const;
   private readonly api = new HumanReviewApi();
   readonly acquisitionQuarters = new AcquisitionQuarterApi(this.api);
-  private generations = new Map<string, { roundId: string | null; outreachId?: string; version?: number }>();
+  readonly messageTemplates = new MessageTemplateApi(this.api);
+  notionPipelineStatus(fresh = false) {
+    return new LiveCrmApi(this.api).notionStatus(fresh);
+  }
+  readonly sales = new SalesApi(this.api);
+  private generations = new Map<string, { roundId: string | null; outreachId?: string; version?: number; purposeSaved?: boolean }>();
   private data: ReviewData | null = null;
   private details = new Map<string, Candidate>();
 
-  async load(): Promise<ReviewData> {
+  private async readHeader() {
     const [me, summary, roundState] = await Promise.all([
       this.api.request<{ userId: string; displayName: string }>("/me"),
       this.api.request<OperationsSummary>("/review-queue/summary"),
       this.readRound(),
     ]);
+    return { me: me.data, canManage: summary.data.canManage, roundState };
+  }
+
+  private async readRows(filter = ""): Promise<CandidateDto[]> {
     const rows: CandidateDto[] = [];
     const seen = new Set<string>();
     let cursor: string | null = null;
     do {
       const suffix: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
-      const page: Envelope<CandidateDto[]> = await this.api.request<CandidateDto[]>(`/review-candidates?limit=100${suffix}`);
+      const page: Envelope<CandidateDto[]> = await this.api.request<CandidateDto[]>(`/review-candidates?limit=100${filter}${suffix}`);
       rows.push(...page.data);
       const next = page.page?.nextCursor ?? null;
       if (next && seen.has(next)) throw new Error("기업 목록의 페이지를 계속 불러올 수 없습니다.");
       if (next) seen.add(next);
       cursor = page.page?.hasMore ? next : null;
     } while (cursor);
+    return rows;
+  }
+
+  private remember(header: Awaited<ReturnType<LiveReviewRepository["readHeader"]>>, rows: CandidateDto[], partial: boolean) {
+    const { me, canManage, roundState } = header;
     if (this.data?.currentRound?.id !== roundState.currentRound?.id || roundState.roundError) this.details.clear();
     this.data = {
       ...roundState,
       schema: 1,
-      actor: { id: me.data.userId, name: me.data.displayName },
-      canManageOps: summary.data.canManage,
+      actor: { id: me.userId, name: me.displayName },
+      canManageOps: canManage,
+      partial,
       candidates: rows.map((row) => {
+        // 목록을 받는 동안 저장으로 상세가 더 새로워졌을 수 있으니, 같거나 더 새로운 상세를 쓴다.
         const detailed = this.details.get(row.id);
-        return detailed?.version === row.revision ? detailed : normalizeCandidate(row);
+        return detailed && detailed.version >= row.revision ? detailed : normalizeCandidate(row);
       }),
       quarters: roundState.currentRound ? [quarterLabel(roundState.currentRound.targetQuarter)] : [],
       runs: [],
@@ -246,6 +303,18 @@ export class LiveReviewRepository implements ReviewRepository {
         .map((c) => this.loadCandidate(c.id)),
     );
     return this.data;
+  }
+
+  // 첫 화면용. 전체 목록은 수천 건이라 100건씩 차례로 받으면 수십 번을 기다려야 한다.
+  // 기본 화면은 내 담당 기업만 보여 주므로 그것만 먼저 받고, 나머지는 load()가 이어서 채운다.
+  async loadFirst(): Promise<ReviewData> {
+    const [header, rows] = await Promise.all([this.readHeader(), this.readRows("&ownerId=me")]);
+    return this.remember(header, rows, true);
+  }
+
+  async load(): Promise<ReviewData> {
+    const [header, rows] = await Promise.all([this.readHeader(), this.readRows()]);
+    return this.remember(header, rows, false);
   }
 
   private async readRound() {
@@ -272,7 +341,8 @@ export class LiveReviewRepository implements ReviewRepository {
     const updated: Candidate = { ...previous, quarter, draft, outreachId: outreach.id,
       outreachVersion: outreach.version, outreachRound: outreach.acquisitionRound,
       canEditMessage: outreach.canEdit, canGenerateMessage: outreach.canGenerate,
-      messageBlockReasons: outreach.blockReasons };
+      messageBlockReasons: outreach.blockReasons,
+      contactPurpose: outreach.contactPurpose ?? "", messageTemplate: outreach.messageTemplate };
     this.details.set(id, updated);
     this.data = { ...this.data!, candidates: this.data!.candidates.map((item) => item.id === id ? updated : item) };
     return updated;
@@ -294,6 +364,10 @@ export class LiveReviewRepository implements ReviewRepository {
       ? (await this.api.request<OutreachDto>(`/review-outreaches/${encodeURIComponent(row.outreachId)}`)).data
       : undefined);
     const candidate = normalizeCandidate(row, outreach);
+    // 발송 뒤 상태는 작업 담당자와 팀장·관리자만 기록한다(서버의 권한 검사와 같은 기준).
+    if (outreach?.owner && this.data?.actor)
+      candidate.canRecordOutcome =
+        outreach.owner.id === this.data.actor.id || this.data.canManageOps === true;
     this.details.set(id, candidate);
     if (this.data) this.data = {
       ...this.data,
@@ -313,8 +387,10 @@ export class LiveReviewRepository implements ReviewRepository {
     const outreachVersion = candidate.outreachVersion;
     switch (command.type) {
       case "contact": {
-        if (["approved", "rejected_fit", "rejected_contact"].includes(candidate.reviewStatus))
+        // 승인한 기업은 발송 전까지 관계자를 바로 고칠 수 있다(서버가 승인 기록과 메시지 작업을 함께 맞춘다).
+        if (["rejected_fit", "rejected_contact"].includes(candidate.reviewStatus))
           throw new Error("판단 변경으로 검토를 다시 연 뒤 관계자를 수정해주세요.");
+        if (candidate.sent.length) throw new Error("발송한 뒤에는 수신자를 바꿀 수 없습니다.");
         const editing = command.mode !== "add" && Boolean(candidate.recipient);
         if (editing && !candidate.recipientContactId)
           throw new Error("관계자 정보를 다시 불러온 뒤 수정해주세요.");
@@ -333,6 +409,8 @@ export class LiveReviewRepository implements ReviewRepository {
           canEditMessage: candidate.canEditMessage,
           canGenerateMessage: candidate.canGenerateMessage,
           messageBlockReasons: candidate.messageBlockReasons,
+          contactPurpose: candidate.contactPurpose,
+          messageTemplate: candidate.messageTemplate,
         };
         this.details.set(id, updated);
         this.data = { ...this.data!, candidates: this.data!.candidates.map((item) => item.id === id ? updated : item) };
@@ -392,8 +470,17 @@ export class LiveReviewRepository implements ReviewRepository {
             }
           }
           if (attempt.version === undefined) throw new Error("메시지 업무를 다시 불러와주세요.");
+          // 담당자 의도는 메시지 업무가 생긴 뒤에만 저장할 수 있어 생성 직전에 함께 저장한다.
+          if (command.purpose !== undefined && !attempt.purposeSaved) {
+            const saved = (await this.api.request<OutreachDto>(`/review-outreaches/${encodeURIComponent(attempt.outreachId!)}`, "PATCH",
+              { expectedVersion: attempt.version, contactPurpose: command.purpose }, `${key}-purpose-${attempt.outreachId}-${attempt.version}`)).data;
+            this.rememberOutreach(id, saved);
+            attempt.version = saved.version;
+            attempt.purposeSaved = true;
+          }
           const generated = (await this.api.request<OutreachDto>(`/review-outreaches/${encodeURIComponent(attempt.outreachId!)}/draft-generation`, "POST",
-            { expectedVersion: attempt.version }, `${key}-generate-${attempt.outreachId}-${attempt.version}`)).data;
+            { expectedVersion: attempt.version, ...(command.templateId ? { templateId: command.templateId } : {}) },
+            `${key}-generate-${attempt.outreachId}-${attempt.version}`)).data;
           this.rememberOutreach(id, generated);
           this.generations.delete(key);
         } catch (error) {
@@ -430,6 +517,19 @@ export class LiveReviewRepository implements ReviewRepository {
         await this.api.request(`/review-outreaches/${encodeURIComponent(outreachId)}/send-records`, "POST", {
           expectedVersion: outreachVersion,
           draftRevision: candidate.draft.revision,
+        }, key);
+        break;
+      case "cancelSend":
+        if (!outreachId || !outreachVersion) throw new Error("발송 기록을 다시 불러온 뒤 취소해주세요.");
+        await this.api.request(`/review-outreaches/${encodeURIComponent(outreachId)}/send-cancellation`, "POST", {
+          expectedVersion: outreachVersion,
+        }, key);
+        break;
+      case "outcome":
+        if (!outreachId || !outreachVersion) throw new Error("발송 기록을 다시 불러온 뒤 상태를 기록해주세요.");
+        await this.api.request(`/review-outreaches/${encodeURIComponent(outreachId)}/outcomes`, "POST", {
+          expectedVersion: outreachVersion,
+          ...replyRecordBody(command),
         }, key);
         break;
       case "retry":

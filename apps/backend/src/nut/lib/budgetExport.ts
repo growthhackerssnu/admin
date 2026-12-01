@@ -1,0 +1,417 @@
+// 반기 예산안을 엑셀로 내보낸다. 모양은 옛 내부운영 시트(26-2H GH 내부운영)의 탭을 따른다.
+//   예산안: 왼쪽에 계산 기준·수입·결산(예상), 오른쪽에 지출 No.|대분류|중분류|소분류|금액|비고.
+//           중분류마다 소계, 대분류마다 합계(짙은 회색), 맨 끝 누계(검정). 합계는 SUM, 산출식 항목은 계산 기준 칸을 참조하는 수식.
+//   결산안: 같은 모양에 금액 = 실제 쓴 돈, N열 잔액 = 예산안 금액 − 쓴 돈.
+//   회계:   월|일시|내역|상세 내역|수입|지출|잔액|비고|선결제 후지급.
+// 입력은 getFinanceOverview 결과 그대로(필요한 필드만 본다). DB·네트워크 코드는 없다.
+import ExcelJS from "exceljs";
+
+type BudgetNodeIn = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  level: "major" | "middle" | "minor";
+  kind: string;
+  budget: number;
+  actual: number;
+  order: number;
+  amount: number;
+  billing: string;
+  offSeason: boolean;
+  formulaExpression?: string;
+  note?: string;
+  closed?: boolean;
+  closedByParent?: boolean;
+};
+type ParameterIn = { id: string; label: string; value: number; unit: string; expression?: string };
+
+export type BudgetExportInput = {
+  period: { id: string; label: string };
+  openingCash: number;
+  budgetTree: BudgetNodeIn[];
+  incomeLines: Array<{ name: string; budget: number; actual: number; sortOrder: number; note?: string; closed: boolean }>;
+  parameters: ParameterIn[];
+  derivedParameters: ParameterIn[];
+  ledger: Array<{
+    date: string;
+    bucket: string;
+    detail: string;
+    income: number;
+    expense: number;
+    claimant?: string;
+    note?: string;
+  }>;
+};
+
+export type Formula = { formula: string; result: number };
+export type Value = string | number | Formula | null;
+type Style =
+  | "title" | "section" | "head" | "no" | "text" | "money"
+  | "subLabel" | "subMoney" | "totalLabel" | "totalMoney" | "grandLabel" | "grandMoney"
+  | "paramHead" | "paramLabel" | "paramValue" | "sumLabel" | "sumMoney" | "diffMoney";
+export type Grid = { cells: Map<string, { value: Value; style: Style }>; merges: string[]; lastRow: number };
+
+const BILLING_LABEL: Record<string, string> = { spring: "봄·여름 반기만", fall: "가을·겨울 반기만", once: "이번 반기만" };
+const FUNCTIONS: Record<string, string> = { round: "반올림", ceil: "올림", floor: "내림", min: "최소", max: "최대", abs: "절댓값" };
+// 산출식 함수 → 엑셀 함수(여는 글자, 닫는 글자). round는 정수로 반올림한다.
+const EXCEL_FUNCTIONS: Record<string, [string, string]> = {
+  round: ["ROUND(", ",0)"],
+  floor: ["FLOOR.MATH(", ")"],
+  ceil: ["CEILING.MATH(", ")"],
+  abs: ["ABS(", ")"],
+  min: ["MIN(", ")"],
+  max: ["MAX(", ")"],
+};
+
+function withUnit(value: number, unit: string) {
+  const number = value.toLocaleString("ko-KR");
+  if (unit === "$") return `$${number}`;
+  if (unit === "원/$") return `${number}원`;
+  return `${number}${unit}`;
+}
+
+// 화면(BudgetView formulaWithValues)과 같은 산출근거: "30,000원 × 20명".
+export function formulaText(expression: string, parameters: ParameterIn[]) {
+  const values = new Map(parameters.map((p) => [p.id, withUnit(p.value, p.unit)]));
+  return expression
+    .replace(/[a-z][a-z0-9-]*|\d+(?:\.\d+)?/g, (token) =>
+      /^\d/.test(token) ? Number(token).toLocaleString("ko-KR") : (values.get(token) ?? FUNCTIONS[token] ?? token),
+    )
+    .replaceAll("*", "×")
+    .replaceAll("/", "÷");
+}
+
+// 산출식을 엑셀 수식으로: 변수 이름은 계산 기준 칸($D$7 등)으로. 못 옮기는 식이면 null(값을 그대로 쓴다).
+export function excelFormula(expression: string, refs: Map<string, string>): string | null {
+  const re = /\s+|[a-z][a-z0-9-]*\s*\(|[a-z][a-z0-9-]*|\d+(?:\.\d+)?|[-+*/(),]/g;
+  const closers: string[] = [];
+  let out = "";
+  let pos = 0;
+  for (let m = re.exec(expression); m; m = re.exec(expression)) {
+    if (m.index !== pos) return null;
+    pos = re.lastIndex;
+    const token = m[0];
+    if (/^\s+$/.test(token)) continue;
+    if (/^[a-z].*\($/.test(token)) {
+      const fn = EXCEL_FUNCTIONS[token.replace(/\s*\($/, "")];
+      if (!fn) return null;
+      out += fn[0];
+      closers.push(fn[1]);
+    } else if (token === "(") {
+      out += "(";
+      closers.push(")");
+    } else if (token === ")") {
+      const closer = closers.pop();
+      if (!closer) return null;
+      out += closer;
+    } else if (/^[a-z]/.test(token)) {
+      const ref = refs.get(token);
+      if (!ref) return null;
+      out += ref;
+    } else out += token;
+  }
+  return pos === expression.length && !closers.length ? out : null;
+}
+
+const f = (formula: string, result: number): Formula => ({ formula, result });
+const sumOf = (column: string, rows: number[]) => `SUM(${rows.map((r) => `${column}${r}`).join(",")})`;
+const titleOf = (period: BudgetExportInput["period"]) =>
+  /^\d{4}-[12]h$/.test(period.id) ? period.id.toUpperCase() : period.label;
+
+// 시트 한 장(예산안 또는 결산안)의 칸. mode가 settlement면 금액은 실제 쓴 돈·들어온 돈.
+export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlement"): Grid {
+  const cells: Grid["cells"] = new Map();
+  const merges: string[] = [];
+  const put = (address: string, value: Value, style: Style) => cells.set(address, { value, style });
+  const settle = mode === "settlement";
+  const params = [...input.parameters, ...input.derivedParameters];
+
+  put("B2", `${titleOf(input.period)} GH ${settle ? "결산안" : "예산안"}`, "title");
+  merges.push(settle ? "B2:N3" : "B2:M3");
+
+  // ---- 왼쪽: 계산 기준 (B:C 이름, D 값, E 단위). 산출식 수식이 이 칸을 참조한다.
+  let row = 5;
+  put(`B${row}`, "계산 기준", "paramHead");
+  merges.push(`B${row}:C${row}`);
+  put(`D${row}`, "값", "head");
+  put(`E${row}`, "단위", "head");
+  const refs = new Map<string, string>();
+  params.forEach((p) => refs.set(p.id, `$D$${row + 1 + params.indexOf(p)}`));
+  for (const p of params) {
+    row++;
+    put(`B${row}`, p.label, "paramLabel");
+    merges.push(`B${row}:C${row}`);
+    const formula = p.expression && excelFormula(p.expression, refs);
+    put(`D${row}`, formula ? f(formula, p.value) : p.value, "paramValue");
+    put(`E${row}`, p.unit, "paramValue");
+  }
+
+  // ---- 왼쪽: 수입
+  row += 3;
+  put(`B${row}`, "수 입", "section");
+  merges.push(`B${row}:D${row}`);
+  row++;
+  ["No.", "내 역", "금 액 (원)", "비고"].forEach((label, i) => put(`${"BCDE"[i]}${row}`, label, "head"));
+  const incomeRows: number[] = [];
+  [...input.incomeLines]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .forEach((line, i) => {
+      row++;
+      incomeRows.push(row);
+      put(`B${row}`, i + 1, "no");
+      put(`C${row}`, line.name, "text");
+      put(`D${row}`, settle ? line.actual : line.budget, "money");
+      put(`E${row}`, [line.closed && "종료", line.note].filter(Boolean).join(" / ") || null, "text");
+    });
+  row++;
+  const incomeTotal = row;
+  const income = input.incomeLines.reduce((s, l) => s + (settle ? l.actual : l.budget), 0);
+  put(`B${row}`, "총 수 입", "sumLabel");
+  merges.push(`B${row}:C${row}`);
+  put(`D${row}`, f(incomeRows.length ? `SUM(D${incomeRows[0]}:D${incomeRows.at(-1)})` : "0", income), "sumMoney");
+  const settlementTop = row + 3;
+
+  // ---- 오른쪽: 지출. 대분류 블록 = [중분류 블록(항목들 + 소계)]… + 합계, 맨 끝 누계.
+  row = 5;
+  put(`H${row}`, settle ? "지 출" : "지 출 ( 예 상 )", "section");
+  merges.push(`H${row}:M${row}`);
+  row++;
+  ["No.", "대분류", "중분류", "소분류", "금 액 (원)", "비고", ...(settle ? ["잔액"] : [])].forEach((label, i) =>
+    put(`${"HIJKLMN"[i]}${row}`, label, "head"),
+  );
+  const expense = input.budgetTree.filter((n) => n.kind === "expense");
+  const children = new Map<string | null, BudgetNodeIn[]>();
+  expense.forEach((n) => children.set(n.parentId, [...(children.get(n.parentId) ?? []), n]));
+  children.forEach((list) => list.sort((a, b) => a.order - b.order));
+  const kidsOf = (n: BudgetNodeIn) => children.get(n.id) ?? [];
+
+  let no = 0;
+  const amount = (n: BudgetNodeIn) => (settle ? n.actual : n.budget);
+  // 결산안 N열 잔액 = 예산안 같은 칸 − 쓴 돈(두 시트의 행 배치가 같다).
+  const remaining = (r: number, result: number) => settle && put(`N${r}`, f(`'예산안'!L${r}-L${r}`, result), "diffMoney");
+  const leafRow = (n: BudgetNodeIn) => {
+    row++;
+    put(`H${row}`, ++no, "no");
+    put(`K${row}`, n.name, "text");
+    const formula =
+      !settle && !n.offSeason && n.formulaExpression ? excelFormula(n.formulaExpression, refs) : null;
+    put(`L${row}`, formula ? f(`ROUND(${formula},0)`, n.budget) : amount(n), "money");
+    const note = [
+      n.closed ? "종료" : n.closedByParent ? "상위 종료" : null,
+      n.formulaExpression && formulaText(n.formulaExpression, params),
+      BILLING_LABEL[n.billing] &&
+        `${BILLING_LABEL[n.billing]}${n.offSeason ? ` (이번 반기 0원, 평소 ${n.amount.toLocaleString("ko-KR")}원)` : ""}`,
+      n.note,
+    ]
+      .filter(Boolean)
+      .join(" / ");
+    put(`M${row}`, note || null, "text");
+    remaining(row, n.budget - n.actual);
+    return row;
+  };
+  // 중분류 블록: J열에 이름을 세로로 합치고 끝에 소계.
+  const group = (name: string, leaves: BudgetNodeIn[]) => {
+    const start = row + 1;
+    const rows = leaves.map(leafRow);
+    row++;
+    put(`H${row}`, ++no, "no");
+    put(`K${row}`, "소계", "subLabel");
+    const total = leaves.reduce((s, n) => s + amount(n), 0);
+    put(`L${row}`, f(rows.length > 1 ? `SUM(L${rows[0]}:L${rows.at(-1)})` : `SUM(L${rows[0]})`, total), "subMoney"); // 항목은 늘 붙어 있다
+    remaining(row, leaves.reduce((s, n) => s + n.budget - n.actual, 0));
+    put(`J${start}`, name, "text");
+    if (row > start) merges.push(`J${start}:J${row}`);
+    return row;
+  };
+  const totals: number[] = [];
+  for (const major of children.get(null) ?? []) {
+    const start = row + 1;
+    const subtotals: number[] = [];
+    const kids = kidsOf(major);
+    if (!kids.length) subtotals.push(group(major.name, [major]));
+    // 대분류 바로 아래 소분류(중분류 없이)는 대분류 이름으로 한 블록에 모은다(옛 시트의 '고정지출'처럼).
+    let loose: BudgetNodeIn[] = [];
+    const flush = () => {
+      if (loose.length) subtotals.push(group(major.name, loose));
+      loose = [];
+    };
+    for (const kid of kids) {
+      if (kidsOf(kid).length) {
+        flush();
+        subtotals.push(group(kid.name, kidsOf(kid)));
+      } else if (kid.level === "middle") {
+        flush();
+        subtotals.push(group(kid.name, [kid]));
+      } else loose.push(kid);
+    }
+    flush();
+    row++;
+    put(`H${row}`, ++no, "no");
+    put(`J${row}`, "합계", "totalLabel");
+    merges.push(`J${row}:K${row}`);
+    put(`L${row}`, f(sumOf("L", subtotals), amount(major)), "totalMoney");
+    remaining(row, major.budget - major.actual);
+    put(`I${start}`, major.name, "text");
+    merges.push(`I${start}:I${row}`);
+    totals.push(row);
+  }
+  row++;
+  const grand = row;
+  const majors = children.get(null) ?? [];
+  const spend = majors.reduce((s, n) => s + amount(n), 0);
+  put(`H${row}`, "누계", "grandLabel");
+  merges.push(`H${row}:K${row}`);
+  put(`L${row}`, f(totals.length ? sumOf("L", totals) : "0", spend), "grandMoney");
+  remaining(row, majors.reduce((s, n) => s + n.budget - n.actual, 0));
+
+  // ---- 왼쪽 아래: 결산 (수입 − 지출)
+  row = settlementTop;
+  put(`B${row}`, settle ? "결 산" : "결 산 ( 예 상 )", "section");
+  merges.push(`B${row}:D${row}`);
+  row++;
+  put(`B${row}`, "내 역", "head");
+  merges.push(`B${row}:C${row}`);
+  put(`D${row}`, "금 액 (원)", "head");
+  const lines: Array<[string, string, number, boolean]> = [
+    ["수 입", `$D$${incomeTotal}`, income, false],
+    ["지 출", `$L$${grand}`, spend, false],
+    ["합 계", `D${row + 1}-D${row + 2}`, income - spend, true],
+  ];
+  for (const [label, formula, result, strong] of lines) {
+    row++;
+    put(`B${row}`, label, strong ? "sumLabel" : "text");
+    merges.push(`B${row}:C${row}`);
+    put(`D${row}`, f(formula, result), strong ? "sumMoney" : "money");
+  }
+  return { cells, merges, lastRow: Math.max(row, grand) };
+}
+
+// ---------- 스타일 (옛 시트: 나눔고딕, 회색 머리글 D9D9D9, 합계 434343, 누계 검정) ----------
+const FONT = "Nanum Gothic";
+const KRW = "#,##0";
+const LEDGER_KRW = '_([$₩-412]* #,##0_);_([$₩-412]* (#,##0);_([$₩-412]* "-"??_);_(@_)';
+const thin = { style: "thin" as const };
+const box: Partial<ExcelJS.Borders> = { top: thin, bottom: thin, left: thin, right: thin };
+const fill = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+const center: Partial<ExcelJS.Alignment> = { horizontal: "center", vertical: "middle", wrapText: true };
+const right: Partial<ExcelJS.Alignment> = { horizontal: "right", vertical: "middle" };
+const STYLES: Record<Style, { size: number; bold?: boolean; color?: string; bg?: string; money?: boolean; border?: boolean }> = {
+  title: { size: 18, bold: true, bg: "FFD9D9D9" },
+  section: { size: 14, bold: true, bg: "FFD9D9D9", border: true },
+  head: { size: 12, bold: true, bg: "FFD9D9D9", border: true },
+  no: { size: 12, border: true },
+  text: { size: 11, border: true },
+  money: { size: 11, money: true, border: true },
+  subLabel: { size: 11, bold: true, bg: "FFD9D9D9", border: true },
+  subMoney: { size: 12, bold: true, bg: "FFD9D9D9", money: true, border: true },
+  totalLabel: { size: 12, bold: true, bg: "FF434343", color: "FFFFFFFF", border: true },
+  totalMoney: { size: 12, bold: true, bg: "FF434343", color: "FFFFFFFF", money: true, border: true },
+  grandLabel: { size: 12, bold: true, bg: "FF000000", color: "FFFFFFFF", border: true },
+  grandMoney: { size: 12, bold: true, bg: "FF000000", color: "FFFFFFFF", money: true, border: true },
+  paramHead: { size: 11, bold: true, bg: "FF000000", color: "FFFFFFFF", border: true },
+  paramLabel: { size: 11, bold: true, bg: "FFD9D9D9", border: true },
+  paramValue: { size: 11, bold: true, border: true },
+  sumLabel: { size: 12, bold: true, bg: "FFD9D9D9", border: true },
+  sumMoney: { size: 12, bold: true, money: true, border: true },
+  diffMoney: { size: 11, bold: true, money: true, border: true },
+};
+// 옛 시트 열 너비(A~N). N은 결산안 잔액.
+const WIDTHS = [6.38, 15.25, 33.25, 16.38, 20.25, 43.13, 13.88, 11.38, 18.88, 18.88, 49, 16.38, 66.5, 16.38];
+
+function writeGrid(ws: ExcelJS.Worksheet, grid: Grid) {
+  ws.columns = WIDTHS.map((width) => ({ width }));
+  for (const [address, { value, style }] of grid.cells) {
+    const cell = ws.getCell(address);
+    const s = STYLES[style];
+    cell.value = value;
+    cell.font = { name: FONT, size: s.size, bold: s.bold, color: s.color ? { argb: s.color } : undefined };
+    if (s.bg) cell.fill = fill(s.bg);
+    if (s.border) cell.border = box;
+    if (s.money) cell.numFmt = KRW;
+    const number = typeof value === "number" ? value : value && typeof value === "object" ? value.result : null;
+    if (style === "paramValue" && number !== null) cell.numFmt = Number.isInteger(number) ? KRW : "#,##0.0#";
+    cell.alignment = s.money ? right : center;
+  }
+  // 합친 칸의 나머지 칸에도 테두리·배경을 맞춘다(엑셀은 왼쪽 위 칸 스타일만 보여 주지 않는다).
+  for (const range of grid.merges) {
+    const [from, to] = range.split(":") as [string, string];
+    const top = ws.getCell(from);
+    const style = { font: top.font, fill: top.fill, border: top.border, alignment: top.alignment };
+    const a = ws.getCell(from).fullAddress;
+    const b = ws.getCell(to).fullAddress;
+    for (let r = a.row; r <= b.row; r++)
+      for (let c = a.col; c <= b.col; c++) if (r !== a.row || c !== a.col) Object.assign(ws.getCell(r, c), style);
+    ws.mergeCells(range);
+  }
+  ws.getRow(2).height = 22;
+  ws.getRow(3).height = 22;
+}
+
+const printSetup: Partial<ExcelJS.PageSetup> = {
+  paperSize: 9, // A4
+  orientation: "landscape",
+  fitToPage: true,
+  fitToWidth: 1,
+  fitToHeight: 0,
+  horizontalCentered: true,
+  margins: { left: 0.7, right: 0.7, top: 0.75, bottom: 0.75, header: 0, footer: 0 },
+};
+
+export async function budgetWorkbook(input: BudgetExportInput): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "GH NUT";
+  // 열 때 다시 계산한다(0인 결과는 exceljs가 캐시하지 않는다).
+  wb.calcProperties.fullCalcOnLoad = true;
+  for (const [name, mode] of [["예산안", "budget"], ["결산안", "settlement"]] as const) {
+    const ws = wb.addWorksheet(name, { pageSetup: printSetup });
+    writeGrid(ws, budgetGrid(input, mode));
+  }
+
+  // 회계: 옛 '회계' 탭 열 그대로. 잔액은 기초 잔액에서 이어지는 수식.
+  const lw = wb.addWorksheet("회계", { views: [{ state: "frozen", ySplit: 5 }], pageSetup: { ...printSetup, horizontalCentered: false } });
+  lw.columns = [1.88, 7.38, 13, 31.38, 31.38, 18.88, 18.88, 18.88, 35.63, 24.13].map((width) => ({ width }));
+  const font = { name: FONT, size: 11 };
+  const title = lw.getCell("B2");
+  title.value = `${titleOf(input.period)} GH 회계`;
+  title.font = { name: FONT, size: 17, bold: true };
+  title.fill = fill("FFCCCCCC");
+  title.alignment = center;
+  lw.mergeCells("B2:J3");
+  const head = lw.getRow(5);
+  head.height = 22.5;
+  ["월", "일시", "내역", "상세 내역", "수입 (원)", "지출 (원)", "잔액 (원)", "비고", "선결제 후지급"].forEach((label, i) => {
+    const cell = head.getCell(i + 2);
+    cell.value = label;
+    cell.font = font;
+    cell.fill = fill("FFCCCCCC");
+    cell.alignment = center;
+  });
+  let balance = input.openingCash;
+  input.ledger.forEach((e, i) => {
+    const r = 6 + i;
+    balance += e.income - e.expense;
+    const row = lw.getRow(r);
+    row.values = [
+      null, // A
+      f(`MONTH(C${r})`, Number(e.date.slice(5, 7))),
+      new Date(`${e.date}T00:00:00Z`),
+      e.bucket,
+      e.detail,
+      e.income || null,
+      e.expense || null,
+      f(i ? `H${r - 1}+F${r}-G${r}` : `${input.openingCash}+F${r}-G${r}`, balance),
+      e.note ?? null,
+      e.claimant ?? null,
+    ];
+    row.eachCell((cell, col) => {
+      cell.font = font;
+      if (col === 3) cell.numFmt = "yyyy. M. d";
+      if (col >= 6 && col <= 8) cell.numFmt = LEDGER_KRW;
+      if (col !== 4 && col < 6) cell.alignment = { horizontal: "center" };
+      if (col >= 9) cell.alignment = { horizontal: "center" };
+    });
+  });
+  lw.autoFilter = { from: { row: 5, column: 2 }, to: { row: 5, column: 10 } };
+
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}

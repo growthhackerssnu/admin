@@ -16,7 +16,14 @@ import {
   type HistorySend,
   type HistoryWorkSummary,
   type Outcome,
+  type PipelineBoard,
+  type PipelineQuery,
+  type PipelineStage,
+  collaborationCompany,
 } from "./historyContracts";
+import type { MessageTemplateHint } from "./messageTemplates";
+import { replyRecordBody, type ReplyRecord } from "./replyStatus";
+import { LiveCrmApi, type CrmApi } from "./crm";
 
 type Quarter = { id: string; year: number; quarter: number };
 type Round = {
@@ -56,7 +63,13 @@ type Work = HistoryWorkSummary & {
     subject: string;
     body: string;
     contextMatches: boolean;
+    messageTemplateId?: string | null;
+    messageTemplateVersion?: number | null;
   } | null;
+  // 양식 도입 전 서버 응답도 받을 수 있게 선택 항목으로 둔다.
+  messageTemplate?: MessageTemplateHint;
+  // 사람이 마지막으로 남긴 발송 뒤 상태 기록. 이 필드가 없는 이전 서버 응답도 받는다.
+  latestOutcome?: ReplyRecord | null;
   latestSend: Send | null;
 };
 type Event = {
@@ -66,7 +79,13 @@ type Event = {
   outreachId: string;
   actor: Actor | null;
   sentMessage?: Send;
-  outcome?: { toStatus: Outcome };
+  outcome?: {
+    toStatus: Outcome;
+    note?: string | null;
+    revisitCondition?: string | null;
+    source?: string;
+    recordedAt?: string;
+  };
   response?: {
     result: string;
     explanation: string | null;
@@ -101,6 +120,8 @@ type ContactRow = {
     outcomeStatus: Outcome | null;
   } | null;
   currentWork: HistoryWorkSummary | null;
+  projectCount?: number;
+  hasWon?: boolean;
 };
 type CollaborationRow = {
   company: Company;
@@ -149,6 +170,7 @@ export class LiveHistoryRepository implements HistoryRepository {
   private actor!: Actor;
   private canManage = false;
   private owners: Actor[] = [];
+  private ownerFilter: Actor[] = [];
   private members: Actor[] = [];
   private quarters: Quarter[] = [];
   private query = defaults();
@@ -161,23 +183,30 @@ export class LiveHistoryRepository implements HistoryRepository {
   private retryKeys = new Map<string, string>();
   private completedWrites = new Map<string, string>();
   private readSequence = 0;
-  constructor(private api: HumanReviewTransport = new HumanReviewApi()) {}
+  readonly crm: CrmApi;
+  constructor(private api: HumanReviewTransport = new HumanReviewApi()) {
+    this.crm = new LiveCrmApi(api);
+  }
 
   private async bootstrap() {
     if (!this.metadata)
       this.metadata = (async () => {
-        const [me, permission, allMembers, activeMembers, quarters] =
+        const [me, permission, allMembers, activeMembers, externalTeam, quarters] =
           await Promise.all([
             this.api.request<{ userId: string; displayName: string }>("/me"),
             this.api.request<{ canManage: boolean }>("/review-queue/summary"),
             this.api.request<{
-              items: { id: string; displayName: string }[];
+              items: { id: string; displayName: string; photo?: string | null }[];
               nextCursor: string | null;
             }>("/members?active=false"),
             this.api.request<{
               items: { id: string; displayName: string }[];
               nextCursor: string | null;
             }>("/members"),
+            this.api.request<{
+              items: { id: string; displayName: string }[];
+              nextCursor: string | null;
+            }>("/members?team=external"),
             this.allPages<Quarter>("/target-quarters"),
           ]);
         this.actor = { id: me.data.userId, name: me.data.displayName };
@@ -185,8 +214,13 @@ export class LiveHistoryRepository implements HistoryRepository {
         this.owners = allMembers.data.items.map((m) => ({
           id: m.id,
           name: m.displayName,
+          photo: m.photo ?? null,
         }));
         this.members = activeMembers.data.items.map((m) => ({
+          id: m.id,
+          name: m.displayName,
+        }));
+        this.ownerFilter = externalTeam.data.items.map((m) => ({
           id: m.id,
           name: m.displayName,
         }));
@@ -220,6 +254,10 @@ export class LiveHistoryRepository implements HistoryRepository {
       ? quarterLabel(this.quarters.find((q) => q.id === id)!)
       : "분기 미기록";
   }
+  /** 응답의 담당자에 회원 목록의 프로필 사진을 붙인다. */
+  private person(actor: Actor): Actor {
+    return { ...actor, photo: actor.photo ?? this.owners.find((m) => m.id === actor.id)?.photo ?? null };
+  }
   private project(
     p: Project,
     contacts: HistoryRecipient[] = [],
@@ -231,6 +269,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       ownerName:
         this.owners.find((m) => m.id === p.ownerId)?.name ??
         (p.ownerId ? "담당자 미확인" : ""),
+      ownerPhoto: this.owners.find((m) => m.id === p.ownerId)?.photo ?? null,
       contactName:
         contacts.find((c) => c.contactId === p.contactId)?.name ??
         (p.contactId ? "관계자 미확인" : ""),
@@ -241,17 +280,19 @@ export class LiveHistoryRepository implements HistoryRepository {
     actor?: Actor | null,
     outcome: Outcome | null = null,
     response: string | null = null,
+    latestOutcome: ReplyRecord | null = null,
   ): HistorySend {
     return {
       id: s.id,
       outreachId: s.outreachId,
       at: s.sentAt,
       quarter: this.quarter(s.targetQuarterId),
-      owner: actor ??
-        this.owners.find((m) => m.id === s.recordedById) ?? {
-          id: s.recordedById ?? "unknown",
-          name: "담당자 미확인",
-        },
+      owner: actor
+        ? this.person(actor)
+        : (this.owners.find((m) => m.id === s.recordedById) ?? {
+            id: s.recordedById ?? "unknown",
+            name: "담당자 미확인",
+          }),
       recipient: {
         name: s.recipientNameSnapshot,
         title: "",
@@ -262,6 +303,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       body: s.bodySnapshot,
       outcome,
       response,
+      latestOutcome,
     };
   }
   private work(w: Work, sends: HistorySend[]) {
@@ -269,7 +311,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       id: w.id,
       roundId: w.acquisitionRound?.id ?? "",
       quarter: quarterLabel(w.currentTargetQuarter),
-      owner: w.owner,
+      owner: this.person(w.owner),
       version: w.version,
       purpose: w.contactPurpose ?? "",
       recipient: w.recipient
@@ -278,13 +320,20 @@ export class LiveHistoryRepository implements HistoryRepository {
       draft: w.draft,
       sent: w.latestSend
         ? (sends.find((s) => s.id === w.latestSend!.id) ??
-          this.sent(w.latestSend, null, w.outcomeStatus))
+          this.sent(
+            w.latestSend,
+            null,
+            w.outcomeStatus,
+            null,
+            w.latestOutcome ?? null,
+          ))
         : null,
       canEdit: w.canEdit,
       canGenerate: w.canGenerate,
       blockReasons: w.blockReasons,
       contextFingerprint: w.contextFingerprint,
       sendStatus: w.sendStatus,
+      messageTemplate: w.messageTemplate,
     };
   }
   getCompany(companyId: string) {
@@ -312,6 +361,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       if (f.outcome !== "all") params.set("outcome", f.outcome);
       if (f.owner !== "all") params.set("previousOwnerId", f.owner);
       params.set("currentWork", f.work);
+      params.set("projects", f.projects ?? "all");
       params.set(
         "sort",
         f.sort === "name"
@@ -342,14 +392,16 @@ export class LiveHistoryRepository implements HistoryRepository {
         const previous = row.previousContact;
         c.list = {
           kind: query.kind,
-          currentWork: row.currentWork,
+          currentWork: row.currentWork && { ...row.currentWork, owner: this.person(row.currentWork.owner) },
+          projectCount: row.projectCount ?? 0,
+          hasWon: row.hasWon ?? false,
           ...(previous
             ? {
                 previousContact: {
                   outreachId: previous.outreachId,
                   at: previous.lastSentAt,
                   quarter: this.quarter(previous.targetQuarterId),
-                  owner: previous.owner,
+                  owner: this.person(previous.owner),
                   outcome: previous.outcomeStatus,
                 },
               }
@@ -361,7 +413,7 @@ export class LiveHistoryRepository implements HistoryRepository {
           : null;
         c.list = {
           kind: query.kind,
-          currentWork: row.currentWork,
+          currentWork: row.currentWork && { ...row.currentWork, owner: this.person(row.currentWork.owner) },
           latestProject: row.latestProject
             ? this.project(row.latestProject)
             : undefined,
@@ -385,6 +437,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       page: rows.page ?? { hasMore: false, nextCursor: null },
       members: this.members,
       owners: this.owners,
+      ownerFilter: this.ownerFilter,
       quarters: this.quarters.map(quarterLabel).sort().reverse(),
     };
     if (sequence === this.readSequence) this.data = data;
@@ -484,9 +537,19 @@ export class LiveHistoryRepository implements HistoryRepository {
     // Events arrive newest first. Preserve the message snapshot and attach the latest result/response for its outreach.
     const outcomes = new Map<string, Outcome>();
     const responses = new Map<string, string>();
+    // 사람이 남긴 기록만 "마지막 기록"으로 보여 준다(발송·분기 종료 때 자동으로 생긴 기록은 제외).
+    const records = new Map<string, ReplyRecord>();
     for (const e of events) {
       if (e.outcome && !outcomes.has(e.outreachId))
         outcomes.set(e.outreachId, e.outcome.toStatus);
+      if (e.outcome?.source === "manual" && !records.has(e.outreachId))
+        records.set(e.outreachId, {
+          status: e.outcome.toStatus,
+          note: e.outcome.note ?? null,
+          revisitCondition: e.outcome.revisitCondition ?? null,
+          recordedAt: e.outcome.recordedAt ?? e.at,
+          recordedBy: e.actor?.name ?? null,
+        });
       if (e.response && !responses.has(e.outreachId))
         responses.set(
           e.outreachId,
@@ -507,8 +570,16 @@ export class LiveHistoryRepository implements HistoryRepository {
           e.actor,
           outcomes.get(e.outreachId) ?? null,
           responses.get(e.outreachId) ?? null,
+          records.get(e.outreachId) ?? null,
         ),
       );
+    // 이번 회차 작업은 작업 상세의 값이 가장 최신이므로 그 값으로 맞춘다.
+    if (work)
+      for (const s of sends)
+        if (s.outreachId === work.data.id) {
+          s.outcome = work.data.outcomeStatus ?? s.outcome;
+          s.latestOutcome = work.data.latestOutcome ?? s.latestOutcome;
+        }
     const c = emptyCompany(detail.company);
     c.contacts = detail.contacts.map((r) => ({ ...r, title: r.title ?? "" }));
     c.research = detail.researchSummary;
@@ -531,6 +602,35 @@ export class LiveHistoryRepository implements HistoryRepository {
       this.fetchedAt.set(companyId, Date.now());
     }
     return c;
+  }
+  async loadPipeline(q: PipelineQuery): Promise<PipelineBoard> {
+    const params = new URLSearchParams({ limit: "30" });
+    if (q.query.trim()) params.set("query", q.query.trim());
+    if (q.owner !== "all") params.set("ownerId", q.owner);
+    if (q.industry !== "all") params.set("industry", q.industry);
+    if (q.focus) params.set("focus", q.focus);
+    if (q.stage) params.set("stage", q.stage);
+    if (q.offset) params.set("offset", String(q.offset));
+    const board = (
+      await this.api.request<PipelineBoard>(`/pipeline?${params}`)
+    ).data;
+    return {
+      ...board,
+      stages: board.stages.map((column) => ({
+        ...column,
+        cards: column.cards.map((card) => ({
+          ...card,
+          description: card.description ?? "",
+        })),
+      })),
+    };
+  }
+  async movePipelineStage(companyId: string, stage: PipelineStage | null) {
+    await this.api.request(
+      `/companies/${encodeURIComponent(companyId)}/pipeline-stage`,
+      "PATCH",
+      { stage },
+    );
   }
   async searchCompanies(query: string) {
     if (!query.trim()) return [];
@@ -581,7 +681,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       } else {
         path = "/projects";
         method = "POST";
-        body = {
+        body = command.create ?? {
           company: command.newCompany ?? { id: companyId },
           ...fields,
           ...(p.sourceOutreachId
@@ -592,6 +692,29 @@ export class LiveHistoryRepository implements HistoryRepository {
             : {}),
         };
       }
+    } else if (command.type === "outcome") {
+      const send =
+        c?.sends.find((s) => s.outreachId === command.outreachId) ??
+        (w?.sent?.outreachId === command.outreachId ? w.sent : undefined);
+      if (!send) throw new Error("발송 기록을 다시 조회해주세요.");
+      const base = `/review-outreaches/${encodeURIComponent(command.outreachId)}`;
+      let expectedVersion: number;
+      if (w?.id === command.outreachId) expectedVersion = version ?? w.version;
+      else {
+        // 이전 회차 작업은 이력 응답에 버전이 없어 기록 직전에 작업 상세에서 읽는다.
+        // 화면이 보여 준 상태와 다르면 다른 사람이 먼저 바꾼 것이므로 기록하지 않는다.
+        const latest = (await this.api.request<Work>(base)).data;
+        if ((latest.outcomeStatus ?? "pending") !== (send.outcome ?? "pending")) {
+          await this.loadCompany(companyId).catch(() => undefined);
+          throw new Error(
+            "다른 사람이 먼저 상태를 바꿨습니다. 최신 상태를 확인한 뒤 다시 기록해주세요.",
+          );
+        }
+        expectedVersion = latest.version;
+      }
+      path = base + "/outcomes";
+      method = "POST";
+      body = { expectedVersion, ...replyRecordBody(command) };
     } else if (command.type === "start") {
       if (!this.data?.round)
         throw new Error("현재 수주 분기가 설정되지 않았습니다.");
@@ -599,10 +722,12 @@ export class LiveHistoryRepository implements HistoryRepository {
       method = "POST";
       body = {
         expectedRoundId: this.data.round.id,
-        entryPoint:
-          this.query.kind === "contact-history"
-            ? "contact_history"
-            : "collaboration_history",
+        // 기업 관리 전체 목록에는 두 경우가 섞여 있어 기업 자체의 이력으로 고른다(서버도 같은 기준으로 검사).
+        entryPoint: (
+          c ? collaborationCompany(c) : this.query.kind === "collaboration-history"
+        )
+          ? "collaboration_history"
+          : "contact_history",
       };
     } else {
       if (
@@ -647,10 +772,13 @@ export class LiveHistoryRepository implements HistoryRepository {
         };
       } else if (command.type === "generate") {
         if (!w.canGenerate)
-          throw new Error("연락 목적·수신자·저장 근거를 확인해주세요.");
+          throw new Error("수신자와 저장 근거를 확인해주세요.");
         path = base + "/draft-generation";
         method = "POST";
-        body = { expectedVersion };
+        body = {
+          expectedVersion,
+          ...(command.templateId ? { templateId: command.templateId } : {}),
+        };
       } else if (command.type === "draft") {
         if (!w.draft) throw new Error("메시지를 먼저 생성해주세요.");
         path = base + "/draft";
@@ -681,7 +809,7 @@ export class LiveHistoryRepository implements HistoryRepository {
     let changedId = this.completedWrites.get(signature);
     if (!changedId) {
       this.retryKeys.set(signature, key);
-      const result = await this.api.request<Project | Work>(
+      const result = await this.api.request<Project | Work | { outreachId: string }>(
         path,
         method,
         body,

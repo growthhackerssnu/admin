@@ -17,6 +17,10 @@
 .ds-workspace .ds-button[data-variant="destructive"]:hover:not(:disabled) { background: color-mix(in srgb, var(--ds-action-reject) 90%, #000); }
 .dw-sidebar [data-slot="sidebar-menu-button"] { color: var(--sidebar-foreground); }
 .dw-sidebar [data-slot="sidebar-menu-button"]:is(:hover,:focus-visible,[data-active="true"]) { color: var(--sidebar-accent-foreground); }
+/* 사이드바 알림: 펼치면 숫자 배지, 아이콘만 보일 땐 아이콘 오른쪽 위 점. */
+.dw-sidebar-badge[data-sidebar="menu-badge"] { padding: 0 6px; border-radius: 10px; background: var(--ds-action-primary); color: var(--primary-foreground); }
+.dw-sidebar-dot { display: none; position: absolute; top: 5px; left: 21px; width: 8px; height: 8px; border-radius: 50%; background: var(--ds-action-primary); box-shadow: 0 0 0 2px var(--sidebar); pointer-events: none; }
+[data-collapsible="icon"] .dw-sidebar-dot, .dw-sidebar-dot--always { display: block; }
 .dw-status { min-height: 23px; gap: 6px; padding: 2px 8px; border-color: var(--ds-gray-300); background: var(--background); color: var(--ds-text-strong); font: 500 var(--ds-type-caption)/1.4 var(--ds-font-family); }
 .dw-status::before { content: ""; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--ds-gray-500); }
 .dw-status[data-tone="info"]::before { background: var(--ds-info); }

@@ -19,6 +19,15 @@
 - Semantic 원색: success `#7EFF38`, danger `#FF3838`, warning `#F8FF38`, info `#3877FF`. 상태 의미는 화면 문맥에 따라 적용한다. 원색 위에 문자를 올릴 때는 어두운 글씨를 사용한다.
 - `--background`, `--foreground`, `--primary` 등 shadcn/ui 토큰은 위 색상에 연결했다. Primary action에는 브랜드 컬러를 쓴다.
 
+### 라이트·다크 모드
+
+- 사이드바 맨 아래 `테마`(라이트/다크/시스템)에서 고른다. 값은 `localStorage`의 `gh-theme`, 적용은 `<html data-theme="light|dark">`이다(`src/lib/theme.ts`).
+- 다크 값은 `tokens.ts`의 `darkTokens` 한 곳에서 정하고 `npm run tokens`가 `:root[data-theme="dark"]`로 만든다. 브랜드·회색 단계는 뒤집혀 "숫자가 클수록 바탕에 가깝다"는 뜻을 유지한다. 화면 CSS는 `#fff` 대신 `--background`, 연한 강조 배경은 `color-mix(…, var(--background))`를 쓴다.
+- antd는 같은 토큰으로 `antdTheme(dark)`를 만들고 `theme.darkAlgorithm`을 얹는다. shadcn의 `dark:` 변형도 `data-theme="dark"`를 따른다.
+- index 무대(브랜드 화면)는 다크 모드에서도 라이트 브랜드 램프를 유지한다. 개발 화면(`review-workspace-dev.html`, `design-system.html`)은 `?theme=dark`로 바로 확인할 수 있다.
+- 화면 제목 줄은 `PageHeader`(eyebrow·제목·설명·오른쪽 actions), 계정·테마·로그아웃은 `AppSidebar` 아래 `SidebarAccount` 한 곳에만 둔다.
+- 사이드바 접기 버튼(햄버거)은 모든 화면이 `ShellToolbar`(app-shell.tsx) 하나로 본문 맨 위 줄 같은 자리에 그린다. 대협처럼 화면 전체를 쓰는 작업 화면은 `PageHeader` 대신 이 줄 안에 제목을 넣는다.
+
 ### 선택한 팔레트와 역할
 
 | 스케일 | 색상 |
@@ -232,7 +241,7 @@ Table에 `containerProps`를 추가해 ref·스크롤 기록·키보드 접근�
 
 - 근거: [Intercom 패널 접기](https://www.intercom.com/help/en/articles/7911926-customize-the-inbox-to-suit-you-and-how-you-work-best), [Slack 전역/내부 메뉴 구분](https://slack.com/help/articles/212596808-Adjust-your-sidebar-preferences), [shadcn 중첩 Sidebar 예제](https://ui.shadcn.com/blocks/sidebar#sidebar-09). 가져오는 것은 전역/내부 메뉴의 역할 구분과 내부 메뉴를 접어 본문 공간을 확보하는 방식이다. 메일 목록을 우리 내부 메뉴로 그대로 복사하지 않는다.
 - `AppSidebar`의 `appearance="rail"`은 같은 앱 목록과 역할별 접근 경로를 아이콘으로 표시한다. 커서 또는 키보드 포커스가 들어오면 52→228px로 겹쳐 펼치고 나가면 접는다. 전역 메뉴에는 토글 버튼이 없고, 내부 메뉴의 접힘 상태와 독립적으로 동작한다. 다른 앱에서 사용하는 기본 Sidebar와 hover 펼침은 유지한다.
-- `WorkspaceSectionSidebar`는 내부 메뉴·현재 페이지·접기·모바일 앱 이동을 표시한다. 화면은 항목과 이동 콜백을 전달한다. `DhWorkspaceNavigation`은 대협의 세 페이지와 기존 권한에 따른 운영 링크를 조합한다.
+- `WorkspaceSectionSidebar`는 내부 메뉴·현재 페이지·모바일 앱 이동을 표시한다(접기 버튼은 `ShellToolbar`). 화면은 항목과 이동 콜백을 전달한다. `DhWorkspaceNavigation`은 대협의 세 페이지와 기존 권한에 따른 운영 링크를 조합한다.
 - 내부 메뉴는 왼쪽에 고정한 버튼 하나로 접고 펼친다. 버튼은 메뉴 안쪽이 아닌 `WorkspaceSectionSidebar`의 고정 chrome에 속하며 화면별로 복제하지 않는다. 축소된 메뉴 링크는 숨김과 함께 키보드 접근도 막는다. 전역 앱 링크는 항상 accessible name과 shadcn Tooltip을 제공한다. 내부 페이지 선택에는 `aria-current="page"`를 표시한다. 이동 콜백이 false를 반환하면 모바일 메뉴도 유지한다. 모바일 Sheet를 열었을 때는 같은 왼쪽 위치의 닫기 버튼을 패널 안에 제공한다.
 - 너비 52/176px과 66px 헤더는 우리 제품의 적용값이며 공식 수치가 아니다. 내부 메뉴를 접으면 본문 왼쪽 시작점은 52px이다. 모바일 메뉴는 shadcn 기본 Sheet 너비를 사용한다.
 - 내부 메뉴의 제목 노출은 `showTitle`로 관리한다. 대협에서는 false를 전달한다. 신규 발굴은 별도 페이지 제목/목록 제목 칸을 제거하며 가운데·기업 정보 헤더만 유지한다. 목록 도구 아래 구분선은 사용하지 않는다.
@@ -250,3 +259,10 @@ Table에 `containerProps`를 추가해 ref·스크롤 기록·키보드 접근�
 ### 수주 분기 표시와 설정
 
 수주 분기는 메시지 화면에서 수정 가능한 필드가 아닌 고정값이다. `MessageComposer`의 라벨은 caption, 값은 기존 section 글씨 역할을 사용하며 개인 선택 dropdown/필수 표시/추가 버튼을 두지 않는다. 미설정과 조회 실패는 구분해 팀장 설정 또는 재조회 경로를 제공한다. `AcquisitionQuarterSettings`는 기존 운영 화면에서만 Field/Input/Select/Button과 공통 Confirmation Dialog로 등록·적용을 제공한다. 새로운 팔레트/간격 스케일을 추가하지 않는다.
+
+
+## 대외협력 설정 페이지 (2026-11-17)
+
+`/dh?view=settings`(예전 주소 `view=operations`도 같은 페이지)는 수주 분기·검토 큐와 배정·메일 양식·발신 정보 네 구역을 shadcn Tabs(`components/ui/tabs.tsx`)로 나누고 `?section=`에 현재 구역을 둔다. 구역을 옮겨도 입력이 남도록 모든 구역을 마운트해 두고 숨기기만 한다. 본문 폭은 메일 양식만 `--layout-page-max`, 나머지 구역은 960px이다.
+
+배치는 `operations.css`에 있고 색·간격은 공통 토큰만 참조한다. 오류는 `WorkspaceError`, 배정 미리보기와 양식 수정 이력은 `WorkspaceTable`, 확정·수정 버리기는 공통 Confirmation Dialog, 빈 양식과 누락된 발신 정보는 `WorkspaceStatus`(warning)로 표시한다. 메일 양식 구역은 목록 280px · 편집기 · 안내 280px 3열이며 컨테이너 폭 1100px 이하에서 안내가 아래로, 700px 이하에서 1열이 된다. 미리보기의 AI 구간은 `--ds-surface-selected`, 담당자 입력 자리는 warning 계열, 쓸 수 없는 이름은 `--destructive`로 구분한다. 초안 화면의 양식 선택은 기존 Select와 Field를 쓴다.

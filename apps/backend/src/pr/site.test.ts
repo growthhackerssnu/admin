@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { settingsFrom, siteEditAccess, siteStats, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
+
+const person = (name: string, cohort: number, position: string | null = null) => ({
+  notionPageId: name, name, cohort, department: [], studentId: null, jobField: [], team: [], position,
+  currentCareerOneLine: null, linkedin: null, profileImageUrl: null,
+});
+
+describe("site people", () => {
+  it("hides elected positions of cohorts newer than the oldest acting cohort and sorts them by name", () => {
+    const people = toSitePeople(
+      [person("하", 20, "회장"), person("가", 20), person("다", 19, "부회장"), person("나", 19, "회장")],
+      new Set(["하", "가", "다", "나"]),
+      settingsFrom(null),
+    );
+    expect(people.map((p) => [p.name, p.position])).toEqual([
+      ["나", "회장"],
+      ["다", "부회장"],
+      ["가", null],
+      ["하", null],
+    ]);
+  });
+
+  it("puts acting members first (cohort, then officers, then name), then alumni newest cohort first", () => {
+    const settings = settingsFrom({ members: { hidden: ["정"] } });
+    const people = toSitePeople(
+      [person("갑", 18, "회장"), person("을", 20, "부회장"), person("병", 19, "총무 / 내부운영팀장"), person("정", 19), person("무", 19, "회장")],
+      new Set(["을", "병", "정", "무"]),
+      settings,
+    );
+    // 20기 부회장(을)은 19기 전원 뒤에 온다.
+    expect(people.map((p) => p.name)).toEqual(["무", "병", "정", "을", "갑"]);
+    expect(people[0]!.position).toBe("회장");
+    expect(people[1]!.position).toBe("총무");
+    expect(people[4]).toMatchObject({ acting: false, position: null });
+    expect(people.find((p) => p.name === "정")!.hidden).toBe(true);
+  });
+
+  it("hides nothing by default", () => {
+    expect(settingsFrom(null)).toEqual({ hiddenProjects: [], hiddenPeople: [], termCohort: null });
+  });
+
+  it("uses only the public project copy, newest quarter first", () => {
+    const record = (label: string) => ({
+      notionPageId: label, sourceUrl: "", label, nameKo: null, nameEn: null, headline: ["h"], thumbnailUrl: null, blocks: [],
+    });
+    const projects = toSiteProjects([record("25-3Q Side | A"), record("26-1Q | B")], settingsFrom(null));
+    expect(projects.map((p) => p.title)).toEqual(["26-1Q | B", "25-3Q Side | A"]);
+    expect(Object.keys(projects[0]!).sort()).toEqual(["blocks", "headline", "hidden", "id", "thumbnailUrl", "title"]);
+  });
+
+  it("reads the term cohort set in /pr, ignoring junk", () => {
+    expect(settingsFrom({ term: { cohort: 20 } }).termCohort).toBe(20);
+    expect(settingsFrom({ term: { cohort: "20" } }).termCohort).toBeNull();
+  });
+});
+
+describe("site leaders", () => {
+  const people = [
+    { ...person("한지원", 19, "회장"), notionPageId: "a-1", profileImageUrl: "han.jpg" },
+    person("양기서", 19, "부회장 / PR팀장"),
+    person("갑", 20, "회장"),
+    person("을", 20, "부회장"),
+    person("병", 20, "총무 / 내부운영팀장"),
+    person("정", 18, "회장"),
+  ];
+
+  it("picks that cohort's president and vice presidents with directory contacts", () => {
+    const contacts = new Map([["a1", { phone: "010-9129-7581", email: "han@snu.ac.kr" }]]);
+    expect(toSiteLeaders(people, 19, contacts)).toEqual({
+      cohort: 19,
+      president: { name: "한지원", photo: "han.jpg", phone: "010-9129-7581", email: "han@snu.ac.kr" },
+      vicePresidents: [{ name: "양기서", photo: null, phone: null, email: null }],
+    });
+    const twenty = toSiteLeaders(people, 20, new Map());
+    expect(twenty.president?.name).toBe("갑");
+    expect(twenty.vicePresidents.map((v) => v.name)).toEqual(["을"]);
+    expect(toSiteLeaders(people, 21, new Map())).toEqual({ cohort: 21, president: null, vicePresidents: [] });
+  });
+});
+
+describe("홈페이지 저장 권한", () => {
+  const member = (role: string, ...opsRoles: string[]) =>
+    ({ role, opsRoles: opsRoles.map((opsRole) => ({ opsRole })) }) as unknown as Parameters<typeof siteEditAccess.allow>[0];
+  it("lets only admin and the PR team save", () => {
+    expect(siteEditAccess.allow(member("admin"))).toBe(true);
+    expect(siteEditAccess.allow(member("acting", "pr_lead"))).toBe(true);
+    expect(siteEditAccess.allow(member("acting", "pr_member"))).toBe(true);
+    expect(siteEditAccess.allow(member("acting"))).toBe(false);
+    expect(siteEditAccess.allow(member("acting", "president", "hr_lead"))).toBe(false);
+  });
+});
+
+describe("siteStats", () => {
+  it("25-2Q까지 64개에서 출발해 그 뒤 분기 프로젝트만 더한다", () => {
+    expect(siteStats(284, ["25-2Q", "25-3Q", "26-4Q", null, "21-1Q"])).toEqual({ members: 284, projects: 66 });
+  });
+});

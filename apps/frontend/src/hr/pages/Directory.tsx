@@ -9,9 +9,15 @@ import {
   Drawer,
   Empty,
   Input,
+  Popover,
   Typography,
 } from "antd";
-import { FilterOutlined, SearchOutlined } from "@ant-design/icons";
+import {
+  DownOutlined,
+  FilterOutlined,
+  SearchOutlined,
+  UpOutlined,
+} from "@ant-design/icons";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { HrNav } from "../components/HrNav";
@@ -40,6 +46,7 @@ import {
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import "./Directory.css";
+import { PageHeader } from "@/components/ui/page-header";
 
 // 디렉토리(/hr) — 로그인 후 기본 화면. ARCHITECTURE.md §12.2 와이어프레임 그대로:
 // 실시간 검색 + 체크박스 패싯 필터(기수/직무계열/학과/소속팀) + 4열 고정 그리드
@@ -65,6 +72,8 @@ export function Directory() {
   const compact = useMediaQuery(COMPACT_QUERY);
   const phone = useMediaQuery(PHONE_QUERY);
   const [filterOpen, setFilterOpen] = useState(false);
+  // 데스크톱 필터 버튼 중 지금 펼친 것(화살표 방향을 바꾸는 데 쓴다).
+  const [openFacet, setOpenFacet] = useState<string | null>(null);
 
   useEffect(() => {
     if (session === undefined) return; // 아직 세션 확인 중
@@ -163,6 +172,30 @@ export function Directory() {
     />
   );
 
+  // 데스크톱: 검색창 옆에 패싯마다 버튼 하나, 누르면 체크박스 목록이 뜬다(필터를 위쪽 한 줄로).
+  const facetButtons = [
+    facetItem("cohort", "기수", facets.cohorts, cohorts, setCohorts),
+    facetItem("jobField", "직무 계열", facets.jobFields, jobFields, setJobFields),
+    facetItem("department", "학과", facets.departments, departments, setDepartments),
+    facetItem("team", "소속팀", facets.teams, teams, setTeams),
+  ]
+    .filter((item) => item !== null)
+    .map((item) => (
+      <Popover
+        key={item.key}
+        trigger="click"
+        placement="bottomLeft"
+        open={openFacet === item.key}
+        onOpenChange={(open) => setOpenFacet(open ? item.key : null)}
+        content={<div className="directory-facet-popover">{item.children}</div>}
+      >
+        <Button size="large" aria-expanded={openFacet === item.key}>
+          {item.label}
+          {openFacet === item.key ? <UpOutlined /> : <DownOutlined />}
+        </Button>
+      </Popover>
+    ));
+
   // 화면 코드 로딩 단계(RouteFallback)와 같은 로딩 화면을 이어서 보여준다(lib/LoadingScreen.tsx).
   if (session === undefined || session === null || (!people && !error)) {
     return <LoadingScreen />;
@@ -186,40 +219,18 @@ export function Directory() {
   return (
     <AppShell role={me.role} current="hr">
       <main>
-        <div className="row section-gap">
-          <div>
-            <div className="hr-eyebrow">ALUMNI DIRECTORY</div>
-            <Typography.Title level={3} className="hr-page-title">
-              그핵드인
-            </Typography.Title>
-            <Typography.Text type="secondary">
-              알럼나이 디렉토리 · {people.length}명
-            </Typography.Text>
-          </div>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
+        <PageHeader
+          eyebrow="ALUMNI DIRECTORY"
+          title="그핵드인"
+          subtitle={`알럼나이 디렉토리 · ${people.length}명`}
+        />
 
         <HrNav me={me} />
 
-        <div
-          className={
-            compact
-              ? "directory-layout directory-layout-compact"
-              : "directory-layout"
-          }
-        >
-          {!compact && (
-            <aside className="directory-side">
-              {/* 내 프로필은 본문 전체 폭이 아니라 왼쪽 레일(패싯 위)에 그리드 카드와 같은 모양으로 둔다 —
-                  본문 폭만큼 늘어나 옆이 휑해 보이던 문제(2026-10-01 피드백). */}
-              {myProfile && <PersonCard person={myProfile} highlight />}
-              <div className="directory-facets">{facetPanel(false)}</div>
-            </aside>
-          )}
-
+        <div className="directory-layout directory-layout-compact">
           <div className="directory-main">
-            {/* 레일이 없는 화면에선 내 프로필을 목록 맨 위에 그리드 한 칸 폭으로 둔다. */}
-            {compact && myProfile && (
+            {/* 내 프로필은 목록 맨 위에 그리드 한 칸 폭으로 둔다. */}
+            {myProfile && (
               <div className="person-grid directory-me-compact">
                 <PersonCard person={myProfile} highlight />
               </div>
@@ -237,6 +248,12 @@ export function Directory() {
                 onChange={(e) => setSearch(e.target.value)}
                 allowClear
               />
+              {!compact && facetButtons}
+              {!compact && activeFilterCount > 0 && (
+                <Button size="large" type="link" onClick={resetFilters}>
+                  초기화
+                </Button>
+              )}
               {compact && (
                 <Button
                   size="large"

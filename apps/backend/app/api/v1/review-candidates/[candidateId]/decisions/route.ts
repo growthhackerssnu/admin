@@ -2,10 +2,11 @@ import { z } from "zod";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { requireReviewOwner } from "@/dh/lib/humanReview/access";
 import { getReviewCandidateDetail } from "@/dh/lib/humanReview/detail";
-import { serializeReviewDecision } from "@/dh/lib/humanReview/serializers";
+import { personSelect, serializeReviewDecision } from "@/dh/lib/humanReview/serializers";
 import { withIdempotency } from "@/dh/lib/idempotency";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 
 const decisionInput = z.object({
   expectedRevision: z.number().int().positive(),
@@ -23,7 +24,14 @@ export const POST = withListupApiHandler<{ candidateId: string }>(async (req, { 
   if (!owner?.originCollectedCompanyId) throw new ApiError("NOT_FOUND", "검토 후보를 찾지 못했습니다.");
   requireReviewOwner(member, owner.reviewOwnerId);
   const input = parsed.data;
+  // 부적합은 왜 그렇게 판단했는지 남아야 나중에 기준을 다듬을 수 있어 메모를 필수로 받는다.
+  if (input.action === "reject_fit" && !input.note)
+    throw new ApiError("VALIDATION_ERROR", "부적합으로 판단하려면 사유 메모가 필요합니다.", {
+      fieldErrors: { note: "부적합 사유 필수" },
+    });
 
+  // 담당자 사진(노션 명단)은 트랜잭션 밖에서 미리 불러 둔다.
+  const photo = await loadPhotoFinder();
   return withIdempotency(req, member, `/review-candidates/${params.candidateId}/decisions`, input, async (tx) => {
     const candidate = await tx.candidate.findUniqueOrThrow({
       where: { id: params.candidateId },
@@ -57,7 +65,7 @@ export const POST = withListupApiHandler<{ candidateId: string }>(async (req, { 
         note: input.note ?? null,
         decidedById: member.id,
       },
-      include: { decidedBy: { select: { id: true, displayName: true } } },
+      include: { decidedBy: { select: personSelect } },
     });
     const nextStatus = input.action === "approve" ? "approved" :
       input.action === "reject_fit" ? "rejected_fit" :
@@ -79,8 +87,8 @@ export const POST = withListupApiHandler<{ candidateId: string }>(async (req, { 
       status: 201,
       body: {
         data: {
-          candidate: await getReviewCandidateDetail(tx, candidate.id, member.id),
-          decision: serializeReviewDecision(decision),
+          candidate: await getReviewCandidateDetail(tx, candidate.id, member.id, photo),
+          decision: serializeReviewDecision(decision, photo),
         },
       },
     };

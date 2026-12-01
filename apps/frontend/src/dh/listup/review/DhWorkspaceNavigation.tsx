@@ -1,12 +1,14 @@
-import { ClipboardList, FolderX } from "lucide-react";
-import { Link } from "react-router-dom";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@/components/ui/sidebar";
 import { WorkspaceSectionSidebar } from "@/components/ui/workspace-section-sidebar";
-import { historyTabs, type HistoryTab } from "./historyNavigation";
+import type { AppKey } from "@dhbot/ui-shell";
+import type { HistoryTab } from "./historyNavigation";
+
+// 대협봇 보기 → 사이드바 항목(신규 기업 발굴 / 기업 관리). 재수주 보기도 기업 관리 안의 필터다.
+// 자동 제외된 기업·대협 설정도 사이드바 대외협력 묶음의 항목이다(링크로 옮긴다).
+const APP_OF: Record<HistoryTab, AppKey> = {
+  review: "dh",
+  "collaboration-history": "dhCompanies",
+  "contact-history": "dhCompanies",
+};
 
 export function DhWorkspaceNavigation({
   value,
@@ -19,33 +21,9 @@ export function DhWorkspaceNavigation({
 }) {
   return (
     <WorkspaceSectionSidebar
-      title="대협봇"
-      showTitle={false}
-      value={value}
-      items={historyTabs}
+      current={APP_OF[value]}
+      views={{ dh: "review", dhCompanies: "contact-history" }}
       onChange={onChange}
-      footer={
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild>
-              <Link to="/dh?view=auto-excluded">
-                <FolderX />
-                <span>자동 제외된 기업</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          {canManageOps && (
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <Link to="/dh?view=operations">
-                  <ClipboardList />
-                  <span>검토 큐와 배정</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
-        </SidebarMenu>
-      }
     />
   );
 }

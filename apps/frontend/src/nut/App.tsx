@@ -1,7 +1,7 @@
 import { App as AntApp, Alert, ConfigProvider, Select, Skeleton } from "antd";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
-import { signOut } from "../lib/supabase";
 import { fetchOverview } from "./api";
 import { NutContext, today } from "./shared";
 import type { FinanceOverview } from "./types";
@@ -9,42 +9,43 @@ import OverviewView from "./views/OverviewView";
 import LedgerView from "./views/LedgerView";
 import ClaimsView from "./views/ClaimsView";
 import BudgetView from "./views/BudgetView";
-import TeamsView from "./views/TeamsView";
+import ContractsView from "./views/ContractsView";
 import SettingsView from "./views/SettingsView";
 import TaxView from "./views/TaxView";
 import RefundAccountsView from "./views/RefundAccountsView";
+import { PageHeader } from "@/components/ui/page-header";
 
 type View =
   | "overview"
   | "ledger"
   | "claims"
   | "budget"
-  | "teams"
+  | "contracts"
   | "settings"
   | "accounts"
-  | "tax";
+  | "corporate"
+  | "vat"
+  | "withholding";
 
-function initialView(): View {
-  const saved = new URLSearchParams(window.location.search).get(
-    "tab",
-  ) as View | null;
-  return saved &&
-    [
-      "overview",
-      "ledger",
-      "claims",
-      "budget",
-      "teams",
-      "settings",
-      "accounts",
-      "tax",
-    ].includes(saved)
-    ? saved
-    : "overview";
+// 사이드바의 NUT 세 항목: 재무 현황(요약·거래 내역·청구서) / 예산·운영(예산·프로젝트(팀 지원비 포함)·설정·환급 계좌) / 세금.
+export type NutSection = "status" | "budget" | "tax";
+const SECTION_VIEWS: Record<NutSection, View[]> = {
+  status: ["overview", "ledger", "claims"],
+  budget: ["budget", "contracts", "settings", "accounts"],
+  tax: ["corporate", "vat", "withholding"],
+};
+
+function initialView(section: NutSection): View {
+  const tab = new URLSearchParams(window.location.search).get("tab");
+  // 세금이 한 화면이던 때의 링크(?tab=tax)는 첫 탭(법인세)으로 연다.
+  // 팀별 지원비가 따로 있던 때의 링크(?tab=teams)는 팀 지원비가 들어간 프로젝트 탭으로 연다.
+  const saved = (tab === "tax" ? "corporate" : tab === "teams" ? "contracts" : tab) as View | null;
+  return saved && SECTION_VIEWS[section].includes(saved) ? saved : SECTION_VIEWS[section][0]!;
 }
 
-export default function App() {
+export default function App({ section = "status" }: { section?: NutSection }) {
   const { message } = AntApp.useApp();
+  const navigate = useNavigate();
   const [data, setData] = useState<FinanceOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -54,7 +55,7 @@ export default function App() {
     try {
       const next = await fetchOverview(periodId);
       setData(next);
-      setView((current) => current ?? initialView());
+      setView((current) => current ?? initialView(section));
     } catch (err) {
       setError(
         err instanceof Error
@@ -62,7 +63,7 @@ export default function App() {
           : "NUT 데이터를 불러오지 못했습니다.",
       );
     }
-  }, []);
+  }, [section]);
 
   useEffect(() => {
     void load(
@@ -86,7 +87,7 @@ export default function App() {
   const run = useCallback(
     async (
       action: () => Promise<FinanceOverview>,
-      success: string | ((next: FinanceOverview) => string),
+      success: ReactNode | ((next: FinanceOverview) => ReactNode),
     ) => {
       try {
         const next = await action();
@@ -143,18 +144,21 @@ export default function App() {
       ? claim.status === "review" || claim.status === "approved"
       : claim.mine && claim.status === "review",
   ).length;
-  const tabs: Array<{ id: View; label: string; badge?: number }> = [
+  const allTabs: Array<{ id: View; label: string; badge?: number }> = [
     { id: "overview", label: "요약" },
     { id: "ledger", label: "거래 내역" },
     { id: "claims", label: "청구서", badge: waiting || undefined },
     { id: "budget", label: "예산" },
-    { id: "teams", label: "팀별 지원비" },
-    { id: "tax", label: "세금" },
+    { id: "contracts", label: "프로젝트" },
+    { id: "corporate", label: "법인세" },
+    { id: "vat", label: "부가세" },
+    { id: "withholding", label: "원천징수세" },
     { id: "settings", label: "설정" },
     ...(data.viewer.canEdit
       ? [{ id: "accounts" as const, label: "환급 계좌" }]
       : []),
   ];
+  const tabs = allTabs.filter((tab) => SECTION_VIEWS[section].includes(tab.id));
 
   return (
     <NutContext.Provider value={context}>
@@ -164,9 +168,9 @@ export default function App() {
         )}
       >
         <div className="nut">
-          <header className="nut-header">
-            <div className="nut-header__period">
-              <span className="nut-header__app">NUT 재무</span>
+          <PageHeader
+            eyebrow="NUT 재무"
+            title={
               <Select
                 className="nut-period-select"
                 variant="borderless"
@@ -179,15 +183,14 @@ export default function App() {
                 }))}
                 onChange={(periodId) => void load(periodId)}
               />
+            }
+            subtitle={
               <span className="nut-header__dates">
                 {data.period.start.replaceAll("-", ".")} –{" "}
                 {data.period.end.replaceAll("-", ".")}
               </span>
-            </div>
-            <Button type="text" onClick={() => void signOut()}>
-              로그아웃
-            </Button>
-          </header>
+            }
+          />
 
           {context.isPastPeriod && (
             <Alert
@@ -198,7 +201,7 @@ export default function App() {
             />
           )}
 
-          <nav className="nut-tabs" aria-label="NUT 화면">
+          {tabs.length > 1 && <nav className="nut-tabs" aria-label="NUT 화면">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -215,18 +218,29 @@ export default function App() {
                 ) : null}
               </button>
             ))}
-          </nav>
+          </nav>}
 
           <section className="nut-body">
-            {view === "overview" && <OverviewView onOpen={setView} />}
+            {view === "overview" && (
+              <OverviewView
+                onOpen={(next) => {
+                  // 요약에서 다른 항목(예산 등)으로 가는 링크는 그 항목 주소로 옮긴다.
+                  const target = (Object.keys(SECTION_VIEWS) as NutSection[]).find((key) => SECTION_VIEWS[key].includes(next));
+                  if (!target || target === section) setView(next);
+                  else navigate(`${target === "status" ? "/nut" : `/nut/${target}`}?tab=${next}&period=${data.period.id}`);
+                }}
+              />
+            )}
             {view === "ledger" && <LedgerView />}
             {view === "claims" && <ClaimsView />}
             {view === "budget" && (
               <BudgetView onPeriodCreated={(id) => void load(id)} />
             )}
-            {view === "teams" && <TeamsView />}
+            {view === "contracts" && <ContractsView />}
             {view === "settings" && <SettingsView />}
-            {view === "tax" && <TaxView />}
+            {(view === "corporate" || view === "vat" || view === "withholding") && (
+              <TaxView kind={view} />
+            )}
             {view === "accounts" && data.viewer.canEdit && (
               <RefundAccountsView />
             )}

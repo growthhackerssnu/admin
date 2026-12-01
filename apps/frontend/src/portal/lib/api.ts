@@ -101,6 +101,11 @@ export function getMe(token: string) {
   return request<Me>("/api/v1/me", { token });
 }
 
+/** 사이드바 화면(AppKey)별 처리할 일 개수. 없는 키는 0. */
+export function getNotifications(token: string) {
+  return request<{ counts: Partial<Record<string, number>> }>("/api/v1/me/notifications", { token });
+}
+
 // --- 관리자: 회원 관리 ---
 
 // 운영팀 직책. 백엔드 core.OpsRole enum과 같은 값이며, 한국어 이름은 화면
@@ -129,6 +134,9 @@ export interface AdminMember {
   id: string;
   displayName: string;
   cohort: string | null;
+  // 그핵드인 프로필(인증한 회원만)과 사진.
+  personId: string | null;
+  photo: string | null;
   email: string;
   role: "admin" | "acting" | "alumni";
   /** acting에게만 있다(직책 → 팀원 순). acting인데 비어 있으면 아직 직책을 지정하지 않은 회원. */
@@ -166,6 +174,18 @@ export function changeMemberRole(
     token,
     headers: { "Idempotency-Key": idempotencyKey() },
     body: JSON.stringify({ memberIds, ...change }),
+  });
+}
+
+// 기수 단위 alumni 전환(admin): 그 기수의 acting 전원을 한 번에 alumni로 내린다. 대상은 백엔드가 정한다.
+export function cohortToAlumni(token: string, cohort: number) {
+  return request<{
+    items: { id: string; role: string; opsRoles: OpsRoleAssignment[] }[];
+  }>("/api/v1/admin/members/role", {
+    method: "PATCH",
+    token,
+    headers: { "Idempotency-Key": idempotencyKey() },
+    body: JSON.stringify({ role: "alumni", cohort }),
   });
 }
 

@@ -1,5 +1,6 @@
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { prisma } from "@/lib/prisma";
+import { getPeopleList } from "@/hr/lib/peopleCache";
 
 // 출석체크. 예전 내부운영 시트의 '출석체크'·'벌점벌금' 탭을 옮겼다.
 // 보기는 NUT 회원 전원, 고치기는 회장단(회장·부회장)·총무·admin만.
@@ -84,60 +85,270 @@ export async function saveRule(periodId: string, key: string, value: number) {
 
 const dateOnly = (value: Date) => value.toISOString().slice(0, 10);
 
-// 반기 안의 기록과 명단을 돌려준다. 명단은 지금 acting인 회원(기수 = 그핵드인 명단의 기수)이라
-// 19기가 alumni가 되면 20기만 남는다. 기록이 없는 사람도 0점으로 보인다.
-// 사람은 이메일로 묶는다(동명이인). 이메일 없는 예전 직접 입력 기록은 이름으로 회원을 찾고, 같은 이름이면 acting을 고른다.
-// former: acting이 아니게 된 회원의 기록. 화면이 합계에서 뺀다.
-// 출석체크는 NUT와 같은 반기를 쓴다. 화면 위쪽 반기 선택에 쓰도록 반기 목록도 같이 준다.
-export async function getAttendance(periodId: string, canEdit: boolean) {
-  const period = await prisma.nutFinancePeriod.findUniqueOrThrow({ where: { id: periodId } });
-  const [periods, records, roster, rules, reset] = await Promise.all([
-    prisma.nutFinancePeriod.findMany({ orderBy: { periodStart: "desc" }, select: { id: true, label: true } }),
+// ---------- 쿼터 ----------
+// 출석체크 벌점·벌금은 쿼터마다 새로 시작한다. 쿼터는 그핵 분기(프로젝트·백서와 같은 "26-4Q" 표기)이고
+// 기록에 쿼터를 따로 저장하지 않고 날짜로 묶는다.
+// 벌금 기간은 달력과 다르다: 방학 쿼터(1Q 겨울·3Q 여름)는 학기 초 에듀세션까지 이어진다(26-3Q는 에듀세션이
+// 끝난 2026-10-03까지). 그래서 쿼터마다 끝 날짜를 두고, 시작은 언제나 앞 쿼터 끝 다음 날이다(빈틈·겹침이 없다).
+// 끝 날짜는 회장단·총무·admin이 화면에서 정한다(attendance_settings, period_id 'quarters', key '26-3Q.end',
+// value 20261003). 정하지 않은 쿼터는 아래 표, 표에도 없으면 기본 규칙을 쓴다.
+export type QuarterEnds = Record<string, string>;
+
+// 확인한 쿼터 끝 날짜. 예전 내부운영 시트는 쿼터마다 탭을 새로 썼다('출결(겨울+에듀)'·'출석체크(여름+에듀)' 등).
+// scripts/nut/importPastAttendance.ts 미리보기가 탭마다 첫·마지막 기록 날짜를 출력하니, 확인한 날짜를 여기 넣거나
+// 화면에서 정한다.
+// 2025년부터 방학 쿼터에 에듀세션이 학기 초까지 붙는다(시트 '겨울+에듀'·'여름+에듀' 탭의 마지막 날짜).
+export const DEFAULT_QUARTER_ENDS: QuarterEnds = {
+  "25-1Q": "2025-04-03", // 겨울+에듀 마지막 기록, 정규플젝은 4/8부터
+  "25-3Q": "2025-10-02", // 여름+에듀 마지막 기록, 정규플젝은 10/11부터
+  "26-1Q": "2026-04-02", // 겨울+에듀 마지막 기록, 정규플젝은 4/9부터
+  "26-3Q": "2026-10-03", // 여름+에듀, 에듀세션 끝
+};
+
+// 표에 없는 쿼터. 2024년까지는 에듀세션이 학기 안에 있어 방학 쿼터가 달력대로(1Q 2월 말, 3Q 8월 말) 끝났다.
+// 2025년부터는 1Q가 4월 초(겨울+에듀), 3Q가 10월 초(여름+에듀)까지 — 정확한 날은 화면에서 정한다.
+const lastDayOfFeb = (year: number) => (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? "02-29" : "02-28");
+const fallbackEnd = (year: number, quarter: number) =>
+  year <= 2024
+    ? [lastDayOfFeb(year), "06-30", "08-31", "12-31"][quarter - 1]!
+    : ["04-03", "06-30", "10-03", "12-31"][quarter - 1]!;
+
+export type Quarter = { key: string; year: number; quarter: number; start: string; end: string };
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const keyOf = (year: number, quarter: number) => `${pad2(year % 100)}-${quarter}Q`;
+export const addDays = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const shift = (year: number, quarter: number, by: number) => {
+  const index = year * 4 + quarter - 1 + by;
+  return [Math.floor(index / 4), (index % 4) + 1] as const;
+};
+const endOf = (year: number, quarter: number, ends: QuarterEnds) => {
+  const key = keyOf(year, quarter);
+  return ends[key] ?? DEFAULT_QUARTER_ENDS[key] ?? `${year}-${fallbackEnd(year, quarter)}`;
+};
+
+function quarterFrom(year: number, quarter: number, ends: QuarterEnds): Quarter {
+  const [prevYear, prevQuarter] = shift(year, quarter, -1);
+  return {
+    key: keyOf(year, quarter),
+    year,
+    quarter,
+    start: addDays(endOf(prevYear, prevQuarter, ends), 1),
+    end: endOf(year, quarter, ends),
+  };
+}
+
+// "2026-10-03" → 26-3Q. ends: 저장된 끝 날짜(getQuarterEnds). 쿼터 끝이 해를 넘길 수도 있어서 앞뒤 해까지 본다.
+export function quarterOfDate(date: string, ends: QuarterEnds = {}): Quarter {
+  const year = Number(date.slice(0, 4));
+  for (let index = (year - 1) * 4; index < (year + 2) * 4; index++) {
+    const quarter = quarterFrom(Math.floor(index / 4), (index % 4) + 1, ends);
+    if (quarter.start <= date && date <= quarter.end) return quarter;
+  }
+  // ponytail: 저장된 끝 날짜가 꼬였을 때만 온다(저장할 때 막는다). 달력 쿼터로 둔다.
+  return quarterFrom(year, [2, 6, 8, 12].findIndex((last) => Number(date.slice(5, 7)) <= last) + 1, ends);
+}
+
+// "26-4Q" → 26-4Q. 형식이 틀리면 null.
+export function parseQuarter(key: string, ends: QuarterEnds = {}): Quarter | null {
+  const match = key.match(/^(\d{2})-([1-4])Q$/);
+  return match ? quarterFrom(2000 + Number(match[1]), Number(match[2]), ends) : null;
+}
+
+export const nextQuarter = (quarter: Quarter, ends: QuarterEnds = {}) =>
+  quarterFrom(...shift(quarter.year, quarter.quarter, 1), ends);
+export const previousQuarter = (quarter: Quarter, ends: QuarterEnds = {}) =>
+  quarterFrom(...shift(quarter.year, quarter.quarter, -1), ends);
+
+// from부터 to까지, 최근 쿼터가 위로.
+export function quarterRange(from: Quarter, to: Quarter, ends: QuarterEnds = {}): Quarter[] {
+  const list: Quarter[] = [];
+  for (let { year, quarter } = to; year * 4 + quarter >= from.year * 4 + from.quarter; ) {
+    list.push(quarterFrom(year, quarter, ends));
+    if (--quarter === 0) [year, quarter] = [year - 1, 4];
+  }
+  return list;
+}
+
+// 쿼터 끝 날짜를 end로 바꿔도 되는지. 그 쿼터가 시작 전에 끝나거나 다음 쿼터가 없어지면 안 된다. 되면 null, 아니면 이유.
+export function checkQuarterEnd(quarter: Quarter, end: string, ends: QuarterEnds = {}): string | null {
+  const next = nextQuarter(quarter, ends);
+  if (end < quarter.start) return `${quarter.key}는 ${quarter.start}에 시작해서 그 전에 끝날 수 없습니다.`;
+  if (end >= next.end) return `다음 쿼터(${next.key})가 ${next.end}에 끝나서 ${quarter.key}는 그 전에 끝나야 합니다.`;
+  return null;
+}
+
+const QUARTER_SETTINGS = "quarters";
+const toInt = (date: string) => Number(date.replaceAll("-", ""));
+const fromInt = (value: number) => String(value).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+
+export async function getQuarterEnds(): Promise<QuarterEnds> {
+  const rows = await prisma.nutAttendanceSetting.findMany({ where: { periodId: QUARTER_SETTINGS } });
+  return Object.fromEntries(rows.map((row) => [row.key.replace(/\.end$/, ""), fromInt(row.value)]));
+}
+
+// 쿼터 기간을 바꾼다. 끝을 바꾸면 다음 쿼터 시작이, 시작을 바꾸면 앞 쿼터 끝이 따라 바뀐다. 되면 null, 아니면 이유.
+export async function saveQuarterDates(key: string, change: { start: string } | { end: string }) {
+  const ends = await getQuarterEnds();
+  const quarter = parseQuarter(key, ends);
+  if (!quarter) return "쿼터 형식이 틀렸습니다.";
+  const date = "start" in change ? change.start : change.end;
+  if (Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) return `${date}는 없는 날짜입니다.`;
+  const [target, end] = "start" in change ? [previousQuarter(quarter, ends), addDays(change.start, -1)] : [quarter, change.end];
+  const problem = checkQuarterEnd(target, end, ends);
+  if (problem) return problem;
+  await saveRule(QUARTER_SETTINGS, `${target.key}.end`, toInt(end));
+  return null;
+}
+
+// 한국 시간 오늘.
+const todayKst = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+
+// 고른 쿼터(없거나 형식이 틀리면 지금 쿼터).
+export const quarterOrCurrent = (key: string | null | undefined, ends: QuarterEnds = {}) =>
+  (key && parseQuarter(key, ends)) || quarterOfDate(todayKst(), ends);
+
+// 그 쿼터에 활동하던 기수. 반기(1H=1~6월, 2H=7~12월)마다 운영 기수(N, NUT 반기의 operating_cohort)와
+// 학기 초에 들어오는 신입 기수(N+1)가 있다. 신입은 학기 쿼터(2Q·4Q)에 들어오므로 방학 쿼터(1Q·3Q)는
+// 운영 기수만 있다(방학 프로젝트 인원 = 운영 기수 인원, financeRepository의 산출식과 같다).
+// 그래서 한 기수는 신입 학기 → 방학 → 운영 학기, 세 쿼터 동안 활동한다.
+export function cohortsInQuarter(quarter: Quarter, operatingCohort: number) {
+  return quarter.quarter % 2 === 0 ? [operatingCohort, operatingCohort + 1] : [operatingCohort];
+}
+
+// NUT 반기가 없을 때(아주 예전 쿼터): 2026 2H = 19기에서 반기마다 하나씩 센다(pastLedgerImport와 같은 규칙).
+export function fallbackOperatingCohort(quarter: Quarter) {
+  return 19 + (quarter.year - 2026) * 2 + (quarter.quarter <= 2 ? -1 : 0);
+}
+
+// 오늘(KST) 기준 운영 기수. 새 기수가 뽑혀도 지난 기수 회장단 임기(그 반기)가 끝날 때까지는 지난 기수다.
+export const currentOperatingCohort = () => fallbackOperatingCohort(quarterOfDate(todayKst()));
+
+// 쿼터 중 초기화(clearedThrough가 쿼터 안). 합계는 그중 가장 최근에 한 초기화 다음 날부터 센다.
+// 쿼터 마지막 날까지 초기화한 것은 쿼터가 바뀌며 어차피 새로 시작하는 것이라 합계에 영향이 없다
+// (예전에 분기 말마다 손으로 하던 초기화가 지난 쿼터 합계를 0으로 만들지 않게).
+export function resetsInQuarter<T extends { clearedThrough: string; createdAt: string }>(resets: T[], quarter: Quarter) {
+  const inQuarter = resets
+    .filter((reset) => reset.clearedThrough >= quarter.start && reset.clearedThrough <= quarter.end)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const effective = inQuarter.find((reset) => reset.clearedThrough < quarter.end);
+  return { resets: inQuarter, clearedThrough: effective?.clearedThrough ?? null };
+}
+
+type RosterMember = {
+  email: string;
+  displayName: string;
+  role: string;
+  active: boolean;
+  claimedPersonEntry: { cohort: string } | null;
+};
+const isActing = (member: RosterMember) => member.role === "acting" && member.active;
+const cohortNumber = (member: RosterMember) => parseInt(member.claimedPersonEntry?.cohort ?? "", 10);
+
+// 쿼터의 명단. 지금 쿼터는 지금 acting인 회원(중간에 나간 사람은 빠진다).
+// 지난 쿼터는 그때 활동하던 기수(그핵드인 기수)의 회원과, 그 쿼터에 기록이 있는 회원이다.
+export function rosterFor<T extends RosterMember>(
+  members: T[],
+  { current, cohorts, recordEmails }: { current: boolean; cohorts: number[]; recordEmails: Set<string> },
+) {
+  return members.filter((member) =>
+    current ? isActing(member) : cohorts.includes(cohortNumber(member)) || recordEmails.has(member.email.toLowerCase()),
+  );
+}
+
+const periodContaining = (quarter: Quarter) => {
+  const start = new Date(`${quarter.start}T00:00:00Z`);
+  return prisma.nutFinancePeriod.findFirst({ where: { periodStart: { lte: start }, periodEnd: { gte: start } } });
+};
+
+// 벌점·벌금 기준을 고칠 반기: 쿼터가 속한 NUT 반기. 없으면 null.
+export async function periodForQuarter(quarterKey: string | null | undefined) {
+  return (await periodContaining(quarterOrCurrent(quarterKey, await getQuarterEnds())))?.id ?? null;
+}
+
+// 쿼터 안의 기록과 명단을 돌려준다. 기록이 없는 사람도 0점으로 보인다.
+// 사람은 이메일로 묶는다(동명이인). 이메일 없는 예전 직접 입력 기록은 이름으로 회원을 찾고, 같은 이름이면
+// 그 쿼터에 활동하던 사람(지금 쿼터는 acting)을 고른다.
+// former: 그 쿼터 명단에 없는 회원(지금 쿼터에서 acting이 아니게 된 회원)의 기록. 화면이 합계에서 뺀다.
+// 벌점·벌금 기준은 반기별 설정이라 쿼터가 속한 NUT 반기의 것을 쓴다.
+export async function getAttendance(quarterKey: string | null | undefined, canEdit: boolean) {
+  const ends = await getQuarterEnds();
+  const current = quarterOfDate(todayKst(), ends);
+  const quarter = quarterOrCurrent(quarterKey, ends);
+  const [period, first, records, members, resetRows, people] = await Promise.all([
+    periodContaining(quarter),
+    prisma.nutAttendanceRecord.aggregate({ _min: { date: true } }),
     prisma.nutAttendanceRecord.findMany({
-      where: { date: { gte: period.periodStart, lte: period.periodEnd } },
+      where: { date: { gte: new Date(`${quarter.start}T00:00:00Z`), lte: new Date(`${quarter.end}T00:00:00Z`) } },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     }),
     prisma.member.findMany({
       where: { role: { not: "admin" } },
-      select: { email: true, displayName: true, role: true, active: true, claimedPersonEntry: { select: { cohort: true } } },
+      select: { email: true, displayName: true, role: true, active: true, claimedPersonEntry: { select: { cohort: true, notionPageId: true } } },
     }),
-    getRules(periodId),
-    prisma.nutAttendanceReset.findFirst({ orderBy: { createdAt: "desc" } }),
+    prisma.nutAttendanceReset.findMany(),
+    // 그핵드인 프로필 사진(노션 People). 못 불러와도 출석체크는 보여준다.
+    getPeopleList().catch(() => []),
   ]);
-  const clearedThrough = reset ? dateOnly(reset.clearedThrough) : null;
-  const isActing = (member: (typeof roster)[number]) => member.role === "acting" && member.active;
-  const byEmail = new Map(roster.map((member) => [member.email.toLowerCase(), member]));
-  const byName = new Map<string, (typeof roster)[number]>();
-  roster.forEach((member) => {
+  const photoOf = new Map(people.map((person) => [person.notionPageId, person.profileImageUrl]));
+  const rules = period ? await getRules(period.id) : DEFAULT_RULES;
+  const isCurrent = quarter.key === current.key;
+  const cohorts = cohortsInQuarter(quarter, period?.operatingCohort ?? fallbackOperatingCohort(quarter));
+  const { resets, clearedThrough } = resetsInQuarter(
+    resetRows.map((row) => ({ id: row.id, clearedThrough: dateOnly(row.clearedThrough), createdAt: row.createdAt.toISOString() })),
+    quarter,
+  );
+
+  const preferred = (member: RosterMember) => (isCurrent ? isActing(member) : cohorts.includes(cohortNumber(member)));
+  const byEmail = new Map(members.map((member) => [member.email.toLowerCase(), member]));
+  const byName = new Map<string, (typeof members)[number]>();
+  members.forEach((member) => {
     const seen = byName.get(member.displayName);
-    if (!seen || (!isActing(seen) && isActing(member))) byName.set(member.displayName, member);
+    if (!seen || (!preferred(seen) && preferred(member))) byName.set(member.displayName, member);
   });
+  // Slack 이메일이 회원 이메일과 다를 수 있어서(개인 gmail 등) 이메일로 못 찾으면 이름으로 찾는다.
+  const matched = records.map((record) => ({
+    record,
+    member: (record.email && byEmail.get(record.email.toLowerCase())) || byName.get(record.name),
+  }));
+  const roster = rosterFor(members, {
+    current: isCurrent,
+    cohorts,
+    recordEmails: new Set(matched.flatMap(({ member }) => (member ? [member.email.toLowerCase()] : []))),
+  });
+  const inRoster = new Set(roster.map((member) => member.email.toLowerCase()));
+
   return {
-    period: { id: period.id, label: period.label, start: dateOnly(period.periodStart), end: dateOnly(period.periodEnd) },
-    periods,
+    quarter: { key: quarter.key, start: quarter.start, end: quarter.end, current: isCurrent },
+    // 첫 기록의 쿼터부터 지금 쿼터까지(최근 것이 위로).
+    quarters: quarterRange(first._min.date ? quarterOfDate(dateOnly(first._min.date), ends) : current, current, ends).map((q) => q.key),
+    // 벌점·벌금 기준을 가져온 반기. 없으면 기본값이고 기준을 고칠 수 없다.
+    period: period ? { id: period.id, label: period.label } : null,
+    cohorts: cohorts.map((cohort) => `${cohort}기`),
     canEdit,
     roster: roster
-      .filter(isActing)
       .map((member) => ({
         email: member.email.toLowerCase(),
         name: member.displayName,
         cohort: member.claimedPersonEntry ? `${member.claimedPersonEntry.cohort}기` : null,
+        photo: photoOf.get(member.claimedPersonEntry?.notionPageId ?? "") ?? null,
       }))
       .sort((a, b) => (parseInt(a.cohort ?? "", 10) || 999) - (parseInt(b.cohort ?? "", 10) || 999) || a.name.localeCompare(b.name, "ko")),
     // 이 날짜까지의 기록은 초기화돼서 벌점·벌금 합계에 넣지 않는다(기록은 남는다).
     clearedThrough,
+    // 이 쿼터 중 초기화 기록(최근 것이 위로).
+    resets,
     sessionMinutes: rules.sessionMinutes,
     rules: RULES.map(({ id, label }) => ({ id, label, ...rules.rates[id] })),
-    records: records.map((record) => {
-      // Slack 이메일이 회원 이메일과 다를 수 있어서(개인 gmail 등) 이메일로 못 찾으면 이름으로 찾는다.
-      const member = (record.email && byEmail.get(record.email.toLowerCase())) || byName.get(record.name);
+    records: matched.map(({ record, member }) => {
       const classified = { type: record.type as AttendanceType, excuse: record.excuse as Excuse, minutesLate: record.minutesLate, tier: record.tier };
       return {
         id: record.id,
         date: dateOnly(record.date),
         name: record.name,
         email: member?.email.toLowerCase() ?? record.email?.toLowerCase() ?? null,
-        former: member != null && !isActing(member),
+        former: member != null && !inRoster.has(member.email.toLowerCase()),
         project: record.project,
         ...classified,
         note: record.note,
@@ -233,8 +444,12 @@ export async function clearPenalties(through: string) {
   });
 }
 
-// 가장 최근 초기화를 취소한다. 그 전 초기화가 있으면 그것이 다시 기준이 된다.
-export async function undoLastClear() {
-  const last = await prisma.nutAttendanceReset.findFirst({ orderBy: { createdAt: "desc" } });
+// 그 쿼터 중 가장 최근 초기화를 취소한다. 그 전 초기화가 있으면 그것이 다시 기준이 된다.
+export async function undoLastClear(quarterKey: string | null | undefined) {
+  const quarter = quarterOrCurrent(quarterKey, await getQuarterEnds());
+  const last = await prisma.nutAttendanceReset.findFirst({
+    where: { clearedThrough: { gte: new Date(`${quarter.start}T00:00:00Z`), lte: new Date(`${quarter.end}T00:00:00Z`) } },
+    orderBy: { createdAt: "desc" },
+  });
   if (last) await prisma.nutAttendanceReset.delete({ where: { id: last.id } });
 }

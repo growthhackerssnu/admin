@@ -2,32 +2,43 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Descriptions, Skeleton, Typography } from "antd";
+import { Alert, App as AntApp, Descriptions, Modal, Skeleton, Typography } from "antd";
 import { LockOutlined } from "@ant-design/icons";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { PHONE_QUERY, useMediaQuery } from "../../hr/lib/useMediaQuery";
 import { ApiClientError, getMe, peekCached, type Me } from "../../hr/lib/api";
 import { useSession } from "../../lib/useSession";
-import { signOut } from "../../lib/supabase";
 import {
+  outcomeLabels,
+  type Outcome,
+} from "../../dh/listup/review/historyContracts";
+import {
+  getDhCompanyLink,
   getProject,
   peekProject,
   ProjectsApiError,
+  submitPublicIntro,
   type Project,
+  type DhCompanyLink,
   type ProjectDetail as Detail,
   type ProjectMember,
   type PublicInfo,
+  type PublicRequest,
 } from "../api";
+import { PublicProjectFields, publicProjectProblems } from "../../site/ProjectsEditor";
 import { NotionBlocks } from "../components/NotionBlocks";
 import { PublicBlocks } from "../components/PublicBlocks";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import "./ProjectDetail.css";
+import { MemberChips } from "../components/MemberAvatars";
+import { ProjectEditModal } from "../components/ProjectForm";
 
 // 프로젝트 상세(/projects/:notionPageId) — 개요(분기·산업·기술·PM·참여인원)와 홈페이지
 // 공개 소개는 누구나, 백서(내부 문서) 본문은 볼 수 있는 사람(canRead)에게만 보여준다. 못 보는 경우 서버가 본문을
 // 아예 안 보내므로(blocks 없음) 여기선 안내만 한다. 참여인원은 각자의 그핵드인 프로필로 잇는다.
 // 목록에서 들어오면 받아둔 개요로 머리 부분을 바로 그리고, 본문 자리는 받을 때까지 뼈대만 보인다.
+// 공개 소개는 canRead인 사람이 여기서 작성·수정 요청을 올리고, PR팀이 /pr에서 승인하면 공개된다.
 export function ProjectDetail() {
   const { notionPageId } = useParams<{ notionPageId: string }>();
   const session = useSession();
@@ -42,6 +53,9 @@ export function ProjectDetail() {
   );
   const [project, setProject] = useState<Detail>();
   const [error, setError] = useState<string>();
+  const [dh, setDh] = useState<DhCompanyLink | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (session === undefined) return;
@@ -71,7 +85,22 @@ export function ProjectDetail() {
         );
       }
     })();
-  }, [session, notionPageId]);
+  }, [session, notionPageId, reload]);
+
+  // 대협봇 연락 이력은 대협 권한(admin·대협 팀원)만 받는다. alumni는 부르지도 않고,
+  // 권한 없는 acting은 서버가 403을 주므로 조용히 안 보여준다.
+  const canSeeDh = me !== undefined && me.role !== "alumni";
+  useEffect(() => {
+    setDh(null);
+    if (!canSeeDh || !notionPageId) return;
+    let alive = true;
+    getDhCompanyLink(notionPageId)
+      .then((link) => alive && setDh(link))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [canSeeDh, notionPageId]);
 
   const view: Project | undefined = project ?? summary;
   if (session === undefined || session === null || (!error && (!view || !me))) {
@@ -99,9 +128,8 @@ export function ProjectDetail() {
   return (
     <AppShell role={me.role} current="projects">
       <main>
-        <div className="row section-gap">
+        <div className="section-gap">
           <Link to="/projects">← 프로젝트 목록으로</Link>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
         </div>
 
         <div className="project-hero section-gap">
@@ -123,8 +151,26 @@ export function ProjectDetail() {
                 <span className="hr-badge">내 프로젝트</span>
               </div>
             )}
+            {project?.canEdit && (
+              <div>
+                <Button size="small" onClick={() => setEditing(true)}>
+                  정보·사람 연결 수정
+                </Button>
+              </div>
+            )}
           </div>
         </div>
+        {editing && project && (
+          <ProjectEditModal
+            project={project}
+            userId={session.user.id}
+            onClose={() => setEditing(false)}
+            onSaved={() => {
+              setEditing(false);
+              setReload((n) => n + 1);
+            }}
+          />
+        )}
 
         <Descriptions
           column={1}
@@ -145,12 +191,17 @@ export function ProjectDetail() {
           )}
           {pms.length > 0 && (
             <Descriptions.Item label="PM">
-              <MemberLinks members={pms} />
+              <MemberChips members={pms} />
             </Descriptions.Item>
           )}
           {members.length > 0 && (
             <Descriptions.Item label="참여인원">
-              <MemberLinks members={members} />
+              <MemberChips members={members} />
+            </Descriptions.Item>
+          )}
+          {dh && (
+            <Descriptions.Item label="대협봇">
+              <DhCompanySummary link={dh} />
             </Descriptions.Item>
           )}
         </Descriptions>
@@ -158,6 +209,13 @@ export function ProjectDetail() {
         {project ? (
           <>
             {project.publicInfo && <PublicSection info={project.publicInfo} />}
+            {project.canRead && userId && (
+              <PublicIntroRequest
+                project={project}
+                userId={userId}
+                onSubmitted={(publicRequest) => setProject({ ...project, publicRequest })}
+              />
+            )}
 
             <h2 className="project-section-title">
               백서 <span className="project-section-note">내부 문서</span>
@@ -223,14 +281,105 @@ function PublicSection({ info }: { info: PublicInfo }) {
           </div>
         )}
         <PublicBlocks blocks={info.blocks} />
-        <p className="project-public-source">
-          출처:{" "}
-          <a href={info.sourceUrl} target="_blank" rel="noreferrer">
-            그로스해커스 홈페이지
-          </a>
-        </p>
+        {/* 프로젝트 앱에서 새로 쓴 소개는 원본 페이지가 없다. */}
+        {info.sourceUrl && (
+          <p className="project-public-source">
+            출처:{" "}
+            <a href={info.sourceUrl} target="_blank" rel="noreferrer">
+              그로스해커스 홈페이지
+            </a>
+          </p>
+        )}
       </section>
     </>
+  );
+}
+
+// 공개 소개 작성·수정 요청. 내가 올린 대기 요청이 있으면 그걸, 없으면 지금 공개 소개를, 그것도 없으면
+// 빈 양식("프로젝트 소개" 소제목 + 문단)을 채워 연다. 새로 올리면 누가 올렸든 대기 중인 요청을 대신한다.
+function PublicIntroRequest({
+  project,
+  userId,
+  onSubmitted,
+}: {
+  project: Detail;
+  userId: string;
+  onSubmitted: (request: PublicRequest) => void;
+}) {
+  const { message } = AntApp.useApp();
+  const [draft, setDraft] = useState<PublicInfo | null>(null);
+  const [saving, setSaving] = useState(false);
+  const pending = project.publicRequest;
+
+  const open = () =>
+    setDraft(
+      pending?.record ??
+        project.publicInfo ?? {
+          notionPageId: project.notionPageId,
+          sourceUrl: "",
+          label: [project.quarter, project.title].filter(Boolean).join(" | "),
+          nameKo: null,
+          nameEn: null,
+          headline: [project.publicTitle ?? ""],
+          thumbnailUrl: null,
+          blocks: [], // 편집기가 빈 소개는 기본 양식 구역으로 연다
+        },
+    );
+
+  async function submit() {
+    if (!draft) return;
+    const problems = publicProjectProblems(draft);
+    if (problems.length) {
+      message.warning(problems[0]);
+      return;
+    }
+    setSaving(true);
+    try {
+      onSubmitted(await submitPublicIntro(project.notionPageId, userId, draft));
+      setDraft(null);
+      message.success("요청했습니다. PR팀이 승인하면 공개됩니다.");
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : "요청하지 못했습니다.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="section-gap">
+      {pending && (
+        <Alert
+          type="info"
+          showIcon
+          className="section-gap"
+          message="공개 소개 PR팀 승인 대기 중"
+          description={`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${new Date(pending.requestedAt).toLocaleString("ko-KR")}에 요청했습니다. 승인되면 홈페이지와 이 화면에 보입니다.`}
+        />
+      )}
+      <Button onClick={open}>
+        {pending?.mine ? "대기 중인 요청 고치기" : project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}
+      </Button>
+      <Modal
+        open={!!draft}
+        title={project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}
+        okText="PR팀에 승인 요청"
+        cancelText="취소"
+        width="min(1280px, 96vw)"
+        style={{ top: 24 }}
+        confirmLoading={saving}
+        onCancel={() => setDraft(null)}
+        onOk={() => void submit()}
+      >
+        <Typography.Paragraph type="secondary">
+          홈페이지(그로스해커스 PROJECT)와 프로젝트 앱에 누구나 보는 소개입니다. 백서 내부 내용은 빼고 써 주세요.
+          PR팀이 승인하면 공개됩니다.
+          {pending && !pending.mine && ` 지금 ${pending.requestedBy} 님의 요청이 대기 중이고, 새로 올리면 그 요청을 대신합니다.`}
+        </Typography.Paragraph>
+        {draft && (
+          <PublicProjectFields record={draft} onChange={setDraft} />
+        )}
+      </Modal>
+    </div>
   );
 }
 
@@ -246,15 +395,27 @@ function TagList({ values, color }: { values: string[]; color?: string }) {
   );
 }
 
-function MemberLinks({ members }: { members: ProjectMember[] }) {
+
+// 이 백서의 기업이 대협봇에서 어떻게 연락됐는지 한 줄로 보여주고 기업 관리(프로젝트 있음)로 잇는다.
+function DhCompanySummary({ link }: { link: DhCompanyLink }) {
+  const last = link.lastContact;
+  const outcome =
+    last?.outcomeStatus && last.outcomeStatus in outcomeLabels
+      ? outcomeLabels[last.outcomeStatus as Outcome]
+      : "결과 미기록";
   return (
     <span className="project-members">
-      {members.map((m) => (
-        <Link key={m.notionPageId} to={`/hr/people/${m.notionPageId}`}>
-          {m.name}
-          <span className="project-member-cohort">{m.cohort}기</span>
-        </Link>
-      ))}
+      <span>
+        {link.company.name} · 프로젝트 {link.projectCount}건 ·{" "}
+        {last
+          ? `마지막 연락 ${last.sentAt.slice(0, 10)} (${outcome}, ${last.ownerName} 담당)`
+          : "발송 기록 없음"}
+      </span>
+      <Link
+        to={`/dh?${new URLSearchParams({ view: "collaboration-history", historyCompany: link.company.id })}`}
+      >
+        대협봇에서 보기
+      </Link>
     </span>
   );
 }

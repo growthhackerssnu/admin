@@ -126,3 +126,5 @@
     max-width: none;
   }
 }
+
+.project-card-people { display: inline-flex; align-items: center; gap: var(--ds-space-2); min-width: 0; }

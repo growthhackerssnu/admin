@@ -6,6 +6,7 @@ import { withIdempotency } from "@/dh/lib/idempotency";
 import { ApiError } from "@/dh/lib/errors";
 import { notifyWorker } from "@/dh/inngest/client";
 import { prisma } from "@/lib/prisma";
+import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 
 const retryInput = z.object({ expectedRevision: z.number().int().positive() }).strict();
 
@@ -20,6 +21,8 @@ export const POST = withListupApiHandler<{ candidateId: string }>(async (req, { 
   if (current.reviewOwnerId) requireReviewOwner(member, current.reviewOwnerId);
   else requireExternalLead(member);
 
+  // 담당자 사진(노션 명단)은 트랜잭션 밖에서 미리 불러 둔다.
+  const photo = await loadPhotoFinder();
   const result = await withIdempotency(req, member, `/review-candidates/${params.candidateId}/research-retries`, parsed.data, async (tx) => {
     const candidate = await tx.candidate.findUniqueOrThrow({ where: { id: params.candidateId } });
     const latestFailed = await tx.researchTask.findFirst({
@@ -56,7 +59,7 @@ export const POST = withListupApiHandler<{ candidateId: string }>(async (req, { 
       status: 202,
       body: {
         data: {
-          candidate: await getReviewCandidateDetail(tx, candidate.id, member.id),
+          candidate: await getReviewCandidateDetail(tx, candidate.id, member.id, photo),
           taskId: task.id,
         },
       },

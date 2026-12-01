@@ -1,15 +1,32 @@
 import type { Prisma } from "@/generated/prisma";
+import { companyStage } from "@/dh/lib/humanReview/stage";
+
+// 담당자·결정자 이름 옆 동그란 사진. 그핵드인 프로필을 인증한 회원만 사진이 있다.
+// photo는 loadPhotoFinder()(@/hr/lib/memberPhotos)로 만든 함수. 생략하면 사진 없이 보낸다.
+export type PhotoFinder = (notionPageId: string) => string | null;
+const noPhoto: PhotoFinder = () => null;
+export const personSelect = { id: true, displayName: true, claimedPersonEntry: { select: { notionPageId: true } } } as const;
+type Person = { id: string; displayName: string; claimedPersonEntry: { notionPageId: string } | null };
+const person = (m: Person, photo: PhotoFinder) => ({
+  id: m.id,
+  name: m.displayName,
+  photo: m.claimedPersonEntry ? photo(m.claimedPersonEntry.notionPageId) : null,
+});
 
 export const reviewCandidateInclude = {
   company: { select: { id: true, name: true, websiteUrl: true } },
-  reviewOwner: { select: { id: true, displayName: true } },
+  reviewOwner: { select: personSelect },
   originCollectedCompany: {
     include: { item: { include: { source: { select: { id: true, name: true } } } } },
   },
   selectedContact: { select: { id: true, name: true, title: true } },
   selectedEndpoint: { select: { id: true, channel: true, address: true } },
-  activeReviewDecision: { include: { decidedBy: { select: { id: true, displayName: true } } } },
-  outreaches: { select: { id: true }, orderBy: { createdAt: "desc" }, take: 1 },
+  activeReviewDecision: { include: { decidedBy: { select: personSelect } } },
+  outreaches: {
+    select: { id: true, sendStatus: true, outcomeStatus: true },
+    orderBy: { createdAt: "desc" },
+    take: 1,
+  },
   tasks: {
     where: { pipeline: "human_review", type: "company_research", status: "failed" },
     select: { errorCode: true, errorMessage: true, errorRetryable: true },
@@ -22,7 +39,10 @@ export type ReviewCandidateRow = Prisma.CandidateGetPayload<{
   include: typeof reviewCandidateInclude;
 }>;
 
-export function serializeReviewDecision(row: NonNullable<ReviewCandidateRow["activeReviewDecision"]>) {
+export function serializeReviewDecision(
+  row: NonNullable<ReviewCandidateRow["activeReviewDecision"]>,
+  photo: PhotoFinder = noPhoto,
+) {
   return {
     id: row.id,
     candidateId: row.candidateId,
@@ -33,12 +53,12 @@ export function serializeReviewDecision(row: NonNullable<ReviewCandidateRow["act
     contactId: row.contactId,
     endpointId: row.endpointId,
     note: row.note,
-    decidedBy: { id: row.decidedBy.id, name: row.decidedBy.displayName },
+    decidedBy: person(row.decidedBy, photo),
     createdAt: row.createdAt.toISOString(),
   };
 }
 
-export function serializeReviewCandidate(row: ReviewCandidateRow, viewerId: string) {
+export function serializeReviewCandidate(row: ReviewCandidateRow, viewerId: string, photo: PhotoFinder = noPhoto) {
   const origin = row.originCollectedCompany;
   const failed = row.tasks[0];
   return {
@@ -56,11 +76,17 @@ export function serializeReviewCandidate(row: ReviewCandidateRow, viewerId: stri
       url: origin?.item.url ?? null,
       collectedAt: (origin?.item.extractedAt ?? origin?.item.publishedAt ?? row.createdAt).toISOString(),
     },
+    // 단계·종료 사유·조사 진행. 화면은 아래 개별 상태 필드를 조합하지 말고 이 값을 쓴다.
+    ...companyStage({
+      researchStatus: row.researchStatus,
+      reviewStatus: row.reviewStatus,
+      reviewOwnerId: row.reviewOwnerId,
+      autoExcludedAt: row.autoExcludedAt,
+      latestOutreach: row.outreaches[0] ?? null,
+    }),
     researchStatus: row.researchStatus,
     reviewStatus: row.reviewStatus,
-    owner: row.reviewOwner
-      ? { id: row.reviewOwner.id, name: row.reviewOwner.displayName }
-      : null,
+    owner: row.reviewOwner ? person(row.reviewOwner, photo) : null,
     selectedRecipient: row.selectedContact && row.selectedEndpoint
       ? {
           contactId: row.selectedContact.id,

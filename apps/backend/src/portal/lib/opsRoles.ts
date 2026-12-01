@@ -1,4 +1,5 @@
 import type { OpsRole, Prisma } from "@/generated/prisma";
+import { ApiError } from "./errors";
 
 // 운영팀 직책 한 곳. DB enum(core.OpsRole)과 화면에 보이는 한국어 이름, 그리고
 // "직책(한 사람이 하나만, 기수마다 한 명)"과 "팀원(여럿)"의 구분을 여기서만 정의한다.
@@ -96,4 +97,39 @@ export function nextTeams(
   if (teams) return teams;
   const kept = current.map((r) => r.opsRole).filter((role) => !isOfficeOpsRole(role) && !removeTeams.includes(role));
   return [...new Set([...kept, ...addTeams])];
+}
+
+// 기수 단위로 alumni 전환할 대상: acting 중 그 기수인 사람 전원(비활성 계정 포함 — 비활성화는 role을
+// 바꾸지 않는다). admin은 acting이 아니라 애초에 빠진다. 그 기수가 유일한 acting 기수면 거부한다 —
+// 다 내리면 운영 기수(operatingCohortOf, 활성 acting 기준)가 오늘 날짜 추정으로 넘어가 버린다.
+// cohort는 그핵드인 명단의 기수다(모르면 null — 그 사람은 어느 기수로도 뽑히지 않는다).
+export function cohortAlumniTargets(
+  acting: readonly { id: string; cohort: number | null; active: boolean }[],
+  cohort: number,
+): string[] {
+  const ids = acting.filter((m) => m.cohort === cohort).map((m) => m.id);
+  if (ids.length === 0) throw new ApiError("NOT_FOUND", `${cohort}기에 acting인 회원이 없습니다.`);
+  if (!acting.some((m) => m.active && m.cohort !== null && m.cohort !== cohort)) {
+    throw new ApiError(
+      "VALIDATION_ERROR",
+      `${cohort}기가 지금 유일한 acting 기수라 통째로 alumni로 내릴 수 없습니다. 다음 기수를 먼저 등록하거나 acting으로 올리세요.`,
+      { fieldErrors: { cohort: "유일한 acting 기수" } },
+    );
+  }
+  return ids;
+}
+
+// admin의 "다른 권한으로 보기"(X-View-As 헤더) 값: "alumni", "acting", "acting:treasurer,pr_member".
+// 직책은 acting에게만 붙는다. 알 수 없는 값이면 null(그대로 admin). 네 도메인 인증이 모두 이걸 쓴다.
+export function applyViewAs<M extends MemberWithOpsRoles>(member: M, value: string): M | null {
+  const [role, list = ""] = value.split(":");
+  if (role !== "acting" && role !== "alumni") return null;
+  const roles = list ? list.split(",") : [];
+  if (role === "alumni" && roles.length) return null;
+  if (!roles.every((r): r is OpsRole => (OPS_ROLES as readonly string[]).includes(r))) return null;
+  return {
+    ...member,
+    role,
+    opsRoles: roles.map((opsRole) => ({ memberId: member.id, opsRole, cohort: null, createdAt: new Date(0) })),
+  };
 }

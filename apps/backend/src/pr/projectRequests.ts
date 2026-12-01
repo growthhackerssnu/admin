@@ -1,0 +1,92 @@
+import { prisma } from "@/lib/prisma";
+import { ApiError } from "@/hr/lib/errors";
+import { normalizeId, type PublicProjectRecord } from "@/hr/lib/publicProjects";
+import { updateDraftProjects } from "./sitePublish";
+
+// 프로젝트 공개 소개 수정 요청. 참여자(백서 본문을 볼 수 있는 사람)가 프로젝트 앱에서 올리고,
+// PR팀이 /pr에서 승인해야 공개 소개(publicProjects.ts)에 들어가 홈페이지·프로젝트 앱에 보인다.
+// 그핵드인 수정 요청(hr.edit_requests)과 같은 흐름이지만 새 테이블 없이 pr.site_content의
+// "project-requests" 키에 목록 하나로 둔다. 프로젝트마다 대기 중인 요청은 하나 — 누가 새로 올리면
+// 이전 대기 요청을 대신한다(이전 것은 지운다).
+// ponytail: 읽고-고쳐-통째로 저장이라 동시에 두 요청이 겹치면 하나가 덮인다. 요청이 잦아지면 테이블로 옮긴다.
+// ponytail: 처리한 요청도 지우지 않고 쌓는다. 길어지면 오래된 처리 건을 잘라낸다.
+
+export type ProjectRequestStatus = "pending" | "approved" | "rejected";
+
+export type ProjectRequest = {
+  id: string;
+  notionPageId: string;
+  record: PublicProjectRecord;
+  requestedBy: string; // 표시 이름
+  requestedById: string; // core.members id
+  requestedAt: string;
+  status: ProjectRequestStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  note?: string;
+};
+
+const KEY = "project-requests";
+
+export async function loadProjectRequests(): Promise<ProjectRequest[]> {
+  const row = await prisma.prSiteContent.findUnique({ where: { key: KEY } });
+  return Array.isArray(row?.data) ? (row.data as unknown as ProjectRequest[]) : [];
+}
+
+export async function saveProjectRequests(list: ProjectRequest[], updatedBy: string) {
+  const data = list as unknown as object;
+  await prisma.prSiteContent.upsert({
+    where: { key: KEY },
+    update: { data, updatedBy },
+    create: { key: KEY, data, updatedBy },
+  });
+}
+
+/** 이 프로젝트의 대기 중인 요청. */
+export function pendingFor(list: ProjectRequest[], notionPageId: string): ProjectRequest | undefined {
+  return list.find((r) => r.status === "pending" && normalizeId(r.notionPageId) === normalizeId(notionPageId));
+}
+
+/** 새 요청을 맨 앞에 넣고, 같은 프로젝트의 이전 대기 요청은 뺀다. */
+export function addRequest(list: ProjectRequest[], request: ProjectRequest): ProjectRequest[] {
+  const replaced = pendingFor(list, request.notionPageId);
+  return [request, ...list.filter((r) => r !== replaced)];
+}
+
+/** 승인·반려. 대기 중인 요청만 처리할 수 있다(없으면 null). */
+export function reviewRequest(
+  list: ProjectRequest[],
+  id: string,
+  review: { status: "approved" | "rejected"; reviewedBy: string; reviewedAt: string; note?: string },
+): { list: ProjectRequest[]; request: ProjectRequest } | null {
+  const target = list.find((r) => r.id === id);
+  if (!target || target.status !== "pending") return null;
+  const request: ProjectRequest = { ...target, ...review };
+  return { list: list.map((r) => (r === target ? request : r)), request };
+}
+
+/** 공개 소개 목록에 반영: 같은 프로젝트가 있으면 바꾸고, 없으면 끝에 붙인다. */
+export function mergeRecord(records: PublicProjectRecord[], record: PublicProjectRecord): PublicProjectRecord[] {
+  const index = records.findIndex((r) => normalizeId(r.notionPageId) === normalizeId(record.notionPageId));
+  return index === -1 ? [...records, record] : records.map((r, i) => (i === index ? record : r));
+}
+
+/** PR팀 승인·반려. 승인하면 요청한 소개를 공개 소개 초안에 넣는다. */
+export async function reviewProjectRequest(
+  id: string,
+  status: "approved" | "rejected",
+  reviewer: string,
+  note?: string,
+): Promise<ProjectRequest> {
+  const done = reviewRequest(await loadProjectRequests(), id, {
+    status,
+    reviewedBy: reviewer,
+    reviewedAt: new Date().toISOString(),
+    note,
+  });
+  if (!done) throw new ApiError("NOT_FOUND", "대기 중인 요청이 아닙니다. 새로고침해 주세요.");
+  // 승인한 소개는 초안에 들어간다 — 관리자·PR 팀장이 /pr/publish에서 공개해야 홈페이지·프로젝트 앱에 보인다.
+  if (status === "approved") await updateDraftProjects((records) => mergeRecord(records, done.request.record), reviewer);
+  await saveProjectRequests(done.list, reviewer);
+  return done.request;
+}

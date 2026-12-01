@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     messageDraftRevision: { findUnique: vi.fn() },
     outreachOutcomeEvent: { create: vi.fn() },
     sentMessage: { create: vi.fn() },
+    engagement: { upsert: vi.fn() },
   },
 }));
 
@@ -26,7 +27,7 @@ import { POST } from "../../../../app/api/v1/review-outreaches/[outreachId]/send
 
 const sentAt = new Date("2026-10-03T01:00:00Z");
 const outreach = {
-  id: "o-1", companyId: "c-1", version: 4, sendStatus: "before_send", sentMessages: [],
+  id: "o-1", companyId: "c-1", ownerId: "member-1", version: 4, sendStatus: "before_send", sentMessages: [],
   currentRevision: 2, candidate: null, acquisitionRoundId: "round-1", acquisitionRound: { endedAt: null },
   contactPurpose: "재연락", currentTargetQuarterId: "q-1", recipientContactId: "contact-1", recipientEndpointId: "endpoint-1",
   recipientContact: { id: "contact-1", name: "김" }, recipientEndpoint: { id: "endpoint-1", channel: "email", address: "a@b.co" },
@@ -72,6 +73,12 @@ describe("review outreach send record", () => {
     }));
     expect(mocks.tx.outreachOutcomeEvent.create).toHaveBeenCalledWith({
       data: { outreachId: "o-1", fromStatus: null, toStatus: "pending", source: "send_record", actorId: "member-1" },
+    });
+    // 첫 발송이 대협봇 컨택을 연다. 같은 작업을 다시 기록하면 있던 컨택을 쓴다.
+    expect(mocks.tx.engagement.upsert).toHaveBeenCalledWith({
+      where: { outreachId: "o-1" },
+      create: expect.objectContaining({ companyId: "c-1", source: "outbound_bot", ownerId: "member-1", counterpartContactId: "contact-1" }),
+      update: {},
     });
   });
 

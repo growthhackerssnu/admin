@@ -1,32 +1,30 @@
 import { Input, InputNumber, Popconfirm, Segmented, Select } from "antd";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { useMemo, useState } from "react";
+import { RoundAvatar } from "@/components/ui/person-avatar";
+import { usePersonPhoto } from "@/lib/PersonLink";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { claimApi, ledgerApi, type LedgerInput } from "../api";
 import {
+  BucketName,
+  categoryOptions,
   dateLabel,
   defaultDate,
-  expenseCategories,
-  incomeCategories,
   money,
   payMethodChipClass,
   payMethodLabel,
   payMethodOptions,
+  pickCategory,
   defaultTeamId,
   signed,
+  taxClassLabel,
   taxClassFor,
   teamsFor,
   teamTarget,
-  useNut,
-} from "../shared";
-import type { LedgerEntry, PayMethod, TaxClass } from "../types";
-
-export const taxClassLabel: Record<TaxClass, string> = {
-  taxable_gain: "과세 수익",
-  non_taxable_gain: "비과세 수익",
-  tax_deductible_expense: "손금 비용",
-  non_tax_deductible_expense: "손금불산입 비용",
-  tax: "세금",
-};
+  useNut, labelSearch } from "../shared";
+import { suggestCategories, withSuggested } from "../suggest";
+import { SuggestedCategories } from "../shared";
+import type { FinanceOverview, LedgerEntry, PayMethod, TaxClass } from "../types";
 
 type Draft = Omit<LedgerInput, "taxClass" | "amount"> & {
   amount: number | null;
@@ -37,6 +35,7 @@ function emptyDraft(date: string): Draft {
     date,
     type: "expense",
     bucket: "",
+    budgetNodeId: null,
     detail: "",
     amount: null,
     claimant: "",
@@ -53,23 +52,30 @@ export default function LedgerView() {
     emptyDraft(defaultDate(data.period)),
   );
   const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
+  // 팀 지원비·기술 지원비·운영팀 지원비를 팀별로 본다. "none" = 팀을 안 고른 지원비 거래.
+  const [team, setTeam] = useState<string | null>(null);
   const [month, setMonth] = useState<number | null>(null);
   const [type, setType] = useState<"all" | "income" | "expense">("all");
 
-  const expenseOptions = expenseCategories(data).map((node) => ({
-    value: node.name,
-    label: node.name,
-  }));
-  const incomeOptions = incomeCategories(data).map((name) => ({
-    value: name,
-    label: name,
-  }));
   const months = [...new Set(data.ledger.map((entry) => entry.month))].sort(
     (a, b) => a - b,
   );
+
+  // 내용을 보고 고른 추천 항목(suggest.ts). 항목 칸 맨 위와 내용 아래 칩으로 보여 준다.
+  const suggested = useMemo(
+    () => suggestCategories(data, draft.type, draft.detail),
+    [data, draft.type, draft.detail],
+  );
+  const pickDraft = (value: string) => {
+    const picked = pickCategory(data, value);
+    setDraft((current) => ({
+      ...current,
+      ...picked,
+      teamId: defaultTeamId(data, picked.bucket) ?? null,
+    }));
+  };
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -78,22 +84,31 @@ export default function LedgerView() {
         (type === "all" || entry.type === type) &&
         (!category || entry.bucket === category) &&
         (!month || entry.month === month) &&
+        (!team ||
+          (team === "none"
+            ? !entry.teamId && Boolean(teamTarget(entry.bucket))
+            : entry.teamId === team)) &&
         (!term ||
-          [entry.detail, entry.bucket, entry.claimant, entry.note].some(
+          [entry.detail, entry.bucket, entry.claimant, entry.note, teamName(data, entry)].some(
             (value) => value?.toLowerCase().includes(term),
           )),
     );
-  }, [data.ledger, query, category, month, type]);
-
-  const groups = useMemo(() => {
-    const byDate = new Map<string, LedgerEntry[]>();
-    [...filtered]
-      .reverse()
-      .forEach((entry) =>
-        byDate.set(entry.date, [...(byDate.get(entry.date) ?? []), entry]),
-      );
-    return [...byDate];
-  }, [filtered]);
+  }, [data, query, category, month, type, team]);
+  // 팀 고르기: 이 반기 거래가 있는 팀만, 프로젝트 팀과 운영팀으로 나눠서.
+  const teamOptions = useMemo(() => {
+    const used = new Set(data.ledger.map((entry) => entry.teamId).filter(Boolean));
+    const count = (id: string) => data.ledger.filter((entry) => entry.teamId === id).length;
+    const option = (scope: "project" | "team") =>
+      data.accountingSummaries
+        .filter((row) => row.scope === scope && used.has(row.id))
+        .map((row) => ({ value: row.id, label: `${row.name} (${count(row.id)})` }));
+    const unassigned = data.ledger.filter((entry) => !entry.teamId && teamTarget(entry.bucket)).length;
+    return [
+      { label: "프로젝트 팀 (팀 지원비·기술 지원비)", options: option("project") },
+      { label: "운영팀 지원비", options: option("team") },
+      ...(unassigned ? [{ label: "그 밖", options: [{ value: "none", label: `팀 미지정 (${unassigned})` }] }] : []),
+    ].filter((group) => group.options.length);
+  }, [data]);
 
   const totals = filtered.reduce(
     (sum, entry) => ({
@@ -102,8 +117,8 @@ export default function LedgerView() {
     }),
     { income: 0, expense: 0 },
   );
-  const filtering = Boolean(query || category || month || type !== "all");
-  // 팀지원비·기술지원비·운영팀 지원비면 팀까지 골라야 팀별 지원비와 맞는다.
+  const filtering = Boolean(query || category || month || team || type !== "all");
+  // 팀지원비·기술지원비·운영팀 지원비면 팀까지 골라야 프로젝트 화면의 팀 지원비와 맞는다.
   const needsTeam = teamsFor(data, draft.bucket).length > 0;
   const canSave =
     (!needsTeam || Boolean(draft.teamId)) &&
@@ -131,6 +146,7 @@ export default function LedgerView() {
         ...emptyDraft(draft.date),
         type: draft.type,
         bucket: draft.bucket,
+        budgetNodeId: draft.budgetNodeId,
       });
   }
 
@@ -152,7 +168,12 @@ export default function LedgerView() {
               { value: "income", label: "수입" },
             ]}
             onChange={(value) =>
-              setDraft({ ...draft, type: value as Draft["type"], bucket: "" })
+              setDraft({
+                ...draft,
+                type: value as Draft["type"],
+                bucket: "",
+                budgetNodeId: null,
+              })
             }
           />
           <Input
@@ -167,21 +188,15 @@ export default function LedgerView() {
             }
           />
           <Select
-            showSearch
+            {...labelSearch}
             aria-label="항목"
             className="nut-quick-add__category"
             placeholder={
               draft.type === "expense" ? "어느 예산에서?" : "어떤 수입?"
             }
-            value={draft.bucket || undefined}
-            options={draft.type === "expense" ? expenseOptions : incomeOptions}
-            onChange={(value) =>
-              setDraft({
-                ...draft,
-                bucket: value,
-                teamId: defaultTeamId(data, value) ?? null,
-              })
-            }
+            value={draft.budgetNodeId ?? (draft.bucket || undefined)}
+            options={withSuggested(categoryOptions(data, draft.type), suggested)}
+            onChange={pickDraft}
           />
           {teamsFor(data, draft.bucket).length > 0 && (
             <Select
@@ -204,6 +219,11 @@ export default function LedgerView() {
             onChange={(event) =>
               setDraft({ ...draft, detail: event.target.value })
             }
+          />
+          <SuggestedCategories
+            options={suggested}
+            current={draft.budgetNodeId ?? draft.bucket}
+            onPick={pickDraft}
           />
           <InputNumber
             aria-label="금액"
@@ -243,7 +263,7 @@ export default function LedgerView() {
         <Input.Search
           allowClear
           className="nut-toolbar__search"
-          placeholder="내용, 항목, 청구인으로 찾기"
+          placeholder="내용, 항목, 청구인, 팀으로 찾기"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -266,7 +286,7 @@ export default function LedgerView() {
         />
         <Select
           allowClear
-          showSearch
+          {...labelSearch}
           className="nut-toolbar__select nut-toolbar__select--wide"
           placeholder="모든 항목"
           value={category ?? undefined}
@@ -275,6 +295,18 @@ export default function LedgerView() {
           )}
           onChange={(value) => setCategory(value ?? null)}
         />
+        {teamOptions.length > 0 && (
+          <Select
+            allowClear
+            {...labelSearch}
+            aria-label="팀"
+            className="nut-toolbar__select nut-toolbar__select--wide"
+            placeholder="모든 팀"
+            value={team ?? undefined}
+            options={teamOptions}
+            onChange={(value) => setTeam(value ?? null)}
+          />
+        )}
       </div>
 
       <p className="nut-summary-line" aria-live="polite">
@@ -289,6 +321,7 @@ export default function LedgerView() {
             onClick={() => {
               setQuery("");
               setCategory(null);
+              setTeam(null);
               setMonth(null);
               setType("all");
             }}
@@ -298,86 +331,97 @@ export default function LedgerView() {
         )}
       </p>
 
-      {groups.length === 0 ? (
-        <p className="nut-empty">
-          {filtering
-            ? "조건에 맞는 거래가 없습니다."
-            : "이 반기에는 아직 거래가 없습니다."}
-        </p>
-      ) : (
-        <div className="nut-days">
-          {groups.map(([date, entries]) => {
-            const net = entries.reduce(
-              (sum, entry) => sum + entry.income - entry.expense,
-              0,
-            );
-            return (
-              <section key={date} className="nut-day">
-                <header className="nut-day__head">
-                  <h3>{dateLabel(date)}</h3>
-                  <span>{signed(net)}</span>
-                </header>
-                <ul className="nut-list">
-                  {entries.map((entry) =>
-                    editing === entry.id ? (
-                      <LedgerEditor
-                        key={entry.id}
-                        entry={entry}
-                        onDone={() => setEditing(null)}
-                      />
-                    ) : (
-                      <li key={entry.id}>
-                        <EntryShell
-                          canEdit={canEdit}
-                          onEdit={() => setEditing(entry.id)}
-                          label={`${entry.detail} 수정`}
-                        >
-                          <span className="nut-entry__main">
-                            <span className="nut-entry__title">
-                              <strong>{entry.detail}</strong>
-                              <CardChip claimId={entry.claimId} />
-                            </span>
-                            <span>
-                              {entry.bucket}
-                              {entry.teamId
-                                ? ` · ${data.accountingSummaries.find((team) => team.id === entry.teamId)?.name ?? ""}`
-                                : ""}
-                              {!entry.teamId && teamTarget(entry.bucket) ? (
-                                <span className="nut-negative">
-                                  {" "}
-                                  · 팀 미지정
-                                </span>
-                              ) : null}
-                              {entry.claimant ? ` · ${entry.claimant}` : ""}
-                              {entry.note ? ` · ${entry.note}` : ""}
-                            </span>
-                          </span>
-                          <span className="nut-entry__end">
-                            <span
-                              className={"nut-amount nut-amount--" + entry.type}
-                            >
-                              {signed(
-                                entry.type === "income"
-                                  ? entry.amount
-                                  : -entry.amount,
-                              )}
-                            </span>
-                            <span className="nut-entry__balance">
-                              잔액 {money(entry.balance)}
-                            </span>
-                          </span>
-                        </EntryShell>
-                        <ClaimThreadLink claimId={entry.claimId} />
-                      </li>
-                    ),
-                  )}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-      )}
+      <LedgerDays
+        entries={filtered}
+        empty={filtering ? "조건에 맞는 거래가 없습니다." : "이 반기에는 아직 거래가 없습니다."}
+      />
     </div>
+  );
+}
+
+const teamName = (data: FinanceOverview, entry: LedgerEntry) =>
+  entry.teamId ? data.accountingSummaries.find((team) => team.id === entry.teamId)?.name : undefined;
+
+// 거래 목록: 날짜별로 묶고 최근 날짜가 위. 줄을 누르면 그 자리에서 고친다.
+// 거래 내역 탭과 프로젝트 탭의 팀별 사용 내역이 같이 쓴다(같은 줄, 같은 모양).
+export function LedgerDays({ entries, empty }: { entries: LedgerEntry[]; empty: string }) {
+  const { data } = useNut();
+  const [editing, setEditing] = useState<string | null>(null);
+  const groups = useMemo(() => {
+    const byDate = new Map<string, LedgerEntry[]>();
+    [...entries]
+      .reverse()
+      .forEach((entry) =>
+        byDate.set(entry.date, [...(byDate.get(entry.date) ?? []), entry]),
+      );
+    return [...byDate];
+  }, [entries]);
+  if (groups.length === 0) return <p className="nut-empty">{empty}</p>;
+  return (
+    <div className="nut-days">
+      {groups.map(([date, rows]) => {
+        const net = rows.reduce((sum, entry) => sum + entry.income - entry.expense, 0);
+        return (
+          <section key={date} className="nut-day">
+            <header className="nut-day__head">
+              <h3>{dateLabel(date)}</h3>
+              <span>{signed(net)}</span>
+            </header>
+            <ul className="nut-list">
+              {rows.map((entry) =>
+                editing === entry.id ? (
+                  <LedgerEditor key={entry.id} entry={entry} onDone={() => setEditing(null)} />
+                ) : (
+                  <LedgerRow key={entry.id} entry={entry} canEdit={data.viewer.canEdit} onEdit={() => setEditing(entry.id)} />
+                ),
+              )}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+// 거래 한 줄: 청구인 사진(없으면 수입·지출 표시) · 내용 · 항목·팀·청구인 · 금액·잔액.
+export function LedgerRow({ entry, canEdit, onEdit }: { entry: LedgerEntry; canEdit: boolean; onEdit: () => void }) {
+  const { data } = useNut();
+  const claim = data.claims.find((item) => item.id === entry.claimId);
+  const photo = usePersonPhoto(entry.claimant || undefined, claim?.claimantPhoto);
+  return (
+    <li>
+      <EntryShell canEdit={canEdit} onEdit={onEdit} label={`${entry.detail} 수정`}>
+        <span className="nut-entry__thumb">
+          {entry.claimant ? (
+            <RoundAvatar src={photo} size={32} name={entry.claimant} />
+          ) : (
+            <span className={`nut-entry__kind nut-entry__kind--${entry.type}`} aria-hidden>
+              {entry.type === "income" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
+            </span>
+          )}
+        </span>
+        <span className="nut-entry__main">
+          <span className="nut-entry__title">
+            <strong>{entry.detail}</strong>
+            <CardChip claimId={entry.claimId} />
+          </span>
+          <span>
+            <BucketName row={entry} />
+            {entry.teamId ? ` · ${teamName(data, entry) ?? ""}` : ""}
+            {!entry.teamId && teamTarget(entry.bucket) ? <span className="nut-negative"> · 팀 미지정</span> : null}
+            {entry.claimant ? ` · ${entry.claimant}` : ""}
+            {entry.note ? ` · ${entry.note}` : ""}
+          </span>
+        </span>
+        <span className="nut-entry__end">
+          <span className={"nut-amount nut-amount--" + entry.type}>
+            {signed(entry.type === "income" ? entry.amount : -entry.amount)}
+          </span>
+          <span className="nut-entry__balance">잔액 {money(entry.balance)}</span>
+        </span>
+      </EntryShell>
+      <ClaimThreadLink claimId={entry.claimId} />
+    </li>
   );
 }
 
@@ -418,6 +462,7 @@ function LedgerEditor({
   const [value, setValue] = useState({
     date: entry.date,
     bucket: entry.bucket,
+    budgetNodeId: entry.budgetNodeId ?? null,
     detail: entry.detail,
     amount: entry.amount,
     claimant: entry.claimant ?? "",
@@ -425,17 +470,22 @@ function LedgerEditor({
     teamId: entry.teamId ?? null,
     taxClass: entry.taxClass,
   });
+  const suggested = useMemo(
+    () => suggestCategories(data, entry.type, value.detail),
+    [data, entry.type, value.detail],
+  );
+  const pickValue = (picked: string) => {
+    const next = pickCategory(data, picked);
+    setValue((current) => ({
+      ...current,
+      ...next,
+      teamId: defaultTeamId(data, next.bucket) ?? null,
+    }));
+  };
   // 청구서에서 온 행은 결제 수단(법인카드/개인카드/법인계좌이체)을 여기서 고친다. 값은 청구서에 있다.
   const claim = data.claims.find((item) => item.id === entry.claimId);
   const [payMethod, setPayMethod] = useState(claim?.payMethod);
   const teams = teamsFor(data, value.bucket);
-  const options =
-    entry.type === "expense"
-      ? expenseCategories(data).map((node) => ({
-          value: node.name,
-          label: node.name,
-        }))
-      : incomeCategories(data).map((name) => ({ value: name, label: name }));
 
   return (
     <li className="nut-entry-editor">
@@ -453,17 +503,21 @@ function LedgerEditor({
         <label>
           항목
           <Select
-            showSearch
-            value={value.bucket}
-            options={options}
-            onChange={(bucket) =>
-              setValue({
-                ...value,
-                bucket,
-                teamId: defaultTeamId(data, bucket) ?? null,
-              })
-            }
+            {...labelSearch}
+            value={value.budgetNodeId ?? value.bucket}
+            options={withSuggested(categoryOptions(data, entry.type), suggested)}
+            onChange={pickValue}
           />
+          <SuggestedCategories
+            options={suggested}
+            current={value.budgetNodeId ?? value.bucket}
+            onPick={pickValue}
+          />
+          {entry.bucketRecorded && (
+            <small className="nut-hint">
+              기록 당시 이름: {entry.bucketRecorded}
+            </small>
+          )}
         </label>
         <label className="nut-entry-editor__wide">
           내용

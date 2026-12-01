@@ -1,3 +1,5 @@
+import { refreshNotifications } from "@/components/ui/use-notifications";
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 export class ApiClientError extends Error {
@@ -48,6 +50,12 @@ export interface Me {
   /** 승인 큐를 볼 수 있는지(admin과 PR 팀장·팀원). */
   canReview: boolean;
   notionPageId: string | null;
+  /** 그핵드인 프로필 사진(없으면 null) */
+  photo?: string | null;
+  /** 그핵드인 이름(가입 때 인증한 항목이 없으면 null) */
+  name?: string | null;
+  /** 운영팀 직책 이름, 표시 순서대로(예: ["총무", "PR 팀원"]) */
+  opsRoles?: string[];
 }
 
 export async function getMe(token: string, userId?: string): Promise<Me> {
@@ -170,6 +178,9 @@ export async function getMyEditRequests(token: string): Promise<EditRequest[]> {
 export interface AdminEditRequest extends EditRequest {
   requesterName: string;
   requesterCohort: string | null;
+  // 요청자의 그핵드인 페이지·사진(프로필을 인증한 회원만).
+  requesterPersonId: string | null;
+  requesterPhoto: string | null;
   // 대기 중 요청 중 Notion에 아직 없는 새 옵션(오타·중복 검토용). 키는 속성명("직무 계열"/"학과").
   newOptions?: Record<string, string[]>;
 }
@@ -184,7 +195,7 @@ export function approveEditRequest(id: string, reviewNote: string | undefined, t
     method: "POST",
     body: JSON.stringify({ reviewNote }),
     token,
-  });
+  }).finally(() => void refreshNotifications());
 }
 
 export function rejectEditRequest(id: string, reviewNote: string, token: string) {
@@ -192,7 +203,7 @@ export function rejectEditRequest(id: string, reviewNote: string, token: string)
     method: "POST",
     body: JSON.stringify({ reviewNote }),
     token,
-  });
+  }).finally(() => void refreshNotifications());
 }
 
 // --- 수정 폼 드롭다운 옵션 (Notion 실제 select 값 그대로) ---
@@ -206,4 +217,167 @@ export interface FieldOptions {
 
 export function getFieldOptions(token: string) {
   return request<FieldOptions>("/api/v1/field-options", { token });
+}
+
+// --- 퀘스트 보관함 (/hr/quests) ---
+
+export interface QuestFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  modifiedTime: string;
+  /** 기수 폴더 아래 경로("지원서 퀘스트_배포용 / DS"). 기수 폴더 바로 아래면 빈 문자열. */
+  path: string;
+  /** 서버가 폴더·파일 이름으로 정한 분류(apps/backend/src/hr/lib/quests.ts). */
+  track: QuestTrack;
+  type: QuestType;
+  /** 확장자·기수 표시를 걷어낸 읽기 쉬운 제목. */
+  title: string;
+  /** 서버가 고른 최종본. 화면은 기본으로 이것만 보여 준다(작업본·초안·테스트케이스는 false). */
+  final: boolean;
+}
+
+export type QuestTrack = "DA" | "DS" | "공통";
+export type QuestType = "서류 문제" | "면접 문제" | "모범답안·풀이" | "면접 대본" | "채점 기준" | "지원서 양식" | "데이터·코드" | "기타";
+
+export type NotebookCell = { kind: "markdown" | "code"; source: string; output?: string };
+
+/** 앱 안에서 읽을 내용. url이 null이면 getQuestFile(프록시)로 원본을 받는다. */
+export type QuestContent =
+  | { format: "markdown"; markdown: string }
+  /** docx를 mammoth로 바꾼 HTML. 반드시 DOMPurify로 거른 뒤 그린다. */
+  | { format: "html"; html: string }
+  | { format: "notebook"; cells: NotebookCell[] }
+  | { format: "pdf" | "image" | "download"; url: string | null; filename: string };
+
+export interface QuestGroup {
+  cohort: number;
+  kind: "서류" | "면접";
+  files: QuestFile[];
+}
+
+export type QuestStage = "서류" | "면접";
+export type QuestDraftStatus = "draft" | "done";
+
+/** 앱에서 작성한 퀘스트(hr.quest_drafts) 목록 항목. 본문은 getQuestDraft로 따로 받는다. */
+export interface QuestDraftSummary {
+  id: string;
+  cohort: number;
+  stage: QuestStage;
+  track: QuestTrack;
+  type: QuestType;
+  title: string;
+  /** draft(작성 중) | done(완료 — 그 기수의 최종본으로 센다) */
+  status: QuestDraftStatus;
+  /** 가져온 드라이브 파일 id. 앱에서 쓴 퀘스트에서 가져왔으면 "draft:<id>". */
+  basedOnFileId: string | null;
+  /** 드라이브에 올린 파일 id. 드라이브 목록의 같은 파일은 숨긴다. */
+  driveFileId: string | null;
+  updatedAt: string;
+  updatedByName: string;
+}
+
+export interface QuestAttachment {
+  id: string;
+  path: string;
+  name: string;
+  contentType: string;
+  size: number;
+  /** 1시간짜리 서명 URL. Storage를 못 쓰면 null. */
+  url: string | null;
+}
+
+export interface QuestDraft extends QuestDraftSummary {
+  /** 마크다운. 첨부는 att:<첨부 id>로 가리킨다. */
+  body: string;
+  attachments: QuestAttachment[];
+}
+
+export interface QuestBoard {
+  quests: QuestGroup[];
+  drafts: QuestDraftSummary[];
+  /** admin과 HR팀·교육팀만 true(서버가 정한다). */
+  canEdit: boolean;
+}
+
+export function getQuests(token: string) {
+  return request<QuestBoard>("/api/v1/quests", { token });
+}
+
+export interface QuestDraftCreate {
+  cohort: number;
+  stage: QuestStage;
+  track: QuestTrack;
+  type: QuestType;
+  title: string;
+  basedOnFileId?: string;
+  basedOnDraftId?: string;
+}
+
+export function createQuestDraft(input: QuestDraftCreate, token: string) {
+  return request<QuestDraft>("/api/v1/quests/drafts", { method: "POST", body: JSON.stringify(input), token });
+}
+
+export function getQuestDraft(id: string, token: string) {
+  return request<QuestDraft>(`/api/v1/quests/drafts/${encodeURIComponent(id)}`, { token });
+}
+
+export type QuestDraftPatch = Partial<Pick<QuestDraft, "title" | "body" | "status" | "stage" | "track" | "type">> & {
+  /** 마지막으로 받은 updatedAt. 다르면 CONFLICT(다른 사람이 먼저 고침). */
+  baseUpdatedAt: string;
+};
+
+export function updateQuestDraft(id: string, patch: QuestDraftPatch, token: string) {
+  return request<QuestDraftSummary>(`/api/v1/quests/drafts/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch), token });
+}
+
+export function deleteQuestDraft(id: string, token: string) {
+  return request<{ ok: true }>(`/api/v1/quests/drafts/${encodeURIComponent(id)}`, { method: "DELETE", token });
+}
+
+export function uploadQuestDriveFile(id: string, token: string) {
+  return request<{ driveFileId: string; webViewLink: string }>(`/api/v1/quests/drafts/${encodeURIComponent(id)}/drive`, { method: "POST", token });
+}
+
+// multipart라 request(JSON 헤더)를 못 쓴다.
+export async function uploadQuestAttachment(id: string, file: File, token: string): Promise<QuestAttachment> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${BASE_URL}/api/v1/quests/drafts/${encodeURIComponent(id)}/attachments`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  return json.data as QuestAttachment;
+}
+
+/** 이전 기수 참고용 마크다운. 바꾸지 못하면 markdown: null과 이유. */
+export type QuestMarkdown = { markdown: string } | { markdown: null; message: string };
+
+export function getQuestMarkdown(id: string, token: string) {
+  return request<QuestMarkdown>(`/api/v1/quests/files/${encodeURIComponent(id)}/markdown`, { token });
+}
+
+/** 새 기수의 앱 작성 퀘스트를 모두 지운다. 지난 기수는 CONFLICT. 드라이브에 올린 파일은 남는다. */
+export function deleteQuestCohort(cohort: number, token: string) {
+  return request<{ cohort: number; deleted: number; uploadedToDrive: number }>(`/api/v1/quests/cohorts/${cohort}`, { method: "DELETE", token });
+}
+
+export async function getQuestContent(id: string, token: string) {
+  return request<QuestContent>(`/api/v1/quests/files/${encodeURIComponent(id)}/content`, { token });
+}
+
+// 파일 응답이라 request(JSON)를 못 쓴다. Authorization을 붙여 받아 blob으로 돌려주고,
+// 화면이 blob URL로 띄우거나 내려받는다(주소에 토큰을 싣지 않으려고).
+export async function getQuestFile(id: string, token: string): Promise<Blob> {
+  const res = await fetch(`${BASE_URL}/api/v1/quests/files/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null))?.error;
+    throw new ApiClientError(err?.code ?? "UNKNOWN", err?.message ?? "파일을 받지 못했습니다.");
+  }
+  return res.blob();
 }

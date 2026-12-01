@@ -1,3 +1,4 @@
+import { PersonName } from "@/components/ui/person-avatar";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -244,6 +245,11 @@ export function CandidateReview({
   const decide = async (
     status: "approved" | "rejected_fit" | "rejected_contact",
   ) => {
+    // 부적합은 사유 메모가 있어야 저장된다(서버도 같은 검사를 한다).
+    if (status === "rejected_fit" && !note.trim()) {
+      document.getElementById(`review-note-${candidate.id}`)?.focus();
+      return;
+    }
     if (await change(candidate, { type: "decide", status, note })) setNote("");
   };
   return (
@@ -293,7 +299,7 @@ export function CandidateReview({
           <WorkspaceStatus tone={candidate.reviewStatus === "approved" ? "success" : candidate.reviewStatus === "rejected_fit" ? "danger" : candidate.reviewStatus === "rejected_contact" ? "warning" : candidate.reviewStatus === "reviewing" ? "info" : "neutral"}>
             {reviewLabels[candidate.reviewStatus]}
           </WorkspaceStatus>
-          <span>{candidate.owner?.name ?? "담당자 미배정"}</span>
+          {candidate.owner ? <PersonName name={candidate.owner.name} photo={candidate.owner.photo} /> : <span>담당자 미배정</span>}
           <SourceLink url={candidate.website}>홈페이지</SourceLink>
           <SourceLink url={candidate.sourceUrl}>발견 원문</SourceLink>
         </div>
@@ -419,7 +425,7 @@ export function CandidateReview({
             <strong>최근 판단 · {reviewLabels[decision.status]}</strong>
             <p>{decision.note || "별도 메모 없음"}</p>
             <small>
-              {decision.actor.name} ·{" "}
+              <PersonName name={decision.actor.name} photo={decision.actor.photo} size={16} /> ·{" "}
               {new Date(decision.at).toLocaleString("ko-KR")}
               {decision.status === "rejected_contact" &&
                 " · fit 적합 판단 유지"}
@@ -428,7 +434,7 @@ export function CandidateReview({
         )}
         {!decided && candidate.research && (
           <Field className="rv-note">
-            <FieldLabel htmlFor={`review-note-${candidate.id}`}>판단 메모 <small>선택</small></FieldLabel>
+            <FieldLabel htmlFor={`review-note-${candidate.id}`}>판단 메모 <small>부적합이면 필수</small></FieldLabel>
             <Textarea id={`review-note-${candidate.id}`}
               value={note}
               disabled={locked}
@@ -490,7 +496,7 @@ export function CandidateReview({
                 disabled={locked || contactDirty}
                 onClick={() => void decide("rejected_fit")}
               >
-                fit 부적합
+                부적합
               </Button>
               <Button variant="outline"
                 disabled={locked || contactDirty}

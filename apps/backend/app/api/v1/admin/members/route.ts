@@ -8,6 +8,7 @@ import { normalizeCohort, normalizeName } from "@/portal/lib/normalize";
 import { memoryDelete } from "@/hr/lib/memoryCache";
 import { sortOpsRoles } from "@/portal/lib/opsRoles";
 import { notifyNewMember } from "@/portal/lib/newMemberNotice";
+import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 
 // GET /api/v1/admin/members — 회원 명단(admin 전용). 관리 화면용으로
 // role·운영팀 직책·활성여부·가입일·최근 접속일·기수(있으면)까지 전부 내려준다.
@@ -22,12 +23,15 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
   const limit = Math.min(Number(searchParams.get("limit") ?? 100), 200);
   const cursor = searchParams.get("cursor");
 
-  const rows = await prisma.member.findMany({
-    take: limit + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    orderBy: { createdAt: "desc" },
-    include: { claimedPersonEntry: { select: { cohort: true } }, opsRoles: true },
-  });
+  const [rows, photo] = await Promise.all([
+    prisma.member.findMany({
+      take: limit + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      orderBy: { createdAt: "desc" },
+      include: { claimedPersonEntry: { select: { cohort: true, notionPageId: true } }, opsRoles: true },
+    }),
+    loadPhotoFinder(),
+  ]);
 
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
@@ -39,6 +43,9 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
           id: m.id,
           displayName: m.displayName,
           cohort: m.claimedPersonEntry?.cohort ?? null,
+          // 그핵드인 프로필(인증한 회원만)과 사진 — 이름 옆 동그란 사진·프로필 링크.
+          personId: m.claimedPersonEntry?.notionPageId ?? null,
+          photo: m.claimedPersonEntry ? photo(m.claimedPersonEntry.notionPageId) : null,
           email: m.email,
           role: m.role,
           opsRoles: sortOpsRoles(m.opsRoles).map((r) => ({ opsRole: r.opsRole, cohort: r.cohort })),

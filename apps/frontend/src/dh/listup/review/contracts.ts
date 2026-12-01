@@ -1,3 +1,7 @@
+import type { StageInfo } from "./stage";
+import type { MessageTemplateHint, MessageTemplateStore } from "./messageTemplates";
+import type { ReplyRecord, ReplyRecordInput, ReplyStatus } from "./replyStatus";
+
 export type ResearchStatus = "queued" | "running" | "ready" | "error";
 export type ReviewStatus =
   | "unreviewed"
@@ -8,6 +12,8 @@ export type ReviewStatus =
 export interface Actor {
   id: string;
   name: string;
+  /** 그핵드인 프로필 사진. 프로필을 인증하지 않았으면 없다. */
+  photo?: string | null;
 }
 export interface Recipient {
   name: string;
@@ -43,6 +49,9 @@ export interface Draft {
   quarter: string;
   researchId: string;
   recipient: Recipient;
+  /** 이 초안을 만든 양식. 양식 도입 전 초안이나 이전 서버 응답에는 없다. */
+  messageTemplateId?: string | null;
+  messageTemplateVersion?: number | null;
 }
 export interface Sent {
   id: string;
@@ -63,6 +72,8 @@ export interface Candidate {
   error: { message: string; retryable: boolean } | null;
   owner: Actor | null;
   reviewStatus: ReviewStatus;
+  /** 서버가 계산한 단계. 필터와 배지는 candidateStage()로 이 값을 읽는다. */
+  stage?: StageInfo;
   decisions: Decision[];
   recipient: Recipient | null;
   recipientContactId?: string | null;
@@ -78,6 +89,15 @@ export interface Candidate {
   canEditMessage?: boolean;
   canGenerateMessage?: boolean;
   messageBlockReasons?: string[];
+  /** 담당자 의도. AI가 쓰는 부분에만 반영되는 선택 입력이다. */
+  contactPurpose?: string;
+  messageTemplate?: MessageTemplateHint;
+  /** 발송 뒤 상태. 작업 상세를 받은 뒤에만 값이 있고, 목록에서는 stage로 읽는다. */
+  outcomeStatus?: ReplyStatus | null;
+  /** 사람이 마지막으로 남긴 발송 뒤 상태 기록. */
+  latestOutcome?: ReplyRecord | null;
+  /** 발송 뒤 상태를 기록할 권한(작업 담당자 또는 팀장·관리자). 없으면 화면이 담당자·운영 권한으로 판단한다. */
+  canRecordOutcome?: boolean;
 }
 export interface TargetQuarter { id: string; year: number; quarter: number }
 export interface AcquisitionRound {
@@ -106,6 +126,8 @@ export interface ReviewData {
   actor?: Actor;
   canManageOps?: boolean;
   candidates: Candidate[];
+  /** 내 담당 기업만 먼저 받은 상태. 전체 목록이 오면 사라진다. */
+  partial?: boolean;
   quarters: string[];
   runs: CollectionRun[];
   currentRound?: AcquisitionRound | null;
@@ -122,14 +144,21 @@ export type CandidateCommand =
     }
   | { type: "reopen" }
   | { type: "quarter"; quarter: string }
-  | { type: "generate" }
+  | { type: "generate"; templateId?: string; purpose?: string }
   | { type: "saveDraft"; subject: string; body: string }
   | { type: "approveDraft" }
   | { type: "send" }
+  /** 잘못 누른 발송 완료를 되돌린다. 회신을 기록하기 전, 열린 회차에서만 된다. */
+  | { type: "cancelSend" }
+  | ({ type: "outcome" } & ReplyRecordInput)
   | { type: "retry" };
 export interface ReviewRepository {
   mode: "preview" | "live";
+  /** 초안 화면의 양식 선택에 쓴다. 없으면 양식 선택과 빈 양식 안내를 보여 주지 않는다. */
+  messageTemplates?: MessageTemplateStore;
   load(): Promise<ReviewData>;
+  /** 첫 화면에 필요한 내 담당 기업만 빠르게 받는다. 이어서 load()로 전체를 채운다. */
+  loadFirst?(): Promise<ReviewData>;
   loadCandidate?(id: string): Promise<Candidate>;
   refreshRound?(): Promise<ReviewData>;
   execute(
@@ -164,10 +193,15 @@ export const reviewLabels: Record<ReviewStatus, string> = {
   unreviewed: "미검토",
   reviewing: "검토 중",
   approved: "승인",
-  rejected_fit: "fit 부적합",
+  rejected_fit: "부적합",
   rejected_contact: "연락처 없음",
 };
-export const currentActor: Actor = { id: "preview-a", name: "샘플 팀원 A" };
+/** 미리보기용 프로필 사진: 색 배경 실루엣(외부 이미지 없이). */
+export const previewPhoto = (color: string) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="${color}"/><circle cx="20" cy="16" r="7" fill="#fff" fill-opacity=".9"/><path d="M6 40c1-9 7-13 14-13s13 4 14 13z" fill="#fff" fill-opacity=".9"/></svg>`,
+  )}`;
+export const currentActor: Actor = { id: "preview-a", name: "샘플 팀원 A", photo: previewPhoto("#6c8ebf") };
 export const safeUrl = (value: string) => {
   try {
     const url = new URL(value);

@@ -1,7 +1,7 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Empty, Modal, Table, Typography } from "antd";
+import { Alert, Empty, Modal, Table } from "antd";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { HrNav } from "../components/HrNav";
@@ -17,6 +17,7 @@ import {
 import { summarizeDiff } from "../lib/editRequestDisplay";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
+import { PageHeader } from "@/components/ui/page-header";
 
 // 내 수정 요청(/hr/requests, ARCHITECTURE.md §12.5) — 본인이 제출한
 // edit_requests 이력 전체(상태 무관). 승인 큐의 "읽기 전용 + 본인 것만"
@@ -78,12 +79,7 @@ export function MyRequests() {
   return (
     <AppShell role={me.role} current="hr">
       <main>
-        <div className="row section-gap">
-          <Typography.Title level={3} style={{ marginBottom: 4 }}>
-            내 수정 요청
-          </Typography.Title>
-          <Button onClick={() => void signOut()}>로그아웃</Button>
-        </div>
+        <PageHeader eyebrow="ALUMNI DIRECTORY" title="내 수정 요청" />
 
         <HrNav me={me} />
 

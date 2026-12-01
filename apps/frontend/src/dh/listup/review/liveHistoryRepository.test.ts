@@ -9,6 +9,7 @@ import {
 } from "./humanReviewApi";
 import {
   SavedHistoryRefreshError,
+  collaborationCompany,
   type HistoryCommand,
   type HistoryQuery,
 } from "./historyContracts";
@@ -76,6 +77,7 @@ const work = () => ({
 const project = {
   id: "project-1",
   companyId: company.id,
+  notionPageId: "notion-page-1",
   title: "저장된 프로젝트",
   year: 2026,
   quarter: 4,
@@ -172,6 +174,10 @@ beforeEach(() => {
         return { data: { userId: actor.id, displayName: actor.name } };
       if (route === "/review-queue/summary")
         return { data: { canManage: true } };
+      if (route === "/members" && url.searchParams.get("team") === "external")
+        return {
+          data: { items: [{ id: actor.id, displayName: actor.name }], nextCursor: null },
+        };
       if (route === "/members")
         return {
           data: {
@@ -295,6 +301,7 @@ describe("live history API contract", () => {
       outcome: "pending",
       previousOwnerId: "member-2",
       currentWork: "mine",
+      projects: "all",
       sort: "name_asc",
     });
     expect(data.page).toEqual({ hasMore: true, nextCursor: "next-page" });
@@ -302,6 +309,35 @@ describe("live history API contract", () => {
     expect(request.mock.calls.some(([p]) => p.includes("/companies/"))).toBe(
       false,
     );
+  });
+  it("narrows 기업 관리 to companies without projects only when asked, and keeps project flags on rows", async () => {
+    const r = repo();
+    const q = query();
+    q.filters = { ...q.filters, projects: "none" };
+    await r.load(q);
+    const call = request.mock.calls.find(([p]) => p.startsWith("/contact-history"))!;
+    expect(new URL(call[0], "https://test").searchParams.get("projects")).toBe("none");
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (path: string, ...rest: unknown[]) =>
+      path.startsWith("/contact-history")
+        ? {
+            data: [{ company, previousContact: null, currentWork: null, projectCount: 0, hasWon: true }],
+            page,
+          }
+        : base(path, ...rest),
+    );
+    const data = await r.load(query());
+    expect(data.companies[0].list).toMatchObject({ projectCount: 0, hasWon: true });
+    expect(collaborationCompany(data.companies[0])).toBe(true);
+  });
+  it("starts a collaboration company from the 기업 관리 전체 list with the collaboration entry point", async () => {
+    const r = await loaded();
+    await r.execute(company.id, null, { type: "start" });
+    expect(request.mock.calls[0].slice(0, 3)).toEqual([
+      "/companies/company-1/outreaches",
+      "POST",
+      { expectedRoundId: "round-4", entryPoint: "collaboration_history" },
+    ]);
   });
   it("maps project summaries and omits filters the collaboration API does not support", async () => {
     const q = query("collaboration-history");
@@ -347,6 +383,7 @@ describe("live history API contract", () => {
       response: "interested · 협업 희망 · 다음 분기",
     });
     expect(c.projects[0]).toMatchObject({
+      notionPageId: "notion-page-1",
       contactName: "김담당",
       ownerId: "member-2",
       contactId: "contact-1",
@@ -360,6 +397,89 @@ describe("live history API contract", () => {
       canEdit: true,
       contextFingerprint: "fingerprint-7",
     });
+  });
+  it("shows the last person-made reply record and corrects an earlier result with its current version", async () => {
+    events = [
+      {
+        id: "result-3",
+        type: "outcome",
+        at: "2026-10-03T00:00:00Z",
+        outreachId: "old-work",
+        actor: null,
+        outcome: { toStatus: "unresolved", source: "round_close", note: null, revisitCondition: null, recordedAt: "2026-10-03T00:00:00Z" },
+      },
+      {
+        id: "result-2",
+        type: "outcome",
+        at: "2026-09-10T00:00:00Z",
+        outreachId: "old-work",
+        actor,
+        outcome: { toStatus: "in_discussion", source: "manual", note: "미팅 조율", revisitCondition: "10월 초", recordedAt: "2026-09-10T00:00:00Z" },
+      },
+      ...events.slice(3),
+    ];
+    const original = request.getMockImplementation()!;
+    let oldWorkStatus = "unresolved";
+    request.mockImplementation(async (path: string, method = "GET", body?: Record<string, unknown>) =>
+      method === "GET" && path === "/review-outreaches/old-work"
+        ? { data: { ...work(), id: "old-work", version: 12, outcomeStatus: oldWorkStatus } }
+        : original(path, method, body),
+    );
+    const r = await loaded();
+    expect(r.getCompany(company.id)!.sends[0]).toMatchObject({
+      outcome: "unresolved",
+      latestOutcome: { status: "in_discussion", note: "미팅 조율", revisitCondition: "10월 초", recordedBy: actor.name },
+    });
+    await r.execute(company.id, 7, {
+      type: "outcome",
+      outreachId: "old-work",
+      result: "rejected",
+      note: " 분기 종료 뒤 거절 회신 ",
+      revisitCondition: " 내년 1분기 ",
+    });
+    const write = request.mock.calls.find(([, method]) => method === "POST")!;
+    expect(write[0]).toBe("/review-outreaches/old-work/outcomes");
+    expect(write[2]).toEqual({
+      expectedVersion: 12,
+      result: "rejected",
+      note: "분기 종료 뒤 거절 회신",
+      revisitCondition: "내년 1분기",
+    });
+    expect(write[3]).toBeTruthy();
+    // 화면이 본 상태와 서버 상태가 다르면 기록하지 않는다.
+    request.mockClear();
+    oldWorkStatus = "won";
+    await expect(
+      r.execute(company.id, 7, { type: "outcome", outreachId: "old-work", result: "won", note: "사유" }),
+    ).rejects.toThrow("먼저 상태를 바꿨습니다");
+    expect(request.mock.calls.some(([, method]) => method === "POST")).toBe(false);
+  });
+  it("records the current reply status with the loaded work version", async () => {
+    const currentSend = { ...send, id: "send-2", outreachId: "work-1", sentAt: "2026-10-05T00:00:00Z" };
+    current = {
+      ...current,
+      sendStatus: "sent",
+      outcomeStatus: "in_discussion",
+      latestSend: currentSend,
+      latestOutcome: { status: "in_discussion", note: null, revisitCondition: "다음 주", recordedAt: "2026-10-06T00:00:00Z", recordedBy: actor.name },
+    } as never;
+    events = [
+      { id: "sent-2", type: "sent", at: currentSend.sentAt, outreachId: "work-1", actor, sentMessage: currentSend },
+      ...events,
+    ];
+    const r = await loaded();
+    const c = r.getCompany(company.id)!;
+    expect(c.work!.sent).toMatchObject({
+      id: "send-2",
+      outcome: "in_discussion",
+      latestOutcome: { revisitCondition: "다음 주" },
+    });
+    await r.execute(company.id, 7, { type: "outcome", outreachId: "work-1", result: "won", note: "" });
+    expect(request.mock.calls[0].slice(0, 3)).toEqual([
+      "/review-outreaches/work-1/outcomes",
+      "POST",
+      { expectedVersion: 7, result: "won" },
+    ]);
   });
   it("reads nested detail pagination rather than silently dropping older events", async () => {
     const original = request.getMockImplementation()!;
@@ -427,6 +547,12 @@ describe("live history API contract", () => {
       "/review-outreaches/work-1/draft-generation",
       "POST",
       { expectedVersion: 7 },
+    ],
+    [
+      { type: "generate", templateId: "template-1" },
+      "/review-outreaches/work-1/draft-generation",
+      "POST",
+      { expectedVersion: 7, templateId: "template-1" },
     ],
     [
       { type: "draft", subject: "수정 제목", body: "수정 본문" },
@@ -594,6 +720,13 @@ describe("company detail loading", () => {
     const newer = await r.loadCompany(company.id);
     expect(newer.research).toBe("새 조사");
     expect(r.getCompany(company.id)?.research).toBe("새 조사");
+  });
+
+  it("offers only the current external team in the owner filter but keeps everyone for names", async () => {
+    const data = await repo().load(query());
+    expect(request.mock.calls.map(([path]) => path)).toContain("/members?team=external");
+    expect(data.ownerFilter).toEqual([actor]);
+    expect(data.owners?.map((owner) => owner.id)).toEqual([actor.id, "member-2"]);
   });
 
   it("requests the list without waiting for members and quarters", async () => {

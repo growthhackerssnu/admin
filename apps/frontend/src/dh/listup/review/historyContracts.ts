@@ -1,6 +1,10 @@
+import type { CreateProjectPayload } from "../../../projects/lib/projectForm";
+import type { CrmApi } from "./crm";
 import { validRecipient, type Actor, type Recipient } from "./contracts";
+import type { MessageTemplateHint } from "./messageTemplates";
+import type { ReplyRecord, ReplyRecordInput, ReplyStatus } from "./replyStatus";
 
-export type Outcome = "pending" | "won" | "rejected" | "unresolved";
+export type Outcome = ReplyStatus;
 export type ProjectStatus = "won" | "in_progress" | "completed";
 export type HistoryKind = "contact-history" | "collaboration-history";
 export interface HistoryRound {
@@ -19,6 +23,8 @@ export interface HistorySend {
   body: string;
   outcome: Outcome | null;
   response: string | null;
+  /** 사람이 마지막으로 남긴 발송 뒤 상태 기록. */
+  latestOutcome?: ReplyRecord | null;
 }
 export interface HistoryDraft {
   revision: number;
@@ -26,6 +32,8 @@ export interface HistoryDraft {
   body: string;
   contextMatches: boolean;
   topic?: string;
+  messageTemplateId?: string | null;
+  messageTemplateVersion?: number | null;
 }
 export interface HistoryWork {
   id: string;
@@ -42,15 +50,20 @@ export interface HistoryWork {
   blockReasons?: string[];
   contextFingerprint?: string;
   sendStatus?: "before_send" | "sent";
+  messageTemplate?: MessageTemplateHint;
 }
 export interface HistoryProject {
   id: string;
+  /** Projects 앱 백서(/projects/:notionPageId)와 같은 Notion 행. 직접 등록한 프로젝트는 없다. */
+  notionPageId?: string | null;
   title: string;
   year: number | null;
   quarter: number | null;
   status: ProjectStatus | null;
   summary: string;
   ownerName: string;
+  /** 담당자 그핵드인 프로필 사진. */
+  ownerPhoto?: string | null;
   contactName: string;
   resultUrl: string;
   version: number;
@@ -81,6 +94,8 @@ export interface HistoryListSummary {
   latestProject?: HistoryProject;
   projectCount?: number;
   wonWithoutProjectCount?: number;
+  /** 기업 관리 전체 목록에서 수주 기록이 있는 기업. 프로젝트 건수만으로는 수주 기업을 알 수 없다. */
+  hasWon?: boolean;
   currentWork: HistoryWorkSummary | null;
 }
 export interface HistoryCompany {
@@ -107,7 +122,10 @@ export interface HistoryData {
   companies: HistoryCompany[];
   page?: { nextCursor: string | null; hasMore: boolean };
   members?: Actor[];
+  /** 과거 담당자 이름을 찾는 전체 회원 목록(졸업·비활동 포함). */
   owners?: Actor[];
+  /** 담당자 필터에 보여 줄 사람: 지금 대외협력 팀장·팀원. 없으면 owners를 쓴다. */
+  ownerFilter?: Actor[];
   quarters?: string[];
 }
 export interface HistoryFilters {
@@ -118,6 +136,8 @@ export interface HistoryFilters {
   work: string;
   sort: string;
   page: number;
+  /** contact-history 목록 범위. all(기본): 이력 있는 모든 기업, none: 수주·프로젝트 이력 없는 기업만. */
+  projects?: "all" | "none";
 }
 export interface HistoryQuery {
   kind: HistoryKind;
@@ -135,14 +155,71 @@ export type HistoryCommand =
   | { type: "start" }
   | { type: "purpose"; purpose: string }
   | { type: "recipient"; recipient: Recipient }
-  | { type: "generate" }
+  | { type: "generate"; templateId?: string }
   | { type: "draft"; subject: string; body: string }
   | { type: "send" }
+  /** 발송 뒤 상태 기록. 이번 회차 작업과 이전 회차 연락 모두에 쓴다. */
+  | ({ type: "outcome"; outreachId: string } & ReplyRecordInput)
   | {
       type: "project";
       project: HistoryProject;
       newCompany?: { name: string; description: string };
+      /** 새 프로젝트: 프로젝트 탭과 같은 만들기 본문(POST /projects에 그대로 보낸다). */
+      create?: CreateProjectPayload;
     };
+/** 기업 관리 보드의 퍼널 단계. 서버 src/dh/lib/humanReview/pipeline.ts와 같은 값이다. */
+export type PipelineStage =
+  | "candidate"
+  | "contacted"
+  | "discussing"
+  | "won"
+  | "completed"
+  | "closed";
+export const pipelineStages: { value: PipelineStage; label: string }[] = [
+  { value: "candidate", label: "발굴" },
+  { value: "contacted", label: "연락함" },
+  { value: "discussing", label: "논의 중" },
+  { value: "won", label: "수주·진행" },
+  { value: "completed", label: "프로젝트 완료" },
+  { value: "closed", label: "보류·거절" },
+];
+export const pipelineStageLabel = (stage: PipelineStage) =>
+  pipelineStages.find((s) => s.value === stage)!.label;
+export interface PipelineCard {
+  id: string;
+  name: string;
+  description: string;
+  stage: PipelineStage;
+  /** 기록으로 계산한 단계. stage와 다르면 사람이 옮긴 단계다. */
+  autoStage: PipelineStage;
+  override: { setAt: string; setBy: Actor | null } | null;
+  owner: Actor | null;
+  lastTouchAt: string | null;
+  projectCount: number;
+  industry: string | null;
+  recontact: boolean;
+}
+export type PipelineFocus = "projects" | "active" | "recontact";
+export interface PipelineQuery {
+  query: string;
+  owner: string;
+  industry: string;
+  focus: PipelineFocus | null;
+  /** 한 열만 더 불러올 때. */
+  stage?: PipelineStage;
+  offset?: number;
+}
+export interface PipelineColumn {
+  stage: PipelineStage;
+  count: number;
+  hasMore: boolean;
+  cards: PipelineCard[];
+}
+export interface PipelineBoard {
+  stages: PipelineColumn[];
+  summary: Record<PipelineFocus, number>;
+  industries: string[];
+}
 /** Live data is server-paginated; preview/mock adapters retain their browser-local behavior. */
 export interface HistoryRepository {
   mode: "live" | "preview" | "mock" | "unavailable";
@@ -159,12 +236,18 @@ export interface HistoryRepository {
     version: number | null,
     command: HistoryCommand,
   ): Promise<HistoryData>;
+  loadPipeline?(query: PipelineQuery): Promise<PipelineBoard>;
+  /** null이면 사람이 정한 단계를 지우고 자동 단계로 돌아간다. */
+  movePipelineStage?(companyId: string, stage: PipelineStage | null): Promise<void>;
+  /** 컨택·활동 기록·기업 정보(수정·합치기). 실데이터에서만 있다. */
+  crm?: CrmApi;
 }
 export const outcomeLabels: Record<Outcome, string> = {
-  pending: "결과 대기",
-  won: "수주 완료",
-  rejected: "거절",
-  unresolved: "결과 미확정",
+  pending: "회신 대기",
+  in_discussion: "논의 중",
+  won: "수주",
+  rejected: "기업 거절",
+  unresolved: "무응답",
 };
 export const projectLabels: Record<ProjectStatus, string> = {
   won: "수주 완료",
@@ -175,6 +258,8 @@ export function collaborationCompany(company: HistoryCompany) {
   return (
     company.projects.length > 0 ||
     company.wonQuarter !== null ||
+    Boolean(company.wonSources?.length) ||
+    Boolean(company.list?.projectCount || company.list?.hasWon) ||
     company.sends.some((send) => send.outcome === "won")
   );
 }
@@ -195,8 +280,6 @@ export function generationReasons(
         historyBlockLabels[reason] ?? "현재 작업 상태를 다시 확인해주세요.",
     );
   const reasons: string[] = [];
-  if (!company.work.purpose.trim())
-    reasons.push("이번 연락 목적을 입력해주세요.");
   if (!company.work.recipient || !validRecipient(company.work.recipient))
     reasons.push("유효한 수신자를 저장해주세요.");
   if (
@@ -211,7 +294,20 @@ export const historyBlockLabels: Record<string, string> = {
   not_owner: "본인 담당 작업만 수정할 수 있습니다.",
   already_sent: "이번 회차 발송을 마쳤습니다.",
   round_closed: "종료된 수주 분기의 작업입니다.",
-  purpose_missing: "이번 연락 목적을 입력해주세요.",
   recipient_missing: "유효한 수신자를 저장해주세요.",
   evidence_missing: "메시지에 사용할 저장 근거가 없습니다.",
 };
+/** 발송 기록 하나를 가리키는 값. 실데이터는 작업 id, 샘플 데이터는 발송 기록 id를 쓴다. */
+export const sendOutreachId = (send: HistorySend) => send.outreachId ?? send.id;
+/** 발송 뒤 상태를 기록할 수 있는 사람: 그 연락의 담당자 또는 팀장·관리자. */
+export function canRecordReply(
+  send: HistorySend,
+  company: HistoryCompany,
+  actor: Actor,
+  canManage: boolean,
+) {
+  if (canManage) return true;
+  const owner =
+    company.work?.sent?.id === send.id ? company.work.owner : send.owner;
+  return owner.id === actor.id;
+}

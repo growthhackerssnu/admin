@@ -8,7 +8,7 @@ Next.js 14 (App Router, Route Handlers만 사용) · Prisma + Supabase Postgres 
 
 ## 준비
 
-1. 서버 공통 설정은 [apps/backend/README.md](../README.md). dh에 필요한 값: `GEMINI_API_KEY`(리서치·초안 생성), `INNGEST_EVENT_KEY`/`INNGEST_SIGNING_KEY`(로컬은 비워도 됨), 선택 `LISTUP_*`.
+1. 서버 공통 설정은 [apps/backend/README.md](../README.md). dh에 필요한 값: `GEMINI_API_KEY`(리서치·초안 생성, `GOOGLE_GENAI_USE_VERTEXAI=true`면 대신 Vertex AI 사용), `INNGEST_EVENT_KEY`/`INNGEST_SIGNING_KEY`(로컬은 비워도 됨), 선택 `LISTUP_*`.
    - `DIRECT_URL`은 **Session pooler**(5432)다 — 대시보드의 "Direct connection" 탭 값은 IPv6 전용이라 일반 네트워크에서 `prisma migrate`가 "Can't reach database server"로 막힌다.
 2. 스키마가 최신인지 확인 — 마이그레이션은 `packages/db`가 소유한다(`cd packages/db && npm run db:status`). 규칙은 [DB 공유 규칙](../../../docs/db/conventions.md) §7
 3. `npm run db:seed -w apps/backend` — `apps/frontend/src/dh/mocks/fixtures.ts`의 샘플 8개 기업을 그대로 시딩
@@ -68,7 +68,7 @@ npm run members:remove -w apps/backend -- person@ghsnu.com                  # �
 | 라우트 | 권한 | 내용 |
 |---|---|---|
 | `GET /acquisition-rounds/current`, `POST /acquisition-rounds` | 조회 / 팀장·관리자 | 현재 회차, 분기 변경(`expectedActiveRoundId`) |
-| `GET /contact-history` | 대외협력 | 기업당 한 행: 이전 연락 요약 + 현재 회차 작업. 검색·필터·정렬은 SQL, 커서는 정렬값+companyId |
+| `GET /contact-history` | 대외협력 | 기업당 한 행: 이전 연락 요약 + 현재 회차 작업 + `projectCount`·`hasWon`. 기본(`projects=none`)은 수주·프로젝트 이력 없는 기업만, `projects=all`은 협업 이력 기업까지 전부(기업 관리 화면). 검색·필터·정렬은 SQL, 커서는 정렬값(발송 없으면 epoch)+companyId |
 | `GET /companies/{id}/history` | 대외협력 | drawer: 기업·관계자·저장 조사 요약·전 회차 발송/응답/결과 이력 |
 | `POST /companies/{id}/outreaches` | 대외협력 | 현재 회차 작업을 만들거나(201) 기존 것을 그대로 반환(200). 후보·승인 이력을 만들지 않는다 |
 | `PATCH /review-outreaches/{id}`, `PUT …/recipient` | 담당자 | 연락 목적, 후보 없이 수신자 선택·직접 입력 |
@@ -76,6 +76,7 @@ npm run members:remove -w apps/backend -- person@ghsnu.com                  # �
 | `PATCH …/draft` | 담당자 | `contextFingerprint`(목적·수신자·회차·근거의 서버 토큰) 필수 |
 | `POST …/send-records` | 담당자 | 발송 기록 + `pending` 결과 + 이력. 응답은 `{sentMessage, outreachVersion, outcomeStatus}` |
 | `POST …/outcomes` | 담당자 또는 팀장·관리자 | 수주 완료/거절. 종료 회차·확정 결과의 정정은 `note` 필수 |
+| `POST …/send-cancellation` | 담당자 또는 팀장·관리자 | 잘못 누른 발송 기록 취소. 열린 회차, 회신 대기, 사람이 남긴 상태 기록·응답이 없을 때만. 발송 기록을 지우고 작업을 발송 전으로 되돌리며 이력에 `send_cancel`을 남긴다 |
 
 ### 협업 이력·프로젝트
 
@@ -89,7 +90,74 @@ npm run members:remove -w apps/backend -- person@ghsnu.com                  # �
 | `POST /projects`, `PATCH /projects/{id}` | 팀장·관리자 | 등록(기존 기업 또는 새 기업)·수정. `expectedVersion` 잠금, 수주 출처는 won·같은 기업·같은 분기·최신 version일 때만, 출처당 프로젝트 한 개 |
 | `POST …/draft-generation` | 담당자 | 재협업은 `projectIds`로 근거 프로젝트를 고른다(생략=전체, `[]`=제외). 프로젝트 id·version·내용을 `generationHistory`에 스냅샷하고 생성 중 수정되면 409 |
 
+### 기업 관리 보드 (퍼널 단계)
+
+기업 관리 화면의 기본 보기. 발굴 → 연락함 → 논의 중 → 수주·진행 → 프로젝트 완료 → 보류·거절. 단계 계산과 재수주 후보 규칙은 `src/dh/lib/humanReview/pipeline.ts` 한 곳에 있다.
+
+- 자동 단계: 진행 중(`won`·`in_progress`) 프로젝트 → 수주·진행. 프로젝트가 있고 그 분기가 끝난 뒤 발송이 없으면 프로젝트 완료(상태 미기록 예전 행 포함). 그 밖에는 최근 발송 결과(대기·미기록 → 연락함, `in_discussion` → 논의 중, `won` → 수주·진행, `rejected`·`unresolved` → 보류·거절). 기록이 없으면 발굴.
+- 직접 옮긴 단계(`companies.pipeline_stage`·`_set_at`·`_set_by_id`)는 그 뒤에 사람의 새 기록(발송, `manual`·`send_record` 결과 기록, 프로젝트 등록)이 생기기 전까지만 쓴다. 회차 종료(`round_close`) 같은 자동 기록은 덮지 않는다. 기록 기준 단계로 다시 옮기면 저장값을 지운다.
+- 재수주 후보: 최근 프로젝트가 2–4분기 전이고 진행 중 프로젝트가 없으며 이번 분기(KST) 발송이 없다.
+
+| 라우트 | 권한 | 내용 |
+|---|---|---|
+| `GET /pipeline` | 대외협력 | 단계별 개수·카드(열마다 `limit`, `stage`+`offset`으로 한 열 더 보기), 상단 요약(`projects`·`active`·`recontact`), 산업 목록. `query`·`ownerId`·`industry`·`focus`. 연락한 적 없는 후보는 직접 올렸거나 검색했을 때만 |
+| `PATCH /companies/{id}/pipeline-stage` | 대외협력 | `{stage}` 또는 `{stage: null}`(자동으로). 누구나 옮길 수 있고 누가·언제를 남긴다. 버전 검사 없음, 마지막 값이 남는다 |
+
 정책(합의 전 임시): 종료됐거나 회차가 연결되지 않은 작업은 읽기 전용(`ROUND_CLOSED`), 종료 후 결과 정정 허용. 전이 표는 `src/dh/lib/humanReview/outcome.ts` 한 곳에서 바꾼다. 후보 승인 근거와 재연락 근거의 비교는 `src/dh/lib/humanReview/context.ts`가 맡는다.
+
+## 후보 단계 (stage)
+
+`GET /review-candidates`와 `/review-candidates/{id}` 응답에는 `stage`, `closeReason`, `researchProgress`가 들어 있다. 후보는 항상 단계 하나에만 속하고, 기준은 "다음에 누가 움직여야 하는가"다. 조사·검토·배정·자동 제외·발송·결과 필드를 조합하는 규칙은 `src/dh/lib/humanReview/stage.ts` 한 곳에만 둔다. 화면은 `researchStatus`·`reviewStatus`를 직접 조합하지 말고 이 값을 쓴다.
+
+| `stage` | 뜻 | 다음 행동 주체 |
+|---|---|---|
+| `researching` | 조사 중: 조사 결과가 아직 없음 | 시스템 |
+| `awaiting_assignment` | 배정 대기: 조사 완료, 담당자 없음 | 팀장 |
+| `in_review` | 검토 중: 담당자가 판단하기 전 | 담당 팀원 |
+| `preparing_send` | 발송 준비: 승인됨, 아직 보내지 않음 | 담당 팀원 |
+| `awaiting_reply` | 회신 대기: 보냈고 결과 없음 | 기업 |
+| `in_discussion` | 논의 중: 답이 왔고 이야기가 오가는 중 | 담당자·기업 |
+| `won` | 수주. 이후 진행·완료는 프로젝트(`past_projects.status`)가 맡는다 | 없음 |
+| `closed` | 종료: 이번에는 진행하지 않음 | 없음 |
+
+`closeReason`은 `closed`일 때만 값이 있다: `domain_excluded`(업종 자동 제외), `unfit`(담당자가 부적합 판단), `no_contact`(연락처 없음), `company_declined`(기업이 거절), `no_response`(회차 종료까지 무응답).
+
+`researchProgress`는 `researching`일 때만 값이 있다: `waiting`(대기), `running`(진행 중), `failed`(재시도 필요).
+
+판정 순서는 자동 제외 → 발송·결과 → 검토 판단 → 조사 상태 → 담당자 유무다. 발송은 되돌릴 수 없는 사실이라 검토 상태보다 먼저 본다. 발송·결과는 그 후보로 만든 가장 최근 메시지 업무 기준이며, 후보 없이 시작한 재연락·재협업 작업은 반영하지 않는다(연락 이력 화면의 범위).
+
+## 발송 뒤 상태 기록
+
+발송한 작업에는 담당자나 팀장·관리자가 상태를 기록한다(`POST /review-outreaches/:id/outcomes`). 값은 회신 대기(`pending`), 논의 중(`in_discussion`), 수주(`won`), 기업 거절(`rejected`)이고 언제든 서로 바꿀 수 있다. 메모와 "다시 연락할 시기·조건"(`revisitCondition`)을 함께 남길 수 있다. 무응답(`unresolved`)은 수주 회차를 넘길 때 회신 대기에서 자동으로 바뀌며 사람이 고르지 않는다. 논의 중인 작업은 회차를 넘겨도 논의 중으로 남는다.
+
+잘못 누른 발송 완료는 회신 상태를 기록하기 전까지 같은 사람들이 되돌릴 수 있다(`POST /review-outreaches/:id/send-cancellation`). 발송 기록(`sent_messages` 행)을 지우고 작업을 발송 전·초안 검토 단계로 돌린다. 수주 결과 변경 이력은 append-only라 지우지 않고, `source = send_cancel` 행을 하나 더 쌓는다(`to_status`가 NOT NULL이라 직전 값 `pending`을 적는다).
+
+기록은 다음 회차의 과거 컨택 초안에 쓰인다. 기본 양식을 고르는 기준이 되고(무응답, 거절, 거절 + 다시 연락할 시기), AI가 양식의 담당자 입력 자리를 채우는 근거가 된다.
+
+## 메일 양식 (설정 > 메일 양식)
+
+사람 검토 경로의 메일 양식은 DB에 있고(`dh.message_templates`, 내용은 `dh.message_template_versions`), 팀장·관리자가 설정 페이지에서 고친다. 저장할 때마다 새 버전이 쌓이고 이후 만드는 초안부터 새 버전을 쓴다. 예전 자동 경로의 `dh.templates`와는 별개다.
+
+경우는 셋이고 경우 아래에 양식을 여러 개 둘 수 있다. 작업이 어느 경우인지는 `templateKindOf`가 정한다.
+
+| 경우 (`kind`) | 해당 작업 | 초기 양식 |
+|---|---|---|
+| 신규 발굴 (`new`) | 후보에서 시작한 작업 | 1개 |
+| 과거 컨택 (`recontact`) | 후보 없는 작업 중 재수주가 아닌 것 | 3개 (답이 없었던 기업, 논의했지만 진행하지 못한 기업, 다시 논의하기로 한 기업) |
+| 재수주 (`repeat_collaboration`) | `route`가 `repeat_collaboration`인 작업 | 빈 양식 1개. 채우기 전에는 초안을 만들 수 없다 |
+
+본문과 제목 안의 자리는 세 종류다. 규칙의 원본은 `src/dh/lib/humanReview/messageTemplate.ts`다.
+
+| 표기 | 종류 | 채우는 방법 |
+|---|---|---|
+| `{{기업명}}` | 자동 입력 | 서버가 채운다. 쓸 수 있는 이름은 `AUTO_FIELDS`에 있는 것뿐이고, 없는 이름은 저장 때 거절한다 |
+| `{{AI:제안 동기}}` | AI 작성 | 구간 이름마다 기본 지시문이 있다. AI는 이 구간만 쓰고 고정 문장은 건드리지 않는다 |
+| `{{입력:불발 사유}}` | 담당자 입력 | 저장된 이전 연락 기록에 명시돼 있으면 채우고, 아니면 `[입력 필요: 불발 사유]`로 남긴다 |
+
+- 팀장 이름은 최근 기수의 대외협력 팀장이고, 팀장 전화번호는 노션 명단의 전화번호 속성(기본 이름 `전화번호`, `NOTION_PHONE_PROPERTY`로 변경)을 명단 동기화 때 `core.people_directory.phone`에 옮긴 값이다. 양식이 전화번호를 쓰는데 값이 없으면 초안 생성을 막는다.
+- 담당자 의도는 작업의 연락 목적(`contactPurpose`)이다. 모든 경우에서 선택 입력이고, 적으면 AI 구간에 반영된다.
+- 과거 컨택은 담당자가 양식을 고른다(`draft-generation`의 `templateId`). 생략하면 직전 연락의 결과로 기본값을 정한다: 무응답이면 "답이 없었던 기업", 기업 거절이면 "논의했지만 진행하지 못한 기업".
+- 초안에 `[입력 필요:`가 남아 있으면 발송을 기록할 수 없다.
 
 ## 참고 문서
 

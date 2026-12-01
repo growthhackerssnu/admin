@@ -14,17 +14,7 @@
   position: absolute;
   height: 100%;
 }
-.ds-navigation-demo-head {
-  display: flex;
-  align-items: center;
-  gap: var(--layout-control-gap);
-  min-height: var(--layout-header-height);
-  padding-inline: var(--layout-inset);
-  border-bottom: 1px solid var(--ds-gray-200);
-}
-.ds-navigation-demo .ds-app-rail-content,
-.ds-navigation-demo .ds-section-menu-toggle { position: absolute; }
-.ds-navigation-demo:has(.ds-section-navigation > [data-state="collapsed"]) .ds-navigation-demo-head { padding-left: 56px; }
+.ds-navigation-demo .ds-app-rail-content { position: absolute; }
 .ds-navigation-demo-content {
   padding: var(--layout-inset);
 }

@@ -1,0 +1,28 @@
+.person-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--ds-gray-200);
+  color: var(--ds-gray-500);
+}
+
+/* 확대하면 사진마다 구도가 달라 얼굴이 잘려서, 원본 사진 그대로 동그라미에 채운다(사용자 피드백). */
+.person-avatar__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.person-avatar--initial {
+  background: var(--ds-brand-100);
+  color: var(--ds-brand-700);
+  font-weight: 600;
+}
+.person-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  vertical-align: middle;
+}

@@ -14,6 +14,8 @@ export const POST = withApiHandler(async (req, { member, requestId }) => {
         start: dateString,
         end: dateString,
         copyFromId: z.string().min(1),
+        // 이전 반기 예상 잔액(화면에서 고칠 수 있다). 새 반기의 잔금 수입 계획이 된다.
+        carryOver: z.number().int().nonnegative().optional(),
       })
       .refine((value) => value.start < value.end, "끝나는 날이 시작일보다 뒤여야 합니다."),
   );

@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import {
+  corporateWorkbook,
+  crc32,
+  evidenceOf,
+  needsEvidence,
+  splitVat,
+  vatWorkbook,
+  withholdingWorkbook,
+  xlsx,
+} from "./taxDocs";
+import type { TaxOverview, TaxRow } from "./types";
+
+const row = (over: Partial<TaxRow>): TaxRow => ({
+  id: "r",
+  periodId: "p",
+  date: "2026-10-20",
+  detail: "내용",
+  bucket: "항목",
+  amount: 110_000,
+  ...over,
+});
+
+const period = {
+  key: "2026-2",
+  start: "2026-10-11",
+  end: "2026-12-31",
+  due: "2027-01-25",
+  prelim: null,
+  salesRows: [row({ id: "s1", amount: 1_100_000, detail: "프로젝트 대금" })],
+  inputRows: [
+    row({ id: "c1", payMethod: "biz_card", amount: 22_000 }),
+    row({ id: "i1", payMethod: "personal_card", taxInvoice: true, slackLink: "https://slack", amount: 55_000 }),
+    row({ id: "u1", amount: 11_000 }),
+  ],
+  expenseRows: [
+    row({ id: "c1", payMethod: "biz_card", amount: 22_000 }),
+    row({ id: "i1", payMethod: "personal_card", taxInvoice: true, slackLink: "https://slack", amount: 55_000 }),
+    row({ id: "u1", amount: 11_000 }),
+    row({ id: "m1", payMethod: "biz_transfer", amount: 33_000 }),
+  ],
+  receipts: 1_100_000,
+  included: true,
+  supply: 1_000_000,
+  outputTax: 100_000,
+  inputTax: 8_000,
+  inputTaxAuto: 8_000,
+  inputTaxSpend: 88_000,
+  inputTaxCount: 3,
+  inputTaxManual: false,
+  payable: 92_000,
+  contracts: { supply: 0, outputTax: 0, lines: [] },
+} satisfies TaxOverview["vat"][number];
+
+const sheet = (sheets: ReturnType<typeof vatWorkbook>, name: string) => sheets.find((s) => s.name === name)!.rows;
+
+describe("evidence", () => {
+  it("classifies receipts and finds the missing ones", () => {
+    expect(evidenceOf({ payMethod: "biz_card" })).toBe("card");
+    expect(evidenceOf({ payMethod: "biz_transfer", taxInvoice: true })).toBe("invoice");
+    expect(evidenceOf({ payMethod: "biz_transfer" })).toBe("missing");
+    expect(evidenceOf({})).toBe("unknown");
+    // 세금계산서는 받았어도 개인카드 영수증 스레드가 없으면 챙겨야 한다.
+    expect(needsEvidence({ payMethod: "personal_card", taxInvoice: true })).toBe(true);
+    expect(needsEvidence({ payMethod: "personal_card", taxInvoice: true, slackLink: "x" })).toBe(false);
+    expect(needsEvidence({ payMethod: "biz_card" })).toBe(false);
+  });
+
+  it("splits VAT-inclusive amounts 10/110", () => {
+    expect(splitVat(110_000)).toEqual({ supply: 100_000, tax: 10_000 });
+    expect(splitVat(55_555)).toEqual({ supply: 50_505, tax: 5_050 });
+  });
+});
+
+describe("vat workbook", () => {
+  const sheets = vatWorkbook(period, "2026년 2기");
+
+  it("fills the summary lines from the period", () => {
+    const summary = sheet(sheets, "신고서 요약");
+    expect(summary.find((r) => String(r[0]).startsWith("(1)"))?.slice(1, 4)).toEqual([1_000_000, "10/100", 100_000]);
+    expect(summary.find((r) => String(r[0]).startsWith("(10)"))?.[3]).toBe(5_000);
+    expect(summary.find((r) => String(r[0]).startsWith("(15)"))?.[3]).toBe(2_000);
+    expect(summary.find((r) => String(r[0]).startsWith("㉰"))?.[3]).toBe(92_000);
+  });
+
+  it("lists sales, invoices, cards and missing evidence separately", () => {
+    expect(sheet(sheets, "매출 세금계산서합계표")[1]?.slice(5, 7)).toEqual([1_000_000, 100_000]);
+    const invoices = sheet(sheets, "매입 세금계산서합계표");
+    expect(invoices).toHaveLength(4); // 안내 + 머리글 + 1건 + 합계
+    expect(invoices[2]?.slice(5, 7)).toEqual([50_000, 5_000]);
+    expect(sheet(sheets, "신용카드 수령명세서")[1]?.slice(6, 8)).toEqual([20_000, 2_000]);
+    expect(sheet(sheets, "증빙 확인 필요").slice(1).map((r) => r[3])).toEqual([11_000, 33_000]);
+    expect(sheets.some((s) => s.name.startsWith("프로젝트 청구"))).toBe(false);
+  });
+});
+
+describe("withholding workbook", () => {
+  const month = {
+    month: "2026-12",
+    due: "2027-01-11",
+    simpleDue: "2027-01-31",
+    business: { paid: 10_000_000, national: 300_000, local: 30_000 },
+    other: { paid: 0, national: 0, local: 0 },
+    forecast: { paid: 7_500_000, tax: 247_500, names: ["사이드"], lines: [{ name: "사이드", paid: 7_500_000, tax: 247_500 }] },
+  };
+
+  it("writes the A25 row and one statement line per contract plus the rest", () => {
+    const sheets = withholdingWorkbook(month, 3.3, false);
+    const report = sheets[0]!.rows;
+    expect(report.find((r) => r[1] === "A25")?.slice(3)).toEqual([10_000_000, 300_000, 30_000]);
+    expect(report.find((r) => r[1] === "A99")?.slice(3)).toEqual([10_000_000, 300_000, 30_000]);
+    const lines = sheets[1]!.rows.slice(1).filter((r) => typeof r[6] === "number");
+    expect(lines.map((r) => [r[6], r[7], r[8], r[9]])).toEqual([
+      [7_500_000, 3, 225_000, 22_500],
+      [2_500_000, 3, 75_000, 7_500],
+    ]);
+    expect(sheets).toHaveLength(2); // 기타소득이 없으면 그 시트는 없다
+  });
+});
+
+describe("corporate workbook", () => {
+  it("builds the package sheets and skips income deferred to next year", () => {
+    const tax = {
+      fiscalYear: 2026,
+      range: { start: "2026-10-11", end: "2026-11-30" },
+      totals: { taxableGains: 1_100_000, nonTaxableGains: 0, deductibleExpenses: 220_000, nonDeductibleExpenses: 0 },
+      corporate: {
+        deferredIn: 0,
+        deferredOut: 500_000,
+        outputVat: 100_000,
+        inputVat: 20_000,
+        businessIncome: 800_000,
+        reserveRate: 50,
+        reserve: 400_000,
+        taxBase: 400_000,
+        tax: 40_000,
+        lines: [{ from: 0, to: 400_000, rate: 0.1, tax: 40_000 }],
+        rates: [0.1],
+        newRates: true,
+        local: 4_000,
+        total: 44_000,
+      },
+      vat: [period],
+      withholding: { rate: 3.3, semiannual: false, months: [], years: [], legacy: null },
+      entries: [
+        { id: "a", periodId: "p", date: "2026-10-20", type: "income", bucket: "프로젝트", detail: "A", amount: 1_100_000, taxClass: "taxable_gain" },
+        { id: "b", periodId: "p", date: "2026-11-20", type: "income", bucket: "프로젝트", detail: "B", amount: 500_000, taxClass: "taxable_gain", deferred: "out" },
+        { id: "c", periodId: "p", date: "2026-11-01", type: "expense", bucket: "운영", detail: "C", amount: 220_000, taxClass: "tax_deductible_expense", payMethod: "biz_card" },
+      ],
+    } as unknown as TaxOverview;
+    const sheets = corporateWorkbook(tax);
+    expect(sheets.map((s) => s.name)).toEqual([
+      "손익(수익사업)",
+      "재무상태표(작성용)",
+      "고유목적사업준비금",
+      "구분경리 분류",
+      "부가세 제외",
+      "선수금",
+      "원천세",
+    ]);
+    const pl = sheets[0]!.rows;
+    expect(pl.find((r) => r[0] === "  프로젝트")?.[1]).toBe(1_100_000);
+    expect(pl.find((r) => String(r[0]).startsWith("Ⅴ"))?.[1]).toBe(400_000);
+    expect(sheets[5]!.rows).toHaveLength(2);
+  });
+});
+
+describe("xlsx", () => {
+  it("computes the standard CRC-32", () => {
+    expect(crc32(new TextEncoder().encode("123456789"))).toBe(0xcbf43926);
+  });
+
+  it("writes a zip with one worksheet per sheet and escaped text", () => {
+    const bytes = xlsx([{ name: "요약", rows: [["a<b", 1], [null, "한글"]] }, { name: "x/y", rows: [] }]);
+    const view = new DataView(bytes.buffer);
+    expect(view.getUint32(0, true)).toBe(0x04034b50);
+    // 끝 22바이트가 중앙 디렉터리 끝 레코드이고 파일 수가 맞아야 한다(content types, rels, workbook, rels, 시트 2).
+    const end = bytes.length - 22;
+    expect(view.getUint32(end, true)).toBe(0x06054b50);
+    expect(view.getUint16(end + 10, true)).toBe(6);
+    const text = new TextDecoder().decode(bytes);
+    expect(text).toContain("a&lt;b");
+    expect(text).toContain("<v>1</v>");
+    expect(text).toContain('name="x y"');
+  });
+});

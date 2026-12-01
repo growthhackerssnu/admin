@@ -9,6 +9,7 @@ import { ApiError } from "./errors";
 import { prisma } from "@/lib/prisma";
 import { canonicalizeOptionValues, getFieldOptions, optionKey } from "./fieldOptions";
 import { getPersonDetail, type PersonDetail } from "./peopleCache";
+import { loadPhotoFinder } from "./memberPhotos";
 
 // 본인이 직접 입력해서 만들 수 있는 옵션(직무 계열·학과)의 이름 규칙. Notion
 // 옵션 이름은 쉼표를 못 쓰고(multi_select 값 구분자), 길이는 100자까지다.
@@ -176,15 +177,17 @@ export async function getAllEditRequests() {
   // 대기 중 요청이 "Notion에 없는 새 옵션"을 담고 있으면 승인 화면에서 표시한다
   // (오타·중복 옵션이 그대로 만들어지는 걸 admin이 거를 수 있게). Notion 조회가
   // 실패해도 목록 자체는 보여준다.
-  let options: Awaited<ReturnType<typeof getFieldOptions>> | null = null;
-  if (rows.some((r) => r.status === "pending")) {
-    options = await getFieldOptions().catch(() => null);
-  }
+  const [options, photo] = await Promise.all([
+    rows.some((r) => r.status === "pending") ? getFieldOptions().catch(() => null) : null,
+    loadPhotoFinder(),
+  ]);
 
   return rows.map((row) => ({
     ...row,
     requesterName: row.requester.claimedPersonEntry?.name ?? row.requester.displayName,
     requesterCohort: row.requester.claimedPersonEntry?.cohort ?? null,
+    requesterPersonId: row.requester.claimedPersonEntry?.notionPageId ?? null,
+    requesterPhoto: row.requester.claimedPersonEntry ? photo(row.requester.claimedPersonEntry.notionPageId) : null,
     newOptions: row.status === "pending" && options ? findNewOptions(row.diff, options) : {},
   }));
 }
