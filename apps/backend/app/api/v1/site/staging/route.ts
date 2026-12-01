@@ -20,6 +20,6 @@ export const GET = withApiHandler(
 );
 
 export const POST = withApiHandler(async (_req, { member, requestId }) => {
-  await promoteStaging(member.displayName);
-  return { body: successBody({ ...(await stagingStatus()), canPromote: true }, requestId) };
+  const result = await promoteStaging(member.displayName);
+  return { body: successBody({ ...(await stagingStatus()), canPromote: true, result }, requestId) };
 }, access);
