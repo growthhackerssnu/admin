@@ -7,7 +7,12 @@
   "redirects": [
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www.ghsnu.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.ghsnu.com"
+        }
+      ],
       "destination": "https://ghsnu.com/$1",
       "permanent": true
     }
@@ -15,12 +20,35 @@
   "headers": [
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "staging.ghsnu.com" }],
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+      "has": [
+        {
+          "type": "host",
+          "value": "staging.ghsnu.com"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     }
   ],
   "rewrites": [
-    { "source": "/", "destination": "/site/index.html" },
-    { "source": "/:page([A-Za-z0-9-]+)", "destination": "/site/:page.html" }
-  ]
+    {
+      "source": "/",
+      "destination": "/site/index.html"
+    },
+    {
+      "source": "/:page([A-Za-z0-9-]+)",
+      "destination": "/site/:page.html"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "*": false,
+      "main": true,
+      "staging": true
+    }
+  }
 }
