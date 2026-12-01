@@ -1,4 +1,7 @@
 import { Link } from "react-router-dom";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { salesPath, type SalesBoard } from "./salesApi";
 import "./sales.css";
 
@@ -21,15 +24,32 @@ export function SalesTabs({ current, season, count }: { current: "home" | "pipel
   );
 }
 
-/** 시즌 고르기(세그먼트). */
+/**
+ * 시즌 고르기: 이전·다음 화살표 + 드롭다운. 시즌은 계속 늘어나므로(서버가 컨택·프로젝트가 있는 모든 시즌과
+ * 지금·다음 시즌을 최신순으로 준다) 고정 탭 대신 목록으로 둔다.
+ */
 export function SeasonPicker({ seasons, value, onChange }: { seasons: string[]; value: string; onChange: (season: string) => void }) {
+  const i = seasons.indexOf(value);
+  const older = i >= 0 ? seasons[i + 1] : undefined;
+  const newer = i > 0 ? seasons[i - 1] : undefined;
   return (
-    <div className="sales-seasons" role="group" aria-label="수주 시즌">
-      {seasons.map((s) => (
-        <button key={s} type="button" aria-pressed={s === value} onClick={() => onChange(s)}>
-          {s}
-        </button>
-      ))}
+    <div className="sales-season-picker" role="group" aria-label="수주 시즌">
+      <Button variant="outline" size="icon-sm" aria-label="이전 시즌" disabled={!older} onClick={() => older && onChange(older)}>
+        <ChevronLeft size={15} />
+      </Button>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger size="sm" className="sales-season-trigger" aria-label="시즌 선택">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="dw-select-content">
+          {seasons.map((s) => (
+            <SelectItem key={s} value={s}>{s}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button variant="outline" size="icon-sm" aria-label="다음 시즌" disabled={!newer} onClick={() => newer && onChange(newer)}>
+        <ChevronRight size={15} />
+      </Button>
     </div>
   );
 }

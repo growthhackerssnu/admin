@@ -52,8 +52,8 @@ describe("seasons and goals", () => {
     expect(weeksUntil(today, "2026-12-01")).toBe(1);
     expect(weeksUntil(today, "2026-09-28")).toBe(0);
   });
-  it("lists seasons with engagements plus the current and next, dropping old ones", () => {
-    expect(seasonChoices(["26-3Q", "26-4Q", "27-1Q", "25-4Q"], "27-1Q")).toEqual(["26-3Q", "26-4Q", "27-1Q", "27-2Q"]);
+  it("lists every season with data plus the current and next, newest first", () => {
+    expect(seasonChoices(["26-3Q", "26-4Q", "27-1Q", "25-4Q", "19-2Q", "bad"], "27-1Q")).toEqual(["27-2Q", "27-1Q", "26-4Q", "26-3Q", "25-4Q", "19-2Q"]);
   });
   it("counts won companies once across engagements and season projects (side projects too)", () => {
     const won = wonCompanies(

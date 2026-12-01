@@ -84,8 +84,14 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const prev = shiftSeason(season, -1);
   const week = weekRange(now);
 
-  const [quarters, rows, prevRows, projects, weekMeetings] = await Promise.all([
+  const [quarters, projectSeasons, rows, prevRows, projects, weekMeetings] = await Promise.all([
     prisma.targetQuarter.findMany({ where: { engagements: { some: visibleEngagementWhere } }, select: { id: true, year: true, quarter: true } }),
+    // 프로젝트(백서)가 있는 시즌도 고를 수 있게 한다(재수주 후보를 보려고).
+    prisma.pastProject.findMany({
+      where: { year: { not: null }, quarter: { not: null } },
+      distinct: ["year", "quarter"],
+      select: { year: true, quarter: true },
+    }),
     prisma.engagement.findMany({ where: { ...visibleEngagementWhere, ...quarterWhere(season) }, include: salesInclude, orderBy: [{ startedAt: "desc" }, { id: "desc" }] }),
     prisma.engagement.findMany({ where: { ...visibleEngagementWhere, ...quarterWhere(prev) }, include: engagementInclude }),
     prisma.pastProject.findMany({
@@ -195,7 +201,14 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       me: { id: member.id },
       season,
       currentSeason: current,
-      seasons: seasonChoices(quarters.map((q) => seasonLabel(q.year, q.quarter)), current),
+      seasons: seasonChoices(
+        [
+          ...quarters.map((q) => seasonLabel(q.year, q.quarter)),
+          ...projectSeasons.map((p) => seasonLabel(p.year!, p.quarter!)),
+          season,
+        ],
+        current,
+      ),
       quarterIds: Object.fromEntries(quarters.map((q) => [seasonLabel(q.year, q.quarter), q.id])),
       settings,
       goal: { target: seasonTarget(season, settings), won: won.size, likely, kickoff, weeksLeft: weeksUntil(today, kickoff), ended },
