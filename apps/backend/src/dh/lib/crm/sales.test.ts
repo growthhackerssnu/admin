@@ -99,13 +99,13 @@ describe("queue rules", () => {
     expect(queueSection(deal({ lastTouchAt: h(-24 * 9), nextAction: "메일", nextActionDueDate: "2026-12-03" }), now, today, settings)).toBeNull();
   });
   it("picks a contextual primary action", () => {
-    expect(primaryAction("today", { nextAction: "문자 보내기", researcherId: null }).kind).toBe("sms");
-    expect(primaryAction("today", { nextAction: "전화하기", researcherId: null }).kind).toBe("call");
-    expect(primaryAction("today", { nextAction: "2차 팔로업 메일", researcherId: null }).kind).toBe("mail");
+    expect(primaryAction("today", { nextAction: "문자 보내기", researcherId: null })?.kind).toBe("sms");
+    expect(primaryAction("today", { nextAction: "전화하기", researcherId: null })?.kind).toBe("call");
+    expect(primaryAction("today", { nextAction: "2차 팔로업 메일", researcherId: null })?.kind).toBe("mail");
     expect(primaryAction("prep", { nextAction: null, researcherId: null })).toEqual({ kind: "assign", label: "사전조사 배정" });
-    expect(primaryAction("prep", { nextAction: null, researcherId: "m1" }).kind).toBe("deck");
-    expect(primaryAction("after", { nextAction: null, researcherId: null }).label).toBe("후속 메일 쓰기");
-    expect(primaryAction("stale", { nextAction: null, researcherId: null }).label).toBe("다음 할 일 정하기");
+    expect(primaryAction("prep", { nextAction: null, researcherId: "m1" })).toBeNull();
+    expect(primaryAction("after", { nextAction: null, researcherId: null })?.label).toBe("후속 메일 쓰기");
+    expect(primaryAction("stale", { nextAction: null, researcherId: null })?.label).toBe("다음 할 일 정하기");
   });
   it("suggests the next step by stage, walking the follow-up ladder", () => {
     expect(suggestNext(deal(), now, today, settings)).toEqual({ action: "1차 팔로업 메일 보내기", dueDate: "2026-12-04" });
@@ -113,7 +113,7 @@ describe("queue rules", () => {
     expect(suggestNext(mailed, now, today, settings).action).toBe("문자 보내기 (메일 2회 답 없음)");
     expect(suggestNext(mailed, now, today, settings, { done: 1 }).action).toBe("전화하기");
     expect(suggestNext(deal({ column: "meeting", meetings: [h(24 * 3)] }), now, today, settings))
-      .toEqual({ action: "사전조사 담당자 배정 · 관련 과거 프로젝트로 피칭덱 정리", dueDate: "2026-12-02" });
+      .toEqual({ action: "사전조사 담당자 배정", dueDate: "2026-12-02" });
     expect(suggestNext(deal({ column: "after" }), now, today, settings).dueDate).toBe("2026-12-02");
     expect(suggestNext(deal({ column: "won" }), now, today, settings).action).toBe("모두싸인 계약서·NDA 보내기");
     expect(suggestNext(deal({ column: "won", contractSigned: true }), now, today, settings).action).toBe("프로젝트 만들고 PM에게 인계");

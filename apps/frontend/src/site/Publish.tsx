@@ -72,13 +72,29 @@ export default function Publish() {
   const commits = code?.ahead ?? [];
   const pending = Boolean(saved?.draft.pending || commits.length);
   // 글 초안 공개와 코드 반영을 한 번에. 코드 쪽은 상황에 따라 "잠시 뒤 다시" 안내가 올 수 있어 그 문구를 보여 준다.
+  // 코드 반영: staging이 main보다 뒤처졌으면 서버가 먼저 main을 staging에 합치고 "잠시 뒤 다시"라고 한다(검사가 다시 돈다).
+  // 사람이 다시 누르지 않아도 되게, staging에만 있는 커밋이 남아 있는 동안 20초마다 다시 시도한다(최대 5분).
+  async function promoteUntilDone() {
+    const hide = message.loading("디자인·기능 변경을 운영에 반영하는 중… 검사가 끝날 때까지 기다립니다.", 0);
+    try {
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const result = await promoteStaging();
+        if (!result.ahead.length) return result.result;
+        await new Promise((resolve) => setTimeout(resolve, 20_000));
+      }
+      return "검사가 오래 걸려 아직 반영하지 못했습니다. 몇 분 뒤 다시 눌러 주세요.";
+    } finally {
+      hide();
+    }
+  }
+
   async function publishAll() {
     const notes: string[] = [];
     if (saved?.draft.pending) {
       await publishSite();
       notes.push("글·사진을 공개했습니다.");
     }
-    if (commits.length) notes.push((await promoteStaging()).result);
+    if (commits.length) notes.push(await promoteUntilDone());
     return notes.join(" ");
   }
   const url = `${HOSTS[version]}${pathOf(file)}`;

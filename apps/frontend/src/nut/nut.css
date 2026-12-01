@@ -2093,65 +2093,6 @@ body.nut-dragging * {
 .nut-suggest .ant-tag-checkable { margin: 0; border: 1px solid var(--ds-gray-300, #d4d4d8); white-space: normal; }
 .nut-quick-add > .nut-suggest { order: 10; }
 
-/* 수입 계획: 잔금 → 프로젝트 수입(중분류·프로젝트 카드) → 벌금 → 이자 */
-.nut-income-section + .nut-income-section {
-  margin-top: var(--ds-space-5, 20px);
-}
-.nut-income-section > h3 {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 8px;
-  font-size: 15px;
-}
-.nut-income-section > h3 > span {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.nut-income-group {
-  padding: 10px 0;
-  border-top: 1px solid var(--color-border);
-}
-.nut-income-cards {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-}
-.nut-income-card {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--background);
-}
-.nut-income-card > div:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 8px;
-  font-size: 13px;
-}
-.nut-income-card strong {
-  font-variant-numeric: tabular-nums;
-}
-.nut-income-card--dummy {
-  border-style: dashed;
-}
-.nut-income-card--form {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-}
-.nut-income-card--form > div:last-child {
-  flex-direction: row;
-  padding: 0;
-}
-.nut-income-add {
-  margin-top: 6px;
-}
 
 /* 입금 묶음 안: 방학 분기 / 정규 학기 분기로 접기 */
 .nut-proj-kind > summary {
@@ -2237,3 +2178,23 @@ body.nut-dragging * {
 }
 .att-calendar__hint { font-size: 12px; margin: 0 0 0 8px; }
 .att-calendar__day { cursor: default; }
+
+/* 수입 계획 표: 프로젝트 줄의 작은 썸네일 */
+.nut-income-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.nut-income-project .nut-income-thumb {
+  width: 40px;
+  flex: 0 0 40px;
+  border-radius: 4px;
+  border: 1px solid var(--nut-line);
+}
+.nut-income-project .project-thumb-fallback span {
+  font-size: 8px;
+}
+.nut-tree__editor {
+  padding: var(--ds-space-2) 0;
+  border-top: 1px solid var(--nut-line);
+}

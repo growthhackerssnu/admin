@@ -276,7 +276,6 @@ export function SalesDeal() {
                     <span className="sales-muted">지난 프로젝트 없음 · 이번이 첫 컨택</span>
                   )}
                   {crm.engagements.length > 1 && <span className="sales-muted">이 기업의 다른 컨택 {crm.engagements.length - 1}건</span>}
-                  <Link to="/projects" className="sales-caption">관련 과거 프로젝트 찾아 덱 만들기 →</Link>
                   <Link to={salesPath.companies(crm.company.id)} className="sales-caption">기업 상세(정보·모든 컨택·활동 기록) 열기 →</Link>
                 </section>
                 <section className="sales-card sales-side-card" aria-label="무산될 때">

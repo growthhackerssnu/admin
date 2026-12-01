@@ -8,7 +8,7 @@ import {
   Segmented,
   Select,
 } from "antd";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import {
   budgetApi,
@@ -1154,7 +1154,6 @@ function NodeForm({
 
 // 수입 계획: 잔금 → 프로젝트 수입(중분류별 프로젝트 카드) → 벌금 → 이자 → 기타.
 // 실제 수입은 같은 이름의 회계 수입을 더한 값.
-type IncomeSection = { key: string; title: string; lines: IncomeLine[] };
 
 // 이 반기에 들어오는 프로젝트 수입의 중분류(수입 줄 이름). 상반기(1–6월)면 지난 2학기·겨울방학·이번 1학기,
 // 하반기면 지난 1학기·여름방학·이번 2학기.
@@ -1178,15 +1177,17 @@ export function projectMiddles(periodId: string) {
 
 function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
   const { data } = useNut();
+  const canEdit = data.viewer.canEdit;
   const [adding, setAdding] = useState(false);
+  // 접은 대분류·중분류(키). 지출 예산처럼 처음엔 다 펼친다.
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [editing, setEditing] = useState<string | null>(null);
+  const [dummyFor, setDummyFor] = useState<string | null>(null);
   const lines = data.incomeLines;
-  const actualOf = (line: IncomeLine) => actualByName.get(line.name) ?? 0;
-  const planned = lines.reduce((sum, line) => sum + line.budget, 0);
-  const actual = lines.reduce((sum, line) => sum + actualOf(line), 0);
+  const actualOf = (line?: IncomeLine) => (line ? (actualByName.get(line.name) ?? 0) : 0);
+  const sum = (list: IncomeLine[], pick: (line: IncomeLine) => number) => list.reduce((total, line) => total + pick(line), 0);
 
   const middles = projectMiddles(data.period.id);
-  const isProject = (line: IncomeLine) =>
-    line.projectGroup || line.name.includes("인턴 학회비");
   const used = new Set<string>();
   const take = (test: (line: IncomeLine) => boolean) =>
     lines.filter((line) => {
@@ -1195,43 +1196,110 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
       return true;
     });
   const carry = take((line) => line.name.includes("잔금"));
-  const project = take(isProject);
-  const sections: IncomeSection[] = [
-    { key: "carry", title: "잔금", lines: carry },
-    { key: "fine", title: "벌금", lines: take((line) => line.name.includes("벌금")) },
-    { key: "interest", title: "이자", lines: take((line) => line.name.includes("이자")) },
-    { key: "other", title: "기타", lines: take(() => true) },
-  ];
-  // 고정 중분류 + 그 밖의 프로젝트 줄(예전 이름).
+  const project = take((line) => Boolean(line.projectGroup) || line.name.includes("인턴 학회비"));
+  const fine = take((line) => line.name.includes("벌금"));
+  const interest = take((line) => line.name.includes("이자"));
+  const other = take(() => true);
   const groups = [
-    ...middles.map((middle) => ({
-      ...middle,
-      line: project.find((line) => line.name === middle.name),
-    })),
+    ...middles.map((middle) => ({ ...middle, line: project.find((line) => line.name === middle.name) })),
     ...project
       .filter((line) => !middles.some((middle) => middle.name === line.name))
       .map((line) => ({ name: line.name, label: line.name, line })),
   ];
-  const projectPlanned = project.reduce((sum, line) => sum + line.budget, 0);
-  const projectActual = project.reduce((sum, line) => sum + actualOf(line), 0);
+  const sections: Array<{ key: string; title: string; lines: IncomeLine[] }> = [
+    { key: "carry", title: "잔금", lines: carry },
+    { key: "project", title: "프로젝트 수입", lines: project },
+    { key: "fine", title: "벌금", lines: fine },
+    { key: "interest", title: "이자", lines: interest },
+    { key: "other", title: "기타", lines: other },
+  ];
+  const toggle = (key: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const planned = sum(lines, (line) => line.budget);
+  const actual = sum(lines, actualOf);
 
-  const sectionList = (section: IncomeSection) =>
-    section.lines.length > 0 && (
-      <div className="nut-income-section" key={section.key}>
-        <h3>
-          {section.title}
+  // 한 줄: 항목 | 계획 | 들어온 돈 | 남은 돈 | 관리 (지출 예산과 같은 칸).
+  const row = (opts: {
+    key: string;
+    level: "major" | "middle" | "minor";
+    depth: number;
+    name: ReactNode;
+    sub?: ReactNode;
+    budget: number;
+    actual?: number;
+    toggleKey?: string;
+    actions?: ReactNode;
+  }) => {
+    const open = opts.toggleKey ? !collapsed.has(opts.toggleKey) : false;
+    const remaining = opts.budget - (opts.actual ?? 0);
+    return (
+      <div key={opts.key} className={`nut-tree__row nut-tree__row--${opts.level}`} role="row">
+        <span className="nut-tree__name" role="gridcell" style={{ paddingLeft: opts.depth * 20 }}>
+          {opts.toggleKey ? (
+            <button
+              type="button"
+              className="nut-tree__toggle"
+              aria-expanded={open}
+              onClick={() => toggle(opts.toggleKey!)}
+            >
+              {open ? "▾" : "▸"}
+            </button>
+          ) : (
+            <span className="nut-tree__toggle" aria-hidden />
+          )}
           <span>
-            {money(section.lines.reduce((sum, line) => sum + actualOf(line), 0))}{" "}
-            / {money(section.lines.reduce((sum, line) => sum + line.budget, 0))}
+            <strong>{opts.name}</strong>
+            {opts.sub && <small>{opts.sub}</small>}
           </span>
-        </h3>
-        <ul className="nut-list">
-          {section.lines.map((line) => (
-            <IncomeRow key={line.id} line={line} actual={actualOf(line)} />
-          ))}
-        </ul>
+        </span>
+        <span role="gridcell" className="nut-tree__num">{money(opts.budget)}</span>
+        <span role="gridcell" className="nut-tree__num">
+          {opts.actual === undefined ? "" : money(opts.actual)}
+        </span>
+        <span role="gridcell" className="nut-tree__num">
+          {opts.actual === undefined ? "" : money(remaining)}
+        </span>
+        <span role="gridcell" className="nut-tree__actions">{canEdit && opts.actions}</span>
       </div>
     );
+  };
+  const editButton = (key: string, label: string) => (
+    <Button
+      type="text"
+      size="small"
+      aria-label={`${label} 수정`}
+      title="수정"
+      icon={<Pencil size={14} aria-hidden />}
+      onClick={() => setEditing(editing === key ? null : key)}
+    />
+  );
+  const lineRows = (line: IncomeLine, depth: number) => [
+    row({
+      key: line.id,
+      level: "minor",
+      depth,
+      name: (
+        <>
+          {line.name}
+          {line.closed && <span className="nut-tag">종료</span>}
+        </>
+      ),
+      sub: line.carryAuto ? "지난 반기 예상 잔액 연동" : line.note,
+      budget: line.budget,
+      actual: actualOf(line),
+      actions: !line.byContract && editButton(line.id, line.name),
+    }),
+    editing === line.id && (
+      <div key={`${line.id}-edit`} className="nut-tree__editor">
+        <IncomeForm line={line} onDone={() => setEditing(null)} />
+      </div>
+    ),
+  ];
 
   return (
     <section className="nut-panel" aria-labelledby="income-plan">
@@ -1239,273 +1307,209 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
         <div>
           <h2 id="income-plan">수입 계획</h2>
           <p className="nut-panel__sub">
-            계획 {money(planned)} · 실제 {money(actual)}
+            계획 {money(planned)} · 들어옴 {money(actual)}
           </p>
         </div>
-        {data.viewer.canEdit && !adding && (
-          <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
-            수입
+        <div className="nut-panel__tools">
+          <Button
+            type="text"
+            onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(sections.map((section) => section.key)))}
+          >
+            {collapsed.size ? "모두 펼치기" : "대분류만 보기"}
           </Button>
-        )}
+          {canEdit && !adding && (
+            <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
+              수입
+            </Button>
+          )}
+        </div>
       </header>
       {adding && <IncomeForm onDone={() => setAdding(false)} />}
-      {sectionList(sections[0]!)}
-      <div className="nut-income-section">
-        <h3>
-          프로젝트 수입
-          <span>
-            {money(projectActual)} / {money(projectPlanned)}
-          </span>
-        </h3>
-        {groups.map((group) => (
-          <IncomeGroup
-            key={group.name}
-            name={group.name}
-            label={group.label}
-            line={group.line}
-            actual={group.line ? actualOf(group.line) : 0}
-          />
-        ))}
+      <div className="nut-tree" role="treegrid" aria-label="수입 계획">
+        <div className="nut-tree__row nut-tree__row--head" role="row">
+          <span role="columnheader">항목</span>
+          <span role="columnheader">계획</span>
+          <span role="columnheader">들어온 돈</span>
+          <span role="columnheader">남은 돈</span>
+          <span role="columnheader" className="nut-visually-hidden">관리</span>
+        </div>
+        {sections.map((section) => {
+          if (section.key !== "project" && !section.lines.length) return null;
+          const open = !collapsed.has(section.key);
+          return [
+            row({
+              key: section.key,
+              level: "major",
+              depth: 0,
+              name: section.title,
+              budget: sum(section.lines, (line) => line.budget),
+              actual: sum(section.lines, actualOf),
+              toggleKey: section.key,
+            }),
+            open &&
+              (section.key !== "project"
+                ? section.lines.flatMap((line) => lineRows(line, 1))
+                : groups.flatMap((group) => {
+                    const key = `group:${group.name}`;
+                    const contracts = group.line?.contracts ?? [];
+                    const dummies = (data.incomePlaceholders ?? []).filter((item) => item.groupName === group.name);
+                    const isProject = !group.name.includes("인턴 학회비");
+                    const manual = !group.line?.byContract;
+                    const hasKids = contracts.length + dummies.length > 0 || dummyFor === group.name;
+                    const groupOpen = !collapsed.has(key);
+                    return [
+                      row({
+                        key,
+                        level: "middle",
+                        depth: 1,
+                        name: group.label,
+                        sub: manual ? group.line?.note : undefined,
+                        budget: group.line?.budget ?? 0,
+                        actual: actualOf(group.line),
+                        toggleKey: hasKids ? key : undefined,
+                        actions: (
+                          <>
+                            {isProject && (
+                              <Button
+                                type="text"
+                                size="small"
+                                aria-label={`${group.label}에 더미 프로젝트 추가`}
+                                title="더미 프로젝트 추가"
+                                icon={<Plus size={14} aria-hidden />}
+                                onClick={() => setDummyFor(group.name)}
+                              />
+                            )}
+                            {manual && editButton(key, group.label)}
+                          </>
+                        ),
+                      }),
+                      editing === key && (
+                        <div key={`${key}-edit`} className="nut-tree__editor">
+                          <IncomeForm line={group.line} presetName={group.name} onDone={() => setEditing(null)} />
+                        </div>
+                      ),
+                      ...(groupOpen
+                        ? [
+                            ...contracts.map((item) =>
+                              row({
+                                key: item.id,
+                                level: "minor",
+                                depth: 2,
+                                name: (
+                                  <span className="nut-income-project">
+                                    <ProjectThumbnail
+                                      className="nut-income-thumb"
+                                      project={{ title: item.name.split(" · ")[0]!, thumbnailUrl: item.thumbnailUrl ?? null }}
+                                    />
+                                    {item.name.split(" · ")[0]}
+                                  </span>
+                                ),
+                                budget: item.amount,
+                              }),
+                            ),
+                            ...dummies.map((dummy) =>
+                              editing === dummy.id ? (
+                                <div key={dummy.id} className="nut-tree__editor">
+                                  <DummyForm dummy={dummy} onDone={() => setEditing(null)} />
+                                </div>
+                              ) : (
+                                row({
+                                  key: dummy.id,
+                                  level: "minor",
+                                  depth: 2,
+                                  name: (
+                                    <>
+                                      {dummy.name}
+                                      <span className="nut-tag nut-tag--muted">더미</span>
+                                    </>
+                                  ),
+                                  budget: dummy.amount,
+                                  actions: editButton(dummy.id, dummy.name),
+                                })
+                              ),
+                            ),
+                            dummyFor === group.name && (
+                              <div key={`${key}-dummy`} className="nut-tree__editor">
+                                <DummyForm groupName={group.name} onDone={() => setDummyFor(null)} />
+                              </div>
+                            ),
+                          ]
+                        : []),
+                    ];
+                  })),
+          ];
+        })}
       </div>
-      {sections.slice(1).map(sectionList)}
     </section>
   );
 }
 
-// 프로젝트 수입 중분류: 이 반기에 들어올 프로젝트 카드(썸네일) + 더미 프로젝트 카드.
-function IncomeGroup({
-  name,
-  label,
-  line,
-  actual,
-}: {
-  name: string;
-  label: string;
-  line?: IncomeLine;
-  actual: number;
-}) {
-  const { data } = useNut();
-  const [editing, setEditing] = useState(false);
-  const [addingDummy, setAddingDummy] = useState(false);
-  const contracts = line?.contracts ?? [];
-  const dummies = (data.incomePlaceholders ?? []).filter(
-    (item) => item.groupName === name,
-  );
-  const projectGroup = !name.includes("인턴 학회비");
-  // 카드가 없고 손으로 적은 금액만 있는 줄(예전 줄·인턴 학회비)은 금액을 고친다.
-  const manual = !line?.byContract;
-  if (editing)
-    return (
-      <IncomeForm
-        line={line}
-        presetName={name}
-        onDone={() => setEditing(false)}
-      />
-    );
-  return (
-    <div className="nut-income-group">
-      <div className="nut-budget-row__top">
-        <strong>
-          {label}
-          {line?.closed && <small className="nut-billing"> 종료</small>}
-        </strong>
-        <span>
-          {money(actual)} / {money(line?.budget ?? 0)}
-          {data.viewer.canEdit && manual && (
-            <Button
-              type="text"
-              size="small"
-              aria-label={line ? `${label} 수정` : `${label} 금액 적기`}
-              title={line ? "수정" : "금액 적기"}
-              icon={line ? <Pencil size={14} aria-hidden /> : <Plus size={14} aria-hidden />}
-              onClick={() => setEditing(true)}
-            />
-          )}
-        </span>
-      </div>
-      {manual && line?.note && (
-        <span className="nut-budget-row__sub">{line.note}</span>
-      )}
-      {(contracts.length > 0 || dummies.length > 0 || addingDummy) && (
-        <ul className="nut-income-cards">
-          {contracts.map((item) => (
-            <li key={item.id} className="nut-income-card">
-              <ProjectThumbnail
-                project={{
-                  title: item.name.split(" · ")[0]!,
-                  thumbnailUrl: item.thumbnailUrl ?? null,
-                }}
-              />
-              <div>
-                <span>{item.name.split(" · ").at(-1)}</span>
-                <strong>{money(item.amount)}</strong>
-              </div>
-            </li>
-          ))}
-          {dummies.map((dummy) => (
-            <DummyCard key={dummy.id} dummy={dummy} />
-          ))}
-          {addingDummy && (
-            <DummyCard groupName={name} onDone={() => setAddingDummy(false)} />
-          )}
-        </ul>
-      )}
-      {data.viewer.canEdit && projectGroup && !addingDummy && (
-        <Button
-          type="text"
-          size="small"
-          className="nut-income-add"
-          icon={<Plus size={14} aria-hidden />}
-          onClick={() => setAddingDummy(true)}
-        >
-          더미 프로젝트
-        </Button>
-      )}
-    </div>
-  );
-}
-
-// 더미 프로젝트 카드: 아직 이을 프로젝트가 없을 때 이름·금액(부가세 포함 입금액)만.
-// 실제 프로젝트에 금액을 적으면(프로젝트 탭) 이 카드를 지운다.
-function DummyCard({
+// 더미 프로젝트 고치기·넣기: 아직 이을 프로젝트가 없을 때 이름·금액(부가세 포함 입금액)만.
+// 프로젝트 탭에서 실제 금액을 적으면 같은 줄의 더미 하나가 자동으로 지워진다.
+function DummyForm({
   dummy,
   groupName,
   onDone,
 }: {
   dummy?: { id: string; groupName: string; name: string; amount: number };
   groupName?: string;
-  onDone?: () => void;
+  onDone: () => void;
 }) {
   const { data, run } = useNut();
-  const [editing, setEditing] = useState(!dummy);
-  const [value, setValue] = useState({
-    name: dummy?.name ?? "미정 프로젝트",
-    amount: dummy?.amount ?? 0,
-  });
-  const close = () => {
-    setEditing(false);
-    onDone?.();
-  };
-  if (!editing && dummy)
-    return (
-      <li className="nut-income-card nut-income-card--dummy">
-        <div className="project-thumb project-thumb-fallback" aria-hidden="true">
-          <span>더미</span>
-        </div>
-        <div>
-          <span>{dummy.name}</span>
-          <strong>{money(dummy.amount)}</strong>
-          {data.viewer.canEdit && (
-            <Button
-              type="text"
-              size="small"
-              aria-label={`${dummy.name} 수정`}
-              title="수정"
-              icon={<Pencil size={14} aria-hidden />}
-              onClick={() => setEditing(true)}
-            />
-          )}
-        </div>
-      </li>
-    );
+  const [value, setValue] = useState({ name: dummy?.name ?? "미정 프로젝트", amount: dummy?.amount ?? 0 });
   return (
-    <li className="nut-income-card nut-income-card--dummy nut-income-card--form">
-      <Input
-        autoFocus
-        aria-label="더미 프로젝트 이름"
-        value={value.name}
-        onChange={(event) => setValue({ ...value, name: event.target.value })}
-      />
-      <InputNumber
-        min={0}
-        aria-label="입금 예상액(부가세 포함)"
-        addonAfter="원"
-        value={value.amount}
-        formatter={(input) => (input ? Number(input).toLocaleString("ko-KR") : "")}
-        parser={(input) => Number((input ?? "").replace(/[^\d]/g, ""))}
-        onChange={(input) => setValue({ ...value, amount: input ?? 0 })}
-      />
-      <small>부가세 포함 입금액 · 프로젝트 탭에서 실제 금액을 적으면 자동으로 지워집니다</small>
+    <form
+      className="nut-inline-form"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const ok = await run(
+          () =>
+            placeholderApi.save(data.period.id, {
+              id: dummy?.id,
+              groupName: dummy?.groupName ?? groupName!,
+              name: value.name.trim(),
+              amount: value.amount,
+            }),
+          dummy ? "더미 프로젝트를 고쳤습니다." : "더미 프로젝트를 넣었습니다.",
+        );
+        if (ok) onDone();
+      }}
+    >
+      <label>
+        더미 프로젝트 이름
+        <Input autoFocus value={value.name} onChange={(event) => setValue({ ...value, name: event.target.value })} />
+      </label>
+      <label>
+        입금 예상액(부가세 포함)
+        <InputNumber
+          min={0}
+          addonAfter="원"
+          value={value.amount}
+          formatter={(input) => (input ? Number(input).toLocaleString("ko-KR") : "")}
+          parser={(input) => Number((input ?? "").replace(/[^\d]/g, ""))}
+          onChange={(input) => setValue({ ...value, amount: input ?? 0 })}
+        />
+      </label>
       <div className="nut-form-actions">
         {dummy && (
           <Button
+            type="text"
+            danger
             aria-label="삭제"
             title="삭제"
             icon={<Trash2 size={14} aria-hidden />}
-            type="text"
-            danger
-            size="small"
             onClick={async () => {
-              if (
-                await run(
-                  () => placeholderApi.remove(dummy.id),
-                  `${dummy.name}을 삭제했습니다.`,
-                )
-              )
-                close();
+              if (await run(() => placeholderApi.remove(dummy.id), `${dummy.name}을 삭제했습니다.`)) onDone();
             }}
           />
         )}
         <span className="nut-spacer" />
-        <Button size="small" onClick={close}>
-          취소
-        </Button>
-        <Button
-          size="small"
-          type="primary"
-          disabled={!value.name.trim()}
-          onClick={async () => {
-            const ok = await run(
-              () =>
-                placeholderApi.save(data.period.id, {
-                  id: dummy?.id,
-                  groupName: dummy?.groupName ?? groupName!,
-                  name: value.name.trim(),
-                  amount: value.amount,
-                }),
-              dummy ? "더미 프로젝트를 고쳤습니다." : "더미 프로젝트를 넣었습니다.",
-            );
-            if (ok) close();
-          }}
-        >
+        <Button onClick={onDone}>취소</Button>
+        <Button type="primary" htmlType="submit" disabled={!value.name.trim()}>
           저장
         </Button>
       </div>
-    </li>
-  );
-}
-
-function IncomeRow({ line, actual }: { line: IncomeLine; actual: number }) {
-  const { data } = useNut();
-  const [editing, setEditing] = useState(false);
-  if (editing)
-    return <IncomeForm line={line} onDone={() => setEditing(false)} />;
-  return (
-    <li className="nut-budget-row nut-income-row">
-      <div className="nut-budget-row__top">
-        <strong>
-          {line.name}
-          {line.closed && <small className="nut-billing"> 종료</small>}
-          {line.carryAuto && (
-            <small className="nut-billing"> 지난 반기 예상 잔액 연동</small>
-          )}
-        </strong>
-        <span>
-          {money(actual)} / {money(line.budget)}
-          {data.viewer.canEdit && !line.byContract && (
-            <Button
-              type="text"
-              size="small"
-              aria-label={`${line.name} 수정`}
-              title="수정"
-              icon={<Pencil size={14} aria-hidden />}
-              onClick={() => setEditing(true)}
-            />
-          )}
-        </span>
-      </div>
-      {line.note && <span className="nut-budget-row__sub">{line.note}</span>}
-    </li>
+    </form>
   );
 }
 

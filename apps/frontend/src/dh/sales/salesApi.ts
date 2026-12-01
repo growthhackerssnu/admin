@@ -6,7 +6,7 @@ import type { Actor } from "../listup/review/contracts";
 export type SalesColumn = "contacted" | "meeting" | "after" | "won" | "lost";
 export type QueueSection = "today" | "prep" | "after" | "stale";
 export type LostReason = "cost" | "no_data" | "their_side" | "no_reply" | "other";
-export type PrimaryKind = "mail" | "sms" | "call" | "assign" | "deck" | "thanks" | "plan";
+export type PrimaryKind = "mail" | "sms" | "call" | "assign" | "thanks" | "plan";
 
 export interface SalesSettings {
   followUpDays: number;
@@ -88,14 +88,14 @@ export const columnLabels: Record<SalesColumn, string> = {
 /** 칸마다 이 단계에서 할 일(대외협력팀 수주 절차). */
 export const columnGuides = (followUpDays: number): Record<SalesColumn, string> => ({
   contacted: `${followUpDays}일 안에 답 없으면 팔로업 · 메일 2회 → 문자 → 전화 → 담당자 변경`,
-  meeting: "사전조사 담당자 배정 · 관련 과거 프로젝트로 덱 재구성",
+  meeting: "사전조사 담당자 배정 · 참석자 2~4명 정하기",
   after: "48시간 안에 감사 메일 + 주제·인원·일정 정리",
   won: "모두싸인 계약 · NDA → 프로젝트 만들기 → PM 인계",
   lost: "접어 둠 · 사유와 재연락 시점이 남아 있어요",
 });
 export const stageGuides: Record<SalesColumn, string[]> = {
   contacted: ["회신이 없으면 팔로업 간격마다 메일 2회 → 문자 → 전화 → 담당자 변경 순서로", "회신이 오면 미팅 일정을 잡고 \"미팅 예정\"으로"],
-  meeting: ["사전조사 담당자 배정 → 사전조사 템플릿 채우기", "학회소개서를 간추리고 연관 과거 프로젝트로 덱 재구성", "참석자 2~4명 정하기 · 미팅 뒤 바로 \"미팅 후 회신 대기\"로"],
+  meeting: ["사전조사 담당자 배정 → 사전조사 템플릿 채우기", "참석자 2~4명 정하기 · 미팅 뒤 바로 \"미팅 후 회신 대기\"로"],
   after: ["48시간 안에 감사 메일 + 논의한 주제·인원(5~6인)·일정 정리", "제안서는 보내지 않아요", "회신 오면 확정 또는 무산 처리"],
   won: ["모두싸인으로 계약서·NDA 서명", "프로젝트 만들기 → PM에게 인계"],
   lost: ["사유와 재연락 시점을 남겨 다음 기수의 \"재연락할 곳\"으로 넘겨요"],
@@ -173,7 +173,7 @@ export function whenOf(deal: Deal, today: string): { text: string; tone: "danger
 }
 /** 오늘 할 일 줄의 설명 문구. */
 export function actionOf(deal: Deal) {
-  if (deal.section === "prep" && !deal.researcher) return `사전조사 담당자 미배정 · ${deal.nextAction ?? "피칭덱 준비"}`;
+  if (deal.section === "prep" && !deal.researcher) return deal.nextAction ? `사전조사 담당자 미배정 · ${deal.nextAction}` : "사전조사 담당자 미배정";
   if (deal.section === "prep") return deal.nextAction ?? deal.suggestion.action;
   if (deal.section === "after") return deal.nextAction ?? "감사 메일 + 주제·인원(5~6인)·일정 정리해서 보내기";
   if (deal.section === "stale" || !deal.nextAction) return "다음 할 일이 없어요 — 날짜를 정하거나 무산 처리";
