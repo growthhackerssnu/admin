@@ -251,14 +251,15 @@
       img.src = portrait;
     });
   }
-  var memberState = { people: [], cohort: null, shown: 0 };
+  // 멤버 목록은 기수 단위로 끊어 보여 준다: 처음 두 기수, LOAD MORE마다 두 기수씩 더(목록 순서 = acting 기수 → 최근 알럼나이 기수).
+  var COHORTS_PER_PAGE = 2;
+  var memberState = { people: [], cohort: null, shown: COHORTS_PER_PAGE };
   function renderPeople(people) {
     var block = document.querySelector('[data-linked="members"]');
     if (!block) return;
     var loadMore = block.querySelector(".gallery-loadmore");
-    var pageSize = Number((loadMore && loadMore.getAttribute("data-view")) || 28);
     memberState.people = people;
-    memberState.shown = pageSize;
+    memberState.shown = COHORTS_PER_PAGE;
 
     var list = block.querySelector(".cl-gcate-list");
     if (list && !list._ghsTemplate) {
@@ -268,7 +269,7 @@
         if (!a) return;
         event.preventDefault();
         memberState.cohort = a.getAttribute("data-cohort") ? Number(a.getAttribute("data-cohort")) : null;
-        memberState.shown = pageSize;
+        memberState.shown = COHORTS_PER_PAGE;
         drawTabs();
         drawPeople();
       });
@@ -276,7 +277,7 @@
     if (loadMore && !loadMore._ghsBound) {
       loadMore._ghsBound = true;
       loadMore.addEventListener("click", function () {
-        memberState.shown += pageSize;
+        memberState.shown += COHORTS_PER_PAGE;
         drawPeople();
       });
     }
@@ -301,7 +302,10 @@
       var filtered = memberState.people.filter(function (p) {
         return memberState.cohort === null || p.cohort === memberState.cohort;
       });
-      var visible = filtered.slice(0, memberState.shown);
+      var order = [];
+      filtered.forEach(function (p) { if (order.indexOf(p.cohort) === -1) order.push(p.cohort); });
+      var shownCohorts = order.slice(0, memberState.shown);
+      var visible = filtered.filter(function (p) { return shownCohorts.indexOf(p.cohort) !== -1; });
       fillGallery("members", visible, function (el, person) {
         var link = el.querySelector("a");
         if (link) {
