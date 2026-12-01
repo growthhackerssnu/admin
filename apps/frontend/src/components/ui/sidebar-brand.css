@@ -1,3 +1,6 @@
 .ds-sidebar-brand-header[data-slot="sidebar-header"] { height: var(--layout-header-height, 66px); min-height: var(--layout-header-height, 66px); padding: 0; justify-content: center; border-bottom: 1px solid var(--sidebar-border); }
 .ds-sidebar-brand { display: flex; width: 100%; min-width: 0; height: 100%; align-items: center; justify-content: flex-start; padding-inline: 16px; }
 .ds-sidebar-brand[data-collapsed="true"] { justify-content: center; padding-inline: 0; }
+.ds-sidebar-brand { gap: 10px; }
+.ds-sidebar-brand__icon { flex: none; border-radius: 8px; }
+.ds-sidebar-brand__name { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--sidebar-foreground); white-space: nowrap; }

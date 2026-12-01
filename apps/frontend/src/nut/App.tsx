@@ -258,7 +258,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
                   // 요약에서 다른 항목(예산 등)으로 가는 링크는 그 항목 주소로 옮긴다.
                   const target = (Object.keys(SECTION_VIEWS) as NutSection[]).find((key) => SECTION_VIEWS[key].includes(next));
                   if (!target || target === section) setView(next);
-                  else navigate(`${target === "status" ? "/nut" : `/nut/${target}`}?tab=${next}&period=${data.period.id}`);
+                  else navigate(`${target === "status" ? "/nut/overview" : `/nut/${target}`}?tab=${next}&period=${data.period.id}`);
                 }}
               />
             )}

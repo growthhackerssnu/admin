@@ -3,7 +3,7 @@
 // Slack이 실패해도 가입 자체는 성공으로 둔다.
 import { EDIT_REQUEST_CHANNEL_ID, slackApi } from "@/hr/lib/slack";
 
-const MEMBERS_URL = "https://admin.ghsnu.com/admin";
+const MEMBERS_URL = "https://admin.ghsnu.com/admin/members";
 
 const SOURCE_LABEL = {
   signup: "직접 가입",
