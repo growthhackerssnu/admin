@@ -23,7 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { PersonSelect } from "@/components/ui/person-select";
 import { PersonName } from "@/components/ui/person-avatar";
@@ -118,8 +117,9 @@ export function CompanyCrmPanel({
   if (error && !crm) return <WorkspaceError message={error} onRetry={() => void reload()} />;
   if (!crm)
     return (
-      <section aria-label="컨택 기록 불러오는 중">
-        <Skeleton className="h-24 w-full" />
+      // 빈 상자 대신 무엇을 불러오는지 한 줄로(이름 없는 파란 상자가 비어 보였다).
+      <section aria-label="기업 정보·컨택 불러오는 중" aria-busy className="hw-muted">
+        기업 정보·컨택 불러오는 중…
       </section>
     );
   // 미팅 참석자 후보는 나도 넣는다. 담당자 후보(members)는 지금 대외협력 팀원(팀장 포함)만이다.

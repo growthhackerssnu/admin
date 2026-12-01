@@ -1,4 +1,5 @@
 import type { ClaimBasis, ClaimCategory } from "@/generated/prisma";
+import { industryCodeLabels } from "@/dh/lib/humanReview/domainExclusion";
 
 // 기업 상세 맨 위 "이 기업은" — 대협봇이 채운 기업 정보(한 줄 소개·홈페이지·산업)와 가장 최근 사전조사의
 // 주장(무엇을 파는지·누구에게·돈 버는 방식 …)을 출처 링크와 함께 묶는다. 읽기 전용.
@@ -40,8 +41,19 @@ export function safeHttpUrl(value: string | null | undefined): string | null {
   }
 }
 
-/** "std:BIO_MED" · "i12:BIO" → "BIO_MED" · "BIO" (겹치면 하나만). */
-const industryLabels = (codes: string[]) => [...new Set(codes.map((c) => c.split(":").pop()!.trim()).filter(Boolean))];
+/**
+ * 산업 표시: 도메인(대협봇이 채운 한 단어)과 TIPS 산업분류를 한 줄로. 아는 코드는 한국어 이름("std:BIO_MED" → "바이오·의료"),
+ * 모르는 코드는 코드 이름("std:FOO" → "FOO"). 대소문자만 다른 같은 말은 한 번만 보인다.
+ */
+export function industryTags(domain: string | null, codes: string[]): string[] {
+  const seen = new Set<string>();
+  return [domain?.trim() ?? "", ...codes.map((c) => industryCodeLabels[c.trim()] ?? c.split(":").pop()!.trim())].filter((tag) => {
+    const key = tag.toLowerCase();
+    if (!tag || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 export function companyProfile(company: CompanyRow, research: ResearchRow, evidence: EvidenceRow[]) {
   const byId = new Map(evidence.map((e) => [e.id, e]));
@@ -71,8 +83,8 @@ export function companyProfile(company: CompanyRow, research: ResearchRow, evide
     summary: company.product?.trim() || null,
     website,
     domain: company.domain?.trim() || null,
-    // 산업 코드가 domain과 같은 말이면 한 번만 보인다.
-    industries: industryLabels(company.industryCodes).filter((i) => i.toLowerCase() !== company.domain?.trim().toLowerCase()),
+    // 화면에 보일 산업 태그(도메인 포함, 중복 없이). domain은 예전 응답과 맞추려고 남긴다.
+    industries: industryTags(company.domain, company.industryCodes),
     researchedAt: research?.createdAt.toISOString() ?? null,
     missing: research?.missingInformation ?? [],
     claims,

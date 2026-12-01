@@ -133,6 +133,7 @@ type CollaborationRow = {
   wonWithoutProjectCount: number;
   latestWonRound: Round | null;
   currentWork: HistoryWorkSummary | null;
+  engagement?: { id: string; stage: string | null; priority: string | null; owner: Actor | null } | null;
 };
 const quarterLabel = (q: Quarter) => `${q.year}-Q${q.quarter}`;
 const responseLabels: Record<string, string> = {
@@ -364,7 +365,8 @@ export class LiveHistoryRepository implements HistoryRepository {
         params.set("targetQuarterId", q.id);
       }
       if (f.outcome !== "all") params.set("outcome", f.outcome);
-      if (f.owner !== "all") params.set("previousOwnerId", f.owner);
+      // 담당자: 가장 최근 컨택 담당자 또는 이전 연락 담당자(서버 ownerId).
+      if (f.owner !== "all") params.set("ownerId", f.owner);
       params.set("currentWork", f.work);
       params.set("projects", f.projects ?? "all");
       params.set(
@@ -384,9 +386,11 @@ export class LiveHistoryRepository implements HistoryRepository {
       if (f.outcome !== "all") params.set("status", f.outcome);
       if (f.owner !== "all") params.set("ownerId", f.owner);
     }
+    if (f.priority) params.set("priority", f.priority);
+    if (f.industry) params.set("industry", f.industry);
     const [round, rows] = await Promise.all([
       this.api.request<Round | null>("/acquisition-rounds/current"),
-      this.api.request<(ContactRow | CollaborationRow)[]>(
+      this.api.request<(ContactRow | CollaborationRow)[], { meta?: HistoryData["meta"] }>(
         `/${query.kind}?${params}`,
       ),
       ready,
@@ -425,6 +429,7 @@ export class LiveHistoryRepository implements HistoryRepository {
             : undefined,
           projectCount: row.projectCount,
           wonWithoutProjectCount: row.wonWithoutProjectCount,
+          engagement: row.engagement && { ...row.engagement, owner: row.engagement.owner && this.person(row.engagement.owner) },
         };
       }
       return c;
@@ -445,6 +450,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       owners: this.owners,
       ownerFilter: this.ownerFilter,
       quarters: this.quarters.map(quarterLabel).sort().reverse(),
+      meta: rows.meta,
     };
     if (sequence === this.readSequence) this.data = data;
     return data;
@@ -617,6 +623,7 @@ export class LiveHistoryRepository implements HistoryRepository {
     if (q.industry !== "all") params.set("industry", q.industry);
     if (q.focus) params.set("focus", q.focus);
     if (q.stage) params.set("stage", q.stage);
+    if (q.companyId) params.set("companyId", q.companyId);
     if (q.offset) params.set("offset", String(q.offset));
     const board = (
       await this.api.request<PipelineBoard>(`/pipeline?${params}`)
@@ -633,10 +640,12 @@ export class LiveHistoryRepository implements HistoryRepository {
     };
   }
   async movePipelineStage(companyId: string, stage: PipelineStage | null) {
+    // 쓰기 요청은 요청 식별자가 있어야 한다(없으면 "요청 식별자가 필요합니다"로 막힌다).
     await this.api.request(
       `/companies/${encodeURIComponent(companyId)}/pipeline-stage`,
       "PATCH",
       { stage },
+      crypto.randomUUID(),
     );
   }
   async searchCompanies(query: string) {

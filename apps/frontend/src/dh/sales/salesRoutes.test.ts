@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companyListKind, legacySalesRedirect } from "./salesRoutes";
+import { companyListKind, legacySalesRedirect, lensHref, sharedFiltersOf } from "./salesRoutes";
 import { salesPath } from "./salesApi";
 
 const go = (search: string) => legacySalesRedirect(new URLSearchParams(search))?.toString() ?? null;
@@ -26,5 +26,19 @@ describe("예전 수주 관리·기업 관리 주소", () => {
   it("앱 안 링크도 새 주소를 쓴다", () => {
     expect(salesPath.companies("c1")).toBe("/dh?view=sales-pipeline&lens=companies&historyCompany=c1");
     expect(salesPath.pipeline("27-1Q")).toBe("/dh?view=sales-pipeline&season=27-1Q");
+  });
+});
+
+describe("두 보기가 같이 쓰는 필터", () => {
+  const p = new URLSearchParams("view=sales-pipeline&season=27-1Q&q=토스&owner=m-2&prio=top&historyCompany=c1&projects=with");
+  it("보기를 바꿔도 검색어·담당자·우선순위는 남고, 열린 기업·목록 범위는 남지 않는다", () => {
+    expect(lensHref(p, "companies")).toBe("/dh?view=sales-pipeline&lens=companies&q=%ED%86%A0%EC%8A%A4&owner=m-2&prio=top");
+    expect(lensHref(new URLSearchParams("view=sales-pipeline&lens=companies&owner=m-2&season=27-1Q"), "board")).toBe(
+      "/dh?view=sales-pipeline&season=27-1Q&owner=m-2",
+    );
+  });
+  it("주소에서 읽는다(없으면 전체)", () => {
+    expect(sharedFiltersOf(p)).toEqual({ query: "토스", owner: "m-2", top: true });
+    expect(sharedFiltersOf(new URLSearchParams())).toEqual({ query: "", owner: "all", top: false });
   });
 });

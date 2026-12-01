@@ -1,14 +1,9 @@
 import { PersonName, RoundAvatar } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { Plus, Search, ArrowLeft } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Plus, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
 import { ListFilter } from "@/components/ui/list-filter";
 import {
   Sheet,
@@ -31,7 +26,11 @@ import { WorkspaceIconButton } from "@/components/ui/workspace-icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
-import { PrioritySelect, SalesLensSwitch, SalesTabs } from "../../sales/SalesParts";
+import { PrioritySelect, SalesTabs, SalesToolbar } from "../../sales/SalesParts";
+import { sharedFiltersOf } from "../../sales/salesRoutes";
+import { salesPath } from "../../sales/salesApi";
+import { EngagementDialog } from "./CrmDialogs";
+import { CompanyStage } from "./CompanyStage";
 import { CompanyProfile } from "../../sales/CompanyProfile";
 import { safeUrl } from "./contracts";
 import {
@@ -49,11 +48,8 @@ import {
   type HistoryRepository,
   type HistoryFilters as Filters,
   type HistorySend,
-  type PipelineCard,
-  pipelineStageLabel,
   SavedHistoryRefreshError,
 } from "./historyContracts";
-import { PipelineBoard, type BoardFilters } from "./PipelineBoard";
 import type { HistoryTab } from "./historyNavigation";
 import { ReplyStatusSection } from "./ReplyStatusSection";
 import type { ReplyRecordInput } from "./replyStatus";
@@ -65,7 +61,6 @@ import {
 import { ProjectCreateForm } from "../../../projects/components/ProjectCreateForm";
 import type { CreateProjectPayload } from "../../../projects/lib/projectForm";
 import { CompanyCrmPanel } from "./CompanyCrmPanel";
-import { CrmAgenda } from "./CrmAgenda";
 import "./history-workspace.css";
 
 // 만들기 폼 본문 → 목업 저장소도 알아듣는 이력 프로젝트(실서버는 command.create를 그대로 보낸다).
@@ -110,9 +105,6 @@ export interface HistoryMemory {
   scroll: Record<HistoryKind, { top: number; left: number }>;
   selected: Record<HistoryKind, string | null>;
   cursors: Record<HistoryKind, (string | null)[]>;
-  /** 기업 목록은 표가 기본이고, 예전 기업 관리 보드(기업 단계별)로 바꿀 수 있다. */
-  layout: "board" | "table";
-  board: BoardFilters;
 }
 export const createHistoryMemory = (): HistoryMemory => ({
   forms: {},
@@ -127,8 +119,6 @@ export const createHistoryMemory = (): HistoryMemory => ({
   },
   selected: { "contact-history": null, "collaboration-history": null },
   cursors: { "contact-history": [null], "collaboration-history": [null] },
-  layout: "table",
-  board: { owner: "all", industry: "all", focus: null },
 });
 function Status({
   label,
@@ -212,15 +202,6 @@ export function HistoryWorkspace({
   const [project, setProject] = useState<HistoryProject>();
   const [addingProject, setAddingProject] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(Boolean(selectedId));
-  const [layout, setLayout] = useState(
-    repository.loadPipeline ? memory.layout : "table",
-  );
-  // 예전 재수주 링크(collaboration-history)는 보드의 "프로젝트한 기업"으로 연다.
-  const [boardFilters, setBoardFilters] = useState<BoardFilters>(() =>
-    kind === "collaboration-history" && !memory.board.focus
-      ? { ...memory.board, focus: "projects" }
-      : memory.board,
-  );
   const [boardRefresh, setBoardRefresh] = useState(0);
   const [importingNotion, setImportingNotion] = useState(false);
   // 노션 "프로젝트 수주 현황"을 지금 가져온다(평소엔 10분마다 자동). 팀장·관리자만.
@@ -244,7 +225,20 @@ export function HistoryWorkspace({
       setImportingNotion(false);
     }
   };
-  const [openCard, setOpenCard] = useState<PipelineCard>();
+  const [addingDeal, setAddingDeal] = useState(false);
+  // 두 보기 공통 필터(검색어·담당자·우선순위 1–2)는 주소에 있다. 바뀌면 이 목록의 조회 조건에 넣는다.
+  const [params] = useSearchParams();
+  const shared = sharedFiltersOf(params);
+  useEffect(() => {
+    const priority = shared.top ? ("top" as const) : undefined;
+    if (filters.query === shared.query && filters.owner === shared.owner && filters.priority === priority) return;
+    if (live) setLoading(true);
+    memory.cursors[kind] = [null];
+    const next = { ...filters, query: shared.query, owner: shared.owner, priority, page: 1 };
+    memory.filters[kind] = next;
+    setFilters(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared.query, shared.owner, shared.top, kind]);
   const scroll = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
   const busy = useRef(false);
@@ -457,13 +451,14 @@ export function HistoryWorkspace({
   // 전체·없음은 contact-history 목록을 projects 범위로 조회한다.
   const collaboration = kind === "collaboration-history";
   const allScope = !collaboration && filters.projects !== "none";
+  const scope = collaboration ? "with" : (filters.projects ?? "all");
   const changeScope = (scope: string) => {
     if (busy.current) return;
     if (scope === "with") {
       if (!collaboration) void onTabChange("collaboration-history");
       return;
     }
-    const projects = scope === "none" ? "none" : "all";
+    const projects = scope === "none" ? "none" : scope === "recontact" ? "recontact" : "all";
     if (!collaboration) return updateFilter({ projects });
     memory.filters["contact-history"] = {
       ...memory.filters["contact-history"],
@@ -485,6 +480,8 @@ export function HistoryWorkspace({
     detailLoading ||
     (live && Boolean(selectedId) && detail?.id !== selectedId && !detailError);
   const actionPending = pending || refreshFailure;
+  // 열린 기업의 가장 최근 컨택(목록 줄에 실려 온다). 서랍에서 그 컨택 상세로 바로 간다.
+  const latestDeal = companies.find((c) => c.id === selectedId)?.list?.engagement ?? null;
   const start = async () => {
     if (await execute({ type: "start" })) setMode("compose");
   };
@@ -632,6 +629,11 @@ export function HistoryWorkspace({
           }
           actions={
             <div className="sales-actions">
+              {repository.crm && data && (
+                <Button variant="outline" onClick={() => setAddingDeal(true)}>
+                  <Plus size={15} /> 컨택 추가
+                </Button>
+              )}
               {data?.canManage && repository.crm && (
                 <Button variant="outline" disabled={importingNotion} onClick={() => void importFromNotion()}>
                   {importingNotion ? "노션에서 가져오는 중…" : "노션에서 가져오기"}
@@ -671,33 +673,29 @@ export function HistoryWorkspace({
           </div>
         ) : (
           <div className="hw-data-region">
-            <section className="hw-table-tools" aria-label="기업 검색 및 필터">
-              <SalesLensSwitch current="companies" />
-              <InputGroup className="hw-search">
-                <InputGroupAddon>
-                  <Search size={16} />
-                </InputGroupAddon>
-                <InputGroupInput
-                  aria-label="기업명 또는 설명 검색"
-                  placeholder="기업명 또는 설명 검색"
-                  value={filters.query}
-                  onChange={(e) => updateFilter({ query: e.target.value })}
-                />
-              </InputGroup>
-              {layout === "board" ? (
-                <div className="hw-tool-filters" />
-              ) : (
-              <div className="hw-tool-filters">
+            <SalesToolbar lens="companies" owners={boardOwners}>
                 <ListFilter
                   label="프로젝트 이력 필터"
-                  value={collaboration ? "with" : allScope ? "all" : "none"}
+                  value={scope}
                   options={[
                     { value: "all", label: "프로젝트 이력 전체" },
                     { value: "with", label: "프로젝트 있음" },
+                    { value: "recontact", label: `재수주 후보${data?.meta ? ` ${data.meta.recontactCount}` : ""}` },
                     { value: "none", label: "프로젝트 없음" },
                   ]}
                   onChange={changeScope}
                 />
+                {Boolean(data?.meta?.industries.length) && (
+                  <ListFilter
+                    label="산업 필터"
+                    value={filters.industry ?? "all"}
+                    options={[
+                      { value: "all", label: "전체 산업" },
+                      ...data!.meta!.industries.map((i) => ({ value: i, label: i })),
+                    ]}
+                    onChange={(industry) => updateFilter({ industry: industry === "all" ? undefined : industry })}
+                  />
+                )}
                 <ListFilter
                   label="분기 필터"
                   value={filters.quarter}
@@ -733,24 +731,6 @@ export function HistoryWorkspace({
                   ]}
                   onChange={(outcome) => updateFilter({ outcome })}
                 />
-                <ListFilter
-                  label="담당자 필터"
-                  value={filters.owner}
-                  options={[
-                    { value: "all", label: "전체 담당" },
-                    ...(live
-                      ? (data?.ownerFilter ?? data?.owners ?? []).map((owner) => ({
-                          value: owner.id,
-                          label: owner.name,
-                          icon: <RoundAvatar src={owner.photo} name={owner.name} size={16} />,
-                        }))
-                      : owners.map((owner) => ({
-                          value: owner,
-                          label: owner,
-                        }))),
-                  ]}
-                  onChange={(owner) => updateFilter({ owner })}
-                />
                 {(!live || !collaboration) && (
                   <ListFilter
                     label="이번 작업 필터"
@@ -780,61 +760,10 @@ export function HistoryWorkspace({
                     onChange={(sort) => updateFilter({ sort })}
                   />
                 )}
-              </div>
-              )}
-              {repository.loadPipeline && (
-                <div className="hw-layout-toggle" role="group" aria-label="기업 목록 보기 방식" title="단계별: 기업마다 기록으로 계산한 단계(직접 옮길 수 있음)·산업·재수주 후보 숫자">
-                  {(["board", "table"] as const).map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={layout === value}
-                      onClick={() => {
-                        memory.layout = value;
-                        setLayout(value);
-                      }}
-                    >
-                      {value === "board" ? "단계별" : "표"}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
+            </SalesToolbar>
             {error && !open && (
               <WorkspaceError message={error} onRetry={() => void retry()} />
             )}
-            {repository.crm && data && (
-              <CrmAgenda
-                api={repository.crm}
-                actor={data.actor}
-                members={crmMembers}
-                searchCompanies={searchCompanies}
-                refreshKey={boardRefresh}
-                onOpenCompany={(id) => {
-                  setOpenCard(undefined);
-                  openCompany(id);
-                }}
-                onChanged={() => setBoardRefresh((n) => n + 1)}
-              />
-            )}
-            {layout === "board" ? (
-              <PipelineBoard
-                repository={repository}
-                search={filters.query}
-                filters={boardFilters}
-                onFiltersChange={(next) => {
-                  memory.board = next;
-                  setBoardFilters(next);
-                }}
-                owners={boardOwners}
-                selectedId={drawerOpen ? selectedId : null}
-                refreshKey={boardRefresh}
-                onOpen={(card) => {
-                  setOpenCard(card);
-                  openCompany(card.id);
-                }}
-              />
-            ) : (
             <>
             <WorkspaceTable
               caption={`기업 관리 ${collaboration ? "프로젝트 있는" : allScope ? "전체" : "프로젝트 없는"} 기업 목록`}
@@ -938,7 +867,13 @@ export function HistoryWorkspace({
                       {c.list?.engagement ? (
                         // 우선순위를 고를 때 줄을 눌러 상세가 열리지 않게 막는다(드롭다운은 포털이라도 React 이벤트는 올라온다).
                         <span className="hw-deal-cell" onClick={(e) => e.stopPropagation()}>
-                          <Status label={dealStageLabels[c.list.engagement.stage ?? ""] ?? "단계 미정"} tone={dealStageTone(c.list.engagement.stage)} />
+                          <Link
+                            to={salesPath.deal(c.id, c.list.engagement.id)}
+                            className="hw-deal-link"
+                            title="이 기업의 컨택 상세(이번 시즌 보드 카드)로"
+                          >
+                            <Status label={dealStageLabels[c.list.engagement.stage ?? ""] ?? "단계 미정"} tone={dealStageTone(c.list.engagement.stage)} />
+                          </Link>
                           {repository.crm && (
                             <PrioritySelect
                               compact
@@ -959,7 +894,7 @@ export function HistoryWorkspace({
                           )}
                         </span>
                       ) : (
-                        <span className="hw-muted">{collaboration ? "—" : "컨택 없음"}</span>
+                        <span className="hw-muted">컨택 없음</span>
                       )}
                     </TableCell>
                     <TableCell>
@@ -1088,7 +1023,6 @@ export function HistoryWorkspace({
               }}
             />
             </>
-            )}
           </div>
         )}
       </main>
@@ -1268,17 +1202,23 @@ export function HistoryWorkspace({
                   />
                   <section className="hw-overview" aria-label="기업 개요">
                     <dl>
-                      {openCard?.id === selected.id && (
+                      <dt>기업 단계</dt>
+                      <dd>
+                        <CompanyStage
+                          repository={repository}
+                          companyId={selected.id}
+                          refreshKey={boardRefresh}
+                          onMoved={() => setBoardRefresh((n) => n + 1)}
+                        />
+                      </dd>
+                      {latestDeal && (
                         <>
-                          <dt>단계</dt>
+                          <dt>최근 컨택</dt>
                           <dd>
-                            <Status label={pipelineStageLabel(openCard.stage)} tone="info" />
-                            {openCard.override && (
-                              <span className="hw-muted">
-                                {" "}
-                                직접 옮김 · 기록 기준 {pipelineStageLabel(openCard.autoStage)}
-                              </span>
-                            )}
+                            <Link to={salesPath.deal(selected.id, latestDeal.id)} className="hw-deal-link">
+                              {dealStageLabels[latestDeal.stage ?? ""] ?? "단계 미정"}
+                              {latestDeal.priority ? ` · 우선 ${latestDeal.priority}` : ""} — 컨택 상세(시즌 보드 카드) 열기 →
+                            </Link>
                           </dd>
                         </>
                       )}
@@ -1288,6 +1228,8 @@ export function HistoryWorkspace({
                           <PersonName name={selected.sends[0].owner.name} photo={selected.sends[0].owner.photo} />
                         ) : latestProject(selected)?.ownerName ? (
                           <PersonName name={latestProject(selected)!.ownerName} photo={latestProject(selected)!.ownerPhoto} />
+                        ) : latestDeal?.owner ? (
+                          <PersonName name={latestDeal.owner.name} photo={latestDeal.owner.photo} />
                         ) : (
                           "미기록"
                         )}
@@ -1438,31 +1380,45 @@ export function HistoryWorkspace({
                     </ol>
                   </section>
                 </div>
-                <footer className="hw-composer-footer">
-                  {!data.round && (
-                    <p className="hw-block-reason">
-                      현재 수주 분기가 설정되지 않았습니다.
+                {/* 대협봇 메시지는 수주 회차가 열려 있거나 이미 이번 작업이 있을 때만 쓸 수 있다. 못 쓰면 단추 대신 이유만 짧게. */}
+                {selected.work || data.round ? (
+                  <footer className="hw-composer-footer">
+                    <Button disabled={actionPending} onClick={() => (selected.work ? setMode("compose") : void start())}>
+                      {selected.work?.sent
+                        ? "발송 기록 보기"
+                        : selected.work
+                          ? selected.work.owner.id === data.actor.id
+                            ? "이어서 작성"
+                            : "작업 보기"
+                          : "대협봇 메시지 작성"}
+                    </Button>
+                  </footer>
+                ) : (
+                  <footer className="hw-composer-footer hw-footer-note">
+                    <p className="hw-muted">
+                      대협봇 메시지는 수주 회차가 열려 있을 때 쓸 수 있어요.{" "}
+                      {data.canManage ? <Link to="/dh?view=settings">대협 설정에서 회차 열기</Link> : "팀장에게 회차를 열어 달라고 해 주세요."}
                     </p>
-                  )}
-                  <Button
-                    disabled={actionPending || (!selected.work && !data.round)}
-                    onClick={() =>
-                      selected.work ? setMode("compose") : void start()
-                    }
-                  >
-                    {selected.work?.sent
-                      ? "발송 기록 보기"
-                      : selected.work
-                        ? selected.work.owner.id === data.actor.id
-                          ? "이어서 작성"
-                          : "작업 보기"
-                        : "메시지 작성"}
-                  </Button>
-                </footer>
+                  </footer>
+                )}
               </>
             )}
         </SheetContent>
       </Sheet>
+      {repository.crm && data && (
+        <EngagementDialog
+          open={addingDeal}
+          onOpenChange={setAddingDeal}
+          api={repository.crm}
+          members={crmMembers}
+          actor={data.actor}
+          searchCompanies={searchCompanies}
+          onCreated={() => {
+            setBoardRefresh((n) => n + 1);
+            void load();
+          }}
+        />
+      )}
       <Toaster
         theme="light"
         className="ds-workspace ds-toaster"

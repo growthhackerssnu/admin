@@ -7,16 +7,24 @@ import { ApiError } from "@/dh/lib/errors";
 import { decodeSortCursor, encodeSortCursor, parseLimit } from "@/dh/lib/pagination";
 import { getActiveRound, serializeRound } from "@/dh/lib/rounds";
 import { prisma } from "@/lib/prisma";
+import { companyListMeta } from "@/dh/lib/humanReview/recontact";
 
 const queryInput = z.object({
   query: z.string().trim().max(200).optional(),
   targetQuarterId: z.string().min(1).optional(),
   outcome: z.enum(["pending", "in_discussion", "rejected", "unresolved", "unrecorded"]).optional(),
   previousOwnerId: z.string().min(1).optional(),
+  // 수주 관리 기업 목록의 담당자 필터: 가장 최근 컨택의 담당자 또는 이전 연락 담당자.
+  ownerId: z.string().min(1).optional(),
+  // 우선순위 1–2(시즌 보드의 같은 필터와 맞춘다): 가장 최근 컨택의 우선순위.
+  priority: z.enum(["top"]).optional(),
+  // 프로젝트의 산업 분류(예전 기업 단계 보드의 산업 필터).
+  industry: z.string().min(1).max(200).optional(),
   currentWork: z.enum(["all", "none", "mine", "others", "sent"]).default("all"),
   sort: z.enum(["lastSentAt_desc", "lastSentAt_asc", "name_asc"]).default("lastSentAt_desc"),
   // none: 수주·프로젝트 이력이 없는 기업만(예전 과거 컨택). all: 이력이 있는 모든 기업(기업 관리 전체).
-  projects: z.enum(["none", "all"]).default("none"),
+  // recontact: 재수주 후보(프로젝트가 2–4분기 전에 끝났고 이번 분기 연락이 없는 기업, recontact.ts).
+  projects: z.enum(["none", "all", "recontact"]).default("none"),
 });
 const sentCursor = z.object({ k: z.string().datetime(), id: z.string().min(1) });
 const nameCursor = z.object({ k: z.string(), id: z.string().min(1) });
@@ -54,14 +62,16 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const limit = parseLimit(searchParams);
   const cursorRaw = searchParams.get("cursor");
 
-  const round = await getActiveRound(prisma);
+  const [round, { recontactIds, meta }] = await Promise.all([getActiveRound(prisma), companyListMeta()]);
   const roundId = round?.id ?? null;
 
   const won = Prisma.sql`EXISTS (SELECT 1 FROM "dh"."outreaches" w WHERE w.company_id = c.id AND w.outcome_status = 'won')`;
   // 수주 관리 파이프라인과 같은 기업이 보이도록 컨택(노션 수주 현황에서 온 것 포함)만 있는 기업도 넣는다.
   const where: Prisma.Sql[] = q.projects === "all"
     ? [Prisma.sql`(ls.sent_at IS NOT NULL OR le.id IS NOT NULL OR ${won} OR COALESCE(pc.cnt, 0) > 0)`]
-    : [Prisma.sql`(ls.sent_at IS NOT NULL OR le.id IS NOT NULL)`, Prisma.sql`NOT ${won}`, Prisma.sql`COALESCE(pc.cnt, 0) = 0`];
+    : q.projects === "recontact"
+      ? [recontactIds.length ? Prisma.sql`c.id IN (${Prisma.join(recontactIds)})` : Prisma.sql`FALSE`]
+      : [Prisma.sql`(ls.sent_at IS NOT NULL OR le.id IS NOT NULL)`, Prisma.sql`NOT ${won}`, Prisma.sql`COALESCE(pc.cnt, 0) = 0`];
   // 최근 연락순: 마지막 발송과 컨택이 마지막으로 바뀐 때 중 늦은 쪽.
   const sortAt = Prisma.sql`COALESCE(GREATEST(ls.sent_at, le.updated_at), TIMESTAMP 'epoch')`;
   if (q.query) {
@@ -72,6 +82,10 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   if (q.outcome === "unrecorded") where.push(Prisma.sql`(p.outreach_id IS NOT NULL AND p.outcome_status IS NULL)`);
   else if (q.outcome) where.push(Prisma.sql`p.outcome_status = ${q.outcome}::"dh"."OutcomeStatus"`);
   if (q.previousOwnerId) where.push(Prisma.sql`p.owner_id = ${q.previousOwnerId}`);
+  if (q.ownerId) where.push(Prisma.sql`(le.owner_id = ${q.ownerId} OR p.owner_id = ${q.ownerId})`);
+  if (q.priority === "top") where.push(Prisma.sql`le.priority IN ('1', '2')`);
+  if (q.industry)
+    where.push(Prisma.sql`EXISTS (SELECT 1 FROM "dh"."past_projects" ip WHERE ip.company_id = c.id AND ip.industry_category = ${q.industry})`);
   if (q.currentWork === "none") where.push(Prisma.sql`cur.id IS NULL`);
   if (q.currentWork === "mine") where.push(Prisma.sql`cur.owner_id = ${member.id}`);
   if (q.currentWork === "others") where.push(Prisma.sql`(cur.id IS NOT NULL AND cur.owner_id <> ${member.id})`);
@@ -188,6 +202,9 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       }),
       page: { nextCursor, hasMore },
       currentRound: round ? serializeRound(round) : null,
+      // 목록 도구 줄: 프로젝트 이력 필터의 "재수주 후보" 숫자와 산업 필터 선택지.
+      meta,
+
     },
   };
 });

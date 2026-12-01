@@ -23,3 +23,26 @@ export function companyListKind(params: URLSearchParams): "contact-history" | "c
   if (params.get("view") !== "sales-pipeline" || lensOf(params) !== "companies") return null;
   return params.get("projects") === "with" ? "collaboration-history" : "contact-history";
 }
+
+// 두 보기(이번 시즌 / 전체 기업)가 같이 쓰는 필터: 검색어(q)·담당자(owner)·우선순위 1–2(prio=top).
+// 주소에 두어 보기를 바꿔도 그대로 남는다.
+export const sharedFilterKeys = ["q", "owner", "prio"] as const;
+export interface SharedFilters {
+  query: string;
+  owner: string;
+  top: boolean;
+}
+export const sharedFiltersOf = (params: URLSearchParams): SharedFilters => ({
+  query: params.get("q") ?? "",
+  owner: params.get("owner") || "all",
+  top: params.get("prio") === "top",
+});
+
+/** 보기 전환 링크: 시즌(이번 시즌 보기만)과 공통 필터는 들고 간다. 열린 기업·목록 범위는 두고 간다. */
+export function lensHref(params: URLSearchParams, lens: SalesLens): string {
+  const next = new URLSearchParams({ view: "sales-pipeline" });
+  if (lens === "companies") next.set("lens", "companies");
+  else if (params.get("season")) next.set("season", params.get("season")!);
+  for (const key of sharedFilterKeys) if (params.get(key)) next.set(key, params.get(key)!);
+  return `/dh?${next}`;
+}
