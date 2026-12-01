@@ -34,6 +34,10 @@ type Row = {
   cur_id: string | null;
   project_count: number;
   has_won: boolean;
+  eng_id: string | null;
+  eng_stage: string | null;
+  eng_priority: string | null;
+  eng_owner_id: string | null;
 };
 
 // 연락 이력: 발송 이력이 있고 수주 완료·프로젝트 이력이 없는 기업을 기업당 한 행으로 돌려준다.
@@ -54,10 +58,12 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const roundId = round?.id ?? null;
 
   const won = Prisma.sql`EXISTS (SELECT 1 FROM "dh"."outreaches" w WHERE w.company_id = c.id AND w.outcome_status = 'won')`;
+  // 수주 관리 파이프라인과 같은 기업이 보이도록 컨택(노션 수주 현황에서 온 것 포함)만 있는 기업도 넣는다.
   const where: Prisma.Sql[] = q.projects === "all"
-    ? [Prisma.sql`(ls.sent_at IS NOT NULL OR ${won} OR COALESCE(pc.cnt, 0) > 0)`]
-    : [Prisma.sql`ls.sent_at IS NOT NULL`, Prisma.sql`NOT ${won}`, Prisma.sql`COALESCE(pc.cnt, 0) = 0`];
-  const sortAt = Prisma.sql`COALESCE(ls.sent_at, TIMESTAMP 'epoch')`;
+    ? [Prisma.sql`(ls.sent_at IS NOT NULL OR le.id IS NOT NULL OR ${won} OR COALESCE(pc.cnt, 0) > 0)`]
+    : [Prisma.sql`(ls.sent_at IS NOT NULL OR le.id IS NOT NULL)`, Prisma.sql`NOT ${won}`, Prisma.sql`COALESCE(pc.cnt, 0) = 0`];
+  // 최근 연락순: 마지막 발송과 컨택이 마지막으로 바뀐 때 중 늦은 쪽.
+  const sortAt = Prisma.sql`COALESCE(GREATEST(ls.sent_at, le.updated_at), TIMESTAMP 'epoch')`;
   if (q.query) {
     const like = `%${q.query.replace(/[\\%_]/g, "\\$&")}%`;
     where.push(Prisma.sql`(c.name ILIKE ${like} OR c.product ILIKE ${like})`);
@@ -107,14 +113,20 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       GROUP BY o.company_id
     ), pc AS (
       SELECT company_id, COUNT(*)::int AS cnt FROM "dh"."past_projects" GROUP BY company_id
+    ), le AS (
+      SELECT DISTINCT ON (company_id) company_id, id, stage, priority, owner_id, updated_at
+      FROM "dh"."engagements"
+      ORDER BY company_id, started_at DESC, id DESC
     )
     SELECT c.id AS company_id, c.name, c.product AS description, ${sortAt} AS last_sent_at,
            p.outreach_id AS prev_outreach_id, p.sent_at AS prev_sent_at, p.target_quarter_id AS prev_quarter_id,
            p.owner_id AS prev_owner_id, p.outcome_status::text AS prev_outcome, cur.id AS cur_id,
-           COALESCE(pc.cnt, 0) AS project_count, ${won} AS has_won
+           COALESCE(pc.cnt, 0) AS project_count, ${won} AS has_won,
+           le.id AS eng_id, le.stage::text AS eng_stage, le.priority AS eng_priority, le.owner_id AS eng_owner_id
     FROM "dh"."companies" c
     LEFT JOIN last_sent ls ON ls.company_id = c.id
     LEFT JOIN pc ON pc.company_id = c.id
+    LEFT JOIN le ON le.company_id = c.id
     LEFT JOIN prev p ON p.company_id = c.id
     LEFT JOIN "dh"."outreaches" cur ON cur.company_id = c.id AND ${currentJoin}
     WHERE ${Prisma.join(where, " AND ")}
@@ -125,7 +137,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const page = hasMore ? rows.slice(0, limit) : rows;
   const [owners, works] = await Promise.all([
     prisma.member.findMany({
-      where: { id: { in: page.flatMap((row) => (row.prev_owner_id ? [row.prev_owner_id] : [])) } },
+      where: { id: { in: page.flatMap((row) => [row.prev_owner_id, row.eng_owner_id].filter((id): id is string => Boolean(id))) } },
       select: { id: true, displayName: true },
     }),
     prisma.outreach.findMany({
@@ -151,6 +163,15 @@ export const GET = withListupApiHandler(async (req, { member }) => {
           company: { id: row.company_id, name: row.name, description: row.description },
           projectCount: row.project_count ?? 0,
           hasWon: Boolean(row.has_won),
+          // 가장 최근 컨택(수주 관리 파이프라인의 카드). 목록에서 단계·우선순위를 함께 본다.
+          engagement: row.eng_id
+            ? {
+                id: row.eng_id,
+                stage: row.eng_stage,
+                priority: row.eng_priority,
+                owner: row.eng_owner_id ? { id: row.eng_owner_id, name: ownerName.get(row.eng_owner_id) ?? "" } : null,
+              }
+            : null,
           previousContact: row.prev_outreach_id && row.prev_sent_at && row.prev_quarter_id && row.prev_owner_id
             ? {
                 outreachId: row.prev_outreach_id,

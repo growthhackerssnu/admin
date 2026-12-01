@@ -1,4 +1,5 @@
 import type { Actor, Recipient } from "./contracts";
+import type { CompanyProfileData } from "../../sales/salesApi";
 import {
   HumanReviewApi,
   type HumanReviewTransport,
@@ -97,6 +98,7 @@ type Detail = {
   company: Company;
   contacts: HistoryRecipient[];
   researchSummary: string | null;
+  profile?: CompanyProfileData | null;
   events: Event[];
   currentWork: HistoryWorkSummary | null;
   page: Page;
@@ -122,6 +124,7 @@ type ContactRow = {
   currentWork: HistoryWorkSummary | null;
   projectCount?: number;
   hasWon?: boolean;
+  engagement?: { id: string; stage: string | null; priority: string | null; owner: Actor | null } | null;
 };
 type CollaborationRow = {
   company: Company;
@@ -397,6 +400,7 @@ export class LiveHistoryRepository implements HistoryRepository {
           currentWork: row.currentWork && { ...row.currentWork, owner: this.person(row.currentWork.owner) },
           projectCount: row.projectCount ?? 0,
           hasWon: row.hasWon ?? false,
+          engagement: row.engagement && { ...row.engagement, owner: row.engagement.owner && this.person(row.engagement.owner) },
           ...(previous
             ? {
                 previousContact: {
@@ -585,6 +589,7 @@ export class LiveHistoryRepository implements HistoryRepository {
     const c = emptyCompany(detail.company);
     c.contacts = detail.contacts.map((r) => ({ ...r, title: r.title ?? "" }));
     c.research = detail.researchSummary;
+    c.profile = detail.profile ?? null;
     c.sends = sends;
     c.projects = projects.map((p) => this.project(p, c.contacts));
     c.work = work ? this.work(work.data, sends) : null;

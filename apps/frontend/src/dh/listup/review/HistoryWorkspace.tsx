@@ -29,10 +29,10 @@ import {
 } from "@/components/ui/workspace-status";
 import { WorkspaceIconButton } from "@/components/ui/workspace-icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { ShellToolbar } from "@/components/ui/app-shell";
-import { DhWorkspaceNavigation } from "./DhWorkspaceNavigation";
-import { SalesTabs } from "../../sales/SalesParts";
+import { AppShell, useAppRole } from "@/components/ui/app-shell";
+import { PageHeader } from "@/components/ui/page-header";
+import { PrioritySelect, SalesLensSwitch, SalesTabs } from "../../sales/SalesParts";
+import { CompanyProfile } from "../../sales/CompanyProfile";
 import { safeUrl } from "./contracts";
 import {
   canRecordReply,
@@ -54,7 +54,7 @@ import {
   SavedHistoryRefreshError,
 } from "./historyContracts";
 import { PipelineBoard, type BoardFilters } from "./PipelineBoard";
-import { historyTabs, type HistoryTab } from "./historyNavigation";
+import type { HistoryTab } from "./historyNavigation";
 import { ReplyStatusSection } from "./ReplyStatusSection";
 import type { ReplyRecordInput } from "./replyStatus";
 import { HistoryComposer, type ComposerForms } from "./HistoryComposer";
@@ -110,7 +110,7 @@ export interface HistoryMemory {
   scroll: Record<HistoryKind, { top: number; left: number }>;
   selected: Record<HistoryKind, string | null>;
   cursors: Record<HistoryKind, (string | null)[]>;
-  /** 기업 관리는 보드가 기본이고 표로 바꿀 수 있다. */
+  /** 기업 목록은 표가 기본이고, 예전 기업 관리 보드(기업 단계별)로 바꿀 수 있다. */
   layout: "board" | "table";
   board: BoardFilters;
 }
@@ -127,7 +127,7 @@ export const createHistoryMemory = (): HistoryMemory => ({
   },
   selected: { "contact-history": null, "collaboration-history": null },
   cursors: { "contact-history": [null], "collaboration-history": [null] },
-  layout: "board",
+  layout: "table",
   board: { owner: "all", industry: "all", focus: null },
 });
 function Status({
@@ -165,6 +165,19 @@ function previousSend(company: HistoryCompany) {
   return company.sends.find((send) => send.id !== company.work?.sent?.id);
 }
 
+const emptyProfile = { summary: null, website: null, domain: null, industries: [], researchedAt: null, missing: [], claims: [], sources: [] };
+// 목록의 수주 단계(가장 최근 컨택). 시즌 보드의 칸 이름과 맞춘다.
+const dealStageLabels: Record<string, string> = {
+  candidate: "발굴",
+  contacted: "연락함",
+  discussing: "논의 중",
+  won: "확정",
+  completed: "프로젝트 완료",
+  closed: "무산",
+};
+const dealStageTone = (stage: string | null): WorkspaceTone =>
+  stage === "won" || stage === "completed" ? "success" : stage === "closed" ? "danger" : stage === "discussing" ? "info" : "neutral";
+
 // A drawer opened within this window of its last fetch (or prefetch) skips the network.
 const DETAIL_MAX_AGE_MS = 60_000;
 
@@ -185,6 +198,7 @@ export function HistoryWorkspace({
   onSelect: (id: string | null) => void;
   scenario?: string;
 }) {
+  const role = useAppRole();
   const [data, setData] = useState<HistoryData>();
   const [loading, setLoading] = useState(repository.mode !== "unavailable");
   const [error, setError] = useState("");
@@ -602,31 +616,44 @@ export function HistoryWorkspace({
       ).values(),
     ];
   return (
-    <SidebarProvider
-      defaultOpen
-      className="ds-workspace dw-section-workspace uw-shell hw-shell"
-    >
-      <DhWorkspaceNavigation
-        value={kind}
-        onChange={onTabChange}
-        canManageOps={data?.canManage}
-      />
-      <SidebarInset className="uw-inset hw-inset">
-        <ShellToolbar>
-          <h1 className="ds-section-page-title">
-            {historyTabs.find((tab) => tab.value === kind)?.label}
-          </h1>
-          {repository.mode === "mock" && (
-            <WorkspaceStatus className="hw-mock-label">
-              목업 데이터
-            </WorkspaceStatus>
-          )}
-          <span className="hw-top-meta">
-            {repository.mode === "preview" ? "개발용 예시 데이터" : ""}
-            {data?.round && <span>{quarterLabel(data.round.quarter)}</span>}
-          </span>
-        </ShellToolbar>
-        <div className="hw-sales-tabs"><SalesTabs current="companies" /></div>
+    <AppShell role={role} current="dhSales">
+      <main className="sales-page dw-section-workspace hw-page">
+        <PageHeader
+          eyebrow="대외협력"
+          title="수주 관리"
+          subtitle={
+            (repository.mode !== "live" || data?.round) && (
+              <span className="hw-top-meta">
+                {repository.mode === "mock" && <WorkspaceStatus className="hw-mock-label">목업 데이터</WorkspaceStatus>}
+                {repository.mode === "preview" ? "개발용 예시 데이터" : ""}
+                {data?.round && <span>대협봇 회차 {quarterLabel(data.round.quarter)}</span>}
+              </span>
+            )
+          }
+          actions={
+            <div className="sales-actions">
+              {data?.canManage && repository.crm && (
+                <Button variant="outline" disabled={importingNotion} onClick={() => void importFromNotion()}>
+                  {importingNotion ? "노션에서 가져오는 중…" : "노션에서 가져오기"}
+                </Button>
+              )}
+              {data?.canManage && (
+                <Button
+                  onClick={() => {
+                    onSelect(null);
+                    setAddingProject(true);
+                    setMode("project");
+                    setProject(undefined);
+                  }}
+                >
+                  <Plus size={15} />
+                  협업 추가
+                </Button>
+              )}
+            </div>
+          }
+        />
+        <SalesTabs current="pipeline" />
         {repository.mode === "unavailable" ? (
           <div className="hw-unavailable">
             <Empty>
@@ -644,7 +671,8 @@ export function HistoryWorkspace({
           </div>
         ) : (
           <div className="hw-data-region">
-            <section className="hw-table-tools" aria-label="이력 검색 및 필터">
+            <section className="hw-table-tools" aria-label="기업 검색 및 필터">
+              <SalesLensSwitch current="companies" />
               <InputGroup className="hw-search">
                 <InputGroupAddon>
                   <Search size={16} />
@@ -755,7 +783,7 @@ export function HistoryWorkspace({
               </div>
               )}
               {repository.loadPipeline && (
-                <div className="hw-layout-toggle" role="group" aria-label="보기 방식">
+                <div className="hw-layout-toggle" role="group" aria-label="기업 목록 보기 방식" title="단계별: 기업마다 기록으로 계산한 단계(직접 옮길 수 있음)·산업·재수주 후보 숫자">
                   {(["board", "table"] as const).map((value) => (
                     <button
                       key={value}
@@ -766,29 +794,10 @@ export function HistoryWorkspace({
                         setLayout(value);
                       }}
                     >
-                      {value === "board" ? "보드" : "표"}
+                      {value === "board" ? "단계별" : "표"}
                     </button>
                   ))}
                 </div>
-              )}
-              {data?.canManage && repository.crm && (
-                <Button size="sm" variant="outline" disabled={importingNotion} onClick={() => void importFromNotion()}>
-                  {importingNotion ? "노션에서 가져오는 중…" : "노션에서 가져오기"}
-                </Button>
-              )}
-              {data?.canManage && (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    onSelect(null);
-                    setAddingProject(true);
-                    setMode("project");
-                    setProject(undefined);
-                  }}
-                >
-                  <Plus size={15} />
-                  협업 추가
-                </Button>
               )}
             </section>
             {error && !open && (
@@ -831,6 +840,7 @@ export function HistoryWorkspace({
               caption={`기업 관리 ${collaboration ? "프로젝트 있는" : allScope ? "전체" : "프로젝트 없는"} 기업 목록`}
               columns={[
                 { key: "company", label: "기업" },
+                { key: "deal", label: "수주 단계 · 우선" },
                 {
                   key: "latest",
                   label: collaboration ? "최근 프로젝트" : "최근 연락",
@@ -923,6 +933,34 @@ export function HistoryWorkspace({
                           {c.description}
                         </span>
                       </button>
+                    </TableCell>
+                    <TableCell>
+                      {c.list?.engagement ? (
+                        // 우선순위를 고를 때 줄을 눌러 상세가 열리지 않게 막는다(드롭다운은 포털이라도 React 이벤트는 올라온다).
+                        <span className="hw-deal-cell" onClick={(e) => e.stopPropagation()}>
+                          <Status label={dealStageLabels[c.list.engagement.stage ?? ""] ?? "단계 미정"} tone={dealStageTone(c.list.engagement.stage)} />
+                          {repository.crm && (
+                            <PrioritySelect
+                              compact
+                              label={`${c.name} 우선순위`}
+                              value={c.list.engagement.priority}
+                              onSave={async (priority) => {
+                                await repository.crm!.updateEngagement(c.list!.engagement!.id, { priority });
+                                setData((d) =>
+                                  d && {
+                                    ...d,
+                                    companies: d.companies.map((x) =>
+                                      x.id === c.id && x.list?.engagement ? { ...x, list: { ...x.list, engagement: { ...x.list.engagement, priority } } } : x,
+                                    ),
+                                  },
+                                );
+                              }}
+                            />
+                          )}
+                        </span>
+                      ) : (
+                        <span className="hw-muted">{collaboration ? "—" : "컨택 없음"}</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       {collaboration ? (
@@ -1053,7 +1091,7 @@ export function HistoryWorkspace({
             )}
           </div>
         )}
-      </SidebarInset>
+      </main>
       <Sheet
         open={open}
         modal={false}
@@ -1224,6 +1262,10 @@ export function HistoryWorkspace({
             !detailError && (
               <>
                 <div className="hw-drawer-scroll">
+                  <CompanyProfile
+                    profile={selected.profile ?? (live ? undefined : selected.research ? { ...emptyProfile, summary: selected.research } : null)}
+                    loading={live && selected.profile === undefined}
+                  />
                   <section className="hw-overview" aria-label="기업 개요">
                     <dl>
                       {openCard?.id === selected.id && (
@@ -1274,11 +1316,6 @@ export function HistoryWorkspace({
                         )}
                       </dd>
                     </dl>
-                    {selected.research && (
-                      <WorkspaceDisclosure label="저장된 기업 정보">
-                        <p>{selected.research}</p>
-                      </WorkspaceDisclosure>
-                    )}
                   </section>
                   {repository.crm && (
                     <CompanyCrmPanel
@@ -1431,7 +1468,7 @@ export function HistoryWorkspace({
         className="ds-workspace ds-toaster"
         position="bottom-right"
       />
-    </SidebarProvider>
+    </AppShell>
   );
 }
 

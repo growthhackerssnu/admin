@@ -54,13 +54,31 @@ describe("GET /contact-history", () => {
       row("c"),
     ]);
     const result = await list("projects=all&limit=2");
-    expect(sql()).toContain("(ls.sent_at IS NOT NULL OR EXISTS");
+    expect(sql()).toContain("(ls.sent_at IS NOT NULL OR le.id IS NOT NULL OR EXISTS");
     expect(sql()).not.toContain("COALESCE(pc.cnt, 0) = 0");
     expect(sql()).toContain("LEFT JOIN last_sent ls");
     expect(result.body.data.map((item) => [item.projectCount, item.hasWon])).toEqual([[2, true], [1, false]]);
     expect(result.body.page.hasMore).toBe(true);
     const cursor = JSON.parse(Buffer.from(result.body.page.nextCursor!, "base64url").toString());
     expect(cursor).toMatchObject({ k: "1970-01-01T00:00:00.000Z", id: "b" });
+  });
+
+  it("컨택(노션 수주 현황)만 있는 기업도 넣고, 가장 최근 컨택의 단계·우선순위·담당자를 싣는다", async () => {
+    mocks.prisma.member.findMany.mockResolvedValue([{ id: "m-2", displayName: "김민수" }]);
+    mocks.prisma.$queryRaw.mockResolvedValue([
+      row("a", { eng_id: "e1", eng_stage: "discussing", eng_priority: "1", eng_owner_id: "m-2" }),
+      row("b"),
+    ]);
+    const result = await list("projects=all");
+    expect(sql()).toContain("LEFT JOIN le ON le.company_id = c.id");
+    expect(sql()).toContain("GREATEST(ls.sent_at, le.updated_at)");
+    expect(result.body.data.map((item) => item.engagement)).toEqual([
+      { id: "e1", stage: "discussing", priority: "1", owner: { id: "m-2", name: "김민수" } },
+      null,
+    ]);
+    // 프로젝트 없음 범위도 컨택만 있는 기업을 넣는다.
+    await list("");
+    expect((mocks.prisma.$queryRaw.mock.calls[1]?.[0] as Prisma.Sql).sql).toContain("(ls.sent_at IS NOT NULL OR le.id IS NOT NULL)");
   });
 
   it("rejects an unknown projects value", async () => {

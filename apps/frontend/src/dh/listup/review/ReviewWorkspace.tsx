@@ -36,6 +36,7 @@ import type { HistoryTab } from "./historyNavigation";
 import type { HistoryRepository } from "./historyContracts";
 import "./history-workspace.css";
 import "./review.css";
+import { companyListKind } from "../../sales/salesRoutes";
 
 export default function ReviewWorkspace({
   repository = previewRepository,
@@ -72,9 +73,10 @@ export default function ReviewWorkspace({
   const active = useRef(true);
   const operation = useRef<{ signature: string; key: string }>();
   const [query, setQuery] = useState(params.get("q") ?? "");
-  // 수주 관리의 기업 탭(view=sales-companies)은 예전 기업 관리(contact-history) 목록 그대로다.
+  // 수주 관리 파이프라인의 기업 목록(view=sales-pipeline&lens=companies)은 예전 기업 관리 목록이다.
+  // projects=with(프로젝트 있음)는 예전 재수주 목록(collaboration-history)을 쓴다.
   const view = params.get("view") ?? "review";
-  const tab = view === "sales-companies" ? "contact-history" : view;
+  const tab = companyListKind(params) ?? view;
   const filter = params.get("filter") ?? "ready";
   const page = Math.max(1, Number(params.get("page")) || 1);
   const selected = data?.candidates.find(
@@ -339,7 +341,9 @@ export default function ReviewWorkspace({
   const openMessage = (id: string) =>
     navigate({ message: null, candidate: id, view: "review", owner: candidates.find(item => item.id === id)?.owner?.id === actor.id ? params.get("owner") : "all" });
   const changeTab = (next: HistoryTab) => navigate({
-    view: next === "contact-history" ? "sales-companies" : next,
+    view: next === "review" ? "review" : "sales-pipeline",
+    lens: next === "review" ? null : "companies",
+    projects: next === "collaboration-history" ? "with" : null,
     message: null,
     historyCompany: next === "review" ? null : historyMemory.current.selected[next],
   });

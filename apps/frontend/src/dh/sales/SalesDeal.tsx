@@ -16,9 +16,11 @@ import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonName } from "@/components/ui/person-avatar";
-import { activityLabels, localDateTime, priorityLabels, sourceLabels, type Activity, type CompanyCrm, type Priority } from "../listup/review/crm";
+import { activityLabels, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
 import { AssignDialog, MoveDialog, NextActionDialog, copyText } from "./SalesDialogs";
+import { PrioritySelect } from "./SalesParts";
+import { CompanyProfile } from "./CompanyProfile";
 import {
   SalesApi,
   addDays,
@@ -33,6 +35,7 @@ import {
   type LostReason,
   type SalesBoard,
   type SalesColumn,
+  type CompanyProfileData,
 } from "./salesApi";
 
 type Project = Awaited<ReturnType<SalesApi["projects"]>>[number];
@@ -61,6 +64,7 @@ export function SalesDeal() {
   const [crm, setCrm] = useState<CompanyCrm | null>(null);
   const [board, setBoard] = useState<SalesBoard | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [profile, setProfile] = useState<CompanyProfileData | null>();
   const [people, setPeople] = useState<{ me: Actor; members: Actor[] } | null>(null);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher" | "owner">(null);
@@ -79,6 +83,11 @@ export function SalesDeal() {
     }
   }, [api, companyId, id]);
   useEffect(() => { void reload(); }, [reload]);
+  // "이 기업은"은 컨택과 따로 불러온다(느려도 화면을 막지 않게). 실패하면 빈 상태로 둔다.
+  useEffect(() => {
+    if (!companyId) return;
+    void api.profile(companyId).then(setProfile, () => setProfile(null));
+  }, [api, companyId]);
   useEffect(() => { void api.members().then(setPeople).catch(() => setPeople(null)); }, [api]);
 
   const engagement = crm?.engagements.find((e) => e.id === id) ?? null;
@@ -124,11 +133,14 @@ export function SalesDeal() {
                 <div className="sales-deal-meta-line">
                   {engagement.targetQuarter && <WorkspaceStatus tone="info">{seasonOfQuarter(engagement.targetQuarter)}</WorkspaceStatus>}
                   <WorkspaceStatus>출처: {sourceLabels[engagement.source]}</WorkspaceStatus>
-                  {engagement.priority && (
-                    <WorkspaceStatus tone={engagement.priority === "1" ? "success" : "neutral"}>
-                      우선 {priorityLabels[engagement.priority as Priority].replace(/^\S+ /, `${engagement.priority} · `)}
-                    </WorkspaceStatus>
-                  )}
+                  <PrioritySelect
+                    label="우선순위"
+                    value={engagement.priority}
+                    onSave={async (priority) => {
+                      await api.patch(id, { priority });
+                      setCrm((c) => c && { ...c, engagements: c.engagements.map((x) => (x.id === id ? { ...x, priority } : x)) });
+                    }}
+                  />
                   {column === "lost" && <WorkspaceStatus tone="danger">무산</WorkspaceStatus>}
                   <span>
                     {lastTouch ? `마지막 연락 ${daysAgo(lastTouch)}일 전` : ""}
@@ -173,6 +185,9 @@ export function SalesDeal() {
 
             <div className="sales-columns">
               <div className="sales-main">
+                <div className="sales-card">
+                  <CompanyProfile profile={profile} loading={profile === undefined} />
+                </div>
                 <section className="sales-card sales-next" data-empty={!engagement.nextAction || undefined} aria-label="다음 할 일">
                   <div className="sales-next-head">
                     <h2>다음 할 일</h2>

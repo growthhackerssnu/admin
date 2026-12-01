@@ -1,16 +1,21 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
+import { priorities, priorityLabels, type Priority } from "../listup/review/crm";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { salesPath, type SalesBoard } from "./salesApi";
 import "./sales.css";
 
-/** 수주 관리 안의 탭. 기업 관리(기업·컨택 이력·기업 상세)를 "기업" 탭으로 합쳤다. */
-export function SalesTabs({ current, season, count }: { current: "home" | "pipeline" | "companies"; season?: string; /** 오늘 할 일 개수 */ count?: number }) {
+/**
+ * 수주 관리 안의 탭: 오늘 할 일 · 파이프라인. 예전 "기업" 탭(기업 관리)은 파이프라인의 "기업 목록" 보기로 합쳤다
+ * (같은 기업들을 시즌 컨택 보드로 보느냐, 기업 하나당 한 줄로 보느냐의 차이라서).
+ */
+export function SalesTabs({ current, season, count }: { current: "home" | "pipeline"; season?: string; /** 오늘 할 일 개수 */ count?: number }) {
   const tabs = [
     { key: "home", label: "오늘 할 일", to: salesPath.home(season) },
     { key: "pipeline", label: "파이프라인", to: salesPath.pipeline(season) },
-    { key: "companies", label: "기업", to: salesPath.companies() },
   ] as const;
   return (
     <nav className="sales-tabs" aria-label="수주 관리">
@@ -91,5 +96,82 @@ export function GoalCard({ board }: { board: SalesBoard }) {
         ))}
       </dl>
     </section>
+  );
+}
+
+/** 파이프라인 보기: 이번 시즌 컨택 보드 / 기업 목록(기업당 한 줄, 시즌과 상관없이 전체). */
+export function SalesLensSwitch({ current, season }: { current: "board" | "companies"; season?: string }) {
+  const lenses = [
+    { key: "board", label: "시즌 보드", to: salesPath.pipeline(season) },
+    { key: "companies", label: "기업 목록", to: salesPath.companies() },
+  ] as const;
+  return (
+    <nav className="sales-lens" aria-label="파이프라인 보기">
+      {lenses.map((l) => (
+        <Link key={l.key} to={l.to} aria-current={l.key === current ? "page" : undefined}>{l.label}</Link>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * 우선순위(노션 수주 현황의 "우선순위"). 고르면 바로 저장하고, 서버가 노션에도 반영한다(PATCH /engagements/{id}).
+ * compact: 카드·줄 안에서 "우선 2"처럼 짧게 보인다. 펼치면 노션 선택지 이름 전체가 보인다.
+ */
+export function PrioritySelect({
+  value,
+  onSave,
+  compact = false,
+  disabled,
+  label,
+}: {
+  value: string | null;
+  onSave: (priority: Priority | null) => Promise<unknown>;
+  compact?: boolean;
+  disabled?: boolean;
+  /** 화면 낭독기용 이름(예: "토스뱅크 우선순위"). */
+  label: string;
+}) {
+  const [shown, setShown] = useState(value);
+  const [pending, setPending] = useState(false);
+  useEffect(() => setShown(value), [value]);
+  const known = shown && shown in priorityLabels ? (shown as Priority) : null;
+  return (
+    <Select
+      value={known ?? "none"}
+      disabled={disabled || pending}
+      onValueChange={async (v) => {
+        const next = v === "none" ? null : (v as Priority);
+        const before = shown;
+        setShown(next);
+        setPending(true);
+        try {
+          await onSave(next);
+          toast.success(`우선순위를 ${next ? priorityLabels[next] : "미정"}(으)로 바꿨어요. 노션에도 반영돼요.`);
+        } catch (e) {
+          setShown(before);
+          toast.error(e instanceof Error ? e.message : "우선순위를 바꾸지 못했습니다.");
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={label}
+        title={known ? `우선순위 ${priorityLabels[known]} · 눌러서 바꾸기` : "우선순위 미정 · 눌러서 정하기"}
+        className="sales-priority"
+        data-compact={compact || undefined}
+        data-level={known ?? "none"}
+      >
+        <SelectValue>{compact ? `우선 ${known ?? "–"}` : known ? priorityLabels[known] : "우선순위 미정"}</SelectValue>
+      </SelectTrigger>
+      <SelectContent className="dw-select-content">
+        <SelectItem value="none">미정</SelectItem>
+        {priorities.map((p) => (
+          <SelectItem key={p} value={p}>{priorityLabels[p]}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

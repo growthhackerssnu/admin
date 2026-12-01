@@ -58,6 +58,17 @@ export interface SalesBoard {
   lost: { reason: string; count: number }[];
   moveDefaults: Record<SalesColumn, { action: string; dueDate: string }>;
 }
+/** 기업 상세 맨 위 "이 기업은"(서버 src/dh/lib/crm/companyProfile.ts). */
+export interface CompanyProfileData {
+  summary: string | null;
+  website: string | null;
+  domain: string | null;
+  industries: string[];
+  researchedAt: string | null;
+  missing: string[];
+  claims: { category: string; content: string; basis: "reported_fact" | "inference"; sources: { url: string; title: string }[] }[];
+  sources: { url: string; title: string; publishedAt: string | null; cited: boolean }[];
+}
 export interface MoveInput {
   column: SalesColumn;
   nextAction?: string | null;
@@ -257,6 +268,11 @@ export class SalesApi {
     );
     return res.data.projects;
   }
+  /** 기업 상세의 "이 기업은"(대협봇 기업 정보·사전조사). 이력 응답의 profile만 쓴다. */
+  async profile(companyId: string) {
+    const res = await this.api.request<{ profile?: CompanyProfileData }>(`/companies/${encodeURIComponent(companyId)}/history?limit=1`);
+    return res.data.profile ?? null;
+  }
   async searchCompanies(query: string) {
     if (!query.trim()) return [];
     const res = await this.api.request<{ id: string; name: string; description?: string | null }[]>(
@@ -270,6 +286,6 @@ export const salesPath = {
   home: (season?: string) => `/dh?view=sales${season ? `&season=${encodeURIComponent(season)}` : ""}`,
   pipeline: (season?: string) => `/dh?view=sales-pipeline${season ? `&season=${encodeURIComponent(season)}` : ""}`,
   deal: (companyId: string, id: string) => `/dh?view=sales-deal&company=${encodeURIComponent(companyId)}&id=${encodeURIComponent(id)}`,
-  /** 기업 탭(예전 기업 관리). company를 주면 그 기업 상세가 열린다. */
-  companies: (companyId?: string) => `/dh?view=sales-companies${companyId ? `&historyCompany=${encodeURIComponent(companyId)}` : ""}`,
+  /** 파이프라인의 기업 목록(예전 기업 탭·기업 관리). companyId를 주면 그 기업 상세가 열린다. */
+  companies: (companyId?: string) => `/dh?view=sales-pipeline&lens=companies${companyId ? `&historyCompany=${encodeURIComponent(companyId)}` : ""}`,
 };
