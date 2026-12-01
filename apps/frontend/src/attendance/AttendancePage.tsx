@@ -1,15 +1,5 @@
-import {
-  App as AntApp,
-  Alert,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Popover,
-  Segmented,
-  Select,
-  Skeleton,
-} from "antd";
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
+import { toast } from "sonner";
 import {
   useCallback,
   useEffect,
@@ -19,11 +9,15 @@ import {
 } from "react";
 import { CalendarDays, List, Pencil, Plus, Settings, Trash2 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PersonLink } from "../lib/PersonLink";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { PersonSelect } from "@/components/ui/person-select";
 import { attendanceApi, type AttendanceInput } from "../nut/api";
-import { dateLabel, defaultDate, money } from "../nut/shared";
+import { Choice, Notice, NumberInput, PlainSelect, dateLabel, defaultDate, money } from "../nut/shared";
 import type {
   AttendanceData,
   AttendanceRecord,
@@ -40,7 +34,6 @@ export default function AttendancePage() {
   const [recordView, setRecordView] = useState<"list" | "calendar">("calendar");
   // 달력에서 날짜를 우클릭(또는 두 번 클릭)해 연 기록 추가 창의 날짜.
   const [addingOn, setAddingOn] = useState<string | null>(null);
-  const { message } = AntApp.useApp();
   // 쿼터를 주소에 남겨서 새로고침·링크 공유에도 같은 쿼터가 열리게 한다. 없으면 서버가 지금 쿼터를 고른다.
   const [quarter, setQuarter] = useState(
     () => new URLSearchParams(window.location.search).get("quarter") ?? "",
@@ -79,10 +72,10 @@ export default function AttendancePage() {
     async (action: () => Promise<AttendanceData>, success: string) => {
       try {
         setData(await action());
-        message.success(success);
+        toast.success(success);
         return true;
       } catch (err) {
-        message.error(
+        toast.error(
           err instanceof Error
             ? err.message
             : "저장하지 못했습니다. 다시 시도하세요.",
@@ -90,19 +83,18 @@ export default function AttendancePage() {
         return false;
       }
     },
-    [message],
+    [],
   );
 
   if (error)
     return (
-      <Alert
-        type="error"
-        showIcon
-        message="출석 기록을 불러오지 못했습니다"
+      <Notice
+        tone="error"
+        title="출석 기록을 불러오지 못했습니다"
         description={error}
       />
     );
-  if (!data) return <Skeleton active paragraph={{ rows: 8 }} />;
+  if (!data) return <Skeleton className="h-64 w-full" />;
   const canEdit = data.canEdit;
   const personOf = new Map(data.roster.map((person) => [person.email, person]));
 
@@ -114,11 +106,9 @@ export default function AttendancePage() {
       <PageHeader
         eyebrow="출석체크"
         title={
-          <Select
+          <PlainSelect
             className="nut-period-select"
-            variant="borderless"
             value={data.quarter.key}
-            popupMatchSelectWidth={false}
             aria-label="쿼터 선택"
             options={data.quarters.map((key) => ({ value: key, label: key }))}
             onChange={setQuarter}
@@ -141,22 +131,19 @@ export default function AttendancePage() {
         }
       />
       {!data.quarter.current && (
-        <Alert
+        <Notice
           className="nut-past-banner"
-          type="info"
-          showIcon
-          message={`지난 쿼터(${data.quarter.key})를 보고 있습니다. 명단은 그때 활동하던 ${data.cohorts.join("·")}와 이 쿼터에 기록이 있는 사람입니다.${
+          tone="info"
+          title={`지난 쿼터(${data.quarter.key})를 보고 있습니다. 명단은 그때 활동하던 ${data.cohorts.join("·")}와 이 쿼터에 기록이 있는 사람입니다.${
             canEdit ? " 여기서 고치면 이 쿼터의 기록과 합계가 바뀝니다." : ""
           }`}
         />
       )}
-      <Modal
-        title="쿼터 기간·벌점·벌금 기준"
-        open={rulesOpen}
-        onCancel={() => setRulesOpen(false)}
-        footer={null}
-        width={600}
-      >
+      <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
+        <DialogHeader>
+          <DialogTitle>쿼터 기간·벌점·벌금 기준</DialogTitle>
+        </DialogHeader>
         <QuarterDates
           quarter={data.quarter}
           canEdit={canEdit}
@@ -177,27 +164,27 @@ export default function AttendancePage() {
             )
           }
         />
-      </Modal>
+        </DialogContent>
+      </Dialog>
       {missing > 0 && (
-        <Alert
+        <Notice
           className="nut-past-banner"
-          type="warning"
-          showIcon
-          message={`지각 시간이 없는 기록이 ${missing}건 있습니다. 시간을 넣기 전까지 벌점이 매겨지지 않습니다.`}
+          tone="warning"
+          title={`지각 시간이 없는 기록이 ${missing}건 있습니다. 시간을 넣기 전까지 벌점이 매겨지지 않습니다.`}
         />
       )}
       <Summary data={data} />
       <section className="nut-panel" aria-label="출석 기록">
         <header className="nut-panel__head">
-          <Segmented
+          <Choice<"list" | "calendar">
             size="small"
             aria-label="보기"
             value={recordView}
             options={[
-              { value: "calendar", icon: <CalendarDays size={15} aria-label="캘린더" />, title: "캘린더" },
-              { value: "list", icon: <List size={15} aria-label="목록" />, title: "목록" },
+              { value: "calendar", icon: <CalendarDays size={15} aria-hidden />, title: "캘린더" },
+              { value: "list", icon: <List size={15} aria-hidden />, title: "목록" },
             ]}
-            onChange={(next) => setRecordView(next as "list" | "calendar")}
+            onChange={setRecordView}
           />
           {canEdit && recordView === "calendar" && (
             <span className="nut-hint att-calendar__hint">날짜를 우클릭하거나 두 번 눌러 기록 추가</span>
@@ -221,13 +208,11 @@ export default function AttendancePage() {
             onDone={() => setAdding(false)}
           />
         )}
-        <Modal
-          open={addingOn !== null}
-          title="출석 기록 추가"
-          footer={null}
-          destroyOnHidden
-          onCancel={() => setAddingOn(null)}
-        >
+        <Dialog open={addingOn !== null} onOpenChange={(open) => open || setAddingOn(null)}>
+          <DialogContent>
+          <DialogHeader>
+            <DialogTitle>출석 기록 추가</DialogTitle>
+          </DialogHeader>
           {addingOn && (
             <RecordForm
               period={data.quarter}
@@ -243,7 +228,8 @@ export default function AttendancePage() {
               onDone={() => setAddingOn(null)}
             />
           )}
-        </Modal>
+          </DialogContent>
+        </Dialog>
         {recordView === "calendar" ? (
           <RecordCalendar
             records={data.records}
@@ -477,23 +463,17 @@ function RuleInput({
     void onSave(draft).then((ok) => ok || setDraft(value));
   };
   return (
-    <InputNumber
+    <NumberInput
+      integer
+      min={0}
       className="nut-setting__input nut-setting__input--compact"
       aria-label={label}
-      min={0}
       step={unit === "원" ? 1000 : 1}
-      precision={0}
       value={draft}
-      addonAfter={unit}
-      formatter={(input) =>
-        input === undefined || String(input) === ""
-          ? ""
-          : Number(input).toLocaleString("ko-KR")
-      }
-      parser={(input) => Number((input ?? "").replace(/[^\d]/g, ""))}
+      suffix={unit}
       onChange={setDraft}
       onBlur={commit}
-      onPressEnter={commit}
+      onKeyDown={(event) => event.key === "Enter" && commit()}
     />
   );
 }
@@ -764,10 +744,13 @@ function Breakdown({ records }: { records: AttendanceRecord[] }) {
     });
   });
   return (
-    <Popover
-      trigger="click"
-      placement="bottomLeft"
-      content={
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="nut-attendance__count">
+          {records.length}건 ▾
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto">
         <table className="nut-headcount nut-attendance__breakdown">
           <tbody>
             {[...byLabel.entries()].map(([label, item]) => (
@@ -780,11 +763,7 @@ function Breakdown({ records }: { records: AttendanceRecord[] }) {
             ))}
           </tbody>
         </table>
-      }
-    >
-      <button type="button" className="nut-attendance__count">
-        {records.length}건 ▾
-      </button>
+      </PopoverContent>
     </Popover>
   );
 }
@@ -975,7 +954,7 @@ function RecordForm({
       </label>
       <label>
         종류
-        <Segmented<AttendanceType>
+        <Choice<AttendanceType>
           value={value.type}
           options={[
             { value: "late", label: "지각" },
@@ -987,7 +966,7 @@ function RecordForm({
       </label>
       <label>
         사유
-        <Segmented<Excuse>
+        <Choice<Excuse>
           value={value.excuse}
           options={[
             { value: "unexcused", label: "무단" },
@@ -1000,11 +979,15 @@ function RecordForm({
       {value.type === "late" && (
         <label>
           지각 시간(분)
-          <InputNumber
+          <Input
+            type="number"
             min={0}
-            value={value.minutesLate}
-            onChange={(minutesLate) =>
-              setValue({ ...value, minutesLate: minutesLate ?? null })
+            value={value.minutesLate ?? ""}
+            onChange={(event) =>
+              setValue({
+                ...value,
+                minutesLate: event.target.value === "" ? null : Number(event.target.value),
+              })
             }
           />
         </label>
@@ -1012,7 +995,7 @@ function RecordForm({
       {value.type === "late" && value.excuse !== "excused" && (
         <label>
           구간
-          <Select<string>
+          <PlainSelect
             value={
               value.tier?.startsWith(`late-${value.excuse}-`)
                 ? value.tier
@@ -1040,17 +1023,14 @@ function RecordForm({
       </label>
       <div className="nut-form-actions">
         {record && onRemove && (
-          <Popconfirm
+          <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
             title={`${record.name}의 이 기록을 삭제할까요?`}
-            okText="삭제"
-            cancelText="그대로 두기"
-            okButtonProps={{ danger: true }}
             onConfirm={async () => {
               if (await onRemove()) onDone();
             }}
           >
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-          </Popconfirm>
+          </ConfirmDialog>
         )}
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>

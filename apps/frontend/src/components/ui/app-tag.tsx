@@ -1,4 +1,4 @@
-import type { TagProps } from "antd";
+import type { CSSProperties, ReactNode } from "react";
 import { WorkspaceStatus, type WorkspaceTone } from "./workspace-status";
 const tones: Record<string, WorkspaceTone> = {
   green: "success",
@@ -11,7 +11,13 @@ const tones: Record<string, WorkspaceTone> = {
   blue: "info",
   processing: "info",
 };
-export function AppTag({ color, children, className, style }: TagProps) {
+export type AppTagProps = {
+  color?: string;
+  children?: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+};
+export function AppTag({ color, children, className, style }: AppTagProps) {
   return (
     <WorkspaceStatus
       tone={tones[color ?? ""] ?? "neutral"}

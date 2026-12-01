@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { UserOutlined } from "@ant-design/icons";
+import { UserIcon } from "lucide-react";
 import "./PersonAvatar.css";
 
 // 프로필 사진(정사각). 두 가지를 한다:
@@ -16,7 +16,7 @@ export function PersonAvatar({ src, size }: { src: string | null; size: number }
   if (!src || failed) {
     return (
       <span className="person-avatar person-avatar-default" style={style} aria-hidden="true">
-        <UserOutlined style={{ fontSize: Math.round(size * 0.5) }} />
+        <UserIcon size="1em" style={{ fontSize: Math.round(size * 0.5) }} />
       </span>
     );
   }

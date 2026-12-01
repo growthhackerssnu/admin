@@ -1,4 +1,7 @@
-import { App as AntApp, Button, Collapse, Input } from "antd";
+import { toast } from "sonner";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { PersonLink } from "../lib/PersonLink";
 import { PublicBlocks } from "../projects/components/PublicBlocks";
@@ -17,7 +20,6 @@ export function ProjectRequests({
   onReviewed: (request: ProjectRequest) => void;
   onApproved: (record: PublicProject) => void;
 }) {
-  const { message } = AntApp.useApp();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string>();
   const pending = requests.filter((r) => r.status === "pending");
@@ -28,9 +30,9 @@ export function ProjectRequests({
       const done = await reviewProjectRequest(request.id, action, notes[request.id]?.trim() || undefined);
       onReviewed(done);
       if (action === "approve") onApproved(done.record);
-      message.success(action === "approve" ? "승인했습니다. 초안에 들어갔고, 공개하면 홈페이지와 프로젝트 앱에 보입니다." : "반려했습니다.");
+      toast.success(action === "approve" ? "승인했습니다. 초안에 들어갔고, 공개하면 홈페이지와 프로젝트 앱에 보입니다." : "반려했습니다.");
     } catch (err) {
-      message.error(err instanceof Error ? err.message : "처리하지 못했습니다.");
+      toast.error(err instanceof Error ? err.message : "처리하지 못했습니다.");
     } finally {
       setBusy(undefined);
     }
@@ -38,50 +40,49 @@ export function ProjectRequests({
 
   if (pending.length === 0) return <p className="pr-hint">대기 중인 요청이 없습니다.</p>;
   return (
-    <Collapse
-      size="small"
-      className="pr-projects"
-      items={pending.map((request) => ({
-        key: request.id,
-        label: (
-          <span>
-            {request.record.label || "(이름 없음)"}{" "}
-            <small className="pr-hint">
-              <PersonLink
-                avatar
-                name={request.requestedBy}
-                personId={request.requestedByPersonId}
-                photo={request.requestedByPhoto}
-              />{" "}
-              · {new Date(request.requestedAt).toLocaleString("ko-KR")}
-            </small>
-          </span>
-        ),
-        children: (
-          <div className="pr-group">
-            <div className="notion-body">
-              {request.record.headline.join(" ") && <strong>{request.record.headline.join(" ")}</strong>}
-              {request.record.thumbnailUrl && <img className="pr-image-preview" src={request.record.thumbnailUrl} alt="" />}
-              <PublicBlocks blocks={request.record.blocks} />
+    <Accordion type="multiple" className="pr-projects">
+      {pending.map((request) => (
+        <AccordionItem key={request.id} value={request.id}>
+          <AccordionTrigger className="py-2">
+            <span>
+              {request.record.label || "(이름 없음)"}{" "}
+              <small className="pr-hint">
+                <PersonLink
+                  avatar
+                  name={request.requestedBy}
+                  personId={request.requestedByPersonId}
+                  photo={request.requestedByPhoto}
+                />{" "}
+                · {new Date(request.requestedAt).toLocaleString("ko-KR")}
+              </small>
+            </span>
+          </AccordionTrigger>
+          <AccordionContent>
+            <div className="pr-group">
+              <div className="notion-body">
+                {request.record.headline.join(" ") && <strong>{request.record.headline.join(" ")}</strong>}
+                {request.record.thumbnailUrl && <img className="pr-image-preview" src={request.record.thumbnailUrl} alt="" />}
+                <PublicBlocks blocks={request.record.blocks} />
+              </div>
+              <Input
+                className="h-8"
+                placeholder="반려 사유 (선택)"
+                value={notes[request.id] ?? ""}
+                onChange={(e) => setNotes({ ...notes, [request.id]: e.target.value })}
+              />
+              <div className="pr-list__tools">
+                <span />
+                <Button size="small" danger disabled={!!busy} loading={busy === request.id} onClick={() => void review(request, "reject")}>
+                  반려
+                </Button>
+                <Button size="small" type="primary" disabled={!!busy} loading={busy === request.id} onClick={() => void review(request, "approve")}>
+                  승인
+                </Button>
+              </div>
             </div>
-            <Input
-              size="small"
-              placeholder="반려 사유 (선택)"
-              value={notes[request.id] ?? ""}
-              onChange={(e) => setNotes({ ...notes, [request.id]: e.target.value })}
-            />
-            <div className="pr-list__tools">
-              <span />
-              <Button size="small" danger disabled={!!busy} loading={busy === request.id} onClick={() => void review(request, "reject")}>
-                반려
-              </Button>
-              <Button size="small" type="primary" disabled={!!busy} loading={busy === request.id} onClick={() => void review(request, "approve")}>
-                승인
-              </Button>
-            </div>
-          </div>
-        ),
-      }))}
-    />
+          </AccordionContent>
+        </AccordionItem>
+      ))}
+    </Accordion>
   );
 }

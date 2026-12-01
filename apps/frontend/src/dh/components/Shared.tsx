@@ -1,6 +1,15 @@
-import { Alert, Button, Descriptions, Modal, Tag, Timeline } from "antd";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { AppTag } from "@/components/ui/app-tag";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { Company, SendRecord } from "../models/outreach";
 import { stageLabel } from "../models/policy";
 export function Field({
@@ -24,48 +33,49 @@ export function Status({
   company: Company;
   cycleId: string;
 }) {
-  return <Tag>{stageLabel(company, cycleId)}</Tag>;
+  return <AppTag>{stageLabel(company, cycleId)}</AppTag>;
 }
 export function CompanyEvidence({ company: c }: { company: Company }) {
   const [source, setSource] = useState(false);
+  const rows: [string, ReactNode][] = [
+    ["제품·서비스", c.product],
+    ["도메인", c.domain],
+    ["판단 요약", c.reason],
+    ["기존 컨택", c.history.at(-1) || "컨택 이력 없음"],
+    [
+      "조사 출처",
+      <Button type="link" onClick={() => setSource(true)}>
+        샘플 조사 근거 보기
+      </Button>,
+    ],
+  ];
   return (
     <>
-      <Descriptions
-        column={1}
-        bordered
-        size="small"
-        items={[
-          { key: "p", label: "제품·서비스", children: c.product },
-          { key: "d", label: "도메인", children: c.domain },
-          { key: "r", label: "판단 요약", children: c.reason },
-          {
-            key: "h",
-            label: "기존 컨택",
-            children: c.history.at(-1) || "컨택 이력 없음",
-          },
-          {
-            key: "s",
-            label: "조사 출처",
-            children: (
-              <Button type="link" onClick={() => setSource(true)}>
-                샘플 조사 근거 보기
-              </Button>
-            ),
-          },
-        ]}
-      />
-      <Modal
-        title="조사 근거"
-        open={source}
-        onCancel={() => setSource(false)}
-        footer={<Button onClick={() => setSource(false)}>닫기</Button>}
-      >
-        <p>{c.reason}</p>
-        <p className="muted">
-          가상 기업의 샘플 근거입니다. 실제 연결 시 원문 URL과 조사 시점을
-          제공합니다.
-        </p>
-      </Modal>
+      <dl className="grid grid-cols-[max-content_1fr] overflow-hidden rounded-md border border-border text-sm [&>div:last-child>*]:border-b-0">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="border-b border-border bg-muted px-3 py-2 text-muted-foreground">
+              {label}
+            </dt>
+            <dd className="m-0 border-b border-border px-3 py-2">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <Dialog open={source} onOpenChange={setSource}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>조사 근거</DialogTitle>
+          </DialogHeader>
+          <p>{c.reason}</p>
+          <p className="muted">
+            가상 기업의 샘플 근거입니다. 실제 연결 시 원문 URL과 조사 시점을
+            제공합니다.
+          </p>
+          <DialogFooter>
+            <Button onClick={() => setSource(false)}>닫기</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -99,42 +109,52 @@ export function History({ company: c }: { company: Company }) {
         </div>
       ))}
       {!c.sentRecords.length && c.lastSentCycleId && (
-        <Alert
-          type="info"
-          message="과거 샘플의 발송 본문은 기록되지 않았습니다."
-        />
+        <Alert>
+          <AlertTitle>과거 샘플의 발송 본문은 기록되지 않았습니다.</AlertTitle>
+        </Alert>
       )}
-      <Timeline
-        items={(c.history.length ? c.history : ["컨택 이력이 없습니다."])
+      <ol className="m-0 grid list-none gap-3 border-l-2 border-border p-0 pl-4">
+        {(c.history.length ? c.history : ["컨택 이력이 없습니다."])
           .slice()
           .reverse()
-          .map((text) => ({ children: text }))}
-      />
-      <Modal
-        title="발송한 메시지"
+          .map((text, i) => (
+            <li key={i}>{text}</li>
+          ))}
+      </ol>
+      <Dialog
         open={!!selected}
-        width={760}
-        onCancel={() => setSelected(undefined)}
-        footer={<Button onClick={() => setSelected(undefined)}>닫기</Button>}
+        onOpenChange={(open) => !open && setSelected(undefined)}
       >
-        {selected && (
-          <>
-            <p>
-              {selected.recipient.name} · {selected.recipient.email}
-            </p>
-            <p>
-              {selected.cycleName} ·{" "}
-              {new Date(selected.time).toLocaleString("ko-KR")}
-            </p>
-            <strong>{selected.subject}</strong>
-            <p className="message-body">{selected.body}</p>
-            <Alert
-              type="info"
-              message="발송 당시 스냅샷 · 읽기 전용 · 실제 발송 없음"
-            />
-          </>
-        )}
-      </Modal>
+        <DialogContent
+          className="sm:max-w-[760px]"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>발송한 메시지</DialogTitle>
+          </DialogHeader>
+          {selected && (
+            <div>
+              <p>
+                {selected.recipient.name} · {selected.recipient.email}
+              </p>
+              <p>
+                {selected.cycleName} ·{" "}
+                {new Date(selected.time).toLocaleString("ko-KR")}
+              </p>
+              <strong>{selected.subject}</strong>
+              <p className="message-body">{selected.body}</p>
+              <Alert>
+                <AlertTitle>
+                  발송 당시 스냅샷 · 읽기 전용 · 실제 발송 없음
+                </AlertTitle>
+              </Alert>
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setSelected(undefined)}>닫기</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

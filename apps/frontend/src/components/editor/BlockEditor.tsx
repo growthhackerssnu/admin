@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { App as AntApp } from "antd";
+import { toast } from "sonner";
 import { Bold, Code, ImagePlus, Italic, Link2, Lock, Strikethrough, Underline } from "lucide-react";
 import type { MarkType, Node, Schema } from "prosemirror-model";
 import { EditorState, Plugin, TextSelection, type Command, type Transaction } from "prosemirror-state";
@@ -270,7 +270,6 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
   const { schema, features: f } = props;
   const N = schema.nodes;
   const M = schema.marks;
-  const { message } = AntApp.useApp();
   const mount = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -384,7 +383,7 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
     const blocked = (msg: string) => {
       if (Date.now() - warned < 3000) return;
       warned = Date.now();
-      void message.warning(msg);
+      void toast.warning(msg);
     };
     const markKeys: Record<string, Command> = {};
     if (M.bold) markKeys["Mod-b"] = p.wholeBlockBold ? toggleWholeBlockMark(M.bold) : toggleMark(M.bold);
@@ -532,12 +531,12 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
     const v = viewRef.current!;
     const value = (prompt?.value ?? "").trim();
     if (prompt?.kind === "image") {
-      if (!/^https?:\/\/\S+$/.test(value)) return void message.error("http:// 또는 https://로 시작하는 그림 주소를 넣어 주세요.");
+      if (!/^https?:\/\/\S+$/.test(value)) return void toast.error("http:// 또는 https://로 시작하는 그림 주소를 넣어 주세요.");
       setPrompt(null);
       insertImage(v, value, undefined, prompt.at);
       return;
     }
-    if (value && !isSafeHref(value)) return void message.error("http:// 또는 https://로 시작하고 공백이 없는 주소만 링크로 걸 수 있어요.");
+    if (value && !isSafeHref(value)) return void toast.error("http:// 또는 https://로 시작하고 공백이 없는 주소만 링크로 걸 수 있어요.");
     const { from, to } = v.state.selection;
     const tr = v.state.tr.removeMark(from, to, M.link!);
     v.dispatch(value ? tr.addMark(from, to, M.link!.create({ href: value })) : tr);

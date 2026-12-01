@@ -1,15 +1,11 @@
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { ArrowDown, ArrowUp, CircleCheck, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
-import {
-  App as AntApp,
-  Checkbox,
-  Input,
-  InputNumber,
-  Popconfirm,
-  Segmented,
-  Select,
-} from "antd";
 import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   budgetApi,
   createPeriod,
@@ -28,7 +24,7 @@ import {
   type Op,
   type Term,
 } from "../formula";
-import { Meter, money, taxClassFor, useNut, labelSearch } from "../shared";
+import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, money, taxClassFor, useNut } from "../shared";
 import type {
   Billing,
   BudgetNode,
@@ -119,7 +115,6 @@ const levelName = {
 // 예산: 반기 예산을 트리로 보고, 그 자리에서 고친다.
 export default function BudgetView() {
   const { data } = useNut();
-  const { message } = AntApp.useApp();
   const [exporting, setExporting] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<{ parent: BudgetNode | null } | null>(
@@ -191,7 +186,7 @@ export default function BudgetView() {
                     "-",
                   ),
                 )
-                  .catch((error: Error) => message.error(error.message))
+                  .catch((error: Error) => toast.error(error.message))
                   .finally(() => setExporting(false));
               }}
             >
@@ -618,13 +613,12 @@ function TermPicker({
   const { options } = useParameters();
   return (
     <span className="nut-term">
-      <Select
-        {...labelSearch}
+      <LabelSelect
         aria-label={label}
-        popupMatchSelectWidth={false}
+        className="w-auto min-w-[88px]"
         value={term.type === "param" ? term.id : NUMBER}
         options={[{ value: NUMBER, label: "숫자" }, ...options]}
-        onChange={(picked: string) =>
+        onChange={(picked) =>
           onChange(
             picked === NUMBER
               ? { type: "number", value: term.type === "number" ? term.value : 1 }
@@ -633,19 +627,11 @@ function TermPicker({
         }
       />
       {term.type === "number" && (
-        <InputNumber
+        <NumberInput
           min={0}
+          className="w-[120px]"
           aria-label={`${label} 숫자`}
           value={term.value}
-          // 소수(4.5배 등)를 치는 중에도 점이 사라지지 않게 정수 부분만 끊는다.
-          formatter={(input) => {
-            const [whole = "", fraction] = String(input ?? "").split(".");
-            return (
-              whole.replace(/\B(?=(\d{3})+$)/g, ",") +
-              (fraction === undefined ? "" : `.${fraction}`)
-            );
-          }}
-          parser={(input) => Number((input ?? "").replace(/[^\d.]/g, ""))}
           onChange={(value) => onChange({ type: "number", value: value ?? 0 })}
         />
       )}
@@ -670,8 +656,7 @@ function FormulaBuilder({
       <div className="nut-formula">
         <label>
           고급 편집
-          <Input.TextArea
-            autoSize
+          <Textarea
             value={expression}
             onChange={(event) => onChange(event.target.value)}
           />
@@ -709,7 +694,7 @@ function FormulaBuilder({
         />
         {chain.rest.map(({ op, term }, index) => (
           <span className="nut-formula__step" key={index}>
-            <Select
+            <PlainSelect
               aria-label={`${index + 2}번째 연산`}
               className="nut-formula__op"
               value={op}
@@ -864,29 +849,26 @@ function NodeEditor({
           <span className="nut-node-editor__label" id={`mode-${node.id}`}>
             예산 정하는 방법
           </span>
-          <Segmented<BudgetMode>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
             aria-labelledby={`mode-${node.id}`}
             value={mode}
-            onChange={setMode}
-            options={[
-              { value: "amount", label: "직접 입력" },
-              { value: "unit", label: "단가 × 수량" },
-              { value: "formula", label: "계산식" },
-            ]}
-          />
+            onValueChange={(next) => next && setMode(next as BudgetMode)}
+          >
+            <ToggleGroupItem value="amount">직접 입력</ToggleGroupItem>
+            <ToggleGroupItem value="unit">단가 × 수량</ToggleGroupItem>
+            <ToggleGroupItem value="formula">계산식</ToggleGroupItem>
+          </ToggleGroup>
           {mode === "amount" && (
             <label>
               예산
-              <InputNumber
+              <NumberInput
                 min={0}
-                addonAfter="원"
+                money
+                suffix="원"
                 value={value.budget}
-                formatter={(amount) =>
-                  amount ? Number(amount).toLocaleString("ko-KR") : ""
-                }
-                parser={(amount) =>
-                  Number((amount ?? "").replace(/[^\d]/g, ""))
-                }
                 onChange={(budget) =>
                   setValue({ ...value, budget: budget ?? 0 })
                 }
@@ -897,16 +879,11 @@ function NodeEditor({
             <div className="nut-unit">
               <label>
                 단가
-                <InputNumber
+                <NumberInput
                   min={0}
-                  addonAfter="원"
+                  money
+                  suffix="원"
                   value={unit.price}
-                  formatter={(amount) =>
-                    amount ? Number(amount).toLocaleString("ko-KR") : ""
-                  }
-                  parser={(amount) =>
-                    Number((amount ?? "").replace(/[^\d.]/g, ""))
-                  }
                   onChange={(price) => setUnit({ ...unit, price: price ?? 0 })}
                 />
               </label>
@@ -936,7 +913,7 @@ function NodeEditor({
         <div className="nut-more__body">
           <label>
             결제 시기
-            <Select
+            <PlainSelect
               value={value.billing}
               options={(Object.keys(billingLabel) as Billing[]).map(
                 (billing) => ({
@@ -965,15 +942,13 @@ function NodeEditor({
           </label>
           {expense && (
             <div className="nut-projection-fields">
-              <Checkbox
+              <CheckLabel
                 checked={value.closed}
-                onChange={(event) =>
-                  setValue({ ...value, closed: event.target.checked })
-                }
+                onChange={(closed) => setValue({ ...value, closed })}
               >
                 종료 — 이번 반기에 더 나갈 돈 없음
                 {hasChildren && " (아래 항목도 모두 종료로 봅니다)"}
-              </Checkbox>
+              </CheckLabel>
               {node.closedByParent && (
                 <small>상위 항목이 종료돼서 이 항목도 종료로 봅니다.</small>
               )}
@@ -981,26 +956,23 @@ function NodeEditor({
                 <>
                   <div className="nut-recurring">
                     <span>매번 같은 돈이 나가면(구독료 등) 한 번에</span>
-                    <InputNumber
+                    <NumberInput
                       min={0}
-                      addonAfter="원"
+                      money
+                      suffix="원"
+                      className="w-40"
                       aria-label="한 번에 나가는 돈"
                       value={value.recurringAmount}
-                      formatter={(amount) =>
-                        amount ? Number(amount).toLocaleString("ko-KR") : ""
-                      }
-                      parser={(amount) =>
-                        Number((amount ?? "").replace(/[^\d]/g, ""))
-                      }
                       onChange={(recurringAmount) =>
                         setValue({ ...value, recurringAmount })
                       }
                     />
                     <span>× 이번 반기 총</span>
-                    <InputNumber
+                    <NumberInput
                       min={0}
-                      precision={0}
-                      addonAfter="번"
+                      integer
+                      className="w-40"
+                      suffix="번"
                       aria-label="이번 반기 총 횟수"
                       value={value.recurringCount}
                       onChange={(recurringCount) =>
@@ -1025,7 +997,7 @@ function NodeEditor({
         </div>
       </details>
       <div className="nut-form-actions">
-        <Popconfirm
+        <ConfirmDialog danger cancelText="그대로 두기"
           title={`'${node.name}'을 예산에서 뺄까요?`}
           description={
             hasChildren
@@ -1033,8 +1005,6 @@ function NodeEditor({
               : "이 항목으로 기록된 거래는 그대로 남습니다."
           }
           okText="빼기"
-          cancelText="그대로 두기"
-          okButtonProps={{ danger: true }}
           onConfirm={async () => {
             if (
               await run(
@@ -1048,7 +1018,7 @@ function NodeEditor({
           <Button type="text" danger>
             예산에서 빼기
           </Button>
-        </Popconfirm>
+        </ConfirmDialog>
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>
         <Button
@@ -1131,14 +1101,11 @@ function NodeForm({
       </label>
       <label>
         예산
-        <InputNumber
+        <NumberInput
           min={0}
-          addonAfter="원"
+          money
+          suffix="원"
           value={budget}
-          formatter={(amount) =>
-            amount ? Number(amount).toLocaleString("ko-KR") : ""
-          }
-          parser={(amount) => Number((amount ?? "").replace(/[^\d]/g, ""))}
           onChange={setBudget}
         />
       </label>
@@ -1481,12 +1448,11 @@ function DummyForm({
       </label>
       <label>
         입금 예상액(부가세 포함)
-        <InputNumber
+        <NumberInput
           min={0}
-          addonAfter="원"
+          money
+          suffix="원"
           value={value.amount}
-          formatter={(input) => (input ? Number(input).toLocaleString("ko-KR") : "")}
-          parser={(input) => Number((input ?? "").replace(/[^\d]/g, ""))}
           onChange={(input) => setValue({ ...value, amount: input ?? 0 })}
         />
       </label>
@@ -1568,28 +1534,23 @@ function IncomeForm({
       </label>
       <label>
         계획 금액
-        <InputNumber
+        <NumberInput
           min={0}
-          addonAfter="원"
+          money
+          suffix="원"
           disabled={isCarry && value.carryAuto}
           value={value.budget}
-          formatter={(input) =>
-            input ? Number(input).toLocaleString("ko-KR") : ""
-          }
-          parser={(input) => Number((input ?? "").replace(/[^\d]/g, ""))}
           onChange={(input) => setValue({ ...value, budget: input ?? 0 })}
         />
       </label>
       {isCarry && (
-        <Checkbox
+        <CheckLabel
           className="nut-inline-form__wide"
           checked={value.carryAuto}
-          onChange={(event) =>
-            setValue({ ...value, carryAuto: event.target.checked })
-          }
+          onChange={(carryAuto) => setValue({ ...value, carryAuto })}
         >
           지난 반기 '지금 기준 예상 잔액'과 자동 연동
-        </Checkbox>
+        </CheckLabel>
       )}
       <label className="nut-inline-form__wide">
         메모
@@ -1598,22 +1559,20 @@ function IncomeForm({
           onChange={(event) => setValue({ ...value, note: event.target.value })}
         />
       </label>
-      <Checkbox
+      <CheckLabel
         className="nut-inline-form__wide"
         checked={value.closed}
-        onChange={(event) => setValue({ ...value, closed: event.target.checked })}
+        onChange={(closed) => setValue({ ...value, closed })}
       >
         종료 — 이번 반기에 더 들어올 돈 없음(남은 계획 금액을 예상 잔액에 더하지
         않습니다)
-      </Checkbox>
+      </CheckLabel>
       <div className="nut-form-actions">
         {line && (
-          <Popconfirm
+          <ConfirmDialog danger cancelText="그대로 두기"
             title={`'${line.name}'을 수입 계획에서 삭제할까요?`}
             description="이 이름으로 기록된 수입 거래는 그대로 남습니다."
             okText="삭제"
-            cancelText="그대로 두기"
-            okButtonProps={{ danger: true }}
             onConfirm={async () => {
               if (
                 await run(
@@ -1625,7 +1584,7 @@ function IncomeForm({
             }}
           >
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-          </Popconfirm>
+          </ConfirmDialog>
         )}
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>
@@ -1700,14 +1659,11 @@ export function NewPeriod({
           </label>
           <label>
             잔금 이월 계획
-            <InputNumber
+            <NumberInput
               min={0}
-              addonAfter="원"
+              money
+              suffix="원"
               value={value.carryOver}
-              formatter={(amount) =>
-                amount ? Number(amount).toLocaleString("ko-KR") : ""
-              }
-              parser={(amount) => Number((amount ?? "").replace(/[^\d]/g, ""))}
               onChange={(carryOver) =>
                 setValue({ ...value, carryOver: carryOver ?? 0 })
               }

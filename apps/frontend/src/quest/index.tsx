@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Drawer, Empty, Segmented, Spin, Tag, Typography, message } from "antd";
-import { DownloadOutlined } from "@ant-design/icons";
+import { toast } from "sonner";
+import { CircleAlertIcon, DownloadIcon } from "lucide-react";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { AppTag as Tag } from "@/components/ui/app-tag";
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import DOMPurify from "dompurify";
@@ -135,7 +141,7 @@ export default function Quests() {
     patchBoard((list) => list.filter((d) => d.cohort !== cohort));
     // 드라이브에 올린 파일이 있으면 이제 드라이브 목록에 보여야 한다.
     if (uploadedToDrive > 0) getQuests(session.access_token).then(setBoard, () => undefined);
-    message.success(`${cohort}기를 삭제했습니다${deleted ? ` (퀘스트 ${deleted}개)` : ""}.`);
+    toast.success(`${cohort}기를 삭제했습니다${deleted ? ` (퀘스트 ${deleted}개)` : ""}.`);
   }
 
   // 편집 화면에서 저장·완료·삭제하면 목록의 그 줄도 바로 바꾼다.
@@ -171,7 +177,7 @@ export default function Quests() {
         if (openId.current === item.id) setBlobUrl(URL.createObjectURL(blob));
       }
     } catch (e) {
-      message.error(e instanceof ApiClientError ? e.message : "파일을 열지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "파일을 열지 못했습니다.");
       setReading(undefined);
     }
   }
@@ -201,7 +207,7 @@ export default function Quests() {
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (e) {
-      message.error(e instanceof ApiClientError ? e.message : "파일을 받지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "파일을 받지 못했습니다.");
     } finally {
       setDownloading(false);
     }
@@ -225,9 +231,16 @@ export default function Quests() {
         />
 
         {error ? (
-          <Alert type="error" showIcon message={error} />
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{error}</AlertTitle>
+          </Alert>
         ) : !hasFiles ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="드라이브에서 찾은 퀘스트가 없습니다." style={{ marginTop: 48 }} />
+          <Empty style={{ marginTop: 48 }}>
+            <EmptyHeader>
+              <EmptyTitle>드라이브에서 찾은 퀘스트가 없습니다.</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <QuestBrowser
             groups={merged}
@@ -255,120 +268,123 @@ export default function Quests() {
           />
         )}
 
-        <Drawer
-          open={!!draftId}
-          onClose={closeDraft}
-          width="100vw"
-          title={null}
-          closable
-          className="quest-editor-drawer"
-          destroyOnHidden
-        >
-          {draftError ? (
-            <Alert type="error" showIcon message={draftError} />
-          ) : !draft || !session ? (
-            <div className="quest-reader-loading">
-              <Spin />
-            </div>
-          ) : (
-            <QuestEditor
-              key={`${draft.id}:${draft.updatedAt}`}
-              draft={draft}
-              token={session.access_token}
-              canEdit={canEdit}
-              board={merged}
-              onSaved={(s) => patchBoard((list) => list.map((d) => (d.id === s.id ? s : d)))}
-              onDeleted={() => {
-                patchBoard((list) => list.filter((d) => d.id !== draft.id));
-                closeDraft();
-                message.success("삭제했습니다.");
-              }}
-              onReload={() => loadDraft(draft.id)}
-            />
-          )}
-        </Drawer>
-
-        <Drawer
-          open={!!reading}
-          onClose={closeReader}
-          width="min(960px, 100vw)"
-          title={
-            reading && (
-              <span className="quest-reader-title">
-                {reading.title}
-                <Tag color={TRACK_COLOR[reading.track]} bordered={false}>
-                  {reading.track}
-                </Tag>
-                <Tag bordered={false}>{reading.cohort}기</Tag>
-              </span>
-            )
-          }
-          extra={
-            reading && (
-              <span className="quest-reader-actions">
-                <Segmented
-                  size="small"
-                  value={view}
-                  onChange={(v) => setView(v as typeof view)}
-                  options={[
-                    { value: "markdown", label: "마크다운" },
-                    { value: "original", label: "원본" },
-                  ]}
-                />
-                <Button icon={<DownloadOutlined />} loading={downloading} onClick={() => void download(reading)}>
-                  원본 받기
-                </Button>
-              </span>
-            )
-          }
-          destroyOnHidden
-        >
-          {reading && (
-            <>
-              <Typography.Paragraph type="secondary" className="quest-reader-source">
-                {[reading.path, reading.name].filter(Boolean).join(" / ")} · {reading.modifiedTime.slice(0, 10)} 수정
-              </Typography.Paragraph>
-              {view === "markdown" && session ? (
-                <QuestMarkdownView item={reading} token={session.access_token} onShowOriginal={() => setView("original")} />
-              ) : !content ? (
+        <Sheet open={!!draftId} onOpenChange={(open) => !open && closeDraft()}>
+          <SheetContent side="right" className="quest-editor-drawer w-screen sm:max-w-none" aria-describedby={undefined}>
+            <SheetTitle className="sr-only">퀘스트 편집</SheetTitle>
+            <div className="quest-editor-drawer-body">
+              {draftError ? (
+                <Alert variant="destructive">
+                  <CircleAlertIcon />
+                  <AlertTitle>{draftError}</AlertTitle>
+                </Alert>
+              ) : !draft || !session ? (
                 <div className="quest-reader-loading">
-                  <Spin />
+                  <Spinner className="size-6" />
                 </div>
-              ) : content.format === "markdown" ? (
-                <Markdown>{content.markdown}</Markdown>
-              ) : content.format === "html" ? (
-                <SafeHtml html={content.html} />
-              ) : content.format === "notebook" ? (
-                <div className="quest-notebook">
-                  {content.cells.map((cell, i) =>
-                    cell.kind === "markdown" ? (
-                      <Markdown key={i}>{cell.source}</Markdown>
-                    ) : (
-                      <div key={i} className="quest-cell">
-                        <pre className="quest-cell-code">{cell.source}</pre>
-                        {cell.output && <pre className="quest-cell-output">{cell.output}</pre>}
-                      </div>
-                    ),
-                  )}
-                </div>
-              ) : content.format === "download" ? (
-                <Empty description="앱에서 미리 볼 수 없는 형식입니다(hwp·zip 등)." image={Empty.PRESENTED_IMAGE_SIMPLE}>
-                  <Button type="primary" icon={<DownloadOutlined />} loading={downloading} onClick={() => void download(reading)}>
-                    내려받기
-                  </Button>
-                </Empty>
-              ) : !viewUrl ? (
-                <div className="quest-reader-loading">
-                  <Spin />
-                </div>
-              ) : content.format === "image" ? (
-                <img src={viewUrl} alt={reading.title} style={{ maxWidth: "100%" }} />
               ) : (
-                <iframe src={viewUrl} title={reading.title} className="quest-reader-pdf" />
+                <QuestEditor
+                  key={`${draft.id}:${draft.updatedAt}`}
+                  draft={draft}
+                  token={session.access_token}
+                  canEdit={canEdit}
+                  board={merged}
+                  onSaved={(s) => patchBoard((list) => list.map((d) => (d.id === s.id ? s : d)))}
+                  onDeleted={() => {
+                    patchBoard((list) => list.filter((d) => d.id !== draft.id));
+                    closeDraft();
+                    toast.success("삭제했습니다.");
+                  }}
+                  onReload={() => loadDraft(draft.id)}
+                />
               )}
-            </>
-          )}
-        </Drawer>
+            </div>
+          </SheetContent>
+        </Sheet>
+
+        <Sheet open={!!reading} onOpenChange={(open) => !open && closeReader()}>
+          <SheetContent side="right" className="quest-reader-drawer w-screen sm:max-w-[min(960px,100vw)]" aria-describedby={undefined}>
+            <SheetHeader className="quest-reader-head">
+              <SheetTitle>
+                {reading && (
+                  <span className="quest-reader-title">
+                    {reading.title}
+                    <Tag color={TRACK_COLOR[reading.track]}>{reading.track}</Tag>
+                    <Tag>{reading.cohort}기</Tag>
+                  </span>
+                )}
+              </SheetTitle>
+              {reading && (
+                <span className="quest-reader-actions">
+                  <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    size="sm"
+                    value={view}
+                    onValueChange={(v) => v && setView(v as typeof view)}
+                  >
+                    <ToggleGroupItem value="markdown">마크다운</ToggleGroupItem>
+                    <ToggleGroupItem value="original">원본</ToggleGroupItem>
+                  </ToggleGroup>
+                  <Button icon={<DownloadIcon size="1em" />} loading={downloading} onClick={() => void download(reading)}>
+                    원본 받기
+                  </Button>
+                </span>
+              )}
+            </SheetHeader>
+            <div className="quest-reader-body">
+              {reading && (
+                <>
+                  <p className="quest-reader-source text-muted-foreground">
+                    {[reading.path, reading.name].filter(Boolean).join(" / ")} · {reading.modifiedTime.slice(0, 10)} 수정
+                  </p>
+                  {view === "markdown" && session ? (
+                    <QuestMarkdownView item={reading} token={session.access_token} onShowOriginal={() => setView("original")} />
+                  ) : !content ? (
+                    <div className="quest-reader-loading">
+                      <Spinner className="size-6" />
+                    </div>
+                  ) : content.format === "markdown" ? (
+                    <Markdown>{content.markdown}</Markdown>
+                  ) : content.format === "html" ? (
+                    <SafeHtml html={content.html} />
+                  ) : content.format === "notebook" ? (
+                    <div className="quest-notebook">
+                      {content.cells.map((cell, i) =>
+                        cell.kind === "markdown" ? (
+                          <Markdown key={i}>{cell.source}</Markdown>
+                        ) : (
+                          <div key={i} className="quest-cell">
+                            <pre className="quest-cell-code">{cell.source}</pre>
+                            {cell.output && <pre className="quest-cell-output">{cell.output}</pre>}
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  ) : content.format === "download" ? (
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyTitle>앱에서 미리 볼 수 없는 형식입니다(hwp·zip 등).</EmptyTitle>
+                      </EmptyHeader>
+                      <EmptyContent>
+                        <Button type="primary" icon={<DownloadIcon size="1em" />} loading={downloading} onClick={() => void download(reading)}>
+                          내려받기
+                        </Button>
+                      </EmptyContent>
+                    </Empty>
+                  ) : !viewUrl ? (
+                    <div className="quest-reader-loading">
+                      <Spinner className="size-6" />
+                    </div>
+                  ) : content.format === "image" ? (
+                    <img src={viewUrl} alt={reading.title} style={{ maxWidth: "100%" }} />
+                  ) : (
+                    <iframe src={viewUrl} title={reading.title} className="quest-reader-pdf" />
+                  )}
+                </>
+              )}
+            </div>
+          </SheetContent>
+        </Sheet>
       </main>
     </AppShell>
   );

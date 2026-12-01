@@ -1,7 +1,12 @@
-import { useMemo } from "react";
-import { Select } from "antd";
+import { useState } from "react";
+import { Check, ChevronsUpDown, XIcon } from "lucide-react";
 import { matchesQuery } from "@/projects/lib/projectForm";
+import { Button } from "./button";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./command";
+import { Spinner } from "./spinner";
 import { RoundAvatar } from "./person-avatar";
+import "./workspace-data.css";
 import "./person-select.css";
 
 // 한 사람 고르기(담당자·사전조사 담당자·출석 이름·청구인 등). 한 칸에 한 명만 들어가는 드롭다운이라
@@ -14,6 +19,16 @@ export interface PersonOption {
   photo?: string | null;
   /** 이름 옆 작은 글씨(기수 등). 검색에도 쓴다. */
   hint?: string;
+}
+
+function PersonLabel({ person }: { person: PersonOption }) {
+  return (
+    <span className="person-select__option">
+      <RoundAvatar src={person.photo} name={person.name} size={20} />
+      <span>{person.name}</span>
+      {person.hint && <small className="person-select__hint">{person.hint}</small>}
+    </span>
+  );
 }
 
 export function PersonSelect({
@@ -35,38 +50,70 @@ export function PersonSelect({
   placeholder?: string;
   emptyText?: string;
 }) {
-  const options = useMemo(
-    () =>
-      people.map((p) => ({
-        value: p.id,
-        search: [p.name, p.hint ?? ""],
-        label: (
-          <span className="person-select__option">
-            <RoundAvatar src={p.photo} name={p.name} size={20} />
-            <span>{p.name}</span>
-            {p.hint && <small className="person-select__hint">{p.hint}</small>}
-          </span>
-        ),
-      })),
-    [people],
-  );
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const selected = people.find((p) => p.id === value);
+  const shown = query
+    ? people.filter((p) => [p.name, p.hint ?? ""].some((text) => matchesQuery(text, query)))
+    : people;
   return (
-    <Select
-      id={id}
-      showSearch
-      allowClear
-      value={value ?? undefined}
-      options={options}
-      onChange={(next: string | undefined) => onChange(next ?? null)}
-      filterOption={(input, option) =>
-        Boolean(option?.search.some((text) => matchesQuery(text, input)))
-      }
-      disabled={disabled}
-      loading={loading}
-      placeholder={placeholder}
-      notFoundContent={emptyText}
-      style={{ minWidth: 160, width: "100%" }}
-      popupMatchSelectWidth={false}
-    />
+    <div className="relative w-full" style={{ minWidth: 160 }}>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setQuery("");
+        }}
+      >
+        <PopoverTrigger asChild>
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            disabled={disabled}
+            className="ds-combobox-trigger"
+          >
+            {selected ? <PersonLabel person={selected} /> : <span className="text-muted-foreground">{placeholder}</span>}
+            {loading ? <Spinner /> : <ChevronsUpDown />}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="ds-workspace ds-combobox-content min-w-60">
+          <Command shouldFilter={false}>
+            <CommandInput aria-label={placeholder} placeholder={placeholder} value={query} onValueChange={setQuery} />
+            <CommandList>
+              <CommandEmpty>{emptyText}</CommandEmpty>
+              <CommandGroup>
+                {shown.map((p) => (
+                  <CommandItem
+                    key={p.id}
+                    value={p.id}
+                    onSelect={() => {
+                      onChange(p.id);
+                      setOpen(false);
+                      setQuery("");
+                    }}
+                  >
+                    <PersonLabel person={p} />
+                    {value === p.id && <Check aria-label="선택됨" className="ml-auto" />}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+      {selected && !disabled && (
+        <button
+          type="button"
+          aria-label="선택 지우기"
+          className="absolute top-1/2 right-8 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+          onClick={() => onChange(null)}
+        >
+          <XIcon className="size-3.5" />
+        </button>
+      )}
+    </div>
   );
 }

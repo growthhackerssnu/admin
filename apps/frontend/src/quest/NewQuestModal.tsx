@@ -1,5 +1,14 @@
 import { useMemo, useState } from "react";
-import { Checkbox, Form, Input, Modal, Radio, Select, message } from "antd";
+import { toast } from "sonner";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { WorkspaceCombobox } from "@/components/ui/workspace-combobox";
 import { ApiClientError, createQuestDraft, type QuestDraft, type QuestStage, type QuestTrack, type QuestType } from "../hr/lib/api";
 import { STAGES, TRACKS, TYPE_ORDER, importCandidates, importSource, type BoardGroup, type QuestSlot } from "./drafts";
 
@@ -31,11 +40,11 @@ export function NewQuestModal({ slot, board, token, onClose, onCreated }: Props)
   async function submit() {
     const finalTitle = title.trim() || source?.title || "";
     if (!finalTitle) {
-      message.warning("제목을 입력하세요.");
+      toast.warning("제목을 입력하세요.");
       return;
     }
     if (mode === "import" && !source) {
-      message.warning("가져올 퀘스트를 고르거나 빈 문서로 시작하세요.");
+      toast.warning("가져올 퀘스트를 고르거나 빈 문서로 시작하세요.");
       return;
     }
     setSaving(true);
@@ -46,68 +55,95 @@ export function NewQuestModal({ slot, board, token, onClose, onCreated }: Props)
       );
       onCreated(draft);
     } catch (e) {
-      message.error(e instanceof ApiClientError ? e.message : "퀘스트를 만들지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "퀘스트를 만들지 못했습니다.");
     } finally {
       setSaving(false);
     }
   }
 
+  const pick = <T extends string>(id: string, label: string, value: T, onChange: (v: T) => void, options: readonly T[]) => (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Select value={value} onValueChange={(v) => onChange(v as T)}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o} value={o}>
+              {o}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+
   return (
-    <Modal
-      open
-      title={`${slot.cohort}기 새 퀘스트`}
-      okText={mode === "import" ? "가져와서 만들기" : "만들기"}
-      cancelText="취소"
-      confirmLoading={saving}
-      onOk={() => void submit()}
-      onCancel={onClose}
-      width={640}
-      destroyOnHidden
-    >
-      <Form layout="vertical" className="quest-new-form">
-        <div className="quest-new-slot">
-          <Form.Item label="단계">
-            <Select value={stage} onChange={setStage} options={STAGES.map((s) => ({ value: s, label: s }))} />
-          </Form.Item>
-          <Form.Item label="트랙">
-            <Select value={track} onChange={setTrack} options={TRACKS.map((t) => ({ value: t, label: t }))} />
-          </Form.Item>
-          <Form.Item label="유형">
-            <Select value={type} onChange={setType} options={TYPE_ORDER.map((t) => ({ value: t, label: t }))} />
-          </Form.Item>
-        </div>
-        <Form.Item label="시작">
-          <Radio.Group value={mode} onChange={(e) => setMode(e.target.value)}>
-            <Radio value="import">이전 기수에서 가져오기</Radio>
-            <Radio value="blank">빈 문서</Radio>
-          </Radio.Group>
-        </Form.Item>
-        {mode === "import" && (
-          <Form.Item
-            label="가져올 퀘스트"
-            extra="문서·docx·노트북은 내용을 마크다운으로 옮겨 옵니다. PDF·hwp는 원본 링크만 두고 빈 본문으로 시작합니다."
-          >
-            <Select
-              showSearch
-              placeholder={shown.length ? "이전 기수 최종본에서 고르기" : "같은 칸의 이전 기수 자료가 없습니다"}
-              value={sourceId}
-              onChange={setSourceId}
-              optionFilterProp="label"
-              options={shown.map((c) => ({
-                value: c.id,
-                label: `${c.cohort}기 · ${c.track} · ${c.type} · ${c.title}${c.draft ? " (앱에서 작성)" : ""}`,
-              }))}
-              notFoundContent="자료 없음"
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[640px]">
+        <DialogHeader>
+          <DialogTitle>{`${slot.cohort}기 새 퀘스트`}</DialogTitle>
+        </DialogHeader>
+        <div className="quest-new-form flex flex-col gap-4">
+          <div className="quest-new-slot">
+            {pick("quest-new-stage", "단계", stage, setStage, STAGES)}
+            {pick("quest-new-track", "트랙", track, setTrack, TRACKS)}
+            {pick("quest-new-type", "유형", type, setType, TYPE_ORDER)}
+          </div>
+          <Field>
+            <FieldLabel>시작</FieldLabel>
+            <RadioGroup value={mode} onValueChange={(v) => setMode(v as "blank" | "import")} className="flex gap-4">
+              <Label className="font-normal">
+                <RadioGroupItem value="import" />
+                이전 기수에서 가져오기
+              </Label>
+              <Label className="font-normal">
+                <RadioGroupItem value="blank" />
+                빈 문서
+              </Label>
+            </RadioGroup>
+          </Field>
+          {mode === "import" && (
+            <Field>
+              <FieldLabel htmlFor="quest-new-source">가져올 퀘스트</FieldLabel>
+              <WorkspaceCombobox
+                id="quest-new-source"
+                placeholder={shown.length ? "이전 기수 최종본에서 고르기" : "같은 칸의 이전 기수 자료가 없습니다"}
+                value={sourceId ?? ""}
+                onChange={setSourceId}
+                options={shown.map((c) => ({
+                  value: c.id,
+                  label: `${c.cohort}기 · ${c.track} · ${c.type} · ${c.title}${c.draft ? " (앱에서 작성)" : ""}`,
+                }))}
+              />
+              <Label className="quest-new-filter font-normal">
+                <Checkbox checked={sameSlotOnly} onCheckedChange={(checked) => setSameSlotOnly(checked === true)} />
+                같은 트랙·유형만 보기
+              </Label>
+              <FieldDescription>
+                문서·docx·노트북은 내용을 마크다운으로 옮겨 옵니다. PDF·hwp는 원본 링크만 두고 빈 본문으로 시작합니다.
+              </FieldDescription>
+            </Field>
+          )}
+          <Field>
+            <FieldLabel htmlFor="quest-new-title">제목</FieldLabel>
+            <Input
+              id="quest-new-title"
+              value={title}
+              placeholder={source?.title ?? `예: ${track} ${type}`}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={200}
             />
-            <Checkbox className="quest-new-filter" checked={sameSlotOnly} onChange={(e) => setSameSlotOnly(e.target.checked)}>
-              같은 트랙·유형만 보기
-            </Checkbox>
-          </Form.Item>
-        )}
-        <Form.Item label="제목">
-          <Input value={title} placeholder={source?.title ?? `예: ${track} ${type}`} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
-        </Form.Item>
-      </Form>
-    </Modal>
+          </Field>
+          <DialogFooter>
+            <Button onClick={onClose}>취소</Button>
+            <Button type="primary" loading={saving} onClick={() => void submit()}>
+              {mode === "import" ? "가져와서 만들기" : "만들기"}
+            </Button>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

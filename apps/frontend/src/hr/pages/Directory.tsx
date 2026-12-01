@@ -2,22 +2,39 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Alert,
-  Card,
-  Checkbox,
-  Collapse,
-  Drawer,
-  Empty,
-  Input,
-  Popover,
-  Typography,
-} from "antd";
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CircleAlertIcon,
+  FunnelIcon,
+  SearchIcon,
+} from "lucide-react";
 import {
-  DownOutlined,
-  FilterOutlined,
-  SearchOutlined,
-  UpOutlined,
-} from "@ant-design/icons";
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { HrNav } from "../components/HrNav";
@@ -146,13 +163,14 @@ export function Directory() {
   // 모바일 서랍에서는 서랍 자체가 필터 전용 화면이라 모두 펼쳐서 보여준다.
   // 접혀 있어도 선택된 개수는 제목 옆에 보여준다.
   const facetPanel = (defaultOpen: boolean) => (
-    <Collapse
-      ghost
-      size="small"
-      defaultActiveKey={
+    <Accordion
+      type="multiple"
+      className="directory-facet-accordion"
+      defaultValue={
         defaultOpen ? ["cohort", "jobField", "department", "team"] : []
       }
-      items={[
+    >
+      {[
         facetItem("cohort", "기수", facets.cohorts, cohorts, setCohorts),
         facetItem(
           "jobField",
@@ -169,8 +187,17 @@ export function Directory() {
           setDepartments,
         ),
         facetItem("team", "소속팀", facets.teams, teams, setTeams),
-      ].filter((item) => item !== null)}
-    />
+      ]
+        .filter((item) => item !== null)
+        .map((item) => (
+          <AccordionItem key={item.key} value={item.key} className="border-b-0">
+            <AccordionTrigger className="facet-accordion-trigger">
+              {item.label}
+            </AccordionTrigger>
+            <AccordionContent>{item.children}</AccordionContent>
+          </AccordionItem>
+        ))}
+    </Accordion>
   );
 
   // 데스크톱: 검색창 옆에 패싯마다 버튼 하나, 누르면 체크박스 목록이 뜬다(필터를 위쪽 한 줄로).
@@ -184,16 +211,18 @@ export function Directory() {
     .map((item) => (
       <Popover
         key={item.key}
-        trigger="click"
-        placement="bottomLeft"
         open={openFacet === item.key}
         onOpenChange={(open) => setOpenFacet(open ? item.key : null)}
-        content={<div className="directory-facet-popover">{item.children}</div>}
       >
-        <Button aria-expanded={openFacet === item.key}>
-          {item.label}
-          {openFacet === item.key ? <UpOutlined /> : <DownOutlined />}
-        </Button>
+        <PopoverTrigger asChild>
+          <Button aria-expanded={openFacet === item.key}>
+            {item.label}
+            {openFacet === item.key ? <ChevronUpIcon size="1em" /> : <ChevronDownIcon size="1em" />}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-auto">
+          <div className="directory-facet-popover">{item.children}</div>
+        </PopoverContent>
       </Popover>
     ));
 
@@ -206,12 +235,13 @@ export function Directory() {
     return (
       <div className="auth-page">
         <div className="auth-card">
-          <Alert
-            type="error"
-            showIcon
-            message={error ?? "디렉토리 정보를 불러오지 못했습니다."}
-            action={<Button onClick={() => void signOut()}>로그아웃</Button>}
-          />
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{error ?? "디렉토리 정보를 불러오지 못했습니다."}</AlertTitle>
+            <AlertDescription>
+              <Button onClick={() => void signOut()}>로그아웃</Button>
+            </AlertDescription>
+          </Alert>
         </div>
       </div>
     );
@@ -242,16 +272,18 @@ export function Directory() {
             )}
 
             <div className="directory-toolbar">
-              <Input
-                className="directory-search"
-                placeholder="이름으로 검색"
-                prefix={
-                  <SearchOutlined style={{ color: "var(--ds-gray-600)" }} />
-                }
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                allowClear
-              />
+              <InputGroup className="directory-search">
+                <InputGroupInput
+                  type="search"
+                  placeholder="이름으로 검색"
+                  aria-label="이름으로 검색"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <InputGroupAddon>
+                  <SearchIcon size="1em" style={{ color: "var(--ds-gray-600)" }} />
+                </InputGroupAddon>
+              </InputGroup>
               {!compact && facetButtons}
               {!compact && activeFilterCount > 0 && (
                 <Button type="link" onClick={resetFilters}>
@@ -261,7 +293,7 @@ export function Directory() {
               {compact && (
                 <Button
                   size="large"
-                  icon={<FilterOutlined />}
+                  icon={<FunnelIcon size="1em" />}
                   onClick={() => setFilterOpen(true)}
                 >
                   필터
@@ -273,24 +305,22 @@ export function Directory() {
             </div>
 
             {filtered.length === 0 ? (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="조건에 맞는 사람이 없습니다"
-                style={{ marginTop: 48 }}
-              />
+              <Empty style={{ marginTop: 48 }}>
+                <EmptyHeader>
+                  <EmptyTitle>조건에 맞는 사람이 없습니다</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
             ) : (
               // 기수별로 접었다 펼 수 있다(기본은 전부 펼침). 사람이 하나도 없는 기수는
               // 그룹 자체가 안 생긴다.
-              <Collapse
-                ghost
+              <Accordion
+                type="multiple"
                 className="cohort-collapse"
-                activeKey={cohortGroups
+                value={cohortGroups
                   .filter((g) => !collapsedCohorts.has(g.cohort))
                   .map((g) => String(g.cohort))}
-                onChange={(keys) => {
-                  const open = new Set(
-                    (Array.isArray(keys) ? keys : [keys]).map(Number),
-                  );
+                onValueChange={(keys) => {
+                  const open = new Set(keys.map(Number));
                   setCollapsedCohorts(
                     new Set(
                       cohortGroups
@@ -299,61 +329,74 @@ export function Directory() {
                     ),
                   );
                 }}
-                items={cohortGroups.map((group) => ({
-                  key: String(group.cohort),
-                  // 인원수는 표시하지 않는다 — "내 프로필"이 위로 따로 빠져 있어 이 그룹의
-                  // 숫자가 실제 기수 인원과 달라 보인다(패싯에 전체 인원수가 있다).
-                  label: (
-                    <span className="cohort-heading">
-                      <span className="cohort-dot" aria-hidden="true" />
-                      {group.cohort}기
-                    </span>
-                  ),
-                  // 카드 최소 폭을 기준으로 열 수가 알아서 정해진다(데스크톱 4열 → 태블릿
-                  // 2~3열 → 휴대폰 1열). 고정 4열이던 걸 반응형으로 바꾼 것.
-                  children: (
-                    <div className="person-grid">
-                      {group.people.map((person) => (
-                        <PersonCard key={person.notionPageId} person={person} />
-                      ))}
-                    </div>
-                  ),
-                }))}
-              />
+              >
+                {cohortGroups.map((group) => (
+                  <AccordionItem
+                    key={group.cohort}
+                    value={String(group.cohort)}
+                    className="border-b-0"
+                  >
+                    {/* 인원수는 표시하지 않는다 — "내 프로필"이 위로 따로 빠져 있어 이 그룹의
+                        숫자가 실제 기수 인원과 달라 보인다(패싯에 전체 인원수가 있다). */}
+                    <AccordionTrigger className="cohort-collapse-header">
+                      <span className="cohort-heading">
+                        <span className="cohort-dot" aria-hidden="true" />
+                        {group.cohort}기
+                      </span>
+                    </AccordionTrigger>
+                    {/* 카드 최소 폭을 기준으로 열 수가 알아서 정해진다(데스크톱 4열 → 태블릿
+                        2~3열 → 휴대폰 1열). 고정 4열이던 걸 반응형으로 바꾼 것. */}
+                    <AccordionContent>
+                      <div className="person-grid">
+                        {group.people.map((person) => (
+                          <PersonCard key={person.notionPageId} person={person} />
+                        ))}
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
             )}
           </div>
         </div>
       </main>
 
       {/* 모바일 필터 서랍(아래에서 올라오는 시트) */}
-      <Drawer
+      <Sheet
         open={compact && filterOpen}
-        onClose={() => setFilterOpen(false)}
-        placement="bottom"
-        rootClassName="hr-filter-drawer"
-        height={phone ? "82%" : 520}
-        title="필터"
-        footer={
-          <div className="filter-drawer-footer">
-            <Button
-              size="large"
-              onClick={resetFilters}
-              disabled={activeFilterCount === 0}
-            >
-              초기화
-            </Button>
-            <Button
-              size="large"
-              type="primary"
-              onClick={() => setFilterOpen(false)}
-            >
-              {filtered.length}명 보기
-            </Button>
-          </div>
-        }
+        onOpenChange={(open) => !open && setFilterOpen(false)}
       >
-        {facetPanel(true)}
-      </Drawer>
+        <SheetContent
+          side="bottom"
+          className="hr-filter-drawer"
+          style={{ height: phone ? "82%" : 520 }}
+        >
+          <SheetHeader>
+            <SheetTitle>필터</SheetTitle>
+          </SheetHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4">
+            {facetPanel(true)}
+          </div>
+          <SheetFooter>
+            <div className="filter-drawer-footer">
+              <Button
+                size="large"
+                onClick={resetFilters}
+                disabled={activeFilterCount === 0}
+              >
+                초기화
+              </Button>
+              <Button
+                size="large"
+                type="primary"
+                onClick={() => setFilterOpen(false)}
+              >
+                {filtered.length}명 보기
+              </Button>
+            </div>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </AppShell>
   );
 }
@@ -368,7 +411,6 @@ function PersonCard({
   return (
     <Link to={`/hr/people/${person.notionPageId}`} className="person-card-link">
       <Card
-        size="small"
         className={
           highlight ? "person-card person-card-highlight" : "person-card"
         }
@@ -420,28 +462,30 @@ function facetItem(
   return {
     key,
     label: (
-      <Typography.Text strong>
+      <strong>
         {title}
         {selected.size > 0 && (
           <span className="hr-count-badge">{selected.size}</span>
         )}
-      </Typography.Text>
+      </strong>
     ),
     children: (
       <div className="facet-options">
         {options.map((opt) => (
-          <Checkbox
-            key={opt.key}
-            checked={selected.has(opt.key)}
-            onChange={(e) => toggle(opt.key, e.target.checked)}
-          >
-            {opt.label === NONE_LABEL ? (
-              <Typography.Text type="secondary">{opt.label}</Typography.Text>
-            ) : (
-              opt.label
-            )}{" "}
-            <Typography.Text type="secondary">({opt.count})</Typography.Text>
-          </Checkbox>
+          <label key={opt.key} className="facet-option">
+            <Checkbox
+              checked={selected.has(opt.key)}
+              onCheckedChange={(checked) => toggle(opt.key, checked === true)}
+            />
+            <span>
+              {opt.label === NONE_LABEL ? (
+                <span className="text-muted-foreground">{opt.label}</span>
+              ) : (
+                opt.label
+              )}{" "}
+              <span className="text-muted-foreground">({opt.count})</span>
+            </span>
+          </label>
         ))}
       </div>
     ),

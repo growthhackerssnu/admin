@@ -1,4 +1,4 @@
-import { UserOutlined } from "@ant-design/icons";
+import { UserIcon } from "lucide-react";
 import { useState } from "react";
 import "./person-avatar.css";
 
@@ -18,7 +18,7 @@ export function RoundAvatar({ src, size = AVATAR_SIZE, name }: { src?: string | 
       {name ? (
         <span style={{ fontSize: Math.max(10, Math.round(size * 0.5)) }}>{name.slice(0, 1)}</span>
       ) : (
-        <UserOutlined style={{ fontSize: Math.round(size * 0.55) }} />
+        <UserIcon size="1em" style={{ fontSize: Math.round(size * 0.55) }} />
       )}
     </span>
   );

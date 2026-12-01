@@ -1,26 +1,23 @@
-import { Trash2 } from "lucide-react";
-import {
-  App as AntApp,
-  Alert,
-  Button,
-  InputNumber,
-  Segmented,
-  Select,
-  Checkbox,
-  Skeleton,
-  Switch,
-} from "antd";
+import { CircleAlert, Trash2, TriangleAlert } from "lucide-react";
 import {
   useCallback,
   useEffect,
   useState,
-  type FocusEvent,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { claimApi, fetchTax, ledgerApi, saveTaxInput } from "../api";
 import {
+  CheckLabel,
   money,
+  NumberInput,
   payMethodLabel,
+  PlainSelect,
   shortDate,
   taxClassLabel,
   today,
@@ -88,14 +85,40 @@ const sum = (rows: TaxRow[]) => rows.reduce((total, row) => total + row.amount, 
 const amountProps = {
   size: "small" as const,
   min: 0,
-  addonAfter: "원",
+  money: true,
+  suffix: "원",
   className: "nut-tax__amount",
-  formatter: (input?: string | number) =>
-    input ? Number(input).toLocaleString("ko-KR") : "",
-  parser: (input?: string) => Number((input ?? "").replace(/[^\d]/g, "")),
 };
-const typedAmount = (event: FocusEvent<HTMLInputElement>) =>
-  Number(event.target.value.replace(/[^\d]/g, "") || 0);
+
+// 하나만 고르는 단추 묶음. 고른 것을 다시 눌러도 풀리지 않는다.
+function Segments<T extends string>({
+  value,
+  options,
+  onChange,
+  className,
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+  className?: string;
+}) {
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      className={className}
+      value={value}
+      onValueChange={(next) => next && onChange(next as T)}
+    >
+      {options.map((option) => (
+        <ToggleGroupItem key={option.value} value={option.value}>
+          {option.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
 
 // 다가오는 기한. 가장 가까운 것을 강조하고 지난 것은 뺀다.
 function Deadlines({ items }: { items: TaxDeadline[] }) {
@@ -169,13 +192,13 @@ function Checklist({
     <ol className={"nut-steps" + (compact ? " nut-steps--compact" : "")}>
       {steps.map((step) => (
         <li key={step.id}>
-          <Checkbox
+          <CheckLabel
             checked={checked.has(prefix + step.id)}
             disabled={!canEdit}
-            onChange={(event) => onToggle(prefix + step.id, event.target.checked)}
+            onChange={(done) => onToggle(prefix + step.id, done)}
           >
             <strong>{step.title}</strong>
-          </Checkbox>
+          </CheckLabel>
           {ready?.has(prefix + step.id) && !checked.has(prefix + step.id) && (
             <small className="nut-steps__ready">끝났으면 체크하세요</small>
           )}
@@ -197,7 +220,6 @@ function Checklist({
 // 금액은 회계 행의 세금 분류에서 나온다 — 법인세 탭의 '분류 확인'에서 바로 고칠 수 있다.
 export default function TaxView({ kind }: { kind: TaxKind }) {
   const { data, run } = useNut();
-  const { message } = AntApp.useApp();
   const canEdit = data.viewer.canEdit;
   const [tax, setTax] = useState<TaxOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -229,9 +251,9 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     if (!tax) return;
     try {
       setTax(await saveTaxInput(tax.fiscalYear, key, value));
-      message.success("저장했습니다.");
+      toast.success("저장했습니다.");
     } catch (err) {
-      message.error(
+      toast.error(
         err instanceof Error ? err.message : "저장하지 못했습니다.",
       );
     }
@@ -264,8 +286,21 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     <EvidenceTools row={row} canEdit={canEdit} onInvoice={setInvoice} />
   );
 
-  if (error) return <Alert type="error" showIcon message={error} />;
-  if (!tax) return <Skeleton active paragraph={{ rows: 8 }} />;
+  if (error)
+    return (
+      <Alert variant="destructive">
+        <CircleAlert aria-hidden />
+        <AlertTitle>{error}</AlertTitle>
+      </Alert>
+    );
+  if (!tax)
+    return (
+      <div className="flex flex-col gap-3" aria-busy="true">
+        {Array.from({ length: 8 }, (_, index) => (
+          <Skeleton key={index} className="h-4 w-full" />
+        ))}
+      </div>
+    );
 
   const checked = new Set(tax.steps);
   const toggle = (key: string, done: boolean) =>
@@ -417,15 +452,15 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <dt>
                 − 고유목적사업준비금
                 {canEdit ? (
-                  <InputNumber
+                  <NumberInput
                     size="small"
                     min={0}
                     max={100}
-                    defaultValue={c.reserveRate}
-                    addonAfter="%"
+                    value={c.reserveRate}
+                    suffix="%"
                     className="nut-tax__rate"
-                    onBlur={(event) => {
-                      const value = Number(event.target.value || 0);
+                    onCommit={(typed) => {
+                      const value = typed ?? 0;
                       if (value !== c.reserveRate)
                         void saveInput(
                           `fy:${tax.fiscalYear}:reserve-rate`,
@@ -510,7 +545,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             </Button>
           </header>
           <div className="nut-toolbar">
-            <Segmented
+            <Segments
               value={card}
               options={[
                 { value: "all", label: "전체" },
@@ -519,7 +554,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                 { value: "biz_transfer", label: payMethodLabel.biz_transfer },
                 { value: "missing", label: `증빙 없음 ${missingEvidence}` },
               ]}
-              onChange={(value) => setCard(value as typeof card)}
+              onChange={setCard}
             />
             {card !== "all" && (
               <p className="nut-summary-line">
@@ -569,21 +604,18 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                     {entry.amount.toLocaleString("ko-KR")}원
                   </span>
                   {entry.type === "income" && (
-                    <Checkbox
+                    <CheckLabel
                       checked={!!entry.deferred}
                       disabled={!canEdit}
-                      onChange={(event) =>
-                        void saveInput(
-                          `deferred:${entry.id}`,
-                          event.target.checked ? 1 : null,
-                        )
+                      onChange={(on) =>
+                        void saveInput(`deferred:${entry.id}`, on ? 1 : null)
                       }
                     >
                       선수금
-                    </Checkbox>
+                    </CheckLabel>
                   )}
                   {canEdit ? (
-                    <Select
+                    <PlainSelect
                       size="small"
                       className="nut-tax__class"
                       value={entry.taxClass}
@@ -700,14 +732,14 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
       <>
         <Deadlines items={deadlines} />
         {tax.vat.length > 1 && (
-          <Segmented
+          <Segments
             className="nut-tax__periods"
             value={period.key}
             options={tax.vat.map((item) => ({
               value: item.key,
               label: vatLabel(item.key),
             }))}
-            onChange={(value) => setVatKey(String(value))}
+            onChange={setVatKey}
           />
         )}
 
@@ -758,10 +790,10 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <dt>
                 입금액에 부가세 포함
                 <Switch
-                  size="small"
+                  size="sm"
                   checked={period.included}
                   disabled={!canEdit}
-                  onChange={(on) =>
+                  onCheckedChange={(on) =>
                     void saveInput(`vat:${period.key}:vat-included`, on ? 1 : 0)
                   }
                 />
@@ -800,12 +832,12 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <dd>
                 {canEdit ? (
                   <>
-                    <InputNumber
+                    <NumberInput
                       key={`${period.key}:${period.inputTax}`}
                       {...amountProps}
-                      defaultValue={period.inputTax}
-                      onBlur={(event) => {
-                        const value = typedAmount(event);
+                      value={period.inputTax}
+                      onCommit={(typed) => {
+                        const value = typed ?? 0;
                         if (value !== period.inputTax)
                           void saveInput(`vat:${period.key}:input-tax`, value);
                       }}
@@ -884,7 +916,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             </Button>
           </header>
           <div className="nut-toolbar">
-            <Segmented
+            <Segments
               value={vatFilter}
               options={[
                 { value: "all", label: "전체" },
@@ -894,7 +926,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                 },
                 { value: "missing", label: `증빙 없음 ${missing.length}` },
               ]}
-              onChange={(value) => setVatFilter(value as typeof vatFilter)}
+              onChange={setVatFilter}
             />
             <p className="nut-summary-line">
               {evidenceRows.length}건 · {money(sum(evidenceRows))}
@@ -961,10 +993,10 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             <label className="nut-tax__toggle">
               반기별 납부 승인
               <Switch
-                size="small"
+                size="sm"
                 checked={w.semiannual}
                 disabled={!canEdit}
-                onChange={(on) => void saveInput("wh:semiannual", on ? 1 : null)}
+                onCheckedChange={(on) => void saveInput("wh:semiannual", on ? 1 : null)}
               />
             </label>
           </header>
@@ -985,26 +1017,26 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
         </section>
 
         {w.legacy && (
-          <Alert
-            type="warning"
-            showIcon
-            message="예전에 회계연도 합계로 적은 지급액이 있습니다"
-            description={`사업소득 ${money(w.legacy.business)}, 기타소득 ${money(w.legacy.other)}. 원천세는 지급한 달마다 신고하므로 아래 달별로 나눠 적은 뒤 지우세요.`}
-            action={
-              canEdit && (
-                <Button
-                  size="small"
-                  aria-label="삭제"
-                  title="삭제"
-                  icon={<Trash2 size={14} aria-hidden />}
-                  onClick={async () => {
-                    await saveInput(`fy:${tax.fiscalYear}:business-paid`, null);
-                    await saveInput(`fy:${tax.fiscalYear}:other-paid`, null);
-                  }}
-                />
-              )
-            }
-          />
+          <Alert variant="warning" className="pr-12">
+            <TriangleAlert aria-hidden />
+            <AlertTitle>예전에 회계연도 합계로 적은 지급액이 있습니다</AlertTitle>
+            <AlertDescription>
+              {`사업소득 ${money(w.legacy.business)}, 기타소득 ${money(w.legacy.other)}. 원천세는 지급한 달마다 신고하므로 아래 달별로 나눠 적은 뒤 지우세요.`}
+            </AlertDescription>
+            {canEdit && (
+              <Button
+                size="small"
+                className="absolute top-2 right-2"
+                aria-label="삭제"
+                title="삭제"
+                icon={<Trash2 size={14} aria-hidden />}
+                onClick={async () => {
+                  await saveInput(`fy:${tax.fiscalYear}:business-paid`, null);
+                  await saveInput(`fy:${tax.fiscalYear}:other-paid`, null);
+                }}
+              />
+            )}
+          </Alert>
         )}
 
         <div className="nut-vat-grid">
@@ -1033,13 +1065,13 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                       <dt>
                         {label}
                         {canEdit ? (
-                          <InputNumber
+                          <NumberInput
                             key={`${row.month}:${key}:${row[key].paid}`}
                             {...amountProps}
-                            addonBefore="지급액"
-                            defaultValue={row[key].paid}
-                            onBlur={(event) => {
-                              const value = typedAmount(event);
+                            prefix="지급액"
+                            value={row[key].paid}
+                            onCommit={(typed) => {
+                              const value = typed ?? 0;
                               if (value !== row[key].paid)
                                 void saveInput(
                                   `wh:${row.month}:${key}-paid`,
@@ -1147,15 +1179,15 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
   return (
     <div className="nut-tax">
       <div className="nut-toolbar">
-        <Select
+        <PlainSelect
           className="nut-toolbar__select nut-toolbar__select--wide"
           aria-label="회계연도"
-          value={tax.fiscalYear}
+          value={String(tax.fiscalYear)}
           options={tax.fiscalYears.map((fy) => ({
-            value: fy,
+            value: String(fy),
             label: fyLabel(fy),
           }))}
-          onChange={(fy) => void load(fy)}
+          onChange={(fy) => void load(Number(fy))}
         />
         <p className="nut-summary-line">
           {dotted(tax.range.start)} – {dotted(tax.range.end)}
@@ -1224,12 +1256,12 @@ function EvidenceTools({
         {evidenceLabel[kind]}
       </span>
       {row.claimId && row.payMethod !== "biz_card" && canEdit && (
-        <Checkbox
+        <CheckLabel
           checked={!!row.taxInvoice}
-          onChange={(event) => onInvoice(row.claimId!, event.target.checked)}
+          onChange={(on) => onInvoice(row.claimId!, on)}
         >
           세금계산서·지출증빙 받음
-        </Checkbox>
+        </CheckLabel>
       )}
       <a href={`/nut/overview?tab=${tab}&period=${row.periodId}`}>
         {row.claimId ? "청구서 보기" : "거래 내역에서 보기"}

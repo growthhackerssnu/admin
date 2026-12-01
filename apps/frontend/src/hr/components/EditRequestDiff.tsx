@@ -1,4 +1,5 @@
-import { Alert, Typography } from "antd";
+import { TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { EditRequest } from "../lib/api";
 import { formatDiffValue, sectionLabel } from "../lib/editRequestDisplay";
 import "./EditRequestDiff.css";
@@ -23,16 +24,17 @@ export function EditRequestDiff({
   return (
     <div className="stack">
       {newOptionEntries.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          message="승인하면 Notion에 새 옵션이 만들어집니다"
-          description={newOptionEntries.map(([label, values]) => `${label}: ${values.join(", ")}`).join(" / ")}
-        />
+        <Alert>
+          <TriangleAlertIcon />
+          <AlertTitle>승인하면 Notion에 새 옵션이 만들어집니다</AlertTitle>
+          <AlertDescription>
+            {newOptionEntries.map(([label, values]) => `${label}: ${values.join(", ")}`).join(" / ")}
+          </AlertDescription>
+        </Alert>
       )}
       {structuredEntries.length > 0 && (
         <div>
-          <Typography.Text strong>구조화 필드</Typography.Text>
+          <strong>구조화 필드</strong>
           <ul className="diff-field-list">
             {structuredEntries.map(([key, entry]) => (
               <li key={key}>
@@ -47,14 +49,14 @@ export function EditRequestDiff({
 
       {freeTextEntries.map(([key, entry]) => (
         <div key={key}>
-          <Typography.Text strong>{sectionLabel(key)}</Typography.Text>
+          <strong>{sectionLabel(key)}</strong>
           <div className="diff-freetext">
             <div>
-              <Typography.Text type="secondary">변경 전</Typography.Text>
+              <span className="text-muted-foreground">변경 전</span>
               <pre className="diff-freetext-text">{formatDiffValue(entry.before)}</pre>
             </div>
             <div>
-              <Typography.Text type="secondary">변경 후</Typography.Text>
+              <span className="text-muted-foreground">변경 후</span>
               <pre className="diff-freetext-text">{formatDiffValue(entry.after)}</pre>
             </div>
           </div>

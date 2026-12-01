@@ -1,5 +1,15 @@
-import { Alert, Button, Input, Modal, Space } from "antd";
+import { InfoIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AppButton as Button } from "@/components/ui/app-button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import type { WorkProps } from "./workTypes";
 import { Field } from "./Shared";
 export function DecisionButtons({ company: c, execute, busy }: WorkProps) {
@@ -7,7 +17,7 @@ export function DecisionButtons({ company: c, execute, busy }: WorkProps) {
   const [note, setNote] = useState("");
   return (
     <>
-      <Space>
+      <div className="flex flex-wrap gap-2">
         {c.route !== "신규 컨택" && (
           <Button
             disabled={busy}
@@ -28,44 +38,57 @@ export function DecisionButtons({ company: c, execute, busy }: WorkProps) {
         >
           영구 제외
         </Button>
-      </Space>
-      <Modal
-        title={decision === "skipForCycle" ? "이번 차수 건너뛰기" : "영구 제외"}
+      </div>
+      <Dialog
         open={!!decision}
-        onCancel={() => !busy && setDecision(undefined)}
-        confirmLoading={busy}
-        cancelButtonProps={{ disabled: busy }}
-        okText="저장"
-        cancelText="취소"
-        onOk={async () => {
-          if (decision && (await execute({ type: decision, note })))
-            setDecision(undefined);
-        }}
+        onOpenChange={(open) => !open && !busy && setDecision(undefined)}
       >
-        <Alert
-          message={
-            decision === "skipForCycle"
-              ? "다음 수주 차수에 다시 검토합니다."
-              : "앞으로의 차수에서도 검토 목록에 나타나지 않습니다."
-          }
-        />
-        <div className="block">
-          <Field
-            label={
-              c.route === "재협업"
-                ? "재협업하지 않는 사유 (필수)"
-                : "메모 (선택)"
-            }
-          >
-            <Input.TextArea
-              value={note}
-              disabled={busy}
-              onChange={(e) => setNote(e.target.value)}
-              rows={4}
-            />
-          </Field>
-        </div>
-      </Modal>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>
+              {decision === "skipForCycle" ? "이번 차수 건너뛰기" : "영구 제외"}
+            </DialogTitle>
+          </DialogHeader>
+          <Alert>
+            <AlertTitle className="line-clamp-none">
+              {decision === "skipForCycle"
+                ? "다음 수주 차수에 다시 검토합니다."
+                : "앞으로의 차수에서도 검토 목록에 나타나지 않습니다."}
+            </AlertTitle>
+          </Alert>
+          <div className="block">
+            <Field
+              label={
+                c.route === "재협업"
+                  ? "재협업하지 않는 사유 (필수)"
+                  : "메모 (선택)"
+              }
+            >
+              <Textarea
+                value={note}
+                disabled={busy}
+                onChange={(e) => setNote(e.target.value)}
+                rows={4}
+              />
+            </Field>
+          </div>
+          <DialogFooter>
+            <Button disabled={busy} onClick={() => setDecision(undefined)}>
+              취소
+            </Button>
+            <Button
+              type="primary"
+              loading={busy}
+              onClick={async () => {
+                if (decision && (await execute({ type: decision, note })))
+                  setDecision(undefined);
+              }}
+            >
+              저장
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -76,19 +99,18 @@ export function TemplateNotice({
 }: Pick<WorkProps, "company" | "templates">) {
   const t = templates[c.route];
   return (
-    <Alert
-      type={t ? "info" : "warning"}
-      showIcon
-      message={
-        t
+    <Alert variant={t ? "default" : "warning"}>
+      {t ? <InfoIcon /> : <TriangleAlertIcon />}
+      <AlertTitle className="line-clamp-none">
+        {t
           ? `연결 템플릿: ${t.id} · ${t.version}`
-          : `${c.route} · 템플릿 연결 필요`
-      }
-      description={
-        c.draft
+          : `${c.route} · 템플릿 연결 필요`}
+      </AlertTitle>
+      <AlertDescription>
+        {c.draft
           ? "기존 초안은 보존됩니다. 수신자를 변경했다면 본문 인사말도 확인해 주세요."
-          : "지정된 템플릿을 연결해야 새 초안을 생성할 수 있습니다."
-      }
-    />
+          : "지정된 템플릿을 연결해야 새 초안을 생성할 수 있습니다."}
+      </AlertDescription>
+    </Alert>
   );
 }

@@ -1,6 +1,11 @@
 import { lazy, Suspense, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
-import { Alert, App as AntApp, Button, Input, Modal, Popconfirm } from "antd";
+import { ArrowDown, ArrowUp, CircleAlertIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { uploadSiteFile } from "./api";
 import type { Announcement, FaqItem, SiteContent, SiteFile } from "./content";
 import { useFilePicker, useImageUpload } from "./ProjectsEditor";
@@ -34,7 +39,12 @@ function BodyField({ html, version, onChange }: { html: string; version: string;
       <Suspense fallback={<div className="pr-hint">편집기를 불러오는 중…</div>}>
         <BoardBodyEditor html={html} version={version} onChange={onChange} uploadImage={image.upload} ariaLabel="본문" />
       </Suspense>
-      {image.error && <Alert type="error" showIcon message={image.error} />}
+      {image.error && (
+        <Alert variant="destructive">
+          <CircleAlertIcon />
+          <AlertTitle>{image.error}</AlertTitle>
+        </Alert>
+      )}
     </>
   );
 }
@@ -68,7 +78,12 @@ function AnnouncementForm({ item, setItem }: { item: Announcement; setItem: Disp
           )}
           {picker.input}
         </div>
-        {thumb.error && <Alert type="error" showIcon message={thumb.error} />}
+        {thumb.error && (
+        <Alert variant="destructive">
+          <CircleAlertIcon />
+          <AlertTitle>{thumb.error}</AlertTitle>
+        </Alert>
+      )}
       </div>
       <BodyField html={item.html} version={item.id} onChange={(html) => onChange({ ...item, html })} />
     </div>
@@ -96,27 +111,28 @@ export function AnnouncementsEditor({ content, onChange }: { content: SiteConten
           <li key={a.id}>
             <small>{a.date}</small> <span>{a.title}</span>
             <Button size="small" type="text" aria-label="고치기" icon={<Pencil size={14} />} onClick={() => setEditing(a)} />
-            <Popconfirm title="이 공지를 지울까요? 저장해야 반영됩니다." onConfirm={() => set(boards.announcements.filter((x) => x.id !== a.id))}>
+            <ConfirmDialog title="이 공지를 지울까요? 저장해야 반영됩니다." okText="삭제" danger onConfirm={() => set(boards.announcements.filter((x) => x.id !== a.id))}>
               <Button size="small" type="text" danger aria-label="삭제" icon={<Trash2 size={14} />} />
-            </Popconfirm>
+            </ConfirmDialog>
           </li>
         ))}
       </ul>
       {!boards.announcements.length && <p className="pr-hint">공지가 없습니다.</p>}
-      <Modal
-        open={!!editing}
-        title={editing && boards.announcements.some((a) => a.id === editing.id) ? "공지 고치기" : "새 공지"}
-        width="min(960px, 96vw)"
-        okText="적용"
-        cancelText="취소"
-        okButtonProps={{ disabled: !editing?.title.trim() || !editing?.date }}
-        onOk={save}
-        onCancel={() => setEditing(null)}
-        destroyOnHidden
-      >
+      <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-none" style={{ width: "min(960px, 96vw)" }}>
+          <DialogHeader>
+            <DialogTitle>{editing && boards.announcements.some((a) => a.id === editing.id) ? "공지 고치기" : "새 공지"}</DialogTitle>
+          </DialogHeader>
         {editing && <AnnouncementForm item={editing} setItem={setEditing} />}
         <p className="pr-hint">적용한 뒤 위의 '저장'을 눌러야 초안에 들어갑니다.</p>
-      </Modal>
+          <DialogFooter>
+            <Button onClick={() => setEditing(null)}>취소</Button>
+            <Button type="primary" disabled={!editing?.title.trim() || !editing?.date} onClick={save}>
+              적용
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -149,23 +165,17 @@ export function FaqEditor({ content, onChange }: { content: SiteContent; onChang
             <Button size="small" type="text" aria-label="위로" disabled={i === 0} icon={<ArrowUp size={14} />} onClick={() => move(i, -1)} />
             <Button size="small" type="text" aria-label="아래로" disabled={i === boards.faq.length - 1} icon={<ArrowDown size={14} />} onClick={() => move(i, 1)} />
             <Button size="small" type="text" aria-label="고치기" icon={<Pencil size={14} />} onClick={() => setEditing(f)} />
-            <Popconfirm title="이 질문을 지울까요? 저장해야 반영됩니다." onConfirm={() => set(boards.faq.filter((x) => x.id !== f.id))}>
+            <ConfirmDialog title="이 질문을 지울까요? 저장해야 반영됩니다." okText="삭제" danger onConfirm={() => set(boards.faq.filter((x) => x.id !== f.id))}>
               <Button size="small" type="text" danger aria-label="삭제" icon={<Trash2 size={14} />} />
-            </Popconfirm>
+            </ConfirmDialog>
           </li>
         ))}
       </ul>
-      <Modal
-        open={!!editing}
-        title={editing && boards.faq.some((f) => f.id === editing.id) ? "질문 고치기" : "새 질문"}
-        width="min(880px, 96vw)"
-        okText="적용"
-        cancelText="취소"
-        okButtonProps={{ disabled: !editing?.question.trim() }}
-        onOk={save}
-        onCancel={() => setEditing(null)}
-        destroyOnHidden
-      >
+      <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-none" style={{ width: "min(880px, 96vw)" }}>
+          <DialogHeader>
+            <DialogTitle>{editing && boards.faq.some((f) => f.id === editing.id) ? "질문 고치기" : "새 질문"}</DialogTitle>
+          </DialogHeader>
         {editing && (
           <div className="pr-group">
             <label className="pr-field">
@@ -176,13 +186,19 @@ export function FaqEditor({ content, onChange }: { content: SiteContent; onChang
           </div>
         )}
         <p className="pr-hint">적용한 뒤 위의 '저장'을 눌러야 초안에 들어갑니다.</p>
-      </Modal>
+          <DialogFooter>
+            <Button onClick={() => setEditing(null)}>취소</Button>
+            <Button type="primary" disabled={!editing?.question.trim()} onClick={save}>
+              적용
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
 export function FilesEditor({ content, onChange }: { content: SiteContent; onChange: (content: SiteContent) => void }) {
-  const { message } = AntApp.useApp();
   const input = useRef<HTMLInputElement>(null);
   const [slot, setSlot] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -229,9 +245,9 @@ export function FilesEditor({ content, onChange }: { content: SiteContent; onCha
           uploadSiteFile(file)
             .then((url) => {
               set(slot, { ...value(slot), url });
-              message.success("파일을 올렸습니다. 저장하면 초안에 들어갑니다.");
+              toast.success("파일을 올렸습니다. 저장하면 초안에 들어갑니다.");
             })
-            .catch((err: Error) => message.error(err.message))
+            .catch((err: Error) => toast.error(err.message))
             .finally(() => setUploading(false));
         }}
       />

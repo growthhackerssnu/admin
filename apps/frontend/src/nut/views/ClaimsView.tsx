@@ -1,8 +1,17 @@
 import { PersonLink } from "../../lib/PersonLink";
-import { Checkbox, Dropdown, Input, Segmented, Select } from "antd";
 import { useMemo, useState } from "react";
 import { suggestCategories, withSuggested } from "../suggest";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { claimApi } from "../api";
 import {
   defaultDate,
@@ -16,7 +25,7 @@ import {
   payMethodOptions,
   shortDate,
   teamsFor,
-  useNut, labelSearch, SuggestedCategories } from "../shared";
+  useNut, Choice, LabelSelect, PlainSelect, SuggestedCategories } from "../shared";
 import type { Claim, ClaimStatus, PayMethod } from "../types";
 import { statusLabel } from "./OverviewView";
 
@@ -60,13 +69,13 @@ export default function ClaimsView() {
       </p>
 
       <div className="nut-toolbar">
-        <Segmented
+        <Choice
           value={filter}
           options={filters.map((value) => ({
             value,
             label: `${filterLabel[value]} ${count(value)}`,
           }))}
-          onChange={(value) => setFilter(value as Filter)}
+          onChange={setFilter}
         />
       </div>
 
@@ -217,19 +226,21 @@ function TaxInvoiceCheck({ claim }: { claim: Claim }) {
       </span>
     );
   return (
-    <Checkbox
-      checked={claim.taxInvoice}
-      onChange={(event) =>
-        void run(
-          () => claimApi.setTaxInvoice(claim.id, event.target.checked),
-          event.target.checked
-            ? "세금계산서·지출증빙을 받은 것으로 표시했습니다."
-            : "세금계산서·지출증빙 표시를 해제했습니다.",
-        )
-      }
-    >
+    <label className="nut-check">
+      <Checkbox
+        checked={claim.taxInvoice}
+        onCheckedChange={(value) => {
+          const checked = value === true;
+          void run(
+            () => claimApi.setTaxInvoice(claim.id, checked),
+            checked
+              ? "세금계산서·지출증빙을 받은 것으로 표시했습니다."
+              : "세금계산서·지출증빙 표시를 해제했습니다.",
+          );
+        }}
+      />
       세금계산서·지출증빙 받음 (부가세 매입세액 공제)
-    </Checkbox>
+    </label>
   );
 }
 
@@ -240,29 +251,36 @@ function CardChip({ claim }: { claim: Claim }) {
   const className = payMethodChipClass(claim.payMethod);
   if (!data.viewer.canEdit) return <span className={className}>{label}</span>;
   return (
-    <Dropdown
-      trigger={["click"]}
-      menu={{
-        items: payMethodOptions.map(({ value, label }) => ({ key: value, label })),
-        selectedKeys: [claim.payMethod],
-        onClick: ({ key }) => {
-          const next = key as PayMethod;
-          if (next !== claim.payMethod)
-            void run(
-              () => claimApi.setCard(claim.id, next),
-              `${payMethodLabel[next]}로 바꿨습니다.`,
-            );
-        },
-      }}
-    >
-      <button
-        type="button"
-        className={className + " nut-card-chip--button"}
-        title="결제 수단 바꾸기"
-      >
-        {label}
-      </button>
-    </Dropdown>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={className + " nut-card-chip--button"}
+          title="결제 수단 바꾸기"
+        >
+          {label}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuRadioGroup
+          value={claim.payMethod}
+          onValueChange={(key) => {
+            const next = key as PayMethod;
+            if (next !== claim.payMethod)
+              void run(
+                () => claimApi.setCard(claim.id, next),
+                `${payMethodLabel[next]}로 바꿨습니다.`,
+              );
+          }}
+        >
+          {payMethodOptions.map(({ value, label }) => (
+            <DropdownMenuRadioItem key={value} value={value}>
+              {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -275,7 +293,7 @@ function RejectForm({ claim, onDone }: FormProps) {
     <div className="nut-inline-form nut-claim__form">
       <label className="nut-inline-form__wide">
         반려 사유
-        <Input.TextArea
+        <Textarea
           autoFocus
           rows={2}
           placeholder="청구인에게 보이는 사유 (예: 영수증이 없습니다)"
@@ -343,8 +361,7 @@ function PayForm({ claim, onDone }: FormProps) {
       </label>
       <label>
         예산 항목
-        <Select
-          {...labelSearch}
+        <LabelSelect
           placeholder="어느 예산에서?"
           value={budgetNodeId ?? (bucket || undefined)}
           options={withSuggested(categoryOptions(data, "expense"), suggested)}
@@ -359,7 +376,7 @@ function PayForm({ claim, onDone }: FormProps) {
       {teams.length > 0 && (
         <label>
           어느 팀 돈인가요?
-          <Select
+          <PlainSelect
             placeholder="팀 고르기"
             value={teamId}
             options={teams.map((team) => ({

@@ -1,18 +1,29 @@
-import { Trash2 } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
-import { Alert, Dropdown, Input, Popconfirm, Segmented, Select, Spin, Tag, Tooltip, message } from "antd";
 import {
-  BoldOutlined,
-  CheckOutlined,
-  CloudUploadOutlined,
-  CodeOutlined,
-  DownloadOutlined,
-  HistoryOutlined,
-  OrderedListOutlined,
-  PaperClipOutlined,
-  TableOutlined,
-  UnorderedListOutlined,
-} from "@ant-design/icons";
+  BoldIcon,
+  CheckIcon,
+  CircleAlertIcon,
+  CloudUploadIcon,
+  CodeIcon,
+  DownloadIcon,
+  HistoryIcon,
+  ListIcon,
+  ListOrderedIcon,
+  PaperclipIcon,
+  TableIcon,
+  Trash2,
+  TriangleAlertIcon,
+} from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
+import { AppTag as Tag } from "@/components/ui/app-tag";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { WorkspaceCombobox } from "@/components/ui/workspace-combobox";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -33,6 +44,15 @@ import { TRACK_COLOR } from "./QuestBrowser";
 
 // 화면 편집기(ProseMirror)는 열 때 따로 불러온다 — 퀘스트를 읽기만 하는 번들은 그대로.
 const QuestBodyEditor = lazy(() => import("./QuestBodyEditor"));
+
+function Tip({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{title}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 // 앱에서 작성하는 퀘스트 편집 화면. 기본은 보이는 그대로 고치는 편집기(저장은 그대로 마크다운 — markdownDoc.ts),
 // "마크다운"으로 바꾸면 예전처럼 왼쪽 마크다운, 오른쪽 미리 보기. 고치면 1.5초 뒤 자동 저장하고,
@@ -195,7 +215,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
         const link = att.contentType.startsWith("image/") ? `![${att.name}](att:${att.id})` : `[${att.name}](att:${att.id})`;
         apply(() => ({ text: `${link}\n` }));
       } catch (e) {
-        message.error(e instanceof ApiClientError ? e.message : `${file.name}을 올리지 못했습니다.`);
+        toast.error(e instanceof ApiClientError ? e.message : `${file.name}을 올리지 못했습니다.`);
       } finally {
         setUploading((n) => n - 1);
       }
@@ -210,7 +230,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
       setAttachments((list) => [...list, att]);
       return att;
     } catch (e) {
-      message.error(e instanceof ApiClientError ? e.message : `${file.name}을 올리지 못했습니다.`);
+      toast.error(e instanceof ApiClientError ? e.message : `${file.name}을 올리지 못했습니다.`);
       return null;
     } finally {
       setUploading((n) => n - 1);
@@ -242,7 +262,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
       download(await previewToDocx(title, preview.current), `${filename}.docx`);
     } catch (e) {
       console.error(e);
-      message.error(".docx를 만들지 못했습니다. .md나 인쇄로 받아 주세요.");
+      toast.error(".docx를 만들지 못했습니다. .md나 인쇄로 받아 주세요.");
     } finally {
       setBusy(undefined);
     }
@@ -271,18 +291,18 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
     try {
       if (saveState !== "saved") await save();
       const { webViewLink } = await uploadQuestDriveFile(draft.id, token);
-      message.success(
+      toast.success(
         <span>
           드라이브에 올렸습니다.{" "}
           <a href={webViewLink} target="_blank" rel="noreferrer">
             열기
           </a>
         </span>,
-        6,
+        { duration: 6000 },
       );
     } catch (e) {
       // 403이면 서버가 "드라이브 편집 권한이 없어 내려받아 직접 올려 주세요."를 준다.
-      message.warning(e instanceof ApiClientError ? e.message : "드라이브에 올리지 못했습니다. 내려받아 직접 올려 주세요.", 6);
+      toast.warning(e instanceof ApiClientError ? e.message : "드라이브에 올리지 못했습니다. 내려받아 직접 올려 주세요.", { duration: 6000 });
     } finally {
       setBusy(undefined);
     }
@@ -293,246 +313,247 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
       await deleteQuestDraft(draft.id, token);
       onDeleted();
     } catch (e) {
-      message.error(e instanceof ApiClientError ? e.message : "지우지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "지우지 못했습니다.");
     }
   }
 
   const done = status === "done";
   const modeSwitch = (
-    <Segmented
-      size="small"
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
       value={mode}
-      onChange={(v) => {
+      onValueChange={(v) => {
+        if (!v) return;
         if (v === "editor") setEditorVersion((n) => n + 1);
         setMode(v as "editor" | "markdown");
       }}
-      options={[
-        { value: "editor", label: "편집기" },
-        { value: "markdown", label: "마크다운" },
-      ]}
-    />
+    >
+      <ToggleGroupItem value="editor">편집기</ToggleGroupItem>
+      <ToggleGroupItem value="markdown">마크다운</ToggleGroupItem>
+    </ToggleGroup>
   );
 
   return (
-    <div className="quest-editor">
-      <header className="quest-editor-head">
-        <div className="quest-editor-meta">
-          <Tag bordered={false}>{draft.cohort}기</Tag>
-          <Tag bordered={false}>{draft.stage}</Tag>
-          <Tag color={TRACK_COLOR[draft.track]} bordered={false}>
-            {draft.track}
-          </Tag>
-          <Tag bordered={false}>{draft.type}</Tag>
-          <Tag color={done ? "green" : "gold"} bordered={false}>
-            {done ? "완료(배포본)" : "작성 중"}
-          </Tag>
-          {canEdit && (
-            <span className={`quest-save is-${saveState}`} role="status">
-              {SAVE_LABEL[saveState]}
-              {saveState === "saved" && ` · ${new Date(savedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`}
-              {uploading > 0 && ` · 첨부 올리는 중 ${uploading}개`}
-            </span>
-          )}
-        </div>
-        {canEdit ? (
-          <Input
-            className="quest-editor-title"
-            value={title}
-            variant="borderless"
-            placeholder="제목"
-            aria-label="제목"
-            onChange={(e) => edit({ title: e.target.value })}
-          />
-        ) : (
-          <h2 className="quest-editor-title">{title}</h2>
-        )}
-        <div className="quest-editor-actions">
-          <Dropdown
-            menu={{
-              items: [
-                { key: "docx", label: "Word (.docx)" },
-                { key: "md", label: "마크다운 (.md)" },
-                { key: "print", label: "인쇄 · PDF로 저장" },
-              ],
-              onClick: ({ key }) => {
-                if (key === "docx") void exportDocx();
-                else if (key === "md") download(new Blob([portableMarkdown()], { type: "text/markdown;charset=utf-8" }), `${filename}.md`);
-                else printPreview();
-              },
-            }}
-          >
-            <Button icon={<DownloadOutlined />} loading={busy === "docx"}>
-              내려받기
-            </Button>
-          </Dropdown>
-          {canEdit && (
-            <>
-              <Tooltip title="서비스 계정에 HR 폴더 편집 권한이 있을 때만 됩니다. 없으면 내려받아 직접 올려 주세요.">
-                <Button icon={<CloudUploadOutlined />} loading={busy === "drive"} onClick={() => void toDrive()}>
-                  {draft.driveFileId ? "드라이브 다시 올리기" : "드라이브에 올리기"}
-                </Button>
-              </Tooltip>
-              <Button icon={<HistoryOutlined />} type={refOpen ? "primary" : "default"} ghost={refOpen} onClick={() => setRefOpen((o) => !o)}>
-                이전 기수 참고
-              </Button>
-              <Button
-                type={done ? "default" : "primary"}
-                icon={done ? undefined : <CheckOutlined />}
-                onClick={() => void save({ status: done ? "draft" : "done" }).catch(() => undefined)}
-              >
-                {done ? "작성 중으로 되돌리기" : "완료로 표시"}
-              </Button>
-              <Popconfirm title="이 퀘스트를 삭제할까요?" description="첨부 파일도 같이 삭제합니다." okText="삭제" cancelText="취소" onConfirm={() => void remove()}>
-                <Button danger type="text" icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-              </Popconfirm>
-            </>
-          )}
-        </div>
-      </header>
-
-      {(saveState === "conflict" || saveState === "error") && (
-        <Alert
-          type={saveState === "conflict" ? "warning" : "error"}
-          showIcon
-          message={saveError}
-          action={
-            saveState === "conflict" ? (
-              <Button size="small" onClick={onReload}>
-                새로 불러오기
-              </Button>
-            ) : (
-              <Button size="small" onClick={() => void save().catch(() => undefined)}>
-                다시 저장
-              </Button>
-            )
-          }
-          className="quest-editor-alert"
-        />
-      )}
-
-      <div
-        className={`quest-editor-body${canEdit ? "" : " is-readonly"}${canEdit && refOpen ? " has-ref" : ""}${canEdit && mode === "editor" ? " is-wysiwyg" : ""}`}
-      >
-        {canEdit && mode === "editor" && (
-          <section className="quest-editor-pane" aria-label="본문">
-            <div className="quest-editor-toolbar" role="toolbar" aria-label="편집 방식">
-              {modeSwitch}
-              <span className="quest-editor-hint">
-                <kbd>/</kbd> 블록 메뉴 · <kbd>Tab</kbd> 들여쓰기 · 그림은 붙여넣기·끌어 놓기로도 올라갑니다
+    <TooltipProvider>
+      <div className="quest-editor">
+        <header className="quest-editor-head">
+          <div className="quest-editor-meta">
+            <Tag>{draft.cohort}기</Tag>
+            <Tag>{draft.stage}</Tag>
+            <Tag color={TRACK_COLOR[draft.track]}>{draft.track}</Tag>
+            <Tag>{draft.type}</Tag>
+            <Tag color={done ? "green" : "gold"}>
+              {done ? "완료(배포본)" : "작성 중"}
+            </Tag>
+            {canEdit && (
+              <span className={`quest-save is-${saveState}`} role="status">
+                {SAVE_LABEL[saveState]}
+                {saveState === "saved" && ` · ${new Date(savedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`}
+                {uploading > 0 && ` · 첨부 올리는 중 ${uploading}개`}
               </span>
-            </div>
-            <div className="quest-editor-preview">
-              <Suspense fallback={<Spin size="small" />}>
-                <QuestBodyEditor
-                  body={body}
-                  version={editorVersion}
-                  onChange={(md) => {
-                    latest.current = { ...latest.current, body: md };
-                    if (md !== body) edit({ body: md });
-                  }}
-                  resolveUrl={(u) => resolveAttachment(u, urls) ?? u}
-                  uploadImage={async (file) => {
-                    const att = await uploadAttachment(file);
-                    return att ? `att:${att.id}` : null;
-                  }}
-                  uploadFile={async (file) => {
-                    const att = await uploadAttachment(file);
-                    return att ? { url: `att:${att.id}`, name: att.name } : null;
-                  }}
-                />
-              </Suspense>
-              {uploading > 0 && <Spin size="small" className="quest-editor-uploading" />}
-            </div>
-          </section>
-        )}
-        {canEdit && mode === "markdown" && (
-          <section className="quest-editor-pane" aria-label="마크다운">
-            <div className="quest-editor-toolbar" role="toolbar" aria-label="서식">
-              {modeSwitch}
-              <Tooltip title="굵게">
-                <Button size="small" type="text" icon={<BoldOutlined />} onClick={() => wrapWith("**", "굵게")} />
-              </Tooltip>
-              <Button size="small" type="text" onClick={() => linePrefix(() => "## ")}>
-                제목
-              </Button>
-              <Tooltip title="글머리 목록">
-                <Button size="small" type="text" icon={<UnorderedListOutlined />} onClick={() => linePrefix(() => "- ")} />
-              </Tooltip>
-              <Tooltip title="번호 목록">
-                <Button size="small" type="text" icon={<OrderedListOutlined />} onClick={() => linePrefix((i) => `${i + 1}. `)} />
-              </Tooltip>
-              <Tooltip title="표">
-                <Button size="small" type="text" icon={<TableOutlined />} onClick={() => insertBlock("| 항목 | 내용 |\n| --- | --- |\n|  |  |")} />
-              </Tooltip>
-              <Tooltip title="코드 블록">
-                <Button size="small" type="text" icon={<CodeOutlined />} onClick={() => insertBlock("```python\n\n```")} />
-              </Tooltip>
-              <label className="quest-editor-attach">
-                <PaperClipOutlined /> 첨부
-                <input
-                  type="file"
-                  multiple
-                  hidden
-                  onChange={(e) => {
-                    void attach([...(e.target.files ?? [])]);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-              <span className="quest-editor-hint">그림은 붙여넣기·끌어 놓기로도 올라갑니다</span>
-            </div>
-            <textarea
-              ref={textarea}
-              className="quest-editor-input"
-              value={body}
-              spellCheck={false}
-              placeholder="마크다운으로 씁니다. # 제목, **굵게**, - 목록, | 표 |, ```코드```"
-              onChange={(e) => edit({ body: e.target.value })}
-              onPaste={onPaste}
-              onDrop={onDrop}
-              onDragOver={(e) => e.preventDefault()}
-            />
-          </section>
-        )}
-        {/* 편집기 모드에서도 숨겨 두고 그린다 — .docx·인쇄가 이 미리 보기를 쓴다. */}
-        <section className="quest-editor-pane is-preview" aria-label="미리 보기" hidden={canEdit && mode === "editor"}>
-          {canEdit && <div className="quest-editor-toolbar is-label">미리 보기</div>}
-          <div className="quest-editor-preview">
-            <div ref={preview} className="quest-markdown">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                urlTransform={urlTransform}
-                components={{ a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" /> }}
-              >
-                {body || (canEdit ? "_왼쪽에 쓰면 여기에 보입니다._" : "_아직 내용이 없습니다._")}
-              </ReactMarkdown>
-            </div>
-            {uploading > 0 && <Spin size="small" className="quest-editor-uploading" />}
+            )}
           </div>
-        </section>
-        {canEdit && refOpen && (
-          <section className="quest-editor-pane" aria-label="이전 기수 참고">
-            <div className="quest-editor-toolbar">
-              <Select
-                size="small"
-                className="quest-ref-select"
-                value={refItem?.id}
-                onChange={setRefId}
-                placeholder="이전 기수 자료가 없습니다"
-                showSearch
-                optionFilterProp="label"
-                options={refList.map((c) => ({ value: c.id, label: `${c.cohort}기 · ${c.track} · ${c.type} · ${c.title}` }))}
-              />
-            </div>
-            <div className="quest-editor-preview">
-              {!refSame.length && refAll.length > 0 && (
-                <p className="quest-ref-hint">같은 트랙·유형 자료가 없어 같은 단계의 이전 기수 자료를 보여 줍니다.</p>
+          {canEdit ? (
+            <Input
+              className="quest-editor-title h-auto border-0 shadow-none"
+              value={title}
+              placeholder="제목"
+              aria-label="제목"
+              onChange={(e) => edit({ title: e.target.value })}
+            />
+          ) : (
+            <h2 className="quest-editor-title">{title}</h2>
+          )}
+          <div className="quest-editor-actions">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button icon={<DownloadIcon size="1em" />} loading={busy === "docx"}>
+                  내려받기
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void exportDocx()}>Word (.docx)</DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => download(new Blob([portableMarkdown()], { type: "text/markdown;charset=utf-8" }), `${filename}.md`)}
+                >
+                  마크다운 (.md)
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={printPreview}>인쇄 · PDF로 저장</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {canEdit && (
+              <>
+                <Tip title="서비스 계정에 HR 폴더 편집 권한이 있을 때만 됩니다. 없으면 내려받아 직접 올려 주세요.">
+                  <Button icon={<CloudUploadIcon size="1em" />} loading={busy === "drive"} onClick={() => void toDrive()}>
+                    {draft.driveFileId ? "드라이브 다시 올리기" : "드라이브에 올리기"}
+                  </Button>
+                </Tip>
+                <Button icon={<HistoryIcon size="1em" />} type={refOpen ? "primary" : "default"} ghost={refOpen} onClick={() => setRefOpen((o) => !o)}>
+                  이전 기수 참고
+                </Button>
+                <Button
+                  type={done ? "default" : "primary"}
+                  icon={done ? undefined : <CheckIcon size="1em" />}
+                  onClick={() => void save({ status: done ? "draft" : "done" }).catch(() => undefined)}
+                >
+                  {done ? "작성 중으로 되돌리기" : "완료로 표시"}
+                </Button>
+                <ConfirmDialog
+                  title="이 퀘스트를 삭제할까요?"
+                  description="첨부 파일도 같이 삭제합니다."
+                  okText="삭제"
+                  danger
+                  onConfirm={() => remove()}
+                >
+                  <Button danger type="text" icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
+                </ConfirmDialog>
+              </>
+            )}
+          </div>
+        </header>
+
+        {(saveState === "conflict" || saveState === "error") && (
+          <Alert variant={saveState === "conflict" ? "default" : "destructive"} className="quest-editor-alert">
+            {saveState === "conflict" ? <TriangleAlertIcon /> : <CircleAlertIcon />}
+            <AlertTitle>{saveError}</AlertTitle>
+            <AlertDescription>
+              {saveState === "conflict" ? (
+                <Button size="small" onClick={onReload}>
+                  새로 불러오기
+                </Button>
+              ) : (
+                <Button size="small" onClick={() => void save().catch(() => undefined)}>
+                  다시 저장
+                </Button>
               )}
-              {refItem ? <QuestMarkdownView item={refItem} token={token} /> : <p className="quest-ref-hint">{draft.stage} 단계의 이전 기수 최종본이 없습니다.</p>}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <div
+          className={`quest-editor-body${canEdit ? "" : " is-readonly"}${canEdit && refOpen ? " has-ref" : ""}${canEdit && mode === "editor" ? " is-wysiwyg" : ""}`}
+        >
+          {canEdit && mode === "editor" && (
+            <section className="quest-editor-pane" aria-label="본문">
+              <div className="quest-editor-toolbar" role="toolbar" aria-label="편집 방식">
+                {modeSwitch}
+                <span className="quest-editor-hint">
+                  <kbd>/</kbd> 블록 메뉴 · <kbd>Tab</kbd> 들여쓰기 · 그림은 붙여넣기·끌어 놓기로도 올라갑니다
+                </span>
+              </div>
+              <div className="quest-editor-preview">
+                <Suspense fallback={<Spinner />}>
+                  <QuestBodyEditor
+                    body={body}
+                    version={editorVersion}
+                    onChange={(md) => {
+                      latest.current = { ...latest.current, body: md };
+                      if (md !== body) edit({ body: md });
+                    }}
+                    resolveUrl={(u) => resolveAttachment(u, urls) ?? u}
+                    uploadImage={async (file) => {
+                      const att = await uploadAttachment(file);
+                      return att ? `att:${att.id}` : null;
+                    }}
+                    uploadFile={async (file) => {
+                      const att = await uploadAttachment(file);
+                      return att ? { url: `att:${att.id}`, name: att.name } : null;
+                    }}
+                  />
+                </Suspense>
+                {uploading > 0 && <Spinner className="quest-editor-uploading" />}
+              </div>
+            </section>
+          )}
+          {canEdit && mode === "markdown" && (
+            <section className="quest-editor-pane" aria-label="마크다운">
+              <div className="quest-editor-toolbar" role="toolbar" aria-label="서식">
+                {modeSwitch}
+                <Tip title="굵게">
+                  <Button aria-label="굵게" size="small" type="text" icon={<BoldIcon size="1em" />} onClick={() => wrapWith("**", "굵게")} />
+                </Tip>
+                <Button size="small" type="text" onClick={() => linePrefix(() => "## ")}>
+                  제목
+                </Button>
+                <Tip title="글머리 목록">
+                  <Button aria-label="글머리 목록" size="small" type="text" icon={<ListIcon size="1em" />} onClick={() => linePrefix(() => "- ")} />
+                </Tip>
+                <Tip title="번호 목록">
+                  <Button aria-label="번호 목록" size="small" type="text" icon={<ListOrderedIcon size="1em" />} onClick={() => linePrefix((i) => `${i + 1}. `)} />
+                </Tip>
+                <Tip title="표">
+                  <Button aria-label="표" size="small" type="text" icon={<TableIcon size="1em" />} onClick={() => insertBlock("| 항목 | 내용 |\n| --- | --- |\n|  |  |")} />
+                </Tip>
+                <Tip title="코드 블록">
+                  <Button aria-label="코드 블록" size="small" type="text" icon={<CodeIcon size="1em" />} onClick={() => insertBlock("```python\n\n```")} />
+                </Tip>
+                <label className="quest-editor-attach">
+                  <PaperclipIcon size="1em" /> 첨부
+                  <input
+                    type="file"
+                    multiple
+                    hidden
+                    onChange={(e) => {
+                      void attach([...(e.target.files ?? [])]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <span className="quest-editor-hint">그림은 붙여넣기·끌어 놓기로도 올라갑니다</span>
+              </div>
+              <textarea
+                ref={textarea}
+                className="quest-editor-input"
+                value={body}
+                spellCheck={false}
+                placeholder="마크다운으로 씁니다. # 제목, **굵게**, - 목록, | 표 |, ```코드```"
+                onChange={(e) => edit({ body: e.target.value })}
+                onPaste={onPaste}
+                onDrop={onDrop}
+                onDragOver={(e) => e.preventDefault()}
+              />
+            </section>
+          )}
+          {/* 편집기 모드에서도 숨겨 두고 그린다 — .docx·인쇄가 이 미리 보기를 쓴다. */}
+          <section className="quest-editor-pane is-preview" aria-label="미리 보기" hidden={canEdit && mode === "editor"}>
+            {canEdit && <div className="quest-editor-toolbar is-label">미리 보기</div>}
+            <div className="quest-editor-preview">
+              <div ref={preview} className="quest-markdown">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  urlTransform={urlTransform}
+                  components={{ a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" /> }}
+                >
+                  {body || (canEdit ? "_왼쪽에 쓰면 여기에 보입니다._" : "_아직 내용이 없습니다._")}
+                </ReactMarkdown>
+              </div>
+              {uploading > 0 && <Spinner className="quest-editor-uploading" />}
             </div>
           </section>
-        )}
+          {canEdit && refOpen && (
+            <section className="quest-editor-pane" aria-label="이전 기수 참고">
+              <div className="quest-editor-toolbar">
+                <div className="quest-ref-select">
+                  <WorkspaceCombobox
+                    value={refItem?.id ?? ""}
+                    onChange={setRefId}
+                    placeholder="이전 기수 자료가 없습니다"
+                    options={refList.map((c) => ({ value: c.id, label: `${c.cohort}기 · ${c.track} · ${c.type} · ${c.title}` }))}
+                  />
+                </div>
+              </div>
+              <div className="quest-editor-preview">
+                {!refSame.length && refAll.length > 0 && (
+                  <p className="quest-ref-hint">같은 트랙·유형 자료가 없어 같은 단계의 이전 기수 자료를 보여 줍니다.</p>
+                )}
+                {refItem ? <QuestMarkdownView item={refItem} token={token} /> : <p className="quest-ref-hint">{draft.stage} 단계의 이전 기수 최종본이 없습니다.</p>}
+              </div>
+            </section>
+          )}
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { Alert, Spin, message } from "antd";
-import { CopyOutlined } from "@ant-design/icons";
+import { toast } from "sonner";
+import { CopyIcon, InfoIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -47,26 +49,26 @@ export function QuestMarkdownView({ item, token, onShowOriginal }: Props) {
   if (!result) {
     return (
       <div className="quest-reader-loading">
-        <Spin tip="마크다운으로 바꾸는 중…">
-          <span />
-        </Spin>
+        <span role="status" className="inline-flex flex-col items-center gap-2 text-muted-foreground">
+          <Spinner className="size-6" />
+          마크다운으로 바꾸는 중…
+        </span>
       </div>
     );
   }
   if (result.markdown === null) {
     return (
-      <Alert
-        type="info"
-        showIcon
-        message={result.message}
-        action={
-          onShowOriginal && (
+      <Alert>
+        <InfoIcon />
+        <AlertTitle>{result.message}</AlertTitle>
+        {onShowOriginal && (
+          <AlertDescription>
             <Button size="small" onClick={onShowOriginal}>
               원본 보기
             </Button>
-          )
-        }
-      />
+          </AlertDescription>
+        )}
+      </Alert>
     );
   }
   const markdown = result.markdown;
@@ -75,11 +77,11 @@ export function QuestMarkdownView({ item, token, onShowOriginal }: Props) {
       <div className="quest-md-toolbar">
         <Button
           size="small"
-          icon={<CopyOutlined />}
+          icon={<CopyIcon size="1em" />}
           onClick={() =>
             void navigator.clipboard.writeText(markdown).then(
-              () => message.success("마크다운을 복사했습니다."),
-              () => message.error("복사하지 못했습니다."),
+              () => toast.success("마크다운을 복사했습니다."),
+              () => toast.error("복사하지 못했습니다."),
             )
           }
         >

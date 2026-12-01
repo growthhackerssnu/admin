@@ -1,7 +1,12 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Empty, Modal, Table } from "antd";
+import { CircleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { WorkspaceTable } from "@/components/ui/workspace-table";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { HrNav } from "../components/HrNav";
@@ -65,12 +70,13 @@ export function MyRequests() {
     return (
       <div className="auth-page">
         <div className="auth-card">
-          <Alert
-            type="error"
-            showIcon
-            message={error ?? "수정 요청 이력을 불러오지 못했습니다."}
-            action={<Button onClick={() => void signOut()}>로그아웃</Button>}
-          />
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{error ?? "수정 요청 이력을 불러오지 못했습니다."}</AlertTitle>
+            <AlertDescription>
+              <Button onClick={() => void signOut()}>로그아웃</Button>
+            </AlertDescription>
+          </Alert>
         </div>
       </div>
     );
@@ -84,59 +90,55 @@ export function MyRequests() {
         <HrNav me={me} />
 
         {requests.length === 0 ? (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="제출한 수정 요청이 없습니다"
-            style={{ marginTop: 48 }}
-          />
+          <Empty style={{ marginTop: 48 }}>
+            <EmptyHeader>
+              <EmptyTitle>제출한 수정 요청이 없습니다</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         ) : (
-          <Table
-            rowKey="id"
-            dataSource={requests}
-            pagination={false}
-            scroll={{ x: "max-content" }}
-            onRow={(record) => ({
-              onClick: () => setSelected(record),
-              style: { cursor: "pointer" },
-            })}
+          <WorkspaceTable
+            caption="내 수정 요청"
             columns={[
-              {
-                title: "제출일시",
-                dataIndex: "submittedAt",
-                render: (value: string) =>
-                  new Date(value).toLocaleString("ko-KR"),
-              },
-              {
-                title: "변경 항목",
-                render: (_, record) => summarizeDiff(record.diff),
-              },
-              {
-                title: "상태",
-                dataIndex: "status",
-                render: (status: EditRequest["status"]) => (
-                  <EditRequestStatusTag status={status} />
-                ),
-              },
-              {
-                title: "반려 사유",
-                render: (_, record) =>
-                  record.status === "rejected"
-                    ? (record.reviewNote ?? "-")
-                    : "-",
-              },
+              { key: "submittedAt", label: "제출일시" },
+              { key: "diff", label: "변경 항목" },
+              { key: "status", label: "상태" },
+              { key: "reviewNote", label: "반려 사유" },
             ]}
-          />
+          >
+            {requests.map((record) => (
+              <TableRow
+                key={record.id}
+                onClick={() => setSelected(record)}
+                style={{ cursor: "pointer" }}
+              >
+                <TableCell>
+                  {new Date(record.submittedAt).toLocaleString("ko-KR")}
+                </TableCell>
+                <TableCell>{summarizeDiff(record.diff)}</TableCell>
+                <TableCell>
+                  <EditRequestStatusTag status={record.status} />
+                </TableCell>
+                <TableCell>
+                  {record.status === "rejected"
+                    ? (record.reviewNote ?? "-")
+                    : "-"}
+                </TableCell>
+              </TableRow>
+            ))}
+          </WorkspaceTable>
         )}
 
-        <Modal
+        <Dialog
           open={selected !== null}
-          onCancel={() => setSelected(null)}
-          footer={null}
-          title="수정 요청 상세"
-          width="min(720px, calc(100vw - 24px))"
+          onOpenChange={(open) => !open && setSelected(null)}
         >
-          {selected && <EditRequestDiff diff={selected.diff} />}
-        </Modal>
+          <DialogContent className="sm:max-w-[min(720px,calc(100vw-24px))]">
+            <DialogHeader>
+              <DialogTitle>수정 요청 상세</DialogTitle>
+            </DialogHeader>
+            {selected && <EditRequestDiff diff={selected.diff} />}
+          </DialogContent>
+        </Dialog>
       </main>
     </AppShell>
   );
