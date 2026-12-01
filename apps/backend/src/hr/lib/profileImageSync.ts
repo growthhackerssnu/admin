@@ -115,10 +115,17 @@ export async function syncProfileImages(candidates: ImageCandidate[]): Promise<v
   const row = await prisma.peopleCache.findUnique({ where: { key: PROBE_KEY } });
   const probes: ProbeMap = (row?.data as unknown as ProbeMap | undefined) ?? {};
   const now = Date.now();
+  // 원본(hr.profiles)에 사진이 이미 있는 사람은 건드리지 않는다 — Notion 본문 사진은 DB 사진이 빈 사람만 채운다
+  // (프로필 화면에서 올린 사진을 Notion 쪽이 덮지 않게). 가져오기 전(표가 비어 있음)에는 예전처럼 전원이 후보다.
+  const hasDbPhoto = new Set(
+    (await prisma.profile.findMany({ where: { profileImageUrl: { not: null } }, select: { notionPageId: true } })).map(
+      (p) => p.notionPageId,
+    ),
+  );
 
   // 신규 등록(URL 없음)을 먼저 처리한다 — 교체·기준선 기록보다 급하다.
   const due = candidates
-    .filter((c) => isProbeDue(c, probes[c.notionPageId], now))
+    .filter((c) => !hasDbPhoto.has(c.notionPageId) && isProbeDue(c, probes[c.notionPageId], now))
     // 신규(URL 없음) 먼저, 그다음은 최근에 수정된 페이지부터(교체됐을 가능성이 더 높다).
     .sort(
       (a, b) =>
