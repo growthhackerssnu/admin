@@ -1,3 +1,4 @@
+import { Pencil, Plus } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { App as AntApp, Input, Popconfirm, Select } from "antd";
 import { useEffect, useMemo, useState } from "react";
@@ -160,7 +161,7 @@ export default function RefundAccountsView() {
             <Button onClick={loadCohort}>새 기수 불러오기</Button>
           </>
         )}
-        <Button onClick={() => setAdding(true)}>계좌 추가</Button>
+        <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>계좌</Button>
       </div>
       {adding && <AccountForm onDone={() => setAdding(false)} />}
       {visible.length === 0 ? (
@@ -318,9 +319,14 @@ function AccountRow({ account }: { account: RefundAccount }) {
       </td>
       <td className="nut-accounts__bank">{account.bankAccount}</td>
       <td className="nut-accounts__actions">
-        <Button type="text" size="small" onClick={() => setEditing(true)}>
-          수정
-        </Button>
+        <Button
+          type="text"
+          size="small"
+          aria-label={`${account.name} 계좌 수정`}
+          title="수정"
+          icon={<Pencil size={14} aria-hidden />}
+          onClick={() => setEditing(true)}
+        />
         <Popconfirm
           title={`${account.name} 계좌를 지울까요?`}
           okText="지우기"

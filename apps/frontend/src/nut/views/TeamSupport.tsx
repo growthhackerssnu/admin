@@ -1,3 +1,4 @@
+import { Plus, Pencil } from "lucide-react";
 import { Checkbox, Input, InputNumber, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -35,8 +36,8 @@ export function TeamColumn({
       <header className="nut-term-column__head">
         <h2>{title}</h2>
         {data.viewer.canEdit && addable && !adding && (
-          <Button size="small" onClick={() => setAdding(true)}>
-            팀 추가
+          <Button size="small" icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
+            팀
           </Button>
         )}
       </header>
@@ -100,10 +101,11 @@ export function TeamSection({
           <Button
             type="text"
             size="small"
+            aria-label="예산 수정"
+            title="예산 수정"
+            icon={<Pencil size={14} aria-hidden />}
             onClick={() => setEditing((value) => !value)}
-          >
-            예산 수정
-          </Button>
+          />
         )}
       </header>
       {project ? (

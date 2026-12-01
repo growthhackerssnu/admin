@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
@@ -825,7 +826,7 @@ export function AdminMembers() {
 
           <div style={{ marginBottom: 16 }}>
             <Space wrap>
-              <Button type="primary" onClick={() => setAdding(true)}>
+              <Button type="primary" icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
                 회원 추가
               </Button>
               <Button

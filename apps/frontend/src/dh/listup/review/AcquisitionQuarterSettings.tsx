@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -176,7 +177,7 @@ export function AcquisitionQuarterSettings({
               disabled={busy}
               onClick={() => setAdding(!adding)}
             >
-              분기 추가
+              <Plus size={15} aria-hidden /> 분기 추가
             </Button>
           </div>
           {adding && (
