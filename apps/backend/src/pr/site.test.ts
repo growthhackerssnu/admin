@@ -32,8 +32,24 @@ describe("site people", () => {
     expect(people.map((p) => p.name)).toEqual(["무", "병", "정", "을", "갑"]);
     expect(people[0]!.position).toBe("회장");
     expect(people[1]!.position).toBe("총무");
-    expect(people[4]).toMatchObject({ acting: false, position: null });
+    // 운영 기수 이전 알럼나이도 직책을 보여 준다.
+    expect(people[4]).toMatchObject({ acting: false, position: "회장" });
     expect(people.find((p) => p.name === "정")!.hidden).toBe(true);
+  });
+
+  it("sorts alumni by position within a cohort and hides positions of cohorts after the operating one", () => {
+    const people = toSitePeople(
+      [person("가", 17), person("나", 17, "PR팀장"), person("다", 17, "회장"), person("라", 21, "회장"), person("마", 20, "회장")],
+      new Set(["마", "라"]),
+      settingsFrom(null),
+    );
+    expect(people.map((p) => [p.name, p.position])).toEqual([
+      ["마", "회장"],
+      ["라", null],
+      ["다", "회장"],
+      ["나", "PR팀장"],
+      ["가", null],
+    ]);
   });
 
   it("hides nothing by default", () => {
