@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sanitizeBlockHtml, sanitizeSiteContent } from "./sanitize";
 
@@ -35,6 +37,21 @@ describe("홈페이지 블록 HTML 정리(저장할 때)", () => {
     );
   });
 
+  it("keeps the INTRODUCTION circles and stats grid markup (data-ghs-motion) through a save", () => {
+    const html = readFileSync(resolve(__dirname, "../../../frontend/public/site/INTRODUCTION.html"), "utf8");
+    for (const motion of ["circles", "stats-grid"]) {
+      const start = html.indexOf(`data-ghs-motion="${motion}"`);
+      const block = html.slice(html.lastIndexOf("<div", start), html.indexOf("</div>\n", start) + 6);
+      const saved = sanitizeBlockHtml(block);
+      // 서버가 이름을 소문자로 쓰는 것 말고는 그대로다.
+      expect(saved.replace(/ \/>/g, "/>")).toBe(
+        block.replace(/<(\/?)(\w+)/g, (_, slash: string, tag: string) => `<${slash}${tag.toLowerCase()}`)
+          .replace(/ (\w[\w-]*)=/g, (_, name: string) => ` ${name.toLowerCase()}=`)
+          .replace(/&amp;/g, "&amp;"),
+      );
+    }
+  });
+
   it("keeps allowed video iframes but drops srcdoc and others", () => {
     expect(sanitizeBlockHtml('<iframe src="//player.vimeo.com/video/1?a=1&amp;b=2" srcdoc="<script>x</script>" allowfullscreen="true"></iframe>')).toBe(
       '<iframe src="//player.vimeo.com/video/1?a=1&amp;b=2" allowfullscreen="true"></iframe>',
@@ -54,7 +71,7 @@ describe("홈페이지 블록 HTML 정리(저장할 때)", () => {
     ['<a href="data:text/html,<script>">x</a>', '&lt;a href="data:text/html,'],
     ['<img src="data:image/svg+xml,<svg onload=alert(1)>">', "<img>"],
     ["<script>alert(1)</script>본문", "본문"],
-    ["<svg><animate attributeName=href to=javascript:alert(1) /><a><text>x</text></a></svg>", "<svg><a>x</a></svg>"],
+    ["<svg><animate attributeName=href to=javascript:alert(1) /><a><text>x</text></a></svg>", "<svg><a><text>x</text></a></svg>"],
     ['<svg><use href="data:image/svg+xml,..."/></svg>', "<svg></svg>"],
     ['<noscript><p title="</noscript><img src=x onerror=alert(1)>"></noscript>', '<img src="x">"&gt;'],
     ['<div title="a>b" onclick="x">t</div>', '<div title="a&gt;b">t</div>'],

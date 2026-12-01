@@ -8,7 +8,7 @@ import "./HrNav.css";
 // 안에서의 화면 전환은 src/hr 코드로만 처리한다(ARCHITECTURE.md
 // §12.1, 2026-09-28 결정 — 공유 패키지를 안 건드리므로 dh·portal 재빌드
 // 없이 src/hr 안에서만 끝나는 변경).
-const DIRECTORY_ITEM = { to: "/hr", label: "디렉토리" };
+const DIRECTORY_ITEM = { to: "/hr/directory", label: "디렉토리" };
 const MY_REQUESTS_ITEM = { to: "/hr/requests", label: "내 수정 요청" };
 // 승인 큐는 PR 묶음의 미리보기·공개 > 프로필 변경 탭(/pr/publish?tab=profiles)에 있다.
 const ADMIN_ITEM = { to: "/pr/publish?tab=profiles", label: "승인 큐" };

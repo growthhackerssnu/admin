@@ -14,7 +14,7 @@ export function NoAccess({ what, audience }: { what: string; audience: string })
       <p>
         {what}은(는) {audience}만 볼 수 있습니다.
       </p>
-      <Button onClick={() => navigate("/hr", { replace: true })}>그핵드인으로 가기</Button>
+      <Button onClick={() => navigate("/hr/directory", { replace: true })}>그핵드인으로 가기</Button>
     </main>
   );
 }

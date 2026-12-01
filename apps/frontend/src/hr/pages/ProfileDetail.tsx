@@ -1,7 +1,7 @@
 import { EMAIL_ERROR } from "@/lib/email";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   App as AntApp,
@@ -25,7 +25,9 @@ import {
   getMe,
   getMyEditRequests,
   getPerson,
+  PHOTO_TYPES,
   submitEditRequest,
+  uploadProfilePhoto,
   type EditRequest,
   type EditRequestFormValues,
   type FieldOptions,
@@ -41,8 +43,9 @@ import "./ProfileDetail.css";
 // 프로필 상세(/hr/people/:notionPageId) — 조회 모드가 기본, 본인 프로필이면
 // "수정하기"로 같은 화면 안에서 편집 모드로 전환한다(ARCHITECTURE.md §12.3,
 // §12.3.1). 새 라우트도, Drawer/Modal 오버레이도 아니다.
-export function ProfileDetail() {
-  const { notionPageId } = useParams<{ notionPageId: string }>();
+// mine이면 주소 대신 로그인한 사람의 프로필을 연다(마이페이지 /mypage). aside(me)는 프로필 아래에 붙는다.
+export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?: (me: Me) => ReactNode } = {}) {
+  const params = useParams<{ notionPageId: string }>();
   const session = useSession();
   const navigate = useNavigate();
   const { message } = AntApp.useApp();
@@ -63,13 +66,13 @@ export function ProfileDetail() {
       navigate("/login", { replace: true });
       return;
     }
-    if (!notionPageId) return;
+    if (!mine && !params.notionPageId) return;
     (async () => {
       try {
-        const [meResult, personResult] = await Promise.all([
-          getMe(session.access_token, session.user.id),
-          getPerson(notionPageId, session.access_token),
-        ]);
+        const meResult = await getMe(session.access_token, session.user.id);
+        const notionPageId = mine ? meResult.notionPageId : params.notionPageId;
+        if (!notionPageId) throw new ApiClientError("NOT_FOUND", "그핵드인 프로필이 아직 연결되지 않았습니다. 관리자에게 문의하세요.");
+        const personResult = await getPerson(notionPageId, session.access_token);
         setMe(meResult);
         setPerson(personResult);
       } catch (e) {
@@ -80,11 +83,26 @@ export function ProfileDetail() {
         );
       }
     })();
-  }, [session, notionPageId]);
+  }, [session, params.notionPageId, mine]);
 
   const isOwnProfile = Boolean(
     me && person && me.notionPageId === person.notionPageId,
   );
+
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  async function changePhoto(file: File) {
+    if (!session || !person) return;
+    setUploadingPhoto(true);
+    try {
+      const profileImageUrl = await uploadProfilePhoto(person.notionPageId, file, session.access_token);
+      setPerson({ ...person, profileImageUrl });
+      message.success("사진을 바꿨습니다.");
+    } catch (e) {
+      message.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했습니다.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
 
   async function enterEditMode() {
     if (!session || !person) return;
@@ -143,14 +161,35 @@ export function ProfileDetail() {
   }
 
   return (
-    <AppShell role={me.role} current="hr">
+    <AppShell role={me.role} current={mine ? "mypage" : "hr"}>
       <main>
-        <div className="section-gap">
-          <Link to="/hr">← 디렉토리로</Link>
-        </div>
+        {!mine && (
+          <div className="section-gap">
+            <Link to="/hr/directory">← 디렉토리로</Link>
+          </div>
+        )}
 
         <div className="profile-header section-gap">
-          <PersonAvatar src={person.profileImageUrl} size={phone ? 88 : 120} />
+          <div className="profile-photo">
+            <PersonAvatar src={person.profileImageUrl} size={phone ? 88 : 120} />
+            {/* 본인·관리자·HR 팀장은 사진을 바로 바꾼다(승인 없음). */}
+            {(isOwnProfile || me.role === "admin" || me.opsRoles?.includes("HR 팀장")) && (
+              <label className="profile-photo-upload">
+                {uploadingPhoto ? "올리는 중…" : "사진 바꾸기"}
+                <input
+                  type="file"
+                  accept={PHOTO_TYPES.join(",")}
+                  hidden
+                  disabled={uploadingPhoto}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void changePhoto(file);
+                  }}
+                />
+              </label>
+            )}
+          </div>
           <div>
             <Typography.Title level={3} className="hr-page-title">
               {person.name}
@@ -180,6 +219,7 @@ export function ProfileDetail() {
             onCancel={() => setMode("view")}
           />
         )}
+        {aside?.(me)}
       </main>
     </AppShell>
   );

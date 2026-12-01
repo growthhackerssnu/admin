@@ -63,6 +63,7 @@ const HrProfileDetail = lazy(() =>
     default: m.ProfileDetail,
   })),
 );
+const MyPage = lazy(() => import("./portal/pages/MyPage"));
 const HrMyRequests = lazy(() =>
   import("./hr/pages/MyRequests").then((m) => ({ default: m.MyRequests })),
 );
@@ -89,19 +90,7 @@ const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
 const AUTH_PATHS = ["/", "/login", "/index"];
 // 밝은 앱 화면(hr·프로젝트·회원 관리·dh·nut)의 주소 — 이 화면들은 파란 점 로딩 화면을 쓴다.
 function isAppScreenPath(pathname: string) {
-  return (
-    pathname === "/hr" ||
-    pathname.startsWith("/hr/") ||
-    pathname === "/admin" ||
-    pathname === "/dh" ||
-    pathname.startsWith("/dh/") ||
-    pathname === "/nut" ||
-    pathname.startsWith("/nut/") ||
-    pathname === "/pr" ||
-    pathname === "/pr/approvals" ||
-    pathname === "/pr/publish" ||
-    pathname === "/slack"
-  );
+  return /^\/(mypage|hr|admin|dh|nut|pr|slack)(\/|$)/.test(pathname) && pathname !== "/slack/callback";
 }
 function RouteFallback() {
   const { pathname } = useLocation();
@@ -168,7 +157,10 @@ function Root() {
                   /admin은 AdminMembers가 자체 가드를 갖고 있다. */}
 
               <Route element={<HrLayout />}>
-                <Route path="/hr" element={<HrDirectory />} />
+                {/* 섹션 뿌리 주소(/hr·/admin·/nut·/pr·/slack)는 화면 경로로 옮긴다(roleNav.ts APP_PATH). */}
+                <Route path="/mypage" element={<MyPage />} />
+                <Route path="/hr" element={<PrefixRedirect from="/hr" to="/hr/directory" />} />
+                <Route path="/hr/directory" element={<HrDirectory />} />
                 <Route
                   path="/hr/people/:notionPageId"
                   element={<HrProfileDetail />}
@@ -192,7 +184,8 @@ function Root() {
                 />
                 {/* 예전 주소: /projects → /dh/projects */}
                 <Route path="/projects/*" element={<PrefixRedirect from="/projects" to="/dh/projects" />} />
-                <Route path="/admin" element={<AdminMembers />} />
+                <Route path="/admin" element={<PrefixRedirect from="/admin" to="/admin/members" />} />
+                <Route path="/admin/members" element={<AdminMembers />} />
                 <Route path="/admin/ghbot" element={<AdminGhbotTokens />} />
                 <Route path="/admin/costs" element={<AdminCosts />} />
                 {/* 대협·NUT도 그핵드인·관리자와 같은 밝은 앱 화면(테마·폰트)으로 보인다. */}
@@ -206,6 +199,7 @@ function Root() {
                   }
                 />
                 <Route path="/dh" element={<DhEntry />} />
+                <Route path="/nut" element={<PrefixRedirect from="/nut" to="/nut/overview" />} />
                 <Route
                   path="/nut/*"
                   element={
@@ -223,8 +217,9 @@ function Root() {
                     </RequireApp>
                   }
                 />
+                <Route path="/pr" element={<PrefixRedirect from="/pr" to="/pr/edit" />} />
                 <Route
-                  path="/pr"
+                  path="/pr/edit"
                   element={
                     <RequireApp app="site">
                       <SiteEditor />
@@ -242,8 +237,9 @@ function Root() {
                 <Route path="/pr/staging" element={<Navigate to="/pr/publish" replace />} />
                 {/* 승인 요청은 미리보기·공개의 프로필 변경·프로젝트 변경 탭이 됐다. */}
                 <Route path="/pr/approvals" element={<ApprovalsRedirect />} />
+                <Route path="/slack" element={<PrefixRedirect from="/slack" to="/slack/backup" />} />
                 <Route
-                  path="/slack"
+                  path="/slack/backup"
                   element={
                     <RequireApp app="slack">
                       <Slack />

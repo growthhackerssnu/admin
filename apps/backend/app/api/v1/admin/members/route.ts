@@ -3,11 +3,8 @@ import { requireAdmin } from "@/portal/lib/auth";
 import { z } from "zod";
 import { ApiError, successBody } from "@/portal/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { getNotionClient } from "@/portal/lib/notion";
-import { normalizeCohort, normalizeName } from "@/portal/lib/normalize";
-import { memoryDelete } from "@/hr/lib/memoryCache";
-import { sortOpsRoles } from "@/portal/lib/opsRoles";
-import { notifyNewMember } from "@/portal/lib/newMemberNotice";
+import { hasOpsRole, sortOpsRoles } from "@/portal/lib/opsRoles";
+import { inviteMembers } from "@/portal/lib/registerMember";
 import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 
 // GET /api/v1/admin/members — 회원 명단(admin 전용). 관리 화면용으로
@@ -60,67 +57,27 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
   };
 });
 
-const newMemberSchema = z.object({
-  name: z.string().trim().min(1, "이름을 입력하세요."),
-  cohort: z.coerce.number().int().min(1, "기수를 숫자로 입력하세요."),
-  email: z.string().trim().toLowerCase().email("Slack 이메일 형식이 아닙니다."),
+const inviteSchema = z.object({
+  people: z
+    .array(
+      z.object({
+        email: z.string().trim().toLowerCase().email("이메일 형식이 아닌 줄이 있습니다."),
+        name: z.string().trim().min(1, "이름이 빈 줄이 있습니다."),
+        cohort: z.coerce.number().int().min(1, "기수를 숫자로 입력하세요."),
+      }),
+    )
+    .min(1, "초대할 사람을 한 명 이상 적어 주세요.")
+    .max(100, "한 번에 100명까지 초대할 수 있습니다."),
 });
 
-// POST /api/v1/admin/members — 새 학회원(이름·기수·Slack 이메일)을 등록한다(admin 전용).
-// 그핵드인 노션 People DB에 페이지를 만들고, 그 페이지로 people_directory 행과 acting 회원을 만든다.
-// 운영팀 직책은 비워두고(화면에 '미지정') 관리자가 직책 지정으로 채운다.
-// DB에 쓰다가 실패하면 방금 만든 노션 페이지를 보관함으로 옮겨 반쪽 등록을 남기지 않는다.
+// POST /api/v1/admin/members — 회원 일괄 초대(관리자·HR 팀장). 한 사람마다 그핵드인 프로필(DB 원본 + Notion 사본
+// 페이지)과 회원을 만들고 Supabase 초대 메일을 보낸다(src/portal/lib/registerMember.ts). 결과는 사람마다 돌려준다.
 export const POST = withApiHandler(async (req, { member, requestId }) => {
-  requireAdmin(member);
-  const parsed = newMemberSchema.safeParse(await req.json().catch(() => null));
+  if (member.role !== "admin" && !hasOpsRole(member, "hr_lead"))
+    throw new ApiError("FORBIDDEN", "회원 초대는 관리자와 HR 팀장만 할 수 있습니다.");
+  const parsed = inviteSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) throw new ApiError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "입력값을 확인하세요.");
-  const { name, cohort, email } = parsed.data;
-  if (await prisma.member.findUnique({ where: { email } }))
-    throw new ApiError("VALIDATION_ERROR", `${email}은 이미 등록된 회원입니다.`);
-
-  const databaseId = process.env.NOTION_PEOPLE_DATABASE_ID;
-  if (!databaseId) throw new Error("NOTION_PEOPLE_DATABASE_ID가 설정되지 않았습니다.");
-  const notion = getNotionClient();
-  // 기수는 노션에서 선택(select) 속성이다. 없는 기수면 노션이 선택지를 새로 만든다.
-  const page = await notion.pages.create({
-    parent: { database_id: databaseId },
-    properties: {
-      [process.env.NOTION_NAME_PROPERTY ?? "Name"]: { title: [{ text: { content: name } }] },
-      [process.env.NOTION_COHORT_PROPERTY ?? "기수"]: { select: { name: String(cohort) } },
-      [process.env.NOTION_EMAIL_PROPERTY ?? "이메일"]: { email },
-    },
-  });
-
-  try {
-    const created = await prisma.$transaction(async (tx) => {
-      const added = await tx.member.create({ data: { email, displayName: name, role: "acting" } });
-      await tx.peopleDirectory.create({
-        data: {
-          notionPageId: page.id,
-          cohort: String(cohort),
-          cohortNormalized: normalizeCohort(String(cohort)),
-          name,
-          nameNormalized: normalizeName(name),
-          knownEmail: email,
-          claimedByMemberId: added.id,
-          claimedAt: new Date(),
-          // 방금 만든 노션 페이지엔 직책·소속팀이 없다 — 운영팀 직책 동기화의 기준값(opsRoleSync.ts).
-          notionOpsRoles: [],
-          opsRolesSyncedAt: new Date(),
-        },
-      });
-      return added;
-    });
-    // 그핵드인 목록 캐시를 비워서 새 사람이 바로 보이게 한다(다른 서버 인스턴스는 5분 안에 갱신).
-    memoryDelete("list");
-    await prisma.peopleCache.deleteMany({ where: { key: "list" } });
-    await notifyNewMember({ name, cohort: String(cohort), email, role: created.role, source: "admin" });
-    return {
-      status: 201,
-      body: successBody({ id: created.id, notionPageId: page.id }, requestId),
-    };
-  } catch (error) {
-    await notion.pages.update({ page_id: page.id, archived: true }).catch(() => undefined);
-    throw error;
-  }
+  const emails = parsed.data.people.map((p) => p.email);
+  if (new Set(emails).size !== emails.length) throw new ApiError("VALIDATION_ERROR", "같은 이메일이 두 번 들어 있습니다.");
+  return { status: 201, body: successBody({ results: await inviteMembers(parsed.data.people) }, requestId) };
 });
