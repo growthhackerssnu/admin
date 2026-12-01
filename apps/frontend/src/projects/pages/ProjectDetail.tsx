@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -32,7 +33,7 @@ import { PublicBlocks } from "../components/PublicBlocks";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
-import { ProjectEditModal } from "../components/ProjectForm";
+import { useProjectInlineItems } from "../components/ProjectForm";
 // 편집기(ProseMirror)는 [편집]을 누를 때만 불러온다 — 보기만 하는 사람의 번들은 그대로.
 const WhitepaperEditor = lazy(() => import("../components/WhitepaperEditor"));
 
@@ -56,7 +57,6 @@ export function ProjectDetail() {
   const [project, setProject] = useState<Detail>();
   const [error, setError] = useState<string>();
   const [dh, setDh] = useState<DhCompanyLink | null>(null);
-  const [editing, setEditing] = useState(false);
   const [editingBody, setEditingBody] = useState(false);
   const [reload, setReload] = useState(0);
 
@@ -163,27 +163,20 @@ export function ProjectDetail() {
                 <span className="hr-badge">내 프로젝트</span>
               </div>
             )}
-            {project?.canEdit && (
-              <div>
-                <Button size="small" onClick={() => setEditing(true)}>
-                  정보·분류·사람 연결 수정
-                </Button>
-              </div>
-            )}
           </div>
         </div>
-        {editing && project && (
-          <ProjectEditModal
+        {project?.canEdit ? (
+          <InlineOverview
             project={project}
             userId={session.user.id}
-            onClose={() => setEditing(false)}
+            phone={phone}
+            dh={dh}
             onSaved={() => {
-              setEditing(false);
-              setReload((n) => n + 1);
+              // 화면을 비우지 않고 서버 값으로 다시 채운다.
+              void getProject(project.notionPageId, session.user.id).then(setProject, () => {});
             }}
           />
-        )}
-
+        ) : (
         <Descriptions
           column={1}
           bordered
@@ -217,6 +210,7 @@ export function ProjectDetail() {
             </Descriptions.Item>
           )}
         </Descriptions>
+        )}
 
         {project ? (
           <>
@@ -232,9 +226,14 @@ export function ProjectDetail() {
             <h2 className="project-section-title">
               백서 <span className="project-section-note">내부 문서</span>{" "}
               {project.canEdit && project.canRead && !editingBody && (
-                <Button size="small" onClick={() => setEditingBody(true)}>
-                  편집
-                </Button>
+                <Button
+                  size="small"
+                  type="text"
+                  aria-label="백서 편집"
+                  title="편집"
+                  icon={<Pencil size={14} aria-hidden />}
+                  onClick={() => setEditingBody(true)}
+                />
               )}
             </h2>
             {project.canRead ? (
@@ -441,5 +440,35 @@ function DhCompanySummary({ link }: { link: DhCompanyLink }) {
         대협봇에서 보기
       </Link>
     </span>
+  );
+}
+
+// 편집할 수 있는 사람의 개요: 칸마다 그 자리에서 고친다(빈 칸도 보여 채울 수 있게).
+function InlineOverview({
+  project,
+  userId,
+  phone,
+  dh,
+  onSaved,
+}: {
+  project: Detail;
+  userId: string;
+  phone: boolean;
+  dh: DhCompanyLink | null;
+  onSaved: () => void;
+}) {
+  const items = useProjectInlineItems({ project, userId, onSaved });
+  return (
+    <Descriptions
+      column={1}
+      bordered
+      size="small"
+      className="section-gap project-inline"
+      layout={phone ? "vertical" : "horizontal"}
+      items={[
+        ...items,
+        ...(dh ? [{ key: "dh", label: "대협봇", children: <DhCompanySummary link={dh} /> }] : []),
+      ]}
+    />
   );
 }

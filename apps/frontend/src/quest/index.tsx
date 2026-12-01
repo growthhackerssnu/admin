@@ -40,7 +40,7 @@ import "./quest.css";
 // URL을 준다(apps/backend/src/hr/lib/questContent.ts). 목록에서 마우스를 올리면 미리 받아 둔다.
 // 읽기 화면은 기본으로 "마크다운" 보기다(이전 기수 참고용 — PDF도 글자를 뽑아 바꾼다, questMarkdown.ts). "원본"으로 바꿔 볼 수 있다.
 //
-// 새 기수 퀘스트는 앱에서 쓴다(hr.quest_drafts, apps/backend/src/hr/lib/questDrafts.ts). admin과 HR팀·교육팀은
+// 새 기수 퀘스트는 앱에서 쓴다(hr.quest_drafts, apps/backend/src/hr/lib/questDrafts.ts). admin과 HR팀은
 // "새 기수 추가"로 기수를 더한 뒤 칸마다 "새 퀘스트"로 만들고(지난 기수에는 못 더한다)(이전 기수 최종본을 가져와 시작할 수 있다), 편집 화면(QuestEditor)은
 // 주소의 ?draft=<id>로 열린다 — 새로 고쳐도 같은 퀘스트가 열리게. 다른 사람은 읽기만 한다.
 
@@ -135,7 +135,7 @@ export default function Quests() {
     patchBoard((list) => list.filter((d) => d.cohort !== cohort));
     // 드라이브에 올린 파일이 있으면 이제 드라이브 목록에 보여야 한다.
     if (uploadedToDrive > 0) getQuests(session.access_token).then(setBoard, () => undefined);
-    message.success(`${cohort}기를 지웠습니다${deleted ? ` (퀘스트 ${deleted}개)` : ""}.`);
+    message.success(`${cohort}기를 삭제했습니다${deleted ? ` (퀘스트 ${deleted}개)` : ""}.`);
   }
 
   // 편집 화면에서 저장·완료·삭제하면 목록의 그 줄도 바로 바꾼다.
@@ -216,7 +216,7 @@ export default function Quests() {
       <main className="quest-page">
         <PageHeader
           eyebrow="HR"
-          title="퀘스트"
+          title="리크루팅 퀘스트"
           subtitle={
             canEdit
               ? "기수를 고르면 그 기수에 낸 서류·면접 퀘스트와 모범답안을 최종본만 모아 보여 줍니다. 새 기수를 추가해 그 기수 퀘스트를 여기서 만들고, 이전 기수 것을 가져와 고칠 수 있습니다. 지난 기수에는 퀘스트를 추가할 수 없습니다."
@@ -281,7 +281,7 @@ export default function Quests() {
               onDeleted={() => {
                 patchBoard((list) => list.filter((d) => d.id !== draft.id));
                 closeDraft();
-                message.success("지웠습니다.");
+                message.success("삭제했습니다.");
               }}
               onReload={() => loadDraft(draft.id)}
             />

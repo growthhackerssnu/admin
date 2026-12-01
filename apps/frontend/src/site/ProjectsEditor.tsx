@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Alert, Button, Checkbox, Collapse, Drawer, Dropdown, Input, Modal, Progress, Select, Tag } from "antd";
 import type { BlockEditorHandle } from "../components/editor/BlockEditor";
@@ -239,8 +240,8 @@ function SectionCard({
                 onClick: ({ key }) => (key === "file" ? pick() : setPasting("")),
               }}
             >
-              <Button size="small" loading={progress !== null}>
-                이미지 추가
+              <Button size="small" loading={progress !== null} icon={<Plus size={14} aria-hidden />}>
+                이미지
               </Button>
             </Dropdown>
             {input}

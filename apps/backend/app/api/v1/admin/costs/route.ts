@@ -14,12 +14,17 @@ async function llmLimitBody() {
   };
 }
 
-// GET /api/v1/admin/costs — 이번 달 서버(GCP)·LLM(Gemini) 추정 비용과 LLM 월 한도.
+// GET /api/v1/admin/costs?month=YYYY-MM — 그 달(기본 이번 달) 서버(GCP)·LLM(Gemini) 추정 비용과 LLM 월 한도.
 // 청구서가 아니라 사용량 × 단가 추정이다(src/portal/lib/costs.ts).
-export const GET = withApiHandler(async (_req, { member, requestId }) => {
+export const GET = withApiHandler(async (req, { member, requestId }) => {
   requireAdmin(member);
+  const month = new URL(req.url).searchParams.get("month");
+  const now = new Date();
+  if (month && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > now.toISOString().slice(0, 7))) {
+    throw new ApiError("VALIDATION_ERROR", "month는 지난 달이나 이번 달(YYYY-MM)이어야 합니다.");
+  }
   const [costs, llmLimit] = await Promise.all([
-    estimateMonthToDateCosts(),
+    estimateMonthToDateCosts(now, month ?? undefined),
     llmLimitBody(),
   ]);
   return { body: successBody({ ...costs, llmLimit }, requestId) };

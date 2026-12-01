@@ -71,17 +71,18 @@ describe("퀘스트 작성 권한", () => {
   const member = (role: "admin" | "acting" | "alumni", ...ops: string[]) =>
     ({ id: "m", role, opsRoles: ops.map((opsRole) => ({ opsRole })) }) as unknown as MemberWithOpsRoles;
 
-  it("admin과 HR팀·교육팀(팀장·팀원)만 작성한다", () => {
+  it("admin과 HR팀(팀장·팀원)만 작성한다", () => {
     expect(canEditQuests(member("admin"))).toBe(true);
-    for (const r of ["hr_lead", "hr_member", "edu_lead", "edu_member"]) expect(canEditQuests(member("acting", r))).toBe(true);
+    for (const r of ["hr_lead", "hr_member"]) expect(canEditQuests(member("acting", r))).toBe(true);
+    for (const r of ["edu_lead", "edu_member"]) expect(canEditQuests(member("acting", r))).toBe(false);
     expect(canEditQuests(member("acting"))).toBe(false);
     expect(canEditQuests(member("acting", "pr_member", "president"))).toBe(false);
   });
 
   it("alumni는 보기부터 막힌다", () => {
     expect(() => requireQuestEditor(member("alumni"))).toThrow(/admin과 acting/);
-    expect(() => requireQuestEditor(member("acting", "external_member"))).toThrow(/HR팀·교육팀/);
-    expect(() => requireQuestEditor(member("acting", "edu_member"))).not.toThrow();
+    expect(() => requireQuestEditor(member("acting", "external_member"))).toThrow(/HR팀/);
+    expect(() => requireQuestEditor(member("acting", "hr_member"))).not.toThrow();
   });
 });
 

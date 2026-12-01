@@ -110,7 +110,7 @@ export function QueueAssignmentSettings({
           ))}
         </dl>
         <p className="uw-ops-link">
-          <a href="/dh?view=auto-excluded">
+          <a href="/dh?view=settings&section=excluded">
             도메인 자동 제외 {summary.autoExcluded}건 보기
           </a>
         </p>

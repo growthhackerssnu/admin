@@ -35,16 +35,16 @@ const SIGNED_URL_SECONDS = 60 * 60;
 
 // --- 권한 ---
 
-// 보기는 퀘스트 보관함과 같다(admin·acting). 작성·수정은 admin과 HR팀·교육팀(팀장·팀원).
+// 보기는 퀘스트 보관함과 같다(admin·acting). 작성·수정은 admin과 HR팀(팀장·팀원).
 // 직책은 acting에게만 있어서 alumni는 여기서도 걸린다. "다른 권한으로 보기"는 인증 단계에서
 // member가 이미 바뀌어 오므로(applyViewAs) 따로 볼 것이 없다.
 export function canEditQuests(member: MemberWithOpsRoles): boolean {
-  return member.role === "admin" || hasOpsRole(member, "hr_lead", "hr_member", "edu_lead", "edu_member");
+  return member.role === "admin" || hasOpsRole(member, "hr_lead", "hr_member");
 }
 
 export function requireQuestEditor(member: MemberWithOpsRoles): void {
   requireQuestAccess(member);
-  if (!canEditQuests(member)) throw new ApiError("FORBIDDEN", "퀘스트 작성은 관리자와 HR팀·교육팀만 할 수 있습니다.");
+  if (!canEditQuests(member)) throw new ApiError("FORBIDDEN", "리크루팅 퀘스트 작성은 관리자와 HR팀만 할 수 있습니다.");
 }
 
 // --- 입력 ---

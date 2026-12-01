@@ -1,3 +1,4 @@
+import { isEmail } from "@/lib/email";
 import type { StageInfo } from "./stage";
 import type { MessageTemplateHint, MessageTemplateStore } from "./messageTemplates";
 import type { ReplyRecord, ReplyRecordInput, ReplyStatus } from "./replyStatus";
@@ -217,7 +218,7 @@ export const safeUrl = (value: string) => {
 export function validRecipient(value: Recipient) {
   if (!value.name.trim()) return false;
   if (value.channel === "email")
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.address.trim());
+    return isEmail(value.address);
   try {
     const url = new URL(value.address);
     return (

@@ -1,3 +1,4 @@
+import { Plus, Trash2 } from "lucide-react";
 import { Input, InputNumber, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -24,6 +25,15 @@ const TEAMS = [
 ];
 // 운영 기수·신입 기수. 열 제목은 반기의 운영팀 기수로 채운다(2026-2 → 19기·20기).
 const COHORTS = ["senior", "junior"] as const;
+
+// '방학 프로젝트'·'정규 프로젝트' 묶음은 반기의 분기로 부른다: 2026-2h → 26-3Q·26-4Q, 2027-1h → 27-1Q·27-2Q.
+function categoryTitle(category: string, periodId: string) {
+  const yy = periodId.slice(2, 4);
+  const first = periodId.endsWith("1h");
+  if (category === "방학 프로젝트") return `${yy}-${first ? 1 : 3}Q 프로젝트`;
+  if (category === "정규 프로젝트") return `${yy}-${first ? 2 : 4}Q 프로젝트`;
+  return category;
+}
 
 function identifiers(expression: string | undefined) {
   return new Set(expression?.match(/[a-z][a-z0-9-]*/g) ?? []);
@@ -175,7 +185,7 @@ export default function SettingsView() {
             aria-label={group.category}
           >
             <header className="nut-panel__head">
-              <h2>{group.category}</h2>
+              <h2>{categoryTitle(group.category, data.period.id)}</h2>
             </header>
             {data.derivedParameters.some(
               (item) =>
@@ -214,7 +224,7 @@ export default function SettingsView() {
           <NewSetting onDone={() => setAdding(false)} />
         ) : (
           <div>
-            <Button onClick={() => setAdding(true)}>기준 추가</Button>
+            <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>기준</Button>
           </div>
         ))}
     </div>
@@ -239,7 +249,7 @@ function SettingRow({
           <span className="nut-setting__uses">
             쓰는 곳:{" "}
             {uses
-              .map((node) => `${node.name} ${money(node.budget)}`)
+              .map((node) => `${node.name} (항목 합계 ${money(node.budget)})`)
               .join(" · ")}
           </span>
         ) : (
@@ -252,20 +262,18 @@ function SettingRow({
         <ParameterInput parameter={parameter} canEdit={canEdit} />
         {canEdit && uses.length === 0 && (
           <Popconfirm
-            title={`'${parameter.label}' 기준을 지울까요?`}
-            okText="지우기"
+            title={`'${parameter.label}' 기준을 삭제할까요?`}
+            okText="삭제"
             cancelText="그대로 두기"
             okButtonProps={{ danger: true }}
             onConfirm={() =>
               void run(
                 () => budgetApi.removeParameter(data.period.id, parameter.id),
-                "기준을 지웠습니다.",
+                "기준을 삭제했습니다.",
               )
             }
           >
-            <Button type="text" size="small">
-              지우기
-            </Button>
+            <Button type="text" size="small" icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
           </Popconfirm>
         )}
       </div>
@@ -390,7 +398,7 @@ function NewSetting({ onDone }: { onDone: () => void }) {
           value={draft.category}
           options={CATEGORIES.map((category) => ({
             value: category,
-            label: category,
+            label: categoryTitle(category, data.period.id),
           }))}
           onChange={(category) => setDraft({ ...draft, category })}
         />

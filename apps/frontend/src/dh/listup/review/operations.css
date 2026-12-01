@@ -117,3 +117,12 @@
 .uw-excluded-list li > div { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; overflow-wrap: anywhere; }
 .uw-excluded-list span { color: var(--ds-text-strong); font-size: var(--ds-type-caption); }
 .uw-excluded-list small { color: var(--ds-gray-700); }
+
+/* 대협 설정 > 자동 제외된 기업 탭 머리 */
+.uw-excluded-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}

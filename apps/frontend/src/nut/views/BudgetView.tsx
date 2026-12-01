@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, CircleCheck, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
   App as AntApp,
   Checkbox,
@@ -14,7 +15,9 @@ import {
   createPeriod,
   downloadBudgetExcel,
   incomeApi,
+  placeholderApi,
 } from "../api";
+import { ProjectThumbnail } from "../../projects/components/ProjectThumbnail";
 import {
   asUnitPrice,
   chainToExpression,
@@ -54,9 +57,9 @@ function readableFormula(data: FinanceOverview, expression: string) {
   };
   // 이름을 먼저 맞추므로 "hr-19"의 19는 숫자로 읽지 않는다. 숫자는 천 단위로 끊는다.
   return expression
-    .replace(/[a-z][a-z0-9-]*|\d+(?:\.\d+)?/g, (token) =>
+    .replace(/[a-z][a-z0-9-]*|\d[\d,]*(?:\.\d+)?/g, (token) =>
       /^\d/.test(token)
-        ? Number(token).toLocaleString("ko-KR")
+        ? Number(token.replaceAll(",", "")).toLocaleString("ko-KR")
         : (labels.get(token) ?? functions[token] ?? token),
     )
     .replaceAll("*", "×")
@@ -114,11 +117,7 @@ const levelName = {
 } as const;
 
 // 예산: 반기 예산을 트리로 보고, 그 자리에서 고친다.
-export default function BudgetView({
-  onPeriodCreated,
-}: {
-  onPeriodCreated: (id: string) => void;
-}) {
+export default function BudgetView() {
   const { data } = useNut();
   const { message } = AntApp.useApp();
   const [exporting, setExporting] = useState(false);
@@ -215,8 +214,11 @@ export default function BudgetView({
               {collapsed.size ? "모두 펼치기" : "대분류만 보기"}
             </Button>
             {data.viewer.canEdit && (
-              <Button onClick={() => setAdding({ parent: null })}>
-                대분류 추가
+              <Button
+                icon={<Plus size={14} aria-hidden />}
+                onClick={() => setAdding({ parent: null })}
+              >
+                대분류
               </Button>
             )}
           </div>
@@ -253,7 +255,6 @@ export default function BudgetView({
 
       <IncomePlan actualByName={ledgerIncome} />
 
-      {data.viewer.canEdit && <NewPeriod onCreated={onPeriodCreated} />}
     </div>
   );
 }
@@ -307,13 +308,13 @@ function ProjectedBalance() {
           {/* 예산에 부가세 줄이 있으면 부가세는 남은 예산으로 빠진다(여기서 또 빼지 않는다). */}
           {!p.contracts.vatInBudget && (
             <div>
-              <dt>− 나갈 부가세 <small>이 반기에 들어오는 프로젝트 공급가액의 10%. 학회 돈이 아니라 미리 뺍니다</small></dt>
+              <dt>− 나갈 부가세</dt>
               <dd>{money(p.contracts.vat)}</dd>
             </div>
           )}
           {!p.contracts.payoutInBudget && (
             <div>
-              <dt>− 나갈 용역비 <small>방학·사이드 팀원 몫(원천세 포함)</small></dt>
+              <dt>− 나갈 용역비</dt>
               <dd>{money(p.contracts.payout)}</dd>
             </div>
           )}
@@ -324,19 +325,12 @@ function ProjectedBalance() {
             </div>
           )}
           <div className="nut-tax__sub">
-            <dt>
-              프로젝트로 나갈 돈{" "}
-              <small>
-                들어올 돈은 수입 계획의 프로젝트 줄에 있습니다
-                {p.contracts.vatInBudget ? ". 부가세는 예산의 '부가세' 줄로 뺍니다" : ""}
-                {p.contracts.payoutInBudget ? ". 용역비는 예산의 '인건비'로 뺍니다" : ""}
-              </small>
-            </dt>
+            <dt>프로젝트로 나갈 돈</dt>
             <dd>{money(p.contracts.toPay)}</dd>
           </div>
         </dl>
       )}
-      {started && (
+      {started && (p.closedSaved !== 0 || p.overrun > 0) && (
         <p className="nut-hint">
           {p.closedSaved > 0 &&
             `종료한 항목에서 예산보다 ${money(p.closedSaved)} 덜 썼습니다. `}
@@ -347,10 +341,6 @@ function ProjectedBalance() {
               예산 초과 예상 {money(p.overrun)}.{" "}
             </span>
           )}
-          '종료'나 '정기 지출'을 적지 않은 항목은 남은 예산을 모두 쓴다고 보고
-          계산합니다. 종료는 항목 줄의 '종료' 버튼으로(대분류·중분류를 종료하면 아래
-          항목도 모두 종료로 봅니다), 정기 지출은 '수정 → 더보기'에서 적을 수
-          있습니다.
         </p>
       )}
     </section>
@@ -515,35 +505,41 @@ function TreeRow({
                 size="small"
                 disabled={index <= 0}
                 aria-label={`${node.name} 위로`}
+                title="위로"
+                icon={<ArrowUp size={14} aria-hidden />}
                 onClick={() => move(-1)}
-              >
-                ↑
-              </Button>
+              />
               <Button
                 type="text"
                 size="small"
                 disabled={index >= siblings.length - 1}
                 aria-label={`${node.name} 아래로`}
+                title="아래로"
+                icon={<ArrowDown size={14} aria-hidden />}
                 onClick={() => move(1)}
-              >
-                ↓
-              </Button>
+              />
               {node.level !== "minor" && (
-                <Button type="text" size="small" onClick={onAddChild}>
-                  {levelName[levelBelow[node.level]]} 추가
-                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label={`${node.name} 아래 ${levelName[levelBelow[node.level]]} 추가`}
+                  title={`${levelName[levelBelow[node.level]]} 추가`}
+                  icon={<Plus size={14} aria-hidden />}
+                  onClick={onAddChild}
+                />
               )}
               {node.kind === "expense" && !node.closedByParent && (
                 <Button
                   type="text"
                   size="small"
                   aria-pressed={!!node.closed}
+                  aria-label={node.closed ? `${node.name} 종료 취소` : `${node.name} 종료`}
                   title={
                     node.closed
-                      ? "다시 남은 예산을 쓴다고 보고 계산합니다."
+                      ? "종료 취소 — 다시 남은 예산을 쓴다고 보고 계산합니다."
                       : hasChildren
-                        ? "이번 반기에 이 항목과 아래 항목으로 더 나갈 돈이 없습니다."
-                        : "이번 반기에 이 항목으로 더 나갈 돈이 없습니다."
+                        ? "종료 — 이번 반기에 이 항목과 아래 항목으로 더 나갈 돈이 없습니다."
+                        : "종료 — 이번 반기에 이 항목으로 더 나갈 돈이 없습니다."
                   }
                   onClick={() =>
                     void run(
@@ -555,16 +551,21 @@ function TreeRow({
                     )
                   }
                 >
-                  {node.closed ? "종료 취소" : "종료"}
+                  {node.closed ? (
+                    <RotateCcw size={14} aria-hidden />
+                  ) : (
+                    <CircleCheck size={14} aria-hidden />
+                  )}
                 </Button>
               )}
               <Button
                 type="text"
                 size="small"
+                aria-label={`${node.name} 수정`}
+                title="수정"
+                icon={<Pencil size={14} aria-hidden />}
                 onClick={() => setEditing((value) => !value)}
-              >
-                수정
-              </Button>
+              />
             </>
           )}
         </span>
@@ -1151,15 +1152,87 @@ function NodeForm({
   );
 }
 
-// 수입 계획: 반기 수입 목표. 실제 수입은 같은 이름의 회계 수입을 더한 값.
+// 수입 계획: 잔금 → 프로젝트 수입(중분류별 프로젝트 카드) → 벌금 → 이자 → 기타.
+// 실제 수입은 같은 이름의 회계 수입을 더한 값.
+type IncomeSection = { key: string; title: string; lines: IncomeLine[] };
+
+// 이 반기에 들어오는 프로젝트 수입의 중분류(수입 줄 이름). 상반기(1–6월)면 지난 2학기·겨울방학·이번 1학기,
+// 하반기면 지난 1학기·여름방학·이번 2학기.
+export function projectMiddles(periodId: string) {
+  const year = Number(periodId.slice(0, 4));
+  const first = periodId.endsWith("1h");
+  const yy = (value: number) => String(value % 100).padStart(2, "0");
+  const prev = first ? `${yy(year - 1)}-2` : `${yy(year)}-1`;
+  const vacation = first ? `${yy(year - 1)}-W` : `${yy(year)}-S`;
+  const current = first ? `${yy(year)}-1` : `${yy(year)}-2`;
+  return [
+    { name: `${prev} 정규 프로젝트`, label: `${prev} 학기 정규` },
+    { name: `${prev} 비정규 프로젝트`, label: `${prev} 학기 비정규` },
+    { name: `${vacation} 방학 프로젝트`, label: `${vacation} 방학 정규` },
+    { name: `${vacation} 비정규 프로젝트`, label: `${vacation} 방학 비정규` },
+    { name: `${vacation} 인턴 학회비`, label: `${vacation} 인턴 학회비` },
+    { name: `${current} 정규 프로젝트`, label: `${current} 학기 정규` },
+    { name: `${current} 비정규 프로젝트`, label: `${current} 학기 비정규` },
+  ];
+}
+
 function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
   const { data } = useNut();
   const [adding, setAdding] = useState(false);
-  const planned = data.incomeLines.reduce((sum, line) => sum + line.budget, 0);
-  const actual = data.incomeLines.reduce(
-    (sum, line) => sum + (actualByName.get(line.name) ?? 0),
-    0,
-  );
+  const lines = data.incomeLines;
+  const actualOf = (line: IncomeLine) => actualByName.get(line.name) ?? 0;
+  const planned = lines.reduce((sum, line) => sum + line.budget, 0);
+  const actual = lines.reduce((sum, line) => sum + actualOf(line), 0);
+
+  const middles = projectMiddles(data.period.id);
+  const isProject = (line: IncomeLine) =>
+    line.projectGroup || line.name.includes("인턴 학회비");
+  const used = new Set<string>();
+  const take = (test: (line: IncomeLine) => boolean) =>
+    lines.filter((line) => {
+      if (used.has(line.id) || !test(line)) return false;
+      used.add(line.id);
+      return true;
+    });
+  const carry = take((line) => line.name.includes("잔금"));
+  const project = take(isProject);
+  const sections: IncomeSection[] = [
+    { key: "carry", title: "잔금", lines: carry },
+    { key: "fine", title: "벌금", lines: take((line) => line.name.includes("벌금")) },
+    { key: "interest", title: "이자", lines: take((line) => line.name.includes("이자")) },
+    { key: "other", title: "기타", lines: take(() => true) },
+  ];
+  // 고정 중분류 + 그 밖의 프로젝트 줄(예전 이름).
+  const groups = [
+    ...middles.map((middle) => ({
+      ...middle,
+      line: project.find((line) => line.name === middle.name),
+    })),
+    ...project
+      .filter((line) => !middles.some((middle) => middle.name === line.name))
+      .map((line) => ({ name: line.name, label: line.name, line })),
+  ];
+  const projectPlanned = project.reduce((sum, line) => sum + line.budget, 0);
+  const projectActual = project.reduce((sum, line) => sum + actualOf(line), 0);
+
+  const sectionList = (section: IncomeSection) =>
+    section.lines.length > 0 && (
+      <div className="nut-income-section" key={section.key}>
+        <h3>
+          {section.title}
+          <span>
+            {money(section.lines.reduce((sum, line) => sum + actualOf(line), 0))}{" "}
+            / {money(section.lines.reduce((sum, line) => sum + line.budget, 0))}
+          </span>
+        </h3>
+        <ul className="nut-list">
+          {section.lines.map((line) => (
+            <IncomeRow key={line.id} line={line} actual={actualOf(line)} />
+          ))}
+        </ul>
+      </div>
+    );
+
   return (
     <section className="nut-panel" aria-labelledby="income-plan">
       <header className="nut-panel__head">
@@ -1167,24 +1240,238 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
           <h2 id="income-plan">수입 계획</h2>
           <p className="nut-panel__sub">
             계획 {money(planned)} · 실제 {money(actual)}
-            {data.incomeLines.some((line) => line.byContract) && " · 프로젝트 줄은 프로젝트 탭 금액에서 계산"}
           </p>
         </div>
         {data.viewer.canEdit && !adding && (
-          <Button onClick={() => setAdding(true)}>수입 추가</Button>
+          <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
+            수입
+          </Button>
         )}
       </header>
       {adding && <IncomeForm onDone={() => setAdding(false)} />}
-      <ul className="nut-list">
-        {data.incomeLines.map((line) => (
-          <IncomeRow
-            key={line.id}
-            line={line}
-            actual={actualByName.get(line.name) ?? 0}
+      {sectionList(sections[0]!)}
+      <div className="nut-income-section">
+        <h3>
+          프로젝트 수입
+          <span>
+            {money(projectActual)} / {money(projectPlanned)}
+          </span>
+        </h3>
+        {groups.map((group) => (
+          <IncomeGroup
+            key={group.name}
+            name={group.name}
+            label={group.label}
+            line={group.line}
+            actual={group.line ? actualOf(group.line) : 0}
           />
         ))}
-      </ul>
+      </div>
+      {sections.slice(1).map(sectionList)}
     </section>
+  );
+}
+
+// 프로젝트 수입 중분류: 이 반기에 들어올 프로젝트 카드(썸네일) + 더미 프로젝트 카드.
+function IncomeGroup({
+  name,
+  label,
+  line,
+  actual,
+}: {
+  name: string;
+  label: string;
+  line?: IncomeLine;
+  actual: number;
+}) {
+  const { data } = useNut();
+  const [editing, setEditing] = useState(false);
+  const [addingDummy, setAddingDummy] = useState(false);
+  const contracts = line?.contracts ?? [];
+  const dummies = (data.incomePlaceholders ?? []).filter(
+    (item) => item.groupName === name,
+  );
+  const projectGroup = !name.includes("인턴 학회비");
+  // 카드가 없고 손으로 적은 금액만 있는 줄(예전 줄·인턴 학회비)은 금액을 고친다.
+  const manual = !line?.byContract;
+  if (editing)
+    return (
+      <IncomeForm
+        line={line}
+        presetName={name}
+        onDone={() => setEditing(false)}
+      />
+    );
+  return (
+    <div className="nut-income-group">
+      <div className="nut-budget-row__top">
+        <strong>
+          {label}
+          {line?.closed && <small className="nut-billing"> 종료</small>}
+        </strong>
+        <span>
+          {money(actual)} / {money(line?.budget ?? 0)}
+          {data.viewer.canEdit && manual && (
+            <Button
+              type="text"
+              size="small"
+              aria-label={line ? `${label} 수정` : `${label} 금액 적기`}
+              title={line ? "수정" : "금액 적기"}
+              icon={line ? <Pencil size={14} aria-hidden /> : <Plus size={14} aria-hidden />}
+              onClick={() => setEditing(true)}
+            />
+          )}
+        </span>
+      </div>
+      {manual && line?.note && (
+        <span className="nut-budget-row__sub">{line.note}</span>
+      )}
+      {(contracts.length > 0 || dummies.length > 0 || addingDummy) && (
+        <ul className="nut-income-cards">
+          {contracts.map((item) => (
+            <li key={item.id} className="nut-income-card">
+              <ProjectThumbnail
+                project={{
+                  title: item.name.split(" · ")[0]!,
+                  thumbnailUrl: item.thumbnailUrl ?? null,
+                }}
+              />
+              <div>
+                <span>{item.name.split(" · ").at(-1)}</span>
+                <strong>{money(item.amount)}</strong>
+              </div>
+            </li>
+          ))}
+          {dummies.map((dummy) => (
+            <DummyCard key={dummy.id} dummy={dummy} />
+          ))}
+          {addingDummy && (
+            <DummyCard groupName={name} onDone={() => setAddingDummy(false)} />
+          )}
+        </ul>
+      )}
+      {data.viewer.canEdit && projectGroup && !addingDummy && (
+        <Button
+          type="text"
+          size="small"
+          className="nut-income-add"
+          icon={<Plus size={14} aria-hidden />}
+          onClick={() => setAddingDummy(true)}
+        >
+          더미 프로젝트
+        </Button>
+      )}
+    </div>
+  );
+}
+
+// 더미 프로젝트 카드: 아직 이을 프로젝트가 없을 때 이름·금액(부가세 포함 입금액)만.
+// 실제 프로젝트에 금액을 적으면(프로젝트 탭) 이 카드를 지운다.
+function DummyCard({
+  dummy,
+  groupName,
+  onDone,
+}: {
+  dummy?: { id: string; groupName: string; name: string; amount: number };
+  groupName?: string;
+  onDone?: () => void;
+}) {
+  const { data, run } = useNut();
+  const [editing, setEditing] = useState(!dummy);
+  const [value, setValue] = useState({
+    name: dummy?.name ?? "미정 프로젝트",
+    amount: dummy?.amount ?? 0,
+  });
+  const close = () => {
+    setEditing(false);
+    onDone?.();
+  };
+  if (!editing && dummy)
+    return (
+      <li className="nut-income-card nut-income-card--dummy">
+        <div className="project-thumb project-thumb-fallback" aria-hidden="true">
+          <span>더미</span>
+        </div>
+        <div>
+          <span>{dummy.name}</span>
+          <strong>{money(dummy.amount)}</strong>
+          {data.viewer.canEdit && (
+            <Button
+              type="text"
+              size="small"
+              aria-label={`${dummy.name} 수정`}
+              title="수정"
+              icon={<Pencil size={14} aria-hidden />}
+              onClick={() => setEditing(true)}
+            />
+          )}
+        </div>
+      </li>
+    );
+  return (
+    <li className="nut-income-card nut-income-card--dummy nut-income-card--form">
+      <Input
+        autoFocus
+        aria-label="더미 프로젝트 이름"
+        value={value.name}
+        onChange={(event) => setValue({ ...value, name: event.target.value })}
+      />
+      <InputNumber
+        min={0}
+        aria-label="입금 예상액(부가세 포함)"
+        addonAfter="원"
+        value={value.amount}
+        formatter={(input) => (input ? Number(input).toLocaleString("ko-KR") : "")}
+        parser={(input) => Number((input ?? "").replace(/[^\d]/g, ""))}
+        onChange={(input) => setValue({ ...value, amount: input ?? 0 })}
+      />
+      <small>부가세 포함 입금액 · 프로젝트 탭에서 실제 금액을 적으면 자동으로 지워집니다</small>
+      <div className="nut-form-actions">
+        {dummy && (
+          <Button
+            aria-label="삭제"
+            title="삭제"
+            icon={<Trash2 size={14} aria-hidden />}
+            type="text"
+            danger
+            size="small"
+            onClick={async () => {
+              if (
+                await run(
+                  () => placeholderApi.remove(dummy.id),
+                  `${dummy.name}을 삭제했습니다.`,
+                )
+              )
+                close();
+            }}
+          />
+        )}
+        <span className="nut-spacer" />
+        <Button size="small" onClick={close}>
+          취소
+        </Button>
+        <Button
+          size="small"
+          type="primary"
+          disabled={!value.name.trim()}
+          onClick={async () => {
+            const ok = await run(
+              () =>
+                placeholderApi.save(data.period.id, {
+                  id: dummy?.id,
+                  groupName: dummy?.groupName ?? groupName!,
+                  name: value.name.trim(),
+                  amount: value.amount,
+                }),
+              dummy ? "더미 프로젝트를 고쳤습니다." : "더미 프로젝트를 넣었습니다.",
+            );
+            if (ok) close();
+          }}
+        >
+          저장
+        </Button>
+      </div>
+    </li>
   );
 }
 
@@ -1199,45 +1486,48 @@ function IncomeRow({ line, actual }: { line: IncomeLine; actual: number }) {
         <strong>
           {line.name}
           {line.closed && <small className="nut-billing"> 종료</small>}
-          {line.byContract && <small className="nut-billing"> 프로젝트에서 계산</small>}
+          {line.carryAuto && (
+            <small className="nut-billing"> 지난 반기 예상 잔액 연동</small>
+          )}
         </strong>
         <span>
           {money(actual)} / {money(line.budget)}
-          {/* 프로젝트 줄의 계획 금액은 프로젝트 탭의 금액·입금 반기로 정해진다. */}
           {data.viewer.canEdit && !line.byContract && (
-            <Button type="text" size="small" onClick={() => setEditing(true)}>
-              수정
-            </Button>
+            <Button
+              type="text"
+              size="small"
+              aria-label={`${line.name} 수정`}
+              title="수정"
+              icon={<Pencil size={14} aria-hidden />}
+              onClick={() => setEditing(true)}
+            />
           )}
         </span>
       </div>
-      {line.contracts ? (
-        <span className="nut-budget-row__sub">
-          {line.contracts.length
-            ? line.contracts.map((item) => `${item.name.split(" · ")[0]} ${money(item.amount)}`).join(" · ")
-            : "이 반기에 들어올 프로젝트 돈이 없습니다(입금 반기를 옮겼습니다)"}
-        </span>
-      ) : (
-        line.note && <span className="nut-budget-row__sub">{line.note}</span>
-      )}
+      {line.note && <span className="nut-budget-row__sub">{line.note}</span>}
     </li>
   );
 }
 
 function IncomeForm({
   line,
+  presetName,
   onDone,
 }: {
   line?: IncomeLine;
+  // 프로젝트 수입 중분류처럼 이름이 정해진 줄을 처음 적을 때.
+  presetName?: string;
   onDone: () => void;
 }) {
   const { data, run } = useNut();
   const [value, setValue] = useState({
-    name: line?.name ?? "",
+    name: line?.name ?? presetName ?? "",
     budget: line?.budget ?? 0,
     note: line?.note ?? "",
     closed: line?.closed ?? false,
+    carryAuto: line?.carryAuto ?? false,
   });
+  const isCarry = value.name.includes("잔금");
   return (
     <form
       className="nut-inline-form"
@@ -1252,6 +1542,7 @@ function IncomeForm({
               budget: value.budget,
               note: value.note || null,
               closed: value.closed,
+              ...(isCarry ? { carryAuto: value.carryAuto } : {}),
             }),
           line
             ? `${value.name}을 고쳤습니다.`
@@ -1276,6 +1567,7 @@ function IncomeForm({
         <InputNumber
           min={0}
           addonAfter="원"
+          disabled={isCarry && value.carryAuto}
           value={value.budget}
           formatter={(input) =>
             input ? Number(input).toLocaleString("ko-KR") : ""
@@ -1284,6 +1576,17 @@ function IncomeForm({
           onChange={(input) => setValue({ ...value, budget: input ?? 0 })}
         />
       </label>
+      {isCarry && (
+        <Checkbox
+          className="nut-inline-form__wide"
+          checked={value.carryAuto}
+          onChange={(event) =>
+            setValue({ ...value, carryAuto: event.target.checked })
+          }
+        >
+          지난 반기 '지금 기준 예상 잔액'과 자동 연동
+        </Checkbox>
+      )}
       <label className="nut-inline-form__wide">
         메모
         <Input
@@ -1302,24 +1605,22 @@ function IncomeForm({
       <div className="nut-form-actions">
         {line && (
           <Popconfirm
-            title={`'${line.name}'을 수입 계획에서 지울까요?`}
+            title={`'${line.name}'을 수입 계획에서 삭제할까요?`}
             description="이 이름으로 기록된 수입 거래는 그대로 남습니다."
-            okText="지우기"
+            okText="삭제"
             cancelText="그대로 두기"
             okButtonProps={{ danger: true }}
             onConfirm={async () => {
               if (
                 await run(
                   () => incomeApi.remove(line.id),
-                  `${line.name}을 지웠습니다.`,
+                  `${line.name}을 삭제했습니다.`,
                 )
               )
                 onDone();
             }}
           >
-            <Button type="text" danger>
-              지우기
-            </Button>
+            <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
           </Popconfirm>
         )}
         <span className="nut-spacer" />
@@ -1335,9 +1636,14 @@ function IncomeForm({
 // 반기가 바뀔 때 한 번. 지금 보고 있는 반기의 예산 구조·계산 기준·운영팀을 복사해서 시작한다.
 // 기초 잔액은 0 — 잔금은 '잔금' 수입 줄로 계획하고 인계될 때 수입으로 기록한다.
 // 잔금 줄의 계획 금액은 이번 반기의 예상 잔액으로 채우고, 시작 전에 고칠 수 있다.
-function NewPeriod({ onCreated }: { onCreated: (id: string) => void }) {
+export function NewPeriod({
+  onCreated,
+  onClose,
+}: {
+  onCreated: (id: string) => void;
+  onClose: () => void;
+}) {
   const { data, run } = useNut();
-  const [open, setOpen] = useState(false);
   const nextStart = new Date(`${data.period.end}T00:00:00Z`);
   nextStart.setUTCDate(nextStart.getUTCDate() + 1);
   const year = nextStart.getUTCFullYear();
@@ -1352,23 +1658,12 @@ function NewPeriod({ onCreated }: { onCreated: (id: string) => void }) {
   const exists = data.periods.some((period) => period.id === value.id);
 
   return (
-    <section
-      className="nut-panel nut-panel--quiet"
-      aria-labelledby="new-period"
-    >
-      <header className="nut-panel__head">
-        <div>
-          <h2 id="new-period">새 반기 시작</h2>
-          <p className="nut-panel__sub">
-            {data.period.label}의 예산 구조·계산 기준·운영팀 목록을 복사합니다
-            ('이번 반기만' 항목은 빼고). 기초 잔액은 0원에서 시작하고, 이번
-            반기 예상 잔액({money(data.projection.closing)})을 새 반기의 잔금
-            수입 계획으로 넣습니다.
-          </p>
-        </div>
-        {!open && <Button onClick={() => setOpen(true)}>새 반기 준비</Button>}
-      </header>
-      {open && (
+    <div>
+      <p className="nut-panel__sub">
+        {data.period.label}의 예산 구조·계산 기준·운영팀 목록을 복사합니다
+        ('이번 반기만' 항목은 빼고). 잔금 줄은 이 반기 예상 잔액과 연동됩니다.
+      </p>
+      {(
         <div className="nut-inline-form">
           <label>
             이름
@@ -1424,7 +1719,7 @@ function NewPeriod({ onCreated }: { onCreated: (id: string) => void }) {
             </p>
           )}
           <div className="nut-form-actions">
-            <Button onClick={() => setOpen(false)}>취소</Button>
+            <Button onClick={onClose}>취소</Button>
             <Button
               type="primary"
               disabled={exists || !value.label.trim()}
@@ -1433,7 +1728,10 @@ function NewPeriod({ onCreated }: { onCreated: (id: string) => void }) {
                   () => createPeriod({ ...value, copyFromId: data.period.id }),
                   `${value.label}을 시작했습니다.`,
                 );
-                if (ok) onCreated(value.id);
+                if (ok) {
+                  onClose();
+                  onCreated(value.id);
+                }
               }}
             >
               {value.label} 시작
@@ -1441,6 +1739,6 @@ function NewPeriod({ onCreated }: { onCreated: (id: string) => void }) {
           </div>
         </div>
       )}
-    </section>
+    </div>
   );
 }

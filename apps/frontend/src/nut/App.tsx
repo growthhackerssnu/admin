@@ -1,4 +1,4 @@
-import { App as AntApp, Alert, ConfigProvider, Select, Skeleton } from "antd";
+import { App as AntApp, Alert, ConfigProvider, Modal, Select, Skeleton } from "antd";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -8,7 +8,7 @@ import type { FinanceOverview } from "./types";
 import OverviewView from "./views/OverviewView";
 import LedgerView from "./views/LedgerView";
 import ClaimsView from "./views/ClaimsView";
-import BudgetView from "./views/BudgetView";
+import BudgetView, { NewPeriod } from "./views/BudgetView";
 import ContractsView from "./views/ContractsView";
 import SettingsView from "./views/SettingsView";
 import TaxView from "./views/TaxView";
@@ -43,12 +43,15 @@ function initialView(section: NutSection): View {
   return saved && SECTION_VIEWS[section].includes(saved) ? saved : SECTION_VIEWS[section][0]!;
 }
 
+const NEW_PERIOD = "__new-period";
+
 export default function App({ section = "status" }: { section?: NutSection }) {
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
   const [data, setData] = useState<FinanceOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View | null>(null);
+  const [creatingPeriod, setCreatingPeriod] = useState(false);
 
   const load = useCallback(async (periodId?: string) => {
     setError(null);
@@ -177,11 +180,21 @@ export default function App({ section = "status" }: { section?: NutSection }) {
                 value={data.period.id}
                 popupMatchSelectWidth={false}
                 aria-label="반기 선택"
-                options={data.periods.map((period) => ({
-                  value: period.id,
-                  label: period.label,
-                }))}
-                onChange={(periodId) => void load(periodId)}
+                options={[
+                  // 반기 목록 맨 위: 새 반기(임기) 추가. 총무·admin만.
+                  ...(data.viewer.canEdit
+                    ? [{ value: NEW_PERIOD, label: "+ 새 반기 추가" }]
+                    : []),
+                  ...data.periods.map((period) => ({
+                    value: period.id,
+                    label: period.label,
+                  })),
+                ]}
+                onChange={(periodId) =>
+                  periodId === NEW_PERIOD
+                    ? setCreatingPeriod(true)
+                    : void load(periodId)
+                }
               />
             }
             subtitle={
@@ -191,6 +204,19 @@ export default function App({ section = "status" }: { section?: NutSection }) {
               </span>
             }
           />
+
+          <Modal
+            open={creatingPeriod}
+            title="새 반기 추가"
+            footer={null}
+            destroyOnHidden
+            onCancel={() => setCreatingPeriod(false)}
+          >
+            <NewPeriod
+              onClose={() => setCreatingPeriod(false)}
+              onCreated={(id) => void load(id)}
+            />
+          </Modal>
 
           {context.isPastPeriod && (
             <Alert
@@ -233,9 +259,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
             )}
             {view === "ledger" && <LedgerView />}
             {view === "claims" && <ClaimsView />}
-            {view === "budget" && (
-              <BudgetView onPeriodCreated={(id) => void load(id)} />
-            )}
+            {view === "budget" && <BudgetView />}
             {view === "contracts" && <ContractsView />}
             {view === "settings" && <SettingsView />}
             {(view === "corporate" || view === "vat" || view === "withholding") && (

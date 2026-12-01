@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { Alert, Dropdown, Input, Popconfirm, Segmented, Select, Spin, Tag, Tooltip, message } from "antd";
 import {
@@ -5,7 +6,6 @@ import {
   CheckOutlined,
   CloudUploadOutlined,
   CodeOutlined,
-  DeleteOutlined,
   DownloadOutlined,
   HistoryOutlined,
   OrderedListOutlined,
@@ -382,8 +382,8 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
               >
                 {done ? "작성 중으로 되돌리기" : "완료로 표시"}
               </Button>
-              <Popconfirm title="이 퀘스트를 지울까요?" description="첨부 파일도 같이 지웁니다." okText="지우기" cancelText="취소" onConfirm={() => void remove()}>
-                <Button danger type="text" icon={<DeleteOutlined />} aria-label="지우기" />
+              <Popconfirm title="이 퀘스트를 삭제할까요?" description="첨부 파일도 같이 삭제합니다." okText="삭제" cancelText="취소" onConfirm={() => void remove()}>
+                <Button danger type="text" icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
               </Popconfirm>
             </>
           )}

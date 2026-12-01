@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import {
   App as AntApp,
   Alert,
@@ -993,13 +994,14 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               canEdit && (
                 <Button
                   size="small"
+                  aria-label="삭제"
+                  title="삭제"
+                  icon={<Trash2 size={14} aria-hidden />}
                   onClick={async () => {
                     await saveInput(`fy:${tax.fiscalYear}:business-paid`, null);
                     await saveInput(`fy:${tax.fiscalYear}:other-paid`, null);
                   }}
-                >
-                  지우기
-                </Button>
+                />
               )
             }
           />

@@ -1770,7 +1770,7 @@ button.nut-tree__toggle:hover {
 }
 .nut-proj-row {
   display: grid;
-  grid-template-columns: minmax(11rem, 2.2fr) minmax(9rem, 1.3fr) minmax(8rem, 1fr) minmax(8rem, 1.2fr) minmax(6rem, 0.9fr);
+  grid-template-columns: minmax(11rem, 2.2fr) minmax(9rem, 1.3fr) minmax(8rem, 1fr) minmax(8rem, 1.2fr);
   align-items: center;
   gap: var(--ds-space-3);
   width: 100%;
@@ -1999,8 +1999,7 @@ body.nut-dragging * {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "name receipt"
-      "amount team"
-      "task task";
+      "amount team";
     gap: var(--ds-space-2) var(--ds-space-3);
     padding: var(--ds-space-4);
   }
@@ -2009,13 +2008,6 @@ body.nut-dragging * {
   .nut-proj-row__receipt .nut-receipt-chip { align-self: flex-end; }
   .nut-proj-row__amount { grid-area: amount; }
   .nut-proj-row__team { grid-area: team; align-items: flex-end; text-align: right; }
-  .nut-proj-row__task { grid-area: task; }
-  .nut-proj-row__task:has(.nut-hint) { display: none; }
-  .nut-proj-row__task .nut-proj-row__todo::before {
-    content: "남은 일 · ";
-    color: var(--nut-muted);
-    font-weight: 400;
-  }
   .nut-proj-row__team .nut-meter {
     width: 7rem;
   }
@@ -2100,3 +2092,148 @@ body.nut-dragging * {
 .nut-suggest > span { color: var(--ds-gray-600, #777); margin-right: 2px; }
 .nut-suggest .ant-tag-checkable { margin: 0; border: 1px solid var(--ds-gray-300, #d4d4d8); white-space: normal; }
 .nut-quick-add > .nut-suggest { order: 10; }
+
+/* 수입 계획: 잔금 → 프로젝트 수입(중분류·프로젝트 카드) → 벌금 → 이자 */
+.nut-income-section + .nut-income-section {
+  margin-top: var(--ds-space-5, 20px);
+}
+.nut-income-section > h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.nut-income-section > h3 > span {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.nut-income-group {
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+}
+.nut-income-cards {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.nut-income-card {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--background);
+}
+.nut-income-card > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.nut-income-card strong {
+  font-variant-numeric: tabular-nums;
+}
+.nut-income-card--dummy {
+  border-style: dashed;
+}
+.nut-income-card--form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+.nut-income-card--form > div:last-child {
+  flex-direction: row;
+  padding: 0;
+}
+.nut-income-add {
+  margin-top: 6px;
+}
+
+/* 입금 묶음 안: 방학 분기 / 정규 학기 분기로 접기 */
+.nut-proj-kind > summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px var(--ds-space-4, 16px);
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.nut-proj-kind > summary::-webkit-details-marker { display: none; }
+.nut-proj-kind > summary::before {
+  content: "▸";
+  margin-right: 6px;
+  color: var(--nut-muted);
+}
+.nut-proj-kind[open] > summary::before { content: "▾"; }
+.nut-proj-kind > summary > span { flex: 1; }
+.nut-proj-kind > summary small {
+  margin-left: 6px;
+  color: var(--nut-muted);
+  font-weight: 400;
+}
+.nut-proj-kind > summary strong { font-variant-numeric: tabular-nums; }
+
+/* 출석 기록 달력 */
+.att-calendar {
+  display: grid;
+  gap: var(--ds-space-5, 20px);
+}
+.att-calendar__month h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.att-calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.att-calendar__dow {
+  font-size: 12px;
+  color: var(--nut-muted);
+  text-align: center;
+  padding-bottom: 4px;
+}
+.att-calendar__day {
+  min-height: 72px;
+  padding: 4px;
+  border: 1px solid var(--nut-line, var(--color-border));
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+.att-calendar__day--blank {
+  border: none;
+}
+.att-calendar__day--outside {
+  opacity: 0.4;
+}
+.att-calendar__num {
+  font-size: 12px;
+  color: var(--nut-muted);
+}
+.att-calendar__chip {
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 0 4px;
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--ds-gray-100, #f2f2f2);
+}
+.att-calendar__chip--late { background: color-mix(in srgb, #f5a623 22%, transparent); }
+.att-calendar__chip--absent { background: color-mix(in srgb, #e5484d 22%, transparent); }
+.att-calendar__chip--quest { background: color-mix(in srgb, #3e63dd 20%, transparent); }
+@media (max-width: 640px) {
+  .att-calendar__day { min-height: 48px; }
+  .att-calendar__chip { font-size: 10px; }
+}
+.att-calendar__hint { font-size: 12px; margin: 0 0 0 8px; }
+.att-calendar__day { cursor: default; }

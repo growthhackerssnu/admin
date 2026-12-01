@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
-import { App as AntApp, Form, Input, Modal, Select, Switch } from "antd";
+import { useEffect, useMemo, useState } from "react";
+import { App as AntApp, Input, Modal, Select, Switch } from "antd";
 import { createProject, updateProject, type ProjectDetail } from "../api";
 import { parseQuarterLabel, quarterChoices } from "../lib/quarters";
 import { ProjectCreateForm } from "./ProjectCreateForm";
 import { forgetProjectOptions, PeoplePicker, TagPicker, usePeople, useProjectOptions } from "./ChipPicker";
 
-// 프로젝트 만들기(목록)·고치기(상세) 창. 서버에서 Notion 백서 페이지에 바로 쓰고(역반영)
+// 프로젝트 만들기 창(목록). 고치기는 상세 화면에서 칸마다 그 자리에서 한다(useProjectInlineItems). 서버에서 Notion 백서 페이지에 바로 쓰고(역반영)
 // 대협 프로젝트 행·백서 캐시까지 맞춘다. 만들기 폼은 기업 관리 "협업 추가"와 같은 ProjectCreateForm이다.
 
 export function ProjectCreateModal({
@@ -40,18 +40,16 @@ export function ProjectCreateModal({
   );
 }
 
-const sameSet = (a: string[], b: string[]) =>
-  a.length === b.length && a.every((v) => b.includes(v));
-
-export function ProjectEditModal({
+// 프로젝트 상세의 개요 칸을 그 자리에서 고친다(편집 버튼·창 없이). 칸마다 바꾸는 즉시 저장하고 Notion에도 반영한다.
+// 값이 없는 칸(산업·기술 분류 등)도 빈 칸으로 보여 채울 수 있다. Descriptions의 items로 쓴다.
+export function useProjectInlineItems({
   project,
   userId,
-  onClose,
   onSaved,
 }: {
   project: ProjectDetail;
   userId: string;
-  onClose: () => void;
+  /** 저장 뒤 서버 값으로 다시 읽는다(참여인원·분기는 서버가 정리한다). */
   onSaved: () => void;
 }) {
   const { message } = AntApp.useApp();
@@ -71,26 +69,9 @@ export function ProjectEditModal({
     [project],
   );
   const [form, setForm] = useState(initial);
-  const [saving, setSaving] = useState(false);
-  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
-    setForm((prev) => ({ ...prev, [key]: value }));
+  useEffect(() => setForm(initial), [initial]);
 
-  async function submit() {
-    const chosen = quarters.find((q) => q.value === form.quarter) ?? parseQuarterLabel(project.quarter);
-    const peopleChanged = !sameSet(form.pmIds, initial.pmIds) || !sameSet(form.memberIds, initial.memberIds);
-    const quarterChanged = form.quarter !== initial.quarter || form.side !== initial.side;
-    const patch = {
-      ...(peopleChanged ? { pmIds: form.pmIds, memberIds: form.memberIds } : {}),
-      ...(form.oneLiner.trim() && form.oneLiner !== initial.oneLiner ? { oneLiner: form.oneLiner.trim() } : {}),
-      ...(!sameSet(form.industry, initial.industry) ? { industry: form.industry } : {}),
-      ...(!sameSet(form.technology, initial.technology) ? { technology: form.technology } : {}),
-      ...(quarterChanged && chosen ? { year: chosen.year, quarter: chosen.quarter, side: form.side } : {}),
-    };
-    if (!Object.keys(patch).length) {
-      onClose();
-      return;
-    }
-    setSaving(true);
+  async function save(patch: Parameters<typeof updateProject>[2]) {
     try {
       await updateProject(project.notionPageId, userId, patch);
       if (patch.industry || patch.technology) forgetProjectOptions();
@@ -98,45 +79,108 @@ export function ProjectEditModal({
       onSaved();
     } catch (e) {
       message.error(e instanceof Error ? e.message : "저장하지 못했습니다.");
-    } finally {
-      setSaving(false);
+      setForm(initial);
     }
   }
+  const saveQuarter = (quarter: string | undefined, side: boolean) => {
+    setForm((prev) => ({ ...prev, quarter, side }));
+    const chosen = quarters.find((q) => q.value === quarter);
+    if (chosen) void save({ year: chosen.year, quarter: chosen.quarter, side });
+  };
 
-  // 칸 순서는 만들기 폼(ProjectCreateForm)과 같다.
-  return (
-    <Modal
-      open
-      title="프로젝트 정보·사람 연결"
-      okText="저장"
-      cancelText="취소"
-      confirmLoading={saving}
-      onOk={() => void submit()}
-      onCancel={onClose}
-      width={640}
-      destroyOnHidden
-    >
-      <Form layout="vertical">
-        <Form.Item label="분기" extra="바꾸면 Notion 제목의 '(분기)'도 함께 바뀝니다.">
-          <Select value={form.quarter} onChange={(v) => set("quarter", v)} options={quarters} style={{ width: 160 }} />{" "}
-          <Switch checked={form.side} onChange={(v) => set("side", v)} /> Side 프로젝트
-        </Form.Item>
-        <Form.Item label="한줄설명">
-          <Input value={form.oneLiner} onChange={(e) => set("oneLiner", e.target.value)} maxLength={300} />
-        </Form.Item>
-        <Form.Item label="산업 분류" extra="노션 기업 페이지의 산업 분류를 이 값으로 바꿉니다(같은 기업의 다른 프로젝트에도 보입니다).">
-          <TagPicker options={options.industry} value={form.industry} onChange={(v) => set("industry", v)} />
-        </Form.Item>
-        <Form.Item label="기술 분류">
-          <TagPicker options={options.technology} value={form.technology} onChange={(v) => set("technology", v)} />
-        </Form.Item>
-        <Form.Item label="PM">
-          <PeoplePicker people={people} known={project.members} value={form.pmIds} onChange={(v) => set("pmIds", v)} />
-        </Form.Item>
-        <Form.Item label="참여인원" extra="PM은 참여인원에 자동으로 들어갑니다.">
-          <PeoplePicker people={people} known={project.members} value={form.memberIds} onChange={(v) => set("memberIds", v)} />
-        </Form.Item>
-      </Form>
-    </Modal>
-  );
+  return [
+    {
+      key: "quarter",
+      label: "분기",
+      children: (
+        <span className="project-inline-quarter">
+          <Select
+            size="small"
+            value={form.quarter}
+            placeholder="분기"
+            onChange={(value) => saveQuarter(value, form.side)}
+            options={quarters}
+            style={{ width: 140 }}
+          />
+          <Switch size="small" checked={form.side} onChange={(side) => saveQuarter(form.quarter, side)} /> Side
+        </span>
+      ),
+    },
+    {
+      key: "oneLiner",
+      label: "한줄설명",
+      children: (
+        <Input
+          variant="borderless"
+          placeholder="한줄설명을 적으세요"
+          value={form.oneLiner}
+          maxLength={300}
+          onChange={(e) => setForm((prev) => ({ ...prev, oneLiner: e.target.value }))}
+          onBlur={() => {
+            const text = form.oneLiner.trim();
+            if (text && text !== initial.oneLiner) void save({ oneLiner: text });
+          }}
+          onPressEnter={(e) => (e.target as HTMLInputElement).blur()}
+        />
+      ),
+    },
+    {
+      key: "industry",
+      label: "산업 분류",
+      children: (
+        <TagPicker
+          options={options.industry}
+          value={form.industry}
+          onChange={(industry) => {
+            setForm((prev) => ({ ...prev, industry }));
+            void save({ industry });
+          }}
+        />
+      ),
+    },
+    {
+      key: "technology",
+      label: "기술분류",
+      children: (
+        <TagPicker
+          options={options.technology}
+          value={form.technology}
+          onChange={(technology) => {
+            setForm((prev) => ({ ...prev, technology }));
+            void save({ technology });
+          }}
+        />
+      ),
+    },
+    {
+      key: "pm",
+      label: "PM",
+      children: (
+        <PeoplePicker
+          people={people}
+          known={project.members}
+          value={form.pmIds}
+          onChange={(pmIds) => {
+            setForm((prev) => ({ ...prev, pmIds }));
+            void save({ pmIds, memberIds: form.memberIds });
+          }}
+        />
+      ),
+    },
+    {
+      key: "members",
+      label: "참여인원",
+      children: (
+        <PeoplePicker
+          people={people}
+          known={project.members}
+          value={form.memberIds}
+          onChange={(memberIds) => {
+            setForm((prev) => ({ ...prev, memberIds }));
+            void save({ pmIds: form.pmIds, memberIds });
+          }}
+        />
+      ),
+    },
+  ];
 }

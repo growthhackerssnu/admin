@@ -1,6 +1,7 @@
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Alert, Empty, InputNumber, Modal, Switch, Tag, message } from "antd";
-import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@ant-design/icons";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { ApiClientError, type QuestFile, type QuestStage, type QuestTrack, type QuestType } from "../hr/lib/api";
 import { STAGES, TYPE_ORDER, cohortsOf, isShownByDefault, nextCohort, pastCohortsOf, problemType, type BoardGroup, type QuestItem, type QuestSlot } from "./drafts";
@@ -197,7 +198,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
           <div className="quest-cohort-title">
             <h2>{cohort}기 퀘스트</h2>
             {editable && onDeleteCohort && (
-              <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => setDeleting("confirm")}>
+              <Button size="small" type="text" danger icon={<Trash2 size={14} aria-hidden />} onClick={() => setDeleting("confirm")}>
                 기수 삭제
               </Button>
             )}
@@ -213,8 +214,8 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
         </header>
         <Modal
           open={deleting !== null}
-          title={`${cohort}기를 지울까요?`}
-          okText="지우기"
+          title={`${cohort}기를 삭제할까요?`}
+          okText="삭제"
           cancelText="취소"
           okButtonProps={{ danger: true }}
           confirmLoading={deleting === "busy"}

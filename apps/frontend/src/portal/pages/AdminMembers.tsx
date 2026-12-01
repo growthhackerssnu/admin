@@ -1,3 +1,6 @@
+import { EMAIL_ERROR, isEmail } from "@/lib/email";
+import { NoAccess } from "@/components/ui/no-access";
+import { Plus, Trash2 } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
@@ -36,7 +39,6 @@ import {
 } from "../lib/api";
 import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft } from "../lib/opsRoles";
 import { useSession } from "../../lib/useSession";
-import { signOut } from "../../lib/supabase";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import "./AdminMembers.css";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
@@ -276,15 +278,7 @@ export function AdminMembers() {
   if (session === null) return <Navigate to="/login" replace />;
   if (!isAdmin) {
     return (
-      <main>
-        <Alert
-          type="error"
-          showIcon
-          message="접근 권한이 없습니다"
-          description="관리자 계정만 이 페이지를 볼 수 있습니다."
-          action={<Button onClick={() => void signOut()}>로그아웃</Button>}
-        />
-      </main>
+      <NoAccess what="회원 관리" audience="관리자" />
     );
   }
 
@@ -470,7 +464,7 @@ export function AdminMembers() {
     modal.confirm({
       title: `${selectedIds.length}명을 alumni로 변경할까요?`,
       content:
-        "alumni에게는 운영팀 직책이 없습니다 — 지금 지정된 직책은 지워집니다. 다시 acting으로 올릴 때 새로 지정하면 됩니다.",
+        "alumni에게는 운영팀 직책이 없습니다 — 지금 지정된 직책과 NUT 환급 계좌는 지워집니다. 다시 acting으로 올릴 때 새로 지정하면 됩니다.",
       okText: "alumni로 변경",
       cancelText: "취소",
       onOk: () =>
@@ -825,7 +819,7 @@ export function AdminMembers() {
 
           <div style={{ marginBottom: 16 }}>
             <Space wrap>
-              <Button type="primary" onClick={() => setAdding(true)}>
+              <Button type="primary" icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
                 회원 추가
               </Button>
               <Button
@@ -879,9 +873,7 @@ export function AdminMembers() {
                     danger
                     disabled={busy || hasAdminSelected}
                     onClick={confirmDeactivate}
-                  >
-                    삭제
-                  </Button>
+                   icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
                 )}
               </Space>
             </div>
@@ -953,7 +945,7 @@ export function AdminMembers() {
               <>
                 <Typography.Text>
                   {alumniCohort}기 acting {alumniTargets.length}명을 alumni로
-                  변경합니다.
+                  변경합니다. {alumniCohort}기 NUT 환급 계좌도 함께 지워집니다.
                 </Typography.Text>
                 <ul className="alumni-targets">
                   {alumniTargets.map((m) => (
@@ -998,7 +990,7 @@ export function AdminMembers() {
               busy ||
               !newMember.name.trim() ||
               !newMember.cohort ||
-              !newMember.email.trim(),
+              !isEmail(newMember.email),
           }}
           onOk={async () => {
             setBusy(true);
@@ -1049,11 +1041,15 @@ export function AdminMembers() {
             <Input
               type="email"
               placeholder="Slack 이메일"
+              status={newMember.email.trim() && !isEmail(newMember.email) ? "error" : undefined}
               value={newMember.email}
               onChange={(event) =>
                 setNewMember({ ...newMember, email: event.target.value })
               }
             />
+            {newMember.email.trim() && !isEmail(newMember.email) && (
+              <Typography.Text type="danger">{EMAIL_ERROR}</Typography.Text>
+            )}
           </Space>
         </Modal>
 

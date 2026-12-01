@@ -1934,9 +1934,28 @@ model NutIncomeLine {
   taxClass  NutTaxClass @map("tax_class")
   // 이번 반기에 이 수입으로 더 들어올 돈이 없음(종료). 계획보다 덜 들어왔어도 예상 잔액에 더하지 않는다.
   closed    Boolean     @default(false)
+  // 잔금 줄: 계획 금액을 지난 반기의 '지금 기준 예상 잔액'에서 가져온다(저장된 budget은 쓰지 않는다). 손으로 고치면 false.
+  carryAuto Boolean     @default(false) @map("carry_auto")
 
   @@index([periodId, sortOrder])
   @@map("income_lines")
+  @@schema("nut")
+}
+
+// 수입 계획의 더미 프로젝트: 예산안을 짤 때 아직 이을 프로젝트(계약)가 없으면 숫자만 채운다.
+// groupName은 프로젝트 수입 줄 이름('26-W 방학 프로젝트'). 그 줄의 계획 금액 = 계약 합계 + 더미 합계.
+// amount는 수입 줄과 같은 단위(부가세 포함 입금액). 부가세·인건비 예산은 계약 없는 줄처럼 이 금액에서 계산한다.
+model NutIncomePlaceholder {
+  id        String   @id
+  periodId  String   @map("period_id")
+  groupName String   @map("group_name")
+  name      String
+  amount    BigInt   @default(0)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([periodId, groupName])
+  @@map("income_placeholders")
   @@schema("nut")
 }
 
@@ -2022,6 +2041,9 @@ model NutAccountingSummary {
   // 이 팀 지원비의 프로젝트(dh.past_projects.id). 프로젝트 팀만 잇는다 — 운영팀은 null.
   // 프로젝트 하나에 팀 지원비 하나. 예전에 이름으로만 만든 프로젝트 팀은 null로 남아 화면에서 연결한다.
   pastProjectId  String?            @unique @map("past_project_id")
+  // 프로젝트 팀: 예산을 예산안 설정(1인당 팀지원비 × 인원, 팀당 한 달 기술지원비 × 개월 수)으로 계산한다(사이드는 0원).
+  // 저장된 금액은 쓰지 않는다. 금액을 손으로 고치면 false.
+  budgetAuto     Boolean            @default(true) @map("budget_auto")
 
   @@unique([periodId, scope, term, name])
   @@map("accounting_summaries")

@@ -95,6 +95,8 @@ export interface Me {
   redirectPath: string;
   /** 슬랙 백업(/slack)을 쓸 수 있는지 — admin·acting과 19기 이후 알럼나이 */
   slackBackup: boolean;
+  /** 운영팀 직책(external_member 등). 팀 화면(대협·PR)을 보이고 숨긴다. */
+  opsRoles: string[];
 }
 
 export function getMe(token: string) {
@@ -299,7 +301,7 @@ export interface CostLine {
 }
 
 export interface CostSummary {
-  period: { start: string; end: string };
+  period: { month: string; start: string; end: string; current: boolean };
   currency: "USD";
   totals: {
     serverUsd: number;
@@ -320,8 +322,11 @@ export interface LlmLimit {
   alerted: boolean;
 }
 
-export function getCostSummary(token: string) {
-  return request<CostSummary>("/api/v1/admin/costs", { token });
+export function getCostSummary(token: string, month?: string) {
+  return request<CostSummary>(
+    `/api/v1/admin/costs${month ? `?month=${month}` : ""}`,
+    { token },
+  );
 }
 
 export function setLlmLimit(token: string, limitUsd: number | null) {

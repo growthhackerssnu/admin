@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { PersonName } from "@/components/ui/person-avatar";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -106,8 +107,8 @@ export function RecipientEditor({
               <span>{candidate.recipient.address}</span>
             )}
           </div>
-          <Button variant="outline" disabled={locked} onClick={() => setEditing(true)}>
-            수정
+          <Button variant="outline" size="icon" disabled={locked} aria-label="수신자 수정" title="수정" onClick={() => setEditing(true)}>
+            <Pencil size={14} aria-hidden />
           </Button>
         </div>
       ) : (
