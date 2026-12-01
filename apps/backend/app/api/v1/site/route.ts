@@ -20,11 +20,15 @@ import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 // ?all=1(편집·미리보기)은 로그인한 admin·acting에게만: 초안(없으면 공개본), 숨긴 항목, 공개 소개 원본,
 // 연결할 백서 목록(제목만), 지금 공개된 내용(비교용), 공개 권한까지 준다.
 
-async function publicBody(requestId: string) {
-  const row = await prisma.prSiteContent.findUnique({ where: { key: HOME } });
+// draft=true는 staging.ghsnu.com(미리보기·공개 탭의 미리보기)용: 공개 전 초안을 그대로 보여 준다.
+// 초안도 곧 공개될 글이라 로그인 없이 준다(staging은 noindex).
+async function publicBody(requestId: string, draft = false) {
+  const row = draft
+    ? await loadEditable().then((e) => ({ data: e.content, updatedAt: e.draft.updatedAt ?? e.published.updatedAt, records: e.publicProjects }))
+    : await prisma.prSiteContent.findUnique({ where: { key: HOME } }).then((r) => r && { ...r, records: undefined });
   const settings = settingsFrom(row?.data);
   // Notion이 잠깐 안 돼도 홈페이지 글은 보여준다.
-  const lists = await getSiteLists(settings).catch((error) => {
+  const lists = await getSiteLists(settings, row?.records).catch((error) => {
     console.error(`[${requestId}] site lists`, error);
     return { records: [], projects: [], people: [], leaders: null, stats: null };
   });
@@ -93,6 +97,8 @@ export async function GET(req: NextRequest) {
       throw error;
     }
   }
+  if (req.nextUrl.searchParams.get("draft") === "1")
+    return NextResponse.json(await publicBody(requestId, true), { headers: { "Cache-Control": "no-store" } });
   let current = memo;
   if (!current || Date.now() - current.at > MEMO_MS || current.version !== getLiveVersion()) {
     const fresh = { at: Date.now(), version: getLiveVersion(), body: publicBody(requestId) };

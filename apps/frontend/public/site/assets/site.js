@@ -725,7 +725,8 @@
   if (EDIT || PREVIEW) {
     startEditing(PREVIEW);
   } else {
-    fetch(API + "/api/v1/site")
+    // staging.ghsnu.com은 공개 전 초안을 보여 준다(관리자 '미리보기·공개' 탭의 미리보기).
+    fetch(API + "/api/v1/site" + (location.hostname === "staging.ghsnu.com" ? "?draft=1" : ""))
       .then(function (response) { return response.json(); })
       .then(function (payload) {
         var data = (payload && payload.data) || {};

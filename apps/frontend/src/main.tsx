@@ -81,7 +81,6 @@ const Slack = lazy(() => import("./slack"));
 const SiteEditor = lazy(() => import("./site"));
 const Approvals = lazy(() => import("./site/Approvals"));
 const Publish = lazy(() => import("./site/Publish"));
-const Staging = lazy(() => import("./site/Staging"));
 const Quests = lazy(() => import("./quest"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
 
@@ -103,7 +102,6 @@ function isAppScreenPath(pathname: string) {
     pathname === "/pr" ||
     pathname === "/pr/approvals" ||
     pathname === "/pr/publish" ||
-    pathname === "/pr/staging" ||
     pathname === "/slack"
   );
 }
@@ -238,14 +236,7 @@ function Root() {
                     </RequireApp>
                   }
                 />
-                <Route
-                  path="/pr/staging"
-                  element={
-                    <RequireApp app="siteStaging">
-                      <Staging />
-                    </RequireApp>
-                  }
-                />
+                <Route path="/pr/staging" element={<Navigate to="/pr/publish" replace />} />
                 <Route
                   path="/pr/approvals"
                   element={

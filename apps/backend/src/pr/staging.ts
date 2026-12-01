@@ -1,4 +1,4 @@
-// staging 브랜치 → main 반영(/pr/staging). 코드 변경은 staging에 먼저 올라가 staging.ghsnu.com(사이트)·
+// staging 브랜치 → main 반영(/pr/publish [공개]). 코드 변경은 staging에 먼저 올라가 staging.ghsnu.com(사이트)·
 // Cloud Run staging 태그(백엔드)에서 확인한 뒤, 관리자·PR 팀장이 [운영 반영]을 누르면 main이 staging으로 앞당겨진다(promoteStaging).
 // GITHUB_STAGING_TOKEN(이 저장소 contents 읽기·쓰기만 가진 fine-grained 토큰)이 없으면 목록·버튼이 꺼진다.
 import { ApiError } from "@/nut/lib/errors";
@@ -55,7 +55,7 @@ export async function promoteStaging(by: string): Promise<string> {
   if (compare.behind_by) {
     await github("/merges", {
       method: "POST",
-      body: JSON.stringify({ base: "staging", head: "main", commit_message: `main → staging 맞추기 (${by}, /pr/staging)` }),
+      body: JSON.stringify({ base: "staging", head: "main", commit_message: `main → staging 맞추기 (${by}, /pr/publish)` }),
     });
     return "staging에 최신 main을 합쳤습니다. 1분쯤 뒤 검사가 끝나면 한 번 더 눌러 주세요.";
   }

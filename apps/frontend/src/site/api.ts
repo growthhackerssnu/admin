@@ -151,7 +151,7 @@ export function fetchThumbnailCandidates(): Promise<ThumbnailCandidate[]> {
   return candidates;
 }
 
-// /pr/staging: staging 브랜치에만 있는 커밋과 운영 반영(관리자·PR 팀장). 백엔드 src/pr/staging.ts.
+// /pr/publish: staging 브랜치에만 있는 커밋과 운영 반영(관리자·PR 팀장). 백엔드 src/pr/staging.ts.
 export type StagingStatus = {
   configured: boolean;
   compareUrl: string;
