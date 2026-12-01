@@ -490,18 +490,7 @@ export function ProjectsEditor({
   return (
     <fieldset className="pr-list">
       <legend>공개 소개 ({records.length}) · 프로젝트 앱에도 같이 보입니다</legend>
-      <Button
-        size="small"
-        onClick={() => {
-          onChange([
-            { notionPageId: `pr-${crypto.randomUUID()}`, sourceUrl: "", label: "", nameKo: null, nameEn: null, headline: [""], thumbnailUrl: null, blocks: [] },
-            ...records,
-          ]);
-          setEditing(0);
-        }}
-      >
-        + 새 프로젝트
-      </Button>
+      {/* 프로젝트는 프로젝트 탭(관리자·대협 팀장)에서 만든다. 새 공개 소개는 참여자가 프로젝트 상세에서 요청하고 여기 승인 큐로 들어온다. */}
       <Collapse
         size="small"
         className="pr-projects"
@@ -566,7 +555,7 @@ export function ProjectsEditor({
       <Drawer
         open={!!current}
         width="min(1280px, 100vw)"
-        title={current?.label || "새 프로젝트 공개 소개"}
+        title={current?.label || "공개 소개"}
         onClose={() => setEditing(null)}
         extra={<span className="pr-hint">고친 내용은 위쪽 저장 버튼을 눌러야 반영됩니다.</span>}
         destroyOnClose

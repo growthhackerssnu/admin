@@ -33,12 +33,13 @@ import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
 import { ProjectEditModal } from "../components/ProjectForm";
+import { WhitepaperEditModal } from "../components/WhitepaperEditor";
 
 // 프로젝트 상세(/projects/:notionPageId) — 개요(분기·산업·기술·PM·참여인원)와 홈페이지
 // 공개 소개는 누구나, 백서(내부 문서) 본문은 볼 수 있는 사람(canRead)에게만 보여준다. 못 보는 경우 서버가 본문을
 // 아예 안 보내므로(blocks 없음) 여기선 안내만 한다. 참여인원은 각자의 그핵드인 프로필로 잇는다.
 // 목록에서 들어오면 받아둔 개요로 머리 부분을 바로 그리고, 본문 자리는 받을 때까지 뼈대만 보인다.
-// 공개 소개는 canRead인 사람이 여기서 작성·수정 요청을 올리고, PR팀이 /pr에서 승인하면 공개된다.
+// 공개 소개는 관리자·PR팀·참여자(canWriteIntro)가 여기서 작성·수정 요청을 올리고, PR팀이 /pr에서 승인하면 공개된다.
 export function ProjectDetail() {
   const { notionPageId } = useParams<{ notionPageId: string }>();
   const session = useSession();
@@ -55,6 +56,7 @@ export function ProjectDetail() {
   const [error, setError] = useState<string>();
   const [dh, setDh] = useState<DhCompanyLink | null>(null);
   const [editing, setEditing] = useState(false);
+  const [editingBody, setEditingBody] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -154,7 +156,7 @@ export function ProjectDetail() {
             {project?.canEdit && (
               <div>
                 <Button size="small" onClick={() => setEditing(true)}>
-                  정보·사람 연결 수정
+                  정보·분류·사람 연결 수정
                 </Button>
               </div>
             )}
@@ -209,7 +211,7 @@ export function ProjectDetail() {
         {project ? (
           <>
             {project.publicInfo && <PublicSection info={project.publicInfo} />}
-            {project.canRead && userId && (
+            {project.canWriteIntro && userId && (
               <PublicIntroRequest
                 project={project}
                 userId={userId}
@@ -218,8 +220,25 @@ export function ProjectDetail() {
             )}
 
             <h2 className="project-section-title">
-              백서 <span className="project-section-note">내부 문서</span>
+              백서 <span className="project-section-note">내부 문서</span>{" "}
+              {project.canEdit && project.canRead && (
+                <Button size="small" onClick={() => setEditingBody(true)}>
+                  백서 편집
+                </Button>
+              )}
             </h2>
+            {editingBody && (
+              <WhitepaperEditModal
+                notionPageId={project.notionPageId}
+                userId={session.user.id}
+                notionUrl={project.notionUrl}
+                onClose={() => setEditingBody(false)}
+                onSaved={() => {
+                  setEditingBody(false);
+                  setReload((n) => n + 1);
+                }}
+              />
+            )}
             {project.canRead ? (
               <>
                 <article className="project-body notion-body section-gap">

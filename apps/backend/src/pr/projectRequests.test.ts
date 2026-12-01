@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicProjectRecord } from "@/hr/lib/publicProjects";
-import { addRequest, mergeRecord, pendingFor, reviewRequest, type ProjectRequest } from "./projectRequests";
+import { addRequest, canWritePublicIntro, mergeRecord, pendingFor, reviewRequest, type ProjectRequest } from "./projectRequests";
 
 const record = (notionPageId: string, label = "26-3Q | A"): PublicProjectRecord => ({
   notionPageId, sourceUrl: "", label, nameKo: null, nameEn: null, headline: [], thumbnailUrl: null, blocks: [],
@@ -30,5 +30,19 @@ describe("project requests", () => {
     const live = [record("a-1", "old"), record("b")];
     expect(mergeRecord(live, record("a1", "new")).map((r) => r.label)).toEqual(["new", "26-3Q | A"]);
     expect(mergeRecord(live, record("c")).map((r) => r.notionPageId)).toEqual(["a-1", "b", "c"]);
+  });
+});
+
+describe("canWritePublicIntro", () => {
+  const m = (role: string, ...roles: string[]) => ({ role, opsRoles: roles.map((opsRole) => ({ opsRole })) }) as never;
+  it("allows admins, the PR team and the project's participants only", () => {
+    expect(canWritePublicIntro(m("admin"), false)).toBe(true);
+    expect(canWritePublicIntro(m("acting", "pr_lead"), false)).toBe(true);
+    expect(canWritePublicIntro(m("acting", "pr_member"), false)).toBe(true);
+    expect(canWritePublicIntro(m("alumni"), true)).toBe(true);
+    expect(canWritePublicIntro(m("acting"), true)).toBe(true);
+    expect(canWritePublicIntro(m("acting", "external_lead"), false)).toBe(false);
+    expect(canWritePublicIntro(m("acting"), false)).toBe(false);
+    expect(canWritePublicIntro(m("alumni"), false)).toBe(false);
   });
 });
