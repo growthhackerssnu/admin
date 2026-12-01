@@ -1,6 +1,5 @@
-import { EMAIL_ERROR, isEmail } from "@/lib/email";
 import { NoAccess } from "@/components/ui/no-access";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
@@ -11,7 +10,6 @@ import {
   Alert,
   Checkbox,
   Input,
-  InputNumber,
   Modal,
   Segmented,
   Select,
@@ -24,8 +22,8 @@ import type { ColumnsType } from "antd/es/table";
 import type { SorterResult } from "antd/es/table/interface";
 import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
+import { InviteMembersButton } from "../components/InviteMembers";
 import {
-  addMember,
   ApiClientError,
   changeMemberRole,
   cohortToAlumni,
@@ -223,14 +221,8 @@ export function AdminMembers() {
     teams: [],
     initialTeams: [],
   });
-  const [adding, setAdding] = useState(false);
   // 기수 단위 alumni 전환 모달: 고른 기수(undefined면 닫힘).
   const [alumniCohort, setAlumniCohort] = useState<number>();
-  const [newMember, setNewMember] = useState<{
-    name: string;
-    cohort: number | null;
-    email: string;
-  }>({ name: "", cohort: null, email: "" });
   // 운영팀 칸은 고르는 즉시 저장한다. 연달아 고르면 요청이 뒤섞이지 않게 차례로 보낸다.
   const opsSaveQueue = useRef<Promise<void>>(Promise.resolve());
 
@@ -819,9 +811,7 @@ export function AdminMembers() {
 
           <div style={{ marginBottom: 16 }}>
             <Space wrap>
-              <Button type="primary" icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
-                회원 추가
-              </Button>
+              <InviteMembersButton onDone={() => void load()} />
               <Button
                 disabled={busy || actingCohorts.length === 0}
                 onClick={() => setAlumniCohort(actingCohorts[0])}
@@ -979,79 +969,6 @@ export function AdminMembers() {
           </Space>
         </Modal>
 
-        <Modal
-          title="회원 추가"
-          open={adding}
-          onCancel={() => setAdding(false)}
-          okText="추가"
-          cancelText="취소"
-          okButtonProps={{
-            disabled:
-              busy ||
-              !newMember.name.trim() ||
-              !newMember.cohort ||
-              !isEmail(newMember.email),
-          }}
-          onOk={async () => {
-            setBusy(true);
-            try {
-              await addMember(token!, {
-                name: newMember.name.trim(),
-                cohort: newMember.cohort!,
-                email: newMember.email.trim(),
-              });
-              message.success(
-                `${newMember.name.trim()}님을 acting 회원으로 추가하고 그핵드인 노션 페이지를 만들었습니다.`,
-              );
-              setAdding(false);
-              setNewMember({ name: "", cohort: null, email: "" });
-              await load();
-            } catch (e) {
-              message.error(
-                e instanceof ApiClientError
-                  ? e.message
-                  : "회원을 추가하지 못했습니다.",
-              );
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <p className="muted">
-            acting 회원으로 등록하고 그핵드인(노션 People DB)에 프로필 페이지를
-            만듭니다. 운영팀 직책은 추가한 뒤 지정하세요.
-          </p>
-          <Space direction="vertical" style={{ width: "100%" }}>
-            <Input
-              placeholder="이름"
-              value={newMember.name}
-              onChange={(event) =>
-                setNewMember({ ...newMember, name: event.target.value })
-              }
-            />
-            <InputNumber
-              style={{ width: "100%" }}
-              placeholder="기수 (예: 21)"
-              min={1}
-              precision={0}
-              addonAfter="기"
-              value={newMember.cohort}
-              onChange={(cohort) => setNewMember({ ...newMember, cohort })}
-            />
-            <Input
-              type="email"
-              placeholder="Slack 이메일"
-              status={newMember.email.trim() && !isEmail(newMember.email) ? "error" : undefined}
-              value={newMember.email}
-              onChange={(event) =>
-                setNewMember({ ...newMember, email: event.target.value })
-              }
-            />
-            {newMember.email.trim() && !isEmail(newMember.email) && (
-              <Typography.Text type="danger">{EMAIL_ERROR}</Typography.Text>
-            )}
-          </Space>
-        </Modal>
 
         <Modal
           title={allSelectedActing ? "운영팀 직책 변경" : "acting으로 변경"}

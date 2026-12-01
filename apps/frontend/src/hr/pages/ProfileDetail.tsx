@@ -25,7 +25,9 @@ import {
   getMe,
   getMyEditRequests,
   getPerson,
+  PHOTO_TYPES,
   submitEditRequest,
+  uploadProfilePhoto,
   type EditRequest,
   type EditRequestFormValues,
   type FieldOptions,
@@ -85,6 +87,21 @@ export function ProfileDetail() {
   const isOwnProfile = Boolean(
     me && person && me.notionPageId === person.notionPageId,
   );
+
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  async function changePhoto(file: File) {
+    if (!session || !person) return;
+    setUploadingPhoto(true);
+    try {
+      const profileImageUrl = await uploadProfilePhoto(person.notionPageId, file, session.access_token);
+      setPerson({ ...person, profileImageUrl });
+      message.success("사진을 바꿨습니다.");
+    } catch (e) {
+      message.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했습니다.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
 
   async function enterEditMode() {
     if (!session || !person) return;
@@ -150,7 +167,26 @@ export function ProfileDetail() {
         </div>
 
         <div className="profile-header section-gap">
-          <PersonAvatar src={person.profileImageUrl} size={phone ? 88 : 120} />
+          <div className="profile-photo">
+            <PersonAvatar src={person.profileImageUrl} size={phone ? 88 : 120} />
+            {/* 본인·관리자·HR 팀장은 사진을 바로 바꾼다(승인 없음). */}
+            {(isOwnProfile || me.role === "admin" || me.opsRoles?.includes("HR 팀장")) && (
+              <label className="profile-photo-upload">
+                {uploadingPhoto ? "올리는 중…" : "사진 바꾸기"}
+                <input
+                  type="file"
+                  accept={PHOTO_TYPES.join(",")}
+                  hidden
+                  disabled={uploadingPhoto}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void changePhoto(file);
+                  }}
+                />
+              </label>
+            )}
+          </div>
           <div>
             <Typography.Title level={3} className="hr-page-title">
               {person.name}
