@@ -21,6 +21,7 @@ import { Settings } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { PersonLink } from "../lib/PersonLink";
 import { RoundAvatar } from "@/components/ui/person-avatar";
+import { PersonSelect } from "@/components/ui/person-select";
 import { attendanceApi, type AttendanceInput } from "../nut/api";
 import { dateLabel, defaultDate, money } from "../nut/shared";
 import type {
@@ -918,29 +919,28 @@ function RecordForm({
       </label>
       <label>
         이름
-        <Select
-          showSearch
-          value={value.email ?? (value.name || undefined)}
+        <PersonSelect
           placeholder="학회원"
-          optionFilterProp="label"
-          options={[
+          value={value.email ?? (value.name || null)}
+          people={[
+            // 동명이인은 기수(hint)로 구분한다.
             ...roster.map((person) => ({
-              value: person.email,
-              // 동명이인은 기수로 구분한다.
-              label:
-                roster.filter((other) => other.name === person.name).length > 1
-                  ? `${person.name} (${person.cohort ?? "기수 미상"})`
-                  : person.name,
+              id: person.email,
+              name: person.name,
+              photo: person.photo,
+              hint: person.cohort ?? undefined,
             })),
             // 명단에 없는 사람의 기록을 고칠 때도 이름이 보이게 한다.
             ...(record &&
             !roster.some((person) => person.email === record.email)
-              ? [{ value: record.email ?? record.name, label: record.name }]
+              ? [{ id: record.email ?? record.name, name: record.name }]
               : []),
           ]}
           onChange={(key) => {
             const person = roster.find((other) => other.email === key);
-            if (person)
+            // 칩을 빼면(null) 비워서 다른 사람을 고를 수 있게 한다.
+            if (!key) setValue({ ...value, name: "", email: null });
+            else if (person)
               setValue({ ...value, name: person.name, email: person.email });
           }}
         />

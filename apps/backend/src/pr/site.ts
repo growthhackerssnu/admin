@@ -79,6 +79,22 @@ export function operatingCohortOf(people: PersonSummary[], acting: Set<string>, 
   return cohorts.length ? Math.min(...cohorts) : currentOperatingCohort();
 }
 
+/**
+ * DB만으로 구하는 현재 운영 기수(operatingCohortOf와 같은 기준, 노션 명단 없이).
+ * /pr에서 정한 값, 없으면 활성 acting 회원 중 가장 오래된 기수, 그것도 없으면 오늘 기준.
+ */
+export async function loadOperatingCohort(db: Pick<typeof prisma, "prSiteContent" | "member"> = prisma): Promise<number> {
+  const [site, acting] = await Promise.all([
+    db.prSiteContent.findUnique({ where: { key: "home" }, select: { data: true } }),
+    db.member.findMany({
+      where: { active: true, role: "acting" },
+      select: { claimedPersonEntry: { select: { cohortNormalized: true } } },
+    }),
+  ]);
+  const cohorts = acting.map((m) => Number(m.claimedPersonEntry?.cohortNormalized)).filter((c) => Number.isInteger(c) && c > 0);
+  return settingsFrom(site?.data).termCohort ?? (cohorts.length ? Math.min(...cohorts) : currentOperatingCohort());
+}
+
 /** acting: 지금 acting인 회원의 Notion People 페이지 ID들. */
 export function toSitePeople(people: PersonSummary[], acting: Set<string>, settings: SiteSettings): SitePerson[] {
   const actingIds = new Set([...acting].map(norm));

@@ -269,7 +269,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             </section>
           );
         })}
-        {!editable && current.every((g) => shown(g).length === 0) && <Empty description="이 기수에는 보여 줄 자료가 없습니다." />}
+        {!editable && current.every((g) => shown(g).length === 0) && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="이 기수에는 보여 줄 자료가 없습니다." />}
       </section>
     </div>
   );

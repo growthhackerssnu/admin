@@ -189,7 +189,7 @@ export function Directory() {
         onOpenChange={(open) => setOpenFacet(open ? item.key : null)}
         content={<div className="directory-facet-popover">{item.children}</div>}
       >
-        <Button size="large" aria-expanded={openFacet === item.key}>
+        <Button aria-expanded={openFacet === item.key}>
           {item.label}
           {openFacet === item.key ? <UpOutlined /> : <DownOutlined />}
         </Button>
@@ -220,7 +220,7 @@ export function Directory() {
     <AppShell role={me.role} current="hr">
       <main>
         <PageHeader
-          eyebrow="ALUMNI DIRECTORY"
+          eyebrow="HR"
           title="그핵드인"
           subtitle={`알럼나이 디렉토리 · ${people.length}명`}
         />
@@ -243,14 +243,13 @@ export function Directory() {
                 prefix={
                   <SearchOutlined style={{ color: "var(--ds-gray-600)" }} />
                 }
-                size="large"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 allowClear
               />
               {!compact && facetButtons}
               {!compact && activeFilterCount > 0 && (
-                <Button size="large" type="link" onClick={resetFilters}>
+                <Button type="link" onClick={resetFilters}>
                   초기화
                 </Button>
               )}
@@ -270,6 +269,7 @@ export function Directory() {
 
             {filtered.length === 0 ? (
               <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description="조건에 맞는 사람이 없습니다"
                 style={{ marginTop: 48 }}
               />

@@ -130,16 +130,18 @@ export type ContractNumbers = ReturnType<typeof contractNumbers>;
 // 부가세는 신고 기한(1·4·7·10월 25일)에 나가서 반기 말 통장에 남아 있을 수도 있지만 학회 돈이 아니다 —
 // 예상 잔액은 '쓸 수 있는 돈'으로 보고 미리 뺀다.
 // vatInBudget: 예산 트리에 '부가세' 줄이 있으면(periodVat로 계산) 부가세는 그 줄이 남은 예산으로 뺀다 — 여기서는 빼지 않는다.
-export function projectContracts(rows: ContractNumbers[], { vatInBudget = false } = {}) {
+// payoutInBudget: 예산에 '인건비' 대분류가 있으면(periodPayout) 용역비도 그 줄로 뺀다.
+export function projectContracts(rows: ContractNumbers[], { vatInBudget = false, payoutInBudget = false } = {}) {
   const sum = (pick: (row: ContractNumbers) => number) => rows.reduce((total, row) => total + pick(row), 0);
   const live = (row: ContractNumbers) => row.toReceive > 0 || row.toPay > 0;
   return {
     toReceive: sum((row) => row.toReceive),
     vat: vatInBudget ? 0 : sum((row) => (live(row) ? row.vat : 0)),
     vatInBudget,
-    payout: sum((row) => (live(row) ? row.payout : 0)),
+    payout: payoutInBudget ? 0 : sum((row) => (live(row) ? row.payout : 0)),
+    payoutInBudget,
     paidOut: sum((row) => (live(row) ? row.paidOut : 0)),
-    toPay: sum((row) => (vatInBudget ? Math.max(0, row.toPay - row.vat) : row.toPay)),
+    toPay: sum((row) => Math.max(0, row.toPay - (vatInBudget ? row.vat : 0) - (payoutInBudget ? row.payout : 0))),
   };
 }
 
@@ -344,6 +346,31 @@ export function periodVat(
     }),
   ];
   return { total: lines.reduce((sum, line) => sum + line.vat, 0), lines };
+}
+
+// 예산의 '인건비' 대분류(그 아래 첫 항목): 이 반기에 들어오는 프로젝트 돈 중 팀원 몫(용역비, 원천세 포함 — 통장에서 나가는 돈 전액).
+// 부가세 줄처럼 손으로 적지 않는다. 규칙은 계약과 같다: 공급가액 − 학회 몫(정규 100%·방학 50%·사이드 25%, 프로젝트 탭 규칙).
+// 계약이 있는 돈은 계약의 용역비, 계약이 아직 없는 프로젝트 수입 줄은 계획 금액(부가세 포함)에서 공급가액(10/11)을 구해 같은 비율로.
+// 개인 계약(법인화 전)·내부·취소 계약은 학회가 팀원에게 줄 돈이 없다.
+export function periodPayout(
+  landing: Array<{ name: string; numbers: Pick<ContractNumbers, "payout" | "installments"> }>,
+  incomeLines: Array<{ name: string; budget: number; contracts?: unknown }>,
+  rules: ContractRules,
+) {
+  const typeOf = (name: string): ContractType | null =>
+    name.includes("비정규") ? "side" : name.includes("방학") ? "vacation" : name.includes("정규") ? "regular" : null;
+  const lines = [
+    ...landing.filter((row) => row.numbers.payout > 0 && row.numbers.installments.length > 0).map((row) => ({ name: row.name.split(" · ")[0]!, payout: row.numbers.payout })),
+    ...incomeLines.flatMap((line) => {
+      const quarter = line.contracts ? null : groupQuarter(line.name);
+      const type = typeOf(line.name);
+      if (!quarter || !type || personalByDefault(quarter.year, quarter.quarter) || line.budget <= 0) return [];
+      const supply = Math.round((line.budget * 10) / 11);
+      const payout = supply - Math.round((supply * rules.share[type]) / 100);
+      return payout > 0 ? [{ name: line.name, payout }] : [];
+    }),
+  ];
+  return { total: lines.reduce((sum, line) => sum + line.payout, 0), lines };
 }
 
 // incomeGroupName의 반대: '26-2 정규 프로젝트' → 2026 4Q, '26-W 방학 프로젝트' → 2027 1Q. 프로젝트 줄이 아니면 null.

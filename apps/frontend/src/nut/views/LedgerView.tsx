@@ -1,13 +1,13 @@
 import { Input, InputNumber, Popconfirm, Segmented, Select } from "antd";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RoundAvatar } from "@/components/ui/person-avatar";
-import { usePersonPhoto } from "@/lib/PersonLink";
+import { loadDirectory, usePersonPhoto } from "@/lib/PersonLink";
+import { PersonSelect, type PersonOption } from "@/components/ui/person-select";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { claimApi, ledgerApi, type LedgerInput } from "../api";
 import {
   BucketName,
-  categoryOptions,
   dateLabel,
   defaultDate,
   money,
@@ -22,7 +22,7 @@ import {
   teamsFor,
   teamTarget,
   useNut, labelSearch } from "../shared";
-import { suggestCategories, withSuggested } from "../suggest";
+import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
 import { SuggestedCategories } from "../shared";
 import type { FinanceOverview, LedgerEntry, PayMethod, TaxClass } from "../types";
 
@@ -195,7 +195,7 @@ export default function LedgerView() {
               draft.type === "expense" ? "어느 예산에서?" : "어떤 수입?"
             }
             value={draft.budgetNodeId ?? (draft.bucket || undefined)}
-            options={withSuggested(categoryOptions(data, draft.type), suggested)}
+            options={withSuggested(rankedCategories(data, draft.type), suggested)}
             onChange={pickDraft}
           />
           {teamsFor(data, draft.bucket).length > 0 && (
@@ -239,15 +239,13 @@ export default function LedgerView() {
             addonAfter="원"
             onChange={(value) => setDraft({ ...draft, amount: value })}
           />
-          <Input
-            aria-label="청구인"
-            className="nut-quick-add__claimant"
-            placeholder="청구인 (선택)"
-            value={draft.claimant ?? ""}
-            onChange={(event) =>
-              setDraft({ ...draft, claimant: event.target.value })
-            }
-          />
+          <span className="nut-quick-add__claimant">
+            <ClaimantSelect
+              placeholder="청구인 (선택)"
+              value={draft.claimant ?? ""}
+              onChange={(claimant) => setDraft({ ...draft, claimant })}
+            />
+          </span>
           <Button
             type="primary"
             htmlType="submit"
@@ -505,7 +503,7 @@ function LedgerEditor({
           <Select
             {...labelSearch}
             value={value.budgetNodeId ?? value.bucket}
-            options={withSuggested(categoryOptions(data, entry.type), suggested)}
+            options={withSuggested(rankedCategories(data, entry.type), suggested)}
             onChange={pickValue}
           />
           <SuggestedCategories
@@ -577,6 +575,7 @@ function LedgerEditor({
           <label>
             결제 수단
             <Segmented
+              block
               value={payMethod}
               options={payMethodOptions}
               onChange={(method) => setPayMethod(method as PayMethod)}
@@ -585,11 +584,9 @@ function LedgerEditor({
         )}
         <label>
           청구인
-          <Input
+          <ClaimantSelect
             value={value.claimant}
-            onChange={(event) =>
-              setValue({ ...value, claimant: event.target.value })
-            }
+            onChange={(claimant) => setValue({ ...value, claimant })}
           />
         </label>
         <label className="nut-entry-editor__wide">
@@ -667,4 +664,56 @@ function ClaimThreadLink({ claimId }: { claimId?: string }) {
       Slack 스레드 (영수증)
     </a>
   ) : null;
+}
+
+// 청구인: 이 반기 acting 기수(운영 기수·신입 기수)에서 고른다(출석·담당자 칸과 같은 사진 칩).
+// 거래에는 이름만 저장한다. 명단에 없는 이름(지난 기수·외부인)으로 적힌 거래도 그 이름이 보인다.
+function ClaimantSelect({
+  value,
+  onChange,
+  placeholder = "이름으로 검색",
+}: {
+  value: string;
+  onChange: (name: string) => void;
+  placeholder?: string;
+}) {
+  const { data } = useNut();
+  const [people, setPeople] = useState<PersonOption[] | null>(null);
+  const cohorts = [data.period.operatingCohort, data.period.operatingCohort + 1];
+  useEffect(() => {
+    let alive = true;
+    void loadDirectory().then((byName) => {
+      if (!alive) return;
+      setPeople(
+        [...byName.values()]
+          .flat()
+          .filter((person, i, all) => cohorts.includes(person.cohort) && all.findIndex((o) => o.name === person.name) === i)
+          .sort((a, b) => a.cohort - b.cohort || a.name.localeCompare(b.name, "ko"))
+          .map((person) => ({
+            id: person.name,
+            name: person.name,
+            photo: person.profileImageUrl,
+            hint: `${person.cohort}기`,
+          })),
+      );
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.period.operatingCohort]);
+  const list = people ?? [];
+  const options =
+    value && !list.some((person) => person.id === value)
+      ? [{ id: value, name: value }, ...list]
+      : list;
+  return (
+    <PersonSelect
+      people={options}
+      loading={people === null}
+      value={value || null}
+      placeholder={placeholder}
+      onChange={(name) => onChange(name ?? "")}
+    />
+  );
 }

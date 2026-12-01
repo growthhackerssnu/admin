@@ -352,7 +352,8 @@ export function AdminMembers() {
         .map((m) => Number(m.cohort)),
     ),
   ].sort((a, b) => a - b);
-  const alumniTargets = alumniCohort ? actingOf(alumniCohort) : [];
+  // 표 기본 정렬과 같은 순서(임원 → 팀원 → 이름순).
+  const alumniTargets = alumniCohort ? actingOf(alumniCohort).sort(compareMembersDefault) : [];
   // 백엔드(cohortAlumniTargets)와 같은 기준: 다른 기수에 활성 acting이 없으면 거부된다.
   const onlyActingCohort = !(members ?? []).some(
     (m) =>
@@ -765,7 +766,7 @@ export function AdminMembers() {
     <AppShell role="admin" current="admin">
       <main>
         <PageHeader
-          eyebrow="MEMBER ADMIN"
+          eyebrow="관리자"
           title="회원 관리"
           subtitle="기수, 이름, 이메일, 권한, 가입일, 최근 접속일 · 권한·운영팀·상태 칸을 누르면 그 자리에서 고칠 수 있습니다(운영팀은 고르는 즉시 저장)"
         />
@@ -954,11 +955,27 @@ export function AdminMembers() {
                   {alumniCohort}기 acting {alumniTargets.length}명을 alumni로
                   변경합니다.
                 </Typography.Text>
-                <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-                  {alumniTargets
-                    .map((m) => m.displayName + (m.active ? "" : "(비활성)"))
-                    .join(", ")}
-                </Typography.Paragraph>
+                <ul className="alumni-targets">
+                  {alumniTargets.map((m) => (
+                    <li key={m.id}>
+                      <PersonLink
+                        avatar
+                        name={m.displayName}
+                        cohort={m.cohort}
+                        personId={m.personId}
+                        photo={m.photo}
+                      />
+                      <span className="meta">
+                        {[
+                          ...m.opsRoles.map((r) => OPS_ROLE_LABEL[r.opsRole]),
+                          m.active ? null : "비활성",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || m.email}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
                 <Alert
                   type="warning"
                   showIcon

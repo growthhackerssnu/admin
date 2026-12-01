@@ -12,6 +12,6 @@
 .member-chip:hover { background: var(--ds-gray-200); }
 .member-chip small { color: var(--ds-gray-600); }
 .member-stack { display: inline-flex; align-items: center; }
-.member-stack > .person-avatar { box-shadow: 0 0 0 2px var(--background, #fff); }
+.member-stack > .person-avatar { box-shadow: 0 0 0 2px var(--background); }
 .member-stack > .person-avatar + .person-avatar { margin-left: -6px; }
 .member-stack__more { margin-left: 6px; font-size: var(--ds-type-caption); color: var(--ds-gray-600); }

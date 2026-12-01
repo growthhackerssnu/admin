@@ -58,6 +58,17 @@ export interface SalesBoard {
   lost: { reason: string; count: number }[];
   moveDefaults: Record<SalesColumn, { action: string; dueDate: string }>;
 }
+/** 기업 상세 맨 위 "이 기업은"(서버 src/dh/lib/crm/companyProfile.ts). */
+export interface CompanyProfileData {
+  summary: string | null;
+  website: string | null;
+  domain: string | null;
+  industries: string[];
+  researchedAt: string | null;
+  missing: string[];
+  claims: { category: string; content: string; basis: "reported_fact" | "inference"; sources: { url: string; title: string }[] }[];
+  sources: { url: string; title: string; publishedAt: string | null; cited: boolean }[];
+}
 export interface MoveInput {
   column: SalesColumn;
   nextAction?: string | null;
@@ -240,14 +251,14 @@ export class SalesApi {
     return this.send<SalesSettings>("/sales-settings", "PUT", settings);
   }
   private people?: Promise<{ me: Actor; members: Actor[] }>;
-  /** 로그인한 사람과 활동 중인 회원(담당자·사전조사 담당자 고르기). */
+  /** 로그인한 사람과 지금 대외협력 팀원(팀장 포함, 담당자·사전조사 담당자 고르기). 서버도 저장할 때 같은 조건으로 막는다. */
   members() {
     this.people ??= Promise.all([
       this.api.request<{ userId: string; displayName: string }>("/me"),
-      this.api.request<{ items: { id: string; displayName: string }[] }>("/members"),
-    ]).then(([me, all]) => ({
+      this.api.request<{ items: { id: string; displayName: string; photo: string | null }[] }>("/members?team=external"),
+    ]).then(([me, team]) => ({
       me: { id: me.data.userId, name: me.data.displayName },
-      members: all.data.items.map((m) => ({ id: m.id, name: m.displayName })),
+      members: team.data.items.map((m) => ({ id: m.id, name: m.displayName, photo: m.photo })),
     }));
     return this.people;
   }
@@ -256,6 +267,11 @@ export class SalesApi {
       `/companies/${encodeURIComponent(companyId)}/projects?limit=20`,
     );
     return res.data.projects;
+  }
+  /** 기업 상세의 "이 기업은"(대협봇 기업 정보·사전조사). 이력 응답의 profile만 쓴다. */
+  async profile(companyId: string) {
+    const res = await this.api.request<{ profile?: CompanyProfileData }>(`/companies/${encodeURIComponent(companyId)}/history?limit=1`);
+    return res.data.profile ?? null;
   }
   async searchCompanies(query: string) {
     if (!query.trim()) return [];
@@ -270,4 +286,6 @@ export const salesPath = {
   home: (season?: string) => `/dh?view=sales${season ? `&season=${encodeURIComponent(season)}` : ""}`,
   pipeline: (season?: string) => `/dh?view=sales-pipeline${season ? `&season=${encodeURIComponent(season)}` : ""}`,
   deal: (companyId: string, id: string) => `/dh?view=sales-deal&company=${encodeURIComponent(companyId)}&id=${encodeURIComponent(id)}`,
+  /** 파이프라인의 기업 목록(예전 기업 탭·기업 관리). companyId를 주면 그 기업 상세가 열린다. */
+  companies: (companyId?: string) => `/dh?view=sales-pipeline&lens=companies${companyId ? `&historyCompany=${encodeURIComponent(companyId)}` : ""}`,
 };

@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import type { PublicProject, SiteProjectBlock } from "../site/content";
 import type { CreateProjectPayload } from "./lib/projectForm";
+import type { EditUnit } from "./lib/whitepaperDoc";
 
 // Projects 앱(/projects) API. 백엔드 경로는 /api/v1/whitepapers다(/api/v1/projects는 dh가 쓴다).
 const baseUrl = (
@@ -106,8 +107,10 @@ export interface PublicRequest {
 export interface ProjectDetail extends Project {
   publicInfo: PublicInfo | null;
   publicRequest: PublicRequest | null;
-  /** PM·참여인원·한줄설명·분류·분기를 고칠 수 있는지(관리자·대외협력 팀장·이 프로젝트의 운영진 참여자) */
+  /** PM·참여인원·한줄설명·분류·분기·백서 본문을 고칠 수 있는지(관리자·대외협력 팀장·이 프로젝트의 운영진 참여자) */
   canEdit?: boolean;
+  /** 공개 소개를 쓰고 요청할 수 있는지(관리자·PR팀·이 프로젝트 참여자) */
+  canWriteIntro?: boolean;
   notionUrl?: string;
   blocks?: WhitepaperBlock[];
 }
@@ -237,6 +240,30 @@ export async function updateProject(
   });
   details.delete(`${userId}:${notionPageId}`);
   lastLists.clear();
+}
+
+/** 백서 본문 편집 단위(서버 whitepaperBody.ts의 EditUnit — 모양은 lib/whitepaperDoc.ts). revision은 편집 시작 시점 표시 —
+ *  저장할 때 base로 돌려줘 그 사이 Notion에서 바뀌었는지 서버가 본다. */
+export interface WhitepaperBody {
+  revision: string;
+  units: EditUnit[];
+}
+
+export function getWhitepaperBody(notionPageId: string): Promise<WhitepaperBody> {
+  return request(`/api/v1/whitepapers/${notionPageId}/body`);
+}
+
+export async function saveWhitepaperBody(
+  notionPageId: string,
+  userId: string,
+  base: string,
+  units: EditUnit[],
+): Promise<void> {
+  await request(`/api/v1/whitepapers/${notionPageId}/body`, {
+    method: "PUT",
+    body: JSON.stringify({ base, units }),
+  });
+  details.delete(`${userId}:${notionPageId}`);
 }
 
 // 프로필 등 다른 앱에서 백서로 잇는 주소.

@@ -1776,6 +1776,19 @@ model AiUsageEvent {
   @@schema("dh")
 }
 
+// LLM(Gemini) 월 사용 한도. 관리자 [비용] 탭에서 정하고, id="dh" 한 행만 쓴다.
+// 한도가 NULL이면 제한 없음. alerted_month는 50% 알림을 보낸 달(UTC "2026-12") —
+// 한 달에 한 번만 보내려고 둔다. 한도를 바꾸면 비운다.
+model AiUsageSetting {
+  id              String   @id
+  monthlyLimitUsd Float?   @map("monthly_limit_usd")
+  alertedMonth    String?  @map("alerted_month")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("ai_usage_settings")
+  @@schema("dh")
+}
+
 // ---------- NUT 재무 ----------
 
 enum NutBucketKind {

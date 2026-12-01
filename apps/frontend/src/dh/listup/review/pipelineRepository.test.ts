@@ -41,7 +41,7 @@ describe("live pipeline board", () => {
     expect(board.stages[0].cards[0].description).toBe("");
 
     await repo.movePipelineStage("c 1", null);
-    expect(request).toHaveBeenLastCalledWith("/companies/c%201/pipeline-stage", "PATCH", { stage: null });
+    expect(request).toHaveBeenLastCalledWith("/companies/c%201/pipeline-stage", "PATCH", { stage: null }, expect.any(String));
   });
 });
 

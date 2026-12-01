@@ -3,24 +3,32 @@ import "@/design-system/globals.css";
 import "../listup/review/crm.css";
 import "./sales.css";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { MoreHorizontal } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Info, MoreHorizontal, Plus } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
+import { RoundAvatar } from "@/components/ui/person-avatar";
+import { EngagementDialog } from "../listup/review/CrmDialogs";
+import type { Priority } from "../listup/review/crm";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
+  DropdownMenuItem,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoveDialog, ProjectDialog } from "./SalesDialogs";
-import { SeasonPicker } from "./SalesParts";
+import { AssignDialog, MoveDialog, ProjectDialog } from "./SalesDialogs";
+import { PrioritySelect, SalesToolbar, SeasonPicker, SalesTabs } from "./SalesParts";
+import { sharedFiltersOf } from "./salesRoutes";
 import {
   averageDays,
   cardChip,
@@ -37,26 +45,30 @@ import { useSales } from "./useSales";
 
 const OPEN_COLUMNS: SalesColumn[] = ["contacted", "meeting", "after", "won"];
 const SHOW = 8;
-type Filter = "active" | "mine" | "top" | "inbound" | "repeat";
+// 이 보기에만 있는 빠른 필터. 검색·담당자·우선순위 1–2는 두 보기 공통(SalesToolbar, 주소의 q·owner·prio).
+type Filter = "active" | "inbound" | "repeat";
 const filterLabels: Record<Filter, string> = {
   active: "진행 중만",
-  mine: "내 담당",
-  top: "우선순위 1–2",
   inbound: "인바운드·소개",
   repeat: "재수주",
 };
 
-// ② 시즌 파이프라인 — 영업 단계별 보드. 카드를 끌어 옮기면 다음 할 일·날짜(무산은 사유·재연락 시점)를 묻는다.
+// ② 파이프라인 — "이번 시즌"(이 화면)과 "전체 기업"(lens=companies, 예전 기업 관리 목록) 두 보기를 가진 한 탭.
+// 이번 시즌은 영업 단계별 컨택 보드다. 카드를 끌어 옮기면 다음 할 일·날짜(무산은 사유·재연락 시점)를 묻는다.
 export function SalesPipeline() {
   const role = useAppRole();
   const navigate = useNavigate();
-  const { api, board, setBoard, error, reload, season, pickSeason } = useSales();
+  const { api, board, setBoard, error, reload, season, pickSeason, people } = useSales();
+  const [assigning, setAssigning] = useState<Deal | null>(null);
   const [filters, setFilters] = useState<Set<Filter>>(new Set(["active"]));
   const [dropTarget, setDropTarget] = useState<SalesColumn | null>(null);
   const [moving, setMoving] = useState<{ deal: Deal; column: SalesColumn } | null>(null);
   const [project, setProject] = useState<Deal | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [lostOpen, setLostOpen] = useState(false);
+  const [params] = useSearchParams();
+  const shared = sharedFiltersOf(params);
+  const [adding, setAdding] = useState(false);
 
   const toggle = (f: Filter) =>
     setFilters((old) => {
@@ -65,11 +77,13 @@ export function SalesPipeline() {
       else next.add(f);
       return next;
     });
+  const needle = shared.query.trim().toLocaleLowerCase();
   const visible = (board?.deals ?? []).filter(
     (d) =>
+      (!needle || d.company.name.toLocaleLowerCase().includes(needle)) &&
+      (shared.owner === "all" || d.owner.id === shared.owner) &&
+      (!shared.top || d.priority === "1" || d.priority === "2") &&
       (!filters.has("active") || d.stage !== "completed") &&
-      (!filters.has("mine") || d.owner.id === board!.me.id) &&
-      (!filters.has("top") || d.priority === "1" || d.priority === "2") &&
       (!filters.has("inbound") || d.source === "inbound" || d.source === "referral") &&
       (!filters.has("repeat") || d.repeat),
   );
@@ -92,6 +106,12 @@ export function SalesPipeline() {
     }
   };
 
+  // 우선순위: 화면을 먼저 바꾸고 저장한다(서버가 노션 수주 현황에도 반영). 실패하면 PrioritySelect가 되돌린다.
+  const savePriority = async (deal: Deal, priority: Priority | null) => {
+    await api.patch(deal.id, { priority });
+    setBoard((b) => b && { ...b, deals: b.deals.map((d) => (d.id === deal.id ? { ...d, priority } : d)) });
+  };
+
   const card = (deal: Deal) => {
     const chip = cardChip(deal, board!.today);
     return (
@@ -106,13 +126,12 @@ export function SalesPipeline() {
           e.dataTransfer.effectAllowed = "move";
         }}
         onClick={(e) => {
-          if ((e.target as HTMLElement).closest("button, a, [role='menu'], [role='menuitem']")) return;
+          if ((e.target as HTMLElement).closest("button, a, [role='menu'], [role='menuitem'], [role='listbox'], [role='option']")) return;
           navigate(salesPath.deal(deal.company.id, deal.id));
         }}
       >
         <div className="sales-deal-head">
-          <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-deal-name">{deal.company.name}</Link>
-          {chip && <span className="sales-chip" data-tone={chip.tone}>{chip.text}</span>}
+          <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-deal-name" title={deal.company.name}>{deal.company.name}</Link>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label={`${deal.company.name} 단계 이동`}><MoreHorizontal size={15} /></Button>
@@ -124,16 +143,25 @@ export function SalesPipeline() {
                   <DropdownMenuRadioItem key={c} value={c}>{columnLabels[c]}</DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={!people} onSelect={() => setAssigning(deal)}>담당자 바꾸기</DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={salesPath.companies(deal.company.id)}>전체 기업에서 보기(기업 상세)</Link></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+        </div>
+        <div className="sales-deal-chips">
+          <PrioritySelect compact label={`${deal.company.name} 우선순위`} value={deal.priority} onSave={(priority) => savePriority(deal, priority)} />
+          {chip && <WorkspaceStatus tone={chip.tone}>{chip.text}</WorkspaceStatus>}
         </div>
         {deal.column === "won" ? (
           <>
             <div className="sales-deal-chips">
-              <button type="button" className="sales-chip" data-tone={deal.contractSignedAt ? "success" : "warning"} title={deal.contractSignedAt ? "눌러서 서명 취소" : "모두싸인 계약·NDA 서명을 마쳤으면 눌러요"} onClick={() => void signContract(deal)}>
-                {deal.contractSignedAt ? "계약 서명 완료" : "계약 서명 전"}
-              </button>
-              <span className="sales-chip" data-tone={deal.projectCreated ? "success" : "warning"}>{deal.projectCreated ? "프로젝트 만듦" : "프로젝트 아직 안 만듦"}</span>
+              <WorkspaceStatus asChild tone={deal.contractSignedAt ? "success" : "warning"}>
+                <button type="button" className="sales-status-button" title={deal.contractSignedAt ? "눌러서 서명 취소" : "모두싸인 계약·NDA 서명을 마쳤으면 눌러요"} onClick={() => void signContract(deal)}>
+                  {deal.contractSignedAt ? "계약 서명 완료" : "계약 서명 전"}
+                </button>
+              </WorkspaceStatus>
+              <WorkspaceStatus tone={deal.projectCreated ? "success" : "warning"}>{deal.projectCreated ? "프로젝트 만듦" : "프로젝트 아직 안 만듦"}</WorkspaceStatus>
             </div>
             {!deal.projectCreated && <Button size="sm" onClick={() => setProject(deal)}>프로젝트 만들기</Button>}
           </>
@@ -142,11 +170,15 @@ export function SalesPipeline() {
         ) : deal.column === "meeting" && !deal.researcher ? (
           <span className="sales-deal-line" data-tone="danger">사전조사 담당자 없음</span>
         ) : (
-          <span className="sales-deal-line">{deal.nextAction ? `${deal.nextAction}${deal.nextActionDueDate ? ` · ${dueLabel(deal.nextActionDueDate, board!.today)}` : ""}` : "—"}</span>
+          <NextLine deal={deal} today={board!.today} />
         )}
-        <span className="sales-deal-meta">
-          {shortSource[deal.source]} · 우선 {deal.priority ?? "-"} · {deal.owner.name}
-          {deal.column === "after" && deal.lastMeetingAt ? ` · 미팅 ${deal.daysInStage}일 지남` : deal.column !== "won" && deal.column !== "meeting" ? ` · ${deal.daysInStage}일째` : ""}
+        <span className="sales-deal-meta" title={`${deal.owner.name} 담당 · ${shortSource[deal.source]}`}>
+          <RoundAvatar src={people?.members.find((m) => m.id === deal.owner.id)?.photo} name={deal.owner.name} size={16} />
+          <span className="sales-deal-owner">{deal.owner.name}</span>
+          <span className="sales-deal-meta-rest">
+            {shortSource[deal.source]}
+            {deal.column === "after" && deal.lastMeetingAt ? ` · 미팅 ${deal.daysInStage}일 지남` : deal.column !== "won" && deal.column !== "meeting" ? ` · ${deal.daysInStage}일째` : ""}
+          </span>
         </span>
       </article>
     );
@@ -176,16 +208,24 @@ export function SalesPipeline() {
     <AppShell role={role} current="dhSales">
       <main className="sales-page sales-pipeline-page">
         <PageHeader
-          eyebrow={<Link to={salesPath.home(season)} className="sales-back">← 오늘 할 일</Link>}
-          title={`${board?.season ?? ""} 파이프라인`}
-          actions={board && <SeasonPicker seasons={board.seasons} value={board.season} onChange={pickSeason} />}
+          eyebrow="대외협력"
+          title="수주 관리"
+          actions={
+            <div className="sales-actions">
+              {board && <SeasonPicker seasons={board.seasons} value={board.season} onChange={pickSeason} />}
+              <Button disabled={!people} onClick={() => setAdding(true)}><Plus size={15} /> 컨택 추가</Button>
+            </div>
+          }
         />
-        <div className="sales-filters" role="group" aria-label="빠른 필터">
+        <SalesTabs current="pipeline" season={season} />
+        <SalesToolbar lens="board" owners={people?.members ?? []}>
           {(Object.keys(filterLabels) as Filter[]).map((f) => (
             <button key={f} type="button" className="sales-filter" aria-pressed={filters.has(f)} onClick={() => toggle(f)}>{filterLabels[f]}</button>
           ))}
-        </div>
-        <p className="sales-muted">프로젝트가 끝난 기업과 지난 시즌 건은 숨겼어요. 카드를 끌어 단계를 옮기면 다음 할 일 날짜를 바로 물어봐요.</p>
+        </SalesToolbar>
+        <p className="sales-muted sales-hint">
+          {board ? `${board.season} 컨택만 보여요(프로젝트가 끝난 건은 "진행 중만"을 끄면 보여요). ` : ""}카드를 끌어 단계를 옮기면 다음 할 일을 바로 물어봐요.
+        </p>
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!board && !error && <Skeleton className="h-80 w-full" />}
         {board && (
@@ -197,10 +237,10 @@ export function SalesPipeline() {
               return (
                 <section key={column} className="sales-column" aria-label={`${columnLabels[column]} ${deals.length}곳`} {...dropProps(column)}>
                   <header className="sales-column-head">
-                    <h2>{columnLabels[column]} {deals.length}</h2>
-                    {avg !== null && <span className="sales-muted">평균 {avg}일</span>}
+                    <h2>{columnLabels[column]} <span className="sales-count">{deals.length}</span></h2>
+                    <ColumnGuide text={columnGuides(board.settings.followUpDays)[column]} label={columnLabels[column]} />
+                    {avg !== null && <span className="sales-muted sales-avg" title="이 칸에 머문 평균 날수">평균 {avg}일</span>}
                   </header>
-                  <p className="sales-guide">{columnGuides(board.settings.followUpDays)[column]}</p>
                   {shown.map(card)}
                   {!deals.length && <p className="sales-empty">비어 있어요</p>}
                   {deals.length > SHOW && (
@@ -212,8 +252,10 @@ export function SalesPipeline() {
               );
             })}
             <section className="sales-column sales-column-lost" aria-label={`무산 ${lost.length}곳`} data-open={lostOpen || undefined} {...dropProps("lost")}>
-              <h2>무산 {lost.length}</h2>
-              <p className="sales-guide">{columnGuides(board.settings.followUpDays).lost}</p>
+              <header className="sales-column-head">
+                <h2>무산 <span className="sales-count">{lost.length}</span></h2>
+                <ColumnGuide text={columnGuides(board.settings.followUpDays).lost} label="무산" />
+              </header>
               <Button variant="outline" size="sm" onClick={() => setLostOpen(!lostOpen)}>{lostOpen ? "접기" : "펼치기"}</Button>
               {lostOpen && lost.map(card)}
             </section>
@@ -243,9 +285,63 @@ export function SalesPipeline() {
           }}
         />
       )}
+      {assigning && people && (
+        <AssignDialog
+          open
+          kind="owner"
+          company={assigning.company.name}
+          members={people.members}
+          current={assigning.owner}
+          onClose={() => setAssigning(null)}
+          onSubmit={async (id) => {
+            await api.patch(assigning.id, { ownerId: id });
+            toast.success("담당자를 바꿨어요.");
+            await reload();
+          }}
+        />
+      )}
+      {people && (
+        <EngagementDialog
+          open={adding}
+          onOpenChange={setAdding}
+          api={api.crm}
+          members={people.members}
+          actor={people.me}
+          searchCompanies={(q) => api.searchCompanies(q)}
+          onCreated={() => void reload()}
+        />
+      )}
       {board && (
         <ProjectDialog company={project?.company ?? null} quarter={board.season} onClose={() => setProject(null)} onCreated={() => void reload()} />
       )}
     </AppShell>
+  );
+}
+
+/** 카드의 다음 할 일: 두 줄까지 보이고 넘치면 말줄임, 전체는 마우스를 올리면 보인다. */
+function NextLine({ deal, today }: { deal: Deal; today: string }) {
+  // 다음 할 일이 없으면 위 칩("다음 할 일 없음")이 알려 준다.
+  if (!deal.nextAction) return null;
+  return (
+    <span className="sales-deal-next" title={deal.nextAction}>
+      <span className="sales-deal-line sales-clamp">{deal.nextAction}</span>
+      {deal.nextActionDueDate && (
+        <span className="sales-when" data-tone={deal.nextActionDueDate < today ? "danger" : "muted"}>{dueLabel(deal.nextActionDueDate, today)}</span>
+      )}
+    </span>
+  );
+}
+
+/** 칸 이름 옆 (i): 이 단계에서 할 일. 칸 머리를 한 줄로 두고, 설명은 마우스·포커스로 본다. */
+function ColumnGuide({ text, label }: { text: string; label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" className="sales-guide-dot" aria-label={`${label}에서 할 일: ${text}`}>
+          <Info size={14} aria-hidden />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="sales-guide-tip">{text}</TooltipContent>
+    </Tooltip>
   );
 }

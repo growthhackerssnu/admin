@@ -1,3 +1,4 @@
+import type { CompanyProfileData } from "../../sales/salesApi";
 import type { CreateProjectPayload } from "../../../projects/lib/projectForm";
 import type { CrmApi } from "./crm";
 import { validRecipient, type Actor, type Recipient } from "./contracts";
@@ -96,6 +97,8 @@ export interface HistoryListSummary {
   wonWithoutProjectCount?: number;
   /** 기업 관리 전체 목록에서 수주 기록이 있는 기업. 프로젝트 건수만으로는 수주 기업을 알 수 없다. */
   hasWon?: boolean;
+  /** 가장 최근 컨택(수주 관리 시즌 보드의 카드). 목록에서 단계·우선순위를 보고 바꾼다. */
+  engagement?: { id: string; stage: string | null; priority: string | null; owner: Actor | null } | null;
   currentWork: HistoryWorkSummary | null;
 }
 export interface HistoryCompany {
@@ -103,6 +106,8 @@ export interface HistoryCompany {
   name: string;
   description: string;
   research: string | null;
+  /** 기업 상세 맨 위 "이 기업은"(대협봇 기업 정보·사전조사). 상세를 불러와야 채워진다. */
+  profile?: CompanyProfileData | null;
   contacts: HistoryRecipient[];
   sends: HistorySend[];
   projects: HistoryProject[];
@@ -127,6 +132,8 @@ export interface HistoryData {
   /** 담당자 필터에 보여 줄 사람: 지금 대외협력 팀장·팀원. 없으면 owners를 쓴다. */
   ownerFilter?: Actor[];
   quarters?: string[];
+  /** 목록 도구 줄: 재수주 후보 숫자와 산업 필터 선택지. */
+  meta?: { recontactCount: number; industries: string[] };
 }
 export interface HistoryFilters {
   query: string;
@@ -136,8 +143,12 @@ export interface HistoryFilters {
   work: string;
   sort: string;
   page: number;
-  /** contact-history 목록 범위. all(기본): 이력 있는 모든 기업, none: 수주·프로젝트 이력 없는 기업만. */
-  projects?: "all" | "none";
+  /** contact-history 목록 범위. all(기본): 이력 있는 모든 기업, none: 수주·프로젝트 이력 없는 기업만, recontact: 재수주 후보. */
+  projects?: "all" | "none" | "recontact";
+  /** 우선순위 1–2만(가장 최근 컨택). 두 보기 공통 필터. */
+  priority?: "top";
+  /** 프로젝트 산업 분류. */
+  industry?: string;
 }
 export interface HistoryQuery {
   kind: HistoryKind;
@@ -205,6 +216,8 @@ export interface PipelineQuery {
   owner: string;
   industry: string;
   focus: PipelineFocus | null;
+  /** 기업 하나만(기업 상세 서랍의 기업 단계). */
+  companyId?: string;
   /** 한 열만 더 불러올 때. */
   stage?: PipelineStage;
   offset?: number;

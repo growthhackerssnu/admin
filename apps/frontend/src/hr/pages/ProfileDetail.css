@@ -16,7 +16,7 @@
 .profile-section {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--hr-radius-card, 14px);
+  border-radius: var(--radius);
   padding: var(--ds-space-4) var(--ds-space-5);
 }
 .profile-section .ant-typography:is(h5) {

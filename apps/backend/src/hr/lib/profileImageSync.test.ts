@@ -82,3 +82,15 @@ describe("decideImageAction", () => {
     expect(decideImageAction(candidate(), record({ hasImage: false, blockId: undefined }), image)).toBe("upload");
   });
 });
+
+describe("publicImageUrl", () => {
+  it("로컬 Supabase 주소는 없는 사진으로 본다", async () => {
+    const { publicImageUrl } = await import("./profileImage");
+    expect(publicImageUrl("http://127.0.0.1:54399/storage/v1/object/public/hr-profile-photos/a.jpg?v=1")).toBeNull();
+    expect(publicImageUrl("https://localhost/a.jpg")).toBeNull();
+    expect(publicImageUrl("not a url")).toBeNull();
+    expect(publicImageUrl(null)).toBeNull();
+    const ok = "https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/hr-profile-photos/a.jpg?v=1";
+    expect(publicImageUrl(ok)).toBe(ok);
+  });
+});

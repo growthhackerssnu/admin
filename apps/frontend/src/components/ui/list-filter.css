@@ -35,3 +35,5 @@
 }
 .ds-list-filter-option > span { left: 4px; }
 .ds-list-filter-option[data-highlighted] { background: var(--ds-gray-100); color: var(--ds-text-strong); }
+/* 담당자 필터처럼 이름 앞에 프로필 사진이 붙는 항목 */
+.ds-list-filter-label .person-avatar { margin-right: 6px; vertical-align: -3px; }

@@ -299,7 +299,7 @@ describe("live history API contract", () => {
       query: "검색",
       targetQuarterId: "q-4",
       outcome: "pending",
-      previousOwnerId: "member-2",
+      ownerId: "member-2",
       currentWork: "mine",
       projects: "all",
       sort: "name_asc",
@@ -309,6 +309,27 @@ describe("live history API contract", () => {
     expect(request.mock.calls.some(([p]) => p.includes("/companies/"))).toBe(
       false,
     );
+  });
+  it("전체 기업 목록: 재수주 후보·우선순위 1–2·산업으로 거르고, 재수주 숫자·산업 선택지·최근 컨택을 받는다", async () => {
+    const r = repo();
+    const q = query();
+    q.filters = { ...q.filters, projects: "recontact", priority: "top", industry: "커머스" };
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (path: string, ...rest: unknown[]) =>
+      path.startsWith("/contact-history")
+        ? {
+            data: [{ company, previousContact: null, currentWork: null, projectCount: 1, hasWon: false, engagement: { id: "e1", stage: "won", priority: "2", owner: actor } }],
+            page,
+            meta: { recontactCount: 3, industries: ["커머스"] },
+          }
+        : base(path, ...rest),
+    );
+    const data = await r.load(q);
+    const call = request.mock.calls.find(([p]) => p.startsWith("/contact-history"))!;
+    const params = new URL(call[0], "https://test").searchParams;
+    expect([params.get("projects"), params.get("priority"), params.get("industry")]).toEqual(["recontact", "top", "커머스"]);
+    expect(data.meta).toEqual({ recontactCount: 3, industries: ["커머스"] });
+    expect(data.companies[0].list?.engagement).toMatchObject({ id: "e1", stage: "won", priority: "2" });
   });
   it("narrows 기업 관리 to companies without projects only when asked, and keeps project flags on rows", async () => {
     const r = repo();
@@ -725,7 +746,7 @@ describe("company detail loading", () => {
   it("offers only the current external team in the owner filter but keeps everyone for names", async () => {
     const data = await repo().load(query());
     expect(request.mock.calls.map(([path]) => path)).toContain("/members?team=external");
-    expect(data.ownerFilter).toEqual([actor]);
+    expect(data.ownerFilter).toEqual([{ ...actor, photo: null }]);
     expect(data.owners?.map((owner) => owner.id)).toEqual([actor.id, "member-2"]);
   });
 

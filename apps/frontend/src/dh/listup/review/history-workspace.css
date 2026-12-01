@@ -287,231 +287,10 @@
 .hw-project-form .hw-field-grid {
   margin-bottom: var(--layout-field-gap);
 }
-/* 기업 관리 보드(퍼널 단계별 카드). */
-.pb-root {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  flex-direction: column;
-  gap: var(--layout-field-gap);
-}
-.pb-summary {
-  display: flex;
-  align-items: stretch;
-  flex-wrap: wrap;
-  gap: var(--layout-control-gap);
-}
-.pb-summary-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 148px;
-  padding: var(--ds-space-2) var(--ds-space-3);
-  border: 1px solid var(--ds-gray-200);
-  border-radius: var(--radius-md, 8px);
-  background: var(--background);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.pb-summary-card:hover {
-  border-color: var(--ds-gray-400);
-}
-.pb-summary-card[aria-pressed="true"] {
-  border-color: var(--ds-surface-selected-border);
-  background: var(--ds-surface-selected);
-}
-.pb-summary-card:focus-visible,
-.pb-card-open:focus-visible {
-  outline: 2px solid var(--ds-focus);
-  outline-offset: 2px;
-}
-.pb-summary-value {
-  font-size: var(--ds-type-headline-5);
-  font-weight: 600;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-.pb-summary-label {
-  color: var(--ds-gray-700);
-  font-size: var(--ds-type-caption);
-}
-.pb-filters {
-  display: flex;
-  align-items: center;
-  gap: var(--layout-label-gap);
-  margin-left: auto;
-}
-.pb-board {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(180px, 1fr);
-  gap: var(--layout-control-gap);
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  overflow-x: auto;
-  padding-bottom: var(--ds-space-1);
-}
-.pb-column {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  border-radius: var(--radius-md, 8px);
-  background: var(--ds-surface-canvas, var(--ds-gray-100));
-  outline: 2px dashed transparent;
-  outline-offset: -2px;
-  transition: outline-color 120ms ease, background 120ms ease;
-}
-.pb-column[data-drop] {
-  outline-color: var(--ds-surface-selected-border);
-  background: var(--ds-surface-selected);
-}
-.pb-column-head {
-  display: flex;
-  align-items: center;
-  gap: var(--layout-label-gap);
-  padding: var(--ds-space-2) var(--ds-space-3);
-}
-.pb-column-head h2 {
-  margin: 0;
-  font-size: var(--ds-type-body-2);
-  font-weight: 600;
-}
-.pb-count {
-  color: var(--ds-gray-700);
-  font-size: var(--ds-type-caption);
-  font-variant-numeric: tabular-nums;
-}
-.pb-cards {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  gap: var(--layout-label-gap);
-  overflow-y: auto;
-  padding: 0 var(--ds-space-2) var(--ds-space-2);
-}
-.pb-empty {
-  margin: 0;
-  padding: var(--ds-space-3) var(--ds-space-1);
-  color: var(--ds-gray-600);
-  font-size: var(--ds-type-caption);
-  text-align: center;
-}
-.pb-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-space-1);
-  padding: var(--ds-space-2) var(--ds-space-3);
-  border: 1px solid var(--ds-gray-200);
-  border-radius: var(--radius-md, 8px);
-  background: var(--background);
-  cursor: pointer;
-  font-size: var(--ds-type-body-2);
-}
-.pb-card:hover {
-  border-color: var(--ds-gray-400);
-}
-.pb-card[data-selected] {
-  border-color: var(--ds-surface-selected-border);
-  box-shadow: 0 0 0 1px var(--ds-surface-selected-border);
-}
-.pb-card:active {
-  cursor: grabbing;
-}
-.pb-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--ds-space-1);
-}
-.pb-card-head > button:last-child {
-  flex-shrink: 0;
-  margin: -4px -8px 0 0;
-}
-.pb-card-open {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ds-text-strong);
-  font: inherit;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-.pb-card-open:hover {
-  text-decoration: underline;
-}
-.pb-card-desc {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--ds-gray-700);
-  font-size: var(--ds-type-caption);
-  line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.pb-card-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ds-space-1);
-}
-.pb-card-badges:empty {
-  display: none;
-}
-.pb-card-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--layout-label-gap);
-  color: var(--ds-gray-700);
-  font-size: var(--ds-type-caption);
-}
-.pb-owner {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ds-space-1);
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.pb-card-meta > span:last-child {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.hw-layout-toggle {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--ds-gray-200);
-  border-radius: var(--radius-md, 8px);
-}
-.hw-layout-toggle button {
-  padding: 2px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--ds-gray-700);
-  font: inherit;
-  font-size: var(--ds-type-caption);
-  cursor: pointer;
-}
-.hw-layout-toggle button[aria-pressed="true"] {
-  background: var(--ds-gray-100);
-  color: var(--ds-text-strong);
-  font-weight: 600;
-}
-
 /* 기업 상세: 개요 + 한 줄 타임라인. */
 .hw-overview dl {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 72px minmax(0, 1fr);
   gap: var(--ds-space-1) var(--layout-control-gap);
   margin: 0;
 }
@@ -596,22 +375,18 @@
   .hw-field-grid {
     grid-template-columns: 1fr;
   }
-  .pb-summary-card {
-    flex: 1 1 96px;
-    min-width: 0;
-  }
-  .pb-filters {
-    width: 100%;
-    margin-left: 0;
-  }
-  .pb-board {
-    grid-auto-columns: minmax(240px, 82vw);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .hw-drawer[data-slot="sheet-content"] {
     transition: none;
   }
 }
-.pb-card:hover { border-color: var(--ds-gray-300); }
-.pb-card:active { cursor: grabbing; }
+/* 서랍: 기업 단계 고르기와 최근 컨택 링크 */
+.hw-stage { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.hw-stage-trigger[data-slot="select-trigger"] { width: auto; min-width: 128px; height: 28px; box-shadow: none; font-size: var(--ds-type-caption); }
+.hw-deal-link { color: var(--ds-link); font-size: var(--ds-type-caption); text-decoration: none; }
+.hw-deal-link:hover { text-decoration: underline; }
+.hw-deal-cell .hw-deal-link { display: inline-flex; }
+.hw-footer-note p { margin: 0; font-size: var(--ds-type-caption); }
+.hw-footer-note a { color: var(--ds-link); }
+.hw-footer-note { justify-content: flex-start; }

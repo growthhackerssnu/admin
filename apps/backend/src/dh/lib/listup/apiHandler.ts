@@ -3,6 +3,7 @@ import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { getAuthenticatedMember } from "../auth";
 import { ApiError } from "../errors";
 import { errorBody } from "./errors";
+import { LlmLimitExceededError } from "./aiUsage";
 
 export type ListupApiContext<P = Record<string, string>> = {
   member: MemberWithOpsRoles;
@@ -39,7 +40,11 @@ export function withListupApiHandler<P = Record<string, string>>(handler: RouteH
         return NextResponse.json(errorBody(err, requestId), { status: err.status });
       }
       console.error(`[${requestId}]`, err);
-      const fallback = new ApiError("INTERNAL_ERROR", "예기치 못한 오류가 발생했습니다.");
+      // 월 LLM 한도에 막힌 호출은 이유를 그대로 보여준다(관리자가 [비용] 탭에서 한도를 올린다).
+      const fallback =
+        err instanceof LlmLimitExceededError
+          ? new ApiError("SERVICE_UNAVAILABLE", err.message, { retryable: false })
+          : new ApiError("INTERNAL_ERROR", "예기치 못한 오류가 발생했습니다.");
       return NextResponse.json(errorBody(fallback, requestId), { status: fallback.status });
     }
   };

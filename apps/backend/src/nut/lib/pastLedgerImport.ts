@@ -99,10 +99,12 @@ export function periodFromSheetName(name: string): PastPeriod | null {
   if (!m) return null;
   const year = 2000 + Number(m[1]);
   const half = Number(m[2]);
+  const operatingCohort = 19 + (year - 2026) * 2 + (half - 2);
   return {
     id: `${year}-${half}h`,
-    label: `${year} ${half}H`,
-    operatingCohort: 19 + (year - 2026) * 2 + (half - 2),
+    // 새 반기(BudgetView NewPeriod)와 같은 이름 형식.
+    label: `${year}-${half} · ${operatingCohort}기 운영팀 임기`,
+    operatingCohort,
     start: half === 1 ? `${year}-01-01` : `${year}-07-01`,
     end: half === 1 ? `${year}-06-30` : `${year}-12-31`,
     fiscalYearLabel: `FY${year} · 12월–11월`,

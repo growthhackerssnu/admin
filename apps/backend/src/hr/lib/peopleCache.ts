@@ -18,6 +18,7 @@ import {
   richTextToPlain,
 } from "./notion";
 import { scheduleProfileImageSync, type ImageCandidate } from "./profileImageSync";
+import { publicImageUrl } from "./profileImage";
 
 // TTL은 컬럼이 아니라 코드 상수(DB_SCHEMA_HR.md §2). 읽기 순서는
 // ①서버 메모리 → ②hr.people_cache(DB) → ③Notion 재조회(memoryCache.ts 참고).
@@ -134,7 +135,7 @@ async function buildPeopleList(): Promise<{ list: PersonSummary[]; imageCandidat
       // 건너뛴다 — 검색/필터 대상에 빈 카드가 섞이는 걸 방지.
       if (!name || !Number.isFinite(cohort)) continue;
 
-      const profileImageUrl = extractPropertyText(props[PROPERTY.profileImageUrl]);
+      const profileImageUrl = publicImageUrl(extractPropertyText(props[PROPERTY.profileImageUrl]));
       // 전원이 후보다 — 실제로 Notion 블록을 확인할지는 profileImageSync가 확인 기록을
       // 보고 정한다(사진이 없는 신규 등록 + 이미 있는 사람의 교체 감지).
       if ("last_edited_time" in row) {
@@ -235,7 +236,7 @@ async function buildPersonDetail(notionPageId: string): Promise<PersonDetail | n
     position: extractPropertyText(props[PROPERTY.position]),
     currentCareerOneLine: extractPropertyText(props[PROPERTY.currentCareer]),
     linkedin: extractPropertyText(props[PROPERTY.linkedin]),
-    profileImageUrl: extractPropertyText(props[PROPERTY.profileImageUrl]),
+    profileImageUrl: publicImageUrl(extractPropertyText(props[PROPERTY.profileImageUrl])),
     email: extractPropertyText(props[PROPERTY.email]),
     careersText: sections.Careers,
     activitiesText: sections.Activities,

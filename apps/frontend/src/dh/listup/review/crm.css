@@ -54,7 +54,7 @@
   margin-top: var(--layout-field-gap);
   padding: var(--layout-control-gap);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .crm-engagement > .crm-actions {
   justify-content: flex-end;
@@ -110,7 +110,7 @@
 .crm-activity-form {
   padding: var(--layout-control-gap);
   border: 1px solid var(--ds-surface-selected-border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--ds-surface-selected);
 }
 .crm-type-toggle,
@@ -124,7 +124,7 @@
   height: 28px;
   padding: 0 var(--ds-space-2);
   border: 1px solid var(--ds-gray-200);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--background);
   color: var(--ds-gray-700);
   font-size: var(--ds-type-caption);
@@ -139,7 +139,7 @@
 .crm-merge-preview {
   padding: var(--layout-control-gap);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: var(--ds-type-body-2);
 }
 .crm-merge-preview ul {
@@ -165,7 +165,7 @@
   min-width: 0;
   padding: var(--ds-space-2) var(--layout-control-gap);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--background);
 }
 .crm-agenda-col[data-alert] {

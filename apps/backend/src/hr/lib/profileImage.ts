@@ -58,6 +58,20 @@ export async function fetchFirstImageUrl(pageId: string): Promise<string | null>
   return (await fetchFirstImage(pageId))?.url ?? null;
 }
 
+// 노션 "Profile Image URL"로 쓸 수 있는 주소인가. 로컬 Supabase(http://127.0.0.1:54399/…)로 띄운 백엔드가
+// 동기화를 돌려 노션에 로컬 주소를 써 버린 일이 있었다(2026-11, 20기 사진이 안 보임). 그런 주소는 없는 것으로
+// 보고(목록엔 기본 프로필, 동기화는 다시 올림), 로컬 저장소로는 아예 올리지 않는다.
+export function publicImageUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const { protocol, hostname } = new URL(url);
+    if (protocol !== "https:" || hostname === "localhost" || hostname.startsWith("127.")) return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
 // 내려받기 → 리사이즈 → 업로드까지 하고 공개 URL을 돌려준다(Notion 속성 쓰기는
 // 호출부가 한다 — 스크립트와 자동 동기화가 각자 방식이 달라서).
 export async function uploadProfileImage(
@@ -65,6 +79,8 @@ export async function uploadProfileImage(
   pageId: string,
   sourceUrl: string,
 ): Promise<{ publicUrl: string; originalBytes: number; resizedBytes: number }> {
+  if (!publicImageUrl(process.env.NEXT_PUBLIC_SUPABASE_URL))
+    throw new Error("로컬 Supabase에는 프로필 사진을 올리지 않습니다(노션에 로컬 주소가 남는다).");
   const original = await fetch(sourceUrl);
   if (!original.ok) throw new Error(`이미지 다운로드 실패: HTTP ${original.status}`);
   const source = Buffer.from(await original.arrayBuffer());

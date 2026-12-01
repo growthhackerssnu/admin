@@ -24,32 +24,24 @@
 
 /* 분기 묶음: 제목 + 카드 격자 */
 .project-quarter + .project-quarter {
-  margin-top: var(--ds-space-8, 40px);
+  margin-top: var(--ds-space-8);
 }
 .project-quarter-title {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--ds-space-2);
   margin: 0 0 var(--ds-space-3);
-  font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
   color: var(--ds-text-strong);
 }
-.project-quarter-title::before {
-  content: "";
-  width: 4px;
-  height: 1.05em;
-  border-radius: 2px;
-  background: linear-gradient(var(--ds-brand-500), var(--ds-brand-300));
+/* 앱 셸의 h2 크기(layout.css)보다 이기도록 셸 선택자를 붙인다. NUT 패널 제목과 같은 크기. */
+.app-shell-layout .app-shell-content .project-quarter-title {
+  font-size: var(--ds-type-subtitle-1);
+  font-weight: 700;
 }
 .project-quarter-count {
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ds-brand-300);
-  background: var(--ds-brand-900);
+  color: var(--ds-gray-700);
+  font-size: var(--ds-type-caption);
+  font-weight: 400;
 }
 
 .project-grid {
@@ -66,13 +58,10 @@
 .project-card.ant-card {
   height: 100%;
   overflow: hidden;
-  border-radius: var(--hr-radius-card, 14px);
+  border-radius: var(--radius);
   border-color: var(--color-border);
   box-shadow: none;
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease;
+  transition: border-color 0.18s ease;
 }
 .project-card.ant-card .ant-card-cover {
   margin: 0;
@@ -80,8 +69,6 @@
 @media (hover: hover) {
   .project-card-link:hover .project-card {
     border-color: var(--hr-primary, var(--ds-link));
-    box-shadow: 0 8px 22px rgba(0, 17, 54, 0.1);
-    transform: translateY(-2px);
   }
 }
 .project-card-link:active .project-card {

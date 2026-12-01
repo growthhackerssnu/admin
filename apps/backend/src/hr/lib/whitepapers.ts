@@ -239,6 +239,13 @@ export async function invalidateWhitepaperList(): Promise<void> {
   await prisma.peopleCache.deleteMany({ where: { key: LIST_KEY } });
 }
 
+// 앱에서 본문을 고친 직후 부른다. Notion 수정 시각은 분 단위라 같은 분 안의 두 번째 수정은 시각만으로 알 수 없다.
+export async function invalidateWhitepaperDetail(notionPageId: string): Promise<void> {
+  const keys = [notionPageId, notionPageId.replace(/-/g, "")].map(detailKey);
+  memoryDelete(...keys);
+  await prisma.peopleCache.deleteMany({ where: { key: { in: keys } } });
+}
+
 // --- 상세 캐시 ---
 
 // 수정이 없어도 이 시간이 지나면 뒤에서 다시 만든다(참여인원 이름 변경 등 반영용).
@@ -560,7 +567,7 @@ const TEXT_BLOCKS = new Set([
 const LINK_BLOCKS = new Set(["bookmark", "embed", "link_preview", "file", "pdf", "video"]);
 
 // 배열을 돌려주는 이유: synced_block처럼 껍데기 없이 자식만 펼쳐 넣는 경우가 있다.
-async function convertBlock(block: NotionBlock, depth: number): Promise<WhitepaperBlock[] | null> {
+export async function convertBlock(block: NotionBlock, depth: number): Promise<WhitepaperBlock[] | null> {
   const body = (block[block.type] ?? {}) as Record<string, unknown>;
 
   if (TEXT_BLOCKS.has(block.type)) {

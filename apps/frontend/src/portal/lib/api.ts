@@ -310,8 +310,24 @@ export interface CostSummary {
   };
   lines: CostLine[];
   llmTrackingSince: string | null;
+  llmLimit: LlmLimit;
+}
+
+// LLM 월 한도. limitUsd가 null이면 한도 없음, alerted는 이번 달 50% 알림을 보냈는지.
+export interface LlmLimit {
+  limitUsd: number | null;
+  spentUsd: number;
+  alerted: boolean;
 }
 
 export function getCostSummary(token: string) {
   return request<CostSummary>("/api/v1/admin/costs", { token });
+}
+
+export function setLlmLimit(token: string, limitUsd: number | null) {
+  return request<LlmLimit>("/api/v1/admin/costs", {
+    method: "PUT",
+    token,
+    body: JSON.stringify({ limitUsd }),
+  });
 }

@@ -11,10 +11,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
+import { PersonName } from "@/components/ui/person-avatar";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
 import { localDate } from "../listup/review/crm";
-import { NextActionDialog, ResearcherDialog, copyText } from "./SalesDialogs";
-import { SeasonPicker, GoalCard } from "./SalesParts";
+import { AssignDialog, NextActionDialog, copyText } from "./SalesDialogs";
+import { PrioritySelect, SeasonPicker, GoalCard, SalesTabs } from "./SalesParts";
 import {
   actionOf,
   addDays,
@@ -31,11 +33,11 @@ import { useSales } from "./useSales";
 
 const SHOW = 5;
 
-// ① 오늘 할 일 — 대외협력 → 수주 관리의 첫 화면. 시즌 목표·퍼널과 규칙으로 고른 할 일 칸(기한 지남·미팅 준비·미팅 후속·멈춘 곳).
+// ① 오늘 할 일 — 대외협력 → 수주 관리의 첫 탭(파이프라인·기업 탭과 함께). 시즌 목표·퍼널과 규칙으로 고른 할 일 칸(기한 지남·미팅 준비·미팅 후속·멈춘 곳).
 export function SalesHome() {
   const role = useAppRole();
   const navigate = useNavigate();
-  const { api, board, error, reload, season, pickSeason, people } = useSales();
+  const { api, board, setBoard, error, reload, season, pickSeason, people } = useSales();
   const [done, setDone] = useState<Deal | null>(null);
   const [assign, setAssign] = useState<Deal | null>(null);
   const [adding, setAdding] = useState(false);
@@ -45,6 +47,7 @@ export function SalesHome() {
   const byId = new Map(board?.deals.map((d) => [d.id, d]));
   const sections = board?.sections.map((s) => ({ ...s, deals: s.ids.map((id) => byId.get(id)!).filter(Boolean) })) ?? [];
   const openCount = sections.reduce((n, s) => n + s.deals.length, 0);
+  const photoOf = (id: string) => people?.members.find((m) => m.id === id)?.photo;
 
   const snooze = async (deal: Deal) => {
     setBusy(deal.id);
@@ -79,16 +82,16 @@ export function SalesHome() {
     <AppShell role={role} current="dhSales">
       <main className="sales-page">
         <PageHeader
-          eyebrow="대외협력 · 수주 관리"
-          title={<>오늘 할 일 <span className="sales-count">{board ? openCount : ""}</span></>}
+          eyebrow="대외협력"
+          title="수주 관리"
           actions={
             <div className="sales-actions">
               {board && <SeasonPicker seasons={board.seasons} value={board.season} onChange={pickSeason} />}
-              <Button variant="outline" asChild><Link to={salesPath.pipeline(season)}>파이프라인 보기</Link></Button>
               <Button disabled={!people} onClick={() => setAdding(true)}><Plus size={15} /> 컨택 추가</Button>
             </div>
           }
         />
+        <SalesTabs current="home" season={season} count={board ? openCount : undefined} />
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!board && !error && <Skeleton className="h-40 w-full" />}
         {board && (
@@ -114,12 +117,21 @@ export function SalesHome() {
                           <div key={deal.id} className="sales-row">
                             <div className="sales-row-body">
                               <div className="sales-row-title">
-                                <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-company">{deal.company.name}</Link>
-                                <span className="sales-pill" data-tone="accent">{shortSource[deal.source]}</span>
-                                <span className="sales-pill">우선 {deal.priority ?? "-"}</span>
-                                <span className="sales-muted">{stageText(deal)} · 담당 {deal.owner.name}</span>
+                                <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-company" title={deal.company.name}>{deal.company.name}</Link>
+                                <WorkspaceStatus tone="info">{shortSource[deal.source]}</WorkspaceStatus>
+                                <PrioritySelect
+                                  compact
+                                  label={`${deal.company.name} 우선순위`}
+                                  value={deal.priority}
+                                  onSave={async (priority) => {
+                                    await api.patch(deal.id, { priority });
+                                    setBoard((b) => b && { ...b, deals: b.deals.map((d) => (d.id === deal.id ? { ...d, priority } : d)) });
+                                  }}
+                                />
+                                <span className="sales-muted">{stageText(deal)}</span>
+                                <span className="sales-muted sales-row-owner"><PersonName name={deal.owner.name} photo={photoOf(deal.owner.id)} size={16} /></span>
                               </div>
-                              <span className="sales-row-action">{actionOf(deal)}</span>
+                              <span className="sales-row-action sales-clamp" title={actionOf(deal)}>{actionOf(deal)}</span>
                               <span className="sales-when" data-tone={when.tone}>{when.text}</span>
                             </div>
                             <div className="sales-row-buttons">
@@ -152,7 +164,7 @@ export function SalesHome() {
                           <strong>{d.getDate()}</strong>
                         </div>
                         <div className="sales-meeting-body">
-                          <strong>{m.company.name} · {meetingLabel(m.occurredAt).split(" ").pop()}</strong>
+                          <strong className="sales-ellipsis" title={m.company.name}>{m.company.name} · {meetingLabel(m.occurredAt).split(" ").pop()}</strong>
                           <span className="sales-muted">{m.attendees.length ? `${m.attendees[0]}${m.attendees.length > 1 ? ` 외 ${m.attendees.length - 1}명` : ""}` : (m.owner ?? "참석자 미정")}</span>
                           <span className="sales-when" data-tone={m.researcher ? "success" : "danger"}>{m.researcher ? `사전조사 ${m.researcher}` : "사전조사 담당자 없음"}</span>
                         </div>
@@ -166,13 +178,15 @@ export function SalesHome() {
                   {!board.rehire.length && <p className="sales-muted">모두 이번 시즌 컨택이 있어요.</p>}
                   {board.rehire.map((r) => (
                     <div key={r.company.id} className="sales-rehire">
-                      <span>{r.company.name}</span>
+                      <span className="sales-ellipsis" title={r.company.name}>{r.company.name}</span>
                       <span className="sales-muted">{r.last}</span>
                       <Button
                         variant="outline"
                         size="xs"
                         disabled={!people || busy === r.company.id}
                         onClick={async () => {
+                          // 담당자는 지금 대외협력 팀원만 될 수 있다. 내가 팀원이 아니면 컨택 추가 창에서 담당자를 고른다.
+                          if (!people!.members.some((m) => m.id === people!.me.id)) return setAdding(true);
                           setBusy(r.company.id);
                           try {
                             await api.crm.createEngagement({
@@ -203,7 +217,7 @@ export function SalesHome() {
                   <h2>무산 사유 · 이번 시즌</h2>
                   {!board.lost.length && <p className="sales-muted">무산된 곳이 없어요.</p>}
                   {board.lost.map((l) => (
-                    <div key={l.reason} className="sales-lost"><span>{l.reason}</span><strong>{l.count}</strong></div>
+                    <div key={l.reason} className="sales-lost"><span className="sales-ellipsis" title={l.reason}>{l.reason}</span><strong>{l.count}</strong></div>
                   ))}
                 </section>
               </aside>
@@ -227,11 +241,12 @@ export function SalesHome() {
         />
       )}
       {assign && people && (
-        <ResearcherDialog
+        <AssignDialog
           open
+          kind="researcher"
           company={assign.company.name}
           members={people.members}
-          current={assign.researcher?.id ?? null}
+          current={assign.researcher}
           onClose={() => setAssign(null)}
           onSubmit={async (id) => {
             await api.patch(assign.id, { researcherId: id });

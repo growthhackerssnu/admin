@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
-import { Alert, Dropdown, Input, Popconfirm, Select, Spin, Tag, Tooltip, message } from "antd";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { Alert, Dropdown, Input, Popconfirm, Segmented, Select, Spin, Tag, Tooltip, message } from "antd";
 import {
   BoldOutlined,
   CheckOutlined,
@@ -31,7 +31,11 @@ import { importCandidates, resolveAttachment, type BoardGroup } from "./drafts";
 import { QuestMarkdownView } from "./QuestMarkdownView";
 import { TRACK_COLOR } from "./QuestBrowser";
 
-// 앱에서 작성하는 퀘스트 편집 화면. 왼쪽 마크다운, 오른쪽 미리 보기. 고치면 1.5초 뒤 자동 저장하고,
+// 화면 편집기(ProseMirror)는 열 때 따로 불러온다 — 퀘스트를 읽기만 하는 번들은 그대로.
+const QuestBodyEditor = lazy(() => import("./QuestBodyEditor"));
+
+// 앱에서 작성하는 퀘스트 편집 화면. 기본은 보이는 그대로 고치는 편집기(저장은 그대로 마크다운 — markdownDoc.ts),
+// "마크다운"으로 바꾸면 예전처럼 왼쪽 마크다운, 오른쪽 미리 보기. 고치면 1.5초 뒤 자동 저장하고,
 // 다른 사람이 그사이 고쳤으면(409) 덮어쓰지 않고 알린다. 그림·파일은 붙여넣기·끌어 놓기·첨부 버튼으로
 // 비공개 버킷에 올리고 본문에는 att:<id>만 넣는다(미리 보기에서 서명 URL로 바뀐다).
 // 내려받기: .docx(미리 보기 그대로), .md, 인쇄·PDF. 드라이브 올리기는 서비스 계정에 편집 권한이 있을 때만 된다.
@@ -88,6 +92,9 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
   const editSeq = useRef(0);
   const inFlight = useRef<Promise<void> | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const [mode, setMode] = useState<"editor" | "markdown">("editor");
+  // 마크다운 탭에서 고친 뒤 편집기로 돌아오면 편집기를 새 본문으로 다시 연다.
+  const [editorVersion, setEditorVersion] = useState(0);
   const preview = useRef<HTMLDivElement>(null);
 
   // 이전 기수 참고: 같은 트랙·유형 최종본(없으면 같은 단계 전체, 맞는 것부터).
@@ -195,6 +202,21 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
     }
   }
 
+  // 화면 편집기용: 올리고 att:<id>를 돌려준다(본문에 넣는 건 편집기가 한다).
+  async function uploadAttachment(file: File) {
+    setUploading((n) => n + 1);
+    try {
+      const att = await uploadQuestAttachment(draft.id, file, token);
+      setAttachments((list) => [...list, att]);
+      return att;
+    } catch (e) {
+      message.error(e instanceof ApiClientError ? e.message : `${file.name}을 올리지 못했습니다.`);
+      return null;
+    } finally {
+      setUploading((n) => n - 1);
+    }
+  }
+
   function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
     const files = [...e.clipboardData.files];
     if (files.length === 0) return;
@@ -276,6 +298,20 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
   }
 
   const done = status === "done";
+  const modeSwitch = (
+    <Segmented
+      size="small"
+      value={mode}
+      onChange={(v) => {
+        if (v === "editor") setEditorVersion((n) => n + 1);
+        setMode(v as "editor" | "markdown");
+      }}
+      options={[
+        { value: "editor", label: "편집기" },
+        { value: "markdown", label: "마크다운" },
+      ]}
+    />
+  );
 
   return (
     <div className="quest-editor">
@@ -374,10 +410,45 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
         />
       )}
 
-      <div className={`quest-editor-body${canEdit ? "" : " is-readonly"}${canEdit && refOpen ? " has-ref" : ""}`}>
-        {canEdit && (
+      <div
+        className={`quest-editor-body${canEdit ? "" : " is-readonly"}${canEdit && refOpen ? " has-ref" : ""}${canEdit && mode === "editor" ? " is-wysiwyg" : ""}`}
+      >
+        {canEdit && mode === "editor" && (
+          <section className="quest-editor-pane" aria-label="본문">
+            <div className="quest-editor-toolbar" role="toolbar" aria-label="편집 방식">
+              {modeSwitch}
+              <span className="quest-editor-hint">
+                <kbd>/</kbd> 블록 메뉴 · <kbd>Tab</kbd> 들여쓰기 · 그림은 붙여넣기·끌어 놓기로도 올라갑니다
+              </span>
+            </div>
+            <div className="quest-editor-preview">
+              <Suspense fallback={<Spin size="small" />}>
+                <QuestBodyEditor
+                  body={body}
+                  version={editorVersion}
+                  onChange={(md) => {
+                    latest.current = { ...latest.current, body: md };
+                    if (md !== body) edit({ body: md });
+                  }}
+                  resolveUrl={(u) => resolveAttachment(u, urls) ?? u}
+                  uploadImage={async (file) => {
+                    const att = await uploadAttachment(file);
+                    return att ? `att:${att.id}` : null;
+                  }}
+                  uploadFile={async (file) => {
+                    const att = await uploadAttachment(file);
+                    return att ? { url: `att:${att.id}`, name: att.name } : null;
+                  }}
+                />
+              </Suspense>
+              {uploading > 0 && <Spin size="small" className="quest-editor-uploading" />}
+            </div>
+          </section>
+        )}
+        {canEdit && mode === "markdown" && (
           <section className="quest-editor-pane" aria-label="마크다운">
             <div className="quest-editor-toolbar" role="toolbar" aria-label="서식">
+              {modeSwitch}
               <Tooltip title="굵게">
                 <Button size="small" type="text" icon={<BoldOutlined />} onClick={() => wrapWith("**", "굵게")} />
               </Tooltip>
@@ -423,7 +494,8 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
             />
           </section>
         )}
-        <section className="quest-editor-pane is-preview" aria-label="미리 보기">
+        {/* 편집기 모드에서도 숨겨 두고 그린다 — .docx·인쇄가 이 미리 보기를 쓴다. */}
+        <section className="quest-editor-pane is-preview" aria-label="미리 보기" hidden={canEdit && mode === "editor"}>
           {canEdit && <div className="quest-editor-toolbar is-label">미리 보기</div>}
           <div className="quest-editor-preview">
             <div ref={preview} className="quest-markdown">

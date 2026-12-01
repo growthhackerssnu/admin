@@ -1,0 +1,86 @@
+/* 백서 화면 편집기의 편집 중 막대·안내. 편집기 자체 모양은 components/editor/BlockEditor.css. */
+.wp-editor {
+  position: relative;
+}
+
+/* 편집 중 막대: 본문 위에 붙어 따라 내려온다 */
+.wp-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  margin-top: var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-4);
+  border: 1px solid color-mix(in srgb, var(--ds-brand-500) 35%, var(--color-border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  backdrop-filter: blur(6px);
+  font-size: var(--ds-type-body-2);
+}
+.wp-bar-status {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+  font-weight: 600;
+}
+.wp-bar-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ds-brand-500);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-brand-500) 22%, transparent);
+}
+.wp-bar-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+.wp-bar-actions {
+  display: flex;
+  flex: none;
+  gap: var(--ds-space-2);
+}
+.wp-editor kbd {
+  padding: 0 5px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--ds-type-caption);
+  color: var(--color-muted);
+}
+.wp-note {
+  margin: var(--ds-space-2) 0 0;
+  font-size: var(--ds-type-caption);
+  color: var(--color-muted);
+}
+.wp-note svg {
+  display: inline;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+.wp-loading {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* 고칠 수 있는 본문: 테두리만 브랜드색으로, 포커스 때 옅은 고리 */
+.wp-surface {
+  border-color: color-mix(in srgb, var(--ds-brand-500) 45%, var(--color-border));
+  transition: box-shadow 0.15s ease;
+}
+.wp-surface:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-brand-500) 14%, transparent);
+}
+
+@media (max-width: 599px) {
+  .wp-bar-hint {
+    display: none;
+  }
+}

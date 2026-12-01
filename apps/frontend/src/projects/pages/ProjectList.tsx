@@ -132,7 +132,7 @@ export function ProjectList() {
     <AppShell role={me.role} current="projects">
       <main>
         <PageHeader
-          eyebrow="PROJECTS"
+          eyebrow="대외협력"
           title="프로젝트"
           subtitle={`그핵 프로젝트 백서 · ${projects.length}건`}
           actions={
@@ -165,7 +165,6 @@ export function ProjectList() {
             className="project-search"
             placeholder="기업·참여자·산업으로 검색"
             prefix={<SearchOutlined style={{ color: "var(--ds-gray-600)" }} />}
-            size="large"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             allowClear
@@ -173,7 +172,6 @@ export function ProjectList() {
           <Select
             className="project-filter"
             mode="multiple"
-            size="large"
             placeholder="분기"
             value={quarters}
             onChange={setQuarters}
@@ -184,7 +182,6 @@ export function ProjectList() {
           <Select
             className="project-filter"
             mode="multiple"
-            size="large"
             placeholder="기술분류"
             value={technologies}
             onChange={setTechnologies}
@@ -204,6 +201,7 @@ export function ProjectList() {
 
         {filtered.length === 0 ? (
           <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
             description="조건에 맞는 프로젝트가 없습니다"
             style={{ marginTop: 48 }}
           />

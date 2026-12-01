@@ -2,7 +2,19 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Alert, Col, Row, Skeleton, Statistic, Table, Typography } from "antd";
+import {
+  Alert,
+  App as AntApp,
+  Col,
+  InputNumber,
+  Progress,
+  Row,
+  Skeleton,
+  Space,
+  Statistic,
+  Table,
+  Typography,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
@@ -10,6 +22,7 @@ import {
   ApiClientError,
   getCostSummary,
   getMe,
+  setLlmLimit,
   type CostLine,
   type CostSummary,
 } from "../lib/api";
@@ -41,6 +54,10 @@ export function AdminCosts() {
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<CostSummary>();
   const [error, setError] = useState<string>();
+  // 입력 중인 LLM 월 한도. null이면 한도 없음.
+  const [limitInput, setLimitInput] = useState<number | null>(null);
+  const [savingLimit, setSavingLimit] = useState(false);
+  const { message } = AntApp.useApp();
   const accessToken = session?.access_token;
 
   const load = useCallback(async () => {
@@ -48,7 +65,9 @@ export function AdminCosts() {
     setLoading(true);
     setError(undefined);
     try {
-      setSummary(await getCostSummary(accessToken));
+      const next = await getCostSummary(accessToken);
+      setSummary(next);
+      setLimitInput(next.llmLimit.limitUsd);
     } catch (e) {
       setError(
         e instanceof ApiClientError
@@ -72,6 +91,22 @@ export function AdminCosts() {
     if (isAdmin) void load();
   }, [isAdmin, load]);
 
+  async function saveLimit() {
+    if (!accessToken || !summary) return;
+    setSavingLimit(true);
+    try {
+      const llmLimit = await setLlmLimit(accessToken, limitInput);
+      setSummary({ ...summary, llmLimit });
+      void message.success("LLM 월 한도를 저장했습니다.");
+    } catch (e) {
+      void message.error(
+        e instanceof ApiClientError ? e.message : "한도를 저장하지 못했습니다.",
+      );
+    } finally {
+      setSavingLimit(false);
+    }
+  }
+
   if (session === undefined || checking) return <LoadingScreen />;
   if (session === null) return <Navigate to="/login" replace />;
   if (!isAdmin) {
@@ -91,7 +126,7 @@ export function AdminCosts() {
       dataIndex: "category",
       width: 80,
       render: (value: CostLine["category"]) => (
-        <Tag color={value === "llm" ? "purple" : "blue"}>
+        <Tag color={value === "llm" ? undefined : "blue"}>
           {CATEGORY_LABEL[value]}
         </Tag>
       ),
@@ -120,7 +155,7 @@ export function AdminCosts() {
     <AppShell role="admin" current="admin">
       <main>
         <PageHeader
-          eyebrow="COSTS"
+          eyebrow="관리자"
           title="비용"
           subtitle="이번 달 사용량에 공개 단가를 곱한 추정치입니다. 실제 청구 금액과 다를 수 있습니다."
         />
@@ -174,6 +209,13 @@ export function AdminCosts() {
                   />
                 </Col>
               </Row>
+              <LlmLimitPanel
+                limit={summary.llmLimit}
+                value={limitInput}
+                onChange={setLimitInput}
+                onSave={() => void saveLimit()}
+                saving={savingLimit}
+              />
               <Table
                 rowKey="key"
                 dataSource={summary.lines}
@@ -194,5 +236,65 @@ export function AdminCosts() {
         </div>
       </main>
     </AppShell>
+  );
+}
+
+function LlmLimitPanel({
+  limit,
+  value,
+  onChange,
+  onSave,
+  saving,
+}: {
+  limit: CostSummary["llmLimit"];
+  value: number | null;
+  onChange: (value: number | null) => void;
+  onSave: () => void;
+  saving: boolean;
+}) {
+  const percent =
+    limit.limitUsd && limit.limitUsd > 0
+      ? Math.min(100, (limit.spentUsd / limit.limitUsd) * 100)
+      : limit.limitUsd === 0
+        ? 100
+        : 0;
+  return (
+    <div style={{ marginBottom: 24 }}>
+      <Typography.Title level={5}>LLM 월 한도</Typography.Title>
+      {limit.limitUsd === null ? (
+        <Typography.Paragraph type="secondary">
+          한도 없음 · 이번 달 {usd(limit.spentUsd)} 사용
+        </Typography.Paragraph>
+      ) : (
+        <>
+          <Progress
+            percent={Math.round(percent * 10) / 10}
+            status={percent >= 100 ? "exception" : "normal"}
+          />
+          <Typography.Paragraph type="secondary">
+            {usd(limit.spentUsd)} / {usd(limit.limitUsd)}
+            {limit.alerted ? " · 이번 달 50% 알림을 보냈습니다" : ""}
+          </Typography.Paragraph>
+        </>
+      )}
+      <Space wrap>
+        <InputNumber
+          min={0}
+          step={1}
+          prefix="$"
+          placeholder="비워 두면 한도 없음"
+          value={value}
+          onChange={(next) => onChange(typeof next === "number" ? next : null)}
+          style={{ width: 200 }}
+        />
+        <Button type="primary" loading={saving} onClick={onSave}>
+          저장
+        </Button>
+      </Space>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
+        이번 달(UTC) LLM 추정 비용이 한도에 닿으면 Gemini 호출을 멈춥니다. 50%를
+        넘으면 총무·대외협력 팀장에게 Slack DM으로 한 번 알립니다.
+      </Typography.Paragraph>
+    </div>
   );
 }

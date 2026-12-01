@@ -281,6 +281,16 @@ export function mergeFields(
   return { toApp: toApp as Partial<SyncFields>, toNotion: toNotion as Partial<SyncFields>, synced: synced as SyncFields };
 }
 
+/**
+ * 노션에 쓰지 못한 필드(toNotion)는 아직 맞춰지지 않은 것 — 기준을 노션 값으로 둬서 다음 동기화가 앱 값을 다시 쓰게 한다.
+ * 앱 값을 기준으로 남기면 다음 번엔 노션만 바뀐 것처럼 보여 앱 값이 노션 값으로 되돌아간다.
+ */
+export function unwrittenToNotion(merge: MergeResult, notion: SyncFields): MergeResult {
+  const synced: Record<string, unknown> = { ...merge.synced };
+  for (const k of Object.keys(merge.toNotion) as (keyof SyncFields)[]) synced[k] = notion[k];
+  return { ...merge, synced: synced as SyncFields };
+}
+
 /** 저장해 둔 notion_synced_values(JSON) → SyncFields. 모양이 다르면 null(처음 연결처럼 다룬다). */
 export function parseSynced(value: unknown): SyncFields | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -300,8 +310,10 @@ export function toNotionProperties(
   if (fields.stage) out[PROPS.status] = { status: { name: stageToStatus(fields.stage, ctx.hasFutureMeeting) } };
   if (fields.priority !== undefined) out[PROPS.priority] = { select: fields.priority ? { name: priorityLabels[fields.priority] } : null };
   if (fields.quarter) {
-    // 시즌은 지난 기록이라 지우지 않고 더한다.
-    const seasons = [...new Set([...(ctx.currentSeasons ?? []), fields.quarter])];
+    // 시즌은 지난 기록이라 지우지 않고 더한다. 다만 더 늦은 시즌은 뺀다 — 앱은 가장 늦은 시즌을 읽으므로(latestSeason),
+    // 남겨 두면 앞 시즌으로 옮긴 것(예: 27-1Q → 26-4Q)이 다음 동기화에서 되돌아간다.
+    const order = (label: string) => { const s = parseSeason(label); return s ? s.year * 4 + s.quarter : 0; };
+    const seasons = [...new Set([...(ctx.currentSeasons ?? []).filter((l) => order(l) <= order(fields.quarter!)), fields.quarter])];
     out[PROPS.season] = { multi_select: seasons.map((name) => ({ name })) };
   }
   if (fields.meetingAt !== undefined)
