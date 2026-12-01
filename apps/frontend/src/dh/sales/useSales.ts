@@ -1,12 +1,13 @@
+import { useDhParams } from "@/dh/dhRoutes";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+
 import type { Actor } from "../listup/review/contracts";
 import { SalesApi, type SalesBoard } from "./salesApi";
 
 /** 수주 관리 화면 공통: 시즌(주소의 season)과 보드 데이터, 회원 목록. */
 export function useSales() {
   const api = useMemo(() => new SalesApi(), []);
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useDhParams();
   const season = params.get("season") ?? undefined;
   const [board, setBoard] = useState<SalesBoard | null>(null);
   const [error, setError] = useState("");

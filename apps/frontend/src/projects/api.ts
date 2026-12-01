@@ -268,7 +268,7 @@ export async function saveWhitepaperBody(
 
 // 프로필 등 다른 앱에서 백서로 잇는 주소.
 export function projectPath(notionPageId: string): string {
-  return `/projects/${notionPageId}`;
+  return `/dh/projects/${notionPageId}`;
 }
 
 /** 이 백서에 이어진 대협봇 기업과 마지막 연락(대협 권한이 있는 사람만 받는다). */

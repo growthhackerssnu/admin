@@ -1,9 +1,10 @@
+import { useDhParams } from "@/dh/dhRoutes";
 import "@/design-system/workspace.css";
 import "@/design-system/globals.css";
 import "../listup/review/crm.css";
 import "./sales.css";
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Info, MoreHorizontal, Plus } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
@@ -66,7 +67,7 @@ export function SalesPipeline() {
   const [project, setProject] = useState<Deal | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [lostOpen, setLostOpen] = useState(false);
-  const [params] = useSearchParams();
+  const [params] = useDhParams();
   const shared = sharedFiltersOf(params);
   const [adding, setAdding] = useState(false);
 

@@ -16,6 +16,8 @@ import { signOut } from "../../lib/supabase";
 // 이 가드는 "화면 껍데기"를 막는 UX용이다. 데이터 자체는 백엔드가 이미 role별로
 // 막고 있다(예: alumni는 dh API가 403) — 주소창에 /dh를 직접 쳐서 들어와도
 // 데이터는 못 보지만, 화면이 그냥 열리면 혼란스러우니 여기서 안내한다.
+let meCache: { userId: string; me: Me } | undefined;
+
 export function RequireApp({
   app,
   children,
@@ -24,15 +26,22 @@ export function RequireApp({
   children: ReactNode;
 }) {
   const session = useSession();
-  const [me, setMe] = useState<Me>();
+  const userId = session?.user.id;
+  // 탭을 옮길 때마다 /me를 기다리며 스켈레톤이 깜빡이지 않게, 같은 사람의 지난 값을 먼저 쓰고 뒤에서 새로 받는다.
+  const [me, setMe] = useState<Me | undefined>(() =>
+    meCache && meCache.userId === userId ? meCache.me : undefined,
+  );
   const [error, setError] = useState<string>();
 
   const token = session?.access_token;
   useEffect(() => {
-    if (!token) return;
+    if (!token || !userId) return;
+    if (meCache?.userId === userId) setMe(meCache.me);
     (async () => {
       try {
-        setMe(await getMe(token));
+        const next = await getMe(token);
+        meCache = { userId, me: next };
+        setMe(next);
       } catch (e) {
         setError(
           e instanceof ApiClientError
@@ -41,7 +50,7 @@ export function RequireApp({
         );
       }
     })();
-  }, [token]);
+  }, [token, userId]);
 
   if (session === null) return <Navigate to="/login" replace />;
 
@@ -53,7 +62,7 @@ export function RequireApp({
     );
   }
 
-  if (error || !me) {
+  if (!me) {
     return (
       <main>
         <Alert

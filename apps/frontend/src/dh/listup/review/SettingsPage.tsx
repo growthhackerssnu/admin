@@ -1,5 +1,6 @@
+import { useDhParams } from "@/dh/dhRoutes";
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { Spinner } from "@/components/ui/spinner";
@@ -43,7 +44,7 @@ export function SettingsPage({
   excluded?: AutoExcludedRepository;
 }) {
   const role = useAppRole();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useDhParams();
   const section = settingsSection(params.get("section"));
   const [operations, setOperations] = useState<{
     summary: OperationsSummary;

@@ -1,9 +1,10 @@
+import { useDhParams } from "@/dh/dhRoutes";
 import "@/design-system/workspace.css";
 import "@/design-system/globals.css";
 import "../listup/review/crm.css";
 import "./sales.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse
 // 기업 정보·다른 컨택·활동 기록 고치기·기업 합치기는 수주 관리 기업 탭의 기업 상세에서 한다(링크로 연다).
 export function SalesDeal() {
   const role = useAppRole();
-  const [params] = useSearchParams();
+  const [params] = useDhParams();
   const companyId = params.get("company") ?? "";
   const id = params.get("id") ?? "";
   const api = useMemo(() => new SalesApi(), []);
@@ -268,7 +269,7 @@ export function SalesDeal() {
                   {projects.length ? (
                     projects.map((p) => (
                       <span key={p.id} className="sales-muted">
-                        {p.notionPageId ? <Link to={`/projects/${p.notionPageId}`}>{p.title}</Link> : p.title}
+                        {p.notionPageId ? <Link to={`/dh/projects/${p.notionPageId}`}>{p.title}</Link> : p.title}
                         {p.year ? ` · ${String(p.year).slice(2)}-${p.quarter}Q` : ""}
                       </span>
                     ))

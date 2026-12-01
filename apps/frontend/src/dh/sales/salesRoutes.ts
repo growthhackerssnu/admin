@@ -1,6 +1,7 @@
+import { dhHref } from "@/dh/dhRoutes";
 // 수주 관리 주소. 파이프라인(시즌 보드)과 예전 기업 탭(기업 목록)을 한 화면 "파이프라인"으로 합쳤다.
-//   보드:      /dh?view=sales-pipeline
-//   기업 목록: /dh?view=sales-pipeline&lens=companies          (프로젝트 있음: &projects=with)
+//   보드:      /dh/sales/pipeline
+//   기업 목록: /dh/sales/pipeline?lens=companies          (프로젝트 있음: &projects=with)
 // 예전 주소는 이 화면으로 옮긴다(나머지 주소 값 — season·historyCompany 등 — 은 그대로 둔다).
 export type SalesLens = "board" | "companies";
 
@@ -44,5 +45,5 @@ export function lensHref(params: URLSearchParams, lens: SalesLens): string {
   if (lens === "companies") next.set("lens", "companies");
   else if (params.get("season")) next.set("season", params.get("season")!);
   for (const key of sharedFilterKeys) if (params.get(key)) next.set(key, params.get(key)!);
-  return `/dh?${next}`;
+  return dhHref(next);
 }

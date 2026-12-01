@@ -1,6 +1,7 @@
+import { useDhParams } from "@/dh/dhRoutes";
 import { PersonName, RoundAvatar } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Plus, ArrowLeft, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -227,7 +228,7 @@ export function HistoryWorkspace({
   };
   const [addingDeal, setAddingDeal] = useState(false);
   // 두 보기 공통 필터(검색어·담당자·우선순위 1–2)는 주소에 있다. 바뀌면 이 목록의 조회 조건에 넣는다.
-  const [params] = useSearchParams();
+  const [params] = useDhParams();
   const shared = sharedFiltersOf(params);
   useEffect(() => {
     const priority = shared.top ? ("top" as const) : undefined;
@@ -1397,7 +1398,7 @@ export function HistoryWorkspace({
                   <footer className="hw-composer-footer hw-footer-note">
                     <p className="hw-muted">
                       대협봇 메시지는 수주 회차가 열려 있을 때 쓸 수 있어요.{" "}
-                      {data.canManage ? <Link to="/dh?view=settings">대협 설정에서 회차 열기</Link> : "팀장에게 회차를 열어 달라고 해 주세요."}
+                      {data.canManage ? <Link to="/dh/settings">대협 설정에서 회차 열기</Link> : "팀장에게 회차를 열어 달라고 해 주세요."}
                     </p>
                   </footer>
                 )}
@@ -1505,7 +1506,7 @@ function ProjectItem({
       {p.notionPageId && (
         <>
           {safeUrl(p.resultUrl) && " · "}
-          <Link to={`/projects/${p.notionPageId}`}>프로젝트 백서 보기</Link>
+          <Link to={`/dh/projects/${p.notionPageId}`}>프로젝트 백서 보기</Link>
         </>
       )}
     </article>
