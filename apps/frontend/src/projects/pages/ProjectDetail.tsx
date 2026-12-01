@@ -138,7 +138,7 @@ export function ProjectDetail() {
           <ProjectThumbnail project={view} className="project-hero-thumb" />
           <div>
             <div className="hr-eyebrow">
-              WHITEPAPER{view.quarter ? ` · ${view.quarter}` : ""}
+              백서{view.quarter ? ` · ${view.quarter}` : ""}
             </div>
             <Typography.Title level={3} className="hr-page-title">
               {view.title}

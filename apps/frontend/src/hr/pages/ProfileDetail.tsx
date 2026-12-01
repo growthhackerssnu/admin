@@ -151,7 +151,7 @@ export function ProfileDetail() {
         <div className="profile-header section-gap">
           <PersonAvatar src={person.profileImageUrl} size={phone ? 88 : 120} />
           <div>
-            <Typography.Title level={3} style={{ marginBottom: 4 }}>
+            <Typography.Title level={3} className="hr-page-title">
               {person.name}
             </Typography.Title>
             <Typography.Text type="secondary">

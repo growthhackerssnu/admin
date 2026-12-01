@@ -25,7 +25,7 @@ export default function Approvals() {
   return (
     <AppShell role={role} current="approvals">
       <main>
-        <PageHeader title="승인 요청" subtitle="그핵드인 프로필 수정과 프로젝트 공개 소개를 PR팀이 검토합니다." />
+        <PageHeader eyebrow="PR" title="승인 요청" subtitle="그핵드인 프로필 수정과 프로젝트 공개 소개를 PR팀이 검토합니다." />
         <Tabs
           activeKey={params.get("tab") ?? "profiles"}
           onChange={(tab) => setParams({ tab }, { replace: true })}

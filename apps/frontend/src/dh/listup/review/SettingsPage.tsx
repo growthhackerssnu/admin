@@ -199,6 +199,7 @@ export function SettingsPage({ repository }: { repository: SettingsRepository })
     <AppShell role={role} current="dhSettings">
     <main className="uw-ops uw-settings">
         <PageHeader
+          eyebrow="대외협력"
           title="대협 설정"
           subtitle="수주 분기, 수주 관리 목표·킥오프, 검토 큐와 배정, 메일 양식, 발신 정보, 노션 연동을 관리합니다."
         />

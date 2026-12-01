@@ -102,7 +102,7 @@
 .notion-body code {
   font-size: 0.9em;
   padding: 0.1em 0.35em;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--ds-brand-300);
   background: var(--ds-brand-900);
 }
@@ -117,7 +117,7 @@
   gap: var(--ds-space-3);
   padding: var(--ds-space-4) var(--ds-space-5);
   margin: 0 0 var(--ds-space-4);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--ds-brand-900);
   border: 1px solid color-mix(in srgb, var(--ds-brand-800) 60%, transparent);
 }
@@ -151,7 +151,7 @@
 .notion-toggle {
   margin: 0 0 var(--ds-space-2);
   padding: var(--ds-space-2) var(--ds-space-3);
-  border-radius: 10px;
+  border-radius: var(--radius);
   border: 1px solid var(--color-border);
 }
 .notion-toggle > summary {
@@ -170,7 +170,7 @@
 
 .notion-code {
   padding: var(--ds-space-3) var(--ds-space-4);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--ds-brand-100);
   color: var(--ds-brand-900);
   overflow-x: auto;
@@ -192,7 +192,7 @@
   max-width: 100%;
   height: auto;
   margin: 0 auto;
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .notion-image figcaption {
   margin-top: var(--ds-space-1);
@@ -205,7 +205,7 @@
   overflow-x: auto;
   margin: 0 0 var(--ds-space-4);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .notion-table {
   border-collapse: collapse;
@@ -244,7 +244,7 @@
 }
 .notion-retro-person {
   border: 1px solid var(--color-border);
-  border-radius: 14px;
+  border-radius: var(--radius);
   padding: var(--ds-space-4) var(--ds-space-5) var(--ds-space-5);
   background: var(--color-surface);
 }
@@ -274,7 +274,7 @@
 .notion-retro-aspect {
   min-width: 0;
   padding: var(--ds-space-3) var(--ds-space-4);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--ds-brand-900) 70%, transparent);
   font-size: 0.9375rem;
   line-height: 1.65;
@@ -293,8 +293,8 @@
   display: inline-block;
   margin-bottom: var(--ds-space-1);
   padding: 1px 10px;
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--radius-md);
+  font-size: var(--ds-type-caption);
   font-weight: 700;
 }
 .notion-retro-label.is-good {
@@ -336,7 +336,7 @@
 }
 .notion-column {
   padding: var(--ds-space-3) var(--ds-space-4);
-  border-radius: 12px;
+  border-radius: var(--radius);
   border: 1px solid var(--color-border);
 }
 .notion-column > :first-child {

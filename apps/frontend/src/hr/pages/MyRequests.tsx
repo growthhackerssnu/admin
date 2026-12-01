@@ -79,12 +79,13 @@ export function MyRequests() {
   return (
     <AppShell role={me.role} current="hr">
       <main>
-        <PageHeader eyebrow="ALUMNI DIRECTORY" title="내 수정 요청" />
+        <PageHeader eyebrow="HR" title="내 수정 요청" />
 
         <HrNav me={me} />
 
         {requests.length === 0 ? (
           <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
             description="제출한 수정 요청이 없습니다"
             style={{ marginTop: 48 }}
           />

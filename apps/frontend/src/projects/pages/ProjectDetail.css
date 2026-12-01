@@ -6,7 +6,7 @@
 .project-hero .project-hero-thumb {
   flex: 0 0 240px;
   border: 1px solid var(--color-border);
-  border-radius: var(--hr-radius-card, 14px);
+  border-radius: var(--radius);
 }
 .project-hero .hr-badge {
   display: inline-block;
@@ -30,7 +30,7 @@
 .project-public {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--hr-radius-card, 14px);
+  border-radius: var(--radius);
   padding: var(--ds-space-5) var(--ds-space-6);
 }
 .project-public-headline {
@@ -47,7 +47,7 @@
 .project-body {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--hr-radius-card, 14px);
+  border-radius: var(--radius);
   padding: var(--ds-space-5) var(--ds-space-6);
 }
 
@@ -58,11 +58,11 @@
   gap: var(--ds-space-3);
   background: var(--color-surface);
   border: 1px dashed var(--color-border);
-  border-radius: var(--hr-radius-card, 14px);
+  border-radius: var(--radius);
   padding: var(--ds-space-5) var(--ds-space-6);
 }
 .project-locked-icon {
-  font-size: 20px;
+  font-size: var(--ds-type-headline-6);
   color: var(--color-muted);
   margin-top: 2px;
 }

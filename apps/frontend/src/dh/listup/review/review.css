@@ -103,7 +103,7 @@
   font: inherit;
   color: var(--rv-ink);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius);
   padding: 9px 11px;
   background: var(--background);
   max-width: 100%;
@@ -151,7 +151,7 @@
 .rv-brand > span {
   background: var(--ds-text-strong);
   color: var(--background);
-  border-radius: 9px;
+  border-radius: var(--radius);
   width: 30px;
   height: 30px;
   display: grid;
@@ -216,7 +216,7 @@
 }
 .rv-nav b {
   background: var(--ds-gray-100);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: var(--ds-type-caption);
   padding: 1px 6px;
   margin-left: 5px;
@@ -363,7 +363,7 @@
 .rv-badge {
   display: inline-block;
   font-size: var(--ds-type-caption);
-  border-radius: 5px;
+  border-radius: var(--radius-md);
   background: var(--ds-gray-100);
   padding: 3px 8px;
   color: var(--ds-gray-700);
@@ -435,13 +435,13 @@
   background: var(--ds-gray-100);
   color: var(--ds-action-reject);
   padding: 12px 15px;
-  border-radius: 7px;
+  border-radius: var(--radius);
   margin-bottom: 12px !important;
   font-size: var(--ds-type-body-2);
 }
 .rv-callout {
   background: var(--ds-gray-100);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 15px;
   font-size: var(--ds-type-body-2);
   margin-block: 15px !important;
@@ -455,7 +455,7 @@
   padding: 12px;
   background: var(--ds-gray-100);
   color: var(--ds-gray-700);
-  border-radius: 7px;
+  border-radius: var(--radius);
   margin-block: 12px !important;
 }
 .rv-drawer {
@@ -588,7 +588,7 @@
 .rv-unknown {
   background: var(--ds-surface-canvas);
   padding: 17px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   color: var(--ds-gray-700);
   font-size: var(--ds-type-caption);
 }
@@ -676,7 +676,7 @@
   padding: 16px 18px;
   background: var(--ds-surface-canvas);
   margin-top: 12px;
-  border-radius: 7px;
+  border-radius: var(--radius);
 }
 .rv-run article p {
   font-size: var(--ds-type-caption);
@@ -696,7 +696,7 @@
 .rv-paper {
   background: var(--background);
   border: 1px solid var(--rv-line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   overflow: hidden;
   min-height: 570px;
 }
@@ -768,7 +768,7 @@
   gap: var(--layout-field-gap);
   padding: var(--layout-control-gap);
   background: var(--ds-surface-canvas);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .rv-quarter-fields > button {
   grid-column: 1/-1;
@@ -927,7 +927,7 @@
   text-align: left;
   padding: 10px 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   font-size: var(--ds-type-body-2);
   color: var(--ds-gray-700);
 }
@@ -1017,7 +1017,7 @@
 }
 .rv-table-wrap {
   border: 1px solid var(--rv-line);
-  border-radius: 7px;
+  border-radius: var(--radius);
 }
 .rv-app tbody tr:hover {
   background: var(--ds-surface-canvas);
@@ -1041,7 +1041,7 @@
 }
 .rv-badge {
   background: var(--ds-gray-100);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: var(--ds-type-caption);
   padding: 2px 7px;
 }
@@ -1115,14 +1115,14 @@
   top: 20px;
 }
 .rv-message-aside .rv-card {
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: var(--layout-inset);
 }
 .rv-message-aside .rv-card h2 {
   font-size: var(--ds-type-body-2);
 }
 .rv-paper {
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .rv-paper-head {
   padding: var(--layout-field-gap) var(--layout-inset);
@@ -1501,7 +1501,7 @@
 .rv-evidence article:target {
   background: var(--ds-gray-100);
   outline: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .rv-focus .rv-evidence blockquote {
   padding: 0 0 0 20px;

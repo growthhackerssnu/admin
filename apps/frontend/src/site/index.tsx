@@ -195,6 +195,7 @@ export default function SiteEditor() {
     <AppShell role={role} current="site">
       <main className="pr-editor">
         <PageHeader
+          eyebrow="PR"
           title="홈페이지"
           subtitle={
             <>

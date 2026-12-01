@@ -91,7 +91,7 @@ export function AdminCosts() {
       dataIndex: "category",
       width: 80,
       render: (value: CostLine["category"]) => (
-        <Tag color={value === "llm" ? "purple" : "blue"}>
+        <Tag color={value === "llm" ? undefined : "blue"}>
           {CATEGORY_LABEL[value]}
         </Tag>
       ),
@@ -120,7 +120,7 @@ export function AdminCosts() {
     <AppShell role="admin" current="admin">
       <main>
         <PageHeader
-          eyebrow="COSTS"
+          eyebrow="관리자"
           title="비용"
           subtitle="이번 달 사용량에 공개 단가를 곱한 추정치입니다. 실제 청구 금액과 다를 수 있습니다."
         />

@@ -765,7 +765,7 @@ export function AdminMembers() {
     <AppShell role="admin" current="admin">
       <main>
         <PageHeader
-          eyebrow="MEMBER ADMIN"
+          eyebrow="관리자"
           title="회원 관리"
           subtitle="기수, 이름, 이메일, 권한, 가입일, 최근 접속일 · 권한·운영팀·상태 칸을 누르면 그 자리에서 고칠 수 있습니다(운영팀은 고르는 즉시 저장)"
         />

@@ -323,7 +323,7 @@ export function AdminGhbotTokens() {
     <AppShell role="admin" current="admin">
       <main>
         <PageHeader
-          eyebrow="GH BOT ACCESS"
+          eyebrow="관리자"
           title="GH Bot API 키 발급"
           subtitle="활성 acting 회원만 발급 대상입니다. 마스킹된 토큰을 클릭하면 원문을 복사할 수 있습니다."
         />

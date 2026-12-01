@@ -21,7 +21,7 @@
   gap: 6px;
   max-width: 100%;
   padding: 2px 4px 2px 2px;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--ds-gray-100);
   color: var(--ds-text-strong, inherit);
   line-height: 20px;
@@ -67,14 +67,14 @@
   border-radius: var(--radius-md, 6px);
   background: var(--popover, var(--background));
   color: var(--popover-foreground, inherit);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  box-shadow: 0 8px 24px var(--ds-shadow);
 }
 .chip-picker__list li {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .chip-picker__list li.is-active { background: var(--accent, var(--ds-gray-100)); }

@@ -215,6 +215,7 @@ export default function Quests() {
     <AppShell role={role} current="quest">
       <main className="quest-page">
         <PageHeader
+          eyebrow="HR"
           title="퀘스트"
           subtitle={
             canEdit
@@ -226,7 +227,7 @@ export default function Quests() {
         {error ? (
           <Alert type="error" showIcon message={error} />
         ) : !hasFiles ? (
-          <Empty description="드라이브에서 찾은 퀘스트가 없습니다." style={{ marginTop: 48 }} />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="드라이브에서 찾은 퀘스트가 없습니다." style={{ marginTop: 48 }} />
         ) : (
           <QuestBrowser
             groups={merged}

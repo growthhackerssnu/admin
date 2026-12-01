@@ -231,6 +231,7 @@ export function AdminQueue({ embedded = false }: { embedded?: boolean } = {}) {
 
         {filtered.length === 0 ? (
           <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
             description="조건에 맞는 요청이 없습니다"
             style={{ marginTop: 48 }}
           />
@@ -347,7 +348,7 @@ export function AdminQueue({ embedded = false }: { embedded?: boolean } = {}) {
   return (
     <AppShell role={me.role} current="hr">
       <main>
-        <PageHeader eyebrow="ALUMNI DIRECTORY" title="승인 큐" />
+        <PageHeader eyebrow="HR" title="승인 큐" />
         <HrNav me={me} />
         {body}
       </main>
