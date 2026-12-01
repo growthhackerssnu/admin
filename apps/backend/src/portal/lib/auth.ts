@@ -37,7 +37,7 @@ export function requireAdmin(member: Member) {
 // rewrite하므로 상대 경로면 충분하다(로컬에서 앱별로 다른 포트로 띄울 때는
 // 프론트의 VITE_DH_URL/VITE_HR_URL로 오버라이드한다).
 export function redirectPathFor(role: Member["role"]): string {
-  if (role === "admin") return "/admin";
-  if (role === "acting") return "/dh";
-  return "/hr";
+  if (role === "admin") return "/admin/members";
+  if (role === "acting") return "/dh/discovery";
+  return "/hr/directory";
 }

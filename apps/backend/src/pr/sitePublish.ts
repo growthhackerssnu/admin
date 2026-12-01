@@ -7,7 +7,8 @@
 import { stagingStatus } from "./staging";
 import { prisma } from "@/lib/prisma";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
-import { loadPublicProjects, savePublicProjects, type PublicProjectRecord } from "@/hr/lib/publicProjects";
+import { loadPublicProjects, normalizeId, savePublicProjects, type PublicProjectRecord } from "@/hr/lib/publicProjects";
+import { addPublishedProjectsToProfiles } from "@/hr/lib/profileProjects";
 import { ApiError } from "@/nut/lib/errors";
 
 export const HOME = "home";
@@ -91,13 +92,13 @@ async function makeLive(home: object | null, projects: PublicProjectRecord[] | n
 export async function publishDraft(by: string) {
   const [homeDraft, projectsDraft] = await Promise.all([read(HOME_DRAFT), read(PROJECTS_DRAFT)]);
   if (!homeDraft && !projectsDraft) throw new ApiError("BAD_REQUEST", "공개할 변경이 없습니다.");
-  await makeLive(
-    (homeDraft?.data as object | undefined) ?? null,
-    projectsDraft ? (projectsDraft.data as unknown as PublicProjectRecord[]) : null,
-    by,
-    "publish",
-  );
+  const projects = projectsDraft ? (projectsDraft.data as unknown as PublicProjectRecord[]) : null;
+  const wasLive = new Set((await loadPublicProjects(true)).map((r) => normalizeId(r.notionPageId)));
+  await makeLive((homeDraft?.data as object | undefined) ?? null, projects, by, "publish");
   await prisma.prSiteContent.deleteMany({ where: { key: { in: [HOME_DRAFT, PROJECTS_DRAFT] } } });
+  // 처음 공개된 프로젝트는 참여인원의 그핵드인 Projects에 줄을 붙인다(링크는 프로필 화면이 단다). 실패해도 공개는 됐다.
+  const fresh = (projects ?? []).filter((r) => !wasLive.has(normalizeId(r.notionPageId)));
+  await addPublishedProjectsToProfiles(fresh).catch((error) => console.error("[site-publish] 프로필 Projects 줄 붙이기 실패", error));
 }
 
 export async function discardDraft() {

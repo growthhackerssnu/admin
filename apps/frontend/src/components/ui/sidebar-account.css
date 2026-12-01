@@ -117,4 +117,3 @@
 
 .ds-account__avatar--photo { object-fit: cover; background: var(--ds-gray-200); }
 /* admin(공용 계정)은 사람이 아니라 학회 — GH 글자 마크 */
-.ds-account__avatar--gh { background: var(--ds-brand-500, #1671d9); color: #fff; font-weight: 800; font-size: 11px; letter-spacing: -0.02em; }

@@ -191,19 +191,19 @@ export function cohortToAlumni(token: string, cohort: number) {
   });
 }
 
-// 새 학회원 등록(admin): 그핵드인 노션 페이지와 acting 회원을 같이 만든다.
-export function addMember(
-  token: string,
-  input: { name: string; cohort: number; email: string },
-) {
-  return request<{ id: string; notionPageId: string }>(
-    "/api/v1/admin/members",
-    {
-      method: "POST",
-      token,
-      body: JSON.stringify(input),
-    },
-  );
+export type Invitee = { email: string; name: string; cohort: number };
+export type InviteResult = Invitee & {
+  status: "invited" | "registered" | "exists" | "failed";
+  message?: string;
+};
+
+// 회원 일괄 초대(관리자·HR 팀장): 사람마다 그핵드인 프로필과 회원을 만들고 초대 메일을 보낸다.
+export function inviteMembers(token: string, people: Invitee[]) {
+  return request<{ results: InviteResult[] }>("/api/v1/admin/members", {
+    method: "POST",
+    token,
+    body: JSON.stringify({ people }),
+  });
 }
 
 export function deactivateMembers(token: string, memberIds: string[]) {

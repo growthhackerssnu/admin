@@ -1,7 +1,6 @@
 import { Dropdown } from "antd";
 import { Eye } from "lucide-react";
 import { getViewAs, setViewAs, VIEW_AS_OPTIONS, viewAsLabel } from "@/lib/viewAs";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "./sidebar";
 import "./view-as.css";
 
 const menu = {
@@ -17,19 +16,18 @@ const menu = {
   onClick: ({ key }: { key: string }) => setViewAs(key),
 };
 
-/** admin 사이드바 맨 아래: 다른 권한으로 보기를 시작한다. */
-export function ViewAsMenu() {
+/** admin 사이드바 맨 아래 계정 줄에 마우스를 올리면(또는 키보드로 들어가면) 그 위에 뜨는 "다른 권한으로 보기".
+ * 사이드바 탭과 헷갈리지 않게 탭이 아닌 작은 떠 있는 버튼 모양이다(view-as.css .view-as-hover). */
+export function ViewAsHover() {
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <Dropdown menu={menu} trigger={["click"]} placement="topLeft">
-          <SidebarMenuButton tooltip="다른 권한으로 보기">
-            <Eye />
-            <span>다른 권한으로 보기</span>
-          </SidebarMenuButton>
-        </Dropdown>
-      </SidebarMenuItem>
-    </SidebarMenu>
+    <div className="view-as-hover">
+      <Dropdown menu={menu} trigger={["click"]} placement="topLeft">
+        <button type="button">
+          <Eye size={14} aria-hidden />
+          <span>다른 권한으로 보기</span>
+        </button>
+      </Dropdown>
+    </div>
   );
 }
 

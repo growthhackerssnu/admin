@@ -1,0 +1,4 @@
+.mypage-section { margin-top: var(--ds-space-6, 32px); }
+.mypage-todos { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.mypage-todos li { display: flex; gap: 8px; align-items: baseline; }
+.mypage-todos span { color: var(--ds-gray-600); }

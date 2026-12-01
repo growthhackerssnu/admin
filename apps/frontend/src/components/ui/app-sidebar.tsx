@@ -1,5 +1,6 @@
 import {
   Archive,
+  UserRound,
   Eye,
   FolderX,
   ClipboardCheck,
@@ -41,14 +42,15 @@ import {
   SidebarFooter,
 } from "./sidebar";
 import type { ReactNode } from "react";
-import { ViewAsMenu } from "./view-as";
 import { SidebarAccount } from "./sidebar-account";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
+import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
 import { useNotifications } from "./use-notifications";
 import { useNavAccess } from "./use-nav-access";
 
 const icons: Record<AppKey, typeof Wallet> = {
+  mypage: UserRound,
   admin: ShieldCheck,
   dh: Handshake,
   dhSales: ListChecks,
@@ -201,7 +203,8 @@ export function AppSidebar({
     <>
       {appearance === "rail" ? (
         <SidebarHeader className="ds-app-rail-brand">
-          <BrandLogo variant="signature-blue" width={32} />
+          {/* 접힌 레일은 GH 앱 아이콘(펼치면 아래 가로형 로고로 바뀐다 — workspace-section-sidebar.css) */}
+          <img data-variant="signature-blue" src={appIcon} width={32} height={32} alt="GH 어드민" style={{ borderRadius: 8 }} />
           <BrandLogo variant="inline-blue" width={160} decorative />
         </SidebarHeader>
       ) : (
@@ -231,12 +234,10 @@ export function AppSidebar({
           />
         )}
       </SidebarContent>
-      {/* 앱 전용 링크 → (진짜 admin만) 다른 권한으로 보기 → 테마·계정·로그아웃.
-          다른 권한으로 보는 중이면 role이 이미 바뀌어 있고, 화면 아래 막대로 돌아간다. */}
+      {/* 앱 전용 링크 → 테마·계정·로그아웃. (진짜 admin의) 다른 권한으로 보기는 계정 줄에 올리면 그 위에 뜬다(SidebarAccount). */}
       {appearance !== "rail" && (
         <SidebarFooter>
           {footer}
-          {role === "admin" && <ViewAsMenu />}
           <SidebarAccount role={role} />
         </SidebarFooter>
       )}

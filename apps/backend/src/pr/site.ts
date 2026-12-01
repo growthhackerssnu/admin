@@ -100,25 +100,24 @@ export function toSitePeople(people: PersonSummary[], acting: Set<string>, setti
   const actingIds = new Set([...acting].map(norm));
   const isActing = (person: PersonSummary) => actingIds.has(norm(person.notionPageId));
   const operating = operatingCohortOf(people, acting, settings);
+  // 운영 기수와 그 이전 기수(알럼나이 포함)는 직책을 보여 주고 같은 기수 안에서 직책 순으로 둔다.
   // 운영 기수보다 새 기수는 선출만 됐고 임기 전이라 직책을 보여 주지 않고 이름순으로만 둔다.
   const shownPosition = (person: PersonSummary) =>
-    (isActing(person) && person.cohort <= operating && person.position?.split("/")[0]!.trim()) || null;
+    (person.cohort <= operating && person.position?.split("/")[0]!.trim()) || null;
+  const rank = (person: PersonSummary) => positionRank(shownPosition(person) && person.position);
   return [...people]
-    // ghsnu.com MEMBERS와 같은 순서: acting(기수 오름차순 → 같은 기수 안에서 임원 → 이름순) 다음 알럼나이(최근 기수부터, 이름순).
-    // 알럼나이의 노션 직책은 지난 이력이라 순서에 쓰지 않는다.
+    // ghsnu.com MEMBERS와 같은 순서: acting(기수 오름차순) 다음 알럼나이(최근 기수부터). 같은 기수 안에서는 임원 → 이름순.
     .sort((a, b) => {
       const actingA = isActing(a);
       const actingB = isActing(b);
       if (actingA !== actingB) return actingA ? -1 : 1;
-      if (actingA)
-        return a.cohort - b.cohort || positionRank(shownPosition(a) && a.position) - positionRank(shownPosition(b) && b.position) || a.name.localeCompare(b.name, "ko");
-      return b.cohort - a.cohort || a.name.localeCompare(b.name, "ko");
+      return (actingA ? a.cohort - b.cohort : b.cohort - a.cohort) || rank(a) - rank(b) || a.name.localeCompare(b.name, "ko");
     })
     .map((person) => ({
       id: person.notionPageId,
       name: person.name,
       cohort: person.cohort,
-      // 알럼나이에겐 지난 직책을, 임기 전 새 기수에겐 당선 직책을 붙이지 않는다.
+      // 임기 전 새 기수에겐 당선 직책을 붙이지 않는다.
       position: shownPosition(person),
       acting: isActing(person),
       department: person.department,
