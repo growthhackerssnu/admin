@@ -106,7 +106,7 @@ export interface PublicRequest {
 export interface ProjectDetail extends Project {
   publicInfo: PublicInfo | null;
   publicRequest: PublicRequest | null;
-  /** PM·참여인원·한줄설명·분류·분기를 고칠 수 있는지(관리자·대외협력 팀장·이 프로젝트의 운영진 참여자) */
+  /** PM·참여인원·한줄설명·분류·분기·백서 본문을 고칠 수 있는지(관리자·대외협력 팀장·이 프로젝트의 운영진 참여자) */
   canEdit?: boolean;
   notionUrl?: string;
   blocks?: WhitepaperBlock[];
@@ -237,6 +237,30 @@ export async function updateProject(
   });
   details.delete(`${userId}:${notionPageId}`);
   lastLists.clear();
+}
+
+/** 백서 본문 편집용 글(서버 whitepaperBody.ts 형식). keptCount: 손대지 않는 [[보존 …]] 줄 수. */
+export interface WhitepaperBodySource {
+  source: string;
+  keptCount: number;
+}
+
+export function getWhitepaperBody(notionPageId: string): Promise<WhitepaperBodySource> {
+  return request(`/api/v1/whitepapers/${notionPageId}/body`);
+}
+
+/** base는 편집을 시작할 때 받은 source. 그 사이 Notion에서 바뀌었으면 서버가 거절한다. */
+export async function saveWhitepaperBody(
+  notionPageId: string,
+  userId: string,
+  base: string,
+  source: string,
+): Promise<void> {
+  await request(`/api/v1/whitepapers/${notionPageId}/body`, {
+    method: "PUT",
+    body: JSON.stringify({ base, source }),
+  });
+  details.delete(`${userId}:${notionPageId}`);
 }
 
 // 프로필 등 다른 앱에서 백서로 잇는 주소.

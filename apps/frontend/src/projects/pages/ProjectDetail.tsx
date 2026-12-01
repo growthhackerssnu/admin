@@ -33,6 +33,7 @@ import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
 import { ProjectEditModal } from "../components/ProjectForm";
+import { WhitepaperEditModal } from "../components/WhitepaperEditor";
 
 // 프로젝트 상세(/projects/:notionPageId) — 개요(분기·산업·기술·PM·참여인원)와 홈페이지
 // 공개 소개는 누구나, 백서(내부 문서) 본문은 볼 수 있는 사람(canRead)에게만 보여준다. 못 보는 경우 서버가 본문을
@@ -55,6 +56,7 @@ export function ProjectDetail() {
   const [error, setError] = useState<string>();
   const [dh, setDh] = useState<DhCompanyLink | null>(null);
   const [editing, setEditing] = useState(false);
+  const [editingBody, setEditingBody] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -154,7 +156,7 @@ export function ProjectDetail() {
             {project?.canEdit && (
               <div>
                 <Button size="small" onClick={() => setEditing(true)}>
-                  정보·사람 연결 수정
+                  정보·분류·사람 연결 수정
                 </Button>
               </div>
             )}
@@ -218,8 +220,25 @@ export function ProjectDetail() {
             )}
 
             <h2 className="project-section-title">
-              백서 <span className="project-section-note">내부 문서</span>
+              백서 <span className="project-section-note">내부 문서</span>{" "}
+              {project.canEdit && project.canRead && (
+                <Button size="small" onClick={() => setEditingBody(true)}>
+                  백서 편집
+                </Button>
+              )}
             </h2>
+            {editingBody && (
+              <WhitepaperEditModal
+                notionPageId={project.notionPageId}
+                userId={session.user.id}
+                notionUrl={project.notionUrl}
+                onClose={() => setEditingBody(false)}
+                onSaved={() => {
+                  setEditingBody(false);
+                  setReload((n) => n + 1);
+                }}
+              />
+            )}
             {project.canRead ? (
               <>
                 <article className="project-body notion-body section-gap">
