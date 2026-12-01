@@ -67,3 +67,7 @@ jobs:
       # staging을 올리면(no_traffic) 그때 운영 리비전에 트래픽이 고정된다. main 배포는 항상 새 리비전이 100% 받게 되돌린다.
       - if: github.ref_name == 'main'
         run: gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-latest --quiet
+
+      # 새 Inngest 함수(크론·이벤트)는 앱을 다시 등록해야 Inngest가 안다. 안 하면 새 함수가 조용히 안 돈다(2026-12 노션 수주 동기화).
+      - if: github.ref_name == 'main'
+        run: curl -fsS -X PUT https://admin-backend-ebyvikzkma-du.a.run.app/api/inngest
