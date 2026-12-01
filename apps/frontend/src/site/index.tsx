@@ -25,6 +25,7 @@ import {
   type SiteLists,
   type WhitepaperOption,
 } from "./content";
+import { AnnouncementsEditor, FaqEditor, FilesEditor } from "./BoardsEditor";
 import { ProjectRequests } from "./ProjectRequests";
 import { ProjectsEditor, useFilePicker, useImageUpload } from "./ProjectsEditor";
 import "./editor.css";
@@ -181,6 +182,11 @@ export default function SiteEditor() {
       setSaving(false);
     }
   }
+
+  const edit = (next: SiteContent) => {
+    setContent(next);
+    setDirty(true);
+  };
 
   const current = SITE_PAGES.find((p) => p.file === file) ?? SITE_PAGES[0];
   const editedBlocks = Object.keys(content.pages[current.page] ?? {});
@@ -344,6 +350,24 @@ export default function SiteEditor() {
                         </p>
                       )}
                     </div>
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="announcements">
+                <AccordionTrigger className="py-2">{`공지 (${content.boards?.announcements.length ?? 0})`}</AccordionTrigger>
+                <AccordionContent>
+                  <AnnouncementsEditor content={content} onChange={edit} />
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="faq">
+                <AccordionTrigger className="py-2">{`FAQ (${content.boards?.faq.length ?? 0})`}</AccordionTrigger>
+                <AccordionContent>
+                  <FaqEditor content={content} onChange={edit} />
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="files">
+                <AccordionTrigger className="py-2">내려받기 파일</AccordionTrigger>
+                <AccordionContent>
+                  <FilesEditor content={content} onChange={edit} />
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="members">

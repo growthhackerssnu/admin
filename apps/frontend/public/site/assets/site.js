@@ -251,14 +251,15 @@
       img.src = portrait;
     });
   }
-  var memberState = { people: [], cohort: null, shown: 0 };
+  // 멤버 목록은 기수 단위로 끊어 보여 준다: 처음 두 기수, LOAD MORE마다 두 기수씩 더(목록 순서 = acting 기수 → 최근 알럼나이 기수).
+  var COHORTS_PER_PAGE = 2;
+  var memberState = { people: [], cohort: null, shown: COHORTS_PER_PAGE };
   function renderPeople(people) {
     var block = document.querySelector('[data-linked="members"]');
     if (!block) return;
     var loadMore = block.querySelector(".gallery-loadmore");
-    var pageSize = Number((loadMore && loadMore.getAttribute("data-view")) || 27);
     memberState.people = people;
-    memberState.shown = pageSize;
+    memberState.shown = COHORTS_PER_PAGE;
 
     var list = block.querySelector(".cl-gcate-list");
     if (list && !list._ghsTemplate) {
@@ -268,7 +269,7 @@
         if (!a) return;
         event.preventDefault();
         memberState.cohort = a.getAttribute("data-cohort") ? Number(a.getAttribute("data-cohort")) : null;
-        memberState.shown = pageSize;
+        memberState.shown = COHORTS_PER_PAGE;
         drawTabs();
         drawPeople();
       });
@@ -276,7 +277,7 @@
     if (loadMore && !loadMore._ghsBound) {
       loadMore._ghsBound = true;
       loadMore.addEventListener("click", function () {
-        memberState.shown += pageSize;
+        memberState.shown += COHORTS_PER_PAGE;
         drawPeople();
       });
     }
@@ -301,7 +302,10 @@
       var filtered = memberState.people.filter(function (p) {
         return memberState.cohort === null || p.cohort === memberState.cohort;
       });
-      var visible = filtered.slice(0, memberState.shown);
+      var order = [];
+      filtered.forEach(function (p) { if (order.indexOf(p.cohort) === -1) order.push(p.cohort); });
+      var shownCohorts = order.slice(0, memberState.shown);
+      var visible = filtered.filter(function (p) { return shownCohorts.indexOf(p.cohort) !== -1; });
       fillGallery("members", visible, function (el, person) {
         var link = el.querySelector("a");
         if (link) {
@@ -611,33 +615,265 @@
     item.after(row);
   }
 
-  // INTRODUCTION Members·Projects: 화면에 들어오면 0부터 최종 숫자까지 룰렛처럼 돌다가 멈춘다.
+  // ---------- 움직임 ----------
+  // 화면에 들어올 때마다 다시 움직인다. 반쯤 걸친 채 오르내릴 땐 다시 부르지 않고, 완전히 나갔다 들어와야 또 부른다.
+  // 움직임 줄이기(prefers-reduced-motion)면 움직이지 않고 최종 상태로 그린다.
+  // 편집 모드에선 아무것도 붙이지 않는다(저장되는 HTML에 움직임 상태가 섞이지 않게).
+  var REDUCE = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var CAN_MOVE = !EDIT && !REDUCE && "IntersectionObserver" in window;
+
+  function onEachEnter(el, enter, leave) {
+    var armed = true;
+    new IntersectionObserver(function (entries) {
+      var entry = entries[0];
+      if (!entry.isIntersecting) { if (!armed && leave) leave(); armed = true; return; }
+      if (!armed || entry.intersectionRatio < 0.4) return;
+      armed = false;
+      enter();
+    }, { threshold: [0, 0.4] }).observe(el);
+  }
+
+  // 0부터 target까지 처음엔 빠르게, 끝에서 천천히 멈춘다. suffix는 끝에 붙는 글자("+").
+  function countUp(el, target, suffix) {
+    suffix = suffix || "";
+    if (!CAN_MOVE) { el.textContent = target + suffix; return; }
+    el.textContent = "0" + suffix;
+    el.style.fontVariantNumeric = "tabular-nums";
+    var frame = 0;
+    onEachEnter(el, function () {
+      var start = performance.now();
+      (function tick(now) {
+        var t = Math.min(1, (now - start) / 1800);
+        el.textContent = Math.round(target * (1 - Math.pow(1 - t, 4))) + suffix;
+        if (t < 1) frame = requestAnimationFrame(tick);
+      })(start);
+    }, function () {
+      cancelAnimationFrame(frame);
+      el.textContent = "0" + suffix;
+    });
+  }
+
+  // INTRODUCTION Members·Projects: 화면에 들어올 때마다 0부터 최종 숫자까지 룰렛처럼 돌다가 멈춘다.
   function renderStats(stats) {
     if (!stats) return;
     $$("[data-ghs-stat]").forEach(function (el) {
       var target = stats[el.getAttribute("data-ghs-stat")];
-      if (typeof target !== "number") return;
-      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduce || !("IntersectionObserver" in window)) { el.textContent = String(target); return; }
-      el.textContent = "0";
-      el.style.fontVariantNumeric = "tabular-nums";
-      var observer = new IntersectionObserver(function (entries) {
-        if (!entries[0].isIntersecting) return;
-        observer.disconnect();
-        var start = performance.now();
-        var duration = 1800;
-        (function tick(now) {
-          var t = Math.min(1, (now - start) / duration);
-          var eased = 1 - Math.pow(1 - t, 4); // 처음엔 빠르게, 끝에서 천천히 멈춤
-          el.textContent = String(Math.round(target * eased));
-          if (t < 1) requestAnimationFrame(tick);
-        })(start);
-      }, { threshold: 0.4 });
-      observer.observe(el);
+      if (typeof target === "number") countUp(el, target);
     });
   }
 
+  // ---------- JOIN US 게시판(공지·FAQ)·내려받기 파일 ----------
+  // 예전엔 크리에이터링크 게시판이었다. 글은 /pr에서 고치는 content.boards, 파일은 content.files.
+  // boards가 아직 없으면(옮기기 전) 스냅샷 그대로 둔다.
+  var BOARD_PAGE_SIZE = 10;
+
+  // 원본 쪽 번호 줄(ul.tpl-forum-pagination)을 다시 그린다. 누르면 go(쪽).
+  function drawPager(ul, page, pages, go) {
+    if (!ul) return;
+    var nav = ul.closest("nav") || ul;
+    nav.style.display = pages > 1 ? "" : "none";
+    var li = function (target, label, active) {
+      return '<li class="tpl-forum-page' + (active ? " active" : "") + '"><a href="#" data-go="' + target + '">' + label + "</a></li>";
+    };
+    var html = li(Math.max(1, page - 1), '<i class="fa fa-angle-left"></i>');
+    for (var n = 1; n <= pages; n++) html += li(n, String(n), n === page);
+    ul.innerHTML = html + li(Math.min(pages, page + 1), '<i class="fa fa-angle-right"></i>');
+    if (ul._ghsBound) { ul._ghsGo = go; return; }
+    ul._ghsBound = true;
+    ul._ghsGo = go;
+    ul.addEventListener("click", function (event) {
+      var a = event.target.closest && event.target.closest("a[data-go]");
+      if (!a) return;
+      event.preventDefault();
+      ul._ghsGo(Number(a.getAttribute("data-go")));
+    });
+  }
+
+  function boardHtml(html) {
+    var clean = sanitize(html || "");
+    return clean === null ? escapeHtml(String(html || "").replace(/<[^>]*>/g, " ")) : clean;
+  }
+
+  function renderAnnouncements(items) {
+    var block = document.querySelector('[data-linked="announcements"]');
+    var table = block && block.querySelector(".table[data-loop]");
+    var first = table && table.querySelector(".item");
+    if (!table || (!first && !block._ghsTemplate)) return;
+    if (!block._ghsTemplate) block._ghsTemplate = first.cloneNode(true);
+    var wrap = table.closest(".table-wrap");
+    var search = block.querySelector(".search-box");
+    var pager = block.querySelector(".tpl-forum-pagination");
+    var view = block.querySelector(".ghs-board-view");
+    // 편집·미리보기에선 페이지 안 링크를 누를 때 꼬리표(edit=1 등)가 붙는다(startEditing).
+    var listHref = "/site/ANNOUNCEMENT.html";
+
+    var id = params.get("id");
+    if (id) {
+      // 글 하나: 목록·검색·쪽 번호를 숨기고 그 자리에 본문.
+      var item = items.filter(function (a) { return a.id === id; })[0];
+      [wrap, search, pager && pager.closest("nav")].forEach(function (el) { if (el) el.style.display = "none"; });
+      if (!view) {
+        view = document.createElement("div");
+        view.className = "col-xs-12 ghs-board-view";
+        (wrap || table).after(view);
+      }
+      if (item) document.title = item.title + " | Growth Hackers in SNU";
+      view.innerHTML = item
+        ? '<h3 class="ghs-board-title">' + escapeHtml(item.title) + "</h3>" +
+          '<p class="ghs-board-date">' + escapeHtml(item.date.replace(/-/g, ".")) + "</p><hr>" +
+          '<div class="ghs-board-body">' + boardHtml(item.html) + "</div><hr>" +
+          '<p class="ghs-board-back"><a href="' + listHref + '">목록으로</a></p>'
+        : '<p class="ghs-board-date">글을 찾을 수 없습니다.</p><p class="ghs-board-back"><a href="' + listHref + '">목록으로</a></p>';
+      return;
+    }
+
+    var state = block._ghsState || (block._ghsState = { page: 1, query: "", field: "all" });
+    var draw = function () {
+      var q = state.query.toLowerCase();
+      var matched = items.filter(function (a) {
+        if (!q) return true;
+        var title = a.title.toLowerCase().indexOf(q) !== -1;
+        var body = String(a.html).replace(/<[^>]*>/g, " ").toLowerCase().indexOf(q) !== -1;
+        return state.field === "title" ? title : state.field === "content" ? body : title || body;
+      });
+      var pages = Math.max(1, Math.ceil(matched.length / BOARD_PAGE_SIZE));
+      state.page = Math.min(state.page, pages);
+      $$(".item", table).forEach(function (el) { el.remove(); });
+      matched.slice((state.page - 1) * BOARD_PAGE_SIZE, state.page * BOARD_PAGE_SIZE).forEach(function (a, i) {
+        var el = block._ghsTemplate.cloneNode(true);
+        var href = "/site/ANNOUNCEMENT.html?id=" + encodeURIComponent(a.id);
+        $$("a", el).forEach(function (link) { link.setAttribute("href", href); });
+        $$("[data-id]", el).forEach(function (node) { node.setAttribute("data-id", a.id); });
+        var img = el.querySelector(".tpl-forum-list-thumb img");
+        if (img) {
+          if (a.thumbnail) { img.src = a.thumbnail; img.alt = a.title; img.style.visibility = ""; }
+          else { img.removeAttribute("src"); img.style.visibility = "hidden"; }
+        }
+        var title = el.querySelector(".tpl-forum-list-title a");
+        if (title) title.textContent = a.title;
+        var date = el.querySelector(".tpl-forum-list-date");
+        if (date) date.textContent = a.date.replace(/-/g, ".");
+        // 조회수는 크리에이터링크 때 숫자라 더는 세지 않는다.
+        var hit = el.querySelector(".tpl-forum-list-hit");
+        if (hit) hit.style.display = "none";
+        var num = el.querySelector("[data-fm-num]");
+        if (num) num.setAttribute("data-fm-num", String(matched.length - (state.page - 1) * BOARD_PAGE_SIZE - i));
+        table.appendChild(el);
+      });
+      table.setAttribute("data-view", String(BOARD_PAGE_SIZE));
+      drawPager(pager, state.page, pages, function (n) { state.page = n; draw(); });
+    };
+    if (search && !search._ghsBound) {
+      search._ghsBound = true;
+      var input = search.querySelector("#stx");
+      var field = search.querySelector("#sfl");
+      var run = function () {
+        state.query = input ? input.value.trim() : "";
+        state.field = field ? field.value : "all";
+        state.page = 1;
+        draw();
+      };
+      var button = search.querySelector(".search-btn");
+      if (button) button.addEventListener("click", run);
+      if (input) input.addEventListener("keydown", function (event) { if (event.key === "Enter") run(); });
+    }
+    draw();
+  }
+
+  function renderFaq(items) {
+    var block = document.querySelector('[data-linked="faq"]');
+    var row = block && block.querySelector(".row[data-loop]");
+    var first = row && row.querySelector(".item");
+    if (!row || (!first && !block._ghsTemplate)) return;
+    if (!block._ghsTemplate) {
+      block._ghsTemplate = first.cloneNode(true);
+      block._ghsTemplate.classList.remove("open");
+      // 질문을 누르면 답이 열리고 닫힌다(원본 스크립트가 하던 일).
+      row.addEventListener("click", function (event) {
+        var question = event.target.closest && event.target.closest(".question");
+        if (!question) return;
+        event.preventDefault();
+        question.parentNode.classList.toggle("open");
+      });
+    }
+    var state = block._ghsState || (block._ghsState = { page: 1 });
+    var pages = Math.max(1, Math.ceil(items.length / BOARD_PAGE_SIZE));
+    state.page = Math.min(state.page, pages);
+    var draw = function () {
+      $$(".item", row).forEach(function (el) { el.remove(); });
+      items.slice((state.page - 1) * BOARD_PAGE_SIZE, state.page * BOARD_PAGE_SIZE).forEach(function (f) {
+        var el = block._ghsTemplate.cloneNode(true);
+        $$("[data-id]", el).forEach(function (node) { node.setAttribute("data-id", f.id); });
+        var q = el.querySelector(".tpl-forum-list-title a");
+        if (q) q.textContent = f.question;
+        var a = el.querySelector(".tpl-forum-list-cont");
+        if (a) a.innerHTML = boardHtml(f.html);
+        row.appendChild(el);
+      });
+      drawPager(block.querySelector(".tpl-forum-pagination"), state.page, pages, function (n) {
+        state.page = n;
+        draw();
+        block.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    };
+    draw();
+  }
+
+  // 내려받기 버튼(data-ghs-file="키"): 글자·주소를 content.files[키]로. 저장한 적이 없으면 HTML에 적힌 값.
+  function applyFiles(files) {
+    if (!files) return;
+    $$("[data-ghs-file]").forEach(function (link) {
+      var file = files[link.getAttribute("data-ghs-file")];
+      if (!file || !/^https:\/\//.test(file.url)) return;
+      link.setAttribute("href", file.url);
+      var label = link.querySelector("span") || link;
+      if (file.label) label.textContent = file.label;
+    });
+  }
+
+  function renderBoards(content) {
+    var boards = content && content.boards;
+    applyFiles(content && content.files);
+    if (!boards) return;
+    if (PAGE === "ANNOUNCEMENT") renderAnnouncements(boards.announcements || []);
+    if (PAGE === "FAQ") renderFaq(boards.faq || []);
+  }
+
+  // ABOUT US·VISION·ORGANIZATION·ALUMNI의 큰 글씨 줄(굵게 친 문장이 든 줄): 화면에 들어올 때 왼쪽에서 오른쪽으로 쓱 드러난다.
+  function revealTaglines() {
+    if (!CAN_MOVE) return;
+    $$(".txt-column .cl_caption > div").forEach(function (line) {
+      if (!line.querySelector(".fsize25") || line.classList.contains("ghs-reveal")) return;
+      line.classList.add("ghs-reveal");
+      // 두 줄짜리 문장은 아래 줄을 조금 늦게.
+      var prev = line.previousElementSibling;
+      if (prev && prev.classList.contains("ghs-reveal")) line.style.transitionDelay = ".18s";
+      onEachEnter(line, function () { line.classList.add("ghs-reveal--in"); }, function () { line.classList.remove("ghs-reveal--in"); });
+    });
+  }
+
+  // INTRODUCTION의 움직임. 세 원(data-ghs-motion="circles")과 진로 표(data-ghs-motion="stats-grid")는
+  // INTRODUCTION.html에 SVG·HTML로 들어 있고, 여기선 움직임만 붙인다(모양은 site.css의 .ghs-venn·.ghs-outcomes).
+  function enhanceIntroduction() {
+    // 편집 모드에선 아무것도 붙이지 않는다(저장되는 HTML에 움직임 상태가 섞이지 않게).
+    if (PAGE !== "INTRODUCTION" || EDIT) return;
+    // 세 원: 가운데(DATA)를 축으로 천천히 돈다. 화면에 있을 때만.
+    $$('[data-ghs-motion="circles"]').forEach(function (el) {
+      if (!CAN_MOVE || el.hasAttribute("data-ghs-bound")) return;
+      el.setAttribute("data-ghs-bound", "");
+      onEachEnter(el, function () { el.classList.add("ghs-venn--on"); }, function () { el.classList.remove("ghs-venn--on"); });
+    });
+    // 진로 표: 200+가 화면에 들어올 때마다 0부터 올라간다(칸 확대는 CSS :hover).
+    $$('[data-ghs-motion="stats-grid"] .ghs-outcomes__total span').forEach(function (el) {
+      if (el.hasAttribute("data-ghs-bound")) return;
+      el.setAttribute("data-ghs-bound", "");
+      countUp(el, 200, "+");
+    });
+    revealTaglines();
+  }
+
   function renderLinked(data) {
+    renderBoards(data.content);
     renderStats(data.stats);
     renderLeaders(data.leaders);
     renderProjects(data.projects || []);
@@ -645,6 +881,8 @@
     renderPeople(data.people || []);
     if (PAGE === "project-view") renderProjectDetail(data.projects || []);
     if (PAGE === "member-view") renderMemberDetail(data.people || []);
+    // 덮어쓴 글자(applyOverrides)가 이미지를 되돌려 놓았을 수 있어 그 뒤에 붙인다.
+    enhanceIntroduction();
   }
 
   // ---------- 3. 편집 모드 ----------
@@ -755,7 +993,7 @@
         applyOverrides(data.content);
         renderLinked(data);
       })
-      .catch(function () { /* API가 안 되면 스냅샷 그대로 보여준다 */ })
+      .catch(function () { enhanceIntroduction(); /* API가 안 되면 스냅샷 그대로 보여준다 */ })
       .then(reveal);
   }
 })();
