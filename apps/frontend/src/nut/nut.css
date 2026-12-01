@@ -2235,3 +2235,5 @@ body.nut-dragging * {
   .att-calendar__day { min-height: 48px; }
   .att-calendar__chip { font-size: 10px; }
 }
+.att-calendar__hint { font-size: 12px; margin: 0 0 0 8px; }
+.att-calendar__day { cursor: default; }
