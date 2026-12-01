@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { WorkspaceCombobox } from "@/components/ui/workspace-combobox";
+import { PersonSelect } from "@/components/ui/person-select";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import type { Actor } from "./contracts";
 import { pipelineStageLabel } from "./historyContracts";
@@ -135,7 +136,8 @@ export function EngagementDialog({
     newName: "",
     newDescription: "",
     source: "inbound" as ManualSource,
-    ownerId: actor.id,
+    // 담당자는 지금 대외협력 팀원(팀장 포함)만. 내가 팀원이면 나로 시작한다.
+    ownerId: members.some((m) => m.id === actor.id) ? actor.id : "",
     counterpart: "none",
     person: { name: "", title: "", email: "", phone: "" },
     startedAt: localDate(),
@@ -215,7 +217,6 @@ export function EngagementDialog({
       setPending(false);
     }
   };
-  const owners = members.some((m) => m.id === actor.id) ? members : [actor, ...members];
   return (
     <Dialog open={open} onOpenChange={(v) => !pending && onOpenChange(v)}>
       <DialogContent className="ds-workspace crm-dialog">
@@ -284,12 +285,13 @@ export function EngagementDialog({
               <FieldLabel htmlFor="crm-owner" required>
                 담당자
               </FieldLabel>
-              <WorkspaceCombobox
+              <PersonSelect
                 id="crm-owner"
                 disabled={pending}
-                value={form.ownerId}
-                onChange={(ownerId) => patch({ ownerId })}
-                options={owners.map((m) => ({ value: m.id, label: m.name }))}
+                value={form.ownerId || null}
+                onChange={(ownerId) => patch({ ownerId: ownerId ?? "" })}
+                people={members}
+                emptyText="고를 수 있는 대외협력 팀원이 없어요"
               />
             </Field>
           </div>

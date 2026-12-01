@@ -1,4 +1,25 @@
-import type { SalesBoard } from "./salesApi";
+import { Link } from "react-router-dom";
+import { salesPath, type SalesBoard } from "./salesApi";
+import "./sales.css";
+
+/** 수주 관리 안의 탭. 기업 관리(기업·컨택 이력·기업 상세)를 "기업" 탭으로 합쳤다. */
+export function SalesTabs({ current, season, count }: { current: "home" | "pipeline" | "companies"; season?: string; /** 오늘 할 일 개수 */ count?: number }) {
+  const tabs = [
+    { key: "home", label: "오늘 할 일", to: salesPath.home(season) },
+    { key: "pipeline", label: "파이프라인", to: salesPath.pipeline(season) },
+    { key: "companies", label: "기업", to: salesPath.companies() },
+  ] as const;
+  return (
+    <nav className="sales-tabs" aria-label="수주 관리">
+      {tabs.map((t) => (
+        <Link key={t.key} to={t.to} className="sales-tab" aria-current={t.key === current ? "page" : undefined}>
+          {t.label}
+          {t.key === "home" && count ? <span className="sales-tab-badge">{count}</span> : null}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 /** 시즌 고르기(세그먼트). */
 export function SeasonPicker({ seasons, value, onChange }: { seasons: string[]; value: string; onChange: (season: string) => void }) {

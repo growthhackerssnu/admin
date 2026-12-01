@@ -37,7 +37,7 @@ describe("사이드바 알림", () => {
   });
 
   it("admin은 전체를 센다", async () => {
-    expect(await getNotificationCounts(member("admin"))).toEqual({ nut: 2, approvals: 3, dh: 4, dhCompanies: 5 });
+    expect(await getNotificationCounts(member("admin"))).toEqual({ nut: 2, approvals: 3, dh: 4, dhSales: 5 });
     expect(db.nutClaim.count.mock.lastCall![0].where).toEqual({ periodId: "2026-2", status: { in: ["review", "approved"] } });
     expect(db.candidate.count.mock.lastCall![0].where.reviewOwnerId).toEqual({ not: null });
     expect(db.outreach.count.mock.lastCall![0].where.ownerId).toBeUndefined();
@@ -46,7 +46,7 @@ describe("사이드바 알림", () => {
   });
 
   it("대외협력 팀원은 내게 배정된 것만, 청구서는 내가 낸 검토 대기만 센다", async () => {
-    expect(await getNotificationCounts(member("acting", "external_member"))).toEqual({ nut: 2, dh: 4, dhCompanies: 5 });
+    expect(await getNotificationCounts(member("acting", "external_member"))).toEqual({ nut: 2, dh: 4, dhSales: 5 });
     expect(db.nutClaim.count.mock.lastCall![0].where).toEqual({ periodId: "2026-2", status: "review", memberId: "me" });
     expect(db.candidate.count.mock.lastCall![0].where.reviewOwnerId).toBe("me");
     expect(db.outreach.count.mock.lastCall![0].where.ownerId).toBe("me");

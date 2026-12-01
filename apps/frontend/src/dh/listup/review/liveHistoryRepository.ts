@@ -200,11 +200,11 @@ export class LiveHistoryRepository implements HistoryRepository {
               nextCursor: string | null;
             }>("/members?active=false"),
             this.api.request<{
-              items: { id: string; displayName: string }[];
+              items: { id: string; displayName: string; photo?: string | null }[];
               nextCursor: string | null;
             }>("/members"),
             this.api.request<{
-              items: { id: string; displayName: string }[];
+              items: { id: string; displayName: string; photo?: string | null }[];
               nextCursor: string | null;
             }>("/members?team=external"),
             this.allPages<Quarter>("/target-quarters"),
@@ -219,10 +219,12 @@ export class LiveHistoryRepository implements HistoryRepository {
         this.members = activeMembers.data.items.map((m) => ({
           id: m.id,
           name: m.displayName,
+          photo: m.photo ?? null,
         }));
         this.ownerFilter = externalTeam.data.items.map((m) => ({
           id: m.id,
           name: m.displayName,
+          photo: m.photo ?? null,
         }));
         this.quarters = quarters;
       })().catch((error) => {

@@ -1,7 +1,6 @@
 import {
   Archive,
   Eye,
-  Building2,
   FolderX,
   ClipboardCheck,
   CalendarCheck,
@@ -52,7 +51,6 @@ const icons: Record<AppKey, typeof Wallet> = {
   admin: ShieldCheck,
   dh: Handshake,
   dhSales: ListChecks,
-  dhCompanies: Building2,
   dhExcluded: FolderX,
   dhSettings: Settings,
   hr: UsersRound,

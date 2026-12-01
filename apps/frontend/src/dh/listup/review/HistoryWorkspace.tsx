@@ -1,4 +1,4 @@
-import { PersonName } from "@/components/ui/person-avatar";
+import { PersonName, RoundAvatar } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Search, ArrowLeft } from "lucide-react";
@@ -32,6 +32,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ShellToolbar } from "@/components/ui/app-shell";
 import { DhWorkspaceNavigation } from "./DhWorkspaceNavigation";
+import { SalesTabs } from "../../sales/SalesParts";
 import { safeUrl } from "./contracts";
 import {
   canRecordReply,
@@ -625,6 +626,7 @@ export function HistoryWorkspace({
             {data?.round && <span>{quarterLabel(data.round.quarter)}</span>}
           </span>
         </ShellToolbar>
+        <div className="hw-sales-tabs"><SalesTabs current="companies" /></div>
         {repository.mode === "unavailable" ? (
           <div className="hw-unavailable">
             <Empty>
@@ -712,6 +714,7 @@ export function HistoryWorkspace({
                       ? (data?.ownerFilter ?? data?.owners ?? []).map((owner) => ({
                           value: owner.id,
                           label: owner.name,
+                          icon: <RoundAvatar src={owner.photo} name={owner.name} size={16} />,
                         }))
                       : owners.map((owner) => ({
                           value: owner,

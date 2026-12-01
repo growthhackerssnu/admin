@@ -11,16 +11,20 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
+  DropdownMenuItem,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoveDialog, ProjectDialog } from "./SalesDialogs";
-import { SeasonPicker } from "./SalesParts";
+import { AssignDialog, MoveDialog, ProjectDialog } from "./SalesDialogs";
+import { SeasonPicker, SalesTabs } from "./SalesParts";
 import {
   averageDays,
   cardChip,
@@ -50,7 +54,8 @@ const filterLabels: Record<Filter, string> = {
 export function SalesPipeline() {
   const role = useAppRole();
   const navigate = useNavigate();
-  const { api, board, setBoard, error, reload, season, pickSeason } = useSales();
+  const { api, board, setBoard, error, reload, season, pickSeason, people } = useSales();
+  const [assigning, setAssigning] = useState<Deal | null>(null);
   const [filters, setFilters] = useState<Set<Filter>>(new Set(["active"]));
   const [dropTarget, setDropTarget] = useState<SalesColumn | null>(null);
   const [moving, setMoving] = useState<{ deal: Deal; column: SalesColumn } | null>(null);
@@ -112,7 +117,7 @@ export function SalesPipeline() {
       >
         <div className="sales-deal-head">
           <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-deal-name">{deal.company.name}</Link>
-          {chip && <span className="sales-chip" data-tone={chip.tone}>{chip.text}</span>}
+          {chip && <WorkspaceStatus tone={chip.tone}>{chip.text}</WorkspaceStatus>}
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label={`${deal.company.name} 단계 이동`}><MoreHorizontal size={15} /></Button>
@@ -124,16 +129,20 @@ export function SalesPipeline() {
                   <DropdownMenuRadioItem key={c} value={c}>{columnLabels[c]}</DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={!people} onSelect={() => setAssigning(deal)}>담당자 바꾸기</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
         {deal.column === "won" ? (
           <>
             <div className="sales-deal-chips">
-              <button type="button" className="sales-chip" data-tone={deal.contractSignedAt ? "success" : "warning"} title={deal.contractSignedAt ? "눌러서 서명 취소" : "모두싸인 계약·NDA 서명을 마쳤으면 눌러요"} onClick={() => void signContract(deal)}>
-                {deal.contractSignedAt ? "계약 서명 완료" : "계약 서명 전"}
-              </button>
-              <span className="sales-chip" data-tone={deal.projectCreated ? "success" : "warning"}>{deal.projectCreated ? "프로젝트 만듦" : "프로젝트 아직 안 만듦"}</span>
+              <WorkspaceStatus asChild tone={deal.contractSignedAt ? "success" : "warning"}>
+                <button type="button" className="sales-status-button" title={deal.contractSignedAt ? "눌러서 서명 취소" : "모두싸인 계약·NDA 서명을 마쳤으면 눌러요"} onClick={() => void signContract(deal)}>
+                  {deal.contractSignedAt ? "계약 서명 완료" : "계약 서명 전"}
+                </button>
+              </WorkspaceStatus>
+              <WorkspaceStatus tone={deal.projectCreated ? "success" : "warning"}>{deal.projectCreated ? "프로젝트 만듦" : "프로젝트 아직 안 만듦"}</WorkspaceStatus>
             </div>
             {!deal.projectCreated && <Button size="sm" onClick={() => setProject(deal)}>프로젝트 만들기</Button>}
           </>
@@ -145,6 +154,7 @@ export function SalesPipeline() {
           <span className="sales-deal-line">{deal.nextAction ? `${deal.nextAction}${deal.nextActionDueDate ? ` · ${dueLabel(deal.nextActionDueDate, board!.today)}` : ""}` : "—"}</span>
         )}
         <span className="sales-deal-meta">
+          <RoundAvatar src={people?.members.find((m) => m.id === deal.owner.id)?.photo} name={deal.owner.name} size={16} />
           {shortSource[deal.source]} · 우선 {deal.priority ?? "-"} · {deal.owner.name}
           {deal.column === "after" && deal.lastMeetingAt ? ` · 미팅 ${deal.daysInStage}일 지남` : deal.column !== "won" && deal.column !== "meeting" ? ` · ${deal.daysInStage}일째` : ""}
         </span>
@@ -176,10 +186,11 @@ export function SalesPipeline() {
     <AppShell role={role} current="dhSales">
       <main className="sales-page sales-pipeline-page">
         <PageHeader
-          eyebrow={<Link to={salesPath.home(season)} className="sales-back">← 오늘 할 일</Link>}
-          title={`${board?.season ?? ""} 파이프라인`}
+          eyebrow="대외협력"
+          title="수주 관리"
           actions={board && <SeasonPicker seasons={board.seasons} value={board.season} onChange={pickSeason} />}
         />
+        <SalesTabs current="pipeline" season={season} />
         <div className="sales-filters" role="group" aria-label="빠른 필터">
           {(Object.keys(filterLabels) as Filter[]).map((f) => (
             <button key={f} type="button" className="sales-filter" aria-pressed={filters.has(f)} onClick={() => toggle(f)}>{filterLabels[f]}</button>
@@ -240,6 +251,21 @@ export function SalesPipeline() {
               setBoard(before);
               throw e;
             }
+          }}
+        />
+      )}
+      {assigning && people && (
+        <AssignDialog
+          open
+          kind="owner"
+          company={assigning.company.name}
+          members={people.members}
+          current={assigning.owner}
+          onClose={() => setAssigning(null)}
+          onSubmit={async (id) => {
+            await api.patch(assigning.id, { ownerId: id });
+            toast.success("담당자를 바꿨어요.");
+            await reload();
           }}
         />
       )}

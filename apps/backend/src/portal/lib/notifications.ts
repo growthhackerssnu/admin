@@ -7,11 +7,11 @@ import { loadProjectRequests } from "@/pr/projectRequests";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // 사이드바 알림 배지. "이 사람이 지금 처리해야 할 일"을 사이드바 화면(AppKey)별 개수로 센다.
-// 화면 키는 packages/ui-shell의 AppKey와 같다(nut·approvals·dh·dhCompanies).
+// 화면 키는 packages/ui-shell의 AppKey와 같다(nut·approvals·dh·dhSales).
 // admin은 모든 계정의 알림을 본다 — "내게 배정된 것" 대신 전체 개수.
 // 누가 무엇을 보는지는 notificationPlan 한 곳에서 정하고, 실제 세기는 getNotificationCounts가 한다.
 
-export type NotificationKey = "nut" | "approvals" | "dh" | "dhCompanies";
+export type NotificationKey = "nut" | "approvals" | "dh" | "dhSales";
 export type NotificationCounts = Partial<Record<NotificationKey, number>>;
 
 type Scope = "all" | "mine" | null;
@@ -93,8 +93,8 @@ export async function getNotificationCounts(member: MemberWithOpsRoles): Promise
         },
       }),
     );
-    // 기업 관리: 진행 중인 회차에서 내가 맡은 재연락(후보 없이 만든 연락 업무) 중 아직 보내지 않은 것.
-    put("dhCompanies", "대협봇 재연락", () =>
+    // 수주 관리(기업 관리를 합침): 진행 중인 회차에서 내가 맡은 재연락(후보 없이 만든 연락 업무) 중 아직 보내지 않은 것.
+    put("dhSales", "대협봇 재연락", () =>
       prisma.outreach.count({
         where: {
           ownerId: plan.external === "all" ? undefined : member.id,

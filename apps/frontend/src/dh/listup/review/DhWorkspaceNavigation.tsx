@@ -2,12 +2,13 @@ import { WorkspaceSectionSidebar } from "@/components/ui/workspace-section-sideb
 import type { AppKey } from "@dhbot/ui-shell";
 import type { HistoryTab } from "./historyNavigation";
 
-// 대협봇 보기 → 사이드바 항목(신규 기업 발굴 / 기업 관리). 재수주 보기도 기업 관리 안의 필터다.
+// 대협봇 보기 → 사이드바 항목(신규 기업 발굴 / 수주 관리). 기업 관리는 수주 관리의 "기업" 탭으로 합쳤고,
+// 재수주 보기도 그 안의 필터다. 수주 관리 항목은 링크 그대로 오늘 할 일(/dh?view=sales)로 간다.
 // 자동 제외된 기업·대협 설정도 사이드바 대외협력 묶음의 항목이다(링크로 옮긴다).
 const APP_OF: Record<HistoryTab, AppKey> = {
   review: "dh",
-  "collaboration-history": "dhCompanies",
-  "contact-history": "dhCompanies",
+  "collaboration-history": "dhSales",
+  "contact-history": "dhSales",
 };
 
 export function DhWorkspaceNavigation({
@@ -22,7 +23,7 @@ export function DhWorkspaceNavigation({
   return (
     <WorkspaceSectionSidebar
       current={APP_OF[value]}
-      views={{ dh: "review", dhCompanies: "contact-history" }}
+      views={{ dh: "review" }}
       onChange={onChange}
     />
   );

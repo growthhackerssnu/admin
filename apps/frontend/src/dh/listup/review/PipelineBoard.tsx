@@ -180,7 +180,7 @@ export function PipelineBoard({
               value={filters.owner}
               options={[
                 { value: "all", label: "전체 담당" },
-                ...owners.map((o) => ({ value: o.id, label: o.name })),
+                ...owners.map((o) => ({ value: o.id, label: o.name, icon: <RoundAvatar src={o.photo} name={o.name} size={16} /> })),
               ]}
               onChange={(owner) => onFiltersChange({ ...filters, owner })}
             />

@@ -2,6 +2,7 @@ import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { successBody } from "@/dh/lib/listup/errors";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
 import {
+  assertExternalTeam,
   assertPeople,
   changeEngagementStage,
   engagementInclude,
@@ -31,6 +32,11 @@ export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, 
       memberIds: [input.ownerId, input.researcherId].filter((v): v is string => Boolean(v)),
       contactIds: input.counterpartContactId ? [input.counterpartContactId] : [],
     });
+    // 담당자·사전조사 담당자를 바꿀 때만 지금 대외협력 팀원인지 본다(이미 정해진 예전 팀원은 그대로 둘 수 있다).
+    await assertExternalTeam(tx, [
+      ...(input.ownerId && input.ownerId !== current.ownerId ? [input.ownerId] : []),
+      ...(input.researcherId && input.researcherId !== current.researcherId ? [input.researcherId] : []),
+    ]);
     if (input.targetQuarterId && !(await tx.targetQuarter.findUnique({ where: { id: input.targetQuarterId } })))
       throw new ApiError("VALIDATION_ERROR", "목표 분기를 다시 선택해주세요.");
     await tx.engagement.update({

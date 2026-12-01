@@ -2,6 +2,7 @@ import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
 import { withIdempotency } from "@/dh/lib/idempotency";
 import {
+  assertExternalTeam,
   assertPeople,
   createEngagementInput,
   engagementInclude,
@@ -33,6 +34,7 @@ export const POST = withListupApiHandler(async (req, { member }) => {
       memberIds: [input.ownerId],
       contactIds: counterpart && "contactId" in counterpart ? [counterpart.contactId] : [],
     });
+    await assertExternalTeam(tx, [input.ownerId]);
     if (input.targetQuarterId && !(await tx.targetQuarter.findUnique({ where: { id: input.targetQuarterId } })))
       throw new ApiError("VALIDATION_ERROR", "목표 분기를 다시 선택해주세요.");
 

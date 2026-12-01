@@ -3,6 +3,8 @@ import type { Prisma } from "@/generated/prisma";
 import {
   activityInput,
   assertCanEditActivity,
+  assertExternalTeam,
+  externalTeamWhere,
   changeEngagementStage,
   createEngagementInput,
   engagementStage,
@@ -84,4 +86,25 @@ describe("assertCanEditActivity", () => {
 it("todayKst rolls over at midnight Korea time", () => {
   expect(todayKst(at("2026-11-29T14:59:00Z")).toISOString()).toBe("2026-11-29T00:00:00.000Z");
   expect(todayKst(at("2026-11-29T15:00:00Z")).toISOString()).toBe("2026-11-30T00:00:00.000Z");
+});
+
+describe("assertExternalTeam", () => {
+  const db = (count: number) => ({ member: { count: vi.fn().mockResolvedValue(count) } }) as never;
+  it("only counts active members holding the 대외협력 lead or member role", async () => {
+    const fake = db(2);
+    await assertExternalTeam(fake, ["m1", "m2", "m1"]);
+    expect((fake as { member: { count: ReturnType<typeof vi.fn> } }).member.count).toHaveBeenCalledWith({
+      where: { id: { in: ["m1", "m2"] }, ...externalTeamWhere },
+    });
+    expect(externalTeamWhere).toEqual({
+      active: true,
+      opsRoles: { some: { opsRole: { in: ["external_lead", "external_member"] } } },
+    });
+  });
+  it("rejects anyone outside the current team and skips the query when nobody changed", async () => {
+    await expect(assertExternalTeam(db(1), ["m1", "former"])).rejects.toThrow("대외협력 팀원");
+    const fake = db(0);
+    await assertExternalTeam(fake, []);
+    expect((fake as { member: { count: ReturnType<typeof vi.fn> } }).member.count).not.toHaveBeenCalled();
+  });
 });
