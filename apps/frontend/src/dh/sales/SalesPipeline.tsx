@@ -146,7 +146,6 @@ export function SalesPipeline() {
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled={!people} onSelect={() => setAssigning(deal)}>담당자 바꾸기</DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to={salesPath.companies(deal.company.id)}>전체 기업에서 보기(기업 상세)</Link></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

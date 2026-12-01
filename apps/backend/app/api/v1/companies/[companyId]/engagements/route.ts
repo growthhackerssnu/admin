@@ -10,6 +10,7 @@ import {
 } from "@/dh/lib/crm/engagement";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { hasOpsRole } from "@/portal/lib/opsRoles";
 
 // GET /companies/{id}/engagements — 기업 상세의 기업 정보·컨택·활동 기록·상대 담당자 목록.
 // ponytail: 한 기업의 컨택·활동은 수십 건이라 페이지 없이 전부 준다. 수백 건이 되면 활동에 커서를 붙인다.
@@ -65,6 +66,9 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (_req, { me
       contacts: company.contacts.map(({ endpoints, ...c }) => ({ ...c, email: endpoints[0]?.address ?? null })),
       engagements: engagements.map((e) => serializeEngagement(e, names)),
       activities: activities.map((a) => serializeActivity(a, names, contactNames)),
+      // 관리자·대외협력 팀장: 기업 합치기와 남의 활동 기록 고치기·삭제(컨택 상세 화면이 버튼을 보이고 숨긴다).
+      canManage: member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "external_lead")),
+      viewerId: member.id,
     }),
   };
 });

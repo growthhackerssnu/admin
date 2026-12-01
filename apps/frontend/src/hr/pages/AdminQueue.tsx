@@ -39,7 +39,14 @@ type StatusFilter = "all" | EditRequestStatus;
 // AdminMembers.tsx(Table+rowSelection 체크박스+Modal) 패턴(§12.4, 원래
 // 참고하려던 dh SourcingPage.tsx는 개편으로 없어짐).
 // embedded: PR 묶음의 미리보기·공개 화면(/pr/publish) 프로필 변경 탭에 넣을 때 — 겉옷(AppShell·제목·HR 탭) 없이 본문만.
-export function AdminQueue({ embedded = false }: { embedded?: boolean } = {}) {
+export function AdminQueue({
+  embedded = false,
+  onPendingCount,
+}: {
+  embedded?: boolean;
+  /** 대기 중인 요청 수가 바뀔 때(미리보기·공개 탭 이름의 숫자). */
+  onPendingCount?: (count: number) => void;
+} = {}) {
   const session = useSession();
   const navigate = useNavigate();
   const { message, modal } = AntApp.useApp();
@@ -88,6 +95,9 @@ export function AdminQueue({ embedded = false }: { embedded?: boolean } = {}) {
     for (const r of requests ?? []) base[r.status]++;
     return base;
   }, [requests]);
+  useEffect(() => {
+    if (requests) onPendingCount?.(counts.pending);
+  }, [requests, counts.pending, onPendingCount]);
 
   const filtered = useMemo(() => {
     return (requests ?? []).filter((r) => {

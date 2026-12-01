@@ -110,6 +110,9 @@ export interface CompanyCrm {
   contacts: CrmContact[];
   engagements: Engagement[];
   activities: Activity[];
+  /** 관리자·대외협력 팀장(기업 합치기, 남의 기록 고치기). */
+  canManage?: boolean;
+  viewerId?: string;
 }
 export interface Agenda {
   upcomingMeetings: {
@@ -158,6 +161,8 @@ export type EngagementPatch = Partial<{
   nextAction: string | null;
   nextActionDueDate: string | null;
   priority: Priority | null;
+  /** 새 상대 담당자를 이 기업 관계자로 만들고 상대 담당자로 정한다. */
+  newCounterpart: { name: string; title?: string | null; email?: string | null; phone?: string | null };
 }>;
 export interface ActivityInput {
   type: ManualActivityType;

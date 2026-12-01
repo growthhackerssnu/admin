@@ -4,6 +4,7 @@ import { withIdempotency } from "@/dh/lib/idempotency";
 import {
   assertExternalTeam,
   assertPeople,
+  createCounterpartContact,
   createEngagementInput,
   engagementInclude,
   memberNames,
@@ -40,25 +41,7 @@ export const POST = withListupApiHandler(async (req, { member }) => {
 
     let counterpartContactId: string | null = null;
     if (counterpart && "contactId" in counterpart) counterpartContactId = counterpart.contactId;
-    else if (counterpart) {
-      const contact = await tx.contact.create({
-        data: { companyId: company.id, name: counterpart.name, title: counterpart.title, phone: counterpart.phone },
-      });
-      counterpartContactId = contact.id;
-      const address = counterpart.email?.toLowerCase();
-      // 같은 주소가 이미 이 기업에 있으면(다른 관계자 것일 수도 있다) 새로 만들지 않는다.
-      if (address && !(await tx.contactEndpoint.findFirst({ where: { companyId: company.id, channel: "email", address } })))
-        await tx.contactEndpoint.create({
-          data: {
-            companyId: company.id,
-            contactId: contact.id,
-            channel: "email",
-            address,
-            discoveryMethod: "user_provided",
-            ownershipStatus: "supported",
-          },
-        });
-    }
+    else if (counterpart) counterpartContactId = (await createCounterpartContact(tx, company.id, counterpart)).id;
     const now = new Date();
     const engagement = await tx.engagement.create({
       data: {
