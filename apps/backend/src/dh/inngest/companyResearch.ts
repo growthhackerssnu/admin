@@ -1,3 +1,4 @@
+import { NonRetriableError } from "inngest";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { enqueueResearchTask } from "@/dh/lib/listup/tasks";
@@ -22,19 +23,42 @@ const CLAIM_CATEGORIES = [
 ] as const;
 
 type ClaimCategory = (typeof CLAIM_CATEGORIES)[number];
+
+// 검색으로 채우는 항목. 이 넷이 1단계(검색 없는 페이지)에서 모두 차면 검색하지 않는다.
+// 관련 기사(recent_change)는 메일 초안의 "제안 동기"가 근거로 쓰므로 넣는다. 공개된 과제는 어느 초안
+// 지시문에도 쓰이지 않아 검색 비용을 쓰지 않는다.
+export const SEARCHED_CATEGORIES = [
+  "product_service",
+  "target_customer",
+  "revenue_model",
+  "recent_change",
+] as const satisfies readonly ClaimCategory[];
+
+// 근거 있는 항목이 0건일 때. 다시 돌려도 결과가 같아서 Inngest가 재시도하지 않게 한다.
+export const NO_PUBLIC_INFORMATION_MESSAGE =
+  "공개 자료에서 근거 있는 기업 정보를 찾지 못했습니다. 홈페이지 주소를 확인한 뒤 다시 조사해주세요.";
+
 type CompanyIdentity = {
   name: string;
   legalName: string | null;
   aliases: string[];
   websiteUrl: string | null;
 };
-type ResearchSearch = { key: "profile" | "followup"; input: string };
 type FetchedPage = {
   url: string;
   title: string | null;
   publishedAt: string | null;
   text: string;
   entityMatched: boolean;
+  // 근거(evidence)에 남길 출처 이름
+  sourceKey: string;
+};
+type DiscoveryEvidence = {
+  url: string;
+  sourceKey: string;
+  title: string | null;
+  excerpt: string | null;
+  publishedAt: Date | null;
 };
 type ExtractedClaim = {
   category: ClaimCategory;
@@ -48,7 +72,7 @@ const categoryLabels: Record<ClaimCategory, string> = {
   target_customer: "주요 고객",
   revenue_model: "수익 모델",
   user_journey: "사용자 여정",
-  recent_change: "최근 변화",
+  recent_change: "관련 기사",
   public_challenge: "공개된 과제",
 };
 
@@ -116,42 +140,6 @@ function isHomepage(url: string) {
   }
 }
 
-export function buildResearchSearches(
-  company: CompanyIdentity,
-  requestedInformation: string[],
-): ResearchSearch[] {
-  const names = companyNames(company).join(" / ");
-  const searches: ResearchSearch[] = [];
-  if (!company.websiteUrl) {
-    searches.push({
-      key: "profile",
-      input: [
-        "Perform one focused Korean web lookup for this company.",
-        `Company names: ${names}`,
-        "Find its official homepage, company identity, product or service, customers, and public revenue or pricing information.",
-        "Use cited sources only. Do not infer facts. Keep the response concise.",
-      ].join("\n"),
-    });
-  }
-  searches.push({
-    key: "followup",
-    input: requestedInformation.length
-      ? [
-          "Perform one focused Korean web lookup for this company.",
-          `Company names: ${names}`,
-          `Find public, cited facts that answer this human research request: ${requestedInformation.join("; ")}`,
-          "Use cited sources only. Do not infer facts. Keep the response concise.",
-        ].join("\n")
-      : [
-          "Perform one focused Korean web lookup for this company.",
-          `Company names: ${names}`,
-          "Find public, cited changes or challenges from the last 12 months, including launches, funding, partnerships, adoption, hiring, or stated issues.",
-          "Use cited sources only. Do not infer facts. Keep the response concise.",
-        ].join("\n"),
-  });
-  return searches;
-}
-
 export function selectResearchUrls(
   existingWebsiteUrl: string | null,
   searchResults: WebSearchResult[],
@@ -175,7 +163,7 @@ export function publishedAtFromHtml(html: string) {
   );
 }
 
-async function fetchPage(url: string, names: string[]): Promise<FetchedPage> {
+async function fetchHtml(url: string) {
   // 국내 언론사 일부가 봇 UA를 403으로 막아서 일반 브라우저 헤더로 요청한다.
   const response = await fetch(url, {
     headers: {
@@ -187,17 +175,127 @@ async function fetchPage(url: string, names: string[]): Promise<FetchedPage> {
     signal: AbortSignal.timeout(12_000),
   });
   if (!response.ok) throw new Error(`${response.status} ${response.url || url}`);
-  const html = (await response.text()).slice(0, 120_000);
+  // Gemini 인용 URL은 만료되는 중계 링크(grounding-api-redirect)라 리다이렉트 후 실제 주소를 쓴다.
+  return { url: response.url || url, html: (await response.text()).slice(0, 120_000) };
+}
+
+function pageFromHtml(url: string, html: string, names: string[], sourceKey: string): FetchedPage {
   const titleHtml = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   const title = titleHtml ? textFromHtml(titleHtml).slice(0, 500) : null;
   const text = textFromHtml(html).slice(0, 24_000);
   return {
-    // Gemini 인용 URL은 만료되는 중계 링크(grounding-api-redirect)라 리다이렉트 후 실제 주소를 저장한다.
-    url: response.url || url,
+    url,
     title,
     publishedAt: publishedAtFromHtml(html),
     text,
     entityMatched: isAboutCompany(title, text, names),
+    sourceKey,
+  };
+}
+
+async function fetchPage(url: string, names: string[], sourceKey: string) {
+  const fetched = await fetchHtml(url);
+  return pageFromHtml(fetched.url, fetched.html, names, sourceKey);
+}
+
+// 회사·서비스·가격·고객 소개로 보이는 링크. 경로나 링크 글자 중 하나에 있으면 고른다.
+const INFO_LINK =
+  /about|company|intro|service|product|solution|pricing|price|plan|customer|client|case|portfolio|회사|소개|서비스|제품|솔루션|요금|가격|고객|사례|도입/i;
+
+function safeDecode(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/** 홈페이지 첫 화면에서 같은 도메인의 회사·서비스·가격·고객 소개 페이지를 최대 limit개 고른다. */
+export function homepageInfoLinks(html: string, pageUrl: string, limit = 3) {
+  let base: URL;
+  try {
+    base = new URL(pageUrl);
+  } catch {
+    return [];
+  }
+  const host = base.hostname.replace(/^www\./i, "").toLowerCase();
+  const found: string[] = [];
+  for (const match of html.matchAll(/<a\b[^>]*?href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    let url: URL;
+    try {
+      url = new URL(match[1]!, base);
+    } catch {
+      continue;
+    }
+    url.hash = "";
+    if (
+      !/^https?:$/.test(url.protocol) ||
+      url.hostname.replace(/^www\./i, "").toLowerCase() !== host ||
+      url.pathname === "/" ||
+      /\.(pdf|jpe?g|png|gif|svg|webp|zip|mp4)$/i.test(url.pathname)
+    )
+      continue;
+    if (!INFO_LINK.test(safeDecode(url.pathname)) && !INFO_LINK.test(textFromHtml(match[2] ?? "")))
+      continue;
+    const href = url.toString();
+    if (href !== base.toString() && !found.includes(href)) found.push(href);
+    if (found.length >= limit) break;
+  }
+  return found;
+}
+
+/**
+ * 검색 없이 읽을 수 있는 페이지: 수집 때 저장한 소개 글, 수집 출처 기사, 홈페이지와 그 하위 소개 페이지.
+ * TIPS 상세 페이지는 자바스크립트로만 그려져 내려받아도 본문이 없으므로 저장된 소개 글만 쓴다.
+ */
+async function knownPages(
+  websiteUrl: string | null,
+  discovery: DiscoveryEvidence[],
+  names: string[],
+) {
+  const summaries: FetchedPage[] = discovery.flatMap((evidence) =>
+    evidence.excerpt?.trim()
+      ? [
+          {
+            url: evidence.url,
+            // 수집 소개 글은 이 회사에 대한 글이므로 제목에 회사 이름을 둬 인용 검증을 통과시킨다.
+            title: names[0] ?? evidence.title,
+            publishedAt: evidence.publishedAt?.toISOString() ?? null,
+            text: evidence.excerpt.trim(),
+            entityMatched: true,
+            sourceKey: evidence.sourceKey,
+          },
+        ]
+      : [],
+  );
+  const articleUrls = discovery
+    .filter((evidence) => evidence.sourceKey !== "TIPS" && isHttpUrl(evidence.url))
+    .map((evidence) => ({ url: evidence.url, sourceKey: evidence.sourceKey }));
+
+  const fetchHomepage = async () => {
+    if (!websiteUrl || !isHttpUrl(websiteUrl)) return [];
+    const home = await fetchHtml(websiteUrl);
+    const subpages = await Promise.allSettled(
+      homepageInfoLinks(home.html, home.url).map((url) =>
+        fetchPage(url, names, "Official website"),
+      ),
+    );
+    return [
+      pageFromHtml(home.url, home.html, names, "Official website"),
+      ...subpages.flatMap((result) => (result.status === "fulfilled" ? [result.value] : [])),
+    ];
+  };
+  const [homepage, ...articles] = await Promise.allSettled([
+    fetchHomepage(),
+    ...articleUrls.map((article) => fetchPage(article.url, names, article.sourceKey)),
+  ]);
+  const fetched = [
+    ...(homepage?.status === "fulfilled" ? homepage.value : []),
+    ...articles.flatMap((result) => (result.status === "fulfilled" ? [result.value] : [])),
+  ];
+  return {
+    pages: [...summaries, ...fetched],
+    attempted: summaries.length + articleUrls.length + (websiteUrl ? 1 : 0),
   };
 }
 
@@ -382,15 +480,34 @@ async function extractClaims(
   };
 }
 
+export function missingCategories(
+  claims: Pick<ExtractedClaim, "category">[],
+  categories: readonly ClaimCategory[] = CLAIM_CATEGORIES,
+) {
+  return categories.filter((category) => !claims.some((claim) => claim.category === category));
+}
+
+// 검색은 기업당 최대 1번이다. 빈 항목, 홈페이지(모를 때), 사람이 요청한 정보를 한 번에 묻는다.
+// 관련 기사는 1~2건이면 충분하다. 쿼리 수가 곧 검색 요금이라 2개 안으로 하라고 적는다
+// (모델이 지키는지는 강제할 수 없다).
 export function buildGapSearch(
   company: CompanyIdentity,
   gaps: readonly ClaimCategory[],
+  requestedInformation: readonly string[] = [],
 ) {
   return [
-    "Perform one focused Korean web lookup for this company.",
+    "Perform one focused Korean web lookup for this company. Use at most two search queries.",
     `Company names: ${companyNames(company).join(" / ")}`,
-    "Find public, cited facts for each topic below. Prefer pricing pages, customer case studies, partnership/MOU press releases, and recent news.",
-    ...gaps.map((category) => `- ${categoryLabels[category]}: ${categoryDefinitions[category]}`),
+    "Find public, cited facts for each topic below. Prefer the official homepage, pricing pages, customer case studies, and partnership/MOU press releases.",
+    ...(company.websiteUrl ? [] : ["- 공식 홈페이지: the company's own official website."]),
+    ...gaps.map((category) =>
+      category === "recent_change"
+        ? `- ${categoryLabels[category]}: one or two news articles from the last 12 months about this company — launches, funding, partnerships, expansion.`
+        : `- ${categoryLabels[category]}: ${categoryDefinitions[category]}`,
+    ),
+    ...(requestedInformation.length
+      ? [`- 요청 정보: ${requestedInformation.join("; ")}`]
+      : []),
     "Use cited sources only. Do not infer facts. Keep the response concise.",
   ].join("\n");
 }
@@ -469,118 +586,48 @@ export async function executeCompanyResearchTask(
   try {
     const task = await prisma.researchTask.findUniqueOrThrow({
       where: { id: taskId },
-      include: {
-        candidate: {
-          include: {
-            company: true,
-            originCollectedCompany: { include: { item: true } },
-          },
-        },
-      },
+      include: { candidate: { include: { company: true } } },
     });
     if (!task.searchRunId || !task.candidate)
       throw new Error("Company research task has no candidate.");
     const legacySearchRunId = task.searchRunId;
 
     const company = task.candidate.company;
-    const searches = buildResearchSearches(company, task.requestedInformation);
-    const searchOutputs = await Promise.allSettled(
-      searches.map(async (search) => {
-        const run = (input: string) =>
-          runWebSearch(input, {
-            onComplete: (metric) =>
-              reporter.captureAiCall(`web_search:${search.key}`, metric),
-          });
-        const first = await run(search.input);
-        // 모델이 검색을 건너뛰고 기억으로 답하면 인용 URL이 없어 조사가 비어 버린다. 검색을 요구하며 한 번만 다시 시도한다.
-        if (first.sourceUrls.length) return first;
-        const retry = await run(
-          `${search.input}\nYou MUST use Google Search for this request. Do not answer from memory.`,
-        );
-        return {
-          ...retry,
-          webSearchCallCount: first.webSearchCallCount + retry.webSearchCallCount,
-          inputTokens: first.inputTokens + retry.inputTokens,
-          outputTokens: first.outputTokens + retry.outputTokens,
-        };
-      }),
-    );
-    const webRefs = searchOutputs.map((output, index) =>
-      sourceRef(
-        `Gemini Google Search: ${searches[index]?.key ?? "unknown"}`,
-        output,
-      ),
-    );
-    const successfulSearches = searchOutputs
-      .filter(
-        (output): output is PromiseFulfilledResult<WebSearchResult> =>
-          output.status === "fulfilled",
-      )
-      .map((output) => output.value);
+    const names = companyNames(company);
+    const discovery = task.candidate.discoveryEvidenceIds.length
+      ? await prisma.evidence.findMany({
+          where: { id: { in: task.candidate.discoveryEvidenceIds } },
+          select: { url: true, sourceKey: true, title: true, excerpt: true, publishedAt: true },
+        })
+      : [];
 
-    if (!successfulSearches.length) {
-      await prisma.researchTask.update({
-        where: { id: task.id },
-        data: {
-          resultRefs: [
-            ...savedRefs(task.resultRefs),
-            ...webRefs,
-          ] as Prisma.InputJsonValue,
-        },
-      });
-      // 월 LLM 한도에 막혔으면 그 안내를 그대로 남긴다(재시도하지 않는 오류다).
-      const limited = searchOutputs.find((output) =>
-        output.status === "rejected" && output.reason instanceof LlmLimitExceededError,
-      );
-      if (limited?.status === "rejected") throw limited.reason;
-      const quotaExceeded = searchOutputs.some((output) =>
-        output.status === "rejected" &&
-        /RESOURCE_EXHAUSTED|\b429\b/.test(String(output.reason)),
-      );
-      throw new Error(quotaExceeded
-        ? "Gemini 조사 사용량 한도에 도달했습니다. 한도 복구 후 다시 조사해주세요."
-        : "모든 Gemini 웹 검색 요청이 실패했습니다. 다시 조사해주세요.");
-    }
-
-    const urls = [
-      ...selectResearchUrls(company.websiteUrl, successfulSearches),
-      ...(task.pipeline === "human_review" && task.candidate.originCollectedCompany?.item.url
-        ? [task.candidate.originCollectedCompany.item.url]
-        : []),
-    ].filter((url, index, all) => all.indexOf(url) === index).slice(0, 7);
-    const fetched = await reporter.measure("fetch_cited_pages", () =>
-      Promise.allSettled(
-        urls.map((url) => fetchPage(url, companyNames(company))),
-      ),
+    // 1단계: 검색 없이 아는 페이지(수집 소개 글, 출처 기사, 홈페이지)로 먼저 추출한다.
+    const known = await reporter.measure("fetch_known_pages", () =>
+      knownPages(company.websiteUrl, discovery, names),
     );
-    const pages = fetched
-      .filter(
-        (result): result is PromiseFulfilledResult<FetchedPage> =>
-          result.status === "fulfilled",
-      )
-      .map((result) => result.value);
-    const fetchRef: ResultRef = {
-      type: "source",
-      sourceKey: "Cited public pages",
-      status: "succeeded",
-      foundCount: urls.length,
-      acceptedCount: pages.length,
-    };
-
+    const webRefs: ResultRef[] = [
+      {
+        type: "source",
+        sourceKey: "Known public pages",
+        status: "succeeded",
+        foundCount: known.attempted,
+        acceptedCount: known.pages.length,
+      },
+    ];
+    const eligiblePages = known.pages.filter((page) => page.entityMatched);
     let claims: ExtractedClaim[] = [];
     let extractedMissingInformation: string[] = [];
     let extractionRef: ResultRef | null = null;
-    const eligiblePages = pages.filter((page) => page.entityMatched);
     if (eligiblePages.length) {
       try {
         const extracted = await extractClaims(
-          companyNames(company),
+          names,
           eligiblePages,
           0,
           CLAIM_CATEGORIES,
           (metric) => reporter.captureAiCall("claim_extraction", metric),
         );
-        claims = validExtractedClaims(extracted.claims, eligiblePages, companyNames(company));
+        claims = validExtractedClaims(extracted.claims, eligiblePages, names);
         extractedMissingInformation = extracted.missingInformation;
         extractionRef = {
           type: "source",
@@ -596,41 +643,39 @@ export async function executeCompanyResearchTask(
         await prisma.researchTask.update({
           where: { id: task.id },
           data: {
-            resultRefs: [
-              ...savedRefs(task.resultRefs),
-              ...webRefs,
-              fetchRef,
-            ] as Prisma.InputJsonValue,
+            resultRefs: [...savedRefs(task.resultRefs), ...webRefs] as Prisma.InputJsonValue,
           },
         });
         throw error;
       }
     }
 
-    // 빈 항목만 골라 한 번 더 검색·추출한다. 실패해도 1차 결과로 저장한다.
-    const gaps = CLAIM_CATEGORIES.filter(
-      (category) => !claims.some((claim) => claim.category === category),
-    );
-    if (gaps.length) {
-      const [gapSearch] = await Promise.allSettled([
-        runWebSearch(buildGapSearch(company, gaps), {
-          onComplete: (metric) =>
-            reporter.captureAiCall("web_search:gap_fill", metric),
+    // 2단계: 검색 항목이 비었거나 사람이 정보를 요청했을 때만 검색을 1번 한다.
+    // 출처 URL이 없어도 다시 부르지 않는다(같은 질문을 두 번 사는 셈이라).
+    const searchGaps = missingCategories(claims, SEARCHED_CATEGORIES);
+    let searchCount = 0;
+    let searchFailure: unknown = null;
+    if (searchGaps.length || task.requestedInformation.length) {
+      searchCount = 1;
+      const [search] = await Promise.allSettled([
+        runWebSearch(buildGapSearch(company, searchGaps, task.requestedInformation), {
+          onComplete: (metric) => reporter.captureAiCall("web_search:gap_fill", metric),
         }),
       ]);
-      webRefs.push(sourceRef("Gemini Google Search: gap_fill", gapSearch!));
-      if (gapSearch!.status === "fulfilled") {
-        const gapUrls = selectResearchUrls(null, [gapSearch!.value])
-          .filter((url) => !urls.includes(url))
+      webRefs.push(sourceRef("Gemini Google Search: gap_fill", search!));
+      if (search!.status === "rejected") {
+        searchFailure = search!.reason;
+      } else {
+        const knownUrls = known.pages.map((page) => page.url);
+        const gapUrls = selectResearchUrls(null, [search!.value])
+          .filter((url) => !knownUrls.includes(url))
           .slice(0, 4);
         const gapPages = (
           await Promise.allSettled(
-            gapUrls.map((url) => fetchPage(url, companyNames(company))),
+            gapUrls.map((url) => fetchPage(url, names, "Gemini Google Search")),
           )
         ).flatMap((result) =>
-          result.status === "fulfilled" && result.value.entityMatched
-            ? [result.value]
-            : [],
+          result.status === "fulfilled" && result.value.entityMatched ? [result.value] : [],
         );
         webRefs.push({
           type: "source",
@@ -639,21 +684,22 @@ export async function executeCompanyResearchTask(
           foundCount: gapUrls.length,
           acceptedCount: gapPages.length,
         });
-        if (gapPages.length) {
+        // 검색으로 찾은 페이지에서는 아직 빈 항목을 모두 뽑는다(추출은 검색보다 훨씬 싸다).
+        const gaps = missingCategories(claims);
+        if (gapPages.length && gaps.length) {
           try {
             const extracted = await extractClaims(
-              companyNames(company),
+              names,
               gapPages,
               eligiblePages.length,
               gaps,
-              (metric) =>
-                reporter.captureAiCall("claim_extraction:gap_fill", metric),
+              (metric) => reporter.captureAiCall("claim_extraction:gap_fill", metric),
             );
             eligiblePages.push(...gapPages);
             const added = validExtractedClaims(
               extracted.claims.filter((claim) => gaps.includes(claim.category)),
               eligiblePages,
-              companyNames(company),
+              names,
             );
             claims = [...claims, ...added];
             extractedMissingInformation = extracted.missingInformation;
@@ -674,25 +720,40 @@ export async function executeCompanyResearchTask(
               status: "failed",
               foundCount: 0,
               acceptedCount: 0,
-              errorMessage:
-                error instanceof Error ? error.message : "Unknown error",
+              errorMessage: error instanceof Error ? error.message : "Unknown error",
             });
           }
+        } else if (gapPages.length) {
+          // 항목은 다 찼어도 공식 홈페이지 판별(아래 트랜잭션)에는 쓴다.
+          eligiblePages.push(...gapPages);
         }
       }
     }
 
     const missingInformation = [
       ...extractedMissingInformation,
-      ...CLAIM_CATEGORIES.filter(
-        (category) => !claims.some((claim) => claim.category === category),
-      ).map((category) => categoryLabels[category]),
+      ...missingCategories(claims).map((category) => categoryLabels[category]),
     ];
     if (!claims.length && task.requestedInformation.length) {
       missingInformation.push(...task.requestedInformation);
     }
-    if (task.pipeline === "human_review" && !claims.length) {
-      throw new Error("No source-backed company claims were extracted.");
+    if (!claims.length && (searchFailure || task.pipeline === "human_review")) {
+      await prisma.researchTask.update({
+        where: { id: task.id },
+        data: {
+          resultRefs: [...savedRefs(task.resultRefs), ...webRefs] as Prisma.InputJsonValue,
+        },
+      });
+      // 월 LLM 한도에 막혔으면 그 안내를 그대로 남긴다(재시도하지 않는 오류다).
+      if (searchFailure instanceof LlmLimitExceededError) throw searchFailure;
+      if (searchFailure) {
+        throw new Error(
+          /RESOURCE_EXHAUSTED|\b429\b/.test(String(searchFailure))
+            ? "Gemini 조사 사용량 한도에 도달했습니다. 한도 복구 후 다시 조사해주세요."
+            : "Gemini 웹 검색 요청이 실패했습니다. 다시 조사해주세요.",
+        );
+      }
+      throw new NonRetriableError(NO_PUBLIC_INFORMATION_MESSAGE);
     }
 
     const result = await prisma.$transaction(async (tx) => {
@@ -717,10 +778,7 @@ export async function executeCompanyResearchTask(
             companyId: company.id,
             searchRunId: task.searchRunId,
             url: page.url,
-            sourceKey:
-              company.websiteUrl && page.url === company.websiteUrl
-                ? "Official website"
-                : "Gemini Google Search",
+            sourceKey: page.sourceKey,
             title: page.title,
             excerpt: claim.quote,
           },
@@ -735,10 +793,7 @@ export async function executeCompanyResearchTask(
               companyId: company.id,
               searchRunId: task.searchRunId,
               url: page.url,
-              sourceKey:
-                company.websiteUrl && page.url === company.websiteUrl
-                  ? "Official website"
-                  : "Gemini Google Search",
+              sourceKey: page.sourceKey,
               title: page.title,
               excerpt: page.text.slice(0, 1_000),
             },
@@ -804,7 +859,6 @@ export async function executeCompanyResearchTask(
       const allRefs: ResultRef[] = [
         ...savedRefs(running.resultRefs),
         ...webRefs,
-        fetchRef,
         ...(extractionRef ? [extractionRef] : []),
         { type: "companyResearch", id: research.id },
         ...sourceEvidenceIds.map((id) => ({
@@ -831,9 +885,8 @@ export async function executeCompanyResearchTask(
     const output = result ?? { ignored: true };
     reporter.finish("succeeded", {
       ...output,
-      webSearches: searches.length,
-      citedUrlCount: urls.length,
-      fetchedPageCount: pages.length,
+      webSearches: searchCount,
+      knownPageCount: known.pages.length,
       entityMatchedPageCount: eligiblePages.length,
       extractedClaimCount: claims.length,
     });
@@ -858,7 +911,11 @@ export async function markCompanyResearchFailed(
     where: { id: taskId, type: "company_research", status: "running" },
     data: {
       status: "failed",
-      errorCode: /Gemini 조사 사용량 한도|LLM 사용 한도/.test(message) ? "AI_QUOTA_EXHAUSTED" : "SERVICE_UNAVAILABLE",
+      errorCode: /Gemini 조사 사용량 한도|LLM 사용 한도/.test(message)
+        ? "AI_QUOTA_EXHAUSTED"
+        : message === NO_PUBLIC_INFORMATION_MESSAGE
+          ? "NO_PUBLIC_INFORMATION"
+          : "SERVICE_UNAVAILABLE",
       errorMessage: message,
       errorRetryable: task?.pipeline === "human_review",
       finishedAt: new Date(),
