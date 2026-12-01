@@ -370,15 +370,28 @@
       if (block.type === "heading" || sections.length === 0) sections.push([]);
       sections[sections.length - 1].push(block);
     });
-    function blockHtml(block) {
-      if (block.type === "heading")
-        return '<div><span style="font-weight:700;color:#000" class="fsize25">' + escapeHtml(block.text) + "</span></div><div><br></div>";
-      if (block.type === "image")
-        return '<div><img src="' + escapeHtml(block.url) + '" alt="" class="fr-fic fr-dib fr-fil" style="max-width:100%"></div>';
-      var text = escapeHtml(block.text).replace(/\n/g, "<br>");
-      if (block.bold) text = '<span style="font-weight:700;color:#000">' + text + "</span>";
-      if (block.list) text = "&nbsp; &nbsp; · " + text;
-      return '<div><span class="fsize16">' + text + "</span></div>";
+    // 구역 하나를 읽기 좋은 글(.ghs-intro)로 그린다. 서식은 site.css의 .ghs-intro.
+    // 옛 소개는 "• "·"· "·"- "를 글자로 박아 둔 줄이 많아, 그런 줄도 목록으로 묶는다. 이어진 목록 줄은 <ul> 하나로.
+    var BULLET = /^\s*[•·∙◦▪‣\-–]\s+/;
+    function sectionHtml(section) {
+      var out = [];
+      var listOpen = false;
+      section.forEach(function (block) {
+        var isList = block.type === "text" && !block.quote && (block.list || BULLET.test(block.text));
+        if (listOpen && !isList) { out.push("</ul>"); listOpen = false; }
+        if (block.type === "heading") return out.push("<h2>" + escapeHtml(block.text) + "</h2>");
+        if (block.type === "image")
+          return out.push('<figure><img src="' + escapeHtml(block.url) + '" alt="" loading="lazy"></figure>');
+        var text = escapeHtml(isList ? block.text.replace(BULLET, "") : block.text).replace(/\n/g, "<br>");
+        if (isList) {
+          if (!listOpen) { out.push("<ul>"); listOpen = true; }
+          return out.push(block.bold ? "<li><strong>" + text + "</strong></li>" : "<li>" + text + "</li>");
+        }
+        if (block.quote) return out.push("<blockquote>" + text + "</blockquote>");
+        out.push(block.bold ? '<p class="ghs-lead">' + text + "</p>" : "<p>" + text + "</p>");
+      });
+      if (listOpen) out.push("</ul>");
+      return '<div class="ghs-intro">' + out.join("") + "</div>";
     }
     var anchor = bodyBlock;
     bodyBlock.style.display = "none";
@@ -395,7 +408,7 @@
       el.removeAttribute("data-linked");
       el.style.display = "";
       var desc = el.querySelector(".desc");
-      if (desc) desc.innerHTML = section.map(blockHtml).join("");
+      if (desc) desc.innerHTML = sectionHtml(section);
       anchor.after(el);
       anchor = el;
     });
