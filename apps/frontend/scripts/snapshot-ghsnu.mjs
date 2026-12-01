@@ -33,6 +33,8 @@ const LINKED = {
   22334250: "project-body",
   21344208: "member-nav",
   21344209: "member-body",
+  4173296: "announcements", // JOIN US 공지 게시판 — 글은 /pr의 content.boards
+  16922594: "faq", // JOIN US FAQ 게시판 — 글은 /pr의 content.boards
 };
 // 운영 기수의 회장단으로 일부만 바꿀 블록(원본 data-id). 글은 /pr에서 고칠 수 있어야 해서 data-linked와 따로 표시한다.
 // greeting: 인사말(GREETINGS)의 회장 사진·이름 / contacts: 첫 화면(INTRO)의 "회장 … | 전화" 연락처.

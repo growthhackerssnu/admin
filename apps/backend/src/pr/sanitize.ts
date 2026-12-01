@@ -88,10 +88,48 @@ export function sanitizeBlockHtml(html: string): string {
   return out + escape(prepared.slice(last));
 }
 
-/** content.pages[페이지][블록] HTML만 거른다. 나머지(숨길 항목·운영 기수)는 HTML로 그리지 않는다. */
+// 공지·FAQ 게시판(content.boards)과 내려받기 파일(content.files). 모양이 다른 항목은 버리고 본문 HTML은 블록과 같이 거른다.
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+const items = (value: unknown) =>
+  (Array.isArray(value) ? value : []).filter((v): v is Record<string, unknown> => !!v && typeof v === "object");
+
+export function sanitizeBoards(boards: unknown) {
+  const b = (boards ?? {}) as { announcements?: unknown; faq?: unknown };
+  return {
+    announcements: items(b.announcements)
+      .map((a) => ({
+        id: text(a.id, 64),
+        title: text(a.title, 300),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(text(a.date, 10)) ? text(a.date, 10) : "",
+        thumbnail: typeof a.thumbnail === "string" && safeUrl("img", a.thumbnail) ? a.thumbnail : null,
+        html: sanitizeBlockHtml(text(a.html, 200_000)),
+      }))
+      .filter((a) => a.id && a.title),
+    faq: items(b.faq)
+      .map((f) => ({ id: text(f.id, 64), question: text(f.question, 500), html: sanitizeBlockHtml(text(f.html, 50_000)) }))
+      .filter((f) => f.id && f.question),
+  };
+}
+
+/** files[키] = { label, url } — http(s) 주소만. */
+export function sanitizeFiles(files: unknown) {
+  const out: Record<string, { label: string; url: string }> = {};
+  if (!files || typeof files !== "object") return out;
+  for (const [key, value] of Object.entries(files as Record<string, unknown>)) {
+    const f = (value ?? {}) as { label?: unknown; url?: unknown };
+    const url = text(f.url, 1000);
+    if (/^[a-z0-9-]{1,40}$/.test(key) && /^https:\/\//.test(url) && safeUrl("a", url)) out[key] = { label: text(f.label, 100), url };
+  }
+  return out;
+}
+
+/** content.pages[페이지][블록] HTML·게시판 본문을 거른다. 나머지(숨길 항목·운영 기수)는 HTML로 그리지 않는다. */
 export function sanitizeSiteContent<T extends Record<string, unknown>>(content: T): T {
+  const out: Record<string, unknown> = { ...content };
+  if ("boards" in content) out.boards = sanitizeBoards(content.boards);
+  if ("files" in content) out.files = sanitizeFiles(content.files);
   const pages = content.pages;
-  if (!pages || typeof pages !== "object") return content;
+  if (!pages || typeof pages !== "object") return out as T;
   const clean: Record<string, Record<string, string>> = {};
   for (const [page, blocks] of Object.entries(pages as Record<string, unknown>)) {
     if (!blocks || typeof blocks !== "object") continue;
@@ -99,5 +137,5 @@ export function sanitizeSiteContent<T extends Record<string, unknown>>(content: 
     for (const [id, html] of Object.entries(blocks as Record<string, unknown>))
       if (typeof html === "string") clean[page][id] = sanitizeBlockHtml(html);
   }
-  return { ...content, pages: clean };
+  return { ...out, pages: clean } as unknown as T;
 }

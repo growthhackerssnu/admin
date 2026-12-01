@@ -3,11 +3,18 @@
 //   pages[페이지][블록 data-id] = 고친 블록 HTML (site.js가 공개 화면에서 정리한 뒤 덮어쓴다)
 //   projects.hidden / members.hidden = 홈페이지에서 숨길 항목 ID
 //   term.cohort = 현재 운영 기수. 이 기수의 회장·부회장이 인사말·첫 화면 연락처에 들어간다(없으면 서버가 정함).
+//   boards = JOIN US의 공지(ANNOUNCEMENT)·FAQ 글. 예전엔 크리에이터링크 게시판이었다(scripts/pr/importBoards.ts로 옮김).
+//   files[키] = 내려받기 버튼의 글자·파일 주소(PROCESS의 설명회 자료 = "briefing").
+export type Announcement = { id: string; title: string; date: string; thumbnail: string | null; html: string };
+export type FaqItem = { id: string; question: string; html: string };
+export type SiteFile = { label: string; url: string };
 export type SiteContent = {
   pages: Record<string, Record<string, string>>;
   projects: { hidden: string[] };
   members: { hidden: string[] };
   term?: { cohort: number };
+  boards?: { announcements: Announcement[]; faq: FaqItem[] };
+  files?: Record<string, SiteFile>;
 };
 
 export const EMPTY_CONTENT: SiteContent = { pages: {}, projects: { hidden: [] }, members: { hidden: [] } };
@@ -20,6 +27,11 @@ export function withDefaults(saved: unknown): SiteContent {
     projects: { hidden: strings(s.projects?.hidden) },
     members: { hidden: strings(s.members?.hidden) },
     ...(typeof s.term?.cohort === "number" ? { term: { cohort: s.term.cohort } } : {}),
+    // 서버가 저장할 때 모양을 검사한다(sanitizeBoards·sanitizeFiles) — 여기선 있으면 그대로 둔다.
+    ...(s.boards && typeof s.boards === "object"
+      ? { boards: { announcements: s.boards.announcements ?? [], faq: s.boards.faq ?? [] } }
+      : {}),
+    ...(s.files && typeof s.files === "object" ? { files: s.files } : {}),
   };
 }
 
@@ -125,6 +137,21 @@ export function describeChanges(
   if (!sameList(draft.content.members.hidden, live.content.members.hidden)) lines.push("멤버 숨김 목록 변경");
   if (draft.content.term?.cohort !== live.content.term?.cohort)
     lines.push(`운영 기수 ${live.content.term?.cohort ?? "자동"} → ${draft.content.term?.cohort ?? "자동"}`);
+  // 공지·FAQ·내려받기 파일: 글 단위로 센다.
+  const boardChanges = (kind: string, a: { id: string; title?: string; question?: string }[], b: typeof a) => {
+    const old = new Map(b.map((x) => [x.id, JSON.stringify(x)]));
+    const ids = new Set(a.map((x) => x.id));
+    const name = (x: (typeof a)[number]) => x.title ?? x.question ?? x.id;
+    for (const x of a)
+      if (!old.has(x.id)) lines.push(`${kind} 추가: ${name(x)}`);
+      else if (old.get(x.id) !== JSON.stringify(x)) lines.push(`${kind} 수정: ${name(x)}`);
+    for (const x of b) if (!ids.has(x.id)) lines.push(`${kind} 삭제: ${name(x)}`);
+  };
+  boardChanges("공지", draft.content.boards?.announcements ?? [], live.content.boards?.announcements ?? []);
+  boardChanges("FAQ", draft.content.boards?.faq ?? [], live.content.boards?.faq ?? []);
+  const faqOrder = (c: SiteContent) => (c.boards?.faq ?? []).map((f) => f.id).join();
+  if (faqOrder(draft.content) !== faqOrder(live.content) && lines.every((l) => !l.startsWith("FAQ"))) lines.push("FAQ 순서 변경");
+  if (JSON.stringify(draft.content.files ?? {}) !== JSON.stringify(live.content.files ?? {})) lines.push("내려받기 파일 변경");
   const byId = (records: PublicProject[]) => new Map(records.map((r) => [r.notionPageId.replace(/-/g, ""), r]));
   const before = byId(live.publicProjects);
   const after = byId(draft.publicProjects);

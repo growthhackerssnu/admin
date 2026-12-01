@@ -26,6 +26,7 @@ import {
   type SiteLists,
   type WhitepaperOption,
 } from "./content";
+import { AnnouncementsEditor, FaqEditor, FilesEditor } from "./BoardsEditor";
 import { ProjectRequests } from "./ProjectRequests";
 import { ProjectsEditor, useFilePicker, useImageUpload } from "./ProjectsEditor";
 import "./editor.css";
@@ -178,6 +179,11 @@ export default function SiteEditor() {
       setSaving(false);
     }
   }
+
+  const edit = (next: SiteContent) => {
+    setContent(next);
+    setDirty(true);
+  };
 
   const current = SITE_PAGES.find((p) => p.file === file) ?? SITE_PAGES[0];
   const editedBlocks = Object.keys(content.pages[current.page] ?? {});
@@ -333,6 +339,21 @@ export default function SiteEditor() {
                       )}
                     </div>
                   ),
+                },
+                {
+                  key: "announcements",
+                  label: `공지 (${content.boards?.announcements.length ?? 0})`,
+                  children: <AnnouncementsEditor content={content} onChange={edit} />,
+                },
+                {
+                  key: "faq",
+                  label: `FAQ (${content.boards?.faq.length ?? 0})`,
+                  children: <FaqEditor content={content} onChange={edit} />,
+                },
+                {
+                  key: "files",
+                  label: "내려받기 파일",
+                  children: <FilesEditor content={content} onChange={edit} />,
                 },
                 {
                   key: "members",
