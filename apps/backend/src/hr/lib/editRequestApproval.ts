@@ -1,11 +1,11 @@
-// 승인 큐(/hr/admin, ARCHITECTURE.md §12.4)의 승인/반려 처리. 승인만 Notion에
-// 실제로 쓴다(§5 write-back 플로우) — 반려는 상태만 바꾸고 Notion은 안 건드림.
-import type { Member } from "@/generated/prisma";
+// 승인 큐(/hr/admin, ARCHITECTURE.md §12.4)의 승인/반려 처리. 승인하면 원본(hr.profiles)을 바꾸고
+// Notion 사본에도 복사한다 — 반려는 상태만 바꾼다.
+import type { Member, Prisma } from "@/generated/prisma";
 import { ApiError } from "./errors";
 import { prisma } from "@/lib/prisma";
 import { invalidateFieldOptions } from "./fieldOptions";
-import { memoryDelete } from "./memoryCache";
 import { callNotionRateLimited, getNotionClient } from "./notion";
+import { dashedId, invalidatePeople } from "./peopleCache";
 import { recentUpdateLabel } from "./quarter";
 
 // Notion "최근 업데이트"(select, "YY-NQ") — 승인할 때마다 승인 시각(KST) 기준 분기로
@@ -29,28 +29,17 @@ export async function approveEditRequest(reviewer: Member, editRequestId: string
     throw new ApiError("FORBIDDEN", "본인이 낸 수정 요청은 다른 검토자가 처리해야 합니다.");
   }
 
-  const diff = editRequest.diff as unknown as {
-    structuredFields: Record<string, { before: unknown; after: unknown }>;
-    freeTextSections: Record<string, { before: unknown; after: unknown }>;
-  };
+  const diff = editRequest.diff as unknown as EditDiff;
 
-  // 본문 섹션(블록)을 먼저 쓰고, 속성은 마지막에 한 번에 쓴다 — 속성 쓰기에
-  // "최근 업데이트"가 항상 들어가므로, 본문 쓰기가 중간에 실패하면 "최근 업데이트"
-  // 만 갱신된 어중간한 상태가 남지 않는다.
-  for (const [key, entry] of Object.entries(diff.freeTextSections)) {
-    const heading = SECTION_HEADING[key];
-    if (!heading) continue; // 모르는 key는 조용히 무시(방어적으로만 — 서버가 만든 diff라 원래 없어야 함)
-    await replaceSectionBlocks(editRequest.notionPageId, heading, entry.after as string);
-  }
-  await writeStructuredFields(editRequest.notionPageId, diff.structuredFields, new Date());
-
-  // people_cache 무효화(§5) — list/개별 둘 다(DB + 서버 메모리). 다음 조회 때 새로
-  // 채워진다. 새 옵션이 생겼을 수 있으니 옵션 목록 캐시도 같이 비운다.
-  memoryDelete("list", editRequest.notionPageId);
-  invalidateFieldOptions();
-  await prisma.peopleCache.deleteMany({
-    where: { key: { in: ["list", editRequest.notionPageId] } },
+  // 원본(hr.profiles)에 먼저 쓰고, Notion 사본은 그다음에 맞춘다(실패해도 승인은 된다).
+  await prisma.profile.update({
+    where: { notionPageId: dashedId(editRequest.notionPageId) },
+    data: profilePatch(diff),
   });
+  invalidatePeople(editRequest.notionPageId);
+  await mirrorToNotion(editRequest.notionPageId, diff);
+  // 새 옵션이 Notion 선택지로 생겼을 수 있으니 옵션 목록 캐시도 비운다.
+  invalidateFieldOptions();
 
   return prisma.editRequest.update({
     where: { id: editRequestId },
@@ -73,6 +62,51 @@ export async function rejectEditRequest(reviewer: Member, editRequestId: string,
     where: { id: editRequestId },
     data: { status: "rejected", reviewedByMemberId: reviewer.id, reviewedAt: new Date(), reviewNote },
   });
+}
+
+type EditDiff = {
+  structuredFields: Record<string, { before: unknown; after: unknown }>;
+  freeTextSections: Record<string, { before: unknown; after: unknown }>;
+};
+
+const asList = (value: unknown) => (Array.isArray(value) ? (value as string[]) : value ? [String(value)] : []);
+const asText = (value: unknown) => (value == null || value === "" ? null : String(value));
+
+/** 수정 요청 diff(Notion 속성 이름·섹션 key) → hr.profiles 컬럼. */
+export function profilePatch(diff: EditDiff): Prisma.ProfileUpdateInput {
+  const patch: Prisma.ProfileUpdateInput = {};
+  for (const [key, { after }] of Object.entries(diff.structuredFields)) {
+    if (key === "이메일") patch.email = asText(after);
+    if (key === "LinkedIn") patch.linkedin = asText(after);
+    if (key === "현재 커리어") patch.currentCareerOneLine = asText(after);
+    if (key === "기수" && after != null) patch.cohort = Number(after);
+    if (key === "직무 계열") patch.jobField = asList(after);
+    if (key === "학과") patch.department = asList(after);
+    if (key === "소속팀") patch.team = asList(after);
+  }
+  for (const [key, { after }] of Object.entries(diff.freeTextSections)) {
+    if (key === "careers") patch.careersText = String(after ?? "");
+    if (key === "activities") patch.activitiesText = String(after ?? "");
+    if (key === "projects") patch.projectsText = String(after ?? "");
+  }
+  return patch;
+}
+
+/**
+ * 바뀐 내용을 Notion 사본 페이지에 한 방향으로 복사한다. 실패해도 원본(DB)은 이미 바뀌었으니 로그만 남긴다.
+ * 본문 섹션(블록)을 먼저 쓰고 속성은 마지막에 한 번에 쓴다 — 속성에 "최근 업데이트"가 항상 들어가서,
+ * 본문 쓰기가 중간에 실패하면 "최근 업데이트"만 바뀐 어중간한 상태가 남지 않는다.
+ */
+export async function mirrorToNotion(notionPageId: string, diff: EditDiff): Promise<void> {
+  try {
+    for (const [key, entry] of Object.entries(diff.freeTextSections)) {
+      const heading = SECTION_HEADING[key];
+      if (heading) await replaceSectionBlocks(notionPageId, heading, entry.after as string);
+    }
+    await writeStructuredFields(notionPageId, diff.structuredFields, new Date());
+  } catch (error) {
+    console.error(`[profile-mirror] Notion 사본을 맞추지 못했습니다(${notionPageId})`, error);
+  }
 }
 
 const PROPERTY_NAME_TO_TYPE: Record<string, "email" | "url" | "rich_text" | "select" | "multi_select"> = {
@@ -145,11 +179,16 @@ async function writeStructuredFields(
 async function replaceSectionBlocks(pageId: string, heading: string, newText: string) {
   const notion = getNotionClient();
 
-  const headingBlockId = await findHeadingBlockId(pageId, heading);
+  let headingBlockId = await findHeadingBlockId(pageId, heading);
   if (!headingBlockId) {
-    // 이 heading 자체가 없는 페이지는 지금 데이터에 없는 것으로 확인됐다
-    // (§12.2 전수 조사) — 있어야 할 게 없으면 조용히 넘어가지 않고 명확히 실패시킨다.
-    throw new ApiError("INTERNAL_ERROR", `"${heading}" 섹션을 찾을 수 없습니다.`);
+    // 어드민에서 만든 새 페이지처럼 섹션 제목이 없으면 맨 끝에 만든다.
+    const added = await callNotionRateLimited(() =>
+      notion.blocks.children.append({
+        block_id: pageId,
+        children: [{ type: "heading_1", heading_1: { rich_text: [{ text: { content: heading } }] } }],
+      }),
+    );
+    headingBlockId = added.results[0]!.id;
   }
 
   const oldChildIds = await collectSectionBlockIds(pageId, heading);

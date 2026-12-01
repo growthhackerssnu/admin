@@ -1,5 +1,7 @@
-// hr.people_cache의 "list" 키(디렉토리 목록 경량 요약)를 읽고, TTL이 지났으면
-// Notion에서 다시 채운다. DB_SCHEMA_HR.md §2, §2.1, ARCHITECTURE.md §4/§12.2 참고.
+// 그핵드인 프로필 읽기. 2026-12부터 원본은 hr.profiles(DB)다 — Notion People DB는 승인된 수정을
+// 한 방향으로 복사해 두는 사본이다(editRequestApproval.ts). 처음 채우기는 scripts/hr/importProfiles.ts.
+// 아래 Notion 읽기(readNotionPeople·readNotionPerson)는 그 가져오기와 프로필 사진 동기화에만 쓴다.
+// hr.profiles가 비어 있으면(가져오기 전) 예전처럼 Notion에서 바로 읽는다.
 //
 // 프로필 사진은 더 이상 본문 블록을 따로 조회하지 않는다 — 2026-09-28
 // 일회성 마이그레이션(prisma/migrateProfileImages.ts)으로 Supabase Storage에
@@ -9,7 +11,7 @@
 // 첫 요청자가 약 100초를 기다렸는데(실측, worklog §39), 이 변경으로 그 문제
 // 자체가 사라졌다(worklog §40~41).
 import { prisma } from "@/lib/prisma";
-import { CACHE_TTL_MS, memoryGet, memorySet, singleFlight } from "./memoryCache";
+import { CACHE_TTL_MS, memoryDelete, memoryGet, memorySet, singleFlight } from "./memoryCache";
 import {
   callNotionRateLimited,
   extractMultiSelect,
@@ -19,10 +21,6 @@ import {
 } from "./notion";
 import { scheduleProfileImageSync, type ImageCandidate } from "./profileImageSync";
 import { publicImageUrl } from "./profileImage";
-
-// TTL은 컬럼이 아니라 코드 상수(DB_SCHEMA_HR.md §2). 읽기 순서는
-// ①서버 메모리 → ②hr.people_cache(DB) → ③Notion 재조회(memoryCache.ts 참고).
-const TTL_MS = CACHE_TTL_MS;
 
 // 기수 20 임시 제외 필터는 2026-09-30에 제거했다 — 사진이 없는 신입도
 // profileImageUrl=null로 목록에 들어가고, 프론트가 기본 프로필을 그린다
@@ -64,52 +62,62 @@ export type PersonSummary = {
   profileImageUrl: string | null;
 };
 
-// 직무 계열이 단일 값이던 시절(문자열/null)에 만들어진 캐시 행이 배포 직후
-// 최대 5분 남아 있을 수 있다 — 읽을 때 배열로 맞춘다.
-function normalizeJobField(value: unknown): string[] {
-  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string");
-  return typeof value === "string" && value ? [value] : [];
-}
-
-function normalizeSummary<T extends { jobField: unknown }>(person: T): T & { jobField: string[] } {
-  return { ...person, jobField: normalizeJobField(person.jobField) };
-}
-
 const studentIdOf = (props: Record<string, unknown>) =>
   (props[PROPERTY.studentId] as { number?: number | null } | undefined)?.number ?? null;
+
+const SUMMARY_SELECT = {
+  notionPageId: true,
+  name: true,
+  cohort: true,
+  department: true,
+  studentId: true,
+  jobField: true,
+  team: true,
+  position: true,
+  currentCareerOneLine: true,
+  linkedin: true,
+  profileImageUrl: true,
+} as const;
+
+// 주소의 ID는 대시가 빠져 올 수도 있다. DB 키는 Notion API가 주는 대시 있는 모양이다.
+export function dashedId(id: string): string {
+  const hex = id.replace(/-/g, "");
+  return /^[0-9a-f]{32}$/i.test(hex)
+    ? `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`.toLowerCase()
+    : id;
+}
+
+/** 목록·상세 메모리 캐시를 비운다(이 인스턴스만 — 다른 인스턴스는 5분 안에 맞춰진다). */
+export function invalidatePeople(...notionPageIds: string[]): void {
+  memoryDelete("list", ...notionPageIds.map(dashedId));
+}
 
 export async function getPeopleList(): Promise<PersonSummary[]> {
   const inMemory = memoryGet<PersonSummary[]>("list");
   if (inMemory) return inMemory;
 
   return singleFlight("list", async () => {
-    const row = await prisma.peopleCache.findUnique({ where: { key: "list" } });
-    if (row && Date.now() - row.fetchedAt.getTime() < TTL_MS) {
-      const list = (row.data as unknown as PersonSummary[]).map(normalizeSummary);
-      memorySet("list", list, row.fetchedAt.getTime());
-      return list;
-    }
-
-    const { list, imageCandidates } = await buildPeopleList();
-
-    // upsert: 첫 실행이면 행이 없고, 그 이후엔 있다 — 매번 있는지 먼저 물어보지
-    // 않고 한 번에 처리한다.
-    await prisma.peopleCache.upsert({
-      where: { key: "list" },
-      create: { key: "list", data: list as unknown as object, fetchedAt: new Date() },
-      update: { data: list as unknown as object, fetchedAt: new Date() },
-    });
+    const list = await prisma.profile.findMany({ select: SUMMARY_SELECT, orderBy: [{ cohort: "asc" }, { name: "asc" }] });
+    // 아직 importProfiles를 안 돌린 환경: 예전처럼 Notion에서 읽는다.
+    if (list.length === 0) return (await readNotionPeople()).list;
     memorySet("list", list);
-
-    // 사진 없는 사람은 본문에 새로 올린 사진이 있는지 확인해서 자동 이관한다.
-    // 응답을 기다리게 하지 않는다(profileImageSync.ts 머리말 참고).
-    scheduleProfileImageSync(imageCandidates);
-
+    schedulePhotoScan();
     return list;
   });
 }
 
-async function buildPeopleList(): Promise<{ list: PersonSummary[]; imageCandidates: ImageCandidate[] }> {
+// 프로필 사진은 아직 Notion 본문에 올린 사진을 옮겨 오는 방식이다(profileImageSync.ts). 그 후보(페이지 수정 시각)를
+// 얻으려고 목록을 다시 만들 때마다(5분에 한 번 이하) 뒤에서 Notion 목록을 한 번 읽는다. 응답은 기다리지 않는다.
+let photoScanAt = 0;
+function schedulePhotoScan() {
+  if (Date.now() - photoScanAt < CACHE_TTL_MS) return;
+  photoScanAt = Date.now();
+  void readNotionPeople()
+    .then(({ imageCandidates }) => scheduleProfileImageSync(imageCandidates))
+    .catch((error) => console.error("[people] 사진 확인용 Notion 목록 읽기 실패", error));
+}
+
+export async function readNotionPeople(): Promise<{ list: PersonSummary[]; imageCandidates: ImageCandidate[] }> {
   const databaseId = process.env.NOTION_PEOPLE_DATABASE_ID;
   if (!databaseId) {
     throw new Error("NOTION_PEOPLE_DATABASE_ID가 설정되지 않았습니다.");
@@ -179,33 +187,36 @@ export type PersonDetail = PersonSummary & {
   projectsText: string;
 };
 
-export async function getPersonDetail(notionPageId: string): Promise<PersonDetail | null> {
+const DETAIL_SELECT = { ...SUMMARY_SELECT, email: true, careersText: true, activitiesText: true, projectsText: true } as const;
+
+export async function getPersonDetail(id: string): Promise<PersonDetail | null> {
+  const notionPageId = dashedId(id);
   const inMemory = memoryGet<PersonDetail>(notionPageId);
   if (inMemory) return inMemory;
 
   return singleFlight(notionPageId, async () => {
-    const row = await prisma.peopleCache.findUnique({ where: { key: notionPageId } });
-    if (row && Date.now() - row.fetchedAt.getTime() < TTL_MS) {
-      const detail = normalizeSummary(row.data as unknown as PersonDetail);
-      memorySet(notionPageId, detail, row.fetchedAt.getTime());
-      return detail;
-    }
-
-    const detail = await buildPersonDetail(notionPageId);
-    if (!detail) return null;
-
-    await prisma.peopleCache.upsert({
-      where: { key: notionPageId },
-      create: { key: notionPageId, data: detail as unknown as object, fetchedAt: new Date() },
-      update: { data: detail as unknown as object, fetchedAt: new Date() },
-    });
-    memorySet(notionPageId, detail);
-
+    // DB에 없으면 Notion에서 읽는다. 가져오기를 이미 했으면(표가 비어 있지 않으면) 그 사람도 DB에 넣어 둔다 —
+    // 가져오기 전에 넣으면 목록이 그 몇 명만 DB에서 읽게 된다.
+    const detail =
+      (await prisma.profile.findUnique({ where: { notionPageId }, select: DETAIL_SELECT })) ??
+      ((await prisma.profile.count()) > 0
+        ? await importProfileFromNotion(notionPageId)
+        : await readNotionPerson(notionPageId));
+    if (detail) memorySet(notionPageId, detail);
     return detail;
   });
 }
 
-async function buildPersonDetail(notionPageId: string): Promise<PersonDetail | null> {
+/** Notion 페이지 하나를 hr.profiles로 가져온다(이미 있으면 덮어쓴다). 그핵드인 사람이 아니면 null. */
+export async function importProfileFromNotion(notionPageId: string): Promise<PersonDetail | null> {
+  const detail = await readNotionPerson(notionPageId);
+  if (!detail) return null;
+  await prisma.profile.upsert({ where: { notionPageId: detail.notionPageId }, create: detail, update: detail });
+  invalidatePeople(detail.notionPageId);
+  return detail;
+}
+
+export async function readNotionPerson(notionPageId: string): Promise<PersonDetail | null> {
   const notion = getNotionClient();
 
   const page = await callNotionRateLimited(() => notion.pages.retrieve({ page_id: notionPageId })).catch(
@@ -226,7 +237,7 @@ async function buildPersonDetail(notionPageId: string): Promise<PersonDetail | n
   const sections = await fetchSections(notionPageId);
 
   return {
-    notionPageId,
+    notionPageId: page.id,
     name,
     cohort,
     department: extractMultiSelect(props[PROPERTY.department]),

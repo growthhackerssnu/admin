@@ -23,6 +23,7 @@ import { prisma } from "@/lib/prisma";
 import { extractPropertyText, getNotionClient } from "@/portal/lib/notion";
 import { normalizeCohort, normalizeName } from "@/portal/lib/normalize";
 import { notifyNewMember, type NewMember } from "@/portal/lib/newMemberNotice";
+import { importProfileFromNotion } from "@/hr/lib/peopleCache";
 import { notionOpsValues, type NotionOpsValues } from "@/portal/lib/opsRoleSync";
 
 type NewRow = { notionPageId: string; cohort: string; name: string; email: string };
@@ -139,6 +140,12 @@ export async function syncPeopleDirectory({ dryRun = false } = {}) {
     else if (signedUp) created.push(signedUp);
   }
   if (!dryRun) for (const member of created) await notifyNewMember(member);
+  // 노션에서 먼저 만든 사람도 그핵드인 원본(hr.profiles)에 넣는다. 가져오기 전(표가 비어 있음)이면 가져오기가 한다.
+  if (!dryRun && newRows.length && (await prisma.profile.count()) > 0)
+    for (const row of newRows)
+      await importProfileFromNotion(row.notionPageId).catch((error) =>
+        console.error(`[people-directory] profile import failed: ${row.notionPageId}`, error),
+      );
 
   return { imported, updated, skipped, created, linked, pages };
 }

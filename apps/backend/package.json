@@ -21,6 +21,7 @@
     "images:migrate": "dotenv -e .env.local -- tsx scripts/hr/migrateProfileImages.ts",
     "images:baseline": "dotenv -e .env.local -- tsx scripts/hr/seedImageBaseline.ts",
     "public-projects:import": "dotenv -e .env.local -- tsx scripts/hr/importPublicProjects.ts",
+    "profiles:import": "dotenv -e .env.local -- tsx scripts/hr/importProfiles.ts",
     "site:mirror-images": "dotenv -e .env.local -- tsx scripts/pr/mirrorSiteImages.ts",
     "whitepapers:warm": "dotenv -e .env.local -- tsx scripts/hr/warmWhitepapers.ts",
     "nut:import-past": "dotenv -e .env.local -- tsx scripts/nut/importPastLedgers.ts",

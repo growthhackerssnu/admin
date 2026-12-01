@@ -2263,6 +2263,35 @@ model EditRequest {
   @@schema("hr")
 }
 
+// 그핵드인 프로필 원본(2026-12). 예전엔 Notion People DB가 원본이고 여기엔 캐시(people_cache)만 있었다.
+// 이제 이 표가 원본이고, 승인된 수정은 Notion 페이지에 한 방향으로 복사해 둔다(editRequestApproval.ts).
+// 키는 그 사람의 Notion 페이지 ID다 — 백서 참여인원(Notion relation)·프로필 주소가 모두 이 ID를 쓴다.
+// 새 사람은 초대할 때 Notion 페이지를 먼저 만들어 ID를 받는다(portal/lib/registerMember.ts).
+// 처음 채우기: scripts/hr/importProfiles.ts.
+model Profile {
+  notionPageId         String   @id @map("notion_page_id")
+  name                 String
+  cohort               Int
+  department           String[] @default([])
+  studentId            Int?     @map("student_id")
+  jobField             String[] @default([]) @map("job_field")
+  team                 String[] @default([])
+  position             String?
+  currentCareerOneLine String?  @map("current_career")
+  linkedin             String?
+  profileImageUrl      String?  @map("profile_image_url")
+  email                String?
+  careersText          String   @default("") @map("careers_text")
+  activitiesText       String   @default("") @map("activities_text")
+  projectsText         String   @default("") @map("projects_text")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@index([cohort])
+  @@map("profiles")
+  @@schema("hr")
+}
+
 // Notion People DB 조회 결과의 TTL 캐시. key는 "list"(디렉토리 목록 경량 요약) 또는
 // 개별 notionPageId(그 사람의 전체 프로필) 둘 중 하나뿐이다 — 필터 조합별로 row를
 // 늘리지 않는다(DB_SCHEMA_HR.md §2, §2.1). core.people_directory(가입 시 본인확인용
