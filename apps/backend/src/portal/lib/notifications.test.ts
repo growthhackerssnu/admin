@@ -8,6 +8,8 @@ const db = vi.hoisted(() => ({
   outreach: { count: vi.fn() },
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
+const dueTodayCount = vi.fn(async (_ownerId?: string) => 5);
+vi.mock("@/dh/lib/crm/salesRows", () => ({ dueTodayCount: (ownerId?: string) => dueTodayCount(ownerId) }));
 vi.mock("@/nut/lib/financeRepository", () => ({ resolvePeriodId: async () => "2026-2" }));
 vi.mock("@/pr/projectRequests", () => ({
   loadProjectRequests: async () => [{ status: "pending" }, { status: "approved" }, { status: "pending" }],
@@ -40,7 +42,7 @@ describe("사이드바 알림", () => {
     expect(await getNotificationCounts(member("admin"))).toEqual({ nut: 2, approvals: 3, dh: 4, dhSales: 5 });
     expect(db.nutClaim.count.mock.lastCall![0].where).toEqual({ periodId: "2026-2", status: { in: ["review", "approved"] } });
     expect(db.candidate.count.mock.lastCall![0].where.reviewOwnerId).toEqual({ not: null });
-    expect(db.outreach.count.mock.lastCall![0].where.ownerId).toBeUndefined();
+    expect(dueTodayCount.mock.lastCall![0]).toBeUndefined();
     // 본인이 낸 수정 요청은 스스로 승인할 수 없어 빠진다.
     expect(db.editRequest.count.mock.lastCall![0].where).toEqual({ status: "pending", requesterMemberId: { not: "me" } });
   });
@@ -49,7 +51,7 @@ describe("사이드바 알림", () => {
     expect(await getNotificationCounts(member("acting", "external_member"))).toEqual({ nut: 2, dh: 4, dhSales: 5 });
     expect(db.nutClaim.count.mock.lastCall![0].where).toEqual({ periodId: "2026-2", status: "review", memberId: "me" });
     expect(db.candidate.count.mock.lastCall![0].where.reviewOwnerId).toBe("me");
-    expect(db.outreach.count.mock.lastCall![0].where.ownerId).toBe("me");
+    expect(dueTodayCount.mock.lastCall![0]).toBe("me");
   });
 
   it("알럼나이는 아무것도 세지 않는다", async () => {

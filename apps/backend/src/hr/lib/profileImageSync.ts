@@ -97,6 +97,9 @@ let warnedNoStorageKey = false;
 
 // 목록 응답 뒤에 호출한다. 기다리지 않는다(void) — 실패해도 목록엔 영향 없음.
 export function scheduleProfileImageSync(candidates: ImageCandidate[]): void {
+  // 로컬 개발 서버는 운영 Notion에 사진 URL을 쓰지 않는다. 로컬 Supabase(127.0.0.1)로 띄운 서버가
+  // 'http://127.0.0.1:…' URL을 운영 Notion에 써서 사진이 비었던 일이 있다(2026-12-01).
+  if (process.env.NODE_ENV !== "production") return;
   if (candidates.length === 0 || running) return;
   running = true;
   void syncProfileImages(candidates)
@@ -106,7 +109,8 @@ export function scheduleProfileImageSync(candidates: ImageCandidate[]): void {
     });
 }
 
-async function syncProfileImages(candidates: ImageCandidate[]): Promise<void> {
+// 한 번 돌린다. 앱은 scheduleProfileImageSync로, 복구 스크립트(scripts/hr/resyncProfileImages.ts)는 직접 부른다.
+export async function syncProfileImages(candidates: ImageCandidate[]): Promise<void> {
   const row = await prisma.peopleCache.findUnique({ where: { key: PROBE_KEY } });
   const probes: ProbeMap = (row?.data as unknown as ProbeMap | undefined) ?? {};
   const now = Date.now();

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RULES,
   addPlaceholders,
+  pickPlaceholder,
   placeholderLines,
   contractNumbers,
   contractQuarter,
@@ -239,5 +240,13 @@ describe("더미 프로젝트", () => {
       { groupName: "26-W 방학 프로젝트", amount: 6_600_000 },
       { groupName: "26-W 방학 프로젝트", amount: 6_600_000 },
     ])).toEqual([{ name: "26-W 방학 프로젝트", budget: 13_200_000 }]);
+  });
+});
+
+describe("실제 금액을 적으면 지울 더미", () => {
+  it("입금액이 가장 가까운 더미를 고른다", () => {
+    const list = [{ id: "a", amount: 6_600_000n }, { id: "b", amount: 5_500_000n }];
+    expect(pickPlaceholder(list, 5_500_000)?.id).toBe("b");
+    expect(pickPlaceholder([], 1)).toBeUndefined();
   });
 });
