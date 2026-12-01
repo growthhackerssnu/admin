@@ -1,19 +1,28 @@
-import { EMAIL_ERROR } from "@/lib/email";
+import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
+import { CircleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
-  App as AntApp,
-  Alert,
-  Descriptions,
-  Form,
-  Input,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
   Select,
-  Skeleton,
-  Space,
-  Typography,
-} from "antd";
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { ChipPicker, TagPicker } from "../../projects/components/ChipPicker";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { PersonAvatar } from "../components/PersonAvatar";
@@ -48,7 +57,6 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
   const params = useParams<{ notionPageId: string }>();
   const session = useSession();
   const navigate = useNavigate();
-  const { message } = AntApp.useApp();
 
   const [me, setMe] = useState<Me>();
   const [person, setPerson] = useState<PersonDetail>();
@@ -57,7 +65,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [fieldOptions, setFieldOptions] = useState<FieldOptions>();
   const [submitting, setSubmitting] = useState(false);
-  const [form] = Form.useForm<EditRequestFormValues>();
+  const [formValues, setFormValues] = useState<EditRequestFormValues>();
   const phone = useMediaQuery(PHONE_QUERY);
 
   useEffect(() => {
@@ -96,9 +104,9 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
     try {
       const profileImageUrl = await uploadProfilePhoto(person.notionPageId, file, session.access_token);
       setPerson({ ...person, profileImageUrl });
-      message.success("사진을 바꿨습니다.");
+      toast.success("사진을 바꿨습니다.");
     } catch (e) {
-      message.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했습니다.");
     } finally {
       setUploadingPhoto(false);
     }
@@ -113,10 +121,10 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
       ]);
       const pending = requests.find((r) => r.status === "pending") ?? null;
       setFieldOptions(options);
-      form.setFieldsValue(buildInitialFormValues(person, pending));
+      setFormValues(buildInitialFormValues(person, pending));
       setMode("edit");
     } catch (e) {
-      message.error(
+      toast.error(
         e instanceof ApiClientError
           ? e.message
           : "수정 폼을 여는 데 실패했습니다.",
@@ -129,10 +137,10 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
     setSubmitting(true);
     try {
       await submitEditRequest(values, session.access_token);
-      message.success("수정 요청을 제출했습니다. 관리자 승인 후 반영됩니다.");
+      toast.success("수정 요청을 제출했습니다. 관리자 승인 후 반영됩니다.");
       setMode("view");
     } catch (e) {
-      message.error(
+      toast.error(
         e instanceof ApiClientError ? e.message : "제출에 실패했습니다.",
       );
     } finally {
@@ -149,12 +157,13 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
     return (
       <div className="auth-page">
         <div className="auth-card">
-          <Alert
-            type="error"
-            showIcon
-            message={error ?? "프로필을 불러오지 못했습니다."}
-            action={<Button onClick={() => void signOut()}>로그아웃</Button>}
-          />
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{error ?? "프로필을 불러오지 못했습니다."}</AlertTitle>
+            <AlertDescription>
+              <Button onClick={() => void signOut()}>로그아웃</Button>
+            </AlertDescription>
+          </Alert>
         </div>
       </div>
     );
@@ -191,15 +200,13 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
             )}
           </div>
           <div>
-            <Typography.Title level={3} className="hr-page-title">
-              {person.name}
-            </Typography.Title>
-            <Typography.Text type="secondary">
+            <h3 className="hr-page-title">{person.name}</h3>
+            <span className="text-muted-foreground">
               {person.cohort}기
               {person.currentCareerOneLine
                 ? ` · ${person.currentCareerOneLine}`
                 : ""}
-            </Typography.Text>
+            </span>
           </div>
         </div>
 
@@ -208,11 +215,11 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
             person={person}
             isOwnProfile={isOwnProfile}
             onEdit={enterEditMode}
-            phone={phone}
           />
         ) : (
           <ProfileEditForm
-            form={form}
+            values={formValues}
+            onChange={setFormValues}
             fieldOptions={fieldOptions}
             submitting={submitting}
             onSubmit={handleSubmit}
@@ -229,35 +236,29 @@ function ProfileView({
   person,
   isOwnProfile,
   onEdit,
-  phone,
 }: {
   person: PersonDetail;
   isOwnProfile: boolean;
   onEdit: () => void;
-  phone: boolean;
 }) {
   return (
     <>
-      {/* 휴대폰에선 라벨 위·값 아래(vertical)로 쌓아 좁은 폭에서도 읽히게 한다 */}
-      <Descriptions
-        column={1}
-        bordered
-        size="small"
-        className="section-gap"
-        layout={phone ? "vertical" : "horizontal"}
-      >
-        <Descriptions.Item label="학과">
-          {person.department.join(", ") || "-"}
-        </Descriptions.Item>
-        <Descriptions.Item label="직무 계열">
-          {person.jobField.join(", ") || "-"}
-        </Descriptions.Item>
+      {/* 휴대폰에선 라벨 위·값 아래로 쌓아 좁은 폭에서도 읽히게 한다(hr/theme.css) */}
+      <dl className="hr-descriptions section-gap">
+        <dt>학과</dt>
+        <dd>{person.department.join(", ") || "-"}</dd>
+        <dt>직무 계열</dt>
+        <dd>{person.jobField.join(", ") || "-"}</dd>
         {/* 직책은 읽기 전용 참고 정보(§12.3, 2026-09-28 결정) — 권한 판단엔 안 쓰지만
             화면에 보여주는 건 별개다. 값 없는 일반 회원은 항목 자체를 숨긴다. */}
         {person.position && (
-          <Descriptions.Item label="직책">{person.position}</Descriptions.Item>
+          <>
+            <dt>직책</dt>
+            <dd>{person.position}</dd>
+          </>
         )}
-        <Descriptions.Item label="LinkedIn">
+        <dt>LinkedIn</dt>
+        <dd>
           {person.linkedin ? (
             <a href={person.linkedin} target="_blank" rel="noreferrer">
               {person.linkedin}
@@ -265,10 +266,11 @@ function ProfileView({
           ) : (
             "-"
           )}
-        </Descriptions.Item>
-        <Descriptions.Item label="이메일">
+        </dd>
+        <dt>이메일</dt>
+        <dd>
           {person.email ? (
-            <Space>
+            <span className="inline-flex flex-wrap items-center gap-2">
               {person.email}
               {/* 기본은 Gmail 웹 컴포즈. Android는 Gmail 앱(없으면 웹), iPhone·iPad는 기본 메일 앱
                   (mailto)으로 연다(lib/mailCompose.ts). */}
@@ -283,12 +285,12 @@ function ProfileView({
               >
                 <Button size="small">메일 보내기</Button>
               </a>
-            </Space>
+            </span>
           ) : (
             "-"
           )}
-        </Descriptions.Item>
-      </Descriptions>
+        </dd>
+      </dl>
 
       <ProfileSection title="Careers" text={person.careersText} />
       <ProfileSection title="Activities" text={person.activitiesText} />
@@ -306,7 +308,7 @@ function ProfileView({
 function ProfileSection({ title, text }: { title: string; text: string }) {
   return (
     <section className="profile-section section-gap">
-      <Typography.Title level={5}>{title}</Typography.Title>
+      <h5 className="profile-section-title">{title}</h5>
       <pre className="profile-section-text">{text || "-"}</pre>
     </section>
   );
@@ -319,7 +321,7 @@ function ProjectsSection({ person }: { person: PersonDetail }) {
   if (!person.projectsText) return <ProfileSection title="Projects" text="" />;
   return (
     <section className="profile-section section-gap">
-      <Typography.Title level={5}>Projects</Typography.Title>
+      <h5 className="profile-section-title">Projects</h5>
       <pre className="profile-section-text">
         {person.projectsText.split("\n").map((line, i) => {
           const projectId = person.projectsTextLinks[i];
@@ -350,97 +352,189 @@ function ProjectsSection({ person }: { person: PersonDetail }) {
 }
 
 function ProfileEditForm({
-  form,
+  values,
+  onChange,
   fieldOptions,
   submitting,
   onSubmit,
   onCancel,
 }: {
-  form: ReturnType<typeof Form.useForm<EditRequestFormValues>>[0];
+  values: EditRequestFormValues | undefined;
+  onChange: (values: EditRequestFormValues) => void;
   fieldOptions: FieldOptions | undefined;
   submitting: boolean;
   onSubmit: (values: EditRequestFormValues) => void;
   onCancel: () => void;
 }) {
-  if (!fieldOptions) return <Skeleton active paragraph={{ rows: 6 }} />;
+  const [errors, setErrors] = useState<{ email?: string; cohort?: string }>({});
+  if (!fieldOptions || !values)
+    return (
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-6 w-1/3" />
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-4 w-full" />
+        ))}
+      </div>
+    );
+
+  const set = <K extends keyof EditRequestFormValues>(
+    key: K,
+    value: EditRequestFormValues[K],
+  ) => {
+    onChange({ ...values, [key]: value });
+    if (key in errors) setErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+  // 쉼표는 Notion 옵션 이름에 쓸 수 없어서 구분자로 처리한다.
+  const splitTags = (next: string[]) => [
+    ...new Set(
+      next.flatMap((v) => v.split(",")).map((v) => v.trim()).filter(Boolean),
+    ),
+  ];
 
   return (
-    <Form
-      form={form}
-      layout="vertical"
-      onFinish={onSubmit}
-      className="section-gap"
+    <form
+      className="section-gap profile-edit-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        const next = {
+          email: isEmailOrEmpty(values.email) ? undefined : EMAIL_ERROR,
+          cohort:
+            values.cohort === undefined || values.cohort === null
+              ? "기수를 선택하세요."
+              : undefined,
+        };
+        setErrors(next);
+        if (next.email || next.cohort) return;
+        onSubmit(values);
+      }}
     >
-      <Form.Item name="email" label="이메일" rules={[{ type: "email", message: EMAIL_ERROR }]}>
-        <Input />
-      </Form.Item>
-      <Form.Item name="linkedin" label="LinkedIn">
-        <Input />
-      </Form.Item>
-      <Form.Item name="currentCareerOneLine" label="현재 커리어">
-        <Input />
-      </Form.Item>
-      <Form.Item
-        name="cohort"
-        label="기수"
-        rules={[{ required: true, message: "기수를 선택하세요." }]}
-      >
-        <Select
-          options={fieldOptions.cohort.map((c) => ({
-            value: c,
-            label: `${c}기`,
-          }))}
+      <Field data-invalid={Boolean(errors.email) || undefined}>
+        <FieldLabel htmlFor="profile-email">이메일</FieldLabel>
+        <Input
+          id="profile-email"
+          aria-invalid={Boolean(errors.email) || undefined}
+          value={values.email ?? ""}
+          onChange={(e) => set("email", e.target.value)}
         />
-      </Form.Item>
+        {errors.email && <FieldError>{errors.email}</FieldError>}
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="profile-linkedin">LinkedIn</FieldLabel>
+        <Input
+          id="profile-linkedin"
+          value={values.linkedin ?? ""}
+          onChange={(e) => set("linkedin", e.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="profile-career">현재 커리어</FieldLabel>
+        <Input
+          id="profile-career"
+          value={values.currentCareerOneLine ?? ""}
+          onChange={(e) => set("currentCareerOneLine", e.target.value)}
+        />
+      </Field>
+      <Field data-invalid={Boolean(errors.cohort) || undefined}>
+        <FieldLabel htmlFor="profile-cohort">기수</FieldLabel>
+        <Select
+          value={
+            values.cohort === undefined || values.cohort === null
+              ? undefined
+              : String(values.cohort)
+          }
+          onValueChange={(v) => set("cohort", Number(v))}
+        >
+          <SelectTrigger
+            id="profile-cohort"
+            className="w-full"
+            aria-invalid={Boolean(errors.cohort) || undefined}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {fieldOptions.cohort.map((c) => (
+              <SelectItem key={c} value={String(c)}>
+                {c}기
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {errors.cohort && <FieldError>{errors.cohort}</FieldError>}
+      </Field>
       {/* 직무 계열·학과는 목록에 없는 값을 직접 입력해서 추가할 수 있다(mode="tags").
           쉼표는 Notion 옵션 이름에 쓸 수 없어서 구분자로 처리한다. 새 값은 관리자
           승인 후 Notion 옵션으로 만들어진다. */}
-      <Form.Item
-        name="jobField"
-        label="직무 계열"
-        extra="여러 개 선택할 수 있어요. 목록에 없으면 직접 입력해서 추가할 수 있어요(승인 후 반영)."
-      >
-        <Select
-          mode="tags"
-          tokenSeparators={[","]}
-          options={fieldOptions.jobField.map((v) => ({ value: v, label: v }))}
+      <Field>
+        <FieldLabel htmlFor="profile-jobfield">직무 계열</FieldLabel>
+        <TagPicker
+          id="profile-jobfield"
+          options={fieldOptions.jobField}
+          value={values.jobField}
+          onChange={(v) => set("jobField", splitTags(v))}
         />
-      </Form.Item>
-      <Form.Item
-        name="department"
-        label="학과"
-        extra="목록에 없으면 직접 입력해서 추가할 수 있어요(승인 후 반영)."
-      >
-        <Select
-          mode="tags"
-          tokenSeparators={[","]}
-          options={fieldOptions.department.map((v) => ({ value: v, label: v }))}
+        <FieldDescription>
+          여러 개 선택할 수 있어요. 목록에 없으면 직접 입력해서 추가할 수 있어요(승인 후 반영).
+        </FieldDescription>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="profile-department">학과</FieldLabel>
+        <TagPicker
+          id="profile-department"
+          options={fieldOptions.department}
+          value={values.department}
+          onChange={(v) => set("department", splitTags(v))}
         />
-      </Form.Item>
-      <Form.Item name="team" label="소속팀">
-        <Select
-          mode="multiple"
+        <FieldDescription>
+          목록에 없으면 직접 입력해서 추가할 수 있어요(승인 후 반영).
+        </FieldDescription>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="profile-team">소속팀</FieldLabel>
+        <ChipPicker
+          id="profile-team"
           options={fieldOptions.team.map((v) => ({ value: v, label: v }))}
+          value={values.team}
+          onChange={(v) => set("team", v)}
         />
-      </Form.Item>
-      <Form.Item name="careersText" label="Careers">
-        <Input.TextArea rows={4} placeholder="- 회사 | 직무 | 기간" />
-      </Form.Item>
-      <Form.Item name="activitiesText" label="Activities">
-        <Input.TextArea rows={4} />
-      </Form.Item>
-      <Form.Item name="projectsText" label="Projects">
-        <Input.TextArea rows={4} />
-      </Form.Item>
-      <Space className="profile-form-actions">
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="profile-careers">Careers</FieldLabel>
+        <Textarea
+          id="profile-careers"
+          rows={4}
+          placeholder="- 회사 | 직무 | 기간"
+          value={values.careersText ?? ""}
+          onChange={(e) => set("careersText", e.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="profile-activities">Activities</FieldLabel>
+        <Textarea
+          id="profile-activities"
+          rows={4}
+          value={values.activitiesText ?? ""}
+          onChange={(e) => set("activitiesText", e.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="profile-projects">Projects</FieldLabel>
+        <Textarea
+          id="profile-projects"
+          rows={4}
+          value={values.projectsText ?? ""}
+          onChange={(e) => set("projectsText", e.target.value)}
+        />
+      </Field>
+      <div className="profile-form-actions">
         <Button type="primary" htmlType="submit" loading={submitting}>
           제출
         </Button>
         <Button onClick={onCancel} disabled={submitting}>
           취소
         </Button>
-      </Space>
-    </Form>
+      </div>
+    </form>
   );
 }
 

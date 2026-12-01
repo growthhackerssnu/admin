@@ -14,18 +14,22 @@ export function useAppRole() {
   return useContext(AppRoleContext);
 }
 /**
- * 모든 앱 화면 맨 위 줄. 사이드바 접기 버튼(햄버거)은 화면마다 이 한 곳에서 같은 자리에 그린다.
+ * 모든 앱 화면 맨 위 줄. 휴대폰에서는 사이드바 여는 버튼(햄버거)을 화면마다 이 한 곳에서 같은 자리에 그린다.
  * 대협봇처럼 화면 전체를 쓰는 작업 화면은 children으로 제목·상태를 이 줄 안에 넣어 머리를 한 줄로 줄인다.
  */
 export function ShellToolbar({ children }: { children?: ReactNode }) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, isMobile } = useSidebar();
+  // 데스크톱은 사이드바 머리의 접기 버튼을 쓴다. 휴대폰은 사이드바가 숨어 있으니 여기서 연다.
+  if (!isMobile && !children) return null;
   return (
     <header className="app-shell-toolbar">
-      <WorkspaceIconButton
-        icon="menu"
-        label="주 메뉴 열기 또는 닫기"
-        onClick={toggleSidebar}
-      />
+      {isMobile && (
+        <WorkspaceIconButton
+          icon="menu"
+          label="주 메뉴 열기"
+          onClick={toggleSidebar}
+        />
+      )}
       {children}
     </header>
   );

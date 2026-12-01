@@ -24,7 +24,7 @@
   background: var(--popover);
   color: var(--ds-text-strong);
   font-family: var(--ds-font-family);
-  box-shadow: 0 4px 16px var(--ds-shadow);
+  box-shadow: var(--ds-shadow-pop);
 }
 .ds-list-filter-option {
   min-height: 30px;

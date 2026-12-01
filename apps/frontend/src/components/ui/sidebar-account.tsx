@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { Dropdown } from "antd";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./dropdown-menu";
 import { ArrowLeftRight, LogOut, Monitor, Moon, Sun, UserRoundCog } from "lucide-react";
 import type { Role } from "@dhbot/ui-shell";
 import { useTheme, type ThemePreference } from "@/lib/theme";
@@ -128,29 +135,8 @@ export function SidebarAccount({ role }: { role: Role }) {
         {role === "admin" && <ViewAsHover />}
         <div className="ds-account">
           {/* 계정(아바타·이름)을 누르면 메뉴: 지금 이메일 · 다른 계정으로 로그인 · 로그아웃. */}
-          <Dropdown
-            trigger={["click"]}
-            placement="topLeft"
-            menu={{
-              items: [
-                ...(account?.email
-                  ? [{ key: "email", label: account.email, disabled: true }, { type: "divider" as const }]
-                  : []),
-                // 이 브라우저에서 로그인했던 다른 계정 — 누르면 바로 바뀐다.
-                ...others.map((a) => ({ key: `to:${a.userId}`, icon: <ArrowLeftRight size={14} />, label: `${shortName(a.name)} (${a.email})` })),
-                { key: "switch", icon: <UserRoundCog size={14} />, label: others.length ? "다른 계정 추가" : "다른 계정으로 로그인" },
-                { key: "logout", icon: <LogOut size={14} />, label: "로그아웃" },
-              ],
-              onClick: ({ key }) =>
-                void (key.startsWith("to:")
-                  ? switchTo(key.slice(3))
-                  : key === "switch"
-                    ? switchToOtherAccount()
-                    : key === "logout"
-                      ? logout()
-                      : undefined),
-            }}
-          >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
             <button type="button" className="ds-account__trigger" title={account?.email} aria-label="계정 메뉴 열기">
               {/* admin(공용 계정)은 GH 앱 아이콘, 그 밖엔 그핵드인 프로필 사진, 사진이 없으면 이름 첫 글자 */}
               {role === "admin" ? (
@@ -168,7 +154,31 @@ export function SidebarAccount({ role }: { role: Role }) {
                 <small>{account?.titles?.length ? account.titles.join(" · ") : ROLE_LABEL[role]}</small>
               </span>
             </button>
-          </Dropdown>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="start" className="min-w-60">
+              {account?.email && (
+                <>
+                  <DropdownMenuLabel className="font-normal text-muted-foreground">{account.email}</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              {/* 이 브라우저에서 로그인했던 다른 계정 — 누르면 바로 바뀐다. */}
+              {others.map((a) => (
+                <DropdownMenuItem key={a.userId} onSelect={() => void switchTo(a.userId)}>
+                  <ArrowLeftRight aria-hidden />
+                  {`${shortName(a.name)} (${a.email})`}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuItem onSelect={() => void switchToOtherAccount()}>
+                <UserRoundCog aria-hidden />
+                {others.length ? "다른 계정 추가" : "다른 계정으로 로그인"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void logout()}>
+                <LogOut aria-hidden />
+                로그아웃
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {/* 사이드바 아래쪽 자리를 아끼려고 테마·로그아웃은 아이콘 버튼 두 개로 둔다. 테마는 누를 때마다 라이트 → 다크 → 시스템. */}
           <button
             type="button"

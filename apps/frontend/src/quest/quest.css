@@ -100,7 +100,7 @@
 .quest-track-head {
   margin-bottom: var(--ds-space-2);
 }
-.quest-track-head .ant-tag {
+.quest-track-head .dw-status {
   margin: 0;
   font-weight: 600;
 }
@@ -209,7 +209,7 @@
   align-items: center;
   gap: var(--ds-space-2);
 }
-.quest-reader-title .ant-tag {
+.quest-reader-title .dw-status {
   margin: 0;
 }
 .quest-reader-source {
@@ -345,8 +345,21 @@
 }
 
 /* 편집 화면 (전체 화면 Drawer) */
-.quest-editor-drawer .ant-drawer-body {
+.quest-editor-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: var(--ds-space-4) var(--ds-space-6);
+}
+/* 읽기 창(오른쪽 시트): 머리(제목·보기 전환·받기) + 스크롤되는 본문 */
+.quest-reader-head {
+  padding-right: var(--ds-space-10, 40px);
+}
+.quest-reader-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--ds-space-4) var(--ds-space-4);
 }
 .quest-editor {
   display: flex;
@@ -368,7 +381,7 @@
   align-items: center;
   gap: var(--ds-space-1);
 }
-.quest-editor-meta .ant-tag {
+.quest-editor-meta .dw-status {
   margin: 0;
 }
 .quest-editor .quest-editor-title {
@@ -549,7 +562,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: minmax(320px, 1fr);
   }
-  .quest-editor-drawer .ant-drawer-body {
+  .quest-editor-drawer-body {
     padding: var(--ds-space-3) var(--ds-space-4);
   }
   .quest-new-slot {

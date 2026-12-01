@@ -17,7 +17,6 @@ import { WorkspaceTable } from "@/components/ui/workspace-table";
 import { DataTablePagination } from "@/components/ui/data-table-pagination";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceDisclosure } from "@/components/ui/workspace-disclosure";
-import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import {
   WorkspaceStatus,
@@ -1420,11 +1419,6 @@ export function HistoryWorkspace({
           }}
         />
       )}
-      <Toaster
-        theme="light"
-        className="ds-workspace ds-toaster"
-        position="bottom-right"
-      />
     </AppShell>
   );
 }

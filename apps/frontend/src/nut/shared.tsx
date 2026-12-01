@@ -1,5 +1,26 @@
-import { Tag } from "antd";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, InfoIcon, SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { cn } from "cn";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { AppButton } from "@/components/ui/app-button";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { contractApi } from "./api";
 import type { BudgetNode, FinanceOverview, PayMethod, ProjectSuggestion, TaxClass } from "./types";
 
@@ -68,7 +89,7 @@ export function incomeCategories(data: FinanceOverview) {
   return [...names];
 }
 
-// 검색 칸이 있는 Select 공통. 보이는 이름(label)으로 찾고 — antd 기본은 value(항목 id)로 찾아서
+// 검색 칸이 있는 고르기 칸(LabelSelect) 공통. 보이는 이름(label)으로 찾고 — 항목 id로 찾으면
 // "26-2"를 쳐도 엉뚱한 게 떴다 — 잘 맞는 것부터 보여 준다. 띄어쓰기·하이픈·점은 무시("26-2"·"26.2"·"262" 같음).
 const squash = (text: string) => text.toLowerCase().replace(/[\s.\-_/·()[\]]/g, "");
 export function matchRank(label: string, query: string): number {
@@ -324,14 +345,458 @@ export function SuggestedCategories({
     <div className="nut-suggest" role="group" aria-label="추천 항목">
       <span>추천</span>
       {options.map((option) => (
-        <Tag.CheckableTag
+        <Toggle
           key={option.value}
-          checked={current === option.value}
-          onChange={() => onPick(option.value)}
+          size="sm"
+          variant="outline"
+          className="nut-suggest__tag"
+          pressed={current === option.value}
+          onPressedChange={() => onPick(option.value)}
         >
           {option.label}
-        </Tag.CheckableTag>
+        </Toggle>
       ))}
     </div>
+  );
+}
+
+// ---------- 화면 공통 입력 칸 ----------
+
+type Option<V> = { value: V; label: string };
+type OptionGroup<V> = { label: string; options: Option<V>[] };
+const isGroup = <V,>(option: Option<V> | OptionGroup<V>): option is OptionGroup<V> => "options" in option;
+
+// 값이 있을 때 칸 오른쪽에 뜨는 지우기 버튼.
+function ClearButton({ onClear }: { onClear: () => void }) {
+  return (
+    <button type="button" className="nut-select__clear" aria-label="지우기" onClick={onClear}>
+      <XIcon className="size-3.5" aria-hidden />
+    </button>
+  );
+}
+
+// 검색해서 고르는 칸. 보이는 이름으로 찾고 잘 맞는 것부터 보여준다(labelSearch). 묶음(추천·전체 등)도 받고,
+// 묶음 없는 항목은 이웃끼리 한 묶음으로 본다. multiple이면 값은 배열이고 여러 개를 켜고 끈다.
+// onClear를 주면 지우기 버튼이 생긴다.
+type LabelSelectProps<V> = {
+  id?: string;
+  options: Array<Option<V> | OptionGroup<V>>;
+  onClear?: () => void;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+  size?: "small";
+  "aria-label"?: string;
+} & (
+  | { multiple?: false; value?: V | null; onChange: (value: V) => void }
+  | { multiple: true; value: V[]; onChange: (value: V[]) => void }
+);
+export function LabelSelect<V extends string | number>(props: LabelSelectProps<V>) {
+  const { id, options, onClear, placeholder = "선택", disabled, className, size, "aria-label": ariaLabel } = props;
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const groups: OptionGroup<V>[] = [];
+  options.forEach((item) => {
+    const last = groups.at(-1);
+    if (isGroup(item)) groups.push(item);
+    else if (last && !last.label) last.options = [...last.options, item];
+    else groups.push({ label: "", options: [item] });
+  });
+  const flat = groups.flatMap((group) => group.options);
+  const picked: V[] = props.multiple ? props.value : props.value == null ? [] : [props.value];
+  const pickedLabels = picked.flatMap((value) => {
+    const label = flat.find((option) => option.value === value)?.label ?? (props.multiple ? String(value) : undefined);
+    return label === undefined ? [] : [label];
+  });
+  const shown = groups
+    .map((group) => ({
+      ...group,
+      options: group.options
+        .filter((option) => labelSearch.filterOption(query, option))
+        .sort((a, b) => labelSearch.filterSort(a, b, { searchValue: query })),
+    }))
+    .filter((group) => group.options.length);
+  const close = (next: boolean) => {
+    setOpen(next);
+    if (!next) setQuery("");
+  };
+  return (
+    <span className={cn("nut-select", className)}>
+      <Popover open={open} onOpenChange={close}>
+        <PopoverTrigger asChild>
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            size={size === "small" ? "sm" : "default"}
+            role="combobox"
+            aria-expanded={open}
+            aria-label={ariaLabel}
+            disabled={disabled}
+            className="nut-select__trigger"
+          >
+            <span className={cn("truncate", !pickedLabels.length && "text-muted-foreground")}>
+              {pickedLabels.length ? pickedLabels.join(", ") : placeholder}
+            </span>
+            <ChevronsUpDownIcon className="opacity-50" aria-hidden />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-auto min-w-(--radix-popover-trigger-width) max-w-[min(32rem,90vw)] p-0">
+          <Command shouldFilter={false}>
+            <CommandInput aria-label="검색" placeholder="검색" value={query} onValueChange={setQuery} />
+            <CommandList>
+              <CommandEmpty>맞는 항목이 없습니다</CommandEmpty>
+              {shown.map((group, index) => (
+                <CommandGroup key={`${index}:${group.label}`} heading={group.label || undefined}>
+                  {group.options.map((option) => (
+                    <CommandItem
+                      key={String(option.value)}
+                      value={String(option.value)}
+                      onSelect={() => {
+                        if (!props.multiple) {
+                          props.onChange(option.value);
+                          close(false);
+                        } else
+                          props.onChange(
+                            picked.includes(option.value)
+                              ? picked.filter((value) => value !== option.value)
+                              : [...picked, option.value],
+                          );
+                      }}
+                    >
+                      <span>{option.label}</span>
+                      {picked.includes(option.value) && <CheckIcon className="ml-auto" aria-label="선택됨" />}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ))}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+      {onClear && picked.length > 0 && !disabled && <ClearButton onClear={onClear} />}
+    </span>
+  );
+}
+
+// 검색 없는 고르기 칸. 값은 문자열(Radix Select). onClear를 주면 지우기 버튼이 생긴다.
+export function PlainSelect<V extends string>({
+  id,
+  value,
+  options,
+  onChange,
+  onClear,
+  placeholder,
+  disabled,
+  className,
+  triggerClassName,
+  size,
+  "aria-label": ariaLabel,
+}: {
+  id?: string;
+  value?: V | null;
+  options: Option<V>[];
+  onChange: (value: V) => void;
+  onClear?: () => void;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+  triggerClassName?: string;
+  size?: "small";
+  "aria-label"?: string;
+}) {
+  return (
+    <span className={cn("nut-select", className)}>
+      <Select value={value ?? ""} onValueChange={(next) => onChange(next as V)} disabled={disabled}>
+        <SelectTrigger id={id} aria-label={ariaLabel} size={size === "small" ? "sm" : "default"} className={cn("nut-select__trigger", triggerClassName)}>
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent position="popper" align="start">
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {onClear && value && !disabled && <ClearButton onClear={onClear} />}
+    </span>
+  );
+}
+
+const groupDigits = (text: string) => {
+  const [whole = "", fraction] = text.split(".");
+  return whole.replace(/\B(?=(\d{3})+$)/g, ",") + (fraction === undefined ? "" : `.${fraction}`);
+};
+
+// 숫자 칸(음수 없음). 치는 동안은 친 글자를 두고(소수점 "1."이 사라지지 않게, 정수면 쉼표만 다시 찍는다),
+// 칸을 벗어나면 min·max로 맞추고 천 단위로 끊는다. 위·아래 화살표로 step만큼 바꾼다. 비우면 null.
+// money: 0은 빈칸으로 보이고 소수점은 못 친다. integer: 소수점을 못 친다.
+// onCommit: 칸을 벗어날 때 맞춘 값(빈칸이면 null).
+export function NumberInput({
+  value,
+  onChange,
+  onCommit,
+  min,
+  max,
+  step = 1,
+  money: isMoney,
+  integer,
+  prefix,
+  suffix,
+  size,
+  className,
+  ...rest
+}: Omit<ComponentProps<"input">, "value" | "defaultValue" | "onChange" | "min" | "max" | "step" | "prefix" | "size"> & {
+  value: number | null | undefined;
+  onChange?: (value: number | null) => void;
+  onCommit?: (value: number | null) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  money?: boolean;
+  integer?: boolean;
+  prefix?: ReactNode;
+  suffix?: ReactNode;
+  size?: "small";
+}) {
+  const whole = isMoney || integer;
+  const show = (number: number | null | undefined) =>
+    number == null || (isMoney && !number) ? "" : groupDigits(String(number));
+  const read = (input: string) => {
+    const raw = input.replace(whole ? /[^\d]/g : /[^\d.]/g, "");
+    const number = raw === "" ? null : Number(raw);
+    return number === null || Number.isNaN(number) ? null : number;
+  };
+  const fit = (number: number | null) =>
+    number === null ? null : Math.min(max ?? Infinity, Math.max(min ?? -Infinity, number));
+  const [text, setText] = useState(() => show(value));
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (value !== read(text)) setText(show(value));
+  }
+  return (
+    <InputGroup className={cn(size === "small" && "h-8", className)}>
+      {prefix && (
+        <InputGroupAddon>
+          <InputGroupText>{prefix}</InputGroupText>
+        </InputGroupAddon>
+      )}
+      <InputGroupInput
+        {...rest}
+        inputMode={whole ? "numeric" : "decimal"}
+        value={text}
+        onChange={(event) => {
+          const typed = event.target.value;
+          setText(whole ? groupDigits(typed.replace(/[^\d]/g, "")) : typed);
+          onChange?.(read(typed));
+        }}
+        onKeyDown={(event) => {
+          rest.onKeyDown?.(event);
+          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+          event.preventDefault();
+          const next = fit(Math.round(((read(text) ?? 0) + (event.key === "ArrowUp" ? step : -step)) * 1e6) / 1e6);
+          setText(show(next));
+          onChange?.(next);
+        }}
+        onBlur={(event) => {
+          rest.onBlur?.(event);
+          const typed = read(text);
+          const next = fit(integer && typed !== null ? Math.round(typed) : typed);
+          setText(show(next));
+          if (next !== typed) onChange?.(next);
+          onCommit?.(next);
+        }}
+      />
+      {suffix && (
+        <InputGroupAddon align="inline-end">
+          <InputGroupText>{suffix}</InputGroupText>
+        </InputGroupAddon>
+      )}
+    </InputGroup>
+  );
+}
+
+// 글이 붙은 체크박스.
+export function CheckLabel({
+  checked,
+  disabled,
+  onChange,
+  className,
+  children,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    // nut-inline-form의 label 규칙(세로 쌓기·굵은 글씨)을 덮어쓴다.
+    <label className={cn("inline-flex flex-row! items-center! gap-2! min-w-0! font-normal! text-sm!", className)}>
+      <Checkbox checked={checked} disabled={disabled} onCheckedChange={(next) => onChange(next === true)} />
+      <span>{children}</span>
+    </label>
+  );
+}
+
+// 찾기 칸(돋보기 + 지우기).
+export function SearchInput({
+  value,
+  onChange,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+}) {
+  return (
+    <InputGroup className={className}>
+      <InputGroupAddon>
+        <SearchIcon aria-hidden />
+      </InputGroupAddon>
+      <InputGroupInput
+        placeholder={placeholder}
+        aria-label={placeholder}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {value && (
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton size="icon-xs" aria-label="지우기" onClick={() => onChange("")}>
+            <XIcon aria-hidden />
+          </InputGroupButton>
+        </InputGroupAddon>
+      )}
+    </InputGroup>
+  );
+}
+
+// 하나만 고르는 버튼 묶음(목록/달력, 지출/수입 등). 눌린 것을 다시 눌러도 풀리지 않는다.
+export function Choice<V extends string>({
+  value,
+  options,
+  onChange,
+  size,
+  block,
+  className,
+  "aria-label": ariaLabel,
+}: {
+  value?: V;
+  options: { value: V; label?: ReactNode; icon?: ReactNode; title?: string }[];
+  onChange: (value: V) => void;
+  size?: "small";
+  block?: boolean;
+  className?: string;
+  "aria-label"?: string;
+}) {
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size={size === "small" ? "sm" : "default"}
+      value={value ?? ""}
+      onValueChange={(next) => next && onChange(next as V)}
+      aria-label={ariaLabel}
+      className={cn("nut-choice", block && "w-full", className)}
+    >
+      {options.map((option) => (
+        <ToggleGroupItem
+          key={option.value}
+          value={option.value}
+          title={option.title}
+          aria-label={option.label ? undefined : option.title}
+          className={block ? "flex-1" : undefined}
+        >
+          {option.icon}
+          {option.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+// 삭제처럼 되돌릴 수 없는 일을 묻는 창. children(버튼)을 누르면 열린다 — 또는 open/onOpenChange로 연다.
+// onConfirm이 끝날 때까지 확인 버튼이 돌아가고, 끝나면 닫힌다.
+export function Confirm({
+  title,
+  description,
+  okText = "삭제",
+  cancelText = "그대로 두기",
+  onConfirm,
+  children,
+  open,
+  onOpenChange,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  okText?: ReactNode;
+  cancelText?: ReactNode;
+  onConfirm: () => unknown;
+  children?: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [innerOpen, setInnerOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const isOpen = open ?? innerOpen;
+  const setOpen = onOpenChange ?? setInnerOpen;
+  return (
+    <AlertDialog open={isOpen} onOpenChange={(next) => busy || setOpen(next)}>
+      {children && <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>}
+      <AlertDialogContent size="sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>{cancelText}</AlertDialogCancel>
+          <AppButton
+            type="primary"
+            danger
+            loading={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onConfirm();
+              } finally {
+                setBusy(false);
+              }
+              setOpen(false);
+            }}
+          >
+            {okText}
+          </AppButton>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+// 화면 위 안내 띠(지난 반기·지각 시간 없음·불러오기 실패).
+export function Notice({
+  tone,
+  title,
+  description,
+  action,
+  className,
+}: {
+  tone: "info" | "warning" | "error";
+  title: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
+  const Icon = tone === "error" ? CircleAlertIcon : tone === "warning" ? TriangleAlertIcon : InfoIcon;
+  return (
+    <Alert variant={tone === "error" ? "destructive" : tone === "warning" ? "warning" : "default"} className={cn("nut-notice nut-notice--" + tone, className)}>
+      <Icon aria-hidden />
+      <AlertTitle className="line-clamp-none">{title}</AlertTitle>
+      {description && <AlertDescription>{description}</AlertDescription>}
+      {action && <div className="col-start-2 mt-2">{action}</div>}
+    </Alert>
   );
 }

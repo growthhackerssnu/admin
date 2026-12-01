@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { App as AntApp, Input, Modal, Select, Switch } from "antd";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { createProject, updateProject, type ProjectDetail } from "../api";
 import { parseQuarterLabel, quarterChoices } from "../lib/quarters";
 import { ProjectCreateForm } from "./ProjectCreateForm";
@@ -15,28 +19,32 @@ export function ProjectCreateModal({
   onClose: () => void;
   onCreated: (notionPageId: string) => void;
 }) {
-  const { message } = AntApp.useApp();
   const [saving, setSaving] = useState(false);
   return (
-    <Modal open title="프로젝트 만들기" footer={null} onCancel={saving ? undefined : onClose} width={640} destroyOnHidden>
-      <ProjectCreateForm
-        submitting={saving}
-        onCancel={onClose}
-        onSubmit={async (payload) => {
-          setSaving(true);
-          try {
-            const result = await createProject(payload);
-            if (result.templateCopied) message.success("프로젝트를 만들었습니다. Notion 백서 페이지도 생겼어요.");
-            else message.warning("프로젝트를 만들었지만 백서 템플릿 본문은 복사하지 못했습니다. Notion에서 채워 주세요.");
-            onCreated(result.notionPageId);
-          } catch (e) {
-            message.error(e instanceof Error ? e.message : "프로젝트를 만들지 못했습니다.");
-          } finally {
-            setSaving(false);
-          }
-        }}
-      />
-    </Modal>
+    <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
+      <DialogContent className="sm:max-w-[640px]">
+        <DialogHeader>
+          <DialogTitle>프로젝트 만들기</DialogTitle>
+        </DialogHeader>
+        <ProjectCreateForm
+          submitting={saving}
+          onCancel={onClose}
+          onSubmit={async (payload) => {
+            setSaving(true);
+            try {
+              const result = await createProject(payload);
+              if (result.templateCopied) toast.success("프로젝트를 만들었습니다. Notion 백서 페이지도 생겼어요.");
+              else toast.warning("프로젝트를 만들었지만 백서 템플릿 본문은 복사하지 못했습니다. Notion에서 채워 주세요.");
+              onCreated(result.notionPageId);
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "프로젝트를 만들지 못했습니다.");
+            } finally {
+              setSaving(false);
+            }
+          }}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -52,7 +60,6 @@ export function useProjectInlineItems({
   /** 저장 뒤 서버 값으로 다시 읽는다(참여인원·분기는 서버가 정리한다). */
   onSaved: () => void;
 }) {
-  const { message } = AntApp.useApp();
   const people = usePeople();
   const options = useProjectOptions();
   const quarters = useMemo(() => quarterChoices(), []);
@@ -75,10 +82,10 @@ export function useProjectInlineItems({
     try {
       await updateProject(project.notionPageId, userId, patch);
       if (patch.industry || patch.technology) forgetProjectOptions();
-      message.success("저장했습니다. Notion에도 반영됐어요.");
+      toast.success("저장했습니다. Notion에도 반영됐어요.");
       onSaved();
     } catch (e) {
-      message.error(e instanceof Error ? e.message : "저장하지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "저장하지 못했습니다.");
       setForm(initial);
     }
   }
@@ -94,15 +101,19 @@ export function useProjectInlineItems({
       label: "분기",
       children: (
         <span className="project-inline-quarter">
-          <Select
-            size="small"
-            value={form.quarter}
-            placeholder="분기"
-            onChange={(value) => saveQuarter(value, form.side)}
-            options={quarters}
-            style={{ width: 140 }}
-          />
-          <Switch size="small" checked={form.side} onChange={(side) => saveQuarter(form.quarter, side)} /> Side
+          <Select value={form.quarter} onValueChange={(value) => saveQuarter(value, form.side)}>
+            <SelectTrigger size="sm" aria-label="분기" style={{ width: 140 }}>
+              <SelectValue placeholder="분기" />
+            </SelectTrigger>
+            <SelectContent>
+              {quarters.map((q) => (
+                <SelectItem key={q.value} value={q.value}>
+                  {q.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Switch aria-label="Side" checked={form.side} onCheckedChange={(side) => saveQuarter(form.quarter, side)} /> Side
         </span>
       ),
     },
@@ -111,7 +122,8 @@ export function useProjectInlineItems({
       label: "한줄설명",
       children: (
         <Input
-          variant="borderless"
+          className="border-0 shadow-none"
+          aria-label="한줄설명"
           placeholder="한줄설명을 적으세요"
           value={form.oneLiner}
           maxLength={300}
@@ -120,7 +132,9 @@ export function useProjectInlineItems({
             const text = form.oneLiner.trim();
             if (text && text !== initial.oneLiner) void save({ oneLiner: text });
           }}
-          onPressEnter={(e) => (e.target as HTMLInputElement).blur()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+          }}
         />
       ),
     },

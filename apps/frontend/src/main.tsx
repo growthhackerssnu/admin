@@ -1,7 +1,5 @@
 import React, { lazy, Suspense, useEffect } from "react";
 import ReactDOM from "react-dom/client";
-import { App as AntApp, ConfigProvider, Skeleton } from "antd";
-import koKR from "antd/locale/ko_KR";
 import {
   BrowserRouter,
   Navigate,
@@ -9,14 +7,14 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
-import { antdTheme } from "./design-system/antd-theme";
 import { useTheme } from "./lib/theme";
+import { Skeleton } from "./components/ui/skeleton";
+import { Toaster } from "./components/ui/sonner";
 import { LoadingScreen } from "./lib/LoadingScreen";
 import { RequireApp } from "./portal/components/RequireApp";
 import { dhHref, viewOfPath } from "./dh/dhRoutes";
 import { ViewAsBar } from "./components/ui/view-as";
 import { installViewAsHeader } from "./lib/viewAs";
-import "antd/dist/reset.css";
 import "@dhbot/ui-shell/src/app.css";
 import "./design-system/globals.css";
 import "./lib/brand.css";
@@ -107,7 +105,13 @@ function RouteFallback() {
   }
   // hr·회원 관리는 데이터 로딩 단계와 같은 로딩 화면(파란 점)을 이어서 보여준다.
   if (isAppScreenPath(pathname)) return <LoadingScreen />;
-  return <Skeleton active style={{ padding: 24 }} />;
+  return (
+    <div className="flex flex-col gap-3 p-6">
+      <Skeleton className="h-6 w-1/3" />
+      <Skeleton className="h-4 w-2/3" />
+      <Skeleton className="h-4 w-1/2" />
+    </div>
+  );
 }
 
 function SiteHome() {
@@ -135,13 +139,11 @@ function PrefixRedirect({ from, to }: { from: string; to: string }) {
 
 installViewAsHeader();
 
-const themes = { light: antdTheme(false), dark: antdTheme(true) };
-
 function Root() {
   const { resolved } = useTheme();
   return (
-    <ConfigProvider locale={koKR} theme={themes[resolved]}>
-      <AntApp>
+    <>
+        <Toaster theme={resolved} position="top-center" richColors closeButton />
         <BrowserRouter>
           <ViewAsBar />
           <Suspense fallback={<RouteFallback />}>
@@ -258,8 +260,7 @@ function Root() {
             </Routes>
           </Suspense>
         </BrowserRouter>
-      </AntApp>
-    </ConfigProvider>
+    </>
   );
 }
 

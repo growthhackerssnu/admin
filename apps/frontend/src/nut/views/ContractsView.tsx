@@ -1,11 +1,14 @@
-import { Drawer, Input, InputNumber, Popconfirm, Select, Switch } from "antd";
-import { ChevronDown, GripVertical, Lock, Trash2 } from "lucide-react";
-import { useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { ChevronDown, GripVertical, Lock, Trash2, X } from "lucide-react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { cn } from "cn";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { accountingApi, contractApi, type ContractInput } from "../api";
-import { Meter, ProjectMeta, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects, labelSearch } from "../shared";
+import { Confirm, LabelSelect, Meter, NumberInput, PlainSelect, ProjectMeta, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
 import type {
   AccountingSummary,
   ContractStatus,
@@ -31,14 +34,7 @@ const statusLabel: Record<ContractStatus, string> = {
 const options = <T extends string>(labels: Record<T, string>) =>
   (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
 
-const amountProps = {
-  min: 0,
-  addonAfter: "원",
-  formatter: (amount: number | string | undefined) =>
-    amount ? Number(amount).toLocaleString("ko-KR") : "",
-  parser: (amount: string | undefined) =>
-    Number((amount ?? "").replace(/[^\d]/g, "")),
-};
+const amountProps = { min: 0, money: true, suffix: "원" };
 
 const PERSONAL_CHIP = "개인 계약 · 법인화 전";
 // 개인 계약(법인화 전): 기본 인당 금액과 학회 몫 — 기업이 뗀 3.3%를 빼고 남은 돈의 절반.
@@ -740,18 +736,16 @@ function Editor({
   const finance = project ? shown(data.contracts.find((row) => row.pastProjectId === project.id)) : contract;
   const team = project && data.accountingSummaries.find((row) => row.pastProjectId === project.id);
   return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      destroyOnHidden
-      placement={mobile ? "bottom" : "right"}
-      height="88%"
-      width={560}
-      title={project ? projectName(project) : contract && companyOf(contract)}
-      className="nut-editor"
-    >
-      {open && (
-        <>
+    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
+      <SheetContent
+        side={mobile ? "bottom" : "right"}
+        className={cn("nut-editor overflow-y-auto", mobile ? "h-[88%]" : "w-[560px] max-w-full sm:max-w-[560px]")}
+        aria-describedby={undefined}
+      >
+        <SheetHeader>
+          <SheetTitle>{project ? projectName(project) : contract && companyOf(contract)}</SheetTitle>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4 pb-4">
           {project && (
             <p className="nut-editor__meta">
               <ProjectMeta project={project} />
@@ -784,9 +778,9 @@ function Editor({
               />
             </section>
           )}
-        </>
-      )}
-    </Drawer>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -803,16 +797,21 @@ function LinkExistingTeam({ project, teams }: { project: ProjectSuggestion; team
     <div className="nut-inline-form nut-editor__link">
       <label className="nut-inline-form__wide">
         이미 있는 팀 지원비 잇기
-        <Select
-          allowClear
-          placeholder="프로젝트에 안 이은 팀 고르기"
-          value={picked}
-          onChange={setPicked}
-          options={free.map((row) => ({
-            value: row.id,
-            label: `${row.name} · ${money(row.supportBudget + row.technicalBudget)} · 내역 ${row.entryCount}건`,
-          }))}
-        />
+        <span className="flex items-center gap-1">
+          <PlainSelect
+            className="w-full"
+            placeholder="프로젝트에 안 이은 팀 고르기"
+            value={picked}
+            onChange={setPicked}
+            options={free.map((row) => ({
+              value: row.id,
+              label: `${row.name} · ${money(row.supportBudget + row.technicalBudget)} · 내역 ${row.entryCount}건`,
+            }))}
+          />
+          {picked && (
+            <Button type="text" size="small" aria-label="지우기" title="지우기" icon={<X size={14} aria-hidden />} onClick={() => setPicked(undefined)} />
+          )}
+        </span>
         <small>예산과 쓴 내역이 이미 있는 팀이면 새로 만들지 말고 이으세요.</small>
       </label>
       <div className="nut-form-actions">
@@ -899,16 +898,17 @@ function UnlinkedContracts({
               <td>
                 {row.pastProjectId && <small>이 반기 분기 밖 프로젝트</small>}
                 {data.viewer.canEdit ? (
-                  <Select
+                  <LabelSelect
                     size="small"
-                    {...labelSearch}
+                    className="min-w-56"
                     placeholder="프로젝트 고르기"
                     aria-label={`${row.name} 프로젝트 연결`}
+                    value={null}
                     options={free.map((project) => ({
                       value: project.id,
                       label: `${project.label} ${projectName(project)}`,
                     }))}
-                    onChange={(pastProjectId: string) =>
+                    onChange={(pastProjectId) =>
                       run(
                         () => contractApi.save(data.period.id, { ...inputOf(row, data.ledger), pastProjectId }),
                         `'${row.name}'을 프로젝트에 이었습니다.`,
@@ -935,9 +935,7 @@ function UnlinkedContracts({
 function Rules() {
   const { data, run } = useNut();
   const rules = data.contractRules;
-  const save = (key: string, current: number) => (event: FocusEvent<HTMLInputElement>) => {
-    const raw = event.target.value.replace(/[^\d.]/g, "");
-    const value = raw === "" ? null : Number(raw);
+  const save = (key: string, current: number) => (value: number | null) => {
     if (value !== current)
       void run(() => contractApi.setRule(data.period.id, key, value), "규칙을 바꿨습니다.");
   };
@@ -945,14 +943,14 @@ function Rules() {
     <label key={key}>
       {label}
       {data.viewer.canEdit ? (
-        <InputNumber
+        <NumberInput
           key={`${key}:${value}`}
           min={0}
           max={100}
           step={step}
-          addonAfter="%"
-          defaultValue={value}
-          onBlur={save(key, value)}
+          suffix="%"
+          value={value}
+          onCommit={save(key, value)}
         />
       ) : (
         <span>{value}%</span>
@@ -1043,10 +1041,10 @@ function FinanceForm({
   const members = (
     <label>
       참여 인원
-      <InputNumber
+      <NumberInput
         min={1}
-        precision={0}
-        addonAfter="명"
+        integer
+        suffix="명"
         value={value.memberCount}
         onChange={(memberCount) => set({ memberCount: memberCount || null })}
       />
@@ -1066,7 +1064,7 @@ function FinanceForm({
           내부 프로젝트 · 받는 돈 없음
           <small>학회 자체 프로젝트라 기업에서 받는 돈이 없습니다. 수입·부가세 계산에서 뺍니다.</small>
         </span>
-        <Switch checked={internal} onChange={(next) => set({ internal: next })} />
+        <Switch checked={internal} onCheckedChange={(next) => set({ internal: next })} />
       </label>
       {!internal && (
         <label className="nut-inline-form__wide nut-inline-form__switch">
@@ -1074,14 +1072,14 @@ function FinanceForm({
             {PERSONAL_CHIP}
             <small>기업이 팀원 개인마다 계약하고 3.3%를 떼서 줬습니다. 부가세·원천세가 없습니다.</small>
           </span>
-          <Switch checked={personal} onChange={(next) => set({ personal: next })} />
+          <Switch checked={personal} onCheckedChange={(next) => set({ personal: next })} />
         </label>
       )}
       {internal ? null : personal ? (
         <>
           <label>
             인당 금액
-            <InputNumber {...amountProps} value={perPerson} onChange={(next) => setPerPerson(next ?? 0)} />
+            <NumberInput {...amountProps} value={perPerson} onChange={(next) => setPerPerson(next ?? 0)} />
           </label>
           {members}
           <p className="nut-inline-form__wide nut-hint">
@@ -1094,7 +1092,7 @@ function FinanceForm({
         <>
           <label>
             공급가액
-            <InputNumber
+            <NumberInput
               {...amountProps}
               value={value.supplyAmount}
               onChange={(supplyAmount) => set({ supplyAmount: supplyAmount ?? 0 })}
@@ -1125,7 +1123,7 @@ function FinanceForm({
                   입금일
                   <Input
                     type="date"
-                    size="small"
+                    className="h-8 w-[9.5rem]"
                     value={paidOn}
                     min={periodStartOf(periodId)}
                     max={periodEndOf(periodId)}
@@ -1155,7 +1153,7 @@ function FinanceForm({
           {!internal && !personal && (
             <label>
               유형
-              <Select
+              <PlainSelect
                 value={value.type}
                 options={options(contractTypeLabel).map((option) => ({
                   ...option,
@@ -1168,16 +1166,15 @@ function FinanceForm({
           )}
           <label>
             상태
-            <Select value={value.status} options={options(statusLabel)} onChange={(status) => set({ status })} />
+            <PlainSelect value={value.status} options={options(statusLabel)} onChange={(status) => set({ status })} />
             {value.status === "cancelled" && <small>계산에서 뺍니다.</small>}
           </label>
           <label className="nut-inline-form__wide">
             이은 거래 ({data.period.label})
-            <Select
-              mode="multiple"
-              {...labelSearch}
+            <LabelSelect
+              multiple
               placeholder={personal ? "학회 몫으로 들어온 거래를 고르세요" : "입금, 용역비·원천세 지급 거래를 고르세요"}
-              value={value.ledgerIds}
+              value={value.ledgerIds ?? []}
               options={linkable.map((entry) => ({
                 value: entry.id,
                 label: `${entry.type === "income" ? "입금" : "지급"} ${shortDate(entry.date)} ${entry.detail} ${money(entry.income || entry.expense)}`,
@@ -1195,20 +1192,18 @@ function FinanceForm({
 
       <div className="nut-form-actions">
         {contract && (
-          <Popconfirm
+          <Confirm
             title="이 프로젝트 금액을 삭제할까요?"
             description="프로젝트는 그대로 남습니다. 이은 거래도 남고 연결만 풀립니다."
             okText="삭제"
-            cancelText="그대로 두기"
-            okButtonProps={{ danger: true }}
             onConfirm={async () => {
               if (await run(() => contractApi.remove(contract.id), "금액을 삭제했습니다.")) onDone();
             }}
           >
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />}>
               금액 삭제
-</Button>
-          </Popconfirm>
+            </Button>
+          </Confirm>
         )}
         <span className="nut-spacer" />
         <Button onClick={onDone}>닫기</Button>

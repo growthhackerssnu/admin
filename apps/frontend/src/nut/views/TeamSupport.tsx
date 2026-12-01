@@ -1,9 +1,10 @@
 import { Plus, Pencil, Trash2 } from "lucide-react";
-import { Checkbox, Input, InputNumber, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { accountingApi } from "../api";
-import { Meter, ProjectMeta, money, projectName, useNut, labelSearch } from "../shared";
+import { Confirm, LabelSelect, Meter, NumberInput, ProjectMeta, money, projectName, useNut } from "../shared";
 import type { AccountingSummary, LedgerEntry, ProjectSuggestion } from "../types";
 import { LedgerDays } from "./LedgerView";
 
@@ -115,9 +116,8 @@ export function TeamSection({
       ) : (
         team.scope === "project" &&
         (data.viewer.canEdit ? (
-          <Select
+          <LabelSelect
             size="small"
-            {...labelSearch}
             placeholder="프로젝트 연결 필요 — 프로젝트를 고르세요"
             aria-label={`${team.name} 프로젝트 연결`}
             options={projects
@@ -217,15 +217,12 @@ export function TeamForm({
   const amount = (key: "supportBudget" | "technicalBudget", label: string) => (
     <label>
       {label}
-      <InputNumber
+      <NumberInput
+        integer
         min={0}
-        addonAfter="원"
+        suffix="원"
         value={value[key]}
         disabled={value.budgetAuto}
-        formatter={(input) =>
-          input ? Number(input).toLocaleString("ko-KR") : ""
-        }
-        parser={(input) => Number((input ?? "").replace(/[^\d]/g, ""))}
         onChange={(input) => setValue({ ...value, [key]: input ?? 0 })}
       />
     </label>
@@ -268,22 +265,21 @@ export function TeamForm({
         : amount("supportBudget", "팀지원비 예산")}
       {scope === "project" && amount("technicalBudget", "기술지원비 예산")}
       {scope === "project" && (
-        <Checkbox
-          className="nut-inline-form__wide"
-          checked={value.budgetAuto}
-          onChange={(event) => setValue({ ...value, budgetAuto: event.target.checked })}
-        >
-          예산안 설정으로 자동 계산 (1인당 팀지원비 × 프로젝트 인원, 기술지원비 × 개월 수 · 사이드는 0원)
-          {value.budgetAuto && !team && <small> — 저장하면 계산됩니다</small>}
-        </Checkbox>
+        <label className="nut-inline-form__wide nut-check">
+          <Checkbox
+            checked={value.budgetAuto}
+            onCheckedChange={(checked) => setValue({ ...value, budgetAuto: checked === true })}
+          />
+          <span>
+            예산안 설정으로 자동 계산 (1인당 팀지원비 × 프로젝트 인원, 기술지원비 × 개월 수 · 사이드는 0원)
+            {value.budgetAuto && !team && <small> — 저장하면 계산됩니다</small>}
+          </span>
+        </label>
       )}
       <div className="nut-form-actions">
         {team && team.entryCount === 0 && (
-          <Popconfirm
+          <Confirm
             title={`'${team.name}'을 삭제할까요?`}
-            okText="삭제"
-            cancelText="그대로 두기"
-            okButtonProps={{ danger: true }}
             onConfirm={async () => {
               if (
                 await run(
@@ -296,8 +292,8 @@ export function TeamForm({
           >
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />}>
               팀 삭제
-</Button>
-          </Popconfirm>
+            </Button>
+          </Confirm>
         )}
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>

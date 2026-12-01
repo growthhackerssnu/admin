@@ -21,11 +21,21 @@
 }
 
 /* 이름은 크고 굵게, 기수·커리어는 보조색 */
-.profile-header .ant-typography:is(h3) {
+.profile-header .hr-page-title {
   font-size: var(--ds-type-headline-5);
   font-weight: 600;
   letter-spacing: -0.02em;
   margin-bottom: var(--ds-space-1);
+}
+
+.profile-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+}
+.profile-form-actions {
+  display: flex;
+  gap: var(--ds-space-2);
 }
 
 /* Careers/Activities/Projects: 작은 라벨 제목 + 포인트색 막대, 본문은 흰 카드 */
@@ -35,7 +45,7 @@
   border-radius: var(--radius);
   padding: var(--ds-space-4) var(--ds-space-5);
 }
-.profile-section .ant-typography:is(h5) {
+.profile-section .profile-section-title {
   display: inline-block;
   margin: 0 0 var(--ds-space-2);
   padding-left: var(--ds-space-2);
@@ -65,7 +75,7 @@
   .profile-header {
     gap: var(--space-md);
   }
-  .profile-header .ant-typography:is(h3) {
+  .profile-header .hr-page-title {
     font-size: var(--ds-type-headline-5);
   }
   .profile-section {
@@ -73,14 +83,10 @@
   }
   /* 수정 폼 버튼은 손가락으로 누르기 쉽게 가로로 가득 */
   .profile-form-actions {
-    display: flex;
     width: 100%;
   }
-  .profile-form-actions .ant-space-item {
+  .profile-form-actions .ds-compat-button {
     flex: 1;
-  }
-  .profile-form-actions :is(.ant-btn, .ds-compat-button) {
-    width: 100%;
     height: 44px;
   }
 }

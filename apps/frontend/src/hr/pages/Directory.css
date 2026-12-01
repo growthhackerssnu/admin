@@ -82,7 +82,7 @@
   display: flex;
   gap: var(--ds-space-2);
 }
-.filter-drawer-footer :is(.ant-btn, .ds-compat-button) {
+.filter-drawer-footer .ds-compat-button {
   flex: 1;
 }
 
@@ -93,6 +93,8 @@
 
 .person-card {
   height: 100%;
+  display: block;
+  padding: var(--ds-space-3);
 }
 
 .person-card-highlight {
@@ -137,7 +139,7 @@
   border-radius: var(--radius);
   padding: var(--ds-space-1) var(--ds-space-3);
 }
-.directory-facets .ant-collapse-header-text {
+.directory-facets .facet-accordion-trigger {
   font-weight: 700;
 }
 .hr-count-badge {
@@ -154,13 +156,13 @@
   text-align: center;
 }
 
-.directory-search.ant-input-affix-wrapper {
+.directory-search {
   background: var(--color-surface);
   border-radius: var(--radius);
 }
 
 /* 기수 그룹 헤더: 라임 점 + 굵은 제목 */
-.cohort-collapse.ant-collapse > .ant-collapse-item > .ant-collapse-header {
+.cohort-collapse .cohort-collapse-header {
   padding-left: 0;
   padding-right: 0;
 }
@@ -179,13 +181,15 @@
   border-radius: 50%;
   background: var(--hr-accent, var(--ds-brand-700));
 }
-.cohort-collapse .ant-collapse-content > .ant-collapse-content-box {
-  padding-left: 0;
-  padding-right: 0;
+.facet-option {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  cursor: pointer;
 }
 
 /* 사람 카드 */
-.person-card.ant-card {
+.person-card {
   border-radius: var(--radius);
   border-color: var(--color-border);
   box-shadow: none;
@@ -203,20 +207,20 @@
 
 /* 터치 영역: 접기 헤더·체크박스를 손가락으로 누르기 편한 높이로 */
 @media (max-width: 999px) {
-  .directory-facets .ant-collapse-header,
-  .cohort-collapse .ant-collapse-header {
+  .directory-facets .facet-accordion-trigger,
+  .cohort-collapse .cohort-collapse-header {
     min-height: 44px;
     align-items: center;
   }
-  .facet-options .ant-checkbox-wrapper {
+  .facet-options .facet-option {
     padding: var(--ds-space-1) 0;
   }
 }
-.hr-filter-drawer .ant-collapse-header {
+.hr-filter-drawer .facet-accordion-trigger {
   min-height: 44px;
   align-items: center;
 }
-.hr-filter-drawer .facet-options .ant-checkbox-wrapper {
+.hr-filter-drawer .facet-options .facet-option {
   padding: var(--ds-space-2) 0;
 }
 @media (max-width: 599px) {
@@ -224,7 +228,7 @@
     font-size: var(--ds-type-body-1);
   }
 }
-.person-card-highlight.ant-card {
+.person-card.person-card-highlight {
   border-color: var(--hr-accent, var(--ds-brand-700));
   background: var(--hr-accent-soft);
 }

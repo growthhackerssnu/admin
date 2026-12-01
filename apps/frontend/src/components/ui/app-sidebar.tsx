@@ -40,6 +40,7 @@ import {
   SidebarMenuItem,
   SidebarHeader,
   SidebarFooter,
+  SidebarRail,
 } from "./sidebar";
 import type { ReactNode } from "react";
 import { SidebarAccount } from "./sidebar-account";
@@ -246,14 +247,16 @@ export function AppSidebar({
   return (
     <Sidebar
       collapsible={appearance === "rail" ? "none" : "icon"}
-      expandOnHover={appearance !== "rail"}
       aria-label="워크스페이스 탐색"
       className={`dw-sidebar${appearance === "rail" ? " ds-app-rail" : ""}`}
     >
       {appearance === "rail" ? (
         <div className="ds-app-rail-content">{content}</div>
       ) : (
-        content
+        <>
+          {content}
+          <SidebarRail />
+        </>
       )}
     </Sidebar>
   );

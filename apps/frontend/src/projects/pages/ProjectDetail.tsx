@@ -1,13 +1,34 @@
-import { Pencil } from "lucide-react";
+import {
+  CircleAlertIcon,
+  InfoIcon,
+  LockIcon,
+  Pencil,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, App as AntApp, Descriptions, Modal, Skeleton, Typography } from "antd";
-import { LockOutlined } from "@ant-design/icons";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
-import { PHONE_QUERY, useMediaQuery } from "../../hr/lib/useMediaQuery";
 import { ApiClientError, getMe, peekCached, type Me } from "../../hr/lib/api";
 import { useSession } from "../../lib/useSession";
 import {
@@ -46,7 +67,6 @@ export function ProjectDetail() {
   const { notionPageId } = useParams<{ notionPageId: string }>();
   const session = useSession();
   const navigate = useNavigate();
-  const phone = useMediaQuery(PHONE_QUERY);
   const userId = session?.user.id;
   const [me, setMe] = useState<Me | undefined>(() =>
     userId ? peekCached<Me>(userId, "me") : undefined,
@@ -114,12 +134,13 @@ export function ProjectDetail() {
     return (
       <div className="auth-page">
         <div className="auth-card">
-          <Alert
-            type="error"
-            showIcon
-            message={error ?? "프로젝트를 불러오지 못했습니다."}
-            action={<Link to="/dh/projects">프로젝트 목록으로</Link>}
-          />
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{error ?? "프로젝트를 불러오지 못했습니다."}</AlertTitle>
+            <AlertDescription>
+              <Link to="/dh/projects">프로젝트 목록으로</Link>
+            </AlertDescription>
+          </Alert>
         </div>
       </div>
     );
@@ -132,7 +153,7 @@ export function ProjectDetail() {
       {project?.blocks && project.blocks.length > 0 ? (
         <NotionBlocks blocks={project.blocks} />
       ) : (
-        <Typography.Text type="secondary">아직 작성된 내용이 없습니다.</Typography.Text>
+        <span className="text-muted-foreground">아직 작성된 내용이 없습니다.</span>
       )}
     </article>
   );
@@ -150,13 +171,11 @@ export function ProjectDetail() {
             <div className="hr-eyebrow">
               백서{view.quarter ? ` · ${view.quarter}` : ""}
             </div>
-            <Typography.Title level={3} className="hr-page-title">
-              {view.title}
-            </Typography.Title>
+            <h3 className="hr-page-title">{view.title}</h3>
             {(view.oneLiner ?? view.publicTitle) && (
-              <Typography.Text type="secondary">
+              <span className="text-muted-foreground">
                 {view.oneLiner ?? view.publicTitle}
-              </Typography.Text>
+              </span>
             )}
             {view.isMine && (
               <div>
@@ -169,7 +188,6 @@ export function ProjectDetail() {
           <InlineOverview
             project={project}
             userId={session.user.id}
-            phone={phone}
             dh={dh}
             onSaved={() => {
               // 화면을 비우지 않고 서버 값으로 다시 채운다.
@@ -177,39 +195,35 @@ export function ProjectDetail() {
             }}
           />
         ) : (
-        <Descriptions
-          column={1}
-          bordered
-          size="small"
-          className="section-gap"
-          layout={phone ? "vertical" : "horizontal"}
-        >
-          {view.industry.length > 0 && (
-            <Descriptions.Item label="산업 분류">
-              <TagList values={view.industry} />
-            </Descriptions.Item>
-          )}
-          {view.technology.length > 0 && (
-            <Descriptions.Item label="기술분류">
-              <TagList values={view.technology} color="blue" />
-            </Descriptions.Item>
-          )}
-          {pms.length > 0 && (
-            <Descriptions.Item label="PM">
-              <MemberChips members={pms} />
-            </Descriptions.Item>
-          )}
-          {members.length > 0 && (
-            <Descriptions.Item label="참여인원">
-              <MemberChips members={members} />
-            </Descriptions.Item>
-          )}
-          {dh && (
-            <Descriptions.Item label="연결된 기업">
-              <DhCompanySummary link={dh} />
-            </Descriptions.Item>
-          )}
-        </Descriptions>
+          <Overview
+            items={[
+              view.industry.length > 0 && {
+                key: "industry",
+                label: "산업 분류",
+                children: <TagList values={view.industry} />,
+              },
+              view.technology.length > 0 && {
+                key: "technology",
+                label: "기술분류",
+                children: <TagList values={view.technology} color="blue" />,
+              },
+              pms.length > 0 && {
+                key: "pm",
+                label: "PM",
+                children: <MemberChips members={pms} />,
+              },
+              members.length > 0 && {
+                key: "members",
+                label: "참여인원",
+                children: <MemberChips members={members} />,
+              },
+              dh && {
+                key: "dh",
+                label: "연결된 기업",
+                children: <DhCompanySummary link={dh} />,
+              },
+            ]}
+          />
         )}
 
         {project ? (
@@ -263,24 +277,29 @@ export function ProjectDetail() {
               </>
             ) : (
               <div className="project-locked section-gap">
-                <LockOutlined className="project-locked-icon" />
+                <LockIcon size="1em" className="project-locked-icon" />
                 <div>
                   <div className="project-locked-title">
                     백서는 참여자만 볼 수 있습니다
                   </div>
-                  <Typography.Text type="secondary">
+                  <span className="text-muted-foreground">
                     내가 참여한 프로젝트는 백서 전체를 볼 수 있어요.
                     {project.publicInfo
                       ? " 위 공개 소개를 참고하거나 참여자에게 물어보세요."
                       : " 궁금한 점은 위 참여자에게 물어보세요."}
-                  </Typography.Text>
+                  </span>
                 </div>
               </div>
             )}
           </>
         ) : (
           // 개요는 목록에서 받아 둔 것으로 먼저 그리고, 공개 소개·백서 자리는 받을 때까지 뼈대.
-          <Skeleton active paragraph={{ rows: 10 }} className="section-gap" />
+          <div className="section-gap flex flex-col gap-3" aria-busy="true">
+            <Skeleton className="h-6 w-1/3" />
+            {Array.from({ length: 10 }, (_, i) => (
+              <Skeleton key={i} className="h-4 w-full" />
+            ))}
+          </div>
         )}
       </main>
     </AppShell>
@@ -347,7 +366,7 @@ function PublicIntroRequest({
   companyKo: string | null;
   onChange: (patch: { publicRequest?: PublicRequest; publicDraft?: IntroDraft | null }) => void;
 }) {
-  const { message, modal } = AntApp.useApp();
+  const [confirmClose, setConfirmClose] = useState(false);
   const [draft, setDraft] = useState<PublicInfo | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState<"draft" | "submit" | null>(null);
@@ -379,9 +398,9 @@ function PublicIntroRequest({
       onChange({ publicDraft: await saveIntroDraft(project.notionPageId, userId, draft) });
       setDirty(false);
       if (close) setDraft(null);
-      message.success("임시저장했습니다. 나만 보이고, 나중에 이어 쓸 수 있습니다.");
+      toast.success("임시저장했습니다. 나만 보이고, 나중에 이어 쓸 수 있습니다.");
     } catch (e) {
-      message.error(e instanceof Error ? e.message : "임시저장하지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "임시저장하지 못했습니다.");
     } finally {
       setSaving(null);
     }
@@ -390,9 +409,9 @@ function PublicIntroRequest({
   async function discardDraft() {
     try {
       onChange({ publicDraft: await saveIntroDraft(project.notionPageId, userId, null) });
-      message.success("임시저장을 지웠습니다.");
+      toast.success("임시저장을 지웠습니다.");
     } catch (e) {
-      message.error(e instanceof Error ? e.message : "지우지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "지우지 못했습니다.");
     }
   }
 
@@ -400,16 +419,16 @@ function PublicIntroRequest({
     if (!draft) return;
     const problems = publicProjectProblems(draft);
     if (problems.length) {
-      message.warning(problems[0]);
+      toast.warning(problems[0]);
       return;
     }
     setSaving("submit");
     try {
       onChange({ publicRequest: await submitPublicIntro(project.notionPageId, userId, draft), publicDraft: null });
       setDraft(null);
-      message.success("요청했습니다. PR 팀장에게 Slack으로 알렸고, 승인되면 공개됩니다.");
+      toast.success("요청했습니다. PR 팀장에게 Slack으로 알렸고, 승인되면 공개됩니다.");
     } catch (e) {
-      message.error(e instanceof Error ? e.message : "요청하지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "요청하지 못했습니다.");
     } finally {
       setSaving(null);
     }
@@ -418,14 +437,7 @@ function PublicIntroRequest({
   // 저장 안 한 채 닫으면 날아가지 않게 묻는다.
   const close = () => {
     if (!dirty) return setDraft(null);
-    modal.confirm({
-      title: "쓰던 내용을 임시저장할까요?",
-      content: "저장하지 않으면 이번에 고친 내용은 사라집니다.",
-      okText: "임시저장하고 닫기",
-      cancelText: "저장 안 하고 닫기",
-      onOk: () => saveDraft(true),
-      onCancel: () => setDraft(null),
-    });
+    setConfirmClose(true);
   };
 
   const savedAt = (at: string) => new Date(at).toLocaleString("ko-KR");
@@ -433,27 +445,25 @@ function PublicIntroRequest({
   return (
     <div className="section-gap">
       {pending && (
-        <Alert
-          type="info"
-          showIcon
-          className="section-gap"
-          message="공개 소개 PR팀 승인 대기 중"
-          description={`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${savedAt(pending.requestedAt)}에 요청했습니다. 승인되면 홈페이지와 이 화면에 보입니다.`}
-        />
+        <Alert className="section-gap">
+          <InfoIcon />
+          <AlertTitle>공개 소개 PR팀 승인 대기 중</AlertTitle>
+          <AlertDescription>
+            {`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${savedAt(pending.requestedAt)}에 요청했습니다. 승인되면 홈페이지와 이 화면에 보입니다.`}
+          </AlertDescription>
+        </Alert>
       )}
       {saved && (
-        <Alert
-          type="warning"
-          showIcon
-          className="section-gap"
-          message="쓰다 만 공개 소개가 있습니다"
-          description={`${savedAt(saved.savedAt)}에 임시저장했습니다. 아직 PR팀에 요청하지 않았습니다.`}
-          action={
+        <Alert className="section-gap">
+          <TriangleAlertIcon />
+          <AlertTitle>쓰다 만 공개 소개가 있습니다</AlertTitle>
+          <AlertDescription>
+            {`${savedAt(saved.savedAt)}에 임시저장했습니다. 아직 PR팀에 요청하지 않았습니다.`}
             <Button size="small" type="text" onClick={() => void discardDraft()}>
               임시저장 지우기
             </Button>
-          }
-        />
+          </AlertDescription>
+        </Alert>
       )}
       <Button onClick={open}>
         {saved
@@ -464,39 +474,67 @@ function PublicIntroRequest({
               ? "공개 소개 수정 요청"
               : "공개 소개 작성"}
       </Button>
-      <Modal
-        open={!!draft}
-        title={project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}
-        width="min(1280px, 96vw)"
-        style={{ top: 24 }}
-        onCancel={close}
-        footer={[
-          <Button key="cancel" onClick={close}>
-            닫기
-          </Button>,
-          <Button key="draft" loading={saving === "draft"} disabled={saving === "submit"} onClick={() => void saveDraft()}>
-            임시저장
-          </Button>,
-          <Button key="submit" type="primary" loading={saving === "submit"} disabled={saving === "draft"} onClick={() => void submit()}>
-            PR팀에 승인 요청
-          </Button>,
-        ]}
-      >
-        <Typography.Paragraph type="secondary">
-          홈페이지(그로스해커스 PROJECT)와 프로젝트 앱에 누구나 보는 소개입니다. 백서 내부 내용은 빼고 써 주세요.
-          한 번에 다 못 쓰면 임시저장해 두고 이어 쓰세요. 요청하면 PR 팀장에게 Slack 알림이 가고, 승인되면 공개됩니다.
-          {pending && !pending.mine && ` 지금 ${pending.requestedBy} 님의 요청이 대기 중이고, 새로 올리면 그 요청을 대신합니다.`}
-        </Typography.Paragraph>
-        {draft && (
-          <PublicProjectFields
-            record={draft}
-            onChange={(next) => {
-              setDraft(next);
-              setDirty(true);
-            }}
-          />
-        )}
-      </Modal>
+      <Dialog open={!!draft} onOpenChange={(next) => !next && close()}>
+        <DialogContent
+          className="top-6 max-h-[calc(100vh-48px)] translate-y-0 overflow-y-auto sm:max-w-[min(1280px,96vw)]"
+        >
+          <DialogHeader>
+            <DialogTitle>{project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}</DialogTitle>
+          </DialogHeader>
+          <p className="text-muted-foreground">
+            홈페이지(그로스해커스 PROJECT)와 프로젝트 앱에 누구나 보는 소개입니다. 백서 내부 내용은 빼고 써 주세요.
+            한 번에 다 못 쓰면 임시저장해 두고 이어 쓰세요. 요청하면 PR 팀장에게 Slack 알림이 가고, 승인되면 공개됩니다.
+            {pending && !pending.mine && ` 지금 ${pending.requestedBy} 님의 요청이 대기 중이고, 새로 올리면 그 요청을 대신합니다.`}
+          </p>
+          {draft && (
+            <PublicProjectFields
+              record={draft}
+              onChange={(next) => {
+                setDraft(next);
+                setDirty(true);
+              }}
+            />
+          )}
+          <DialogFooter>
+            <Button onClick={close}>닫기</Button>
+            <Button loading={saving === "draft"} disabled={saving === "submit"} onClick={() => void saveDraft()}>
+              임시저장
+            </Button>
+            <Button type="primary" loading={saving === "submit"} disabled={saving === "draft"} onClick={() => void submit()}>
+              PR팀에 승인 요청
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={confirmClose} onOpenChange={(next) => !next && saving !== "draft" && setConfirmClose(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>쓰던 내용을 임시저장할까요?</AlertDialogTitle>
+            <AlertDialogDescription>저장하지 않으면 이번에 고친 내용은 사라집니다.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              disabled={saving === "draft"}
+              onClick={() => {
+                setConfirmClose(false);
+                setDraft(null);
+              }}
+            >
+              저장 안 하고 닫기
+            </Button>
+            <Button
+              type="primary"
+              loading={saving === "draft"}
+              onClick={async () => {
+                await saveDraft(true);
+                setConfirmClose(false);
+              }}
+            >
+              임시저장하고 닫기
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -524,28 +562,45 @@ function DhCompanySummary({ link }: { link: DhCompanyLink }) {
 function InlineOverview({
   project,
   userId,
-  phone,
   dh,
   onSaved,
 }: {
   project: Detail;
   userId: string;
-  phone: boolean;
   dh: DhCompanyLink | null;
   onSaved: () => void;
 }) {
   const items = useProjectInlineItems({ project, userId, onSaved });
   return (
-    <Descriptions
-      column={1}
-      bordered
-      size="small"
-      className="section-gap project-inline"
-      layout={phone ? "vertical" : "horizontal"}
+    <Overview
+      className="project-inline"
       items={[
         ...items,
-        ...(dh ? [{ key: "dh", label: "연결된 기업", children: <DhCompanySummary link={dh} /> }] : []),
+        dh && { key: "dh", label: "연결된 기업", children: <DhCompanySummary link={dh} /> },
       ]}
     />
+  );
+}
+
+// 개요 표(라벨 | 값). 휴대폰에선 라벨 위·값 아래로 쌓인다(hr/theme.css .hr-descriptions).
+type OverviewItem = { key: string; label: string; children: ReactNode };
+function Overview({
+  items,
+  className = "",
+}: {
+  items: (OverviewItem | false | null)[];
+  className?: string;
+}) {
+  return (
+    <dl className={`hr-descriptions section-gap ${className}`}>
+      {items
+        .filter((item): item is OverviewItem => Boolean(item))
+        .map((item) => (
+          <Fragment key={item.key}>
+            <dt>{item.label}</dt>
+            <dd>{item.children}</dd>
+          </Fragment>
+        ))}
+    </dl>
   );
 }

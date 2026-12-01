@@ -2,8 +2,16 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Alert, Card, Checkbox, Empty, Input, Select, Typography } from "antd";
-import { LockOutlined, SearchOutlined } from "@ant-design/icons";
+import { CircleAlertIcon, LockIcon, SearchIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { ApiClientError, getMe, peekCached, type Me } from "../../hr/lib/api";
@@ -21,6 +29,7 @@ import { groupByQuarter, matchesProject } from "../lib/filter";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import { MemberStack } from "../components/MemberAvatars";
 import { ProjectCreateModal } from "../components/ProjectForm";
+import { ChipPicker } from "../components/ChipPicker";
 import "./ProjectList.css";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -117,12 +126,13 @@ export function ProjectList() {
     return (
       <div className="auth-page">
         <div className="auth-card">
-          <Alert
-            type="error"
-            showIcon
-            message={error ?? "프로젝트 목록을 불러오지 못했습니다."}
-            action={<Button onClick={() => void signOut()}>로그아웃</Button>}
-          />
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{error ?? "프로젝트 목록을 불러오지 못했습니다."}</AlertTitle>
+            <AlertDescription>
+              <Button onClick={() => void signOut()}>로그아웃</Button>
+            </AlertDescription>
+          </Alert>
         </div>
       </div>
     );
@@ -151,60 +161,58 @@ export function ProjectList() {
         )}
 
         {hasLocked && (
-          <Typography.Paragraph
-            type="secondary"
-            className="project-access-note"
-          >
-            <LockOutlined /> 백서는 내부 문서라 내가 참여한 프로젝트만 볼 수
+          <p className="project-access-note text-muted-foreground">
+            <LockIcon size="1em" /> 백서는 내부 문서라 내가 참여한 프로젝트만 볼 수
             있습니다. 다른 프로젝트는 홈페이지 공개 소개와 개요를 볼 수 있어요.
-          </Typography.Paragraph>
+          </p>
         )}
 
         <div className="project-toolbar">
-          <Input
-            className="project-search"
-            placeholder="기업·참여자·산업으로 검색"
-            prefix={<SearchOutlined style={{ color: "var(--ds-gray-600)" }} />}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            allowClear
-          />
-          <Select
-            className="project-filter"
-            mode="multiple"
-            placeholder="분기"
-            value={quarters}
-            onChange={setQuarters}
-            options={quarterOptions.map((q) => ({ value: q, label: q }))}
-            maxTagCount="responsive"
-            allowClear
-          />
-          <Select
-            className="project-filter"
-            mode="multiple"
-            placeholder="기술분류"
-            value={technologies}
-            onChange={setTechnologies}
-            options={technologyOptions.map((t) => ({ value: t, label: t }))}
-            maxTagCount="responsive"
-            allowClear
-          />
+          <InputGroup className="project-search">
+            <InputGroupInput
+              type="search"
+              placeholder="기업·참여자·산업으로 검색"
+              aria-label="기업·참여자·산업으로 검색"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <InputGroupAddon>
+              <SearchIcon size="1em" style={{ color: "var(--ds-gray-600)" }} />
+            </InputGroupAddon>
+          </InputGroup>
+          <div className="project-filter">
+            <ChipPicker
+              placeholder="분기"
+              value={quarters}
+              onChange={setQuarters}
+              options={quarterOptions.map((q) => ({ value: q, label: q }))}
+            />
+          </div>
+          <div className="project-filter">
+            <ChipPicker
+              placeholder="기술분류"
+              value={technologies}
+              onChange={setTechnologies}
+              options={technologyOptions.map((t) => ({ value: t, label: t }))}
+            />
+          </div>
           {hasMine && (
-            <Checkbox
-              checked={mineOnly}
-              onChange={(e) => setMineOnly(e.target.checked)}
-            >
+            <label className="inline-flex items-center gap-2">
+              <Checkbox
+                checked={mineOnly}
+                onCheckedChange={(checked) => setMineOnly(checked === true)}
+              />
               내 프로젝트만
-            </Checkbox>
+            </label>
           )}
         </div>
 
         {filtered.length === 0 ? (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="조건에 맞는 프로젝트가 없습니다"
-            style={{ marginTop: 48 }}
-          />
+          <Empty style={{ marginTop: 48 }}>
+            <EmptyHeader>
+              <EmptyTitle>조건에 맞는 프로젝트가 없습니다</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         ) : (
           groups.map((group) => (
             <section key={group.quarter ?? "none"} className="project-quarter">
@@ -250,49 +258,48 @@ export function ProjectCard({
       onFocus={onIntent}
       onTouchStart={onIntent}
     >
-      <Card
-        size="small"
-        className="project-card"
-        cover={<ProjectThumbnail project={project} />}
-      >
-        <div className="project-card-title">{project.title}</div>
-        {(project.oneLiner ?? project.publicTitle) && (
-          <div className="project-card-oneliner">
-            {project.oneLiner ?? project.publicTitle}
-          </div>
-        )}
-        {(project.industry.length > 0 || project.technology.length > 0) && (
-          <div className="project-card-tags">
-            {project.industry.map((i) => (
-              <Tag key={`i-${i}`}>{i}</Tag>
-            ))}
-            {project.technology.map((t) => (
-              <Tag key={`t-${t}`} color="blue">
-                {t}
-              </Tag>
-            ))}
-          </div>
-        )}
-        <div className="project-card-meta">
-          <span className="project-card-people">
-            {project.members.length > 0 && <MemberStack members={project.members} />}
-            <span>
-              {pms.length > 0 && `PM ${pms.map((m) => m.name).join(", ")} · `}
-              참여 {project.members.length}명
-            </span>
-          </span>
-          {project.isMine ? (
-            <span className="hr-badge">내 프로젝트</span>
-          ) : (
-            !project.canRead && (
-              <span
-                className="project-card-lock"
-                title="백서는 참여자만 볼 수 있습니다"
-              >
-                <LockOutlined /> 공개 소개만
-              </span>
-            )
+      <Card className="project-card">
+        <ProjectThumbnail project={project} />
+        <div className="project-card-body">
+          <div className="project-card-title">{project.title}</div>
+          {(project.oneLiner ?? project.publicTitle) && (
+            <div className="project-card-oneliner">
+              {project.oneLiner ?? project.publicTitle}
+            </div>
           )}
+          {(project.industry.length > 0 || project.technology.length > 0) && (
+            <div className="project-card-tags">
+              {project.industry.map((i) => (
+                <Tag key={`i-${i}`}>{i}</Tag>
+              ))}
+              {project.technology.map((t) => (
+                <Tag key={`t-${t}`} color="blue">
+                  {t}
+                </Tag>
+              ))}
+            </div>
+          )}
+          <div className="project-card-meta">
+            <span className="project-card-people">
+              {project.members.length > 0 && <MemberStack members={project.members} />}
+              <span>
+                {pms.length > 0 && `PM ${pms.map((m) => m.name).join(", ")} · `}
+                참여 {project.members.length}명
+              </span>
+            </span>
+            {project.isMine ? (
+              <span className="hr-badge">내 프로젝트</span>
+            ) : (
+              !project.canRead && (
+                <span
+                  className="project-card-lock"
+                  title="백서는 참여자만 볼 수 있습니다"
+                >
+                  <LockIcon size="1em" /> 공개 소개만
+                </span>
+              )
+            )}
+          </div>
         </div>
       </Card>
     </Link>

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, App as AntApp, Checkbox, Progress as AntProgress } from "antd";
+import { CircleAlertIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Progress as ProgressBar } from "@/components/ui/progress";
 import {
   canUseFolders,
   ensurePermission,
@@ -20,7 +24,6 @@ import "./slack.css";
 // /slack — 내 슬랙 메시지를 내 컴퓨터 폴더에 백업하고 읽기 전용으로 본다.
 // 슬랙 토큰은 이 화면 메모리에만 있다(새로고침하면 다시 로그인).
 export default function SlackPage() {
-  const { message } = AntApp.useApp();
   const [session, setSession] = useState<SlackSession>();
   const [handle, setHandle] = useState<FileSystemDirectoryHandle>();
   const [folder, setFolder] = useState<Folder>();
@@ -41,12 +44,16 @@ export default function SlackPage() {
   if (!canUseFolders())
     return (
       <div className="slk-page">
-        <Alert
-          type="warning"
-          showIcon
-          message="이 브라우저는 폴더 저장을 지원하지 않습니다."
-          description="크롬·엣지·웨일·아크 같은 크롬 계열 브라우저의 데스크톱 버전에서 열어 주세요."
-        />
+        <Alert variant="warning">
+          <TriangleAlertIcon />
+          <AlertTitle className="line-clamp-none">
+            이 브라우저는 폴더 저장을 지원하지 않습니다.
+          </AlertTitle>
+          <AlertDescription>
+            크롬·엣지·웨일·아크 같은 크롬 계열 브라우저의 데스크톱 버전에서 열어
+            주세요.
+          </AlertDescription>
+        </Alert>
       </div>
     );
 
@@ -98,7 +105,7 @@ export default function SlackPage() {
         // 백업 중에는 폴더를 열 때 읽은 내용을 그대로 보여주고, 끝나면 다시 읽는다.
         onProgress: setProgress,
       });
-      message.success("백업을 마쳤습니다.");
+      toast.success("백업을 마쳤습니다.");
     } catch (e) {
       if (e instanceof SlackError && AUTH_ERRORS.has(e.code)) {
         setSession(undefined);
@@ -106,7 +113,7 @@ export default function SlackPage() {
           "슬랙 로그인이 만료되었습니다. 다시 로그인한 뒤 이어서 백업하세요. 받은 데이터는 저장되어 있습니다.",
         );
       } else if ((e as DOMException).name === "AbortError") {
-        message.info("백업을 멈췄습니다. 다음에 이어서 할 수 있습니다.");
+        toast.info("백업을 멈췄습니다. 다음에 이어서 할 수 있습니다.");
       } else if ((e as DOMException).name === "NotAllowedError") {
         setError("폴더 권한이 풀렸습니다. 폴더를 다시 열어 주세요.");
       } else {
@@ -126,6 +133,9 @@ export default function SlackPage() {
   const toggle = (key: FileKind | "compressPhotos", value: boolean) =>
     setFileOptions((current) => ({ ...current, [key]: value }));
 
+  const percent = progress?.total
+    ? Math.round((progress.index / progress.total) * 100)
+    : 0;
   const manifest = data?.manifest;
   // 탈퇴한 계정·지운 앱과의 DM은 슬랙이 channel_not_found로 막는다. 받을 방법도 없고
   // 중요한 대화도 아니라 알리지 않는다. 그 밖의 실패만 이름으로 보여준다.
@@ -212,22 +222,27 @@ export default function SlackPage() {
               ["files", "파일"],
             ] as const
           ).map(([key, label]) => (
-            <Checkbox
-              key={key}
-              checked={fileOptions[key]}
-              disabled={running}
-              onChange={(e) => toggle(key, e.target.checked)}
-            >
+            <label key={key} className="flex items-center gap-2">
+              <Checkbox
+                checked={fileOptions[key]}
+                disabled={running}
+                onCheckedChange={(checked) => toggle(key, checked === true)}
+              />
               {label}
-            </Checkbox>
+            </label>
           ))}
-          <Checkbox
-            checked={fileOptions.photos && fileOptions.compressPhotos}
-            disabled={running || !fileOptions.photos}
-            onChange={(e) => toggle("compressPhotos", e.target.checked)}
-          >
-            사진 압축 <span className="slk-muted">(WebP, 최대 2048px)</span>
-          </Checkbox>
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={fileOptions.photos && fileOptions.compressPhotos}
+              disabled={running || !fileOptions.photos}
+              onCheckedChange={(checked) =>
+                toggle("compressPhotos", checked === true)
+              }
+            />
+            <span>
+              사진 압축 <span className="slk-muted">(WebP, 최대 2048px)</span>
+            </span>
+          </label>
           <span className="slk-muted">
             빼거나 다시 넣은 파일 종류는 이후에 받는 메시지부터 적용됩니다.
           </span>
@@ -235,25 +250,26 @@ export default function SlackPage() {
       )}
 
       {error && (
-        <Alert
-          type="error"
-          showIcon
-          closable
-          message={error}
-          onClose={() => setError(undefined)}
-        />
+        <Alert variant="destructive" className="pr-10">
+          <CircleAlertIcon />
+          <AlertTitle className="line-clamp-none">{error}</AlertTitle>
+          <button
+            type="button"
+            className="absolute top-3 right-3 text-muted-foreground hover:text-foreground"
+            aria-label="닫기"
+            onClick={() => setError(undefined)}
+          >
+            <XIcon className="size-4" />
+          </button>
+        </Alert>
       )}
 
       {running && progress && (
         <div className="slk-progress">
-          <AntProgress
-            percent={
-              progress.total
-                ? Math.round((progress.index / progress.total) * 100)
-                : 0
-            }
-            size="small"
-          />
+          <span className="slk-progress-bar">
+            <ProgressBar value={percent} aria-label="백업 진행률" />
+            <span>{percent}%</span>
+          </span>
           <span>
             {progress.phase === "meta"
               ? progress.name
@@ -266,17 +282,18 @@ export default function SlackPage() {
       )}
 
       {!!failed.length && !running && (
-        <Alert
-          type="warning"
-          showIcon
-          message={`받지 못한 대화 ${failed.length}개`}
-          description={failed
-            .map(
-              (c) =>
-                `${conversationLabel(data!, c)} (${manifest!.conversations[c.id].error})`,
-            )
-            .join(", ")}
-        />
+        <Alert variant="warning">
+          <TriangleAlertIcon />
+          <AlertTitle>{`받지 못한 대화 ${failed.length}개`}</AlertTitle>
+          <AlertDescription>
+            {failed
+              .map(
+                (c) =>
+                  `${conversationLabel(data!, c)} (${manifest!.conversations[c.id].error})`,
+              )
+              .join(", ")}
+          </AlertDescription>
+        </Alert>
       )}
 
       {!folder ? (
