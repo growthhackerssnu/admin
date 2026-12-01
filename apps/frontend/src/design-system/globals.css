@@ -57,6 +57,9 @@
     color: var(--foreground);
     background: var(--background);
     letter-spacing: -0.01em;
+    /* 한글은 단어(어절) 단위로 줄바꿈. 긴 URL·이메일은 넘치지 않게 아무 데서나 끊는다. */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 
   h1, h2, h3 {
@@ -148,7 +151,8 @@ a,
   box-shadow: var(--ds-shadow-pop);
 }
 
-[data-slot="dialog-content"] {
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"] {
   border-radius: var(--ds-radius-xl);
 }
 
@@ -232,4 +236,45 @@ a,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* 한 개만 고르는 토글 묶음 = Apple 세그먼트 컨트롤: 회색 트랙 위에 고른 칸만 떠 있는 흰 알약. */
+[data-slot="toggle-group"]:has(> [role="radio"]) {
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-gray-100);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ds-brand-100) 6%, transparent);
+}
+[data-slot="toggle-group"]:has(> [role="radio"]) > [role="radio"] {
+  border: 0;
+  border-radius: var(--ds-radius-sm);
+  background: transparent;
+  color: var(--ds-gray-700);
+  font-weight: 500;
+  box-shadow: none;
+  transition:
+    background-color 0.22s var(--ds-ease-spring),
+    color 0.22s var(--ds-ease),
+    box-shadow 0.22s var(--ds-ease);
+}
+[data-slot="toggle-group"]:has(> [role="radio"]) > [role="radio"]:hover:not([data-state="on"]) {
+  color: var(--ds-text-strong);
+}
+[data-slot="toggle-group"]:has(> [role="radio"]) > [role="radio"][data-state="on"] {
+  background: var(--background);
+  color: var(--ds-text-strong);
+  font-weight: 600;
+  box-shadow:
+    0 0 0 0.5px color-mix(in srgb, var(--ds-brand-100) 8%, transparent),
+    0 1px 3px color-mix(in srgb, var(--ds-brand-100) 12%, transparent);
+}
+[data-theme="dark"] [data-slot="toggle-group"]:has(> [role="radio"]) > [role="radio"][data-state="on"] {
+  background: var(--ds-gray-300);
+}
+
+/* 사이드바와 본문 사이 머리카락 선(다크에서 둘이 섞이지 않게). */
+.dw-sidebar [data-slot="sidebar-inner"] {
+  box-shadow: inset -0.5px 0 0 var(--sidebar-border);
 }

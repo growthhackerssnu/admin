@@ -1,18 +1,8 @@
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CircleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -135,7 +125,7 @@ export default function Publish() {
           subtitle="페이지 변경은 공개 전 홈페이지(staging.ghsnu.com)를 확인하고 관리자·PR 팀장이 공개합니다. 프로필·프로젝트 변경은 PR팀이 승인합니다."
           actions={
             tab === "pages" && saved?.canPublish ? (
-              <Confirm
+              <ConfirmDialog
                 title="ghsnu.com에 공개할까요?"
                 description="글·사진은 1분 안에, 디자인·기능 변경은 몇 분 뒤 보입니다. 글·사진은 공개 기록에서 되돌릴 수 있습니다."
                 okText="공개"
@@ -144,7 +134,7 @@ export default function Publish() {
                 <Button type="primary" loading={busy} disabled={!pending}>
                   공개
                 </Button>
-              </Confirm>
+              </ConfirmDialog>
             ) : undefined
           }
         />
@@ -202,7 +192,7 @@ export default function Publish() {
                       ))}
                     </ul>
 
-                    <Confirm
+                    <ConfirmDialog
                       title="초안을 버리고 지금 공개된 내용으로 돌아갈까요?"
                       okText="버리기"
                       danger
@@ -211,7 +201,7 @@ export default function Publish() {
                       <Button size="small" danger disabled={busy}>
                         초안 버리기
                       </Button>
-                    </Confirm>
+                    </ConfirmDialog>
                   </>
                 )}
                 {pending && !saved.canPublish && <p className="pr-hint">공개는 관리자와 PR 팀장만 할 수 있습니다. 팀장에게 확인을 부탁하세요.</p>}
@@ -230,7 +220,7 @@ export default function Publish() {
                           {when(record.at)} · {record.by ?? "-"}
                         </span>
                         {saved.canPublish && index > 0 && (
-                          <Confirm
+                          <ConfirmDialog
                             title="이 버전을 다시 공개할까요?"
                             description="지금 공개된 내용이 이 버전으로 바뀝니다. 초안은 그대로 남습니다."
                             okText="되돌리기"
@@ -239,7 +229,7 @@ export default function Publish() {
                             <Button size="small" type="link" disabled={busy}>
                               되돌리기
                             </Button>
-                          </Confirm>
+                          </ConfirmDialog>
                         )}
                       </li>
                     ))}
@@ -301,36 +291,3 @@ function TabLabel({ text, count }: { text: string; count: number }) {
 }
 
 /** 버튼을 누르면 확인 창을 띄우고, 확인하면 onConfirm. 버튼이 disabled면 열리지 않는다. */
-function Confirm({
-  title,
-  description,
-  okText,
-  danger,
-  onConfirm,
-  children,
-}: {
-  title: string;
-  description?: string;
-  okText: string;
-  danger?: boolean;
-  onConfirm: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>취소</AlertDialogCancel>
-          <AlertDialogAction variant={danger ? "destructive" : "default"} onClick={onConfirm}>
-            {okText}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}

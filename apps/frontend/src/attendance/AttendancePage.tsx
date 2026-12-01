@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { toast } from "sonner";
 import {
   useCallback,
@@ -16,7 +17,7 @@ import { PersonLink } from "../lib/PersonLink";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { PersonSelect } from "@/components/ui/person-select";
 import { attendanceApi, type AttendanceInput } from "../nut/api";
-import { Choice, Confirm, Notice, NumberInput, PlainSelect, dateLabel, defaultDate, money } from "../nut/shared";
+import { Choice, Notice, NumberInput, PlainSelect, dateLabel, defaultDate, money } from "../nut/shared";
 import type {
   AttendanceData,
   AttendanceRecord,
@@ -1022,14 +1023,14 @@ function RecordForm({
       </label>
       <div className="nut-form-actions">
         {record && onRemove && (
-          <Confirm
+          <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
             title={`${record.name}의 이 기록을 삭제할까요?`}
             onConfirm={async () => {
               if (await onRemove()) onDone();
             }}
           >
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-          </Confirm>
+          </ConfirmDialog>
         )}
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>

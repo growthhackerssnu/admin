@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { WorkspaceTable } from "@/components/ui/workspace-table";
-import { useConfirmModal } from "../components/useConfirmModal";
+import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
 import {
@@ -36,7 +36,7 @@ export function AdminGhbotTokens() {
     import.meta.env.DEV &&
     new URLSearchParams(window.location.search).has("preview");
   const session = useSession();
-  const { confirm, dialog } = useConfirmModal();
+  const { confirm, dialog } = useConfirmation();
   const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -160,12 +160,12 @@ export function AdminGhbotTokens() {
       title: rotating
         ? `${target.displayName}님의 토큰을 재발급할까요?`
         : `${target.displayName}님에게 토큰을 발급할까요?`,
-      content: rotating
+      description: rotating
         ? "기존 토큰은 즉시 사용할 수 없게 됩니다."
         : "발급 직후 원문을 확인할 수 있고, 이후에도 관리자 토큰 목록에서 복사할 수 있습니다.",
       okText: rotating ? "재발급" : "발급",
       danger: rotating,
-      onOk: () => issue(target),
+      onConfirm: () => issue(target),
     });
   }
 
@@ -173,10 +173,10 @@ export function AdminGhbotTokens() {
     if (!target.token) return;
     confirm({
       title: `${target.displayName}님의 GH Bot 접근을 회수할까요?`,
-      content: "즉시 해당 토큰으로 로그인하거나 MCP를 사용할 수 없게 됩니다.",
+      description: "즉시 해당 토큰으로 로그인하거나 MCP를 사용할 수 없게 됩니다.",
       okText: "회수",
       danger: true,
-      onOk: async () => {
+      onConfirm: async () => {
         setBusyMemberId(target.memberId);
         try {
           if (preview) {

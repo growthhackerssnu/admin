@@ -16,17 +16,7 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -410,23 +400,15 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
                 >
                   {done ? "작성 중으로 되돌리기" : "완료로 표시"}
                 </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button danger type="text" icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>이 퀘스트를 삭제할까요?</AlertDialogTitle>
-                      <AlertDialogDescription>첨부 파일도 같이 삭제합니다.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>취소</AlertDialogCancel>
-                      <AlertDialogAction variant="destructive" onClick={() => void remove()}>
-                        삭제
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                <ConfirmDialog
+                  title="이 퀘스트를 삭제할까요?"
+                  description="첨부 파일도 같이 삭제합니다."
+                  okText="삭제"
+                  danger
+                  onConfirm={() => remove()}
+                >
+                  <Button danger type="text" icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
+                </ConfirmDialog>
               </>
             )}
           </div>

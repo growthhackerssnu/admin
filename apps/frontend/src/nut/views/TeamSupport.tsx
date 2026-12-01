@@ -1,10 +1,11 @@
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { accountingApi } from "../api";
-import { Confirm, LabelSelect, Meter, NumberInput, ProjectMeta, money, projectName, useNut } from "../shared";
+import { LabelSelect, Meter, NumberInput, ProjectMeta, money, projectName, useNut } from "../shared";
 import type { AccountingSummary, LedgerEntry, ProjectSuggestion } from "../types";
 import { LedgerDays } from "./LedgerView";
 
@@ -278,7 +279,7 @@ export function TeamForm({
       )}
       <div className="nut-form-actions">
         {team && team.entryCount === 0 && (
-          <Confirm
+          <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
             title={`'${team.name}'을 삭제할까요?`}
             onConfirm={async () => {
               if (
@@ -293,7 +294,7 @@ export function TeamForm({
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />}>
               팀 삭제
             </Button>
-          </Confirm>
+          </ConfirmDialog>
         )}
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>

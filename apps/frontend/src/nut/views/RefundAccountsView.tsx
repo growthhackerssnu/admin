@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
@@ -14,7 +15,7 @@ import {
   type RefundCandidate,
   type RefundCohortGroup,
 } from "../refundAccounts";
-import { Confirm, PlainSelect, SearchInput, useNut } from "../shared";
+import { PlainSelect, SearchInput, useNut } from "../shared";
 import type { RefundAccount } from "../types";
 
 type Placeholder = RefundCohortGroup["placeholders"][number];
@@ -239,7 +240,7 @@ export default function RefundAccountsView() {
           );
         })
       )}
-      <Confirm
+      <ConfirmDialog danger cancelText="그대로 두기"
         open={removeOpen}
         onOpenChange={setRemoveOpen}
         title={`${removing?.cohort} 환급 계좌 ${removingIds.length}개를 모두 삭제할까요?`}
@@ -329,7 +330,7 @@ function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: str
           icon={<Pencil size={14} aria-hidden />}
           onClick={() => setEditing(true)}
         />
-        <Confirm
+        <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
           title={`${account.name} 계좌를 삭제할까요?`}
           onConfirm={() =>
             void run(
@@ -339,7 +340,7 @@ function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: str
           }
         >
           <Button type="text" size="small" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-        </Confirm>
+        </ConfirmDialog>
       </td>
     </tr>
   );
@@ -424,7 +425,7 @@ function AccountForm({
       </label>
       <div className="nut-form-actions">
         {account && (
-          <Confirm
+          <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
             title={`${account.name} 계좌를 삭제할까요?`}
             onConfirm={async () => {
               if (
@@ -437,7 +438,7 @@ function AccountForm({
             }}
           >
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-          </Confirm>
+          </ConfirmDialog>
         )}
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>

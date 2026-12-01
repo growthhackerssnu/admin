@@ -2,15 +2,7 @@ import { CircleAlertIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import {
@@ -60,26 +52,7 @@ export default function App({
   const [search, setSearch] = useState<{ fresh: boolean; startedAt: string }>();
   const dirty = useRef(false);
   const scroll = useRef(0);
-  // antd modal.confirm 대응: onOk가 끝날 때까지 확인 버튼을 로딩으로 두고, 성공하면 닫는다.
-  const [prompt, setPrompt] = useState<{
-    title: string;
-    content: string;
-    okText: string;
-    cancelText: string;
-    danger?: boolean;
-    onOk: () => void | Promise<void>;
-  }>();
-  const [prompting, setPrompting] = useState(false);
-  async function confirmPrompt() {
-    if (!prompt) return;
-    setPrompting(true);
-    try {
-      await prompt.onOk();
-      setPrompt(undefined);
-    } finally {
-      setPrompting(false);
-    }
-  }
+  const { confirm, dialog } = useConfirmation();
   useEffect(() => {
     if (error) toast.error(error, { duration: 6000 });
   }, [error]);
@@ -89,12 +62,12 @@ export default function App({
   function guard(fn: () => void) {
     if (busy) return;
     if (dirty.current)
-      setPrompt({
+      void confirm({
         title: "저장하지 않은 변경을 버릴까요?",
-        content: "현재 입력은 저장되지 않았습니다.",
+        description: "현재 입력은 저장되지 않았습니다.",
         okText: "변경 버리기",
         cancelText: "계속 편집",
-        onOk: () => {
+        onConfirm: () => {
           dirty.current = false;
           fn();
         },
@@ -297,14 +270,14 @@ export default function App({
               danger
               disabled={busy}
               onClick={() =>
-                setPrompt({
+                void confirm({
                   danger: true,
                   title: "개발용 데이터를 초기화할까요?",
-                  content:
+                  description:
                     "이 프론트의 샘플 편집과 발송 기록만 초기화합니다. 기존 목업 저장 데이터는 그대로 남습니다.",
                   okText: "초기화",
                   cancelText: "취소",
-                  onOk: async () => {
+                  onConfirm: async () => {
                     if (await controller.reset()) {
                       setSelected(undefined);
                       setDetail(false);
@@ -323,30 +296,7 @@ export default function App({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <AlertDialog
-        open={!!prompt}
-        onOpenChange={(open) => !open && !prompting && setPrompt(undefined)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{prompt?.title}</AlertDialogTitle>
-            <AlertDialogDescription>{prompt?.content}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={prompting}>
-              {prompt?.cancelText}
-            </AlertDialogCancel>
-            <Button
-              type="primary"
-              danger={prompt?.danger}
-              loading={prompting}
-              onClick={() => void confirmPrompt()}
-            >
-              {prompt?.okText}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {dialog}
     </>
   );
 }

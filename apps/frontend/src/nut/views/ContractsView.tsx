@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { ChevronDown, GripVertical, Lock, Trash2, X } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { cn } from "cn";
@@ -8,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { accountingApi, contractApi, type ContractInput } from "../api";
-import { Confirm, LabelSelect, Meter, NumberInput, PlainSelect, ProjectMeta, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
+import { LabelSelect, Meter, NumberInput, PlainSelect, ProjectMeta, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
 import type {
   AccountingSummary,
   ContractStatus,
@@ -1192,7 +1193,7 @@ function FinanceForm({
 
       <div className="nut-form-actions">
         {contract && (
-          <Confirm
+          <ConfirmDialog danger cancelText="그대로 두기"
             title="이 프로젝트 금액을 삭제할까요?"
             description="프로젝트는 그대로 남습니다. 이은 거래도 남고 연결만 풀립니다."
             okText="삭제"
@@ -1203,7 +1204,7 @@ function FinanceForm({
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />}>
               금액 삭제
             </Button>
-          </Confirm>
+          </ConfirmDialog>
         )}
         <span className="nut-spacer" />
         <Button onClick={onDone}>닫기</Button>

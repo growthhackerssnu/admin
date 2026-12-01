@@ -18,7 +18,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { WorkspaceTable } from "@/components/ui/workspace-table";
 import "@/components/ui/workspace-data.css";
-import { useConfirmModal } from "../components/useConfirmModal";
+import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
 import { InviteMembersButton } from "../components/InviteMembers";
@@ -282,7 +282,7 @@ function MultiFilter({
 
 export function AdminMembers() {
   const session = useSession();
-  const { confirm, dialog } = useConfirmModal();
+  const { confirm, dialog } = useConfirmation();
 
   const [checking, setChecking] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -391,11 +391,11 @@ export function AdminMembers() {
   function confirmDeactivate() {
     confirm({
       title: `${selectedIds.length}명을 정말 삭제(비활성화)할까요?`,
-      content:
+      description:
         "선택한 회원은 로그인은 되지만 모든 기능 접근이 막힙니다. 나중에 재활성화할 수 있습니다.",
       okText: "삭제",
       danger: true,
-      onOk: () =>
+      onConfirm: () =>
         withBusyReload(
           () => deactivateMembers(token!, selectedIds),
           "선택한 회원을 비활성화했습니다.",
@@ -574,10 +574,10 @@ export function AdminMembers() {
   function confirmToAlumni() {
     confirm({
       title: `${selectedIds.length}명을 alumni로 변경할까요?`,
-      content:
+      description:
         "alumni에게는 운영팀 직책이 없습니다 — 지금 지정된 직책과 NUT 환급 계좌는 지워집니다. 다시 acting으로 올릴 때 새로 지정하면 됩니다.",
       okText: "alumni로 변경",
-      onOk: () =>
+      onConfirm: () =>
         withBusyReload(
           () => changeMemberRole(token!, selectedIds, { role: "alumni" }),
           "alumni로 변경했습니다.",
@@ -612,10 +612,10 @@ export function AdminMembers() {
     }
     confirm({
       title: `${m.displayName} 님을 alumni로 변경할까요?`,
-      content:
+      description:
         "alumni에게는 운영팀 직책이 없습니다 — 지금 지정된 직책과 팀은 지워집니다.",
       okText: "alumni로 변경",
-      onOk: () =>
+      onConfirm: () =>
         withBusyReload(
           () => changeMemberRole(token!, [m.id], { role: "alumni" }),
           `${m.displayName} 님을 alumni로 변경했습니다.`,
@@ -677,11 +677,11 @@ export function AdminMembers() {
     }
     confirm({
       title: `${m.displayName} 님을 비활성화할까요?`,
-      content:
+      description:
         "로그인은 되지만 모든 기능 접근이 막힙니다. 나중에 재활성화할 수 있습니다.",
       okText: "비활성화",
       danger: true,
-      onOk: () =>
+      onConfirm: () =>
         withBusyReload(
           () => deactivateMembers(token!, [m.id]),
           `${m.displayName} 님을 비활성화했습니다.`,

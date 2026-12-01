@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -22,7 +23,7 @@ import {
   teamsFor,
   teamTarget,
   contractsFor,
-  useNut, Choice, Confirm, LabelSelect, NumberInput, PlainSelect, SearchInput } from "../shared";
+  useNut, Choice, LabelSelect, NumberInput, PlainSelect, SearchInput } from "../shared";
 import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
 import { SuggestedCategories } from "../shared";
 import type { FinanceOverview, LedgerEntry, PayMethod, ProjectContract, TaxClass } from "../types";
@@ -638,7 +639,7 @@ function LedgerEditor({
         </label>
       </div>
       <div className="nut-entry-editor__actions">
-        <Confirm
+        <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
           title="이 거래를 삭제할까요?"
           description={
             entry.claimId
@@ -653,7 +654,7 @@ function LedgerEditor({
           }}
         >
           <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-        </Confirm>
+        </ConfirmDialog>
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>
         <Button
