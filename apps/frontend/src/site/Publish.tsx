@@ -1,5 +1,25 @@
-import { App as AntApp, Alert, Button, Empty, List, Popconfirm, Segmented, Select, Skeleton, Tabs, Tag } from "antd";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { CircleAlertIcon } from "lucide-react";
+import { toast } from "sonner";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { AppTag as Tag } from "@/components/ui/app-tag";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ProfileChanges, ProjectChanges } from "./Approvals";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
@@ -33,7 +53,6 @@ export default function Publish() {
   const role = useAppRole();
   const session = useSession();
   const navigate = useNavigate();
-  const { message } = AntApp.useApp();
   const [saved, setSaved] = useState<Saved | null>(null);
   const [history, setHistory] = useState<PublishRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -64,10 +83,10 @@ export default function Publish() {
     setBusy(true);
     try {
       const result = await action();
-      message.success(typeof result === "string" ? result : done);
+      toast.success(typeof result === "string" ? result : done);
       load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : "처리하지 못했습니다.");
+      toast.error(err instanceof Error ? err.message : "처리하지 못했습니다.");
     } finally {
       setBusy(false);
       // 공개·초안 버리기 뒤 사이드바의 '공개 대기' 숫자를 바로 맞춘다.
@@ -82,7 +101,7 @@ export default function Publish() {
   // 코드 반영: staging이 main보다 뒤처졌으면 서버가 먼저 main을 staging에 합치고 "잠시 뒤 다시"라고 한다(검사가 다시 돈다).
   // 사람이 다시 누르지 않아도 되게, staging에만 있는 커밋이 남아 있는 동안 20초마다 다시 시도한다(최대 5분).
   async function promoteUntilDone() {
-    const hide = message.loading("디자인·기능 변경을 운영에 반영하는 중… 검사가 끝날 때까지 기다립니다.", 0);
+    const loadingToast = toast.loading("디자인·기능 변경을 운영에 반영하는 중… 검사가 끝날 때까지 기다립니다.", { duration: Infinity });
     try {
       for (let attempt = 0; attempt < 15; attempt++) {
         const result = await promoteStaging();
@@ -91,7 +110,7 @@ export default function Publish() {
       }
       return "검사가 오래 걸려 아직 반영하지 못했습니다. 몇 분 뒤 다시 눌러 주세요.";
     } finally {
-      hide();
+      toast.dismiss(loadingToast);
     }
   }
 
@@ -116,40 +135,51 @@ export default function Publish() {
           subtitle="페이지 변경은 공개 전 홈페이지(staging.ghsnu.com)를 확인하고 관리자·PR 팀장이 공개합니다. 프로필·프로젝트 변경은 PR팀이 승인합니다."
           actions={
             tab === "pages" && saved?.canPublish ? (
-              <Popconfirm
+              <Confirm
                 title="ghsnu.com에 공개할까요?"
                 description="글·사진은 1분 안에, 디자인·기능 변경은 몇 분 뒤 보입니다. 글·사진은 공개 기록에서 되돌릴 수 있습니다."
                 okText="공개"
-                cancelText="취소"
-                disabled={!pending}
                 onConfirm={() => run(publishAll, "공개했습니다.")}
               >
                 <Button type="primary" loading={busy} disabled={!pending}>
                   공개
                 </Button>
-              </Popconfirm>
+              </Confirm>
             ) : undefined
           }
         />
-        <Tabs
-          activeKey={tab}
-          onChange={(next) => setParams({ tab: next }, { replace: true })}
-          items={[
-            {
-              key: "pages",
-              label: <TabLabel text="페이지 변경" count={(saved?.draft.pending ? 1 : 0) + (commits.length ? 1 : 0)} />,
-              children: (
-        <>
-        {error && <Alert type="error" showIcon message={error} />}
+        <Tabs value={tab} onValueChange={(next) => setParams({ tab: next }, { replace: true })}>
+          <TabsList>
+            <TabsTrigger value="pages">
+              <TabLabel text="페이지 변경" count={(saved?.draft.pending ? 1 : 0) + (commits.length ? 1 : 0)} />
+            </TabsTrigger>
+            <TabsTrigger value="profiles">
+              <TabLabel text="프로필 변경" count={pendingProfiles} />
+            </TabsTrigger>
+            <TabsTrigger value="projects">
+              <TabLabel text="프로젝트 변경" count={pendingProjects} />
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="pages">
+        {error && (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{error}</AlertTitle>
+          </Alert>
+        )}
         {!saved ? (
-          !error && <Skeleton active paragraph={{ rows: 10 }} />
+          !error && <Skeleton className="h-64" />
         ) : (
           <div className="pr-editor__body">
             <div className="pr-editor__form pr-group pr-publish">
               <section className="pr-list">
                 <h3>공개 대기 중인 변경</h3>
                 {!pending && (
-                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="공개할 변경이 없습니다. ghsnu.com이 최신입니다." />
+                  <Empty className="p-4 md:p-6">
+                    <EmptyHeader>
+                      <EmptyTitle className="text-sm text-muted-foreground">공개할 변경이 없습니다. ghsnu.com이 최신입니다.</EmptyTitle>
+                    </EmptyHeader>
+                  </Empty>
                 )}
                 {commits.length > 0 && (
                   <>
@@ -172,74 +202,74 @@ export default function Publish() {
                       ))}
                     </ul>
 
-                    <Popconfirm
+                    <Confirm
                       title="초안을 버리고 지금 공개된 내용으로 돌아갈까요?"
                       okText="버리기"
-                      okButtonProps={{ danger: true }}
-                      cancelText="취소"
+                      danger
                       onConfirm={() => run(discardDraft, "초안을 버렸습니다.")}
                     >
                       <Button size="small" danger disabled={busy}>
                         초안 버리기
                       </Button>
-                    </Popconfirm>
+                    </Confirm>
                   </>
                 )}
                 {pending && !saved.canPublish && <p className="pr-hint">공개는 관리자와 PR 팀장만 할 수 있습니다. 팀장에게 확인을 부탁하세요.</p>}
               </section>
               <section className="pr-list">
                 <h3>글·사진 공개 기록</h3>
-                <List
-                  size="small"
-                  locale={{ emptyText: "아직 이 화면에서 공개한 적이 없습니다." }}
-                  dataSource={history}
-                  renderItem={(record, index) => (
-                    <List.Item
-                      actions={
-                        saved.canPublish && index > 0
-                          ? [
-                              <Popconfirm
-                                key="restore"
-                                title="이 버전을 다시 공개할까요?"
-                                description="지금 공개된 내용이 이 버전으로 바뀝니다. 초안은 그대로 남습니다."
-                                okText="되돌리기"
-                                cancelText="취소"
-                                onConfirm={() => run(() => restoreSite(record.id), "그 버전으로 되돌렸습니다.")}
-                              >
-                                <Button size="small" type="link" disabled={busy}>
-                                  되돌리기
-                                </Button>
-                              </Popconfirm>,
-                            ]
-                          : undefined
-                      }
-                    >
-                      <span>
-                        {index === 0 && <Tag color="green">지금</Tag>}
-                        {record.kind === "restore" && <Tag>되돌림</Tag>}
-                        {when(record.at)} · {record.by ?? "-"}
-                      </span>
-                    </List.Item>
-                  )}
-                />
+                {history.length === 0 ? (
+                  <p className="pr-hint">아직 이 화면에서 공개한 적이 없습니다.</p>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {history.map((record, index) => (
+                      <li key={record.id} className="flex items-center justify-between gap-2 py-2">
+                        <span>
+                          {index === 0 && <Tag color="green">지금</Tag>}
+                          {record.kind === "restore" && <Tag>되돌림</Tag>}
+                          {when(record.at)} · {record.by ?? "-"}
+                        </span>
+                        {saved.canPublish && index > 0 && (
+                          <Confirm
+                            title="이 버전을 다시 공개할까요?"
+                            description="지금 공개된 내용이 이 버전으로 바뀝니다. 초안은 그대로 남습니다."
+                            okText="되돌리기"
+                            onConfirm={() => run(() => restoreSite(record.id), "그 버전으로 되돌렸습니다.")}
+                          >
+                            <Button size="small" type="link" disabled={busy}>
+                              되돌리기
+                            </Button>
+                          </Confirm>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
             </div>
             <section className="pr-editor__preview-wrap">
               <div className="pr-publish__bar">
-                <Segmented
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
                   value={version}
-                  onChange={(value) => setVersion(value as "draft" | "live")}
-                  options={[
-                    { value: "draft", label: pending ? "공개 전" : "공개 전 = 지금" },
-                    { value: "live", label: "지금 ghsnu.com" },
-                  ]}
-                />
-                <Select
-                  className="pr-editor__page"
-                  value={file}
-                  options={SITE_PAGES.map((p) => ({ value: p.file, label: p.label }))}
-                  onChange={setFile}
-                />
+                  onValueChange={(value) => value && setVersion(value as "draft" | "live")}
+                >
+                  <ToggleGroupItem value="draft">{pending ? "공개 전" : "공개 전 = 지금"}</ToggleGroupItem>
+                  <ToggleGroupItem value="live">지금 ghsnu.com</ToggleGroupItem>
+                </ToggleGroup>
+                <Select value={file} onValueChange={setFile}>
+                  <SelectTrigger className="pr-editor__page">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SITE_PAGES.map((p) => (
+                      <SelectItem key={p.file} value={p.file}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Button href={url} target="_blank">
                   새 창
                 </Button>
@@ -248,23 +278,14 @@ export default function Publish() {
             </section>
           </div>
         )}
-        </>
-              ),
-            },
-            {
-              key: "profiles",
-              label: <TabLabel text="프로필 변경" count={pendingProfiles} />,
-              forceRender: true,
-              children: <ProfileChanges onPendingCount={setPendingProfiles} />,
-            },
-            {
-              key: "projects",
-              label: <TabLabel text="프로젝트 변경" count={pendingProjects} />,
-              forceRender: true,
-              children: <ProjectChanges onPendingCount={setPendingProjects} />,
-            },
-          ]}
-        />
+          </TabsContent>
+          <TabsContent value="profiles" forceMount className="data-[state=inactive]:hidden">
+            <ProfileChanges onPendingCount={setPendingProfiles} />
+          </TabsContent>
+          <TabsContent value="projects" forceMount className="data-[state=inactive]:hidden">
+            <ProjectChanges onPendingCount={setPendingProjects} />
+          </TabsContent>
+        </Tabs>
       </main>
     </AppShell>
   );
@@ -276,5 +297,40 @@ function TabLabel({ text, count }: { text: string; count: number }) {
       {text}
       {count > 0 && <span className="pr-tab-badge">{count}</span>}
     </span>
+  );
+}
+
+/** 버튼을 누르면 확인 창을 띄우고, 확인하면 onConfirm. 버튼이 disabled면 열리지 않는다. */
+function Confirm({
+  title,
+  description,
+  okText,
+  danger,
+  onConfirm,
+  children,
+}: {
+  title: string;
+  description?: string;
+  okText: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>취소</AlertDialogCancel>
+          <AlertDialogAction variant={danger ? "destructive" : "default"} onClick={onConfirm}>
+            {okText}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

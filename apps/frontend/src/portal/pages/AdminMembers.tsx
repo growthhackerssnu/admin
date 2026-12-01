@@ -1,25 +1,24 @@
 import { NoAccess } from "@/components/ui/no-access";
-import { Trash2 } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, Check, ChevronsUpDown, CircleAlertIcon, Trash2, TriangleAlertIcon, XIcon } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
-import {
-  App as AntApp,
-  Alert,
-  Checkbox,
-  Input,
-  Modal,
-  Segmented,
-  Select,
-  Skeleton,
-  Space,
-  Table,
-  Typography,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
-import type { SorterResult } from "antd/es/table/interface";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button as PlainButton } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { WorkspaceTable } from "@/components/ui/workspace-table";
+import "@/components/ui/workspace-data.css";
+import { useConfirmModal } from "../components/useConfirmModal";
 import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
 import { InviteMembersButton } from "../components/InviteMembers";
@@ -123,45 +122,57 @@ function OpsRoleFields({
           <div className="meta" style={{ marginBottom: 4 }}>
             직책
           </div>
-          <Select<OpsRole | typeof NO_OFFICE>
-            style={{ width: "100%" }}
-            // 목록을 편집기 안에 띄운다 — 바깥(body)에 띄우면 고르는 순간 칸 편집기가
-            // 바깥을 누른 걸로 알고 닫힌다.
-            getPopupContainer={(node) => node.parentElement ?? document.body}
+          <Select
             value={draft.office ?? NO_OFFICE}
-            onChange={(office) =>
+            onValueChange={(office) =>
               onChange({
                 ...draft,
-                office: office === NO_OFFICE ? undefined : office,
+                office: office === NO_OFFICE ? undefined : (office as OpsRole),
               })
             }
-            options={[
-              { value: NO_OFFICE, label: "직책 없음" },
-              ...OFFICE_GROUPS.map((group) => ({
-                label: group.label,
-                options: group.roles.map((role) => ({
-                  value: role,
-                  label: OPS_ROLE_LABEL[role],
-                })),
-              })),
-            ]}
-          />
+          >
+            <SelectTrigger className="w-full" aria-label="직책">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_OFFICE}>직책 없음</SelectItem>
+              {OFFICE_GROUPS.map((group) => (
+                <SelectGroup key={group.label}>
+                  <SelectLabel>{group.label}</SelectLabel>
+                  {group.roles.map((role) => (
+                    <SelectItem key={role} value={role}>
+                      {OPS_ROLE_LABEL[role]}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
       <div>
         <div className="meta" style={{ marginBottom: 4 }}>
           팀원
         </div>
-        <Checkbox.Group
-          value={draft.teams}
-          onChange={(teams) =>
-            onChange({ ...draft, teams: teams as OpsRole[] })
-          }
-          options={TEAM_ROLES.map((role) => ({
-            value: role,
-            label: OPS_ROLE_LABEL[role],
-          }))}
-        />
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {TEAM_ROLES.map((role) => (
+            <label key={role} className="inline-flex items-center gap-2">
+              <Checkbox
+                checked={draft.teams.includes(role)}
+                onCheckedChange={(checked) =>
+                  onChange({
+                    ...draft,
+                    // 체크 순서와 상관없이 목록 순서로 둔다.
+                    teams: TEAM_ROLES.filter((t) =>
+                      t === role ? checked === true : draft.teams.includes(t),
+                    ),
+                  })
+                }
+              />
+              {OPS_ROLE_LABEL[role]}
+            </label>
+          ))}
+        </div>
       </div>
     </>
   );
@@ -187,9 +198,91 @@ function byDate(a: string | null, b: string | null) {
   return (a ? Date.parse(a) : 0) - (b ? Date.parse(b) : 0);
 }
 
+type SortKey = "cohort" | "member" | "ops" | "createdAt" | "lastLoginAt";
+type SortState = { key?: SortKey; order?: "ascend" | "descend" };
+const SORTERS: Record<SortKey, (a: AdminMember, b: AdminMember) => number> = {
+  cohort: (a, b) => (Number(a.cohort) || 0) - (Number(b.cohort) || 0),
+  member: (a, b) => a.displayName.localeCompare(b.displayName, "ko"),
+  // 회장 → 부회장 → … → 팀원 → 미지정. 칸에서 고치면 바로 다시 정렬된다.
+  ops: compareByOpsRank,
+  createdAt: (a, b) => byDate(a.createdAt, b.createdAt),
+  // 한 번도 접속하지 않은 회원은 가장 오래된 것으로 친다(최근순이면 맨 뒤).
+  lastLoginAt: (a, b) => byDate(a.lastLoginAt, b.lastLoginAt),
+};
+
+type FilterOption = { value: string; label: string };
+type FilterGroup = { label?: string; options: FilterOption[] };
+
+// 여럿 고르는 필터(기수·운영팀). 비어 있으면 placeholder(전체)를 보여준다.
+function MultiFilter({
+  placeholder,
+  groups,
+  value,
+  onChange,
+  className,
+}: {
+  placeholder: string;
+  groups: FilterGroup[];
+  value: string[];
+  onChange: (next: string[]) => void;
+  className?: string;
+}) {
+  const labels = new Map(groups.flatMap((g) => g.options.map((o) => [o.value, o.label] as const)));
+  return (
+    <div className={`relative ${className ?? ""}`}>
+      <Popover>
+        <PopoverTrigger asChild>
+          <PlainButton type="button" variant="outline" role="combobox" className="ds-combobox-trigger">
+            <span className={value.length ? undefined : "text-muted-foreground"}>
+              {value.length ? value.map((v) => labels.get(v) ?? v).join(", ") : placeholder}
+            </span>
+            <ChevronsUpDown />
+          </PlainButton>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="ds-workspace ds-combobox-content min-w-60">
+          <Command>
+            <CommandList>
+              {groups.map((group, index) => (
+                <CommandGroup key={group.label ?? index} heading={group.label}>
+                  {group.options.map((option) => (
+                    <CommandItem
+                      key={option.value}
+                      value={`option:${option.value}`}
+                      onSelect={() =>
+                        onChange(
+                          value.includes(option.value)
+                            ? value.filter((v) => v !== option.value)
+                            : [...value, option.value],
+                        )
+                      }
+                    >
+                      <span>{option.label}</span>
+                      {value.includes(option.value) && <Check aria-label="선택됨" className="ml-auto" />}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ))}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+      {value.length > 0 && (
+        <button
+          type="button"
+          aria-label={`${placeholder}로 지우기`}
+          className="absolute top-1/2 right-8 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+          onClick={() => onChange([])}
+        >
+          <XIcon className="size-3.5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function AdminMembers() {
   const session = useSession();
-  const { message, modal } = AntApp.useApp();
+  const { confirm, dialog } = useConfirmModal();
 
   const [checking, setChecking] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -204,7 +297,7 @@ export function AdminMembers() {
   // 운영팀 필터(여럿 고르면 그중 하나라도 가진 사람). UNASSIGNED는 직책·팀이 없는 acting.
   const [opsFilter, setOpsFilter] = useState<string[]>([]);
   // 표 정렬은 여기서 들고 있는다 — 저장 후 명단을 다시 불러와도 정렬이 풀리지 않게.
-  const [sort, setSort] = useState<SorterResult<AdminMember>>({});
+  const [sort, setSort] = useState<SortState>({});
   const [opsRoleModalOpen, setOpsRoleModalOpen] = useState(false);
   const [opsRoleDraft, setOpsRoleDraft] = useState<OpsRoleDraft>({
     office: undefined,
@@ -283,11 +376,11 @@ export function AdminMembers() {
     setBusy(true);
     try {
       await action();
-      void message.success(successText);
+      toast.success(successText);
       if (!keepSelection) setSelectedIds([]);
       await load();
     } catch (e) {
-      void message.error(
+      toast.error(
         e instanceof ApiClientError ? e.message : "요청이 실패했습니다.",
       );
     } finally {
@@ -296,13 +389,12 @@ export function AdminMembers() {
   }
 
   function confirmDeactivate() {
-    modal.confirm({
+    confirm({
       title: `${selectedIds.length}명을 정말 삭제(비활성화)할까요?`,
       content:
         "선택한 회원은 로그인은 되지만 모든 기능 접근이 막힙니다. 나중에 재활성화할 수 있습니다.",
       okText: "삭제",
-      okButtonProps: { danger: true },
-      cancelText: "취소",
+      danger: true,
       onOk: () =>
         withBusyReload(
           () => deactivateMembers(token!, selectedIds),
@@ -349,7 +441,7 @@ export function AdminMembers() {
       Number(m.cohort) !== alumniCohort,
   );
 
-  const opsFilterOptions = [
+  const opsFilterOptions: FilterGroup[] = [
     ...OFFICE_GROUPS.map((group) => ({
       label: group.label,
       options: group.roles.map((role) => ({
@@ -364,7 +456,7 @@ export function AdminMembers() {
         label: OPS_ROLE_LABEL[role],
       })),
     },
-    { value: UNASSIGNED, label: "미지정 (acting인데 직책·팀 없음)" },
+    { options: [{ value: UNASSIGNED, label: "미지정 (acting인데 직책·팀 없음)" }] },
   ];
   // 기본 순서는 기수 내림차순 → 홈페이지 임원 순 → 이름. 칸 정렬을 고르면 표가 그 위에 다시 정렬한다.
   const visibleMembers = [...(members ?? [])].sort(compareMembersDefault).filter((m) => {
@@ -384,8 +476,35 @@ export function AdminMembers() {
     if (view === "inactive") return !m.active;
     return true;
   });
-  const sortOrderOf = (key: string) =>
-    sort.columnKey === key ? (sort.order ?? null) : null;
+  // 칸 머리를 누를 때마다 오름차순 → 내림차순 → 정렬 없음(기본 순서).
+  if (sort.key && sort.order) {
+    const compare = SORTERS[sort.key];
+    const sign = sort.order === "ascend" ? 1 : -1;
+    visibleMembers.sort((a, b) => sign * compare(a, b));
+  }
+  const toggleSort = (key: SortKey) =>
+    setSort((current) =>
+      current.key !== key || !current.order
+        ? { key, order: "ascend" }
+        : current.order === "ascend"
+          ? { key, order: "descend" }
+          : {},
+    );
+  const sortHeader = (key: SortKey, label: string) => {
+    const order = sort.key === key ? sort.order : undefined;
+    return (
+      <button
+        type="button"
+        className="inline-flex items-center gap-1 font-[inherit]"
+        aria-sort={order === "ascend" ? "ascending" : order === "descend" ? "descending" : undefined}
+        onClick={() => toggleSort(key)}
+      >
+        {label}
+        {order === "ascend" && <ArrowUpIcon className="size-3.5" aria-hidden />}
+        {order === "descend" && <ArrowDownIcon className="size-3.5" aria-hidden />}
+      </button>
+    );
+  };
 
   // 선택한 사람이 전부 이미 acting이면 이 버튼은 "직책만 바꾸는" 동작이 된다.
   const allSelectedActing =
@@ -453,12 +572,11 @@ export function AdminMembers() {
   }
 
   function confirmToAlumni() {
-    modal.confirm({
+    confirm({
       title: `${selectedIds.length}명을 alumni로 변경할까요?`,
       content:
         "alumni에게는 운영팀 직책이 없습니다 — 지금 지정된 직책과 NUT 환급 계좌는 지워집니다. 다시 acting으로 올릴 때 새로 지정하면 됩니다.",
       okText: "alumni로 변경",
-      cancelText: "취소",
       onOk: () =>
         withBusyReload(
           () => changeMemberRole(token!, selectedIds, { role: "alumni" }),
@@ -492,12 +610,11 @@ export function AdminMembers() {
       setCellOpen(m, "ops", true);
       return;
     }
-    modal.confirm({
+    confirm({
       title: `${m.displayName} 님을 alumni로 변경할까요?`,
       content:
         "alumni에게는 운영팀 직책이 없습니다 — 지금 지정된 직책과 팀은 지워집니다.",
       okText: "alumni로 변경",
-      cancelText: "취소",
       onOk: () =>
         withBusyReload(
           () => changeMemberRole(token!, [m.id], { role: "alumni" }),
@@ -530,15 +647,14 @@ export function AdminMembers() {
           teams,
           office: office ?? null,
         });
-        void message.success({
-          key: `ops-${m.id}`,
-          content:
-            m.role === "acting"
-              ? `${m.displayName} 님의 운영팀 직책을 저장했습니다.`
-              : `${m.displayName} 님을 acting으로 변경했습니다.`,
-        });
+        toast.success(
+          m.role === "acting"
+            ? `${m.displayName} 님의 운영팀 직책을 저장했습니다.`
+            : `${m.displayName} 님을 acting으로 변경했습니다.`,
+          { id: `ops-${m.id}` },
+        );
       } catch (e) {
-        void message.error(
+        toast.error(
           e instanceof ApiClientError ? e.message : "저장하지 못했습니다.",
         );
         // 편집기를 닫아야 다시 열 때 실제 값에서 시작한다.
@@ -559,13 +675,12 @@ export function AdminMembers() {
       );
       return;
     }
-    modal.confirm({
+    confirm({
       title: `${m.displayName} 님을 비활성화할까요?`,
       content:
         "로그인은 되지만 모든 기능 접근이 막힙니다. 나중에 재활성화할 수 있습니다.",
       okText: "비활성화",
-      okButtonProps: { danger: true },
-      cancelText: "취소",
+      danger: true,
       onOk: () =>
         withBusyReload(
           () => deactivateMembers(token!, [m.id]),
@@ -584,141 +699,134 @@ export function AdminMembers() {
     return <InlineMenu current={current} items={items} onPick={onPick} disabled={busy} />;
   }
 
-  const columns: ColumnsType<AdminMember> = [
+  const selectable = visibleMembers.filter((m) => m.role !== "admin");
+  const allChecked = selectable.length > 0 && selectable.every((m) => selectedIds.includes(m.id));
+  const someChecked = selectable.some((m) => selectedIds.includes(m.id));
+  const columns = [
     {
-      title: "기수",
-      key: "cohort",
-      dataIndex: "cohort",
-      width: 90,
-      sorter: (a, b) => (Number(a.cohort) || 0) - (Number(b.cohort) || 0),
-      sortOrder: sortOrderOf("cohort"),
-      render: (cohort: string | null) => cohort ?? "—",
-    },
-    {
-      title: "회원",
-      key: "member",
-      sorter: (a, b) => a.displayName.localeCompare(b.displayName, "ko"),
-      sortOrder: sortOrderOf("member"),
-      render: (_, m) => (
-        <div>
-          <div>
-            <PersonLink
-              avatar
-              name={m.displayName}
-              cohort={m.cohort}
-              personId={m.personId}
-              photo={m.photo}
-            />
-          </div>
-          <div className="meta">{m.email}</div>
-        </div>
-      ),
-    },
-    {
-      title: "권한",
-      dataIndex: "role",
-      width: 110,
-      // 관리자 계정의 role은 이 화면에서 바꾸지 않는다(서버도 거절한다).
-      render: (role: AdminMember["role"], m) => (
-        <InlineCell
-          editable={role !== "admin"}
-          open={isEditing(m.id, "role")}
-          onOpenChange={(open) => setCellOpen(m, "role", open)}
-          content={menu(
-            role,
-            (["acting", "alumni"] as const).map((value) => ({
-              value,
-              label: <Tag color={ROLE_COLOR[value]}>{ROLE_LABEL[value]}</Tag>,
-            })),
-            (value) => {
-              if (value !== "admin") changeRoleInline(m, value);
-            },
-          )}
-        >
-          <Tag color={ROLE_COLOR[role]}>{ROLE_LABEL[role]}</Tag>
-        </InlineCell>
-      ),
-    },
-    {
-      title: "운영팀",
-      key: "ops",
-      dataIndex: "opsRoles",
-      width: 220,
-      // 회장 → 부회장 → … → 팀원 → 미지정. 칸에서 고치면 바로 다시 정렬된다.
-      sorter: compareByOpsRank,
-      sortOrder: sortOrderOf("ops"),
-      render: (opsRoles: AdminMember["opsRoles"], m) => (
-        <InlineCell
-          editable={m.role !== "admin"}
-          open={isEditing(m.id, "ops")}
-          onOpenChange={(open) => setCellOpen(m, "ops", open)}
-          content={
-            <div className="inline-ops-editor">
-              {m.role !== "acting" && (
-                <Typography.Text type="secondary">
-                  고르는 즉시 {m.displayName} 님이 acting으로 바뀝니다.
-                </Typography.Text>
-              )}
-              <OpsRoleFields
-                draft={inlineDraft}
-                onChange={(next) => changeOpsInline(m, next)}
-                showOffice
-              />
-              {!inlineDraft.office && inlineDraft.teams.length === 0 && (
-                <Typography.Text type="warning">
-                  acting 회원에게는 직책이나 팀이 하나 이상 있어야 합니다.
-                  운영팀에서 빠지는 거라면 권한을 alumni로 바꾸세요.
-                </Typography.Text>
-              )}
-            </div>
+      key: "select",
+      label: (
+        <Checkbox
+          aria-label="모두 선택"
+          checked={allChecked ? true : someChecked ? "indeterminate" : false}
+          disabled={selectable.length === 0}
+          onCheckedChange={() =>
+            setSelectedIds(allChecked ? [] : selectable.map((m) => m.id))
           }
-        >
-          {opsRolesView(opsRoles, m)}
-        </InlineCell>
+        />
       ),
     },
-    {
-      title: "상태",
-      dataIndex: "active",
-      width: 100,
-      render: (active: boolean, m) => (
-        <InlineCell
-          editable={m.role !== "admin"}
-          open={isEditing(m.id, "active")}
-          onOpenChange={(open) => setCellOpen(m, "active", open)}
-          content={menu(
-            active,
-            [
-              { value: true, label: <Tag color="green">활성</Tag> },
-              { value: false, label: <Tag>비활성</Tag> },
-            ],
-            (value) => changeActiveInline(m, value),
-          )}
-        >
-          {active ? <Tag color="green">활성</Tag> : <Tag>비활성</Tag>}
-        </InlineCell>
-      ),
-    },
-    {
-      title: "가입일",
-      key: "createdAt",
-      dataIndex: "createdAt",
-      width: 180,
-      sorter: (a, b) => byDate(a.createdAt, b.createdAt),
-      sortOrder: sortOrderOf("createdAt"),
-      render: formatDate,
-    },
-    {
-      title: "최근 접속일",
-      key: "lastLoginAt",
-      dataIndex: "lastLoginAt",
-      width: 180,
-      // 한 번도 접속하지 않은 회원은 가장 오래된 것으로 친다(최근순이면 맨 뒤).
-      sorter: (a, b) => byDate(a.lastLoginAt, b.lastLoginAt),
-      sortOrder: sortOrderOf("lastLoginAt"),
-      render: formatDate,
-    },
+    { key: "cohort", label: sortHeader("cohort", "기수") },
+    { key: "member", label: sortHeader("member", "회원") },
+    { key: "role", label: "권한" },
+    { key: "ops", label: sortHeader("ops", "운영팀") },
+    { key: "active", label: "상태" },
+    { key: "createdAt", label: sortHeader("createdAt", "가입일") },
+    { key: "lastLoginAt", label: sortHeader("lastLoginAt", "최근 접속일") },
   ];
+
+  function memberRow(m: AdminMember) {
+    const { role, opsRoles, active } = m;
+    return (
+      <TableRow key={m.id} data-state={selectedIds.includes(m.id) ? "selected" : undefined}>
+        <TableCell className="w-10">
+          <Checkbox
+            aria-label={`${m.displayName} 선택`}
+            checked={selectedIds.includes(m.id)}
+            disabled={m.role === "admin"}
+            onCheckedChange={(checked) =>
+              setSelectedIds((ids) =>
+                checked === true ? [...ids, m.id] : ids.filter((id) => id !== m.id),
+              )
+            }
+          />
+        </TableCell>
+        <TableCell className="w-[90px]">{m.cohort ?? "—"}</TableCell>
+        <TableCell>
+          <div>
+            <div>
+              <PersonLink
+                avatar
+                name={m.displayName}
+                cohort={m.cohort}
+                personId={m.personId}
+                photo={m.photo}
+              />
+            </div>
+            <div className="meta">{m.email}</div>
+          </div>
+        </TableCell>
+        <TableCell className="w-[110px]">
+          {/* 관리자 계정의 role은 이 화면에서 바꾸지 않는다(서버도 거절한다). */}
+          <InlineCell
+            editable={role !== "admin"}
+            open={isEditing(m.id, "role")}
+            onOpenChange={(open) => setCellOpen(m, "role", open)}
+            content={menu(
+              role,
+              (["acting", "alumni"] as const).map((value) => ({
+                value,
+                label: <Tag color={ROLE_COLOR[value]}>{ROLE_LABEL[value]}</Tag>,
+              })),
+              (value) => {
+                if (value !== "admin") changeRoleInline(m, value);
+              },
+            )}
+          >
+            <Tag color={ROLE_COLOR[role]}>{ROLE_LABEL[role]}</Tag>
+          </InlineCell>
+        </TableCell>
+        <TableCell className="w-[220px]">
+          <InlineCell
+            editable={m.role !== "admin"}
+            open={isEditing(m.id, "ops")}
+            onOpenChange={(open) => setCellOpen(m, "ops", open)}
+            content={
+              <div className="inline-ops-editor">
+                {m.role !== "acting" && (
+                  <span className="text-muted-foreground">
+                    고르는 즉시 {m.displayName} 님이 acting으로 바뀝니다.
+                  </span>
+                )}
+                <OpsRoleFields
+                  draft={inlineDraft}
+                  onChange={(next) => changeOpsInline(m, next)}
+                  showOffice
+                />
+                {!inlineDraft.office && inlineDraft.teams.length === 0 && (
+                  <span className="text-[var(--ds-warning-foreground)]">
+                    acting 회원에게는 직책이나 팀이 하나 이상 있어야 합니다.
+                    운영팀에서 빠지는 거라면 권한을 alumni로 바꾸세요.
+                  </span>
+                )}
+              </div>
+            }
+          >
+            {opsRolesView(opsRoles, m)}
+          </InlineCell>
+        </TableCell>
+        <TableCell className="w-[100px]">
+          <InlineCell
+            editable={m.role !== "admin"}
+            open={isEditing(m.id, "active")}
+            onOpenChange={(open) => setCellOpen(m, "active", open)}
+            content={menu(
+              active,
+              [
+                { value: true, label: <Tag color="green">활성</Tag> },
+                { value: false, label: <Tag>비활성</Tag> },
+              ],
+              (value) => changeActiveInline(m, value),
+            )}
+          >
+            {active ? <Tag color="green">활성</Tag> : <Tag>비활성</Tag>}
+          </InlineCell>
+        </TableCell>
+        <TableCell className="w-[180px]">{formatDate(m.createdAt)}</TableCell>
+        <TableCell className="w-[180px]">{formatDate(m.lastLoginAt)}</TableCell>
+      </TableRow>
+    );
+  }
 
   // 운영팀 칸에 보이는 태그들.
   function opsRolesView(opsRoles: AdminMember["opsRoles"], m: AdminMember) {
@@ -726,7 +834,7 @@ export function AdminMembers() {
     if (opsRoles.length === 0)
       return m.role === "acting" ? <Tag color="orange">미지정</Tag> : "—";
     return (
-      <Space size={[4, 4]} wrap>
+      <div className="flex flex-wrap gap-1">
         {opsRoles.map((r) =>
           // 직책의 기수는 그 사람의 기수다. 그핵드인 명단에 기수가 없는 사람이면 모른다.
           OFFICE_ROLES.has(r.opsRole) && !r.cohort ? (
@@ -742,7 +850,7 @@ export function AdminMembers() {
             </Tag>
           ),
         )}
-      </Space>
+      </div>
     );
   }
 
@@ -760,57 +868,53 @@ export function AdminMembers() {
         <AdminNav />
 
         {error && (
-          <Alert
-            className="feedback"
-            type="error"
-            showIcon
-            message={error}
-            action={<Button onClick={() => void load()}>다시 불러오기</Button>}
-          />
+          <Alert variant="destructive" className="feedback flex items-center gap-3">
+            <CircleAlertIcon />
+            <AlertTitle className="flex-1">{error}</AlertTitle>
+            <Button onClick={() => void load()}>다시 불러오기</Button>
+          </Alert>
         )}
 
         <div className="surface">
-          <Space wrap style={{ marginBottom: 16 }}>
-            <Segmented
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <ToggleGroup
+              type="single"
+              variant="outline"
               value={view}
-              onChange={(v) => {
+              onValueChange={(v) => {
+                if (!v) return;
                 setView(v as typeof view);
                 setSelectedIds([]);
               }}
-              options={[
-                { label: `전체 (${viewCounts.all})`, value: "all" },
-                { label: `활성 (${viewCounts.active})`, value: "active" },
-                { label: `비활성 (${viewCounts.inactive})`, value: "inactive" },
-              ]}
-            />
-            <Select
-              mode="multiple"
-              allowClear
-              style={{ minWidth: 180 }}
+            >
+              <ToggleGroupItem value="all">전체 ({viewCounts.all})</ToggleGroupItem>
+              <ToggleGroupItem value="active">활성 ({viewCounts.active})</ToggleGroupItem>
+              <ToggleGroupItem value="inactive">비활성 ({viewCounts.inactive})</ToggleGroupItem>
+            </ToggleGroup>
+            <MultiFilter
+              className="min-w-[180px]"
               placeholder="기수 전체"
               value={cohortFilter}
-              onChange={(next: string[]) => {
+              onChange={(next) => {
                 setCohortFilter(next);
                 setSelectedIds([]);
               }}
-              options={cohortOptions}
+              groups={[{ options: cohortOptions }]}
             />
-            <Select
-              mode="multiple"
-              allowClear
-              style={{ minWidth: 200 }}
+            <MultiFilter
+              className="min-w-[200px]"
               placeholder="운영팀 전체"
               value={opsFilter}
-              onChange={(next: string[]) => {
+              onChange={(next) => {
                 setOpsFilter(next);
                 setSelectedIds([]);
               }}
-              options={opsFilterOptions}
+              groups={opsFilterOptions}
             />
-          </Space>
+          </div>
 
           <div style={{ marginBottom: 16 }}>
-            <Space wrap>
+            <div className="flex flex-wrap gap-2">
               <InviteMembersButton onDone={() => void load()} />
               <Button
                 disabled={busy || actingCohorts.length === 0}
@@ -818,7 +922,7 @@ export function AdminMembers() {
               >
                 기수 단위로 alumni 전환
               </Button>
-            </Space>
+            </div>
           </div>
 
           {selectedIds.length > 0 && (
@@ -832,7 +936,7 @@ export function AdminMembers() {
               }}
             >
               <span>{selectedIds.length}명 선택됨</span>
-              <Space wrap>
+              <div className="flex flex-wrap gap-2">
                 <Button
                   disabled={busy || hasAdminSelected}
                   onClick={openOpsRoleModal}
@@ -865,147 +969,157 @@ export function AdminMembers() {
                     onClick={confirmDeactivate}
                    icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
                 )}
-              </Space>
+              </div>
             </div>
           )}
 
           {/* 처음 불러올 때만 스켈레톤. 저장 후 다시 불러올 땐 표를 그대로 두고 로딩만 표시한다 —
               표를 빼면 정렬·스크롤이 처음으로 돌아간다. */}
           {!members ? (
-            <Skeleton active paragraph={{ rows: 8 }} />
+            <Skeleton className="h-48" />
           ) : (
-            <Table
-              rowKey="id"
-              loading={loading}
-              dataSource={visibleMembers}
-              columns={columns}
-              pagination={false}
-              onChange={(_pagination, _filters, sorter) => {
-                if (!Array.isArray(sorter)) setSort(sorter);
-              }}
-              // 좁은 화면에선 표를 가로로 밀어서 본다(승인 큐와 같은 방식).
-              scroll={{ x: "max-content" }}
-              rowSelection={{
-                selectedRowKeys: selectedIds,
-                onChange: (keys) => setSelectedIds(keys as string[]),
-                getCheckboxProps: (m) => ({ disabled: m.role === "admin" }),
-              }}
-            />
+            <div aria-busy={loading || undefined} className={loading ? "pointer-events-none opacity-60" : undefined}>
+              {/* 좁은 화면에선 표를 가로로 밀어서 본다(승인 큐와 같은 방식). */}
+              <WorkspaceTable
+                caption="회원 명단"
+                columns={columns}
+                empty={visibleMembers.length === 0}
+              >
+                {visibleMembers.map(memberRow)}
+              </WorkspaceTable>
+            </div>
           )}
         </div>
 
-        <Modal
-          title="기수 단위로 alumni 전환"
-          open={alumniCohort !== undefined}
-          onCancel={() => setAlumniCohort(undefined)}
-          okText={`${alumniTargets.length}명 alumni로 변경`}
-          cancelText="취소"
-          okButtonProps={{
-            danger: true,
-            disabled: alumniTargets.length === 0 || onlyActingCohort,
-          }}
-          confirmLoading={busy}
-          onOk={async () => {
-            const cohort = alumniCohort!;
-            await withBusyReload(
-              () => cohortToAlumni(token!, cohort),
-              `${cohort}기 acting을 alumni로 변경했습니다.`,
-            );
-            setAlumniCohort(undefined);
-          }}
-        >
-          <Space direction="vertical" style={{ width: "100%" }}>
-            <Select
-              style={{ width: 160 }}
-              value={alumniCohort}
-              onChange={setAlumniCohort}
-              options={actingCohorts.map((cohort) => ({
-                value: cohort,
-                label: `${cohort}기 (${actingOf(cohort).length}명)`,
-              }))}
-            />
-            {onlyActingCohort ? (
-              <Alert
-                type="error"
-                showIcon
-                message={`${alumniCohort}기가 지금 유일한 acting 기수라 통째로 alumni로 내릴 수 없습니다.`}
-                description="다음 기수를 먼저 등록하거나 acting으로 올리세요."
-              />
-            ) : (
-              <>
-                <Typography.Text>
-                  {alumniCohort}기 acting {alumniTargets.length}명을 alumni로
-                  변경합니다. {alumniCohort}기 NUT 환급 계좌도 함께 지워집니다.
-                </Typography.Text>
-                <ul className="alumni-targets">
-                  {alumniTargets.map((m) => (
-                    <li key={m.id}>
-                      <PersonLink
-                        avatar
-                        name={m.displayName}
-                        cohort={m.cohort}
-                        personId={m.personId}
-                        photo={m.photo}
-                      />
-                      <span className="meta">
-                        {[
-                          ...m.opsRoles.map((r) => OPS_ROLE_LABEL[r.opsRole]),
-                          m.active ? null : "비활성",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || m.email}
-                      </span>
-                    </li>
+        {dialog}
+
+        <Dialog open={alumniCohort !== undefined} onOpenChange={(open) => !open && setAlumniCohort(undefined)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>기수 단위로 alumni 전환</DialogTitle>
+            </DialogHeader>
+            <div className="flex w-full flex-col gap-2">
+              <Select
+                value={alumniCohort === undefined ? undefined : String(alumniCohort)}
+                onValueChange={(value) => setAlumniCohort(Number(value))}
+              >
+                <SelectTrigger className="w-40" aria-label="기수">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {actingCohorts.map((cohort) => (
+                    <SelectItem key={cohort} value={String(cohort)}>
+                      {`${cohort}기 (${actingOf(cohort).length}명)`}
+                    </SelectItem>
                   ))}
-                </ul>
-                <Alert
-                  type="warning"
-                  showIcon
-                  message="운영팀 직책·팀원은 모두 지워집니다(노션 이력은 그대로)."
-                  description="운영 기수·홈페이지 임원·DH 발신자는 다음 acting 기수로 넘어갑니다. /pr에서 운영 기수를 직접 정해 두었다면 그 값이 우선합니다."
-                />
-              </>
-            )}
-          </Space>
-        </Modal>
+                </SelectContent>
+              </Select>
+              {onlyActingCohort ? (
+                <Alert variant="destructive">
+                  <CircleAlertIcon />
+                  <AlertTitle className="line-clamp-none">
+                    {`${alumniCohort}기가 지금 유일한 acting 기수라 통째로 alumni로 내릴 수 없습니다.`}
+                  </AlertTitle>
+                  <AlertDescription>다음 기수를 먼저 등록하거나 acting으로 올리세요.</AlertDescription>
+                </Alert>
+              ) : (
+                <>
+                  <span>
+                    {alumniCohort}기 acting {alumniTargets.length}명을 alumni로
+                    변경합니다. {alumniCohort}기 NUT 환급 계좌도 함께 지워집니다.
+                  </span>
+                  <ul className="alumni-targets">
+                    {alumniTargets.map((m) => (
+                      <li key={m.id}>
+                        <PersonLink
+                          avatar
+                          name={m.displayName}
+                          cohort={m.cohort}
+                          personId={m.personId}
+                          photo={m.photo}
+                        />
+                        <span className="meta">
+                          {[
+                            ...m.opsRoles.map((r) => OPS_ROLE_LABEL[r.opsRole]),
+                            m.active ? null : "비활성",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || m.email}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Alert>
+                    <TriangleAlertIcon />
+                    <AlertTitle className="line-clamp-none">운영팀 직책·팀원은 모두 지워집니다(노션 이력은 그대로).</AlertTitle>
+                    <AlertDescription>
+                      운영 기수·홈페이지 임원·DH 발신자는 다음 acting 기수로 넘어갑니다. /pr에서 운영 기수를 직접 정해 두었다면 그 값이 우선합니다.
+                    </AlertDescription>
+                  </Alert>
+                </>
+              )}
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setAlumniCohort(undefined)}>취소</Button>
+              <Button
+                type="primary"
+                danger
+                loading={busy}
+                disabled={alumniTargets.length === 0 || onlyActingCohort}
+                onClick={async () => {
+                  const cohort = alumniCohort!;
+                  await withBusyReload(
+                    () => cohortToAlumni(token!, cohort),
+                    `${cohort}기 acting을 alumni로 변경했습니다.`,
+                  );
+                  setAlumniCohort(undefined);
+                }}
+              >
+                {`${alumniTargets.length}명 alumni로 변경`}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
-
-        <Modal
-          title={allSelectedActing ? "운영팀 직책 변경" : "acting으로 변경"}
-          open={opsRoleModalOpen}
-          onCancel={() => setOpsRoleModalOpen(false)}
-          onOk={submitOpsRole}
-          okText="저장"
-          cancelText="취소"
-          okButtonProps={{ disabled: draftInvalid || busy }}
-        >
-          <p className="muted">
-            직책(임원·팀장)은 한 사람이 하나만, 팀원은 여러 팀을 함께 할 수
-            있습니다. 직책은 그 사람의 기수로 지정되고(19기 → 19기 회장), 같은
-            직책은 기수마다 한 명이라 인수인계 기간엔 두 기수가 함께 맡을 수
-            있습니다.
-          </p>
-          <Space direction="vertical" style={{ width: "100%" }} size="middle">
-            {!singleSelected && (
-              <Typography.Text type="secondary">
-                {selectedIds.length}명을 골랐습니다. 직책(임원·팀장)은 한 명씩
-                지정합니다. 여기서 체크하거나 해제한 팀만 모두에게 넣고 빼며,
-                각자 지금 직책과 다른 팀은 그대로 둡니다.
-              </Typography.Text>
-            )}
-            <OpsRoleFields
-              draft={opsRoleDraft}
-              onChange={setOpsRoleDraft}
-              showOffice={singleSelected !== undefined}
-            />
-            {draftLeavesSomeoneEmpty && (
-              <Typography.Text type="warning">
-                acting 회원에게는 직책이나 팀이 하나 이상 있어야 합니다.
-                운영팀에서 빠지는 거라면 권한을 alumni로 바꾸세요.
-              </Typography.Text>
-            )}
-          </Space>
-        </Modal>
+        <Dialog open={opsRoleModalOpen} onOpenChange={setOpsRoleModalOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{allSelectedActing ? "운영팀 직책 변경" : "acting으로 변경"}</DialogTitle>
+              <DialogDescription className="muted">
+                직책(임원·팀장)은 한 사람이 하나만, 팀원은 여러 팀을 함께 할 수
+                있습니다. 직책은 그 사람의 기수로 지정되고(19기 → 19기 회장), 같은
+                직책은 기수마다 한 명이라 인수인계 기간엔 두 기수가 함께 맡을 수
+                있습니다.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex w-full flex-col gap-4">
+              {!singleSelected && (
+                <span className="text-muted-foreground">
+                  {selectedIds.length}명을 골랐습니다. 직책(임원·팀장)은 한 명씩
+                  지정합니다. 여기서 체크하거나 해제한 팀만 모두에게 넣고 빼며,
+                  각자 지금 직책과 다른 팀은 그대로 둡니다.
+                </span>
+              )}
+              <OpsRoleFields
+                draft={opsRoleDraft}
+                onChange={setOpsRoleDraft}
+                showOffice={singleSelected !== undefined}
+              />
+              {draftLeavesSomeoneEmpty && (
+                <span className="text-[var(--ds-warning-foreground)]">
+                  acting 회원에게는 직책이나 팀이 하나 이상 있어야 합니다.
+                  운영팀에서 빠지는 거라면 권한을 alumni로 바꾸세요.
+                </span>
+              )}
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setOpsRoleModalOpen(false)}>취소</Button>
+              <Button type="primary" disabled={draftInvalid || busy} onClick={submitOpsRole}>
+                저장
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </AppShell>
   );

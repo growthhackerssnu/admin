@@ -70,7 +70,7 @@ function App() {
       <Palette title="Brand / Action · #01397C 기준" items={brand} /><Palette title="Neutral" items={neutrals} /><Palette title="Workspace surfaces" items={surfaces} /><Palette title="Semantic" items={semantic} />
     </section>
     <Separator />
-    <section><p className="ds-overline">02 / Typography</p><h2 className="ds-headline-5">글씨 위계</h2><p className="ds-body-2 ds-muted">영문 Open Sans · 한글 Noto Sans KR. 아래 크기는 요청한 MDC 기준과 동일합니다.</p>
+    <section><p className="ds-overline">02 / Typography</p><h2 className="ds-headline-5">글씨 위계</h2><p className="ds-body-2 ds-muted">영문 SF Pro · 한글 Apple SD Gothic Neo(윈도는 Noto Sans KR). Apple 크기 체계.</p>
       <div className="ds-type-list">{type.map(([role, size, klass]) => <div className="ds-type-row" key={role}><div className="ds-type-meta"><span>{role}</span><span>{size}</span></div><div className={klass}>Review Workspace 검토 화면</div></div>)}</div>
     </section>
     <Separator />

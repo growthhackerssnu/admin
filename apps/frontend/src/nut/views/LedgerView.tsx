@@ -1,10 +1,10 @@
-import { Input, InputNumber, Popconfirm, Segmented, Select } from "antd";
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { loadDirectory, usePersonPhoto } from "@/lib/PersonLink";
 import { PersonSelect, type PersonOption } from "@/components/ui/person-select";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { Input } from "@/components/ui/input";
 import { claimApi, ledgerApi, type LedgerInput } from "../api";
 import {
   BucketName,
@@ -22,7 +22,7 @@ import {
   teamsFor,
   teamTarget,
   contractsFor,
-  useNut, labelSearch } from "../shared";
+  useNut, Choice, Confirm, LabelSelect, NumberInput, PlainSelect, SearchInput } from "../shared";
 import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
 import { SuggestedCategories } from "../shared";
 import type { FinanceOverview, LedgerEntry, PayMethod, ProjectContract, TaxClass } from "../types";
@@ -177,7 +177,7 @@ export default function LedgerView() {
             void add();
           }}
         >
-          <Segmented
+          <Choice<Draft["type"]>
             value={draft.type}
             options={[
               { value: "expense", label: "지출" },
@@ -186,7 +186,7 @@ export default function LedgerView() {
             onChange={(value) =>
               setDraft({
                 ...draft,
-                type: value as Draft["type"],
+                type: value,
                 bucket: "",
                 budgetNodeId: null,
               })
@@ -203,8 +203,7 @@ export default function LedgerView() {
               setDraft({ ...draft, date: event.target.value })
             }
           />
-          <Select
-            {...labelSearch}
+          <LabelSelect
             aria-label="항목"
             className="nut-quick-add__category"
             placeholder={
@@ -215,7 +214,7 @@ export default function LedgerView() {
             onChange={pickDraft}
           />
           {teamsFor(data, draft.bucket).length > 0 && (
-            <Select
+            <PlainSelect
               aria-label="팀"
               className="nut-quick-add__team"
               placeholder="어느 팀?"
@@ -228,14 +227,14 @@ export default function LedgerView() {
             />
           )}
           {draftContracts.length > 0 && (
-            <Select
-              allowClear
+            <PlainSelect
               aria-label="프로젝트"
               className="nut-quick-add__team"
               placeholder={draft.type === "income" ? "어느 프로젝트 돈?" : "어느 프로젝트 용역비?"}
               value={draft.contractId ?? undefined}
               options={contractOptions(draftContracts, draft.type)}
-              onChange={(contractId) => setDraft({ ...draft, contractId: contractId ?? null })}
+              onChange={(contractId) => setDraft({ ...draft, contractId })}
+              onClear={() => setDraft({ ...draft, contractId: null })}
             />
           )}
           <Input
@@ -252,18 +251,15 @@ export default function LedgerView() {
             current={draft.budgetNodeId ?? draft.bucket}
             onPick={pickDraft}
           />
-          <InputNumber
+          <NumberInput
+            integer
+            min={0}
             aria-label="금액"
             className="nut-quick-add__amount"
             placeholder="금액"
-            min={0}
             step={1000}
             value={draft.amount}
-            formatter={(value) =>
-              value ? Number(value).toLocaleString("ko-KR") : ""
-            }
-            parser={(value) => Number((value ?? "").replace(/[^\d]/g, ""))}
-            addonAfter="원"
+            suffix="원"
             onChange={(value) => setDraft({ ...draft, amount: value })}
           />
           <span className="nut-quick-add__claimant">
@@ -285,51 +281,50 @@ export default function LedgerView() {
       )}
 
       <div className="nut-toolbar">
-        <Input.Search
-          allowClear
+        <SearchInput
           className="nut-toolbar__search"
           placeholder="내용, 항목, 청구인, 팀으로 찾기"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={setQuery}
         />
-        <Segmented
+        <Choice<typeof type>
           value={type}
           options={[
             { value: "all", label: "전체" },
             { value: "expense", label: "지출" },
             { value: "income", label: "수입" },
           ]}
-          onChange={(value) => setType(value as typeof type)}
+          onChange={setType}
         />
-        <Select
-          allowClear
+        <PlainSelect
           className="nut-toolbar__select"
+          aria-label="달"
           placeholder="모든 달"
-          value={month ?? undefined}
-          options={months.map((value) => ({ value, label: `${value}월` }))}
-          onChange={(value) => setMonth(value ?? null)}
+          value={month === null ? undefined : String(month)}
+          options={months.map((value) => ({ value: String(value), label: `${value}월` }))}
+          onChange={(value) => setMonth(Number(value))}
+          onClear={() => setMonth(null)}
         />
-        <Select
-          allowClear
-          {...labelSearch}
+        <LabelSelect
           className="nut-toolbar__select nut-toolbar__select--wide"
+          aria-label="항목"
           placeholder="모든 항목"
           value={category ?? undefined}
           options={[...new Set(data.ledger.map((entry) => entry.bucket))].map(
             (value) => ({ value, label: value }),
           )}
-          onChange={(value) => setCategory(value ?? null)}
+          onChange={setCategory}
+          onClear={() => setCategory(null)}
         />
         {teamOptions.length > 0 && (
-          <Select
-            allowClear
-            {...labelSearch}
+          <LabelSelect
             aria-label="팀"
             className="nut-toolbar__select nut-toolbar__select--wide"
             placeholder="모든 팀"
             value={team ?? undefined}
             options={teamOptions}
-            onChange={(value) => setTeam(value ?? null)}
+            onChange={setTeam}
+            onClear={() => setTeam(null)}
           />
         )}
       </div>
@@ -530,8 +525,7 @@ function LedgerEditor({
         </label>
         <label>
           항목
-          <Select
-            {...labelSearch}
+          <LabelSelect
             value={value.budgetNodeId ?? value.bucket}
             options={withSuggested(rankedCategories(data, entry.type), suggested)}
             onChange={pickValue}
@@ -558,21 +552,18 @@ function LedgerEditor({
         </label>
         <label>
           금액
-          <InputNumber
+          <NumberInput
+            integer
             min={0}
             value={value.amount}
-            addonAfter="원"
-            formatter={(amount) =>
-              amount ? Number(amount).toLocaleString("ko-KR") : ""
-            }
-            parser={(amount) => Number((amount ?? "").replace(/[^\d]/g, ""))}
+            suffix="원"
             onChange={(amount) => setValue({ ...value, amount: amount ?? 0 })}
           />
         </label>
         {teams.length > 0 && (
           <label>
             팀
-            <Select
+            <PlainSelect
               placeholder="어느 팀?"
               value={value.teamId ?? undefined}
               options={teams.map((team) => ({
@@ -586,8 +577,7 @@ function LedgerEditor({
         {(contracts.length > 0 || value.contractId) && (
           <label>
             {entry.type === "income" ? "프로젝트 수입" : "프로젝트 용역비"}
-            <Select
-              allowClear
+            <PlainSelect
               placeholder="어느 프로젝트?"
               value={value.contractId ?? undefined}
               options={contractOptions(
@@ -596,13 +586,14 @@ function LedgerEditor({
                   : [...data.contracts, ...(data.incomingContracts ?? [])].filter((c) => c.id === value.contractId),
                 entry.type,
               )}
-              onChange={(contractId) => setValue({ ...value, contractId: contractId ?? null })}
+              onChange={(contractId) => setValue({ ...value, contractId })}
+              onClear={() => setValue({ ...value, contractId: null })}
             />
           </label>
         )}
         <label>
           세금 분류
-          <Select
+          <PlainSelect<TaxClass>
             value={value.taxClass}
             options={(entry.type === "income"
               ? (["taxable_gain", "non_taxable_gain"] as const)
@@ -621,11 +612,11 @@ function LedgerEditor({
         {claim && (
           <label>
             결제 수단
-            <Segmented
+            <Choice<PayMethod>
               block
               value={payMethod}
               options={payMethodOptions}
-              onChange={(method) => setPayMethod(method as PayMethod)}
+              onChange={setPayMethod}
             />
           </label>
         )}
@@ -647,16 +638,13 @@ function LedgerEditor({
         </label>
       </div>
       <div className="nut-entry-editor__actions">
-        <Popconfirm
+        <Confirm
           title="이 거래를 삭제할까요?"
           description={
             entry.claimId
               ? "청구서로 지급한 거래입니다. 지우면 청구서는 '승인'으로 돌아갑니다."
               : "지운 거래는 되돌릴 수 없습니다."
           }
-          okText="삭제"
-          cancelText="그대로 두기"
-          okButtonProps={{ danger: true }}
           onConfirm={async () => {
             if (
               await run(() => ledgerApi.remove(entry.id), "거래를 삭제했습니다.")
@@ -665,7 +653,7 @@ function LedgerEditor({
           }}
         >
           <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-        </Popconfirm>
+        </Confirm>
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>
         <Button

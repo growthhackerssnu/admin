@@ -1,7 +1,7 @@
 .pd-section { scroll-margin-top: 86px; }
 .pd-swatches { display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); gap: 12px; margin: 28px 0 32px; }
 .pd-swatches > div { min-width: 0; display: grid; gap: 4px; font-size: 12px; }
-.pd-swatch { height: 64px; border-radius: 8px; }
+.pd-swatch { height: 64px; border-radius: var(--ds-radius-sm); }
 .pd-swatches code { font-size: 11px; color: var(--ds-gray-700); }
 .pd-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; font-size: 14px; }
 .pd-controls > div { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -23,7 +23,7 @@
   --pd-approval: #0042d1;
   --pd-approval-hover: #00329e;
   display: flex; flex-direction: column; height: 640px; min-width: 0;
-  background: #fff; color: var(--pd-text); border-radius: 8px;
+  background: #fff; color: var(--pd-text); border-radius: var(--ds-radius-sm);
   box-shadow: 0 2px 12px rgb(1 57 124 / 9%); overflow: hidden;
   container-type: inline-size;
 }

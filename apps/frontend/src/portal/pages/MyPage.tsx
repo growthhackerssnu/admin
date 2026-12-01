@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Empty, Skeleton, Typography } from "antd";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import { APP_PATH } from "@dhbot/ui-shell";
 import { useNotifications } from "@/components/ui/use-notifications";
 import { ProfileDetail } from "../../hr/pages/ProfileDetail";
@@ -46,9 +47,9 @@ function MyAside() {
   return (
     <>
       <section className="section-gap mypage-section">
-        <Typography.Title level={5}>내가 할 일</Typography.Title>
+        <h5 className="ds-headline-6">내가 할 일</h5>
         {todos.length === 0 && !pendingEdit ? (
-          <Typography.Text type="secondary">지금 처리할 일이 없습니다.</Typography.Text>
+          <span className="text-muted-foreground">지금 처리할 일이 없습니다.</span>
         ) : (
           <ul className="mypage-todos">
             {todos.map((t) => (
@@ -66,11 +67,15 @@ function MyAside() {
       </section>
 
       <section className="section-gap mypage-section">
-        <Typography.Title level={5}>참여한 프로젝트{projects ? ` ${projects.length}건` : ""}</Typography.Title>
+        <h5 className="ds-headline-6">참여한 프로젝트{projects ? ` ${projects.length}건` : ""}</h5>
         {!projects ? (
-          <Skeleton active paragraph={{ rows: 2 }} />
+          <Skeleton className="h-16" />
         ) : projects.length === 0 ? (
-          <Empty description="참여한 프로젝트가 없습니다" />
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>참여한 프로젝트가 없습니다</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <div className="project-grid">
             {projects.map((p) => (

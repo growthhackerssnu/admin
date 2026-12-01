@@ -2,5 +2,24 @@
 .ds-sidebar-brand { display: flex; width: 100%; min-width: 0; height: 100%; align-items: center; justify-content: flex-start; padding-inline: 16px; }
 .ds-sidebar-brand[data-collapsed="true"] { justify-content: center; padding-inline: 0; }
 .ds-sidebar-brand { gap: 10px; }
-.ds-sidebar-brand__icon { flex: none; border-radius: 8px; }
-.ds-sidebar-brand__name { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--sidebar-foreground); white-space: nowrap; }
+.ds-sidebar-brand__icon { flex: none; border-radius: var(--ds-radius-sm); }
+.ds-sidebar-brand__name { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--sidebar-foreground); white-space: nowrap; }
+.ds-sidebar-brand__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ds-sidebar-brand__toggle,
+.ds-sidebar-brand__expand {
+  display: grid;
+  place-items: center;
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-gray-600);
+  transition: background-color 0.2s var(--ds-ease), color 0.2s var(--ds-ease), opacity 0.2s var(--ds-ease);
+}
+.ds-sidebar-brand__toggle { width: 28px; height: 28px; margin-right: -6px; }
+.ds-sidebar-brand__toggle svg { width: 18px; height: 18px; }
+.ds-sidebar-brand__toggle:hover { background: var(--sidebar-accent); color: var(--sidebar-foreground); }
+/* 접힌 상태: 앱 아이콘 자리에 같은 크기의 펼치기 버튼을 겹쳐 두고, 올리면 아이콘이 버튼으로 바뀐다. */
+.ds-sidebar-brand__expand { position: relative; width: 32px; height: 32px; }
+.ds-sidebar-brand__expand > * { grid-area: 1 / 1; transition: opacity 0.18s var(--ds-ease), transform 0.18s var(--ds-ease); }
+.ds-sidebar-brand__expand-icon { width: 18px; height: 18px; opacity: 0; transform: scale(0.85); }
+.ds-sidebar-brand__expand:is(:hover, :focus-visible) { background: var(--sidebar-accent); }
+.ds-sidebar-brand__expand:is(:hover, :focus-visible) .ds-sidebar-brand__icon { opacity: 0; transform: scale(0.85); }
+.ds-sidebar-brand__expand:is(:hover, :focus-visible) .ds-sidebar-brand__expand-icon { opacity: 1; transform: none; color: var(--sidebar-foreground); }

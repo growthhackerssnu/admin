@@ -1,5 +1,11 @@
-import { useMemo, type ReactNode } from "react";
-import { Image, Tooltip } from "antd";
+import { useMemo, useState, type ReactNode } from "react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { FileText } from "lucide-react";
 import type { SlackFile, SlackMessage, SlackReaction } from "../types";
 import { fileKind, savedFilePaths } from "../files";
@@ -138,16 +144,28 @@ function FileView({ data, file }: { data: ExportData; file: SlackFile }) {
   );
   const name = file.title || file.name || "파일";
   const excluded = data.manifest.fileOptions?.[fileKind(file)] === false;
+  const [preview, setPreview] = useState(false);
   if (url && file.mimetype?.startsWith("image/"))
-    // 누르면 새 탭 대신 화면 안 미리보기(확대·회전, Esc로 닫기)
+    // 누르면 새 탭 대신 화면 안 미리보기(Esc로 닫기)
     return (
-      <Image
-        rootClassName="slk-image-wrap"
-        className="slk-image"
-        src={url}
-        alt={name}
-        preview={{ mask: false }}
-      />
+      <>
+        <button
+          type="button"
+          className="slk-image-wrap"
+          onClick={() => setPreview(true)}
+        >
+          <img className="slk-image" src={url} alt={name} />
+        </button>
+        <Dialog open={preview} onOpenChange={setPreview}>
+          <DialogContent
+            className="slk-preview w-auto max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)]"
+            aria-describedby={undefined}
+          >
+            <DialogTitle className="sr-only">{name}</DialogTitle>
+            <img src={url} alt={name} />
+          </DialogContent>
+        </Dialog>
+      </>
     );
   if (url && file.mimetype?.startsWith("video/"))
     return <video className="slk-image" src={url} controls />;
@@ -196,11 +214,16 @@ function ReactionChip({
     </span>
   );
   return (
-    <Tooltip title={title} mouseEnterDelay={0.1}>
-      <span className="slk-reaction" tabIndex={0}>
-        <EmojiChar data={data} name={reaction.name} /> {reaction.count}
-      </span>
-    </Tooltip>
+    <TooltipProvider delayDuration={100}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="slk-reaction" tabIndex={0}>
+            <EmojiChar data={data} name={reaction.name} /> {reaction.count}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{title}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 

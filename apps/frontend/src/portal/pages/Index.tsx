@@ -1,8 +1,9 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { Alert } from "antd";
-import { ArrowRightOutlined } from "@ant-design/icons";
+import { CircleAlertIcon } from "lucide-react";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { ArrowRightIcon } from "lucide-react";
 import {
   APP_PATH,
   isExternalPath,
@@ -135,12 +136,11 @@ export function Index() {
   if (error || !me) {
     return (
       <CenteredStage>
-        <Alert
-          type="error"
-          showIcon
-          message={error ?? "계정 정보를 불러오지 못했습니다."}
-          action={<Button onClick={() => void signOut()}>로그아웃</Button>}
-        />
+        <Alert variant="destructive" className="flex items-center gap-3">
+          <CircleAlertIcon />
+          <AlertTitle className="flex-1">{error ?? "계정 정보를 불러오지 못했습니다."}</AlertTitle>
+          <Button onClick={() => void signOut()}>로그아웃</Button>
+        </Alert>
       </CenteredStage>
     );
   }
@@ -188,7 +188,7 @@ export function Index() {
                     <div className="index-tile-desc">{tile.desc}</div>
                   </div>
                   <span className="index-tile-arrow" aria-hidden="true">
-                    <ArrowRightOutlined />
+                    <ArrowRightIcon size="1em" />
                   </span>
                 </div>
               </Link>

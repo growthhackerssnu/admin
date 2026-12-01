@@ -1,7 +1,12 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, App as AntApp, Form, Input, Segmented, Typography } from "antd";
+import { CircleAlertIcon, CircleCheckIcon, MailIcon } from "lucide-react";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   ApiClientError,
   createSignupRequest,
@@ -19,7 +24,6 @@ type Mode = "login" | "signup";
 type SignupStep = "form" | "otp" | "done";
 
 export function Login() {
-  const { message } = AntApp.useApp();
   const session = useSession();
   const navigate = useNavigate();
 
@@ -59,7 +63,7 @@ export function Login() {
         setRedirecting(false);
         setLoginError(e instanceof ApiClientError ? e.message : "계정 정보를 확인하지 못했습니다. 관리자에게 문의하세요.");
         // 명단에 없음(403)·서버 연결 실패 등 실제 이유를 보여준다.
-        void message.error(
+        toast.error(
           e instanceof ApiClientError
             ? e.message
             : "계정 정보를 확인하지 못했습니다. 관리자에게 문의하세요.",
@@ -91,7 +95,7 @@ export function Login() {
 
   async function submitSignupForm() {
     if (!cohort.trim() || !name.trim() || !desiredEmail.trim()) {
-      void message.warning("기수·이름·이메일을 모두 입력해주세요.");
+      toast.warning("기수·이름·이메일을 모두 입력해주세요.");
       return;
     }
     setBusy(true);
@@ -106,8 +110,8 @@ export function Login() {
       setStep("otp");
       setCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (e) {
-      if (e instanceof ApiClientError) void message.error(e.message);
-      else void message.error("가입 신청 중 오류가 발생했습니다.");
+      if (e instanceof ApiClientError) toast.error(e.message);
+      else toast.error("가입 신청 중 오류가 발생했습니다.");
     } finally {
       setBusy(false);
     }
@@ -128,10 +132,10 @@ export function Login() {
       setOtpError(undefined);
       setAttemptsLeft(MAX_OTP_ATTEMPTS);
       setCooldown(RESEND_COOLDOWN_SECONDS);
-      void message.success("인증코드를 다시 보냈습니다.");
+      toast.success("인증코드를 다시 보냈습니다.");
     } catch (e) {
-      if (e instanceof ApiClientError) void message.error(e.message);
-      else void message.error("재전송 중 오류가 발생했습니다.");
+      if (e instanceof ApiClientError) toast.error(e.message);
+      else toast.error("재전송 중 오류가 발생했습니다.");
     } finally {
       setBusy(false);
     }
@@ -168,7 +172,7 @@ export function Login() {
       await signInWithGoogle();
     } catch {
       setLoginError("Google 로그인을 시작할 수 없습니다.");
-      void message.error("Google 로그인을 시작할 수 없습니다.");
+      toast.error("Google 로그인을 시작할 수 없습니다.");
       setBusy(false);
     }
   }
@@ -196,11 +200,6 @@ export function Login() {
             서울대 데이터 분석 학회 Growth Hackers의 운영과 네트워킹을 위한
             공간입니다. 기수와 이름을 확인한 학회원만 이용할 수 있어요.
           </p>
-          <div className="login-brand-points">
-            <span>그핵드인</span>
-            <span>대협봇</span>
-            <span>NUT</span>
-          </div>
         </section>
 
         <div className="login-card">
@@ -214,26 +213,36 @@ export function Login() {
                 : "기수·이름 확인 후 Google 계정으로 가입합니다."}
             </p>
 
-            <Segmented
-              block
-              style={{ margin: "0 0 20px" }}
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              className="login-mode mb-5 w-full"
               value={mode}
-              onChange={(v) => {
+              onValueChange={(v) => {
+                if (!v) return;
                 setMode(v as Mode);
                 resetSignup();
               }}
-              options={[
-                { label: "Google로 로그인", value: "login" },
-                { label: "Google로 회원가입", value: "signup" },
-              ]}
-            />
+            >
+              <ToggleGroupItem value="login" className="flex-1">
+                Google로 로그인
+              </ToggleGroupItem>
+              <ToggleGroupItem value="signup" className="flex-1">
+                Google로 회원가입
+              </ToggleGroupItem>
+            </ToggleGroup>
 
             {mode === "login" && (
               <div className="stack">
-                {loginError && <Alert type="error" showIcon message={loginError} />}
-                <Typography.Paragraph type="secondary">
+                {loginError && (
+                  <Alert variant="destructive">
+                    <CircleAlertIcon />
+                    <AlertTitle>{loginError}</AlertTitle>
+                  </Alert>
+                )}
+                <p className="text-muted-foreground">
                   이미 가입한 계정으로 Google 로그인합니다.
-                </Typography.Paragraph>
+                </p>
                 <Button
                   type="primary"
                   block
@@ -247,24 +256,33 @@ export function Login() {
             )}
 
             {mode === "signup" && step === "form" && (
-              <Form layout="vertical" onFinish={submitSignupForm}>
-                <Form.Item label="기수" required>
+              <form
+                className="stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitSignupForm();
+                }}
+              >
+                <Field>
+                  <FieldLabel>기수 *</FieldLabel>
                   <Input
                     value={cohort}
                     onChange={(e) => setCohort(e.target.value)}
                     placeholder="예: 19"
                     disabled={busy}
                   />
-                </Form.Item>
-                <Form.Item label="이름" required>
+                </Field>
+                <Field>
+                  <FieldLabel>이름 *</FieldLabel>
                   <Input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="예: 박지윤"
                     disabled={busy}
                   />
-                </Form.Item>
-                <Form.Item label="사용할 구글 이메일" required>
+                </Field>
+                <Field>
+                  <FieldLabel>사용할 구글 이메일 *</FieldLabel>
                   <Input
                     type="email"
                     value={desiredEmail}
@@ -272,7 +290,7 @@ export function Login() {
                     placeholder="앞으로 로그인에 쓸 구글 계정"
                     disabled={busy}
                   />
-                </Form.Item>
+                </Field>
                 <Button
                   type="primary"
                   htmlType="submit"
@@ -282,23 +300,27 @@ export function Login() {
                 >
                   인증코드 받기
                 </Button>
-              </Form>
+              </form>
             )}
 
             {mode === "signup" && step === "otp" && !terminalFailure && (
               <div className="stack">
-                <Alert
-                  type="info"
-                  showIcon
-                  message="인증코드가 발송됐습니다"
-                  description={`그로스해커스 홈페이지에 등록된 이메일(${sentTo})로 인증코드를 보냈습니다. 메일함을 확인해 6자리 코드를 입력해주세요.`}
-                />
-                <Form layout="vertical" onFinish={submitOtp}>
-                  <Form.Item
-                    label="인증코드"
-                    validateStatus={otpError ? "error" : undefined}
-                    help={otpError}
-                  >
+                <Alert>
+                  <MailIcon />
+                  <AlertTitle>인증코드가 발송됐습니다</AlertTitle>
+                  <AlertDescription>
+                    {`그로스해커스 홈페이지에 등록된 이메일(${sentTo})로 인증코드를 보냈습니다. 메일함을 확인해 6자리 코드를 입력해주세요.`}
+                  </AlertDescription>
+                </Alert>
+                <form
+                  className="stack"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submitOtp();
+                  }}
+                >
+                  <Field data-invalid={Boolean(otpError)}>
+                    <FieldLabel>인증코드</FieldLabel>
                     <Input
                       value={otp}
                       onChange={(e) =>
@@ -308,8 +330,11 @@ export function Login() {
                       maxLength={6}
                       disabled={busy}
                       autoFocus
+                      inputMode="numeric"
+                      aria-invalid={Boolean(otpError)}
                     />
-                  </Form.Item>
+                    {otpError && <FieldError>{otpError}</FieldError>}
+                  </Field>
                   <Button
                     type="primary"
                     htmlType="submit"
@@ -320,7 +345,7 @@ export function Login() {
                   >
                     인증하기
                   </Button>
-                </Form>
+                </form>
                 <Button
                   block
                   disabled={cooldown > 0 || busy}
@@ -338,12 +363,11 @@ export function Login() {
 
             {mode === "signup" && terminalFailure && (
               <div className="stack">
-                <Alert
-                  type="error"
-                  showIcon
-                  message="인증에 실패했습니다"
-                  description="관리자에게 문의하세요."
-                />
+                <Alert variant="destructive">
+                  <CircleAlertIcon />
+                  <AlertTitle>인증에 실패했습니다</AlertTitle>
+                  <AlertDescription>관리자에게 문의하세요.</AlertDescription>
+                </Alert>
                 <Button block onClick={resetSignup}>
                   처음부터 다시 신청
                 </Button>
@@ -352,12 +376,13 @@ export function Login() {
 
             {mode === "signup" && step === "done" && (
               <div className="stack">
-                <Alert
-                  type="success"
-                  showIcon
-                  message="가입이 완료됐습니다"
-                  description={`${desiredEmail} 계정으로 Google 로그인해주세요.`}
-                />
+                <Alert>
+                  <CircleCheckIcon />
+                  <AlertTitle>가입이 완료됐습니다</AlertTitle>
+                  <AlertDescription>
+                    {`${desiredEmail} 계정으로 Google 로그인해주세요.`}
+                  </AlertDescription>
+                </Alert>
                 <Button
                   type="primary"
                   block

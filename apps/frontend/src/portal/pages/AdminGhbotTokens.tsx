@@ -4,16 +4,14 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import {
-  Alert,
-  App as AntApp,
-  Modal,
-  Skeleton,
-  Space,
-  Table,
-  Typography,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { CircleAlertIcon, CopyIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { WorkspaceTable } from "@/components/ui/workspace-table";
+import { useConfirmModal } from "../components/useConfirmModal";
 import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
 import {
@@ -38,7 +36,7 @@ export function AdminGhbotTokens() {
     import.meta.env.DEV &&
     new URLSearchParams(window.location.search).has("preview");
   const session = useSession();
-  const { message, modal } = AntApp.useApp();
+  const { confirm, dialog } = useConfirmModal();
   const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -148,7 +146,7 @@ export function AdminGhbotTokens() {
       setNewToken({ name: target.displayName, value: result.token });
       await load();
     } catch (e) {
-      void message.error(
+      toast.error(
         e instanceof ApiClientError ? e.message : "토큰을 발급하지 못했습니다.",
       );
     } finally {
@@ -158,7 +156,7 @@ export function AdminGhbotTokens() {
 
   function confirmIssue(target: GhbotTokenMember) {
     const rotating = Boolean(target.token);
-    modal.confirm({
+    confirm({
       title: rotating
         ? `${target.displayName}님의 토큰을 재발급할까요?`
         : `${target.displayName}님에게 토큰을 발급할까요?`,
@@ -166,20 +164,18 @@ export function AdminGhbotTokens() {
         ? "기존 토큰은 즉시 사용할 수 없게 됩니다."
         : "발급 직후 원문을 확인할 수 있고, 이후에도 관리자 토큰 목록에서 복사할 수 있습니다.",
       okText: rotating ? "재발급" : "발급",
-      cancelText: "취소",
-      okButtonProps: { danger: rotating },
+      danger: rotating,
       onOk: () => issue(target),
     });
   }
 
   function confirmRevoke(target: GhbotTokenMember) {
     if (!target.token) return;
-    modal.confirm({
+    confirm({
       title: `${target.displayName}님의 GH Bot 접근을 회수할까요?`,
       content: "즉시 해당 토큰으로 로그인하거나 MCP를 사용할 수 없게 됩니다.",
       okText: "회수",
-      cancelText: "취소",
-      okButtonProps: { danger: true },
+      danger: true,
       onOk: async () => {
         setBusyMemberId(target.memberId);
         try {
@@ -194,10 +190,10 @@ export function AdminGhbotTokens() {
             return;
           }
           await revokeGhbotToken(accessToken!, target.token!.id);
-          void message.success("토큰을 회수했습니다.");
+          toast.success("토큰을 회수했습니다.");
           await load();
         } catch (e) {
-          void message.error(
+          toast.error(
             e instanceof ApiClientError
               ? e.message
               : "토큰을 회수하지 못했습니다.",
@@ -213,9 +209,9 @@ export function AdminGhbotTokens() {
     if (!newToken?.value) return;
     try {
       await navigator.clipboard.writeText(newToken.value);
-      void message.success("토큰을 복사했습니다.");
+      toast.success("토큰을 복사했습니다.");
     } catch {
-      void message.error(
+      toast.error(
         "토큰 복사에 실패했습니다. 토큰을 선택해 직접 복사해 주세요.",
       );
     }
@@ -229,9 +225,9 @@ export function AdminGhbotTokens() {
         ? "ghbot_preview_token_visible_once_only"
         : (await getGhbotTokenSecret(accessToken!, target.token.id)).token;
       await navigator.clipboard.writeText(token);
-      void message.success(`${target.displayName}님의 토큰을 복사했습니다.`);
+      toast.success(`${target.displayName}님의 토큰을 복사했습니다.`);
     } catch (e) {
-      void message.error(
+      toast.error(
         e instanceof ApiClientError ? e.message : "토큰 복사에 실패했습니다.",
       );
     } finally {
@@ -239,78 +235,13 @@ export function AdminGhbotTokens() {
     }
   }
 
-  const columns: ColumnsType<GhbotTokenMember> = [
-    {
-      title: "기수",
-      dataIndex: "cohort",
-      width: 90,
-      render: (value) => value ?? "—",
-    },
-    {
-      title: "회원",
-      key: "member",
-      render: (_, row) => (
-        <>
-          <div>
-            <PersonLink avatar name={row.displayName} cohort={row.cohort} />
-          </div>
-          <Typography.Text type="secondary">{row.email}</Typography.Text>
-        </>
-      ),
-    },
-    {
-      title: "토큰",
-      key: "token",
-      render: (_, row) =>
-        row.token ? (
-          <Button
-            type="text"
-            size="small"
-            loading={busyMemberId === row.memberId}
-            title="클릭하면 원문 토큰을 복사합니다"
-            onClick={() => void copyStoredToken(row)}
-          >
-            <Tag color="green">{row.token.prefix}</Tag>
-          </Button>
-        ) : (
-          <Tag>미발급</Tag>
-        ),
-    },
-    {
-      title: "발급일",
-      key: "issuedAt",
-      render: (_, row) => formatDate(row.token?.issuedAt ?? null),
-    },
-    {
-      title: "마지막 사용",
-      key: "lastUsedAt",
-      render: (_, row) => formatDate(row.token?.lastUsedAt ?? null),
-    },
-    {
-      title: "관리",
-      key: "actions",
-      render: (_, row) => (
-        <Space>
-          <Button
-            size="small"
-            loading={busyMemberId === row.memberId}
-            onClick={() => confirmIssue(row)}
-          >
-            {row.token ? "재발급" : "발급"}
-          </Button>
-          {row.token && (
-            <Button
-              size="small"
-              danger
-              loading={busyMemberId === row.memberId}
-              onClick={() => confirmRevoke(row)}
-            >
-              회수
-            </Button>
-          )}
-        </Space>
-      ),
-    },
+  const columns = [
+    { key: "cohort", label: "기수" },
+    { key: "member", label: "회원" },
+    { key: "token", label: "토큰" },
+    { key: "issuedAt", label: "발급일" },
+    { key: "lastUsedAt", label: "마지막 사용" },
+    { key: "actions", label: "관리" },
   ];
 
   return (
@@ -323,68 +254,116 @@ export function AdminGhbotTokens() {
         />
         <AdminNav />
         {preview && (
-          <Alert
-            className="feedback"
-            type="info"
-            showIcon
-            message="개발용 화면 미리보기"
-            description="실제 회원·토큰을 읽거나 쓰지 않습니다. 발급·회수 버튼은 화면 상태만 바꿉니다."
-          />
+          <Alert className="feedback">
+            <InfoIcon />
+            <AlertTitle>개발용 화면 미리보기</AlertTitle>
+            <AlertDescription>
+              실제 회원·토큰을 읽거나 쓰지 않습니다. 발급·회수 버튼은 화면 상태만 바꿉니다.
+            </AlertDescription>
+          </Alert>
         )}
         {error && (
-          <Alert
-            className="feedback"
-            type="error"
-            showIcon
-            message={error}
-            action={<Button onClick={() => void load()}>다시 불러오기</Button>}
-          />
+          <Alert variant="destructive" className="feedback flex items-center gap-3">
+            <CircleAlertIcon />
+            <AlertTitle className="flex-1">{error}</AlertTitle>
+            <Button onClick={() => void load()}>다시 불러오기</Button>
+          </Alert>
         )}
         <div className="surface">
           {loading ? (
-            <Skeleton active paragraph={{ rows: 8 }} />
+            <Skeleton className="h-48" />
           ) : (
-            <Table
-              rowKey="memberId"
-              dataSource={members}
-              scroll={{ x: "max-content" }}
-              columns={columns}
-              pagination={false}
-            />
+            <WorkspaceTable caption="GH Bot 토큰" columns={columns}>
+              {members.map((row) => (
+                <TableRow key={row.memberId}>
+                  <TableCell className="w-[90px]">{row.cohort ?? "—"}</TableCell>
+                  <TableCell>
+                    <div>
+                      <PersonLink avatar name={row.displayName} cohort={row.cohort} />
+                    </div>
+                    <span className="text-muted-foreground">{row.email}</span>
+                  </TableCell>
+                  <TableCell>
+                    {row.token ? (
+                      <Button
+                        type="text"
+                        size="small"
+                        loading={busyMemberId === row.memberId}
+                        title="클릭하면 원문 토큰을 복사합니다"
+                        onClick={() => void copyStoredToken(row)}
+                      >
+                        <Tag color="green">{row.token.prefix}</Tag>
+                      </Button>
+                    ) : (
+                      <Tag>미발급</Tag>
+                    )}
+                  </TableCell>
+                  <TableCell>{formatDate(row.token?.issuedAt ?? null)}</TableCell>
+                  <TableCell>{formatDate(row.token?.lastUsedAt ?? null)}</TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      <Button
+                        size="small"
+                        loading={busyMemberId === row.memberId}
+                        onClick={() => confirmIssue(row)}
+                      >
+                        {row.token ? "재발급" : "발급"}
+                      </Button>
+                      {row.token && (
+                        <Button
+                          size="small"
+                          danger
+                          loading={busyMemberId === row.memberId}
+                          onClick={() => confirmRevoke(row)}
+                        >
+                          회수
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </WorkspaceTable>
           )}
         </div>
-        <Modal
-          title={`${newToken?.name ?? ""}님의 GH Bot 토큰`}
-          open={Boolean(newToken)}
-          onCancel={() => setNewToken(undefined)}
-          footer={
-            <Button type="primary" onClick={() => setNewToken(undefined)}>
-              확인했습니다
-            </Button>
-          }
-        >
-          <Alert
-            type="warning"
-            showIcon
-            message="토큰을 안전하게 전달하세요"
-            description="창을 닫은 뒤에도 관리자 토큰 목록의 마스킹된 값을 클릭하면 원문을 다시 복사할 수 있습니다."
-          />
-          <Typography.Paragraph
-            copyable={{ text: newToken?.value, tooltips: ["복사", "복사됨"] }}
-            onClick={() => void copyIssuedToken()}
-            title="클릭하면 토큰을 복사합니다"
-            style={{
-              wordBreak: "break-all",
-              marginTop: 16,
-              cursor: "copy",
-              padding: 12,
-              background: "var(--ds-gray-100)",
-              borderRadius: "var(--radius)",
-            }}
-          >
-            {newToken?.value}
-          </Typography.Paragraph>
-        </Modal>
+        {dialog}
+        <Dialog open={Boolean(newToken)} onOpenChange={(open) => !open && setNewToken(undefined)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{`${newToken?.name ?? ""}님의 GH Bot 토큰`}</DialogTitle>
+            </DialogHeader>
+            <Alert>
+              <TriangleAlertIcon />
+              <AlertTitle>토큰을 안전하게 전달하세요</AlertTitle>
+              <AlertDescription>
+                창을 닫은 뒤에도 관리자 토큰 목록의 마스킹된 값을 클릭하면 원문을 다시 복사할 수 있습니다.
+              </AlertDescription>
+            </Alert>
+            <p
+              onClick={() => void copyIssuedToken()}
+              title="클릭하면 토큰을 복사합니다"
+              className="flex cursor-copy items-start gap-2 break-all rounded-[var(--radius)] bg-[var(--ds-gray-100)] p-3"
+            >
+              <span className="flex-1">{newToken?.value}</span>
+              <button
+                type="button"
+                aria-label="복사"
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void copyIssuedToken();
+                }}
+              >
+                <CopyIcon className="size-4" />
+              </button>
+            </p>
+            <DialogFooter>
+              <Button type="primary" onClick={() => setNewToken(undefined)}>
+                확인했습니다
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </AppShell>
   );

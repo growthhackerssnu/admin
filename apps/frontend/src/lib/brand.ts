@@ -1,5 +1,4 @@
 import { token } from "../design-system/tokens";
-export { adminTheme as brandTheme } from "../design-system/antd-theme";
 export const BRAND_FONT_FAMILY = token("--ds-font-family");
 export const BRAND_COLORS = {
   navy900: token("--ds-text-strong"),

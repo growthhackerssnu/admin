@@ -1,6 +1,6 @@
-@import "@fontsource-variable/open-sans/wght.css";
 @import "@fontsource-variable/noto-sans-kr/wght.css";
 @import "tailwindcss";
+@import "tw-animate-css";
 @import "./tokens.css";
 @import "./typography.css";
 
@@ -46,10 +46,25 @@
 }
 
 @layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
     font-family: var(--ds-font-family);
     color: var(--foreground);
     background: var(--background);
+    letter-spacing: -0.01em;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.022em;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--ds-brand-500) 22%, transparent);
   }
 
   button,
@@ -79,4 +94,142 @@
 }
 .person-link--plain {
   text-decoration: none;
+}
+
+/* Apple 톤: 얇은 아이콘 선, 눌림 반응, 주 버튼의 은은한 위→아래 그라데이션, 반투명 사이드바. */
+.lucide {
+  stroke-width: 1.75;
+}
+
+button,
+[role="button"],
+a,
+.ds-button {
+  transition:
+    background-color 0.2s var(--ds-ease),
+    border-color 0.2s var(--ds-ease),
+    color 0.2s var(--ds-ease),
+    box-shadow 0.2s var(--ds-ease),
+    transform 0.12s var(--ds-ease);
+}
+
+.ds-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.ds-button[data-variant="default"]:not(:disabled) {
+  background-image: var(--ds-gradient-primary);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.18),
+    0 1px 2px color-mix(in srgb, var(--ds-brand-100) 18%, transparent);
+}
+
+.ds-button[data-variant="default"]:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+[data-slot="sidebar-inner"] {
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+[data-slot="card"] {
+  box-shadow: var(--ds-shadow-card);
+}
+
+[data-slot="card"] {
+  border-color: transparent;
+}
+
+[data-slot="dialog-content"],
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="select-content"] {
+  box-shadow: var(--ds-shadow-pop);
+}
+
+[data-slot="dialog-content"] {
+  border-radius: var(--ds-radius-xl);
+}
+
+[data-slot="badge"] {
+  border-radius: 999px;
+}
+
+/* ── 움직임 ─────────────────────────────────────────────
+   들어올 땐 iOS 시트 곡선(빠르게 출발해 부드럽게 멈춤), 나갈 땐 짧게.
+   떠 있는 것(다이얼로그·팝오버·메뉴)은 살짝 커지며 나타나고, 화면 본문은 4px 올라오며 나타난다. */
+:is(
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="popover-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="select-content"],
+  [data-slot="tooltip-content"],
+  [data-slot="sheet-content"]
+)[data-state="open"] {
+  animation-duration: 0.32s;
+  animation-timing-function: var(--ds-ease-spring);
+}
+:is(
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="popover-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="select-content"],
+  [data-slot="tooltip-content"]
+)[data-state="closed"] {
+  animation-duration: 0.16s;
+  animation-timing-function: ease-in;
+}
+[data-slot="sheet-content"][data-state="closed"] {
+  animation-duration: 0.24s;
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"],
+[data-slot="sheet-overlay"] {
+  background: color-mix(in srgb, var(--ds-brand-100) 22%, transparent);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation-duration: 0.24s;
+}
+
+.app-shell-content > main {
+  animation: ds-content-in 0.36s var(--ds-ease-spring) both;
+}
+@keyframes ds-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+[data-slot="sidebar-menu-button"] {
+  transition-property: background-color, color, width, height, padding;
+  transition-duration: 0.2s;
+  transition-timing-function: var(--ds-ease);
+}
+
+/* 고정 머리(표 머리·작업 화면 머리)는 반투명 + 흐림. 스크롤한 내용이 비쳐 '떠 있는' 느낌이 나게. */
+.app-shell-toolbar,
+.ds-data-table [data-slot="table-head"] {
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

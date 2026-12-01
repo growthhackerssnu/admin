@@ -37,7 +37,7 @@ body.hr-theme-active {
   margin-bottom: var(--ds-space-1);
 }
 
-.hr-theme h3.ant-typography.hr-page-title {
+.hr-theme h3.hr-page-title {
   font-size: var(--ds-type-headline-5);
   font-weight: 600;
   letter-spacing: normal;
@@ -45,12 +45,35 @@ body.hr-theme-active {
   margin: 0 0 var(--ds-space-1);
 }
 
-.hr-theme :is(.ant-btn, .ds-compat-button) {
+.hr-theme .ds-compat-button {
   letter-spacing: normal;
 }
 
+/* ---- 라벨 | 값 표(프로필·프로젝트 개요). 휴대폰에선 라벨 위·값 아래로 쌓는다 ---- */
+.hr-descriptions {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.hr-descriptions > dt,
+.hr-descriptions > dd {
+  margin: 0;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.hr-descriptions > dt {
+  background: var(--color-canvas);
+  color: var(--color-muted);
+}
+.hr-descriptions > :nth-last-child(-n + 2) {
+  border-bottom: none;
+}
+
 /* ---- 모달·드롭다운 등 body 밑 팝업 ---- */
-body.hr-theme-active .ant-modal .ant-modal-title {
+body.hr-theme-active [data-slot="dialog-title"] {
   font-weight: 600;
 }
 
@@ -61,30 +84,38 @@ body.hr-theme-active .ant-modal .ant-modal-title {
 
 
 @media (max-width: 599px) {
-  .hr-theme h3.ant-typography.hr-page-title {
+  .hr-descriptions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hr-descriptions > dt {
+    border-bottom: none;
+  }
+  .hr-descriptions > dd:last-child {
+    border-bottom: none;
+  }
+
+  .hr-theme h3.hr-page-title {
     font-size: var(--ds-type-headline-5);
   }
 
   /* 입력 글자가 16px보다 작으면 iPhone이 입력할 때 화면을 확대해버린다 */
   .hr-theme input,
   .hr-theme textarea,
-  .hr-theme .ant-select-selection-search-input,
-  body.hr-theme-active .ant-select-selection-search-input,
   body.hr-theme-active input,
   body.hr-theme-active textarea {
     font-size: var(--ds-type-body-1);
   }
 
   /* 버튼 터치 높이 */
-  .hr-theme :is(.ant-btn, .ds-compat-button):not(.ant-btn-sm) {
+  .hr-theme .ds-compat-button:not([data-size="sm"]) {
     min-height: 40px;
   }
 
   /* 검색·상태 필터 줄이 화면 폭을 넘지 않게 */
-  .hr-theme .filters .ant-input-search {
+  .hr-theme .filters [data-slot="input-group"] {
     width: 100%;
   }
-  .hr-theme .filters .ant-segmented {
+  .hr-theme .filters [data-slot="toggle-group"] {
     max-width: 100%;
     overflow-x: auto;
   }

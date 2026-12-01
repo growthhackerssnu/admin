@@ -1,4 +1,3 @@
-import "antd/dist/reset.css";
 import "@dhbot/ui-shell/src/app.css";
 // 실제 앱(main.tsx)과 같은 공통 CSS — 사이드바 폭·레이아웃이 실제 화면과 같게 보이도록.
 import "../../../design-system/globals.css";

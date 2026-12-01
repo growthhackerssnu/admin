@@ -1,9 +1,9 @@
 import { Plus, Trash2 } from "lucide-react";
-import { Input, InputNumber, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { Input } from "@/components/ui/input";
 import { budgetApi } from "../api";
-import { money, useNut } from "../shared";
+import { Confirm, NumberInput, PlainSelect, money, useNut } from "../shared";
 import type { BudgetNode, BudgetParameter, FinanceOverview } from "../types";
 
 // 설정: 예전 시트 '예산안'처럼 인원·단가를 바꾸면 그 값을 쓰는 예산이 바로 다시 계산된다.
@@ -261,11 +261,8 @@ function SettingRow({
       <div className="nut-setting__value">
         <ParameterInput parameter={parameter} canEdit={canEdit} />
         {canEdit && uses.length === 0 && (
-          <Popconfirm
+          <Confirm
             title={`'${parameter.label}' 기준을 삭제할까요?`}
-            okText="삭제"
-            cancelText="그대로 두기"
-            okButtonProps={{ danger: true }}
             onConfirm={() =>
               void run(
                 () => budgetApi.removeParameter(data.period.id, parameter.id),
@@ -274,7 +271,7 @@ function SettingRow({
             }
           >
             <Button type="text" size="small" icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-          </Popconfirm>
+          </Confirm>
         )}
       </div>
     </li>
@@ -314,31 +311,22 @@ function ParameterInput({
     );
   };
   return (
-    <InputNumber
+    <NumberInput
       className={
         compact
           ? "nut-setting__input nut-setting__input--compact"
           : "nut-setting__input"
       }
       aria-label={parameter.label}
-      min={0}
       step={decimals ? 0.01 : parameter.unit === "원" ? 1000 : 1}
+      integer={!decimals}
+      min={0}
       value={value}
-      addonAfter={parameter.unit === "$" ? undefined : parameter.unit}
-      addonBefore={parameter.unit === "$" ? "$" : undefined}
-      formatter={(input) =>
-        input === undefined || String(input) === ""
-          ? ""
-          : decimals
-            ? String(input)
-            : Number(input).toLocaleString("ko-KR")
-      }
-      parser={(input) =>
-        Number((input ?? "").replace(decimals ? /[^\d.]/g : /[^\d]/g, ""))
-      }
+      suffix={parameter.unit === "$" ? undefined : parameter.unit}
+      prefix={parameter.unit === "$" ? "$" : undefined}
       onChange={setValue}
       onBlur={save}
-      onPressEnter={save}
+      onKeyDown={(event) => event.key === "Enter" && save()}
     />
   );
 }
@@ -385,7 +373,7 @@ function NewSetting({ onDone }: { onDone: () => void }) {
         <Input
           placeholder="예: homecoming-per-person"
           value={draft.id}
-          status={draft.id && !validId ? "error" : undefined}
+          aria-invalid={draft.id && !validId ? true : undefined}
           onChange={(event) =>
             setDraft({ ...draft, id: event.target.value.trim() })
           }
@@ -394,7 +382,7 @@ function NewSetting({ onDone }: { onDone: () => void }) {
       </label>
       <label>
         묶음
-        <Select
+        <PlainSelect
           value={draft.category}
           options={CATEGORIES.map((category) => ({
             value: category,
@@ -405,10 +393,13 @@ function NewSetting({ onDone }: { onDone: () => void }) {
       </label>
       <label>
         값
-        <InputNumber
+        <Input
+          type="number"
           min={0}
           value={draft.value}
-          onChange={(value) => setDraft({ ...draft, value: value ?? 0 })}
+          onChange={(event) =>
+            setDraft({ ...draft, value: event.target.value === "" ? 0 : Number(event.target.value) })
+          }
         />
       </label>
       <label>

@@ -103,7 +103,7 @@ body.portal-theme-active,
   border: 1px solid var(--border);
   background: var(--background);
   color: var(--ds-text-strong);
-  box-shadow: 0 4px 16px var(--ds-shadow);
+  box-shadow: var(--ds-shadow-pop);
 }
 .login-card-body {
   padding: var(--layout-group-gap);
@@ -258,13 +258,13 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   background: var(--ds-brand-800);
   color: var(--ds-brand-100);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.14em;
 }
 .index-head h1 {
   margin: 0 0 8px;
   font-size: clamp(30px, 4vw, 46px);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 1.12;
   color: #fff;
@@ -274,12 +274,12 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   font-size: 16px;
   color: rgb(229 239 249 / 0.86);
 }
-.portal-theme .index-logout:is(.ant-btn, .ds-compat-button) {
+.portal-theme .index-logout.ds-compat-button {
   border-color: rgb(229 239 249 / 0.4);
   background: transparent;
   color: #fff;
 }
-.portal-theme .index-logout:is(.ant-btn, .ds-compat-button):hover {
+.portal-theme .index-logout.ds-compat-button:hover {
   border-color: #fff;
   background: rgb(255 255 255 / 0.1);
   color: #fff;
@@ -348,7 +348,7 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.16em;
   opacity: 0.8;
 }
@@ -361,7 +361,7 @@ body.portal-theme-active:has(.auth-stage-vivid) {
 }
 .index-tile-name {
   font-size: clamp(26px, 2.6vw, 36px);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
@@ -464,7 +464,7 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   .portal-theme textarea {
     font-size: var(--ds-type-body-1);
   }
-  .portal-theme :is(.ant-btn, .ds-compat-button):not(.ant-btn-sm) {
+  .portal-theme .ds-compat-button:not([data-size="sm"]) {
     min-height: 44px;
   }
 }

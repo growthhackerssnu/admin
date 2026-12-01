@@ -77,10 +77,10 @@ main {
   flex-wrap: wrap;
   margin-bottom: var(--space-lg);
 }
-.filters .ant-input-search {
+.filters [data-slot="input-group"] {
   width: 280px;
 }
-.filters .ant-select {
+.filters [data-slot="select-trigger"] {
   min-width: 160px;
 }
 .actions {
@@ -116,7 +116,7 @@ main {
   font-weight: 500;
   margin-bottom: var(--space-sm);
 }
-.field .ant-select {
+.field [data-slot="select-trigger"] {
   width: 100%;
 }
 .message-body {
@@ -124,13 +124,6 @@ main {
   overflow-wrap: anywhere;
   max-height: 50vh;
   overflow: auto;
-}
-.ant-btn:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 3px;
-}
-.ant-descriptions-item-content {
-  overflow-wrap: anywhere;
 }
 .feedback {
   position: sticky;

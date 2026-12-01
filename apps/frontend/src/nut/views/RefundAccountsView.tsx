@@ -1,9 +1,10 @@
 import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
-import { App as AntApp, Input, Popconfirm, Select } from "antd";
+import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { Input } from "@/components/ui/input";
 import { refundApi, type RefundAccountInput } from "../api";
 import {
   buildRefundGroups,
@@ -13,7 +14,7 @@ import {
   type RefundCandidate,
   type RefundCohortGroup,
 } from "../refundAccounts";
-import { useNut } from "../shared";
+import { Confirm, PlainSelect, SearchInput, useNut } from "../shared";
 import type { RefundAccount } from "../types";
 
 type Placeholder = RefundCohortGroup["placeholders"][number];
@@ -24,7 +25,9 @@ type Placeholder = RefundCohortGroup["placeholders"][number];
 // '새 기수 불러오기'는 그핵드인 명단에서 고른 기수 사람들의 빈 칸을 더한다.
 export default function RefundAccountsView() {
   const { data, run } = useNut();
-  const { message, modal } = AntApp.useApp();
+  // 기수 전체 삭제를 묻는 중인 기수.
+  const [removing, setRemoving] = useState<RefundCohortGroup | null>(null);
+  const [removeOpen, setRemoveOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [roster, setRoster] = useState<{
@@ -41,11 +44,11 @@ export default function RefundAccountsView() {
       .candidates()
       .then(setRoster)
       .catch((err) =>
-        message.error(
+        toast.error(
           err instanceof Error ? err.message : "회원 명단을 불러오지 못했습니다.",
         ),
       );
-  }, [message]);
+  }, []);
 
   const cohorts = useMemo(
     () => cohortsNewestFirst(roster.people),
@@ -85,7 +88,7 @@ export default function RefundAccountsView() {
       roster.people.filter((p) => cohortLabel(p.cohort) === cohort),
     ).reduce((sum, g) => sum + g.placeholders.length, 0);
     if (missing === 0)
-      message.info(`${cohort}는 모두 계좌가 등록돼 있습니다.`);
+      toast.info(`${cohort}는 모두 계좌가 등록돼 있습니다.`);
   }
 
   async function saveDrafts(placeholders: Placeholder[]) {
@@ -114,22 +117,7 @@ export default function RefundAccountsView() {
       });
   }
 
-  function removeCohort(group: RefundCohortGroup) {
-    const ids = group.accounts.map((account) => account.id);
-    modal.confirm({
-      title: `${group.cohort} 환급 계좌 ${ids.length}개를 모두 삭제할까요?`,
-      content:
-        "지운 계좌는 되돌릴 수 없습니다. 활동 중인 회원은 빈 칸으로 다시 보입니다.",
-      okText: `${ids.length}개 모두 삭제`,
-      okButtonProps: { danger: true },
-      cancelText: "그대로 두기",
-      onOk: () =>
-        run(
-          () => refundApi.removeMany(data.period.id, ids),
-          `${group.cohort} 계좌 ${ids.length}개를 삭제했습니다.`,
-        ),
-    });
-  }
+  const removingIds = removing?.accounts.map((account) => account.id) ?? [];
 
   return (
     <div className="nut-accounts">
@@ -139,17 +127,16 @@ export default function RefundAccountsView() {
         회원은 계좌가 없어도 빈 칸으로 보이니 계좌만 넣으면 됩니다.
       </p>
       <div className="nut-toolbar">
-        <Input.Search
-          allowClear
+        <SearchInput
           className="nut-toolbar__search"
           placeholder="이름, 기수, 이메일로 찾기"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={setQuery}
         />
         <span className="nut-spacer" />
         {cohorts.length > 0 && (
           <>
-            <Select
+            <PlainSelect
               aria-label="불러올 기수"
               value={picked ?? cohorts[0]}
               onChange={setPicked}
@@ -157,7 +144,7 @@ export default function RefundAccountsView() {
                 value: cohort,
                 label: cohort,
               }))}
-              style={{ minWidth: 96 }}
+              triggerClassName="min-w-24"
             />
             <Button onClick={loadCohort}>새 기수 불러오기</Button>
           </>
@@ -206,7 +193,8 @@ export default function RefundAccountsView() {
                     danger
                     onClick={(event) => {
                       event.preventDefault();
-                      removeCohort(group);
+                      setRemoving(group);
+                      setRemoveOpen(true);
                     }}
                   >
                     이 기수 전체 삭제
@@ -251,6 +239,19 @@ export default function RefundAccountsView() {
           );
         })
       )}
+      <Confirm
+        open={removeOpen}
+        onOpenChange={setRemoveOpen}
+        title={`${removing?.cohort} 환급 계좌 ${removingIds.length}개를 모두 삭제할까요?`}
+        description="지운 계좌는 되돌릴 수 없습니다. 활동 중인 회원은 빈 칸으로 다시 보입니다."
+        okText={`${removingIds.length}개 모두 삭제`}
+        onConfirm={() =>
+          run(
+            () => refundApi.removeMany(data.period.id, removingIds),
+            `${removing?.cohort} 계좌 ${removingIds.length}개를 삭제했습니다.`,
+          )
+        }
+      />
     </div>
   );
 }
@@ -280,13 +281,13 @@ function PlaceholderRow({
       </td>
       <td className="nut-accounts__bank">
         <Input
-          size="small"
+          className="h-8"
           aria-label={`${placeholder.name} 환급 계좌`}
           placeholder="예: 토스뱅크 1000-0000-0000"
           maxLength={100}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          onPressEnter={onSave}
+          onKeyDown={(event) => event.key === "Enter" && onSave()}
         />
       </td>
       <td className="nut-accounts__actions">
@@ -328,11 +329,8 @@ function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: str
           icon={<Pencil size={14} aria-hidden />}
           onClick={() => setEditing(true)}
         />
-        <Popconfirm
+        <Confirm
           title={`${account.name} 계좌를 삭제할까요?`}
-          okText="삭제"
-          cancelText="그대로 두기"
-          okButtonProps={{ danger: true }}
           onConfirm={() =>
             void run(
               () => refundApi.remove(data.period.id, account.id),
@@ -341,7 +339,7 @@ function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: str
           }
         >
           <Button type="text" size="small" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-        </Popconfirm>
+        </Confirm>
       </td>
     </tr>
   );
@@ -390,15 +388,15 @@ function AccountForm({
       </label>
       <label>
         기수
-        <Select
-          allowClear
+        <PlainSelect
           placeholder="기수"
           value={value.cohort || undefined}
+          onClear={() => setValue({ ...value, cohort: "" })}
           options={[...new Set([...cohorts, ...(value.cohort ? [value.cohort] : [])])].map((cohort) => ({
             value: cohort,
             label: cohort,
           }))}
-          onChange={(cohort) => setValue({ ...value, cohort: cohort ?? "" })}
+          onChange={(cohort) => setValue({ ...value, cohort })}
         />
       </label>
       <label>
@@ -406,7 +404,7 @@ function AccountForm({
         <Input
           placeholder="Slack에 쓰는 이메일"
           type="email"
-          status={emailOk ? undefined : "error"}
+          aria-invalid={emailOk ? undefined : true}
           value={value.email ?? ""}
           onChange={(event) =>
             setValue({ ...value, email: event.target.value })
@@ -426,11 +424,8 @@ function AccountForm({
       </label>
       <div className="nut-form-actions">
         {account && (
-          <Popconfirm
+          <Confirm
             title={`${account.name} 계좌를 삭제할까요?`}
-            okText="삭제"
-            cancelText="그대로 두기"
-            okButtonProps={{ danger: true }}
             onConfirm={async () => {
               if (
                 await run(
@@ -442,7 +437,7 @@ function AccountForm({
             }}
           >
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-          </Popconfirm>
+          </Confirm>
         )}
         <span className="nut-spacer" />
         <Button onClick={onDone}>취소</Button>

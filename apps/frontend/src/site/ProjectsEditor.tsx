@@ -1,6 +1,20 @@
-import { Plus } from "lucide-react";
+import { Check, ChevronsUpDown, CircleAlertIcon, Plus, TriangleAlertIcon, XIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Alert, Button, Checkbox, Collapse, Drawer, Dropdown, Input, Modal, Progress, Select, Tag } from "antd";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { AppTag as Tag } from "@/components/ui/app-tag";
+import { Button as PlainButton } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Progress } from "@/components/ui/progress";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
+import "@/components/ui/workspace-data.css";
 import type { BlockEditorHandle } from "../components/editor/BlockEditor";
 import type { PublicProject, WhitepaperOption } from "./content";
 import { fetchThumbnailCandidates, uploadSiteImage } from "./api";
@@ -32,6 +46,80 @@ const IntroBodyEditor = lazy(() => import("./IntroBodyEditor"));
 
 type EditSection = IntroSection & { key: string };
 const QUARTERS = quarterOptions().map((q) => ({ value: q, label: q }));
+
+function ErrorAlert({ message }: { message: string }) {
+  return (
+    <Alert variant="destructive">
+      <CircleAlertIcon />
+      <AlertTitle>{message}</AlertTitle>
+    </Alert>
+  );
+}
+
+/** 검색해서 하나 고르기. 지우면 undefined를 넘긴다. */
+function SearchSelect({
+  value,
+  options,
+  onChange,
+  placeholder,
+  className,
+}: {
+  value: string | undefined;
+  options: { value: string; label: string; disabled?: boolean }[];
+  onChange: (value: string | undefined) => void;
+  placeholder: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((o) => o.value === value);
+  return (
+    <div className={`relative ${className ?? ""}`}>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <PlainButton type="button" variant="outline" role="combobox" aria-expanded={open} className="ds-combobox-trigger">
+            <span className={selected ? undefined : "text-muted-foreground"}>{selected?.label ?? placeholder}</span>
+            <ChevronsUpDown />
+          </PlainButton>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="ds-workspace ds-combobox-content min-w-60">
+          <Command>
+            <CommandInput aria-label="검색" placeholder="검색" />
+            <CommandList>
+              <CommandEmpty>검색 결과가 없습니다.</CommandEmpty>
+              <CommandGroup>
+                {options.map((o) => (
+                  <CommandItem
+                    key={o.value}
+                    value={o.value}
+                    keywords={[o.label]}
+                    disabled={o.disabled}
+                    onSelect={() => {
+                      onChange(o.value);
+                      setOpen(false);
+                    }}
+                  >
+                    <span>{o.label}</span>
+                    {o.value === value && <Check aria-label="선택됨" className="ml-auto" />}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+      {selected && (
+        <button
+          type="button"
+          aria-label="선택 지우기"
+          className="absolute top-1/2 right-8 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+          onClick={() => onChange(undefined)}
+        >
+          <XIcon className="size-3.5" />
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** 이미지 파일 하나 올리기(진행률·오류 포함). 올린 공개 주소를 돌려주고, 실패하면 null. */
 export function useImageUpload(kind: "thumbnail" | "body") {
@@ -136,8 +224,8 @@ function ThumbnailPicker({ record, onChange, canUpload }: { record: PublicProjec
           )}
         </div>
         {input}
-        {progress !== null && <Progress percent={progress} size="small" />}
-        {error && <Alert type="error" showIcon message={error} />}
+        {progress !== null && <Progress value={progress} aria-label={`${progress}%`} />}
+        {error && <ErrorAlert message={error} />}
         {mode === "candidates" && (
           <div className="pi-thumbpick__tiles">
             {choices.map((c) => (
@@ -230,20 +318,17 @@ function SectionCard({
             <span className="pi-hint">
               <kbd>/</kbd> 목록·인용·이미지 · <kbd>⌘B</kbd> 줄 전체 굵게
             </span>
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: [
-                  ...(canUpload ? [{ key: "file", label: "파일 올리기" }] : []),
-                  { key: "url", label: "주소 붙여넣기" },
-                ],
-                onClick: ({ key }) => (key === "file" ? pick() : setPasting("")),
-              }}
-            >
-              <Button size="small" loading={progress !== null} icon={<Plus size={14} aria-hidden />}>
-                이미지
-              </Button>
-            </Dropdown>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="small" loading={progress !== null} icon={<Plus size={14} aria-hidden />}>
+                  이미지
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {canUpload && <DropdownMenuItem onSelect={() => pick()}>파일 올리기</DropdownMenuItem>}
+                <DropdownMenuItem onSelect={() => setPasting("")}>주소 붙여넣기</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             {input}
             {guide && !section.body.trim() && !guide.placeholder.startsWith("http") && (
               <Button
@@ -258,23 +343,32 @@ function SectionCard({
               </Button>
             )}
           </div>
-          {progress !== null && <Progress percent={progress} size="small" />}
-          {error && <Alert type="error" showIcon message={error} />}
-          <Modal
-            open={pasting !== null}
-            title="이미지 주소 붙여넣기"
-            okText="넣기"
-            cancelText="취소"
-            okButtonProps={{ disabled: !pasting?.trim() }}
-            onCancel={() => setPasting(null)}
-            onOk={() => {
-              if (pasting?.trim()) insertImage(pasting.trim());
-              setPasting(null);
-            }}
-            destroyOnClose
-          >
-            <Input autoFocus placeholder="https://…/image.png" value={pasting ?? ""} onChange={(e) => setPasting(e.target.value)} />
-          </Modal>
+          {progress !== null && <Progress value={progress} aria-label={`${progress}%`} />}
+          {error && <ErrorAlert message={error} />}
+          <Dialog open={pasting !== null} onOpenChange={(open) => !open && setPasting(null)}>
+            <DialogContent>
+              <form
+                className="grid gap-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!pasting?.trim()) return;
+                  insertImage(pasting.trim());
+                  setPasting(null);
+                }}
+              >
+                <DialogHeader>
+                  <DialogTitle>이미지 주소 붙여넣기</DialogTitle>
+                </DialogHeader>
+                <Input autoFocus placeholder="https://…/image.png" value={pasting ?? ""} onChange={(e) => setPasting(e.target.value)} />
+                <DialogFooter>
+                  <Button onClick={() => setPasting(null)}>취소</Button>
+                  <Button type="primary" htmlType="submit" disabled={!pasting?.trim()}>
+                    넣기
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
           <Suspense
             fallback={
               <div className="notion-body pi-editor-surface">
@@ -353,18 +447,17 @@ export function PublicProjectFields({
           <div className="pr-field">
             <span>분기</span>
             <div className="pi-row">
-              <Select
-                allowClear
-                showSearch
+              <SearchSelect
                 placeholder="26-3Q"
                 className="pi-quarter"
                 options={QUARTERS}
                 value={label.quarter}
-                onChange={(q?: string) => setLabel(q, label.side)}
+                onChange={(q) => setLabel(q, label.side)}
               />
-              <Checkbox checked={label.side} disabled={!label.quarter} onChange={(e) => setLabel(label.quarter, e.target.checked)}>
+              <label className="inline-flex items-center gap-2">
+                <Checkbox checked={label.side} disabled={!label.quarter} onCheckedChange={(checked) => setLabel(label.quarter, checked === true)} />
                 Side 프로젝트
-              </Checkbox>
+              </label>
             </div>
           </div>
           <label className="pr-field">
@@ -373,8 +466,9 @@ export function PublicProjectFields({
           </label>
           <label className="pr-field pi-basics__wide">
             <span>한 줄 제목 (필수 · 홈페이지 카드와 상세 맨 위에 크게 보입니다 · 줄을 바꾸면 여러 줄 제목)</span>
-            <Input.TextArea
-              autoSize={{ minRows: 1 }}
+            <Textarea
+              rows={1}
+              className="min-h-9"
               placeholder="LLM 기반 R&D 과제 및 기업 정보 요약 파이프라인 구축"
               value={record.headline.join("\n")}
               onChange={(e) => onChange({ ...record, headline: e.target.value.split("\n") })}
@@ -409,42 +503,45 @@ export function PublicProjectFields({
         />
       ))}
 
-      <Dropdown
-        trigger={["click"]}
-        menu={{
-          items: [
-            ...[...TEMPLATE, ...EXTRA_SECTIONS]
-              .filter((g) => !present.has(g.title))
-              .map((g) => ({ key: g.title, label: g.title })),
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button block type="dashed" className="border-dashed">
+            + 구역 추가 (주제별 세부 프로세스·프로젝트별 성과·참고문헌·직접 입력)
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {[
+            ...[...TEMPLATE, ...EXTRA_SECTIONS].filter((g) => !present.has(g.title)).map((g) => ({ key: g.title, label: g.title })),
             { key: "", label: "직접 입력…" },
-          ],
-          onClick: ({ key }) => {
-            const add = { title: key, body: "", key: crypto.randomUUID() };
-            // PM 소회를 맨 끝에 두는 게 양식이라 새 구역은 그 앞에 넣는다.
-            const pm = sections.findIndex((s) => s.title === "PM 소회");
-            const at = pm < 0 ? sections.length : pm;
-            setAll([...sections.slice(0, at), add, ...sections.slice(at)]);
-          },
-        }}
-      >
-        <Button block type="dashed">
-          + 구역 추가 (주제별 세부 프로세스·프로젝트별 성과·참고문헌·직접 입력)
-        </Button>
-      </Dropdown>
+          ].map(({ key, label }) => (
+            <DropdownMenuItem
+              key={key}
+              onSelect={() => {
+                const add = { title: key, body: "", key: crypto.randomUUID() };
+                // PM 소회를 맨 끝에 두는 게 양식이라 새 구역은 그 앞에 넣는다.
+                const pm = sections.findIndex((s) => s.title === "PM 소회");
+                const at = pm < 0 ? sections.length : pm;
+                setAll([...sections.slice(0, at), add, ...sections.slice(at)]);
+              }}
+            >
+              {label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {problems.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          message="아직 채울 곳이 있어요"
-          description={
+        <Alert>
+          <TriangleAlertIcon />
+          <AlertTitle>아직 채울 곳이 있어요</AlertTitle>
+          <AlertDescription>
             <ul className="pi-problems">
               {problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}
             </ul>
-          }
-        />
+          </AlertDescription>
+        </Alert>
       )}
     </div>
   );
@@ -475,79 +572,77 @@ export function ProjectsEditor({
     <fieldset className="pr-list">
       <legend>공개 소개 ({records.length}) · 프로젝트 앱에도 같이 보입니다</legend>
       {/* 프로젝트는 프로젝트 탭(관리자·대협 팀장)에서 만든다. 새 공개 소개는 참여자가 프로젝트 상세에서 요청하고 여기 승인 큐로 들어온다. */}
-      <Collapse
-        size="small"
-        className="pr-projects"
-        items={records.map((record, index) => {
+      <Accordion type="multiple" className="pr-projects">
+        {records.map((record, index) => {
           const linked = whitepapers.find((w) => norm(w.id) === norm(record.notionPageId));
-          return {
-            key: record.notionPageId,
-            label: (
-              <span className={hidden.includes(record.notionPageId) ? "pr-projects__hidden" : undefined}>
-                {record.label || "(이름 없음)"}
-              </span>
-            ),
-            children: (
-              <div className="pr-group">
-                <div className="pr-list__tools">
-                  <Checkbox
-                    checked={!hidden.includes(record.notionPageId)}
-                    onChange={(e) =>
-                      onHiddenChange(
-                        e.target.checked ? hidden.filter((id) => id !== record.notionPageId) : [...hidden, record.notionPageId],
-                      )
-                    }
-                  >
-                    홈페이지에 보이기
-                  </Checkbox>
-                  <span />
-                  <Button size="small" type="text" danger onClick={() => onChange(records.filter((_, i) => i !== index))}>
-                    삭제
+          return (
+            <AccordionItem key={record.notionPageId} value={record.notionPageId}>
+              <AccordionTrigger className="py-2">
+                <span className={hidden.includes(record.notionPageId) ? "pr-projects__hidden" : undefined}>
+                  {record.label || "(이름 없음)"}
+                </span>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pr-group">
+                  <div className="pr-list__tools">
+                    <label className="inline-flex items-center gap-2">
+                      <Checkbox
+                        checked={!hidden.includes(record.notionPageId)}
+                        onCheckedChange={(checked) =>
+                          onHiddenChange(
+                            checked === true ? hidden.filter((id) => id !== record.notionPageId) : [...hidden, record.notionPageId],
+                          )
+                        }
+                      />
+                      홈페이지에 보이기
+                    </label>
+                    <span />
+                    <Button size="small" type="text" danger onClick={() => onChange(records.filter((_, i) => i !== index))}>
+                      삭제
+                    </Button>
+                  </div>
+                  <div className="pr-field">
+                    <span>연결할 백서 (프로젝트 앱에서 이 소개를 보여줄 프로젝트)</span>
+                    <SearchSelect
+                      placeholder="연결 안 함"
+                      value={linked?.id}
+                      options={whitepapers.map((w) => ({
+                        value: w.id,
+                        label: `${w.quarter ?? ""} ${w.title}`.trim(),
+                        disabled: w.id !== linked?.id && linkedIds.has(norm(w.id)),
+                      }))}
+                      onChange={(id) => {
+                        const nextId = id ?? `pr-${crypto.randomUUID()}`;
+                        // 숨김 표시도 새 ID로 옮긴다.
+                        if (hidden.includes(record.notionPageId))
+                          onHiddenChange(hidden.map((h) => (h === record.notionPageId ? nextId : h)));
+                        set(index, { ...record, notionPageId: nextId });
+                      }}
+                    />
+                  </div>
+                  <p className="pr-hint">{record.headline.join(" ") || "(한 줄 제목 없음)"}</p>
+                  <Button type="primary" onClick={() => setEditing(index)}>
+                    소개 내용 편집
                   </Button>
                 </div>
-                <label className="pr-field">
-                  <span>연결할 백서 (프로젝트 앱에서 이 소개를 보여줄 프로젝트)</span>
-                  <Select
-                    showSearch
-                    allowClear
-                    placeholder="연결 안 함"
-                    optionFilterProp="label"
-                    value={linked?.id}
-                    options={whitepapers.map((w) => ({
-                      value: w.id,
-                      label: `${w.quarter ?? ""} ${w.title}`.trim(),
-                      disabled: w.id !== linked?.id && linkedIds.has(norm(w.id)),
-                    }))}
-                    onChange={(id?: string) => {
-                      const nextId = id ?? `pr-${crypto.randomUUID()}`;
-                      // 숨김 표시도 새 ID로 옮긴다.
-                      if (hidden.includes(record.notionPageId))
-                        onHiddenChange(hidden.map((h) => (h === record.notionPageId ? nextId : h)));
-                      set(index, { ...record, notionPageId: nextId });
-                    }}
-                  />
-                </label>
-                <p className="pr-hint">{record.headline.join(" ") || "(한 줄 제목 없음)"}</p>
-                <Button type="primary" onClick={() => setEditing(index)}>
-                  소개 내용 편집
-                </Button>
-              </div>
-            ),
-          };
+              </AccordionContent>
+            </AccordionItem>
+          );
         })}
-      />
-      <Drawer
-        open={!!current}
-        width="min(1280px, 100vw)"
-        title={current?.label || "공개 소개"}
-        onClose={() => setEditing(null)}
-        extra={<span className="pr-hint">고친 내용은 위쪽 저장 버튼을 눌러야 반영됩니다.</span>}
-        destroyOnClose
-      >
-        {current && editing !== null && (
-          <PublicProjectFields key={editing} record={current} onChange={(next) => set(editing, next)} canUpload />
-        )}
-      </Drawer>
+      </Accordion>
+      <Sheet open={!!current} onOpenChange={(open) => !open && setEditing(null)}>
+        <SheetContent className="w-[min(1280px,100vw)] gap-0 sm:max-w-none">
+          <SheetHeader className="border-b">
+            <SheetTitle>{current?.label || "공개 소개"}</SheetTitle>
+            <SheetDescription className="pr-hint">고친 내용은 위쪽 저장 버튼을 눌러야 반영됩니다.</SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto p-6">
+            {current && editing !== null && (
+              <PublicProjectFields key={editing} record={current} onChange={(next) => set(editing, next)} canUpload />
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </fieldset>
   );
 }

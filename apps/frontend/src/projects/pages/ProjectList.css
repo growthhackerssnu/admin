@@ -13,7 +13,7 @@
   flex: 1 1 280px;
   max-width: 420px;
 }
-.project-search.ant-input-affix-wrapper {
+.project-search {
   background: var(--color-surface);
   border-radius: var(--radius);
 }
@@ -55,7 +55,9 @@
   color: inherit;
 }
 
-.project-card.ant-card {
+.project-card {
+  display: block;
+  padding: 0;
   height: 100%;
   overflow: hidden;
   border-radius: var(--radius);
@@ -63,8 +65,8 @@
   box-shadow: none;
   transition: border-color 0.18s ease;
 }
-.project-card.ant-card .ant-card-cover {
-  margin: 0;
+.project-card-body {
+  padding: var(--ds-space-3);
 }
 @media (hover: hover) {
   .project-card-link:hover .project-card {

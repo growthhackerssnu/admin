@@ -1,4 +1,6 @@
-import { Alert, Skeleton } from "antd";
+import { TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { AdminQueue } from "../hr/pages/AdminQueue";
 import { fetchProjectRequests, type ProjectRequest } from "./api";
@@ -22,8 +24,14 @@ export function ProjectChanges({ onPendingCount }: { onPendingCount?: (count: nu
   useEffect(() => {
     if (requests) onPendingCount?.(requests.filter((r) => r.status === "pending").length);
   }, [requests, onPendingCount]);
-  if (error) return <Alert type="warning" showIcon message={error} />;
-  if (!requests) return <Skeleton active />;
+  if (error)
+    return (
+      <Alert>
+        <TriangleAlertIcon />
+        <AlertTitle>{error}</AlertTitle>
+      </Alert>
+    );
+  if (!requests) return <Skeleton className="h-24" />;
   return (
     <ProjectRequests
       requests={requests}

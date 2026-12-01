@@ -1,4 +1,4 @@
-import { Popover } from "antd";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import type { ReactNode } from "react";
 import "./inline-edit.css";
 
@@ -21,15 +21,8 @@ export function InlineCell({
 }) {
   if (!editable) return <>{children}</>;
   return (
-    <Popover
-      open={open}
-      onOpenChange={onOpenChange}
-      trigger="click"
-      placement="bottomLeft"
-      arrow={false}
-      content={content}
-      destroyOnHidden
-    >
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
       <div
         role="button"
         tabIndex={0}
@@ -49,6 +42,10 @@ export function InlineCell({
       >
         {children}
       </div>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto p-3" onClick={(event) => event.stopPropagation()}>
+        {content}
+      </PopoverContent>
     </Popover>
   );
 }

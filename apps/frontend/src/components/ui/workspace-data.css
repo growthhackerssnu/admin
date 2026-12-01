@@ -27,7 +27,6 @@
   z-index: 1;
   height: 40px;
   padding: var(--layout-label-gap);
-  background: var(--background);
   border-bottom: 1px solid var(--ds-gray-200);
   font-weight: 500;
   font-size: var(--ds-type-caption);

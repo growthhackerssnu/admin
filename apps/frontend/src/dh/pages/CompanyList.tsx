@@ -1,9 +1,64 @@
-import { Button, Input, Select, Table, Tabs, Tag } from "antd";
+import { SearchIcon, XIcon } from "lucide-react";
+import { AppButton as Button } from "@/components/ui/app-button";
+import { AppTag } from "@/components/ui/app-tag";
+import { DataTablePagination } from "@/components/ui/data-table-pagination";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { WorkspaceTable } from "@/components/ui/workspace-table";
 import { useState } from "react";
 import type { Company, Cycle } from "../models/outreach";
 import { routes } from "../models/outreach";
 import { inactiveStages } from "../models/policy";
 import { Status } from "../components/Shared";
+// Radix Select는 빈 값 항목을 못 둔다. "전체"는 이 값으로 고른다.
+const ALL = "__all";
+const PAGE_SIZE = 20;
+/** 비우기 항목이 있는 필터 선택. 비운 상태는 undefined. */
+function FilterSelect({
+  label,
+  placeholder,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  value?: string;
+  options: readonly string[];
+  onChange: (value?: string) => void;
+}) {
+  return (
+    <Select
+      value={value ?? ALL}
+      onValueChange={(v) => onChange(v === ALL ? undefined : v)}
+    >
+      <SelectTrigger aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>{placeholder}</SelectItem>
+        {options.map((o) => (
+          <SelectItem key={o} value={o}>
+            {o}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 export function CompanyList({
   companies,
   cycle,
@@ -39,6 +94,10 @@ export function CompanyList({
       (!route || c.route === route) &&
       (!owner || c.owner === owner),
   );
+  // 필터로 목록이 줄어도 마지막 페이지를 넘지 않는다(antd Table과 같다).
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const rows = visible.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   return (
     <>
       <div className="row section-gap">
@@ -49,7 +108,7 @@ export function CompanyList({
           </span>
         </div>
         <div className="row">
-          <Tag>{cycle.name}</Tag>
+          <AppTag>{cycle.name}</AppTag>
           <Button onClick={() => onSearch(true)}>새 수주 차수 시작</Button>
           <Button type="primary" onClick={() => onSearch(false)}>
             + 새 기업 탐색
@@ -58,67 +117,97 @@ export function CompanyList({
       </div>
       <section className="surface">
         <Tabs
-          activeKey={lane}
-          onChange={(v) => {
+          value={lane}
+          onValueChange={(v) => {
             setLane(v);
             setStage("all");
             setPage(1);
           }}
-          items={[
-            ["all", "전체"],
-            ["list", "리스트업"],
-            ["message", "메시지 초안·확정"],
-            ["status", "상태 관리"],
-          ].map(([key, label]) => ({ key, label }))}
-        />
+        >
+          <TabsList>
+            {[
+              ["all", "전체"],
+              ["list", "리스트업"],
+              ["message", "메시지 초안·확정"],
+              ["status", "상태 관리"],
+            ].map(([key, label]) => (
+              <TabsTrigger key={key} value={key}>
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         <Tabs
-          activeKey={stage}
-          onChange={(v) => {
+          value={stage}
+          onValueChange={(v) => {
             setStage(v);
             setPage(1);
           }}
-          items={[
-            ["all", "전체"],
-            ["기업 검토", "검토 필요"],
-            ["관계자 선택", "관계자 선택"],
-            ["초안 검토", "초안 검토"],
-            ["발송 준비", "발송 준비"],
-            ["응답 확인", "응답 확인"],
-            ["inactive", "건너뛰기·제외"],
-          ].map(([key, label]) => ({ key, label }))}
-        />
+        >
+          <TabsList>
+            {[
+              ["all", "전체"],
+              ["기업 검토", "검토 필요"],
+              ["관계자 선택", "관계자 선택"],
+              ["초안 검토", "초안 검토"],
+              ["발송 준비", "발송 준비"],
+              ["응답 확인", "응답 확인"],
+              ["inactive", "건너뛰기·제외"],
+            ].map(([key, label]) => (
+              <TabsTrigger key={key} value={key}>
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         <div className="filters">
-          <Input.Search
-            aria-label="기업 검색"
-            placeholder="기업명·서비스명 검색"
-            value={query}
-            allowClear
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(1);
-            }}
-          />
-          <Select
-            aria-label="컨택 경로"
+          <InputGroup>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              aria-label="기업 검색"
+              placeholder="기업명·서비스명 검색"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
+            />
+            {query && (
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  size="icon-xs"
+                  aria-label="검색어 지우기"
+                  onClick={() => {
+                    setQuery("");
+                    setPage(1);
+                  }}
+                >
+                  <XIcon />
+                </InputGroupButton>
+              </InputGroupAddon>
+            )}
+          </InputGroup>
+          <FilterSelect
+            label="컨택 경로"
             placeholder="컨택 경로 전체"
             value={route}
-            allowClear
+            options={routes}
             onChange={(v) => {
               setRoute(v);
               setPage(1);
             }}
-            options={routes.map((value) => ({ value, label: value }))}
           />
-          <Select
-            aria-label="담당자"
+          <FilterSelect
+            label="담당자"
             placeholder="담당자"
             value={owner}
-            allowClear
+            options={["재욱", "민준"]}
             onChange={(v) => {
               setOwner(v);
               setPage(1);
             }}
-            options={["재욱", "민준"].map((value) => ({ value, label: value }))}
           />
           <Button
             onClick={() => {
@@ -133,54 +222,51 @@ export function CompanyList({
             초기화
           </Button>
         </div>
-        <Table<Company>
-          rowKey="id"
-          dataSource={visible}
-          size="middle"
-          scroll={{ x: 850 }}
-          locale={{ emptyText: "조건에 맞는 기업이 없습니다." }}
-          pagination={{
-            current: page,
-            pageSize: 20,
-            onChange: setPage,
-            showSizeChanger: false,
-            showTotal: (n) => `총 ${n}개`,
-          }}
+        <WorkspaceTable
+          caption="기업 목록"
+          className="min-w-[850px]"
+          empty={!visible.length}
+          emptyTitle="조건에 맞는 기업이 없습니다."
           columns={[
-            {
-              title: "기업",
-              render: (_, c) => (
-                <>
-                  <Button type="link" onClick={() => onOpen(c)}>
-                    {c.name}
-                  </Button>
-                  <div className="meta">
-                    {c.domain} · {c.product}
-                  </div>
-                </>
-              ),
-            },
-            { title: "컨택 경로", dataIndex: "route" },
-            {
-              title: "다음 할 일",
-              render: (_, c) => (
-                <>
-                  <Status company={c} cycleId={cycle.id} />
-                  {c.lastSentCycleId === cycle.id && (
-                    <div className="meta">이번 차수 추가 컨택 불가</div>
-                  )}
-                </>
-              ),
-            },
-            { title: "최근 발송", render: (_, c) => c.lastLabel || "—" },
-            { title: "담당자", dataIndex: "owner" },
-            {
-              title: "",
-              render: (_, c) => (
-                <Button onClick={() => onOpen(c)}>요약 보기</Button>
-              ),
-            },
+            { key: "company", label: "기업" },
+            { key: "route", label: "컨택 경로" },
+            { key: "next", label: "다음 할 일" },
+            { key: "last", label: "최근 발송" },
+            { key: "owner", label: "담당자" },
+            { key: "action", label: "" },
           ]}
+        >
+          {rows.map((c) => (
+            <TableRow key={c.id}>
+              <TableCell>
+                <Button type="link" onClick={() => onOpen(c)}>
+                  {c.name}
+                </Button>
+                <div className="meta">
+                  {c.domain} · {c.product}
+                </div>
+              </TableCell>
+              <TableCell>{c.route}</TableCell>
+              <TableCell>
+                <Status company={c} cycleId={cycle.id} />
+                {c.lastSentCycleId === cycle.id && (
+                  <div className="meta">이번 차수 추가 컨택 불가</div>
+                )}
+              </TableCell>
+              <TableCell>{c.lastLabel || "—"}</TableCell>
+              <TableCell>{c.owner}</TableCell>
+              <TableCell>
+                <Button onClick={() => onOpen(c)}>요약 보기</Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </WorkspaceTable>
+        <DataTablePagination
+          summary={`총 ${visible.length}개`}
+          canPrevious={current > 1}
+          canNext={current < pages}
+          onPrevious={() => setPage(current - 1)}
+          onNext={() => setPage(current + 1)}
         />
       </section>
       <p className="meta">

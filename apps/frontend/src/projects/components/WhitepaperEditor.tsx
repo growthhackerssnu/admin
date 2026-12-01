@@ -1,7 +1,18 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Alert, App as AntApp, Modal } from "antd";
-import { Lock } from "lucide-react";
+import { toast } from "sonner";
+import { CircleAlertIcon, Lock } from "lucide-react";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { Node } from "prosemirror-model";
 import BlockEditor from "@/components/editor/BlockEditor";
 import { getWhitepaperBody, saveWhitepaperBody, type WhitepaperBlock, type WhitepaperBody } from "../api";
@@ -41,11 +52,11 @@ export default function WhitepaperEditor({
   readView: ReactNode;
   onClose: (saved: boolean) => void;
 }) {
-  const { message } = AntApp.useApp();
   const [body, setBody] = useState<WhitepaperBody>();
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const docRef = useRef<Node>();
 
   useEffect(() => {
@@ -78,10 +89,10 @@ export default function WhitepaperEditor({
     setSaving(true);
     try {
       await saveWhitepaperBody(notionPageId, userId, body.revision, fromDoc(docRef.current));
-      void message.success("저장했어요. Notion 백서에도 반영됐습니다.");
+      toast.success("저장했어요. Notion 백서에도 반영됐습니다.");
       onClose(true);
     } catch (e) {
-      void message.error(e instanceof Error ? e.message : "저장하지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "저장하지 못했습니다.");
       setSaving(false);
     }
   }
@@ -90,14 +101,7 @@ export default function WhitepaperEditor({
 
   function cancel() {
     if (!dirty) return onClose(false);
-    Modal.confirm({
-      title: "고친 내용을 버릴까요?",
-      content: "저장하지 않은 변경은 사라집니다.",
-      okText: "버리기",
-      okButtonProps: { danger: true },
-      cancelText: "계속 편집",
-      onOk: () => onClose(false),
-    });
+    setConfirmDiscard(true);
   }
 
   return (
@@ -119,7 +123,26 @@ export default function WhitepaperEditor({
           </Button>
         </span>
       </div>
-      {error && <Alert type="error" showIcon message={error} className="section-gap" />}
+      <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>고친 내용을 버릴까요?</AlertDialogTitle>
+            <AlertDialogDescription>저장하지 않은 변경은 사라집니다.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>계속 편집</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => onClose(false)}>
+              버리기
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {error && (
+        <Alert variant="destructive" className="section-gap">
+          <CircleAlertIcon />
+          <AlertTitle>{error}</AlertTitle>
+        </Alert>
+      )}
       {!body && !error && <div className="wp-loading">{readView}</div>}
       {opened && opened.kept > 0 && (
         <p className="wp-note">
