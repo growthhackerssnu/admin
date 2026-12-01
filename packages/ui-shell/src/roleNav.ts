@@ -36,17 +36,18 @@ export const isExternalPath = (path: string) => /^https?:\/\//.test(path);
 
 export const APP_PATH: Record<AppKey, string> = {
   admin: "/admin",
-  dh: "/dh",
-  dhSales: "/dh?view=sales", // 예전 기업 관리(?view=contact-history)도 수주 관리의 "기업" 탭으로 합쳤다.
-  dhExcluded: "/dh?view=settings&section=excluded", // 대협 설정의 탭
-  dhSettings: "/dh?view=settings",
+  // 대외협력은 /dh 아래(apps/frontend/src/dh/dhRoutes.ts).
+  dh: "/dh/discovery",
+  dhSales: "/dh/sales",
+  dhExcluded: "/dh/settings?section=excluded", // 대협 설정의 탭
+  dhSettings: "/dh/settings",
   hr: "/hr",
   quest: "/hr/quests",
-  projects: "/projects",
+  projects: "/dh/projects",
   nut: "/nut",
   nutBudget: "/nut/budget",
   nutTax: "/nut/tax",
-  attendance: "/attendance",
+  attendance: "/nut/attendance",
   site: "/pr",
   siteView: "https://ghsnu.com", // 공개 홈페이지. 새 창으로 연다(isExternalPath).
   sitePublish: "/pr/publish",

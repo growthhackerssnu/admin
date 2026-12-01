@@ -1,3 +1,4 @@
+import { useDhParams } from "@/dh/dhRoutes";
 import { PersonName } from "@/components/ui/person-avatar";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { BrandLogo } from "@/components/ui/brand-logo";
@@ -15,7 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useSearchParams } from "react-router-dom";
+
 import {
   currentActor,
   SavedReviewRefreshError,
@@ -47,7 +48,7 @@ export default function ReviewWorkspace({
   historyMode?: "mock" | "unavailable";
   liveHistoryRepository?: HistoryRepository;
 }) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useDhParams();
   const { confirm, dialog } = useConfirmation();
   const [data, setData] = useState<ReviewData>();
   const actor = data?.actor ?? currentActor;

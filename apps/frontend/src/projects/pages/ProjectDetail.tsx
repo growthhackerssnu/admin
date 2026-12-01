@@ -115,7 +115,7 @@ export function ProjectDetail() {
             type="error"
             showIcon
             message={error ?? "프로젝트를 불러오지 못했습니다."}
-            action={<Link to="/projects">프로젝트 목록으로</Link>}
+            action={<Link to="/dh/projects">프로젝트 목록으로</Link>}
           />
         </div>
       </div>
@@ -138,7 +138,7 @@ export function ProjectDetail() {
     <AppShell role={me.role} current="projects">
       <main>
         <div className="section-gap">
-          <Link to="/projects">← 프로젝트 목록으로</Link>
+          <Link to="/dh/projects">← 프로젝트 목록으로</Link>
         </div>
 
         <div className="project-hero section-gap">

@@ -111,7 +111,7 @@ describe("message templates on the discovery draft screen", () => {
       true,
     );
     expect(html).toContain("설정에서 신규 발굴 양식을 먼저 채우세요.");
-    expect(html).toContain("view=settings&amp;section=templates");
+    expect(html).toContain("/dh/settings?section=templates");
     expect(button(html, "메시지 생성")).toContain('disabled=""');
   });
   it("shows an optional intent field for discovery work", () => {

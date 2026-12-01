@@ -271,11 +271,18 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
   </SidebarProvider>;
 }
 
+// 불러오는 동안에도 진짜 화면과 같은 틀(앱 사이드바·위 줄·세 칸)을 그린다. 예전엔 사이드바 대신 가짜 아이콘 줄을 그려서
+// 불러온 뒤 사이드바가 새로 나타나며 화면이 덜컹거렸다.
 export function UnifiedReviewLoading() {
-  return <main className="ds-workspace uw-loading" role="status" aria-label="연락 업무 불러오는 중">
-    <div className="uw-loading-rail"><Skeleton className="h-8 w-8" /><Skeleton className="h-8 w-8" /><Skeleton className="h-8 w-8" /></div>
-    <div className="uw-loading-list"><Skeleton className="h-8 w-28" />{Array.from({ length: 6 }, (_, i) => <Skeleton className="h-16 w-full" key={i} />)}</div>
-    <div className="uw-loading-main"><Skeleton className="h-9 w-48" /><Skeleton className="h-5 w-72" /><Skeleton className="mt-10 h-44 w-full" /></div>
-    <div className="uw-loading-details"><Skeleton className="h-8 w-28" />{Array.from({ length: 4 }, (_, i) => <Skeleton className="h-14 w-full" key={i} />)}</div>
-  </main>;
+  return <SidebarProvider defaultOpen className="ds-workspace uw-shell dw-section-workspace">
+    <DhWorkspaceNavigation value="review" onChange={() => undefined} />
+    <SidebarInset className="uw-inset">
+      <ShellToolbar><h1 className="ds-section-page-title">신규 기업 발굴</h1></ShellToolbar>
+      <div className="uw-loading" role="status" aria-label="연락 업무 불러오는 중">
+        <div className="uw-loading-list"><Skeleton className="h-8 w-28" />{Array.from({ length: 6 }, (_, i) => <Skeleton className="h-16 w-full" key={i} />)}</div>
+        <div className="uw-loading-main"><Skeleton className="h-9 w-48" /><Skeleton className="h-5 w-72" /><Skeleton className="mt-10 h-44 w-full" /></div>
+        <div className="uw-loading-details"><Skeleton className="h-8 w-28" />{Array.from({ length: 4 }, (_, i) => <Skeleton className="h-14 w-full" key={i} />)}</div>
+      </div>
+    </SidebarInset>
+  </SidebarProvider>;
 }
