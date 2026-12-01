@@ -611,7 +611,8 @@
     item.after(row);
   }
 
-  // INTRODUCTION Members·Projects: 화면에 들어오면 0부터 최종 숫자까지 룰렛처럼 돌다가 멈춘다.
+  // INTRODUCTION Members·Projects: 화면에 들어올 때마다 0부터 최종 숫자까지 룰렛처럼 돌다가 멈춘다.
+  // 화면 밖으로 나가면 0으로 돌려놓아, 다시 들어오면 또 올라간다.
   function renderStats(stats) {
     if (!stats) return;
     $$("[data-ghs-stat]").forEach(function (el) {
@@ -621,19 +622,22 @@
       if (reduce || !("IntersectionObserver" in window)) { el.textContent = String(target); return; }
       el.textContent = "0";
       el.style.fontVariantNumeric = "tabular-nums";
-      var observer = new IntersectionObserver(function (entries) {
-        if (!entries[0].isIntersecting) return;
-        observer.disconnect();
+      var frame = 0;
+      var armed = true; // 완전히 나갔다 들어와야 다시 돈다(반쯤 걸친 채 오르내릴 때 계속 되감기지 않게).
+      new IntersectionObserver(function (entries) {
+        var entry = entries[0];
+        if (!entry.isIntersecting) { cancelAnimationFrame(frame); el.textContent = "0"; armed = true; return; }
+        if (!armed || entry.intersectionRatio < 0.4) return;
+        armed = false;
         var start = performance.now();
         var duration = 1800;
         (function tick(now) {
           var t = Math.min(1, (now - start) / duration);
           var eased = 1 - Math.pow(1 - t, 4); // 처음엔 빠르게, 끝에서 천천히 멈춤
           el.textContent = String(Math.round(target * eased));
-          if (t < 1) requestAnimationFrame(tick);
+          if (t < 1) frame = requestAnimationFrame(tick);
         })(start);
-      }, { threshold: 0.4 });
-      observer.observe(el);
+      }, { threshold: [0, 0.4] }).observe(el);
     });
   }
 
