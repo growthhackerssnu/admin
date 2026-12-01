@@ -45,6 +45,8 @@ export interface BudgetNode {
   projection?: LineProjection;
   // 예산의 '부가세' 줄: 금액은 손으로 적지 않고 이 반기에 들어오는 프로젝트 돈의 부가세로 계산된다(계약별 내역).
   vatLines?: Array<{ name: string; vat: number }>;
+  // 예산의 인건비 줄: 이 반기에 들어오는 프로젝트의 팀원 용역비(서버 계산, 손으로 고치지 않는다).
+  payrollLines?: Array<{ name: string; payout: number }>;
 }
 
 // 반기 말까지 이 항목으로 쓸 돈. 종료면 쓴 돈, 정기 지출이면 쓴 돈 + 남은 횟수분, 아니면 max(예산, 쓴 돈).
@@ -350,7 +352,7 @@ export interface FinanceOverview {
     closing: number;
     // 프로젝트 계약: + toReceive − toPay(= vat + payout − paidOut).
     // vatInBudget: 예산에 '부가세' 줄이 있어 부가세는 그 줄(남은 예산)로 빠진다 — 여기 vat는 0.
-    contracts: { toReceive: number; vat: number; vatInBudget?: boolean; payout: number; paidOut: number; toPay: number };
+    contracts: { toReceive: number; vat: number; vatInBudget?: boolean; payout: number; payoutInBudget?: boolean; paidOut: number; toPay: number };
   };
   contracts: ProjectContract[];
   // 다른 반기 계약 중 이 반기에 들어오는 것(지난 반기 4Q 정규 등).

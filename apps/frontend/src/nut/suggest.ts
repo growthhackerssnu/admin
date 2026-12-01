@@ -125,6 +125,19 @@ export function suggestCategories(data: FinanceOverview, type: LedgerType, detai
     .map(({ value, label }) => ({ value, label }));
 }
 
+/** 항목 칸 목록 순서: 이 반기에 자주 쓴 항목부터(같으면 예산 순서). 내용으로 고른 추천은 withSuggested가 맨 위에 둔다. */
+export function rankedCategories(data: FinanceOverview, type: LedgerType): Option[] {
+  const uses = new Map<string, number>();
+  data.ledger
+    .filter((entry) => entry.type === type)
+    .forEach((entry) => {
+      const value = (type === "expense" ? entry.budgetNodeId : entry.bucket) ?? "";
+      uses.set(value, (uses.get(value) ?? 0) + 1);
+    });
+  // sort는 안정 정렬이라 횟수가 같으면 원래(예산) 순서가 남는다.
+  return [...(categoryOptions(data, type) as Option[])].sort((a, b) => (uses.get(b.value) ?? 0) - (uses.get(a.value) ?? 0));
+}
+
 /** Select 옵션: 추천이 있으면 맨 위 "추천" 묶음, 나머지는 "전체"(같은 항목을 두 번 넣지 않는다). */
 export function withSuggested(options: Option[], suggested: Option[]) {
   if (!suggested.length) return options;

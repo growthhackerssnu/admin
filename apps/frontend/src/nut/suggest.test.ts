@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stripPeriod, suggestCategories, withSuggested } from "./suggest";
+import { rankedCategories, stripPeriod, suggestCategories, withSuggested } from "./suggest";
 import type { FinanceOverview } from "./types";
 
 const node = (id: string, name: string) => ({ id, name, kind: "expense", parentId: null });
@@ -31,5 +31,10 @@ describe("항목 추천", () => {
       { label: "추천", title: "추천", options: [{ value: "b", label: "B" }] },
       { label: "전체", title: "전체", options: [{ value: "a", label: "A" }] },
     ]);
+  });
+  it("항목 목록은 이 반기에 자주 쓴 항목부터, 같으면 예산 순서", () => {
+    expect(rankedCategories(data, "expense").map((o) => o.value)).toEqual(["mt", "team", "tech", "dh"]);
+    const more = { ...data, ledger: [...data.ledger, { id: "2", type: "expense", budgetNodeId: "tech" }, { id: "3", type: "expense", budgetNodeId: "tech" }] } as unknown as FinanceOverview;
+    expect(rankedCategories(more, "expense").map((o) => o.value)).toEqual(["tech", "mt", "team", "dh"]);
   });
 });

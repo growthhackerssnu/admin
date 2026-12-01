@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { getAuthenticatedMember } from "./auth";
 import { ApiError, errorBody } from "./errors";
+import { LlmLimitExceededError } from "./listup/aiUsage";
 
 export type ApiContext<P = Record<string, string>> = {
   member: MemberWithOpsRoles;
@@ -36,7 +37,11 @@ export function withApiHandler<P = Record<string, string>>(handler: RouteHandler
         return NextResponse.json(errorBody(err, requestId), { status: err.status });
       }
       console.error(`[${requestId}]`, err);
-      const fallback = new ApiError("INTERNAL_ERROR", "예기치 못한 오류가 발생했습니다.");
+      // 월 LLM 한도에 막힌 호출은 이유를 그대로 보여준다(관리자가 [비용] 탭에서 한도를 올린다).
+      const fallback =
+        err instanceof LlmLimitExceededError
+          ? new ApiError("SERVICE_UNAVAILABLE", err.message, { retryable: false })
+          : new ApiError("INTERNAL_ERROR", "예기치 못한 오류가 발생했습니다.");
       return NextResponse.json(errorBody(fallback, requestId), { status: fallback.status });
     }
   };

@@ -164,6 +164,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | `company_persons`, `contact_channels`, `candidate_contacts` | 관계자·연락 창구·후보별 창구 평가 | 아니오 (연락처) |
 | `research_tasks` | 비동기 조사 작업. error는 재시도 필터를 위해 세 컬럼으로 펴뒀다 | 미정 |
 | `ai_usage_events` | Gemini 호출별 토큰·검색 사용량(append-only). portal 관리자 비용 화면은 이 표를 직접 읽지 않고 `src/dh/lib/listup/aiUsage.ts`의 합계 함수만 쓴다 | 아니오 |
+| `ai_usage_settings` | LLM 월 사용 한도(USD, NULL이면 제한 없음)와 50% 알림을 보낸 달. `id="dh"` 한 행만 쓴다. 관리자 [비용] 탭이 `aiUsage.ts`의 함수로 읽고 쓴다 | 아니오 |
 
 #### 수집(Collection) — human review 파이프라인
 

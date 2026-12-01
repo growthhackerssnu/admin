@@ -1,4 +1,11 @@
-import { summarizeAiUsage, firstAiUsageAt } from "@/dh/lib/listup/aiUsage";
+import {
+  envRate as rate,
+  firstAiUsageAt,
+  llmCostUsd,
+  llmRates,
+  summarizeAiUsage,
+  utcMonthStart,
+} from "@/dh/lib/listup/aiUsage";
 import { LISTUP_GEMINI_MODEL } from "@/dh/lib/listup/gemini";
 
 // 관리자 비용 화면의 집계. gh-adminpage에는 결제 내보내기(BigQuery)가 없어서 청구
@@ -12,13 +19,6 @@ const REGIONS = (process.env.GCP_REGIONS ?? "asia-northeast3,asia-northeast1")
   .split(",")
   .map((region) => region.trim())
   .filter(Boolean);
-
-function rate(name: string, fallback: number) {
-  const value = Number(process.env[name]);
-  return process.env[name] && Number.isFinite(value) && value >= 0
-    ? value
-    : fallback;
-}
 
 export function costRates() {
   return {
@@ -36,10 +36,8 @@ export function costRates() {
     registryFreeGb: rate("COST_REGISTRY_FREE_GB", 0.5),
     secretVersionMonthUsd: rate("COST_SECRET_VERSION_MONTH_USD", 0.06),
     secretFreeVersions: rate("COST_SECRET_FREE_VERSIONS", 6),
-    // 리스트업 로컬 관측(localObservability.ts)과 같은 변수 이름을 쓴다.
-    llmInputPerMillionUsd: rate("LISTUP_INPUT_COST_PER_MILLION_USD", 0.3),
-    llmOutputPerMillionUsd: rate("LISTUP_OUTPUT_COST_PER_MILLION_USD", 2.5),
-    llmWebSearchCallUsd: rate("LISTUP_WEB_SEARCH_CALL_COST_USD", 0.014),
+    // LLM 단가는 월 한도 판정과 같은 값을 쓴다(aiUsage.ts).
+    ...llmRates(),
   };
 }
 
@@ -249,7 +247,7 @@ function formatNumber(value: number, digits = 0) {
 // 이번 달(UTC) 1일부터 지금까지의 추정 비용. 저장 비용처럼 월 단위로 붙는 항목은
 // 지난 날짜 비율만큼 나눠 담고, forecastUsd는 같은 속도로 한 달을 채운 값이다.
 export async function estimateMonthToDateCosts(now = new Date()) {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const start = utcMonthStart(now);
   const nextMonth = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
   );
@@ -372,10 +370,7 @@ export async function estimateMonthToDateCosts(now = new Date()) {
       category: "llm",
       name: `Gemini (${usage.model})`,
       usage: `호출 ${formatNumber(usage.calls)}회 · 입력 ${formatNumber(usage.inputTokens)} · 출력 ${formatNumber(usage.outputTokens)} 토큰 · 검색 ${formatNumber(usage.webSearchCalls)}회`,
-      costUsd:
-        (usage.inputTokens / 1_000_000) * rates.llmInputPerMillionUsd +
-        (usage.outputTokens / 1_000_000) * rates.llmOutputPerMillionUsd +
-        usage.webSearchCalls * rates.llmWebSearchCallUsd,
+      costUsd: llmCostUsd(usage, rates),
     });
   }
 

@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { recordAiUsage } from "./aiUsage";
+import { assertLlmWithinLimit, recordAiUsage } from "./aiUsage";
 import type { AiCallMetric } from "./localObservability";
 
 export const LISTUP_GEMINI_MODEL =
@@ -92,6 +92,8 @@ async function groundedSearch(
   required: boolean,
   options: CallOptions,
 ): Promise<WebSearchResult> {
+  // 월 한도는 기록(onComplete) 전에 막는다 — 막힌 호출은 사용량이 없다.
+  await assertLlmWithinLimit();
   const onComplete = tracked(operation, options);
   const startedMs = performance.now();
   // 검색 없이 답해서 거절한 호출도 토큰은 청구되므로 실패 기록에 사용량을 남긴다.
@@ -150,6 +152,7 @@ export async function runStructuredOutput<T>(
   schema: Record<string, unknown>,
   options: CallOptions = {},
 ) {
+  await assertLlmWithinLimit();
   const onComplete = tracked("structured_output", options);
   const startedMs = performance.now();
   try {

@@ -7,3 +7,28 @@
   width: 300px;
   max-width: calc(100vw - 48px);
 }
+
+/* 기수 단위 alumni 전환 대상: 사진·이름·직책 세로 목록 */
+.alumni-targets {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.alumni-targets li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.alumni-targets li:last-child {
+  border-bottom: 0;
+}
+.alumni-targets .meta {
+  margin-top: 0;
+}

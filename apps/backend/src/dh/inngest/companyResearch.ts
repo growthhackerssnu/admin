@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { enqueueResearchTask } from "@/dh/lib/listup/tasks";
 import type { ResultRef } from "@/dh/lib/listup/types";
 import { LocalTaskReporter } from "@/dh/lib/listup/localObservability";
+import { LlmLimitExceededError } from "@/dh/lib/listup/aiUsage";
 import { notifyWorker } from "@/dh/inngest/client";
 import {
   runStructuredOutput,
@@ -527,6 +528,11 @@ export async function executeCompanyResearchTask(
           ] as Prisma.InputJsonValue,
         },
       });
+      // 월 LLM 한도에 막혔으면 그 안내를 그대로 남긴다(재시도하지 않는 오류다).
+      const limited = searchOutputs.find((output) =>
+        output.status === "rejected" && output.reason instanceof LlmLimitExceededError,
+      );
+      if (limited?.status === "rejected") throw limited.reason;
       const quotaExceeded = searchOutputs.some((output) =>
         output.status === "rejected" &&
         /RESOURCE_EXHAUSTED|\b429\b/.test(String(output.reason)),
@@ -852,7 +858,7 @@ export async function markCompanyResearchFailed(
     where: { id: taskId, type: "company_research", status: "running" },
     data: {
       status: "failed",
-      errorCode: /Gemini 조사 사용량 한도/.test(message) ? "AI_QUOTA_EXHAUSTED" : "SERVICE_UNAVAILABLE",
+      errorCode: /Gemini 조사 사용량 한도|LLM 사용 한도/.test(message) ? "AI_QUOTA_EXHAUSTED" : "SERVICE_UNAVAILABLE",
       errorMessage: message,
       errorRetryable: task?.pipeline === "human_review",
       finishedAt: new Date(),
