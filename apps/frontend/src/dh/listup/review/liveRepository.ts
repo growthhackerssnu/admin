@@ -119,7 +119,7 @@ const claimLabels: Record<string, string> = {
   target_customer: "주요 고객",
   revenue_model: "수익 모델",
   user_journey: "사용자 여정",
-  recent_change: "최근 변화",
+  recent_change: "관련 기사",
   public_challenge: "공개된 과제",
 };
 

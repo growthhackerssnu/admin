@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  SEARCHED_CATEGORIES,
   buildGapSearch,
-  buildResearchSearches,
   claimsFromExtraction,
   formatClaimContent,
   hasCompanyName,
+  homepageInfoLinks,
   isAboutCompany,
+  missingCategories,
   publishedAtFromHtml,
   selectResearchUrls,
   validExtractedClaims,
@@ -19,18 +21,38 @@ const company = {
 };
 
 describe("company research search limits", () => {
-  it("uses two focused search requests for a new company", () => {
-    expect(buildResearchSearches(company, [])).toHaveLength(2);
+  it("needs a search only when a searched category is missing", () => {
+    const full = SEARCHED_CATEGORIES.map((category) => ({ category }));
+    expect(missingCategories(full, SEARCHED_CATEGORIES)).toEqual([]);
+    expect(missingCategories([{ category: "product_service" }], SEARCHED_CATEGORIES)).toEqual([
+      "target_customer",
+      "revenue_model",
+      "recent_change",
+    ]);
   });
 
-  it("skips profile search for a verified website and uses the human request", () => {
-    const searches = buildResearchSearches(
+  it("asks for one or two recent news articles in the same search", () => {
+    const input = buildGapSearch(company, ["revenue_model", "recent_change"]);
+    expect(input).toContain("관련 기사");
+    expect(input).toContain("one or two news articles");
+    expect(input).toContain("at most two search queries");
+  });
+
+  it("asks for the homepage in the same search only when it is unknown", () => {
+    expect(buildGapSearch(company, ["revenue_model"])).toContain("공식 홈페이지");
+    expect(
+      buildGapSearch({ ...company, websiteUrl: "https://example.com" }, ["revenue_model"]),
+    ).not.toContain("공식 홈페이지");
+  });
+
+  it("folds a human research request into the single search", () => {
+    const input = buildGapSearch(
       { ...company, websiteUrl: "https://example.com" },
+      [],
       ["pricing model"],
     );
-    expect(searches).toHaveLength(1);
-    expect(searches[0]?.key).toBe("followup");
-    expect(searches[0]?.input).toContain("pricing model");
+    expect(input).toContain("pricing model");
+    expect(input).not.toContain("수익 모델");
   });
 
   it("reads no more than six distinct direct URLs", () => {
@@ -58,6 +80,7 @@ describe("claim evidence checks", () => {
     publishedAt: null,
     text: "Example Labs sells a subscription analytics product.",
     entityMatched: true,
+    sourceKey: "Official website",
   };
   const names = ["Example Labs"];
 
@@ -163,5 +186,31 @@ describe("company name matching", () => {
     expect(isAboutCompany("남도마켓 시리즈A 유치", "투자 소식", ["남도마켓"])).toBe(true);
     expect(isAboutCompany("기관 공지", "남도마켓은 ... 남도마켓의 ...", ["남도마켓"])).toBe(true);
     expect(isAboutCompany("기관 공지", "참여 기업: 가나, 남도마켓, 다라", ["남도마켓"])).toBe(false);
+  });
+});
+
+describe("homepage info links", () => {
+  const html = `
+    <a href="/about">회사소개</a>
+    <a href="https://www.example.com/pricing">Pricing</a>
+    <a href="/blog/post-1">고객 사례</a>
+    <a href="/careers">채용</a>
+    <a href="https://other.com/about">파트너</a>
+    <a href="/brochure.pdf">서비스 소개서</a>
+    <a href="/">홈</a>
+    <a href="/about#team">팀</a>`;
+
+  it("keeps same-domain about, pricing, and customer pages up to the limit", () => {
+    expect(homepageInfoLinks(html, "https://example.com/")).toEqual([
+      "https://example.com/about",
+      "https://www.example.com/pricing",
+      "https://example.com/blog/post-1",
+    ]);
+  });
+
+  it("matches Korean paths and respects a smaller limit", () => {
+    expect(
+      homepageInfoLinks('<a href="/%EC%84%9C%EB%B9%84%EC%8A%A4">x</a><a href="/about">y</a>', "https://example.com", 1),
+    ).toEqual(["https://example.com/%EC%84%9C%EB%B9%84%EC%8A%A4"]);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  normalizeHomepageUrl,
   parseTipsFiltersResponse,
   parseTipsListResponse,
   tipsDetailUrl,
@@ -89,5 +90,14 @@ describe("TIPS public API collection", () => {
   it("falls back to a generic summary when nothing is available", () => {
     const company = toTipsCompany({ id: "3", name: "빈정보기업" }, {});
     expect(company.summary).toBe("TIPS 선정기업");
+    expect(company.homepageUrl).toBeNull();
+  });
+
+  it("keeps the registered homepage and adds https when the scheme is missing", () => {
+    expect(toTipsCompany({ id: "4", name: "가나", homepageUrl: " www.gana.co.kr " }, {}).homepageUrl)
+      .toBe("https://www.gana.co.kr/");
+    expect(normalizeHomepageUrl("http://gana.kr/about")).toBe("http://gana.kr/about");
+    expect(normalizeHomepageUrl("없음")).toBeNull();
+    expect(normalizeHomepageUrl("-")).toBeNull();
   });
 });
