@@ -16,7 +16,7 @@ import { PersonName } from "@/components/ui/person-avatar";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
 import { localDate } from "../listup/review/crm";
 import { AssignDialog, NextActionDialog, copyText } from "./SalesDialogs";
-import { SeasonPicker, GoalCard, SalesTabs } from "./SalesParts";
+import { PrioritySelect, SeasonPicker, GoalCard, SalesTabs } from "./SalesParts";
 import {
   actionOf,
   addDays,
@@ -37,7 +37,7 @@ const SHOW = 5;
 export function SalesHome() {
   const role = useAppRole();
   const navigate = useNavigate();
-  const { api, board, error, reload, season, pickSeason, people } = useSales();
+  const { api, board, setBoard, error, reload, season, pickSeason, people } = useSales();
   const [done, setDone] = useState<Deal | null>(null);
   const [assign, setAssign] = useState<Deal | null>(null);
   const [adding, setAdding] = useState(false);
@@ -117,13 +117,21 @@ export function SalesHome() {
                           <div key={deal.id} className="sales-row">
                             <div className="sales-row-body">
                               <div className="sales-row-title">
-                                <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-company">{deal.company.name}</Link>
+                                <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-company" title={deal.company.name}>{deal.company.name}</Link>
                                 <WorkspaceStatus tone="info">{shortSource[deal.source]}</WorkspaceStatus>
-                                <WorkspaceStatus>우선 {deal.priority ?? "-"}</WorkspaceStatus>
+                                <PrioritySelect
+                                  compact
+                                  label={`${deal.company.name} 우선순위`}
+                                  value={deal.priority}
+                                  onSave={async (priority) => {
+                                    await api.patch(deal.id, { priority });
+                                    setBoard((b) => b && { ...b, deals: b.deals.map((d) => (d.id === deal.id ? { ...d, priority } : d)) });
+                                  }}
+                                />
                                 <span className="sales-muted">{stageText(deal)}</span>
-                                <span className="sales-muted"><PersonName name={deal.owner.name} photo={photoOf(deal.owner.id)} size={16} /></span>
+                                <span className="sales-muted sales-row-owner"><PersonName name={deal.owner.name} photo={photoOf(deal.owner.id)} size={16} /></span>
                               </div>
-                              <span className="sales-row-action">{actionOf(deal)}</span>
+                              <span className="sales-row-action sales-clamp" title={actionOf(deal)}>{actionOf(deal)}</span>
                               <span className="sales-when" data-tone={when.tone}>{when.text}</span>
                             </div>
                             <div className="sales-row-buttons">
@@ -156,7 +164,7 @@ export function SalesHome() {
                           <strong>{d.getDate()}</strong>
                         </div>
                         <div className="sales-meeting-body">
-                          <strong>{m.company.name} · {meetingLabel(m.occurredAt).split(" ").pop()}</strong>
+                          <strong className="sales-ellipsis" title={m.company.name}>{m.company.name} · {meetingLabel(m.occurredAt).split(" ").pop()}</strong>
                           <span className="sales-muted">{m.attendees.length ? `${m.attendees[0]}${m.attendees.length > 1 ? ` 외 ${m.attendees.length - 1}명` : ""}` : (m.owner ?? "참석자 미정")}</span>
                           <span className="sales-when" data-tone={m.researcher ? "success" : "danger"}>{m.researcher ? `사전조사 ${m.researcher}` : "사전조사 담당자 없음"}</span>
                         </div>
@@ -170,7 +178,7 @@ export function SalesHome() {
                   {!board.rehire.length && <p className="sales-muted">모두 이번 시즌 컨택이 있어요.</p>}
                   {board.rehire.map((r) => (
                     <div key={r.company.id} className="sales-rehire">
-                      <span>{r.company.name}</span>
+                      <span className="sales-ellipsis" title={r.company.name}>{r.company.name}</span>
                       <span className="sales-muted">{r.last}</span>
                       <Button
                         variant="outline"
@@ -209,7 +217,7 @@ export function SalesHome() {
                   <h2>무산 사유 · 이번 시즌</h2>
                   {!board.lost.length && <p className="sales-muted">무산된 곳이 없어요.</p>}
                   {board.lost.map((l) => (
-                    <div key={l.reason} className="sales-lost"><span>{l.reason}</span><strong>{l.count}</strong></div>
+                    <div key={l.reason} className="sales-lost"><span className="sales-ellipsis" title={l.reason}>{l.reason}</span><strong>{l.count}</strong></div>
                   ))}
                 </section>
               </aside>

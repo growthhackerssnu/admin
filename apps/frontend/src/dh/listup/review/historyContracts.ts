@@ -1,3 +1,4 @@
+import type { CompanyProfileData } from "../../sales/salesApi";
 import type { CreateProjectPayload } from "../../../projects/lib/projectForm";
 import type { CrmApi } from "./crm";
 import { validRecipient, type Actor, type Recipient } from "./contracts";
@@ -96,6 +97,8 @@ export interface HistoryListSummary {
   wonWithoutProjectCount?: number;
   /** 기업 관리 전체 목록에서 수주 기록이 있는 기업. 프로젝트 건수만으로는 수주 기업을 알 수 없다. */
   hasWon?: boolean;
+  /** 가장 최근 컨택(수주 관리 시즌 보드의 카드). 목록에서 단계·우선순위를 보고 바꾼다. */
+  engagement?: { id: string; stage: string | null; priority: string | null; owner: Actor | null } | null;
   currentWork: HistoryWorkSummary | null;
 }
 export interface HistoryCompany {
@@ -103,6 +106,8 @@ export interface HistoryCompany {
   name: string;
   description: string;
   research: string | null;
+  /** 기업 상세 맨 위 "이 기업은"(대협봇 기업 정보·사전조사). 상세를 불러와야 채워진다. */
+  profile?: CompanyProfileData | null;
   contacts: HistoryRecipient[];
   sends: HistorySend[];
   projects: HistoryProject[];

@@ -91,10 +91,11 @@
 .sales-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3) var(--ds-space-4); padding: var(--ds-space-3) var(--ds-space-5); border-bottom: 1px solid var(--ds-gray-200); }
 .sales-row:last-of-type { border-bottom: 0; }
 .sales-row-body { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.sales-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap); }
-.sales-company { word-break: keep-all; color: var(--ds-text-strong) !important; font-weight: 600; text-decoration: none; }
+.sales-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap); min-width: 0; }
+.sales-company { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ds-text-strong) !important; font-weight: 600; text-decoration: none; }
+.sales-row-owner { min-width: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sales-company:hover { text-decoration: underline; }
-.sales-row-action { color: var(--ds-text-strong); overflow-wrap: anywhere; }
+.sales-row-action { color: var(--ds-text-strong); overflow-wrap: anywhere; word-break: keep-all; }
 .sales-row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .sales-when { font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
 .sales-when[data-tone="danger"] { color: var(--sales-danger); }
@@ -117,14 +118,15 @@
 .sales-meeting-body strong { color: var(--ds-text-strong); }
 .sales-rehire { display: flex; align-items: center; gap: var(--layout-label-gap); }
 .sales-rehire > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.sales-lost { display: flex; justify-content: space-between; }
+.sales-lost { display: flex; justify-content: space-between; gap: var(--layout-label-gap); }
+.sales-meeting-body strong { max-width: 100%; }
 
 /* 파이프라인 */
 .sales-filters { display: flex; flex-wrap: wrap; gap: var(--layout-label-gap); }
 .sales-filter { height: 30px; padding: 0 10px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); color: var(--ds-gray-700); font: inherit; font-size: var(--ds-type-caption); cursor: pointer; }
 .sales-filter[aria-pressed="true"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); font-weight: 600; }
 .sales-pipeline-page > .sales-muted { margin: 0; }
-.sales-board { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)) minmax(170px, 190px); gap: var(--ds-space-3); overflow-x: auto; padding-bottom: var(--ds-space-1); align-items: start; }
+.sales-board { display: grid; grid-template-columns: repeat(4, minmax(232px, 1fr)) minmax(176px, 196px); gap: var(--ds-space-3); overflow-x: auto; padding-bottom: var(--ds-space-1); align-items: start; }
 .sales-column { display: flex; flex-direction: column; gap: var(--layout-label-gap); min-width: 0; padding: var(--ds-space-3); border-radius: var(--radius); background: var(--ds-surface-canvas); border: 1px solid var(--ds-gray-200); outline: 2px dashed transparent; outline-offset: -2px; transition: outline-color 120ms ease, background 120ms ease; }
 .sales-column[data-drop] { outline-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); }
 .sales-column-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--layout-label-gap); }
@@ -140,14 +142,86 @@
 .sales-deal[data-tone="warning"] { border-color: color-mix(in srgb, var(--sales-warning) 45%, var(--border)); }
 .sales-deal[data-tone="info"] { border-color: color-mix(in srgb, var(--sales-info) 35%, var(--border)); }
 .sales-deal[data-tone="success"] { border-color: color-mix(in srgb, var(--sales-success) 45%, var(--border)); }
-.sales-deal-head { display: flex; align-items: center; gap: 6px; }
+/* 카드 머리: 이름은 두 줄까지(넘치면 말줄임, 전체는 title), 메뉴 단추는 늘 오른쪽 위. 칩은 이름 옆이 아니라 아랫줄에 둬서
+   좁은 칸에서도 이름이 한 글자씩 꺾이지 않게 한다. */
+.sales-deal-head { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
 .sales-deal-head > button:last-child { margin: -4px -8px -4px 0; flex: none; }
-.sales-deal-name { flex: 1; min-width: 0; word-break: keep-all; color: var(--ds-text-strong) !important; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.sales-deal-name {
+  flex: 1; min-width: 0; color: var(--ds-text-strong) !important; font-weight: 600; line-height: 1.4; text-decoration: none;
+  word-break: keep-all; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
 .sales-deal-name:hover { text-decoration: underline; }
-.sales-deal-line { color: var(--ds-gray-800); font-size: var(--ds-type-caption); overflow-wrap: anywhere; }
+.sales-deal-line { color: var(--ds-gray-800); font-size: var(--ds-type-caption); line-height: 1.5; overflow-wrap: anywhere; min-width: 0; }
 .sales-deal-line[data-tone="danger"] { color: var(--sales-danger); }
-.sales-deal-meta { display: flex; align-items: center; gap: 6px; color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
-.sales-deal-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sales-deal-line[data-empty] { color: var(--sales-warning); }
+.sales-deal-next { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sales-deal-meta { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); white-space: nowrap; }
+.sales-deal-meta > :first-child { flex: none; }
+.sales-deal-owner { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; color: var(--ds-gray-800); }
+.sales-deal-meta-rest { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sales-deal-meta-rest::before { content: "·"; margin-right: 6px; }
+.sales-deal-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.sales-deal-chips > * { max-width: 100%; }
+
+/* 넘치는 글: 두 줄 말줄임 / 한 줄 말줄임(전체 글은 title로). */
+.sales-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.sales-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 우선순위 고르기: 상태 배지와 같은 높이·모서리의 작은 선택 단추. 1·2는 진하게, 4·5는 흐리게. */
+.sales-page .sales-priority[data-slot="select-trigger"],
+.cp-page .sales-priority[data-slot="select-trigger"],
+.sales-priority[data-slot="select-trigger"] {
+  width: auto; flex: none; height: 28px; gap: 4px; padding: 0 6px 0 8px; border-color: var(--ds-gray-200); border-radius: var(--radius-sm);
+  background: var(--background); box-shadow: none; color: var(--ds-gray-800); font-size: var(--ds-type-caption); font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sales-priority[data-slot="select-trigger"][data-compact] { height: 22px; padding: 0 4px 0 6px; }
+.sales-priority[data-compact] svg { width: 12px; height: 12px; }
+.sales-priority[data-slot="select-trigger"]:hover { border-color: var(--ds-gray-400); }
+.sales-priority[data-slot="select-trigger"][data-level="1"],
+.sales-priority[data-slot="select-trigger"][data-level="2"] { color: var(--ds-text-strong); border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); }
+.sales-priority[data-slot="select-trigger"][data-level="4"],
+.sales-priority[data-slot="select-trigger"][data-level="5"],
+.sales-priority[data-slot="select-trigger"][data-level="none"] { color: var(--ds-gray-600); font-weight: 500; }
+
+/* 파이프라인 도구 줄: 보기(시즌 보드 / 기업 목록) · 검색 · 빠른 필터 · 담당자 */
+.sales-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap) var(--ds-space-3); min-width: 0; }
+.sales-search { flex: 0 1 260px; min-width: 160px; box-shadow: none; border-color: var(--ds-gray-200); }
+.sales-lens { display: inline-flex; flex: none; padding: 2px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); }
+.sales-lens a {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: var(--radius-sm);
+  color: var(--ds-gray-700) !important; font-size: var(--ds-type-caption); font-weight: 500; text-decoration: none; white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.sales-lens a:hover { color: var(--ds-text-strong) !important; }
+.sales-lens a[aria-current="page"] { background: var(--ds-gray-100); color: var(--ds-text-strong) !important; font-weight: 600; }
+.sales-lens a:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 1px; }
+
+/* 이 기업은(기업 상세·컨택 상세 맨 위): 한 줄 소개를 크게, 사전조사는 질문-답 두 칸 목록, 출처는 작은 링크. */
+.cp { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-5); min-width: 0; }
+.cp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--layout-label-gap) var(--ds-space-3); }
+.app-shell-layout .app-shell-content .sales-page .cp-title, .cp-title { margin: 0; color: var(--ds-text-strong); font-size: var(--ds-type-subtitle-1); font-weight: 700; line-height: 1.4; }
+.cp-site { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; max-width: 100%; min-width: 0; overflow: hidden; color: var(--ds-link) !important; font-size: var(--ds-type-caption); text-overflow: ellipsis; white-space: nowrap; }
+.cp-lead { margin: 0; max-width: 68ch; color: var(--ds-text-strong); font-size: var(--ds-type-body-1); font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; word-break: keep-all; }
+.cp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.cp-claims { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ds-space-2) var(--ds-space-4); margin: 0; }
+.cp-claims > div { display: contents; }
+.cp-claims dt { color: var(--ds-gray-700); font-size: var(--ds-type-caption); line-height: 1.7; white-space: nowrap; }
+.cp-claims dd { margin: 0; max-width: 72ch; color: var(--ds-gray-900); line-height: 1.6; overflow-wrap: anywhere; word-break: keep-all; }
+.cp-basis { color: var(--ds-gray-600); font-size: var(--ds-type-caption); }
+.cp-cite { margin-left: 6px; color: var(--ds-link) !important; font-size: var(--ds-type-caption); white-space: nowrap; }
+.cp-more { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--ds-gray-800); font: inherit; font-size: var(--ds-type-caption); cursor: pointer; }
+.cp-more:hover { color: var(--ds-text-strong); text-decoration: underline; }
+.cp-more:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.cp-foot { display: flex; flex-direction: column; gap: 4px; padding-top: var(--ds-space-3); border-top: 1px solid var(--ds-gray-200); color: var(--ds-gray-700); font-size: var(--ds-type-caption); overflow-wrap: anywhere; }
+.cp-foot a { color: var(--ds-link) !important; }
+.cp-empty { margin: 0; max-width: 68ch; color: var(--ds-gray-700); line-height: 1.6; }
+@media (max-width: 520px) {
+  .cp-claims { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .cp-claims dd { margin-bottom: var(--ds-space-2); }
+  .cp-site { margin-left: 0; }
+}
 
 /* 컨택 상세 */
 .sales-deal-meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--ds-type-caption); }
@@ -183,3 +257,15 @@
   .sales-board { grid-template-columns: repeat(5, minmax(240px, 82vw)); scroll-snap-type: x mandatory; }
   .sales-column { scroll-snap-align: start; }
 }
+
+/* 파이프라인 → 기업 목록(예전 기업 관리 화면을 같은 페이지 머리·탭 안에 그린다) */
+.hw-page .hw-data-region { padding: 0; }
+.hw-page .hw-table-tools { padding-bottom: var(--layout-field-gap); }
+.hw-page .page-header__subtitle:empty { display: none; }
+.hw-deal-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+@media (max-width: 720px) {
+  .sales-search { flex: 1 1 100%; }
+  .sales-toolbar .sales-filters { width: 100%; }
+}
+.hw-drawer .cp { padding: 0 0 var(--ds-space-4); border-bottom: 1px solid var(--ds-gray-200); }

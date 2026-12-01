@@ -18,11 +18,6 @@
   flex-direction: column;
   padding: var(--layout-group-gap);
 }
-/* 수주 관리 탭 줄(오늘 할 일 · 파이프라인 · 기업). 기업 관리를 수주 관리의 기업 탭으로 합쳤다. */
-.hw-sales-tabs {
-  flex-shrink: 0;
-  padding: 0 var(--layout-group-gap);
-}
 .hw-table-tools {
   display: flex;
   align-items: center;

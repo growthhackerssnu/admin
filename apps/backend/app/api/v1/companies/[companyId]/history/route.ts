@@ -5,6 +5,7 @@ import { serializeOutcomeEvent } from "@/dh/lib/humanReview/outcome";
 import { ApiError } from "@/dh/lib/errors";
 import { decodeCursor, encodeCursor, parseLimit } from "@/dh/lib/pagination";
 import { prisma } from "@/lib/prisma";
+import { companyProfile } from "@/dh/lib/crm/companyProfile";
 
 type Actor = { id: string; displayName: string } | null;
 const actorOf = (member: Actor) => (member ? { id: member.id, name: member.displayName } : null);
@@ -27,13 +28,17 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (req, { mem
     companyId: params.companyId,
     ...(roundFilter ? { acquisitionRoundId: roundFilter } : {}),
   };
-  const [company, outreaches, research, currentRow] = await Promise.all([
+  const [company, outreaches, research, currentRow, evidence] = await Promise.all([
     prisma.company.findUnique({
       where: { id: params.companyId },
       select: {
         id: true,
         name: true,
         product: true,
+        domain: true,
+        websiteUrl: true,
+        canonicalDomain: true,
+        industryCodes: true,
         contacts: {
           orderBy: { createdAt: "asc" },
           include: { endpoints: { where: { contactId: { not: null } }, orderBy: { createdAt: "asc" } } },
@@ -53,7 +58,7 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (req, { mem
     prisma.companyResearch.findFirst({
       where: { companyId: params.companyId },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      include: { claims: { orderBy: { id: "asc" }, take: 6 } },
+      include: { claims: { orderBy: { id: "asc" } } },
     }),
     // 진행 중인 회차의 작업. 회차 id를 먼저 조회하지 않고 관계 조건으로 한 번에 찾는다.
     prisma.outreach.findFirst({
@@ -62,6 +67,14 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (req, { mem
         owner: { select: { id: true, displayName: true } },
         acquisitionRound: { select: { endedAt: true } },
       },
+    }),
+    // 대협봇 조사 출처(사전조사 주장이 가리키는 것 포함). 같은 묶음으로 보내 왕복을 늘리지 않는다.
+    // ponytail: 기업당 출처는 수십 개라 최근 50개로 자른다. 주장이 더 오래된 출처를 가리키면 그 링크만 빠진다.
+    prisma.evidence.findMany({
+      where: { companyId: params.companyId },
+      orderBy: [{ retrievedAt: "desc" }, { id: "desc" }],
+      take: 50,
+      select: { id: true, url: true, title: true, sourceKey: true, publishedAt: true },
     }),
   ]);
   if (!company) throw new ApiError("NOT_FOUND", "기업을 찾을 수 없습니다.");
@@ -138,7 +151,8 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (req, { mem
             address: endpoint.address,
           })),
         ),
-        researchSummary: research?.claims.length ? research.claims.map((claim) => claim.content).join("\n") : null,
+        researchSummary: research?.claims.length ? research.claims.slice(0, 6).map((claim) => claim.content).join("\n") : null,
+        profile: companyProfile(company, research, evidence),
         events: items,
         currentWork: currentRow
           ? buildCurrentWork(
