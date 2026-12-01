@@ -13,9 +13,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
+import { PageHeader } from "@/components/ui/page-header";
+import { PersonName } from "@/components/ui/person-avatar";
 import { activityLabels, localDateTime, priorityLabels, sourceLabels, type Activity, type CompanyCrm, type Priority } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
-import { MoveDialog, NextActionDialog, ResearcherDialog, copyText } from "./SalesDialogs";
+import { AssignDialog, MoveDialog, NextActionDialog, copyText } from "./SalesDialogs";
 import {
   SalesApi,
   addDays,
@@ -47,7 +50,8 @@ const day = (iso: string) => {
 };
 const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 
-// ③ 컨택 상세 — 한 컨택의 단계·다음 할 일·타임라인·상대 담당자·기업 이력. 기업 관리 오른쪽 패널의 전체 화면판.
+// ③ 컨택 상세 — 한 컨택의 단계·다음 할 일·타임라인·담당자·상대 담당자·기업 이력.
+// 기업 정보·다른 컨택·활동 기록 고치기·기업 합치기는 수주 관리 기업 탭의 기업 상세에서 한다(링크로 연다).
 export function SalesDeal() {
   const role = useAppRole();
   const [params] = useSearchParams();
@@ -59,7 +63,7 @@ export function SalesDeal() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [people, setPeople] = useState<{ me: Actor; members: Actor[] } | null>(null);
   const [error, setError] = useState("");
-  const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher">(null);
+  const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher" | "owner">(null);
 
   const reload = useCallback(async () => {
     setError("");
@@ -78,6 +82,7 @@ export function SalesDeal() {
   useEffect(() => { void api.members().then(setPeople).catch(() => setPeople(null)); }, [api]);
 
   const engagement = crm?.engagements.find((e) => e.id === id) ?? null;
+  const photoOf = (memberId: string) => people?.members.find((m) => m.id === memberId)?.photo;
   const activities = (crm?.activities ?? []).filter((a) => a.engagementId === id);
   const deal = board?.deals.find((d) => d.id === id) ?? null;
   const now = Date.now();
@@ -107,38 +112,39 @@ export function SalesDeal() {
   return (
     <AppShell role={role} current="dhSales">
       <main className="sales-page sales-deal-page">
-        <Link to={salesPath.home(seasonOfQuarter(engagement?.targetQuarter ?? null))} className="sales-back">← 오늘 할 일</Link>
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!crm && !error && <Skeleton className="h-60 w-full" />}
         {crm && !engagement && <WorkspaceError message="이 컨택을 찾지 못했어요. 합쳐졌거나 지워졌을 수 있어요." />}
         {crm && engagement && (
           <>
-            <header className="sales-deal-header">
-              <div className="sales-deal-title">
-                <div className="sales-deal-chips">
-                  {engagement.targetQuarter && <span className="sales-pill" data-tone="accent">{seasonOfQuarter(engagement.targetQuarter)}</span>}
-                  <span className="sales-pill">출처: {sourceLabels[engagement.source]}</span>
+            <PageHeader
+              eyebrow={<Link to={salesPath.home(seasonOfQuarter(engagement.targetQuarter ?? null))} className="sales-back">← 수주 관리</Link>}
+              title={crm.company.name}
+              subtitle={
+                <div className="sales-deal-meta-line">
+                  {engagement.targetQuarter && <WorkspaceStatus tone="info">{seasonOfQuarter(engagement.targetQuarter)}</WorkspaceStatus>}
+                  <WorkspaceStatus>출처: {sourceLabels[engagement.source]}</WorkspaceStatus>
                   {engagement.priority && (
-                    <span className="sales-pill" data-tone={engagement.priority === "1" ? "success" : undefined}>
+                    <WorkspaceStatus tone={engagement.priority === "1" ? "success" : "neutral"}>
                       우선 {priorityLabels[engagement.priority as Priority].replace(/^\S+ /, `${engagement.priority} · `)}
-                    </span>
+                    </WorkspaceStatus>
                   )}
-                  {column === "lost" && <span className="sales-pill" data-tone="danger">무산</span>}
+                  {column === "lost" && <WorkspaceStatus tone="danger">무산</WorkspaceStatus>}
+                  <span>
+                    {lastTouch ? `마지막 연락 ${daysAgo(lastTouch)}일 전` : ""}
+                    {engagement.notionUrl ? <> · <a href={engagement.notionUrl} target="_blank" rel="noreferrer">노션 수주 현황과 연결됨</a></> : ""}
+                  </span>
                 </div>
-                <h1>{crm.company.name}</h1>
-                <span className="sales-muted">
-                  담당 {engagement.owner.name}
-                  {lastTouch ? ` · 마지막 연락 ${daysAgo(lastTouch)}일 전` : ""}
-                  {engagement.notionUrl ? <> · <a href={engagement.notionUrl} target="_blank" rel="noreferrer">노션 수주 현황과 연결됨</a></> : ""}
-                </span>
-              </div>
-              <div className="sales-actions">
-                <Button variant="outline" onClick={() => setDialog("note")}>메모</Button>
-                <Button variant="outline" onClick={() => setDialog("log")}>통화·메일 기록</Button>
-                <Button variant="outline" onClick={() => setDialog("template")}>템플릿 메일</Button>
-                {column !== "lost" && <Button variant="outline" className="sales-danger-button" onClick={() => setDialog("lost")}>무산 처리</Button>}
-              </div>
-            </header>
+              }
+              actions={
+                <>
+                  <Button variant="outline" onClick={() => setDialog("note")}>메모</Button>
+                  <Button variant="outline" onClick={() => setDialog("log")}>통화·메일 기록</Button>
+                  <Button variant="outline" onClick={() => setDialog("template")}>템플릿 메일</Button>
+                  {column !== "lost" && <Button variant="outline" className="sales-danger-button" onClick={() => setDialog("lost")}>무산 처리</Button>}
+                </>
+              }
+            />
 
             {column !== "lost" && (
               <ol className="sales-steps" aria-label="단계">
@@ -216,6 +222,11 @@ export function SalesDeal() {
               </div>
 
               <aside className="sales-side">
+                <section className="sales-card sales-side-card" aria-label="담당자">
+                  <h2>담당자</h2>
+                  <PersonName name={engagement.owner.name} photo={photoOf(engagement.owner.id)} />
+                  <Button variant="outline" size="sm" disabled={!people} onClick={() => setDialog("owner")}>바꾸기</Button>
+                </section>
                 <section className="sales-card sales-side-card" aria-label="상대 담당자">
                   <h2>상대 담당자</h2>
                   {contact ? (
@@ -225,14 +236,16 @@ export function SalesDeal() {
                       {contact.phone && <a href={`tel:${contact.phone}`}>전화 걸기</a>}
                     </>
                   ) : (
-                    <span className="sales-muted">아직 없어요. 기업 관리에서 상대 담당자를 추가하세요.</span>
+                    <span className="sales-muted">아직 없어요. <Link to={salesPath.companies(crm.company.id)}>기업 상세</Link>에서 상대 담당자를 추가하세요.</span>
                   )}
                 </section>
                 <section className="sales-card sales-side-card" aria-label="사전조사">
                   <h2>사전조사 담당자</h2>
-                  <span className={engagement.researcher ? undefined : "sales-when"} data-tone={engagement.researcher ? undefined : column === "meeting" ? "danger" : "muted"}>
-                    {engagement.researcher?.name ?? "미배정"}
-                  </span>
+                  {engagement.researcher ? (
+                    <PersonName name={engagement.researcher.name} photo={photoOf(engagement.researcher.id)} />
+                  ) : (
+                    <span className="sales-when" data-tone={column === "meeting" ? "danger" : "muted"}>미배정</span>
+                  )}
                   <Button variant="outline" size="sm" disabled={!people} onClick={() => setDialog("researcher")}>{engagement.researcher ? "바꾸기" : "배정하기"}</Button>
                 </section>
                 <section className="sales-card sales-side-card" aria-label="기업 이력">
@@ -249,6 +262,7 @@ export function SalesDeal() {
                   )}
                   {crm.engagements.length > 1 && <span className="sales-muted">이 기업의 다른 컨택 {crm.engagements.length - 1}건</span>}
                   <Link to="/projects" className="sales-caption">관련 과거 프로젝트 찾아 덱 만들기 →</Link>
+                  <Link to={salesPath.companies(crm.company.id)} className="sales-caption">기업 상세(정보·모든 컨택·활동 기록) 열기 →</Link>
                 </section>
                 <section className="sales-card sales-side-card" aria-label="무산될 때">
                   {column === "lost" ? (
@@ -299,14 +313,16 @@ export function SalesDeal() {
           <ActivityDialog open={dialog === "note" || dialog === "log"} kind={dialog === "note" ? "note" : "log"} onClose={() => setDialog(null)} onSubmit={add} />
           <TemplateDialog open={dialog === "template"} templates={Object.values(t)} onClose={() => setDialog(null)} />
           {people && (
-            <ResearcherDialog
-              open={dialog === "researcher"}
+            <AssignDialog
+              open={dialog === "researcher" || dialog === "owner"}
+              kind={dialog === "owner" ? "owner" : "researcher"}
               company={crm!.company.name}
               members={people.members}
-              current={engagement.researcher?.id ?? null}
+              current={dialog === "owner" ? engagement.owner : (engagement.researcher ?? null)}
               onClose={() => setDialog(null)}
               onSubmit={async (memberId) => {
-                await api.patch(id, { researcherId: memberId });
+                await api.patch(id, dialog === "owner" ? { ownerId: memberId } : { researcherId: memberId });
+                toast.success(dialog === "owner" ? "담당자를 바꿨어요." : "사전조사 담당자를 배정했어요.");
                 await reload();
               }}
             />

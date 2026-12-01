@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
+import { PersonSelect } from "@/components/ui/person-select";
+import { PersonName } from "@/components/ui/person-avatar";
 import { WorkspaceStatus, type WorkspaceTone } from "@/components/ui/workspace-status";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import type { Actor } from "./contracts";
@@ -120,6 +122,7 @@ export function CompanyCrmPanel({
         <Skeleton className="h-24 w-full" />
       </section>
     );
+  // 미팅 참석자 후보는 나도 넣는다. 담당자 후보(members)는 지금 대외협력 팀원(팀장 포함)만이다.
   const team = members.some((m) => m.id === actor.id) ? members : [actor, ...members];
   return (
     <>
@@ -184,7 +187,7 @@ export function CompanyCrmPanel({
               <EngagementCard
                 engagement={e}
                 crm={crm}
-                members={team}
+                members={members}
                 onCreateProject={onCreateProject}
                 onSave={async (patch) => {
                   await api.updateEngagement(e.id, patch);
@@ -256,7 +259,7 @@ export function CompanyCrmPanel({
         open={adding}
         onOpenChange={setAdding}
         api={api}
-        members={team}
+        members={members}
         actor={actor}
         company={{ id: crm.company.id, name: crm.company.name }}
         contacts={crm.contacts}
@@ -390,6 +393,7 @@ function EngagementCard({
       setPending(false);
     }
   };
+  // 담당자 후보: 지금 대외협력 팀원(팀장 포함). 예전 팀원이 맡고 있으면 그 사람도 보이게 둔다(새로 고를 수는 없다 — 서버가 막는다).
   const owners = members.some((m) => m.id === e.owner.id) ? members : [e.owner, ...members];
   const late = overdue(e.nextActionDueDate) && e.stage !== "completed" && e.stage !== "closed";
   return (
@@ -426,7 +430,8 @@ function EngagementCard({
             ev.preventDefault();
             const ok = await save({
               ...(e.source !== "outbound_bot" && form.source !== e.source ? { source: form.source as ManualSource } : {}),
-              ownerId: form.ownerId,
+              // 담당자는 바꿨을 때만 보낸다(서버가 지금 대외협력 팀원인지 본다. 예전 팀원이 맡던 컨택도 다른 칸은 고칠 수 있게).
+              ...(form.ownerId && form.ownerId !== e.owner.id ? { ownerId: form.ownerId } : {}),
               counterpartContactId: form.counterpartContactId === "none" ? null : form.counterpartContactId,
               nextAction: form.nextAction.trim() || null,
               nextActionDueDate: form.nextActionDueDate || null,
@@ -454,18 +459,13 @@ function EngagementCard({
             )}
             <Field>
               <FieldLabel htmlFor={`crm-owner-${e.id}`}>담당자</FieldLabel>
-              <Select disabled={pending} value={form.ownerId} onValueChange={(ownerId) => setForm({ ...form, ownerId })}>
-                <SelectTrigger id={`crm-owner-${e.id}`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="dw-select-content">
-                  {owners.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <PersonSelect
+                id={`crm-owner-${e.id}`}
+                disabled={pending}
+                value={form.ownerId || null}
+                onChange={(ownerId) => setForm({ ...form, ownerId: ownerId ?? "" })}
+                people={owners}
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor={`crm-cp-${e.id}`}>상대 담당자</FieldLabel>
@@ -513,7 +513,7 @@ function EngagementCard({
             <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setEditing(false)}>
               취소
             </Button>
-            <Button type="submit" size="sm" disabled={pending}>
+            <Button type="submit" size="sm" disabled={pending || !form.ownerId}>
               저장
             </Button>
           </div>
@@ -723,7 +723,7 @@ function ActivityForm({
             <div className="crm-chips">
               {members.map((m) => (
                 <button key={m.id} type="button" aria-pressed={ours.includes(m.id)} disabled={pending} onClick={() => setOurs(toggle(ours, m.id))}>
-                  {m.name}
+                  <PersonName name={m.name} photo={m.photo} size={16} />
                 </button>
               ))}
             </div>

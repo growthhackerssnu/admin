@@ -725,7 +725,7 @@ describe("company detail loading", () => {
   it("offers only the current external team in the owner filter but keeps everyone for names", async () => {
     const data = await repo().load(query());
     expect(request.mock.calls.map(([path]) => path)).toContain("/members?team=external");
-    expect(data.ownerFilter).toEqual([actor]);
+    expect(data.ownerFilter).toEqual([{ ...actor, photo: null }]);
     expect(data.owners?.map((owner) => owner.id)).toEqual([actor.id, "member-2"]);
   });
 

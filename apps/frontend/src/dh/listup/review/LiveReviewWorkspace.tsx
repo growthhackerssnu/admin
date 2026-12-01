@@ -46,7 +46,13 @@ export default function LiveReviewWorkspace() {
   // 설정·자동 제외된 기업은 사이드바 대외협력 묶음의 항목이라, 페이지가 직접 다른 화면과 같은 AppShell을 그린다.
   if (settingsView) return <SettingsPage repository={repository} />;
   if (params.get("view") === "auto-excluded") return <AutoExcludedPage repository={repository} />;
-  // 수주 관리(사이드바 대외협력 첫 항목): 오늘 할 일 · 시즌 파이프라인 · 컨택 상세.
+  // 예전 기업 관리 주소(view=contact-history)는 수주 관리의 기업 탭(view=sales-companies)으로 옮긴다. 나머지 주소 값은 그대로.
+  if (params.get("view") === "contact-history") {
+    const next = new URLSearchParams(params);
+    next.set("view", "sales-companies");
+    return <Navigate to={{ search: `?${next}` }} replace />;
+  }
+  // 수주 관리(사이드바 대외협력 첫 항목): 오늘 할 일 · 시즌 파이프라인 · 컨택 상세 · 기업(예전 기업 관리, ReviewWorkspace가 그린다).
   if (params.get("view") === "sales") return <SalesHome />;
   if (params.get("view") === "sales-pipeline") return <SalesPipeline />;
   if (params.get("view") === "sales-deal") return <SalesDeal />;

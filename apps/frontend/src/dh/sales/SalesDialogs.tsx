@@ -6,7 +6,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { WorkspaceCombobox } from "@/components/ui/workspace-combobox";
+import { PersonSelect } from "@/components/ui/person-select";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { ProjectCreateForm } from "../../projects/components/ProjectCreateForm";
 import { createProject } from "../../projects/api";
@@ -204,9 +204,10 @@ export function MoveDialog({
   );
 }
 
-/** 사전조사 담당자 배정. */
-export function ResearcherDialog({
+/** 담당자·사전조사 담당자 배정. 후보는 지금 대외협력 팀원(팀장 포함)이고, 서버도 같은 조건으로 막는다. */
+export function AssignDialog({
   open,
+  kind,
   company,
   members,
   current,
@@ -214,34 +215,41 @@ export function ResearcherDialog({
   onSubmit,
 }: {
   open: boolean;
+  kind: "owner" | "researcher";
   company: string;
   members: Actor[];
-  current: string | null;
+  current: Actor | null;
   onClose: () => void;
   onSubmit: (memberId: string) => Promise<void>;
 }) {
-  const [value, setValue] = useState(current ?? "");
+  const [value, setValue] = useState<string | null>(current?.id ?? null);
   const [pending, setPending] = useState(false);
-  useEffect(() => { if (open) setValue(current ?? ""); }, [open, current]);
+  useEffect(() => { if (open) setValue(current?.id ?? null); }, [open, current?.id]);
+  const label = kind === "owner" ? "담당자" : "사전조사 담당자";
+  // 예전 팀원이 맡고 있으면 이름은 보이게 둔다(다시 고를 수는 없다).
+  const people = current && !members.some((m) => m.id === current.id) ? [current, ...members] : members;
+  const changed = Boolean(value) && value !== current?.id;
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !pending && onClose()}>
       <DialogContent className="ds-workspace crm-dialog">
         <DialogHeader>
-          <DialogTitle>{company} 사전조사 담당자</DialogTitle>
-          <DialogDescription>미팅 전에 사전조사 템플릿을 채울 사람이에요.</DialogDescription>
+          <DialogTitle>{company} {label}</DialogTitle>
+          <DialogDescription>
+            {kind === "owner" ? "이 컨택을 끝까지 챙길 사람이에요." : "미팅 전에 사전조사 템플릿을 채울 사람이에요."} 지금 대외협력 팀원(팀장 포함) 중에서 골라요.
+          </DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="sales-researcher" required>담당자</FieldLabel>
-          <WorkspaceCombobox id="sales-researcher" value={value} onChange={setValue} options={members.map((m) => ({ value: m.id, label: m.name }))} />
+          <FieldLabel htmlFor="sales-assignee" required>{label}</FieldLabel>
+          <PersonSelect id="sales-assignee" value={value} onChange={setValue} people={people} emptyText="고를 수 있는 대외협력 팀원이 없어요" />
         </Field>
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={onClose}>취소</Button>
           <Button
-            disabled={pending || !value}
+            disabled={pending || !changed}
             onClick={async () => {
               setPending(true);
               try {
-                await onSubmit(value);
+                await onSubmit(value!);
                 onClose();
               } catch (e) {
                 toast.error(message(e, "배정하지 못했습니다."));

@@ -104,7 +104,7 @@ function NotionPipelineSettings({ load }: { load: (fresh?: boolean) => Promise<N
         <div>
           <h2 id="uw-notion-title">노션 수주 현황 연동</h2>
           <p>
-            노션 "프로젝트 수주 현황"과 기업 관리의 컨택을 10분마다 맞춥니다. 미팅이 잡히거나 논의 중 이상이 된 컨택,
+            노션 "프로젝트 수주 현황"과 수주 관리의 컨택을 10분마다 맞춥니다. 미팅이 잡히거나 논의 중 이상이 된 컨택,
             인바운드·소개 컨택은 노션에도 행이 생깁니다.
           </p>
         </div>

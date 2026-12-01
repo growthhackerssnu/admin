@@ -248,6 +248,25 @@ export async function memberNames(db: Tx, ids: Iterable<string>) {
 }
 
 /** 참석자·담당자 id가 실제 회원·이 기업의 상대 담당자인지 확인한다(id 목록이라 DB가 검사하지 않는다). */
+/**
+ * 지금 대외협력 팀(팀장 포함)의 활동 회원. 직책은 core.member_ops_roles에 있고 alumni로 내리면 지워지므로
+ * "활동 중 + 대외협력 팀장·팀원 직책"이 곧 지금 팀이다. GET /members?team=external(담당자 고르기 목록)과
+ * 컨택 담당자·사전조사 담당자 저장 검사가 이 조건 하나를 같이 쓴다.
+ */
+export const externalTeamWhere: Prisma.MemberWhereInput = {
+  active: true,
+  opsRoles: { some: { opsRole: { in: ["external_lead", "external_member"] } } },
+};
+
+/** 담당자·사전조사 담당자로 새로 고른 사람이 모두 지금 대외협력 팀원(팀장 포함)인지 확인한다. */
+export async function assertExternalTeam(db: Pick<Tx, "member">, memberIds: string[]) {
+  const ids = [...new Set(memberIds)];
+  if (!ids.length) return;
+  const count = await db.member.count({ where: { id: { in: ids }, ...externalTeamWhere } });
+  if (count !== ids.length)
+    throw new ApiError("VALIDATION_ERROR", "지금 활동 중인 대외협력 팀원(팀장 포함)만 담당자로 정할 수 있습니다.");
+}
+
 export async function assertPeople(
   db: Tx,
   companyId: string,

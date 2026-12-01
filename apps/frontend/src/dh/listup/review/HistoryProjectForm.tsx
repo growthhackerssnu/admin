@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { WorkspaceCombobox } from "@/components/ui/workspace-combobox";
+import { PersonSelect } from "@/components/ui/person-select";
 import type { Actor } from "./contracts";
 import {
   Select,
@@ -208,26 +208,22 @@ export function HistoryProjectForm({
           <Field>
             <FieldLabel htmlFor="hp-owner">담당자</FieldLabel>
             {members ? (
-              <WorkspaceCombobox
+              <PersonSelect
                 id="hp-owner"
                 disabled={pending}
-                value={p.ownerId ?? "none"}
+                value={p.ownerId ?? null}
                 onChange={(value) =>
                   patchProject({
-                    ownerId: value === "none" ? null : value,
+                    ownerId: value,
                     ownerName: members.find((m) => m.id === value)?.name ?? "",
                   })
                 }
-                options={[
-                  { value: "none", label: "미지정" },
-                  ...members.map((m) => ({ value: m.id, label: m.name })),
+                placeholder="미지정"
+                people={[
+                  ...members,
+                  // 명단에 없는 예전 담당자도 이름이 보이게 둔다.
                   ...(p.ownerId && !members.some((m) => m.id === p.ownerId)
-                    ? [
-                        {
-                          value: p.ownerId,
-                          label: p.ownerName || "기존 담당자",
-                        },
-                      ]
+                    ? [{ id: p.ownerId, name: p.ownerName || "기존 담당자" }]
                     : []),
                 ]}
               />

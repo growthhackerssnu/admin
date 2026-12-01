@@ -48,7 +48,7 @@ const TILE: Partial<Record<
   },
   projects: {
     en: "PARTNERSHIP",
-    desc: "프로젝트·기업 발굴·기업 관리",
+    desc: "프로젝트·기업 발굴·수주 관리",
     bg: "var(--ds-brand-700)",
     tone: "light",
   },
