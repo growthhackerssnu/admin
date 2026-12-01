@@ -241,26 +241,29 @@ export async function updateProject(
   lastLists.clear();
 }
 
-/** 백서 본문 편집용 글(서버 whitepaperBody.ts 형식). keptCount: 손대지 않는 [[보존 …]] 줄 수. */
-export interface WhitepaperBodySource {
+/** 백서 본문 편집 단위(서버 whitepaperBody.ts의 EditUnit). 고칠 수 있는 블록은 화면 블록 모양 그대로,
+ *  Notion에서만 고칠 수 있는 블록은 자리표 글(kept)과 그릴 블록(blocks). */
+export type WhitepaperEditUnit = WhitepaperBlock | { kept: string; blocks?: WhitepaperBlock[] };
+
+/** source는 편집 시작 시점의 본문 글 — 저장할 때 base로 돌려줘 그 사이 Notion에서 바뀌었는지 서버가 본다. */
+export interface WhitepaperBody {
   source: string;
-  keptCount: number;
+  units: WhitepaperEditUnit[];
 }
 
-export function getWhitepaperBody(notionPageId: string): Promise<WhitepaperBodySource> {
+export function getWhitepaperBody(notionPageId: string): Promise<WhitepaperBody> {
   return request(`/api/v1/whitepapers/${notionPageId}/body`);
 }
 
-/** base는 편집을 시작할 때 받은 source. 그 사이 Notion에서 바뀌었으면 서버가 거절한다. */
 export async function saveWhitepaperBody(
   notionPageId: string,
   userId: string,
   base: string,
-  source: string,
+  units: WhitepaperEditUnit[],
 ): Promise<void> {
   await request(`/api/v1/whitepapers/${notionPageId}/body`, {
     method: "PUT",
-    body: JSON.stringify({ base, source }),
+    body: JSON.stringify({ base, units }),
   });
   details.delete(`${userId}:${notionPageId}`);
 }

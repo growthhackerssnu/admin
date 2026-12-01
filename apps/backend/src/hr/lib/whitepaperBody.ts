@@ -10,10 +10,13 @@
 // 밑줄·취소선·글자색·멘션이 있는 글)은 "[[보존 N · …]]" 한 줄로 보여주고 손대지 않는다. 그 줄은 지우거나 고치거나
 // 순서를 바꿀 수 없다(Notion에서 고친다).
 //
+// 화면 편집기(WhitepaperEditor)는 이 글을 직접 다루지 않고 블록 모양(WhitepaperBlock, editUnits/unitsToSource)으로
+// 주고받는다. 서버가 그 블록을 같은 글로 바꿔 비교하므로 안 고친 블록은 글이 그대로다.
+//
 // 쓰기: 보존 블록 사이 구간마다 앞뒤로 같은 블록은 그대로 두고, 바뀐 가운데만 새 블록을 넣은 뒤 옛 블록을 지운다
 // (먼저 넣고 나중에 지워서, 중간에 실패해도 내용이 사라지지 않고 겹칠 뿐이다). 바뀐 블록에 달린 Notion 댓글은 사라진다.
 import { callNotionRateLimited, getNotionClient } from "./notion";
-import { listChildren, type NotionBlock } from "./whitepapers";
+import { convertBlock, listChildren, toSpans, type NotionBlock, type RichTextSpan, type WhitepaperBlock } from "./whitepapers";
 
 type RichTextItem = {
   type?: string;
@@ -37,7 +40,7 @@ const escapeText = (s: string) => s.replace(/[\\*`[\]]/g, "\\$&").replace(/<br>/
 // 되돌릴 수 없는 서식(색·밑줄·취소선·멘션·수식, 겹친 서식)이 있으면 null.
 export function richTextToInline(items: unknown): string | null {
   let out = "";
-  for (const t of (items ?? []) as RichTextItem[]) {
+  for (const t of mergeSameStyle((items ?? []) as RichTextItem[])) {
     const content = t.plain_text ?? "";
     if (!content) continue;
     const a = t.annotations ?? {};
@@ -54,6 +57,23 @@ export function richTextToInline(items: unknown): string | null {
     } else if (a.bold) out += `**${escapeText(content)}**`;
     else if (a.italic) out += `*${escapeText(content)}*`;
     else out += escapeText(content);
+  }
+  return out;
+}
+
+// 서식이 같은 이웃 조각은 하나로 친다("**a****b**" 대신 "**ab**"). 편집기는 같은 서식 글자를 늘 한 조각으로 돌려주므로,
+// 이렇게 해야 안 고친 블록의 글이 Notion에서 읽은 것과 같다.
+const styleKey = (t: RichTextItem) => {
+  const a = t.annotations ?? {};
+  return [t.type, t.href ?? "", a.bold, a.italic, a.code, a.underline, a.strikethrough, a.color ?? "default"].map(String).join("|");
+};
+function mergeSameStyle(items: RichTextItem[]): RichTextItem[] {
+  const out: RichTextItem[] = [];
+  for (const t of items) {
+    if (!t.plain_text) continue;
+    const last = out[out.length - 1];
+    if (last && t.type === "text" && styleKey(last) === styleKey(t)) out[out.length - 1] = { ...last, plain_text: last.plain_text + t.plain_text };
+    else out.push(t);
   }
   return out;
 }
@@ -367,13 +387,76 @@ export function planBodyWrite(current: SourceUnit[], nextText: string, colors: R
   return plan;
 }
 
+// --- 화면 편집기용 블록 모양 ---
+
+// 편집기와 주고받는 단위. 고칠 수 있는 블록은 화면 블록 모양 그대로(글자 서식은 굵게·기울임·코드·링크 하나씩),
+// 보존 블록은 자리표 글(kept)과 그릴 블록(blocks — 받을 때만).
+export type EditUnit = WhitepaperBlock | { kept: string; blocks?: WhitepaperBlock[] };
+
+// 고칠 수 있는 Notion 블록 → 화면 블록 모양. 색·아이콘은 페이지 공통이라 글엔 안 들어가지만 그리기 위해 아이콘은 싣는다.
+export function toEditBlock(block: NotionBlock, rows: NotionBlock[] = []): WhitepaperBlock {
+  const body = (block[block.type] ?? {}) as { rich_text?: unknown; checked?: boolean; has_column_header?: boolean; icon?: { type?: string; emoji?: string } | null };
+  if (block.type === "divider") return { type: "divider" };
+  if (block.type === "table")
+    return {
+      type: "table",
+      hasColumnHeader: Boolean(body.has_column_header),
+      rows: rows.map((r) => ((r.table_row as { cells?: unknown[] }).cells ?? []).map(toSpans)),
+    };
+  const out: WhitepaperBlock = { type: block.type, richText: toSpans(body.rich_text) };
+  if (block.type === "to_do") out.checked = Boolean(body.checked);
+  if (block.type === "callout") out.icon = body.icon?.type === "emoji" ? (body.icon.emoji ?? null) : null;
+  return out;
+}
+
+const toItems = (spans: RichTextSpan[] = []): RichTextItem[] =>
+  spans.map((s) => ({
+    type: "text",
+    plain_text: s.text,
+    href: s.href ?? null,
+    annotations: { bold: !!s.bold, italic: !!s.italic, code: !!s.code, underline: !!s.underline, strikethrough: !!s.strikethrough },
+  }));
+
+// 화면 블록 모양 → 글 한 단위(blockToText와 같은 규칙). 글로 못 옮기면 null.
+export function editBlockToText(b: WhitepaperBlock): string | null {
+  if (b.type === "table") {
+    const rows = (b.rows ?? []).map((cells, i) => ({ id: `r${i}`, type: "table_row", table_row: { cells: cells.map(toItems) } }));
+    return blockToText({ id: "", type: "table", table: { has_column_header: !!b.hasColumnHeader } }, {}, rows);
+  }
+  return blockToText({ id: "", type: b.type, [b.type]: { rich_text: toItems(b.richText), checked: b.checked } });
+}
+
+// 편집기가 보낸 단위들 → planBodyWrite가 받는 글.
+export function unitsToSource(units: EditUnit[]): string {
+  const lines = units.map((u, i) => {
+    if ("kept" in u) return u.kept;
+    const text = editBlockToText(u);
+    if (text === null) throw new BodyEditError(`${i + 1}번째 블록을 Notion 블록으로 옮길 수 없습니다(서식은 한 글자에 하나만).`);
+    if (u.type === "table" && i > 0 && "type" in units[i - 1]! && (units[i - 1] as WhitepaperBlock).type === "table")
+      throw new BodyEditError("표 두 개를 바로 붙일 수 없습니다. 사이에 빈 줄을 하나 두세요.");
+    return text;
+  });
+  return lines.join("\n");
+}
+
 // --- Notion 호출 ---
 
-export async function readBody(pageId: string): Promise<{ units: SourceUnit[]; colors: Record<string, string> }> {
+export async function readBody(pageId: string) {
   const blocks = await listChildren(pageId);
   const tableRows: Record<string, NotionBlock[]> = {};
   for (const b of blocks) if (b.type === "table") tableRows[b.id] = await listChildren(b.id);
-  return { units: blocksToSource(blocks, tableRows), colors: colorsByType(blocks) };
+  return { units: blocksToSource(blocks, tableRows), colors: colorsByType(blocks), blocks, tableRows };
+}
+
+// 편집기에 줄 단위들. 보존 블록은 상세 화면과 같은 모양으로 그려 보이도록 자식까지 읽는다.
+export async function editUnits(read: Awaited<ReturnType<typeof readBody>>): Promise<EditUnit[]> {
+  return Promise.all(
+    read.units.map(async (u, i) => {
+      const block = read.blocks[i]!;
+      if (u.kept) return { kept: u.text, blocks: (await convertBlock(block, 0)) ?? [] };
+      return toEditBlock(block, read.tableRows[block.id]);
+    }),
+  );
 }
 
 export async function writeBody(pageId: string, plan: BodyWritePlan): Promise<void> {

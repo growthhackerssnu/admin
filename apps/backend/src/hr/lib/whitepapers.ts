@@ -567,7 +567,7 @@ const TEXT_BLOCKS = new Set([
 const LINK_BLOCKS = new Set(["bookmark", "embed", "link_preview", "file", "pdf", "video"]);
 
 // 배열을 돌려주는 이유: synced_block처럼 껍데기 없이 자식만 펼쳐 넣는 경우가 있다.
-async function convertBlock(block: NotionBlock, depth: number): Promise<WhitepaperBlock[] | null> {
+export async function convertBlock(block: NotionBlock, depth: number): Promise<WhitepaperBlock[] | null> {
   const body = (block[block.type] ?? {}) as Record<string, unknown>;
 
   if (TEXT_BLOCKS.has(block.type)) {
@@ -637,7 +637,7 @@ function fileUrl(body: Record<string, unknown>): string | null {
   return file?.url ?? external?.url ?? null;
 }
 
-function toSpans(richText: unknown): RichTextSpan[] {
+export function toSpans(richText: unknown): RichTextSpan[] {
   const arr = (richText ?? []) as Array<{
     plain_text?: string;
     href?: string | null;

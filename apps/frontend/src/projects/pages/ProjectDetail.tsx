@@ -1,6 +1,6 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, App as AntApp, Descriptions, Modal, Skeleton, Typography } from "antd";
 import { LockOutlined } from "@ant-design/icons";
@@ -33,7 +33,8 @@ import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
 import { ProjectEditModal } from "../components/ProjectForm";
-import { WhitepaperEditModal } from "../components/WhitepaperEditor";
+// 편집기(ProseMirror)는 [편집]을 누를 때만 불러온다 — 보기만 하는 사람의 번들은 그대로.
+const WhitepaperEditor = lazy(() => import("../components/WhitepaperEditor"));
 
 // 프로젝트 상세(/projects/:notionPageId) — 개요(분기·산업·기술·PM·참여인원)와 홈페이지
 // 공개 소개는 누구나, 백서(내부 문서) 본문은 볼 수 있는 사람(canRead)에게만 보여준다. 못 보는 경우 서버가 본문을
@@ -126,6 +127,15 @@ export function ProjectDetail() {
 
   const pms = view.members.filter((m) => m.isPm);
   const members = view.members.filter((m) => !m.isPm);
+  const readBody = (
+    <article className="project-body notion-body section-gap">
+      {project?.blocks && project.blocks.length > 0 ? (
+        <NotionBlocks blocks={project.blocks} />
+      ) : (
+        <Typography.Text type="secondary">아직 작성된 내용이 없습니다.</Typography.Text>
+      )}
+    </article>
+  );
 
   return (
     <AppShell role={me.role} current="projects">
@@ -221,35 +231,30 @@ export function ProjectDetail() {
 
             <h2 className="project-section-title">
               백서 <span className="project-section-note">내부 문서</span>{" "}
-              {project.canEdit && project.canRead && (
+              {project.canEdit && project.canRead && !editingBody && (
                 <Button size="small" onClick={() => setEditingBody(true)}>
-                  백서 편집
+                  편집
                 </Button>
               )}
             </h2>
-            {editingBody && (
-              <WhitepaperEditModal
-                notionPageId={project.notionPageId}
-                userId={session.user.id}
-                notionUrl={project.notionUrl}
-                onClose={() => setEditingBody(false)}
-                onSaved={() => {
-                  setEditingBody(false);
-                  setReload((n) => n + 1);
-                }}
-              />
-            )}
             {project.canRead ? (
               <>
-                <article className="project-body notion-body section-gap">
-                  {project.blocks && project.blocks.length > 0 ? (
-                    <NotionBlocks blocks={project.blocks} />
-                  ) : (
-                    <Typography.Text type="secondary">
-                      아직 작성된 내용이 없습니다.
-                    </Typography.Text>
-                  )}
-                </article>
+                {editingBody ? (
+                  <Suspense fallback={readBody}>
+                    <WhitepaperEditor
+                      notionPageId={project.notionPageId}
+                      userId={session.user.id}
+                      notionUrl={project.notionUrl}
+                      readView={readBody}
+                      onClose={(saved) => {
+                        setEditingBody(false);
+                        if (saved) setReload((n) => n + 1);
+                      }}
+                    />
+                  </Suspense>
+                ) : (
+                  readBody
+                )}
                 {project.notionUrl && (
                   <a href={project.notionUrl} target="_blank" rel="noreferrer">
                     Notion 원본에서 보기 ↗
