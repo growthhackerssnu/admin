@@ -637,7 +637,7 @@ function fileUrl(body: Record<string, unknown>): string | null {
   return file?.url ?? external?.url ?? null;
 }
 
-export function toSpans(richText: unknown): RichTextSpan[] {
+function toSpans(richText: unknown): RichTextSpan[] {
   const arr = (richText ?? []) as Array<{
     plain_text?: string;
     href?: string | null;

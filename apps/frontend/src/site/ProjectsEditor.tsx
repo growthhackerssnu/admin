@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Alert, Button, Checkbox, Collapse, Drawer, Dropdown, Input, Modal, Progress, Select, Tag } from "antd";
-import type { TextAreaRef } from "antd/es/input/TextArea";
+import type { BlockEditorHandle } from "../components/editor/BlockEditor";
 import type { PublicProject, WhitepaperOption } from "./content";
 import { fetchThumbnailCandidates, uploadSiteImage } from "./api";
 import { PublicBlocks } from "../projects/components/PublicBlocks";
@@ -21,6 +21,9 @@ import {
 } from "./publicIntro";
 import "./editor.css";
 
+// 구역 본문 편집기(ProseMirror)는 처음 그릴 때 따로 불러온다 — 홈페이지 편집·프로젝트 상세를 보기만 하는 번들은 그대로.
+const IntroBodyEditor = lazy(() => import("./IntroBodyEditor"));
+
 // 프로젝트 공개 소개 편집. 여기서 고친 내용은 홈페이지(/site)와 프로젝트 앱의 "공개 소개"에 같이 쓰인다.
 // 백서(Notion) 내용은 여기에 불러오지도 보여주지도 않는다 — 연결은 제목으로 고르기만 한다.
 // 한 건 양식(PublicProjectFields)은 프로젝트 앱의 수정 요청 창에서도 같이 쓴다(projects/pages/ProjectDetail.tsx).
@@ -28,22 +31,6 @@ import "./editor.css";
 
 type EditSection = IntroSection & { key: string };
 const QUARTERS = quarterOptions().map((q) => ({ value: q, label: q }));
-
-// 커서가 있는(또는 고른) 줄마다 fn을 적용한다. 빈 줄은 건드리지 않는다.
-function editLines(el: HTMLTextAreaElement, body: string, fn: (line: string) => string) {
-  const from = body.lastIndexOf("\n", el.selectionStart - 1) + 1;
-  const end = body.indexOf("\n", el.selectionEnd);
-  const to = end < 0 ? body.length : end;
-  const lines = body.slice(from, to).split("\n").map((l) => (l.trim() ? fn(l) : l));
-  return body.slice(0, from) + lines.join("\n") + body.slice(to);
-}
-const togglePrefix = (prefix: string) => (line: string) =>
-  line.startsWith(prefix) ? line.slice(prefix.length) : prefix + line.replace(/^(- |> )/, "");
-const toggleBold = (line: string) => {
-  const [, prefix = "", rest = ""] = line.match(/^(- |> )?(.*)$/) ?? [];
-  const m = rest.match(/^\*\*(.+)\*\*$/);
-  return prefix + (m ? m[1] : `**${rest}**`);
-};
 
 /** 이미지 파일 하나 올리기(진행률·오류 포함). 올린 공개 주소를 돌려주고, 실패하면 null. */
 export function useImageUpload(kind: "thumbnail" | "body") {
@@ -196,24 +183,14 @@ function SectionCard({
   onMove: (to: number) => void;
   onRemove: () => void;
 }) {
-  const ref = useRef<TextAreaRef>(null);
+  const editor = useRef<BlockEditorHandle>(null);
   const guide = guideFor(section.title);
   const required = !!guide?.required;
-  const edit = (fn: (el: HTMLTextAreaElement) => string) => {
-    const el = ref.current?.resizableTextArea?.textArea;
-    if (el) onChange({ ...section, body: fn(el) });
-  };
-  // 이미지 주소를 커서 자리에 한 줄로 넣는다. 올리는 사이 고친 글을 덮지 않게 가장 최근 값을 쓴다.
+  // 밖에서 본문을 통째로 바꿀 때(예시로 시작하기) 편집기를 새로 연다.
+  const [version, setVersion] = useState(0);
+  const insertImage = (url: string) => editor.current?.insertImage(url);
   const latest = useRef({ section, onChange });
   latest.current = { section, onChange };
-  const insertImage = (url: string) => {
-    const el = ref.current?.resizableTextArea?.textArea;
-    const { section: s, onChange: change } = latest.current;
-    const at = el ? el.selectionEnd : s.body.length;
-    const before = s.body.slice(0, at).replace(/\s*$/, "");
-    const after = s.body.slice(at).replace(/^\s*/, "");
-    change({ ...s, body: [before, url, after].filter(Boolean).join("\n\n") });
-  };
   const { upload, progress, error } = useImageUpload("body");
   const { input, pick } = useFilePicker((file) => void upload(file).then((url) => url && insertImage(url)));
   const [pasting, setPasting] = useState<string | null>(null);
@@ -249,15 +226,9 @@ function SectionCard({
       <div className="pi-card__body">
         <div className="pi-card__write">
           <div className="pi-toolbar">
-            <Button size="small" onClick={() => edit((el) => editLines(el, section.body, togglePrefix("- ")))}>
-              • 목록
-            </Button>
-            <Button size="small" onClick={() => edit((el) => editLines(el, section.body, toggleBold))}>
-              <b>굵게</b>
-            </Button>
-            <Button size="small" onClick={() => edit((el) => editLines(el, section.body, togglePrefix("> ")))}>
-              ❝ 인용
-            </Button>
+            <span className="pi-hint">
+              <kbd>/</kbd> 목록·인용·이미지 · <kbd>⌘B</kbd> 줄 전체 굵게
+            </span>
             <Dropdown
               trigger={["click"]}
               menu={{
@@ -274,7 +245,14 @@ function SectionCard({
             </Dropdown>
             {input}
             {guide && !section.body.trim() && !guide.placeholder.startsWith("http") && (
-              <Button size="small" type="link" onClick={() => onChange({ ...section, body: guide.placeholder })}>
+              <Button
+                size="small"
+                type="link"
+                onClick={() => {
+                  onChange({ ...section, body: guide.placeholder });
+                  setVersion((v) => v + 1);
+                }}
+              >
                 예시로 시작하기
               </Button>
             )}
@@ -296,19 +274,24 @@ function SectionCard({
           >
             <Input autoFocus placeholder="https://…/image.png" value={pasting ?? ""} onChange={(e) => setPasting(e.target.value)} />
           </Modal>
-          <Input.TextArea
-            ref={ref}
-            autoSize={{ minRows: 6 }}
-            placeholder={guide?.placeholder ?? "한 줄이 한 문단입니다."}
-            value={section.body}
-            onChange={(e) => onChange({ ...section, body: e.target.value })}
-          />
-        </div>
-        <div className="pi-card__preview notion-body" aria-label="미리보기">
-          {blocks.length ? (
-            <PublicBlocks blocks={[{ type: "heading", text: section.title || "구역 이름" }, ...blocks]} />
-          ) : (
-            <p className="pi-empty">왼쪽에 쓰면 홈페이지에 보일 모습이 여기에 나옵니다.</p>
+          <Suspense
+            fallback={
+              <div className="notion-body pi-editor-surface">
+                <PublicBlocks blocks={blocks} />
+              </div>
+            }
+          >
+            <IntroBodyEditor
+              ref={editor}
+              body={section.body}
+              version={version}
+              ariaLabel={`${section.title || "구역"} 본문`}
+              uploadImage={canUpload ? upload : undefined}
+              onChange={(body) => latest.current.onChange({ ...latest.current.section, body })}
+            />
+          </Suspense>
+          {!section.body.trim() && guide?.placeholder && !guide.placeholder.startsWith("http") && (
+            <p className="pi-empty">예: {guide.placeholder.split("\n")[0]}</p>
           )}
         </div>
       </div>
@@ -404,8 +387,8 @@ export function PublicProjectFields({
       </section>
 
       <p className="pi-syntax">
-        <b>쓰는 법</b> 한 줄이 한 문단 · <code>- 목록</code> · <code>**줄 전체 굵게**</code> · <code>&gt; 인용</code> · 이미지는
-        주소만 한 줄에(또는 이미지 추가) · 기호를 글자 그대로 쓰려면 맨 앞에 <code>\</code>
+        <b>쓰는 법</b> 홈페이지에 보일 모습 그대로 씁니다 · Enter로 새 문단 · 줄 맨 앞에 <code>- </code>는 목록,{" "}
+        <code>&gt; </code>는 인용 · <code>⌘B</code> 줄 전체 굵게 · <code>/</code>로 블록 고르기 · 이미지는 이미지 추가 또는 붙여넣기
       </p>
 
       {sections.map((section, index) => (

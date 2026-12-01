@@ -442,6 +442,26 @@
   justify-content: flex-end;
   margin-bottom: var(--ds-space-2);
 }
+/* 화면 편집기: 미리 보기 칸 없이 한 칸(참고를 켜면 두 칸) */
+.quest-editor-body.is-wysiwyg {
+  grid-template-columns: minmax(0, 1fr);
+}
+.quest-editor-body.is-wysiwyg.has-ref {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.quest-editor-pane[hidden] {
+  display: none;
+}
+.quest-editor-surface {
+  min-height: 100%;
+  padding-bottom: 40vh; /* 끝 쪽도 화면 가운데에서 쓸 수 있게 */
+}
+.quest-editor-hint kbd {
+  padding: 0 5px;
+  border: 1px solid var(--ds-gray-300);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+}
 .quest-editor-body.is-readonly {
   grid-template-columns: minmax(0, 860px);
   justify-content: center;
