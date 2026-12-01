@@ -3,8 +3,9 @@ import "@/design-system/workspace.css";
 import "@/design-system/globals.css";
 import "../listup/review/crm.css";
 import "./sales.css";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Pencil, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,8 @@ import type { Actor } from "../listup/review/contracts";
 import { AssignDialog, MoveDialog, NextActionDialog, copyText } from "./SalesDialogs";
 import { PrioritySelect } from "./SalesParts";
 import { CompanyProfile } from "./CompanyProfile";
+import { CompanyInfoCard, CounterpartPicker, EngagementsCard } from "./CompanyCards";
+import { ActivityForm } from "../listup/review/CompanyCrmPanel";
 import {
   SalesApi,
   addDays,
@@ -59,7 +62,6 @@ const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse
 export function SalesDeal() {
   const role = useAppRole();
   const [params, setParams] = useDhParams();
-  const navigate = useNavigate();
   const companyId = params.get("company") ?? "";
   const id = params.get("id") ?? "";
   const api = useMemo(() => new SalesApi(), []);
@@ -69,6 +71,7 @@ export function SalesDeal() {
   const [profile, setProfile] = useState<CompanyProfileData | null>();
   const [people, setPeople] = useState<{ me: Actor; members: Actor[] } | null>(null);
   const [error, setError] = useState("");
+  const [editingActivity, setEditingActivity] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher" | "owner">(null);
 
   const reload = useCallback(async () => {
@@ -86,13 +89,12 @@ export function SalesDeal() {
   }, [api, companyId, id]);
   useEffect(() => { void reload(); }, [reload]);
   // 기업만 가리킨 주소(프로젝트의 '연결된 기업' 등)는 그 기업의 가장 최근 컨택을 연다 — 기업 페이지는 이 화면 하나로.
-  // 컨택이 하나도 없으면 기업 목록의 기업 상세로 간다.
+  // 컨택이 하나도 없으면 기업 정보·이력과 컨택 추가만 보여 준다.
   useEffect(() => {
     if (id || !crm) return;
     const latest = [...crm.engagements].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
     if (latest) setParams(new URLSearchParams({ view: "sales-deal", company: companyId, id: latest.id }), { replace: true });
-    else navigate(salesPath.companies(companyId), { replace: true });
-  }, [id, crm, companyId, setParams, navigate]);
+  }, [id, crm, companyId, setParams]);
   // "이 기업은"은 컨택과 따로 불러온다(느려도 화면을 막지 않게). 실패하면 빈 상태로 둔다.
   useEffect(() => {
     if (!companyId) return;
@@ -134,6 +136,32 @@ export function SalesDeal() {
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!crm && !error && <Skeleton className="h-60 w-full" />}
         {crm && id && !engagement && <WorkspaceError message="이 컨택을 찾지 못했어요. 합쳐졌거나 지워졌을 수 있어요." />}
+        {crm && !id && !crm.engagements.length && (
+          <>
+            <PageHeader eyebrow={<Link to={salesPath.home()} className="sales-back">← 수주 관리</Link>} title={crm.company.name} />
+            <div className="sales-columns">
+              <div className="sales-main">
+                <section className="sales-card sales-side-card" aria-label="기업 이력">
+                  <h2>기업 이력</h2>
+                  {projects.length ? (
+                    projects.map((p) => (
+                      <span key={p.id} className="sales-muted">
+                        {p.notionPageId ? <Link to={`/dh/projects/${p.notionPageId}`}>{p.title}</Link> : p.title}
+                        {p.year ? ` · ${String(p.year).slice(2)}-${p.quarter}Q` : ""}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="sales-muted">지난 프로젝트 없음</span>
+                  )}
+                </section>
+              </div>
+              <aside className="sales-side">
+                <CompanyInfoCard api={api} crm={crm} onChanged={reload} />
+                <EngagementsCard api={api} crm={crm} currentId={null} actor={people?.me ?? null} members={people?.members ?? []} />
+              </aside>
+            </div>
+          </>
+        )}
         {crm && engagement && (
           <>
             <PageHeader
@@ -241,12 +269,43 @@ export function SalesDeal() {
                   <h2>타임라인</h2>
                   {engagement.latestStatus && <TimelineItem tone="muted" title="메모 · 최근 상태" body={engagement.latestStatus} />}
                   {engagement.notes && <TimelineItem tone="muted" title="주제 및 특이사항" body={engagement.notes} />}
-                  {[...activities].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).map((a) => <ActivityRow key={a.id} activity={a} />)}
+                  {[...activities].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).map((a) =>
+                    editingActivity === a.id ? (
+                      <ActivityForm
+                        key={a.id}
+                        crm={crm}
+                        members={people?.members ?? []}
+                        activity={a}
+                        onCancel={() => setEditingActivity(null)}
+                        onSave={async (_engagementId, input) => {
+                          await api.crm.updateActivity(a.id, input);
+                          toast.success("기록을 고쳤습니다.");
+                          setEditingActivity(null);
+                          await reload();
+                        }}
+                      />
+                    ) : (
+                      <ActivityRow
+                        key={a.id}
+                        activity={a}
+                        // 관리자·팀장은 모든 기록, 팀원은 자기가 쓴 기록만 고친다(단계 변경은 자동 기록이라 못 고친다).
+                        canEdit={a.type !== "stage_change" && (crm.canManage === true || a.author.id === crm.viewerId)}
+                        onEdit={() => setEditingActivity(a.id)}
+                        onDelete={async () => {
+                          if (!window.confirm("이 기록을 삭제할까요? 되돌릴 수 없습니다.")) return;
+                          await api.crm.deleteActivity(a.id);
+                          toast.success("기록을 삭제했습니다.");
+                          await reload();
+                        }}
+                      />
+                    ),
+                  )}
                   <TimelineItem tone="muted" title={`첫 연락 · ${day(engagement.startedAt)}`} body={sourceLabels[engagement.source]} />
                 </section>
               </div>
 
               <aside className="sales-side">
+                <CompanyInfoCard api={api} crm={crm} onChanged={reload} />
                 <section className="sales-card sales-side-card" aria-label="담당자">
                   <h2>담당자</h2>
                   <PersonName name={engagement.owner.name} photo={photoOf(engagement.owner.id)} />
@@ -261,8 +320,9 @@ export function SalesDeal() {
                       {contact.phone && <a href={`tel:${contact.phone}`}>전화 걸기</a>}
                     </>
                   ) : (
-                    <span className="sales-muted">아직 없어요. <Link to={salesPath.companies(crm.company.id)}>기업 상세</Link>에서 상대 담당자를 추가하세요.</span>
+                    <span className="sales-muted">아직 없어요.</span>
                   )}
+                  <CounterpartPicker api={api} crm={crm} engagement={engagement} onChanged={reload} />
                 </section>
                 <section className="sales-card sales-side-card" aria-label="사전조사">
                   <h2>사전조사 담당자</h2>
@@ -285,9 +345,8 @@ export function SalesDeal() {
                   ) : (
                     <span className="sales-muted">지난 프로젝트 없음 · 이번이 첫 컨택</span>
                   )}
-                  {crm.engagements.length > 1 && <span className="sales-muted">이 기업의 다른 컨택 {crm.engagements.length - 1}건</span>}
-                  <Link to={salesPath.companies(crm.company.id)} className="sales-caption">기업 상세(정보·모든 컨택·활동 기록) 열기 →</Link>
                 </section>
+                <EngagementsCard api={api} crm={crm} currentId={id} actor={people?.me ?? null} members={people?.members ?? []} />
                 <section className="sales-card sales-side-card" aria-label="무산될 때">
                   {column === "lost" ? (
                     <>
@@ -357,18 +416,31 @@ export function SalesDeal() {
   );
 }
 
-function TimelineItem({ tone, title, body }: { tone: "info" | "muted"; title: string; body?: string | null }) {
+function TimelineItem({ tone, title, body, actions }: { tone: "info" | "muted"; title: string; body?: string | null; actions?: ReactNode }) {
   return (
     <div className="sales-tl">
       <span className="sales-tl-dot" data-tone={tone} aria-hidden />
       <div>
-        <strong>{title}</strong>
+        <strong>
+          {title}
+          {actions && <span className="sales-tl-actions">{actions}</span>}
+        </strong>
         {body && <span>{body}</span>}
       </div>
     </div>
   );
 }
-function ActivityRow({ activity: a }: { activity: Activity }) {
+function ActivityRow({
+  activity: a,
+  canEdit = false,
+  onEdit,
+  onDelete,
+}: {
+  activity: Activity;
+  canEdit?: boolean;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
   const fromNotion = a.body === "노션 미팅";
   const title =
     a.type === "meeting"
@@ -382,7 +454,25 @@ function ActivityRow({ activity: a }: { activity: Activity }) {
       : a.type === "stage_change"
         ? `${a.author.name} · 자동 기록`
         : `${a.body ?? ""}${a.author ? ` — ${a.author.name}` : ""}`;
-  return <TimelineItem tone={a.type === "meeting" ? "info" : "muted"} title={title} body={body} />;
+  return (
+    <TimelineItem
+      tone={a.type === "meeting" ? "info" : "muted"}
+      title={title}
+      body={body}
+      actions={
+        canEdit && (
+          <>
+            <Button variant="ghost" size="icon-xs" aria-label="기록 고치기" title="수정" onClick={onEdit}>
+              <Pencil aria-hidden />
+            </Button>
+            <Button variant="ghost" size="icon-xs" aria-label="기록 삭제" title="삭제" onClick={onDelete}>
+              <Trash2 aria-hidden />
+            </Button>
+          </>
+        )
+      }
+    />
+  );
 }
 const stageNames: Record<string, string> = { candidate: "발굴", contacted: "연락함", discussing: "논의 중", won: "확정", completed: "프로젝트 완료", closed: "무산" };
 const stageName = (s: string | null) => (s ? (stageNames[s] ?? s) : "—");

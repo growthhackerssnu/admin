@@ -267,7 +267,7 @@ export function CompanyCrmPanel({
   );
 }
 
-function CompanyForm({
+export function CompanyForm({
   crm,
   onSave,
   onCancel,
@@ -614,7 +614,7 @@ const toInput = (a: Activity): ActivityInput => ({
   theirAttendeeIds: a.theirAttendees.map((p) => p.id),
 });
 
-function ActivityForm({
+export function ActivityForm({
   crm,
   members,
   activity,

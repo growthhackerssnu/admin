@@ -12,6 +12,7 @@ import {
   serializeEngagement,
   stageInputOf,
   updateEngagementInput,
+  createCounterpartContact,
 } from "@/dh/lib/crm/engagement";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -39,6 +40,8 @@ export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, 
     ]);
     if (input.targetQuarterId && !(await tx.targetQuarter.findUnique({ where: { id: input.targetQuarterId } })))
       throw new ApiError("VALIDATION_ERROR", "목표 분기를 다시 선택해주세요.");
+    if (input.newCounterpart)
+      input.counterpartContactId = (await createCounterpartContact(tx, current.companyId, input.newCounterpart)).id;
     await tx.engagement.update({
       where: { id: current.id },
       data: {
