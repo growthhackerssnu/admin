@@ -56,7 +56,7 @@ export function DecisionButtons({ company: c, execute, busy }: WorkProps) {
                 : "앞으로의 차수에서도 검토 목록에 나타나지 않습니다."}
             </AlertTitle>
           </Alert>
-          <div className="block">
+          <div className="ui-block">
             <Field
               label={
                 c.route === "재협업"

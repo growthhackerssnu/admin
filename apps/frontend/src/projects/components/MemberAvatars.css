@@ -14,4 +14,4 @@
 .member-stack { display: inline-flex; align-items: center; }
 .member-stack > .person-avatar { box-shadow: 0 0 0 2px var(--background); }
 .member-stack > .person-avatar + .person-avatar { margin-left: -6px; }
-.member-stack__more { margin-left: 6px; font-size: var(--ds-type-caption); color: var(--ds-gray-600); }
+.member-stack__more { margin-left: 6px; white-space: nowrap; font-size: var(--ds-type-caption); color: var(--ds-gray-600); }

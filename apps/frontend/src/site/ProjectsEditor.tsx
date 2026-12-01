@@ -531,7 +531,7 @@ export function PublicProjectFields({
       </DropdownMenu>
 
       {problems.length > 0 && (
-        <Alert>
+        <Alert variant="warning">
           <TriangleAlertIcon />
           <AlertTitle>아직 채울 곳이 있어요</AlertTitle>
           <AlertDescription>

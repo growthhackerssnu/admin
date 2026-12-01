@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { createProject, updateProject, type ProjectDetail } from "../api";
 import { parseQuarterLabel, quarterChoices } from "../lib/quarters";
 import { ProjectCreateForm } from "./ProjectCreateForm";
@@ -102,7 +102,7 @@ export function useProjectInlineItems({
       children: (
         <span className="project-inline-quarter">
           <Select value={form.quarter} onValueChange={(value) => saveQuarter(value, form.side)}>
-            <SelectTrigger size="sm" aria-label="분기" style={{ width: 140 }}>
+            <SelectTrigger aria-label="분기" className="w-[140px]">
               <SelectValue placeholder="분기" />
             </SelectTrigger>
             <SelectContent>
@@ -113,7 +113,17 @@ export function useProjectInlineItems({
               ))}
             </SelectContent>
           </Select>
-          <Switch aria-label="Side" checked={form.side} onCheckedChange={(side) => saveQuarter(form.quarter, side)} /> Side
+          {/* 정규/사이드(Notion 제목 끝 "-S")는 둘 중 하나라 스위치 대신 분기 옆 세그먼트로 고른다. */}
+          <ToggleGroup
+            type="single"
+            size="sm"
+            aria-label="프로젝트 구분"
+            value={form.side ? "side" : "main"}
+            onValueChange={(value) => value && saveQuarter(form.quarter, value === "side")}
+          >
+            <ToggleGroupItem value="main">정규</ToggleGroupItem>
+            <ToggleGroupItem value="side">사이드</ToggleGroupItem>
+          </ToggleGroup>
         </span>
       ),
     },
@@ -122,7 +132,6 @@ export function useProjectInlineItems({
       label: "한줄설명",
       children: (
         <Input
-          className="border-0 shadow-none"
           aria-label="한줄설명"
           placeholder="한줄설명을 적으세요"
           value={form.oneLiner}

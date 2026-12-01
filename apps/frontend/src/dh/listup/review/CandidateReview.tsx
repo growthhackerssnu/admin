@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import { Pencil } from "lucide-react";
 import { PersonName } from "@/components/ui/person-avatar";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
@@ -427,7 +428,7 @@ export function CandidateReview({
             <p>{decision.note || "별도 메모 없음"}</p>
             <small>
               <PersonName name={decision.actor.name} photo={decision.actor.photo} size={16} /> ·{" "}
-              {new Date(decision.at).toLocaleString("ko-KR")}
+              {formatStamp(decision.at)}
               {decision.status === "rejected_contact" &&
                 " · fit 적합 판단 유지"}
             </small>

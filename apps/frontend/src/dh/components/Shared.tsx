@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
@@ -102,7 +103,7 @@ export function History({ company: c }: { company: Company }) {
           <div>
             <strong>{r.subject}</strong>
             <div className="meta">
-              {r.recipient.name} · {new Date(r.time).toLocaleString("ko-KR")}
+              {r.recipient.name} · {formatStamp(r.time)}
             </div>
           </div>
           <Button onClick={() => setSelected(r)}>발송 내용 보기</Button>
@@ -139,7 +140,7 @@ export function History({ company: c }: { company: Company }) {
               </p>
               <p>
                 {selected.cycleName} ·{" "}
-                {new Date(selected.time).toLocaleString("ko-KR")}
+                {formatStamp(selected.time)}
               </p>
               <strong>{selected.subject}</strong>
               <p className="message-body">{selected.body}</p>

@@ -30,3 +30,6 @@ export function summarizeDiff(diff: EditRequest["diff"]): string {
   if (labels.length <= 2) return labels.join(", ");
   return `${labels.slice(0, 2).join(", ")} 외 ${labels.length - 2}건`;
 }
+
+/** 표 칸에서 한 줄로 보이는 제출 시각 "2026.10.29 11:31"(24시간제). */
+export { formatStamp as formatSubmittedAt } from "@/lib/date";

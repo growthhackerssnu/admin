@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -27,7 +26,7 @@ import {
   type Saved,
   type StagingStatus,
 } from "./api";
-import { describeChanges, SITE_PAGES } from "./content";
+import { describeChanges, SITE_PAGES, stamp } from "./content";
 import "./editor.css";
 import { refreshNotifications } from "@/components/ui/use-notifications";
 
@@ -37,7 +36,7 @@ import { refreshNotifications } from "@/components/ui/use-notifications";
 // [공개]·[되돌리기]는 관리자·PR 팀장만(백엔드 sitePublishAccess). 초안 버리기는 PR팀 전체.
 const HOSTS = { draft: "https://staging.ghsnu.com", live: "https://ghsnu.com" } as const;
 const pathOf = (file: string) => (file === "index.html" ? "/" : `/${file.replace(/\.html$/, "")}`);
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("ko-KR") : "-");
+const when = (iso: string | null) => (iso ? stamp(iso) : "-");
 
 export default function Publish() {
   const role = useAppRole();
@@ -164,13 +163,7 @@ export default function Publish() {
             <div className="pr-editor__form pr-group pr-publish">
               <section className="pr-list">
                 <h3>공개 대기 중인 변경</h3>
-                {!pending && (
-                  <Empty className="p-4 md:p-6">
-                    <EmptyHeader>
-                      <EmptyTitle className="text-sm text-muted-foreground">공개할 변경이 없습니다. ghsnu.com이 최신입니다.</EmptyTitle>
-                    </EmptyHeader>
-                  </Empty>
-                )}
+                {!pending && <p className="pr-hint">공개할 변경이 없습니다. ghsnu.com이 최신입니다.</p>}
                 {commits.length > 0 && (
                   <>
                     <p className="pr-hint">디자인·기능 (개발)</p>
@@ -214,7 +207,7 @@ export default function Publish() {
                   <ul className="divide-y divide-border">
                     {history.map((record, index) => (
                       <li key={record.id} className="flex items-center justify-between gap-2 py-2">
-                        <span>
+                        <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
                           {index === 0 && <Tag color="green">지금</Tag>}
                           {record.kind === "restore" && <Tag>되돌림</Tag>}
                           {when(record.at)} · {record.by ?? "-"}

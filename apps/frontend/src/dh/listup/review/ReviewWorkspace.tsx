@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import { useDhParams } from "@/dh/dhRoutes";
 import { PersonName } from "@/components/ui/person-avatar";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
@@ -819,7 +820,7 @@ export default function ReviewWorkspace({
           )}
           <p className="rv-bottom-note">
             {data.runs[0]
-              ? `최근 수집 ${new Date(data.runs[0].at).toLocaleString("ko-KR")} · 웹 아카이브`
+              ? `최근 수집 ${formatStamp(data.runs[0].at)} · 웹 아카이브`
               : "수집 기록 없음"}
           </p>
         </main>

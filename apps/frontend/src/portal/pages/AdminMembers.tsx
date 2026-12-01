@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import { NoAccess } from "@/components/ui/no-access";
 import { ArrowDownIcon, ArrowUpIcon, Check, ChevronsUpDown, CircleAlertIcon, Trash2, TriangleAlertIcon, XIcon } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
@@ -190,7 +191,7 @@ function draftFor(m: AdminMember): OpsRoleDraft {
 // 노션처럼 칸을 눌러 그 자리에서 고치는 칸. 누르면 content가 팝오버로 열린다.
 // editable이 false(관리자 계정 등)면 그냥 보여주기만 한다.
 function formatDate(value: string | null) {
-  return value ? new Date(value).toLocaleString("ko-KR") : "—";
+  return value ? formatStamp(value) : "—";
 }
 
 // 날짜 칸 정렬. 값이 없으면(접속한 적 없음) 가장 오래된 것으로 친다.
@@ -822,8 +823,8 @@ export function AdminMembers() {
             {active ? <Tag color="green">활성</Tag> : <Tag>비활성</Tag>}
           </InlineCell>
         </TableCell>
-        <TableCell className="w-[180px]">{formatDate(m.createdAt)}</TableCell>
-        <TableCell className="w-[180px]">{formatDate(m.lastLoginAt)}</TableCell>
+        <TableCell className="w-[150px] whitespace-nowrap tabular-nums">{formatDate(m.createdAt)}</TableCell>
+        <TableCell className="w-[150px] whitespace-nowrap tabular-nums">{formatDate(m.lastLoginAt)}</TableCell>
       </TableRow>
     );
   }
@@ -1049,7 +1050,7 @@ export function AdminMembers() {
                       </li>
                     ))}
                   </ul>
-                  <Alert>
+                  <Alert variant="warning">
                     <TriangleAlertIcon />
                     <AlertTitle className="line-clamp-none">운영팀 직책·팀원은 모두 지워집니다(노션 이력은 그대로).</AlertTitle>
                     <AlertDescription>

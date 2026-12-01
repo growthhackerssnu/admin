@@ -43,7 +43,7 @@ import {
   SidebarRail,
 } from "./sidebar";
 import type { ReactNode } from "react";
-import { SidebarAccount } from "./sidebar-account";
+import { SidebarAccount, useAccount } from "./sidebar-account";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
 import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
@@ -94,6 +94,8 @@ export function AppNavigationLinks({
 }) {
   const inRouter = useInRouterContext();
   const notifications = useNotifications();
+  // 마이페이지 항목은 사람 아이콘 대신 내 프로필 사진(있으면).
+  const account = useAccount();
   return (
     <SidebarMenu>
       {(apps ?? reachableApps(role, { slackBackup, opsRoles })).map((app) => {
@@ -103,7 +105,11 @@ export function AppNavigationLinks({
         const label = count ? `${APP_LABEL[app]}, 처리할 일 ${count}건` : APP_LABEL[app];
         const content = (
           <>
-            <Icon />
+            {app === "mypage" && account?.photo ? (
+              <img className="ds-nav-avatar" src={account.photo} alt="" aria-hidden />
+            ) : (
+              <Icon />
+            )}
             <span>{APP_LABEL[app]}</span>
           </>
         );

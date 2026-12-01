@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/date";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { MessageDraftEditor } from "./MessageDraftEditor";
@@ -231,7 +232,7 @@ export function MessageComposer({
             <div className="uw-message-sent-row">
               <p className="uw-message-sent-meta">
                 {sentRecord.draft.quarter} · {sentRecord.draft.recipient.name} ·{" "}
-                {new Date(sentRecord.at).toLocaleString("ko-KR")} 발송 완료
+                {formatStamp(sentRecord.at)} 발송 완료
               </p>
               {cancellable && (
                 <Button
@@ -281,7 +282,7 @@ export function MessageComposer({
               {candidate.sent.map((item) => (
                 <p key={item.id}>
                   {item.draft.quarter} · {item.draft.recipient.name} ·{" "}
-                  {new Date(item.at).toLocaleString("ko-KR")}
+                  {formatStamp(item.at)}
                 </p>
               ))}
             </details>

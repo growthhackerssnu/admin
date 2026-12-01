@@ -24,7 +24,7 @@ export function EditRequestDiff({
   return (
     <div className="stack">
       {newOptionEntries.length > 0 && (
-        <Alert>
+        <Alert variant="warning">
           <TriangleAlertIcon />
           <AlertTitle>승인하면 Notion에 새 옵션이 만들어집니다</AlertTitle>
           <AlertDescription>
