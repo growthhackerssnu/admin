@@ -2177,3 +2177,61 @@ body.nut-dragging * {
   font-weight: 400;
 }
 .nut-proj-kind > summary strong { font-variant-numeric: tabular-nums; }
+
+/* 출석 기록 달력 */
+.att-calendar {
+  display: grid;
+  gap: var(--ds-space-5, 20px);
+}
+.att-calendar__month h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.att-calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.att-calendar__dow {
+  font-size: 12px;
+  color: var(--nut-muted);
+  text-align: center;
+  padding-bottom: 4px;
+}
+.att-calendar__day {
+  min-height: 72px;
+  padding: 4px;
+  border: 1px solid var(--nut-line, var(--color-border));
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+.att-calendar__day--blank {
+  border: none;
+}
+.att-calendar__day--outside {
+  opacity: 0.4;
+}
+.att-calendar__num {
+  font-size: 12px;
+  color: var(--nut-muted);
+}
+.att-calendar__chip {
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 0 4px;
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--ds-gray-100, #f2f2f2);
+}
+.att-calendar__chip--late { background: color-mix(in srgb, #f5a623 22%, transparent); }
+.att-calendar__chip--absent { background: color-mix(in srgb, #e5484d 22%, transparent); }
+.att-calendar__chip--quest { background: color-mix(in srgb, #3e63dd 20%, transparent); }
+@media (max-width: 640px) {
+  .att-calendar__day { min-height: 48px; }
+  .att-calendar__chip { font-size: 10px; }
+}

@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { dueTodayCount } from "@/dh/lib/crm/salesRows";
 import { canReviewEditRequests } from "@/hr/lib/auth";
 import { canEditFinance } from "@/nut/lib/respond";
 import { resolvePeriodId } from "@/nut/lib/financeRepository";
@@ -93,18 +94,8 @@ export async function getNotificationCounts(member: MemberWithOpsRoles): Promise
         },
       }),
     );
-    // 수주 관리(기업 관리를 합침): 진행 중인 회차에서 내가 맡은 재연락(후보 없이 만든 연락 업무) 중 아직 보내지 않은 것.
-    put("dhSales", "대협봇 재연락", () =>
-      prisma.outreach.count({
-        where: {
-          ownerId: plan.external === "all" ? undefined : member.id,
-          candidateId: null,
-          sendStatus: "before_send",
-          outcomeStatus: null,
-          acquisitionRound: { endedAt: null },
-        },
-      }),
-    );
+    // 수주 관리: 오늘 할 일의 '기한 지남 · 오늘' 칸(다음 할 일 날짜가 오늘이거나 지남) 중 내 담당. 화면 탭 숫자와 같은 규칙.
+    put("dhSales", "수주 관리 기한 지남·오늘", () => dueTodayCount(plan.external === "all" ? undefined : member.id));
   }
 
   await Promise.all(jobs);

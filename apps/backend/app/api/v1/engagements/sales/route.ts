@@ -2,7 +2,7 @@ import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { successBody } from "@/dh/lib/listup/errors";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
 import { engagementInclude, engagementStage, formatDate, memberNames, stageInputOf, todayKst, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
-import { parseSeason, salesColumn, salesColumns, seasonLabel, type SalesColumn } from "@/dh/lib/crm/notionPipelineMap";
+import { parseSeason, salesColumns, seasonLabel, type SalesColumn } from "@/dh/lib/crm/notionPipelineMap";
 import {
   currentSeason,
   daysSince,
@@ -25,50 +25,11 @@ import {
   type DealFacts,
   type LostReason,
 } from "@/dh/lib/crm/sales";
-import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-
-const salesInclude = {
-  ...engagementInclude,
-  outreach: {
-    select: {
-      outcomeStatus: true,
-      outcomeEvents: { select: { recordedAt: true }, orderBy: { recordedAt: "desc" }, take: 1 },
-      sentMessages: { select: { sentAt: true }, orderBy: { sentAt: "desc" }, take: 1 },
-    },
-  },
-  counterpartContact: { select: { id: true, name: true, title: true, phone: true } },
-  activities: { where: { type: { not: "stage_change" } }, select: { type: true, occurredAt: true } },
-} satisfies Prisma.EngagementInclude;
-type SalesRow = Prisma.EngagementGetPayload<{ include: typeof salesInclude }>;
-
-const quarterWhere = (label: string) => ({ targetQuarter: parseSeason(label)! });
+import { facts, quarterWhere, salesInclude } from "@/dh/lib/crm/salesRows";
 
 const sortKey = (section: string, d: { nextActionDueDate: string | null; nextMeetingAt: string | null; lastMeetingAt: string | null; lastTouchAt: string }) =>
   (section === "today" ? d.nextActionDueDate : section === "prep" ? d.nextMeetingAt : section === "after" ? d.lastMeetingAt : d.lastTouchAt) ?? "";
-
-function facts(row: SalesRow, now: Date): DealFacts {
-  const input = stageInputOf(row);
-  const stage = engagementStage(input);
-  const meetings = row.activities.filter((a) => a.type === "meeting").map((a) => a.occurredAt);
-  const activities = row.activities.filter((a) => a.type !== "meeting");
-  const stageSince = row.stage === stage && row.stageSetAt ? row.stageSetAt : (input.outreach?.lastOutcomeAt ?? row.startedAt);
-  const touches = [row.startedAt, row.stageSetAt, row.outreach?.sentMessages[0]?.sentAt, ...row.activities.map((a) => a.occurredAt)]
-    .filter((d): d is Date => Boolean(d) && d! <= now);
-  return {
-    id: row.id,
-    stage,
-    column: salesColumn(stage, meetings.some((m) => m > now)),
-    nextAction: row.nextAction,
-    nextActionDueDate: formatDate(row.nextActionDueDate),
-    researcherId: row.researcherId,
-    contractSigned: Boolean(row.contractSignedAt),
-    meetings,
-    activities,
-    stageSince,
-    lastTouchAt: new Date(Math.max(...touches.map(Number))),
-  };
-}
 
 // GET /engagements/sales?season=27-1Q — 수주 관리(오늘 할 일·시즌 파이프라인)를 한 번에 준다.
 // 시즌을 안 주면 지금 수주 중인 시즌(킥오프가 아직 안 온 가장 이른 시즌). 규칙은 src/dh/lib/crm/sales.ts.

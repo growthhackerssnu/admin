@@ -1425,7 +1425,7 @@ function DummyCard({
         parser={(input) => Number((input ?? "").replace(/[^\d]/g, ""))}
         onChange={(input) => setValue({ ...value, amount: input ?? 0 })}
       />
-      <small>부가세 포함 입금액</small>
+      <small>부가세 포함 입금액 · 프로젝트 탭에서 실제 금액을 적으면 자동으로 지워집니다</small>
       <div className="nut-form-actions">
         {dummy && (
           <Button

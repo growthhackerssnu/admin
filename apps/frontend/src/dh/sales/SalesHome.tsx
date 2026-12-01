@@ -46,7 +46,8 @@ export function SalesHome() {
 
   const byId = new Map(board?.deals.map((d) => [d.id, d]));
   const sections = board?.sections.map((s) => ({ ...s, deals: s.ids.map((id) => byId.get(id)!).filter(Boolean) })) ?? [];
-  const openCount = sections.reduce((n, s) => n + s.deals.length, 0);
+  // 탭 숫자 = '기한 지남 · 오늘' 칸(사이드바 배지와 같은 규칙). 미팅 준비·후속·멈춘 곳은 각 칸에만 센다.
+  const dueCount = sections.find((s) => s.key === "today")?.deals.length ?? 0;
   const photoOf = (id: string) => people?.members.find((m) => m.id === id)?.photo;
 
   const snooze = async (deal: Deal) => {
@@ -91,7 +92,7 @@ export function SalesHome() {
             </div>
           }
         />
-        <SalesTabs current="home" season={season} count={board ? openCount : undefined} />
+        <SalesTabs current="home" season={season} count={board ? dueCount : undefined} />
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!board && !error && <Skeleton className="h-40 w-full" />}
         {board && (

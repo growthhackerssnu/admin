@@ -462,6 +462,13 @@ export async function contractBook(db: Db = prisma) {
   return { rules, rows, raw: new Map(contracts.map((contract) => [contract.id, contract])) };
 }
 
+// 지울 더미: 금액(부가세 포함 입금액)이 가장 가까운 것.
+export function pickPlaceholder<T extends { amount: bigint }>(placeholders: T[], total: number): T | undefined {
+  return [...placeholders].sort(
+    (a, b) => Math.abs(Number(a.amount) - total) - Math.abs(Number(b.amount) - total),
+  )[0];
+}
+
 export type ContractSave = ContractInput & {
   id?: string;
   name: string;
@@ -506,9 +513,27 @@ export async function saveContract(periodId: string, input: ContractSave) {
       });
       if (taken) throw new ApiError("BAD_REQUEST", `이 프로젝트에는 이미 금액('${taken.name}')이 있습니다.`);
     }
+    const before = input.id
+      ? await tx.nutProjectContract.findUnique({ where: { id }, select: { supplyAmount: true } })
+      : null;
     const saved = input.id
       ? await tx.nutProjectContract.update({ where: { id }, data })
       : await tx.nutProjectContract.create({ data: { id, periodId, ...data } });
+    // 실제 금액을 처음 적으면 같은 수입 줄(입금 반기·그룹)의 더미 프로젝트 하나를 지운다 — 같은 돈을 두 번 세지 않게.
+    if (input.supplyAmount > 0 && !input.internal && input.status !== "cancelled" && !(before && before.supplyAmount > 0n)) {
+      const project = saved.pastProjectId
+        ? await tx.pastProject.findUnique({ where: { id: saved.pastProjectId }, select: { year: true, quarter: true } })
+        : null;
+      const quarter = contractQuarter(input.type, saved.periodId, project);
+      const landing = receiptPeriod({ type: input.type, periodId: saved.periodId, receiptPeriodId: saved.receiptPeriodId }).periodId;
+      const dummy = pickPlaceholder(
+        await tx.nutIncomePlaceholder.findMany({
+          where: { periodId: landing, groupName: incomeGroupName(quarter.year, quarter.quarter, input.type) },
+        }),
+        Math.round(input.supplyAmount * 1.1),
+      );
+      if (dummy) await tx.nutIncomePlaceholder.delete({ where: { id: dummy.id } });
+    }
     // 화면은 보고 있는 반기(periodId)의 거래만 고를 수 있어서 연결 풀기도 그 반기 안에서만 한다.
     // 다음 반기에 들어온 잔금은 다음 반기 프로젝트 탭('지난 반기 프로젝트에서 들어올 돈')에서 잇는다.
     if (input.ledgerIds) {
