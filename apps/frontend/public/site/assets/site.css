@@ -93,6 +93,10 @@ img[data-external-link] { cursor: pointer; }
 .element .ghs-intro p { margin: 0 0 12px; font-size: inherit; line-height: inherit; }
 .element .ghs-intro .ghs-lead { margin: 36px 0 10px; font-size: 19px; line-height: 1.5; font-weight: 700; color: #000; }
 .element .ghs-intro h2 + .ghs-lead, .element .ghs-intro .ghs-lead + .ghs-lead { margin-top: 0; }
+/* 주제 N.(h3) > 주제 N-M.(h4) > 굵은 문단(.ghs-lead) — site.js topicLevel */
+.element .ghs-intro h3 { margin: 40px 0 12px; font-size: 21px; line-height: 1.45; font-weight: 700; color: #000; }
+.element .ghs-intro h4 { margin: 24px 0 8px; font-size: 17px; line-height: 1.5; font-weight: 700; color: #222; }
+.element .ghs-intro h2 + h3, .element .ghs-intro h3 + h4 { margin-top: 0; }
 .element .ghs-intro strong { font-weight: 700; color: #000; }
 .element .ghs-intro ul { margin: 4px 0 18px; padding: 0; list-style: none; }
 .element .ghs-intro li { position: relative; margin: 0 0 8px; padding-left: 20px; }
@@ -114,6 +118,8 @@ img[data-external-link] { cursor: pointer; }
   .element .ghs-intro { font-size: 16px; line-height: 1.75; }
   .element .ghs-intro h2 { margin-bottom: 20px; font-size: 22px; }
   .element .ghs-intro .ghs-lead { margin-top: 28px; font-size: 17px; }
+  .element .ghs-intro h3 { margin-top: 32px; font-size: 19px; }
+  .element .ghs-intro h4 { margin-top: 20px; font-size: 16px; }
   .element .ghs-intro blockquote { margin-top: 26px; font-size: 16.5px; }
   .element .ghs-intro figure { margin: 24px 0; }
   .element .ghs-intro figure img { border-radius: 8px; }
