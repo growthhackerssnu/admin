@@ -417,9 +417,9 @@ function TagList({ values, color }: { values: string[]; color?: string }) {
 
 
 // 이 백서의 기업이 대협봇에서 어떻게 연락됐는지 한 줄로 보여주고 기업 관리(프로젝트 있음)로 잇는다.
-// 연결된 기업: 기업 관리(수주 관리 > 기업 목록)의 그 기업 상세로 가는 링크 한 줄.
+// 연결된 기업: 파이프라인에서 여는 것과 같은 기업(컨택) 페이지로 가는 링크 한 줄.
 function DhCompanySummary({ link }: { link: DhCompanyLink }) {
-  return <Link to={salesPath.companies(link.company.id)}>{link.company.name}</Link>;
+  return <Link to={salesPath.company(link.company.id)}>{link.company.name}</Link>;
 }
 
 // 편집할 수 있는 사람의 개요: 칸마다 그 자리에서 고친다(빈 칸도 보여 채울 수 있게).
