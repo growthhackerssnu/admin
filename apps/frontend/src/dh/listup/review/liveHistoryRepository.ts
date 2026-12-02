@@ -208,7 +208,7 @@ export class LiveHistoryRepository implements HistoryRepository {
               nextCursor: string | null;
             }>("/members"),
             this.api.request<{
-              items: { id: string; displayName: string; photo?: string | null }[];
+              items: { id: string; displayName: string; photo?: string | null; lead?: boolean }[];
               nextCursor: string | null;
             }>("/members?team=external"),
             this.allPages<Quarter>("/target-quarters"),
@@ -229,6 +229,7 @@ export class LiveHistoryRepository implements HistoryRepository {
           id: m.id,
           name: m.displayName,
           photo: m.photo ?? null,
+          lead: m.lead,
         }));
         this.quarters = quarters;
       })().catch((error) => {

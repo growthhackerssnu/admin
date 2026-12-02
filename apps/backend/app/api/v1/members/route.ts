@@ -17,7 +17,7 @@ export const GET = withApiHandler(async (req) => {
       where: externalTeam
         ? externalTeamWhere
         : activeOnly ? { active: true } : {},
-      select: { id: true, displayName: true, claimedPersonEntry: { select: { notionPageId: true } } },
+      select: { id: true, displayName: true, claimedPersonEntry: { select: { notionPageId: true } }, opsRoles: { select: { opsRole: true } } },
       orderBy: { displayName: "asc" },
     }),
     loadPhotoFinder(),
@@ -30,6 +30,8 @@ export const GET = withApiHandler(async (req) => {
         id: m.id,
         displayName: m.displayName,
         photo: m.claimedPersonEntry ? photo(m.claimedPersonEntry.notionPageId) : null,
+        // 대외협력팀장: 재수주 컨택의 기본 담당자.
+        lead: m.opsRoles.some((r) => r.opsRole === "external_lead"),
       })),
       null,
     ),

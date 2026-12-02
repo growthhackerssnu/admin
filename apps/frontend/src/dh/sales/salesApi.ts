@@ -261,10 +261,10 @@ export class SalesApi {
   members() {
     this.people ??= Promise.all([
       this.api.request<{ userId: string; displayName: string }>("/me"),
-      this.api.request<{ items: { id: string; displayName: string; photo: string | null }[] }>("/members?team=external"),
+      this.api.request<{ items: { id: string; displayName: string; photo: string | null; lead?: boolean }[] }>("/members?team=external"),
     ]).then(([me, team]) => ({
       me: { id: me.data.userId, name: me.data.displayName },
-      members: team.data.items.map((m) => ({ id: m.id, name: m.displayName, photo: m.photo })),
+      members: team.data.items.map((m) => ({ id: m.id, name: m.displayName, photo: m.photo, lead: m.lead })),
     }));
     return this.people;
   }

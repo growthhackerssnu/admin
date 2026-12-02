@@ -29,16 +29,19 @@ export function SalesRecontact() {
 
   const start = async (r: Item) => {
     if (!board || !people) return;
-    // 담당자는 지금 대외협력 팀원만 될 수 있다. 내가 팀원이 아니면 컨택 추가 창에서 담당자를 고른다.
-    if (!people.members.some((m) => m.id === people.me.id)) return setAdding(true);
-    setBusy(r.company.id);
     const repeat = r.reason === "project";
+    // 재수주는 대외협력팀장의 몫(처음 컨택한 사람과 상관없이). 재컨택은 누른 사람이 맡는다.
+    // 담당자는 지금 대외협력 팀원만 될 수 있다. 맡을 사람이 없으면 컨택 추가 창에서 고른다.
+    const lead = people.members.find((m) => m.lead);
+    const ownerId = repeat && lead ? lead.id : people.members.some((m) => m.id === people.me.id) ? people.me.id : null;
+    if (!ownerId) return setAdding(true);
+    setBusy(r.company.id);
     try {
       // 지난 담당자를 이번 컨택 상대로 그대로 잇는다(현직자 메일로 바로 연락).
       await api.crm.createEngagement({
         company: { id: r.company.id },
         source: repeat ? "repeat" : "other",
-        ownerId: people.me.id,
+        ownerId,
         counterpart: r.counterpart ? { contactId: r.counterpart.contactId } : null,
         startedAt: localDate(),
         stage: "contacted",
@@ -46,7 +49,7 @@ export function SalesRecontact() {
         nextAction: `${r.counterpart ? `${r.counterpart.name}님께 ` : ""}${repeat ? "재수주 제안" : "재컨택"} 메일 보내기`,
         nextActionDueDate: board.today,
       });
-      toast.success(`${r.company.name} 컨택을 만들었어요. 오늘 할 일에 올라가요.`);
+      toast.success(`${r.company.name} 컨택을 만들었어요${repeat && lead ? ` (담당 ${lead.name})` : ""}. 오늘 할 일에 올라가요.`);
       await reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "컨택을 만들지 못했습니다.");

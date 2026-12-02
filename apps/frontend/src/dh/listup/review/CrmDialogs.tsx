@@ -269,7 +269,14 @@ export function EngagementDialog({
               <FieldLabel htmlFor="crm-source" required>
                 출처
               </FieldLabel>
-              <Select disabled={pending} value={form.source} onValueChange={(v) => patch({ source: v as ManualSource })}>
+              <Select
+                disabled={pending}
+                value={form.source}
+                onValueChange={(v) =>
+                  // 재수주는 처음 컨택한 사람이 누구든 대외협력팀장의 몫이다 — 담당자 기본값을 팀장으로.
+                  patch({ source: v as ManualSource, ...(v === "repeat" && members.find((m) => m.lead) ? { ownerId: members.find((m) => m.lead)!.id } : {}) })
+                }
+              >
                 <SelectTrigger id="crm-source">
                   <SelectValue />
                 </SelectTrigger>
