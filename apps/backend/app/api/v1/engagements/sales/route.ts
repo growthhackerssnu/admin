@@ -26,7 +26,7 @@ import {
   type LostReason,
 } from "@/dh/lib/crm/sales";
 import { prisma } from "@/lib/prisma";
-import { facts, quarterWhere, salesInclude } from "@/dh/lib/crm/salesRows";
+import { awaitingFirstReply, facts, quarterWhere, salesInclude } from "@/dh/lib/crm/salesRows";
 
 const sortKey = (section: string, d: { nextActionDueDate: string | null; nextMeetingAt: string | null; lastMeetingAt: string | null; lastTouchAt: string }) =>
   (section === "today" ? d.nextActionDueDate : section === "prep" ? d.nextMeetingAt : section === "after" ? d.lastMeetingAt : d.lastTouchAt) ?? "";
@@ -83,12 +83,14 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const seasonProjects = projects.filter((p) => inSeason(p, season));
   const projectCompanies = new Set(seasonProjects.map((p) => p.companyId));
 
-  const deals = rows.map((row) => {
+  const deals = rows.flatMap((row) => {
     const f = facts(row, now);
+    const repeat = row.source === "repeat" || hasPast.has(row.companyId);
+    if (awaitingFirstReply(row, f.column, repeat)) return [];
     const section = queueSection(f, now, today, settings);
     const upcoming = nextMeeting(f, now);
     const past = lastMeeting(f, now);
-    return {
+    return [{
       id: row.id,
       company: row.company,
       source: row.source,
@@ -110,12 +112,12 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       recontactOn: formatDate(row.recontactOn),
       contractSignedAt: formatDate(row.contractSignedAt),
       projectCreated: projectCompanies.has(row.companyId),
-      repeat: row.source === "repeat" || hasPast.has(row.companyId),
+      repeat,
       section,
       primary: section ? primaryAction(section, f) : null,
       // 완료 창 기본값: 지금 할 일이 있으면 그걸 마친 다음 단계, 없으면(멈춘 곳) 지금 단계.
       suggestion: suggestNext(f, now, today, settings, { done: f.nextAction ? 1 : 0 }),
-    };
+    }];
   });
 
   // 목표·퍼널

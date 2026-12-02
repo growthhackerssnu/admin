@@ -2165,6 +2165,18 @@ body.nut-dragging * {
   text-overflow: ellipsis;
   background: var(--ds-gray-100, #f2f2f2);
 }
+/* 기록은 눌러서 연다(버튼). 글자·색은 칩 그대로. */
+button.att-calendar__chip {
+  display: block;
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.att-calendar__chip:hover { filter: brightness(1.15); }
+button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-primary); outline-offset: 1px; }
 .att-calendar__chip--late { background: color-mix(in srgb, #f5a623 22%, transparent); }
 .att-calendar__chip--absent { background: color-mix(in srgb, #e5484d 22%, transparent); }
 .att-calendar__chip--quest { background: color-mix(in srgb, #3e63dd 20%, transparent); }
