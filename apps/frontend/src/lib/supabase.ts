@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { clearViewAs, syncViewAsOwner } from "./viewAs";
 
 // 앱 전체가 쓰는 Supabase 클라이언트 하나. 세션은 이 origin의 localStorage에
 // 저장되므로 /, /dh, /hr, /nut 어디서나 같은 로그인 상태다.
@@ -44,6 +45,8 @@ function forget(userId: string) {
 
 // 토큰이 갱신될 때마다(refresh token이 바뀐다) 기억해 둔 값을 최신으로 맞춘다.
 supabase.auth.onAuthStateChange((_event, session) => {
+  // 다른 권한으로 보기는 켠 계정에만 붙어 있다 — 계정이 바뀌면 끄고 새 권한으로 다시 읽는다.
+  if (syncViewAsOwner(session?.user.id ?? null) && session?.user) window.location.reload();
   if (!session?.user || !session.refresh_token) return;
   const meta = session.user.user_metadata as { full_name?: string; name?: string };
   const email = session.user.email ?? "";
@@ -60,6 +63,7 @@ supabase.auth.onAuthStateChange((_event, session) => {
 export async function switchToSaved(userId: string) {
   const target = savedAccounts().find((a) => a.userId === userId);
   if (!target) return signInWithGoogle();
+  clearViewAs();
   const { error } = await supabase.auth.refreshSession({ refresh_token: target.refreshToken });
   if (error) {
     forget(userId);
@@ -71,6 +75,7 @@ export async function switchToSaved(userId: string) {
 // 다른 구글 계정으로 로그인(계정 추가). 지금 계정을 로그아웃하지 않는다 — 로그아웃하면 그 세션의 refresh token이
 // 서버에서 폐기돼 나중에 다시 바로 전환할 수 없다. 새 로그인이 끝나면 새 세션이 지금 세션 자리를 대신한다.
 export async function switchAccount() {
+  clearViewAs();
   await signInWithGoogle();
 }
 
@@ -78,5 +83,6 @@ export async function switchAccount() {
 export async function signOut() {
   const { data } = await supabase.auth.getSession();
   if (data.session?.user) forget(data.session.user.id);
+  clearViewAs();
   await supabase.auth.signOut();
 }

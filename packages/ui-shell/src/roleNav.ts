@@ -90,7 +90,7 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
   { key: "admin", label: "관리자", apps: ["admin"] },
   { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
   // 자동 제외된 기업은 대협 설정 안으로 옮겼다(사이드바에는 없다).
-  { key: "partnership", label: "대외협력", apps: ["projects", "dhSales", "dh", "dhSettings"] },
+  { key: "partnership", label: "DH", apps: ["projects", "dhSales", "dh", "dhSettings"] },
   { key: "hr", label: "HR", apps: ["hr", "quest"] },
   { key: "pr", label: "PR", apps: ["siteView", "site", "sitePublish"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },

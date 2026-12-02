@@ -5,6 +5,8 @@
 const KEY = "admin:view-as";
 // "member:<id>"로 볼 때 아래 막대에 보여 줄 이름(값만으로는 누구인지 모른다).
 const LABEL_KEY = "admin:view-as-label";
+// 이 보기를 켠 계정. 다른 계정으로 바뀌면 보기를 끈다(계정 전환·로그아웃).
+const OWNER_KEY = "admin:view-as-owner";
 
 // 권한이 실제로 갈리는 조합만(직책 없이 이름만 다른 에듀 팀장·팀원은 액팅 회원과 같아서 뺐다).
 // 판정 위치는 apps/backend의 hasOpsRole 호출부와 packages/ui-shell TEAM_APPS.
@@ -34,7 +36,7 @@ export function getViewAs(): string | null {
 export function setViewAs(value: string | null, label?: string) {
   try {
     if (value) localStorage.setItem(KEY, value);
-    else localStorage.removeItem(KEY);
+    else for (const key of [KEY, OWNER_KEY]) localStorage.removeItem(key);
     if (value && label) localStorage.setItem(LABEL_KEY, label);
     else localStorage.removeItem(LABEL_KEY);
   } catch {
@@ -52,6 +54,31 @@ export function viewAsLabel(value: string) {
     }
   }
   return VIEW_AS_OPTIONS.find((option) => option.value === value)?.label ?? value;
+}
+
+/** 보기를 끈다(새로고침 없이). 계정을 바꾸거나 로그아웃할 때 부른다. */
+export function clearViewAs() {
+  try {
+    for (const key of [KEY, LABEL_KEY, OWNER_KEY]) localStorage.removeItem(key);
+  } catch {
+    /* 저장소를 못 쓰면 보기도 원래 없다 */
+  }
+}
+
+/** 로그인한 계정이 정해질 때마다 부른다. 보기를 켠 계정과 다르면 끄고 true를 돌려준다. */
+export function syncViewAsOwner(userId: string | null): boolean {
+  try {
+    if (!localStorage.getItem(KEY)) return false;
+    const owner = localStorage.getItem(OWNER_KEY);
+    if (userId && (!owner || owner === userId)) {
+      if (!owner) localStorage.setItem(OWNER_KEY, userId);
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  clearViewAs();
+  return true;
 }
 
 // 앱 시작 때 한 번. API 주소로 가는 fetch에만 헤더를 붙인다(Supabase·Slack 요청은 그대로).
