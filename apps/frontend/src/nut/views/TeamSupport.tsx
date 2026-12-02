@@ -1,4 +1,5 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
+import { LiveNumber } from "@/components/ui/live-number";
 import { ChevronDown, ChevronRight, Plus, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -97,7 +98,7 @@ export function TeamSection({
         >
           {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
           <strong>{team.name}</strong>
-          <span className="nut-team__count">내역 {team.entryCount}건</span>
+          <span className="nut-team__count">내역 <LiveNumber value={team.entryCount} unit="건" /></span>
         </button>
         {data.viewer.canEdit && (
           <Button
@@ -163,12 +164,16 @@ export function TeamSection({
             <div key={key} className="nut-team__meter">
               <div className="nut-budget-row__top">
                 <span>{label}</span>
-                <span
-                  className={budget - used < 0 ? "nut-negative" : undefined}
-                >
-                  {budget - used < 0
-                    ? `${money(used - budget)} 초과`
-                    : `${money(budget - used)} 남음`}
+                <span>
+                  {budget - used < 0 ? (
+                    <>
+                      <span className="nut-negative"><LiveNumber>{money(used - budget)}</LiveNumber></span> 초과
+                    </>
+                  ) : (
+                    <>
+                      <LiveNumber>{money(budget - used)}</LiveNumber> 남음
+                    </>
+                  )}
                 </span>
               </div>
               <Meter
@@ -177,7 +182,7 @@ export function TeamSection({
                 label={`${team.name} ${label}`}
               />
               <span className="nut-budget-row__sub">
-                {money(used)} / {money(budget)}
+                <LiveNumber>{money(used)}</LiveNumber> / {money(budget)}
               </span>
             </div>
           );

@@ -1,4 +1,5 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
+import { LiveNumber } from "@/components/ui/live-number";
 import { ChevronDown, GripVertical, Lock, Trash2, X } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { cn } from "cn";
@@ -572,7 +573,7 @@ function ProjectGroup({
           {title}
           {caption && <small>{caption}</small>}
         </h2>
-        {total !== undefined && <strong>{money(total)}</strong>}
+        {total !== undefined && <strong><LiveNumber>{money(total)}</LiveNumber></strong>}
       </header>
       {rows.length === 0 ? (
         <p className="nut-empty">{empty}</p>
@@ -588,7 +589,7 @@ function ProjectGroup({
                   {kind === "vacation" ? "방학 분기" : "정규 학기 분기"}
                   <small>{quarters}</small>
                 </span>
-                {amountOf && <strong>{money(list.reduce((sum, row) => sum + amountOf(row), 0))}</strong>}
+                {amountOf && <strong><LiveNumber>{money(list.reduce((sum, row) => sum + amountOf(row), 0))}</LiveNumber></strong>}
               </summary>
               <ProjectTable title={title} rows={list} item={item} />
             </details>
@@ -607,6 +608,11 @@ function quarterKind(row: Row): "vacation" | "regular" {
   return quarter % 2 === 1 ? "vacation" : "regular";
 }
 
+// 정규(방학 포함) 프로젝트 먼저, 사이드는 뒤로. 같은 종류 안에서는 원래 순서를 지킨다.
+const isSide = (row: Row) =>
+  (row.contract?.type ?? row.project?.draft?.type) === "side" || / Side$/i.test(row.quarter);
+const sortRegularFirst = (rows: Row[]) => [...rows].sort((a, b) => Number(isSide(a)) - Number(isSide(b)));
+
 function ProjectTable({ title, rows, item }: { title: string; rows: Row[]; item?: (row: Row) => ReactNode }) {
   return (
         <div className="nut-proj-table" role="table" aria-label={title}>
@@ -616,7 +622,7 @@ function ProjectTable({ title, rows, item }: { title: string; rows: Row[]; item?
             <span role="columnheader">입금</span>
             <span role="columnheader">팀 지원비 · 기술 지원비</span>
           </div>
-          {rows.map((row) => (item ? item(row) : <ProjectRow key={row.key} row={row} />))}
+          {sortRegularFirst(rows).map((row) => (item ? item(row) : <ProjectRow key={row.key} row={row} />))}
         </div>
   );
 }
@@ -647,7 +653,7 @@ export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
       <span className="nut-proj-row__amount" role="cell">
         {contract && contract.supply > 0 ? (
           <>
-            <b>{money(contract.total)}</b>
+            <b><LiveNumber>{money(contract.total)}</LiveNumber></b>
             <small>
               {contract.personal
                 ? `계약 ${money(contract.supply)}의 학회 몫`
@@ -661,7 +667,7 @@ export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
       <span className="nut-proj-row__receipt" role="cell">
         {status ?? <ReceiptChip contract={contract} periodId={periodId} />}
         {contract && state === "now" && contract.received > 0 && (
-          <small>{money(contract.received)} 받음</small>
+          <small><LiveNumber>{money(contract.received)}</LiveNumber> 받음</small>
         )}
       </span>
       <span className="nut-proj-row__team" role="cell">
@@ -673,7 +679,7 @@ export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
             ] as const).map(([short, used, total, label]) => (
               <span key={short} className="nut-proj-row__fund">
                 <span>
-                  <small className="nut-proj-row__fund-label">{short}</small> {money(used)}
+                  <small className="nut-proj-row__fund-label">{short}</small> <LiveNumber>{money(used)}</LiveNumber>
                   <small> / {money(total)}</small>
                 </span>
                 <Meter used={used} total={total} label={`${row.company} ${label}`} />
@@ -921,9 +927,9 @@ function UnlinkedContracts({
                 )}
               </td>
               <td>{money(row.supply)}</td>
-              <td>{money(row.received)}</td>
-              <td>{money(row.toReceive)}</td>
-              <td>{money(row.withholding)}</td>
+              <td><LiveNumber>{money(row.received)}</LiveNumber></td>
+              <td><LiveNumber>{money(row.toReceive)}</LiveNumber></td>
+              <td><LiveNumber>{money(row.withholding)}</LiveNumber></td>
             </tr>
           ))}
         </tbody>

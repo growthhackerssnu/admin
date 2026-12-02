@@ -1,4 +1,5 @@
 import { isEmailOrEmpty } from "@/lib/email";
+import { LiveNumber } from "@/components/ui/live-number";
 import { Pencil, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -724,7 +725,7 @@ export function WorkspacePage({
             ))}
           </select>
           <span className="lu-ws-quarter-stats">
-            <strong>해당 분기 발송 메시지 {sentCount}건</strong>
+            <strong>해당 분기 발송 메시지 <LiveNumber value={sentCount} unit="건" /></strong>
             <span>·</span> 컨택 후보{" "}
             {
               candidateTasks.filter((task) => !task.sent && !task.noContact)

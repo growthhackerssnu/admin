@@ -1,4 +1,5 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
+import { LiveNumber } from "@/components/ui/live-number";
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -331,11 +332,9 @@ export default function LedgerView() {
       </div>
 
       <p className="nut-summary-line" aria-live="polite">
-        {filtering
-          ? `찾은 거래 ${filtered.length}건`
-          : `이번 반기 거래 ${filtered.length}건`}{" "}
-        · 수입 <b>{money(totals.income)}</b> · 지출{" "}
-        <b>{money(totals.expense)}</b>
+        {filtering ? "찾은 거래" : "이번 반기 거래"} <LiveNumber value={filtered.length} unit="건" />{" "}
+        · 수입 <b><LiveNumber>{money(totals.income)}</LiveNumber></b> · 지출{" "}
+        <b><LiveNumber>{money(totals.expense)}</LiveNumber></b>
         {filtering && (
           <Button
             type="link"
@@ -438,7 +437,7 @@ export function LedgerRow({ entry, canEdit, onEdit }: { entry: LedgerEntry; canE
           <span className={"nut-amount nut-amount--" + entry.type}>
             {signed(entry.type === "income" ? entry.amount : -entry.amount)}
           </span>
-          <span className="nut-entry__balance">잔액 {money(entry.balance)}</span>
+          <span className="nut-entry__balance">잔액 <LiveNumber>{money(entry.balance)}</LiveNumber></span>
         </span>
       </EntryShell>
       <ClaimThreadLink claimId={entry.claimId} />

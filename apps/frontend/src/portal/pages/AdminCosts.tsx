@@ -1,4 +1,5 @@
 import { NoAccess } from "@/components/ui/no-access";
+import { LiveNumber } from "@/components/ui/live-number";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
@@ -33,11 +34,6 @@ function usd(value: number | null) {
   })}`;
 }
 
-function formatDate(value: string) {
-  const d = new Date(value);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
-}
 
 // "2026-11" → 한 달 앞/뒤.
 function shiftMonth(month: string, delta: number) {
@@ -139,7 +135,6 @@ export function AdminCosts() {
         <PageHeader
           eyebrow="관리자"
           title="비용"
-          subtitle={summary ? `${formatDate(summary.period.start)} ~ ${formatDate(summary.period.end)} (UTC)` : undefined}
           actions={summary && (
             <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -182,7 +177,7 @@ export function AdminCosts() {
                 {stats.map((stat) => (
                   <div key={stat.title}>
                     <dt className="ds-caption text-muted-foreground">{stat.title}</dt>
-                    <dd className="ds-headline-4 m-0 tabular-nums">{usd(stat.value)}</dd>
+                    <dd className="ds-headline-4 m-0 tabular-nums"><LiveNumber>{usd(stat.value)}</LiveNumber></dd>
                   </div>
                 ))}
               </dl>
@@ -211,7 +206,7 @@ export function AdminCosts() {
                         <span className="text-muted-foreground">{row.usage}</span>
                       )}
                     </TableCell>
-                    <TableCell className="w-30 whitespace-nowrap text-right tabular-nums">{usd(row.costUsd)}</TableCell>
+                    <TableCell className="w-30 whitespace-nowrap text-right tabular-nums"><LiveNumber>{usd(row.costUsd)}</LiveNumber></TableCell>
                   </TableRow>
                 ))}
               </WorkspaceTable>
@@ -247,7 +242,7 @@ function LlmLimitPanel({
       <h5 className="ds-headline-6">LLM 월 한도</h5>
       {limit.limitUsd === null ? (
         <p className="text-muted-foreground">
-          한도 없음 · 이번 달 {usd(limit.spentUsd)} 사용
+          한도 없음 · 이번 달 <LiveNumber>{usd(limit.spentUsd)}</LiveNumber> 사용
         </p>
       ) : (
         <>
@@ -256,10 +251,10 @@ function LlmLimitPanel({
               value={percent}
               className={percent >= 100 ? "[&>[data-slot=progress-indicator]]:bg-destructive" : undefined}
             />
-            <span className="ds-caption tabular-nums whitespace-nowrap">{Math.round(percent * 10) / 10}%</span>
+            <span className="ds-caption tabular-nums whitespace-nowrap"><LiveNumber value={Math.round(percent * 10) / 10} unit="%" /></span>
           </div>
           <p className="text-muted-foreground">
-            {usd(limit.spentUsd)} / {usd(limit.limitUsd)}
+            <LiveNumber>{usd(limit.spentUsd)}</LiveNumber> / {usd(limit.limitUsd)}
             {limit.alerted ? " · 50% 알림 보냄" : ""}
           </p>
         </>

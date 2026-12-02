@@ -1,6 +1,7 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
+import { LiveNumber } from "@/components/ui/live-number";
 import { Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { budgetApi } from "../api";
@@ -249,9 +250,12 @@ function SettingRow({
         {uses.length > 0 ? (
           <span className="nut-setting__uses">
             쓰는 곳:{" "}
-            {uses
-              .map((node) => `${node.name} (항목 합계 ${money(node.budget)})`)
-              .join(" · ")}
+            {uses.map((node, i) => (
+              <Fragment key={node.id}>
+                {i ? " · " : ""}
+                {node.name} (항목 합계 <LiveNumber>{money(node.budget)}</LiveNumber>)
+              </Fragment>
+            ))}
           </span>
         ) : (
           <span className="nut-setting__uses">

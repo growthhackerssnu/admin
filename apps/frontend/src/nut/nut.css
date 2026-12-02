@@ -2328,3 +2328,14 @@ body.nut-dragging * {
 .nut-inline-form label .nut-select {
   display: flex;
 }
+
+/* 예상 잔액 계산 줄: 패널 전체 폭으로 벌리지 않고 읽기 좋은 폭에서 끝낸다. */
+.nut-projection__lines {
+  max-width: 420px;
+  margin-top: var(--ds-space-4);
+  font-size: var(--ds-font-size-sm, 13px);
+}
+.nut-projection__lines dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

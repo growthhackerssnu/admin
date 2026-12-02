@@ -506,7 +506,7 @@ export interface TaxOverview {
   }>;
 }
 
-export type TaxDeadline = { label: string; date: string; note?: string };
+export type TaxDeadline = { label: string; date: string; note?: import("react").ReactNode };
 export type WithheldTax = { paid: number; national: number; local: number };
 export type TaxRow = {
   id: string;

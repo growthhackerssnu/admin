@@ -138,12 +138,16 @@ export default function OverviewView({
               <li key={node.id} className="nut-budget-row">
                 <div className="nut-budget-row__top">
                   <strong>{node.name}</strong>
-                  <span
-                    className={node.remaining < 0 ? "nut-negative" : undefined}
-                  >
-                    {node.remaining < 0
-                      ? `${money(-node.remaining)} 초과`
-                      : `${money(node.remaining)} 남음`}
+                  <span>
+                    {node.remaining < 0 ? (
+                      <>
+                        <span className="nut-negative"><LiveNumber>{money(-node.remaining)}</LiveNumber></span> 초과
+                      </>
+                    ) : (
+                      <>
+                        <LiveNumber>{money(node.remaining)}</LiveNumber> 남음
+                      </>
+                    )}
                   </span>
                 </div>
                 <Meter
@@ -152,7 +156,7 @@ export default function OverviewView({
                   label={`${node.name} 예산 사용`}
                 />
                 <span className="nut-budget-row__sub">
-                  {money(node.actual)} / {money(node.budget)}
+                  <LiveNumber>{money(node.actual)}</LiveNumber> / <LiveNumber>{money(node.budget)}</LiveNumber>
                 </span>
               </li>
             ))}

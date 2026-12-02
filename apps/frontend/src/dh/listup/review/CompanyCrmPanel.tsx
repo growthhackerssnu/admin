@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { LiveNumber } from "@/components/ui/live-number";
 import { toast } from "sonner";
 import { ArrowRightLeft, CalendarClock, ExternalLink, GitMerge, Mail, Pencil, Phone, Plus, StickyNote, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -159,7 +160,7 @@ export function CompanyCrmPanel({
 
       <section aria-label="컨택">
         <div className="hw-section-head">
-          <h3>컨택 {crm.engagements.length}건</h3>
+          <h3>컨택 <LiveNumber value={crm.engagements.length} unit="건" /></h3>
           <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
             <Plus size={15} />
             컨택 추가
@@ -193,7 +194,7 @@ export function CompanyCrmPanel({
 
       <section aria-label="활동 기록">
         <div className="hw-section-head">
-          <h3>활동 기록 {crm.activities.length}건</h3>
+          <h3>활동 기록 <LiveNumber value={crm.activities.length} unit="건" /></h3>
           {crm.engagements.length > 0 && !writing && (
             <Button variant="ghost" size="sm" onClick={() => setWriting(true)}>
               <Plus size={15} />

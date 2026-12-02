@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -176,19 +177,18 @@ export default function App({ section = "status" }: { section?: NutSection }) {
         <PageHeader
           eyebrow="NUT"
           title={SECTION_TITLE[section]}
-          subtitle={
-            // 세금은 회계연도로 본다(기간은 세금 화면 안에 나온다).
-            section !== "tax" && (
-              <span className="nut-header__dates">
-                {data.period.label} · {data.period.start.replaceAll("-", ".")} – {data.period.end.replaceAll("-", ".")}
-              </span>
-            )
-          }
           actions={
             section === "tax" ? (
               // 세금은 반기가 아니라 회계연도로 본다 — TaxView가 회계연도 고르기를 이 자리에 넣는다(같은 위치).
               <span id="nut-period-slot" />
             ) : (
+            <>
+            {/* 기간 날짜는 고른 반기에 따라 바뀐다는 걸 보이게 고르기 바로 옆에 둔다. */}
+            <LiveNumber title="고른 반기의 기간">
+              <span className="nut-header__dates">
+                {data.period.start.replaceAll("-", ".")} – {data.period.end.replaceAll("-", ".")}
+              </span>
+            </LiveNumber>
             <PlainSelect
               className="nut-period-select"
               value={data.period.id}
@@ -209,6 +209,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
                   : void load(periodId)
               }
             />
+            </>
             )
           }
         />

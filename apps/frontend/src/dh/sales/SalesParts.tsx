@@ -1,4 +1,5 @@
 import { useDhParams } from "@/dh/dhRoutes";
+import { LiveNumber } from "@/components/ui/live-number";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
@@ -120,7 +121,7 @@ export function GoalCard({ board, onSaveSettings }: { board: SalesBoard; onSaveS
       <div className="sales-goal-meter">
         <div className="sales-goal-line">
           <span className="sales-muted">{board.season} 수주 목표</span>
-          <strong className="sales-goal-number">{goal.won} / {goal.target}건</strong>
+          <strong className="sales-goal-number"><LiveNumber value={goal.won} /> / {goal.target}건</strong>
           <span className="sales-muted">{goal.ended ? `킥오프 ${goal.kickoff.slice(5).replace("-", "/")} 지남` : `킥오프까지 ${goal.weeksLeft}주`}</span>
           {onSaveSettings && !editing && (
             <Button variant="ghost" size="sm" className="sales-goal-edit" onClick={() => setEditing(true)}>

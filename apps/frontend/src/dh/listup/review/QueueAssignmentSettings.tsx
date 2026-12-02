@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { LiveNumber } from "@/components/ui/live-number";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -98,7 +99,7 @@ export function QueueAssignmentSettings({
           {metrics.map((metric) => (
             <div key={metric.label}>
               <dt>{metric.label}</dt>
-              <dd>{metric.value}</dd>
+              <dd><LiveNumber value={metric.value} /></dd>
             </div>
           ))}
         </dl>
@@ -120,12 +121,12 @@ export function QueueAssignmentSettings({
             {summary.members.map((row) => (
               <TableRow key={row.memberId}>
                 <TableCell><PersonName name={row.name} photo={row.photo ?? photoOf.get(row.memberId)} size={20} /></TableCell>
-                <TableCell className="uw-num">{row.total}</TableCell>
-                <TableCell className="uw-num">{row.unreviewed}</TableCell>
-                <TableCell className="uw-num">{row.reviewing}</TableCell>
-                <TableCell className="uw-num">{row.approved}</TableCell>
-                <TableCell className="uw-num">{row.rejected}</TableCell>
-                <TableCell className="uw-num">{row.sentThisRound}</TableCell>
+                <TableCell className="uw-num"><LiveNumber value={row.total} /></TableCell>
+                <TableCell className="uw-num"><LiveNumber value={row.unreviewed} /></TableCell>
+                <TableCell className="uw-num"><LiveNumber value={row.reviewing} /></TableCell>
+                <TableCell className="uw-num"><LiveNumber value={row.approved} /></TableCell>
+                <TableCell className="uw-num"><LiveNumber value={row.rejected} /></TableCell>
+                <TableCell className="uw-num"><LiveNumber value={row.sentThisRound} /></TableCell>
               </TableRow>
             ))}
           </WorkspaceTable>
@@ -278,8 +279,8 @@ export function QueueAssignmentSettings({
             <div>
               <h2 id="uw-ops-preview-title">배정 미리보기</h2>
               <p>
-                현재 배정 가능 {preview.eligibleCount}건 중{" "}
-                {preview.selectedCount}건을 선택했습니다.
+                현재 배정 가능 <LiveNumber value={preview.eligibleCount} unit="건" /> 중{" "}
+                <LiveNumber value={preview.selectedCount} unit="건" />을 선택했습니다.
               </p>
             </div>
           </div>

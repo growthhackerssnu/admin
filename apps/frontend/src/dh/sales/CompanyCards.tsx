@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LiveNumber } from "@/components/ui/live-number";
 import { Link } from "react-router-dom";
 import { GitMerge, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -90,7 +91,7 @@ export function EngagementsCard({
   return (
     <section className="sales-card sales-side-card" aria-label="이 기업의 컨택">
       <div className="sales-side-head">
-        <h2>컨택 {crm.engagements.length}건</h2>
+        <h2>컨택 <LiveNumber value={crm.engagements.length} unit="건" /></h2>
         {actor && (
           <Button variant="ghost" size="icon" aria-label="컨택 추가" title="컨택 추가" onClick={() => setAdding(true)}>
             <Plus size={15} aria-hidden />

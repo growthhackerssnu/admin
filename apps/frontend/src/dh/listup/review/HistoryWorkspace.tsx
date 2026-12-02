@@ -1,4 +1,5 @@
 import { useDhParams } from "@/dh/dhRoutes";
+import { LiveNumber } from "@/components/ui/live-number";
 import { PersonName, RoundAvatar } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -1304,7 +1305,7 @@ export function HistoryWorkspace({
                   <section>
                     <div className="hw-section-head">
                       <h3>
-                        타임라인 · 연락 {selected.sends.length}건 · 프로젝트{" "}
+                        타임라인 · 연락 <LiveNumber value={selected.sends.length} unit="건" /> · 프로젝트{" "}
                         {selected.projects.length}건
                       </h3>
                       {data.canManage && (

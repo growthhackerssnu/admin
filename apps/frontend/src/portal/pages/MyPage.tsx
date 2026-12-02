@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LiveNumber } from "@/components/ui/live-number";
 import { Link } from "react-router-dom";
 import { ChevronRightIcon } from "lucide-react";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -58,7 +59,7 @@ function MyAside() {
               <li key={t.key}>
                 <Link to={t.to}>
                   <span className="mypage-todo-label">{t.label}</span>
-                  <strong>{counts[t.key]}건</strong>
+                  <strong><LiveNumber value={counts[t.key]} unit="건" /></strong>
                   <ChevronRightIcon aria-hidden size={16} />
                 </Link>
               </li>

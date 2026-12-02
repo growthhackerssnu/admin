@@ -1,6 +1,6 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Lock, LockOpen, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
@@ -177,7 +177,7 @@ export default function BudgetView() {
                     : undefined
                 }
               >
-                {money(data.expenseBudget - data.expenseActual)}
+                <LiveNumber>{money(data.expenseBudget - data.expenseActual)}</LiveNumber>
               </span>
             </p>
           </div>
@@ -282,9 +282,9 @@ function ProjectedBalance() {
         <div>
           <h2 id="projected-balance">예상 잔액</h2>
           <p className="nut-panel__sub">
-            {data.openingCash ? `기초 잔액 ${money(data.openingCash)} + ` : ""}
-            수입 계획 {money(data.plan.income)} − 지출 예산{" "}
-            {money(data.plan.expense)}
+            {data.openingCash ? <>기초 잔액 <LiveNumber>{money(data.openingCash)}</LiveNumber> + </> : null}
+            수입 계획 <LiveNumber>{money(data.plan.income)}</LiveNumber> − 지출 예산{" "}
+            <LiveNumber>{money(data.plan.expense)}</LiveNumber>
           </p>
         </div>
       </header>
@@ -300,56 +300,71 @@ function ProjectedBalance() {
             <dt>지금 기준 예상 잔액</dt>
             <dd className={p.closing < 0 ? "nut-negative" : undefined}>
               <LiveNumber>{money(p.closing)}</LiveNumber>
-              <small>
-                {" "}
-                지금 {money(p.currentCash)} + 들어올 돈 {money(p.incomeToCome)}{" "}
-                − 남은 예산 {money(p.budgetRest)}
-                {p.scheduled ? ` − 정기 지출 ${money(p.scheduled)}` : ""}
-                {p.contracts.toPay
-                  ? ` − 프로젝트 ${[!p.contracts.vatInBudget && "부가세", !p.contracts.payoutInBudget && "용역비"].filter(Boolean).join("·") || "나갈 돈"} ${money(p.contracts.toPay)}`
-                  : ""}
-              </small>
             </dd>
           </div>
         )}
       </dl>
-      {started && p.contracts.toPay > 0 && (
-        <dl className="nut-tax__lines">
-          {/* 예산에 부가세 줄이 있으면 부가세는 남은 예산으로 빠진다(여기서 또 빼지 않는다). */}
-          {!p.contracts.vatInBudget && (
+      {started && (
+        // 지금 기준 예상 잔액을 어떻게 셌는지: 영수증처럼 한 줄씩.
+        <dl className="nut-tax__lines nut-projection__lines">
+          <div>
+            <dt>지금 있는 돈</dt>
+            <dd><LiveNumber>{money(p.currentCash)}</LiveNumber></dd>
+          </div>
+          <div>
+            <dt>+ 들어올 돈</dt>
+            <dd><LiveNumber>{money(p.incomeToCome)}</LiveNumber></dd>
+          </div>
+          <div>
+            <dt>− 남은 예산</dt>
+            <dd><LiveNumber>{money(p.budgetRest)}</LiveNumber></dd>
+          </div>
+          {p.scheduled > 0 && (
             <div>
-              <dt>− 나갈 부가세</dt>
-              <dd>{money(p.contracts.vat)}</dd>
+              <dt>− 정기 지출</dt>
+              <dd><LiveNumber>{money(p.scheduled)}</LiveNumber></dd>
             </div>
           )}
-          {!p.contracts.payoutInBudget && (
+          {/* 예산에 부가세·용역비 줄이 있으면 남은 예산으로 이미 빠진다(여기서 또 빼지 않는다). */}
+          {p.contracts.toPay > 0 && !p.contracts.vatInBudget && (
             <div>
-              <dt>− 나갈 용역비</dt>
-              <dd>{money(p.contracts.payout)}</dd>
+              <dt>− 프로젝트 부가세</dt>
+              <dd><LiveNumber>{money(p.contracts.vat)}</LiveNumber></dd>
             </div>
           )}
-          {p.contracts.paidOut > 0 && (
+          {p.contracts.toPay > 0 && !p.contracts.payoutInBudget && (
+            <div>
+              <dt>− 프로젝트 용역비</dt>
+              <dd><LiveNumber>{money(p.contracts.payout)}</LiveNumber></dd>
+            </div>
+          )}
+          {p.contracts.toPay > 0 && p.contracts.paidOut > 0 && (
             <div>
               <dt>+ 프로젝트로 이미 나간 돈</dt>
-              <dd>{money(p.contracts.paidOut)}</dd>
+              <dd><LiveNumber>{money(p.contracts.paidOut)}</LiveNumber></dd>
             </div>
           )}
           <div className="nut-tax__sub">
-            <dt>프로젝트로 나갈 돈</dt>
-            <dd>{money(p.contracts.toPay)}</dd>
+            <dt>예상 잔액</dt>
+            <dd className={p.closing < 0 ? "nut-negative" : undefined}>
+              <LiveNumber>{money(p.closing)}</LiveNumber>
+            </dd>
           </div>
         </dl>
       )}
       {started && (p.closedSaved !== 0 || p.overrun > 0) && (
         <p className="nut-hint">
-          {p.closedSaved > 0 &&
-            `잠근 항목에서 예산보다 ${money(p.closedSaved)} 덜 썼습니다. `}
-          {p.closedSaved < 0 &&
-            `잠근 항목에서 예산보다 ${money(-p.closedSaved)} 더 썼습니다. `}
+          {p.closedSaved > 0 && (
+            <>잠근 항목에서 예산보다 <LiveNumber>{money(p.closedSaved)}</LiveNumber> 덜 썼습니다. </>
+          )}
+          {p.closedSaved < 0 && (
+            <>잠근 항목에서 예산보다 <LiveNumber>{money(-p.closedSaved)}</LiveNumber> 더 썼습니다. </>
+          )}
           {p.overrun > 0 && (
-            <span className="nut-negative">
-              예산 초과 예상 {money(p.overrun)}.{" "}
-            </span>
+            <>
+              예산 초과 예상{" "}
+              <span className="nut-negative"><LiveNumber>{money(p.overrun)}</LiveNumber></span>.
+            </>
           )}
         </p>
       )}
@@ -362,14 +377,20 @@ function ProjectionNote({ node }: { node: BudgetNode }) {
   const p = node.projection;
   if (!p || (p.basis === "budget" && p.overrun <= 0)) return null;
   return (
-    <small className={"nut-tree__projection" + (p.overrun > 0 ? " nut-negative" : "")}>
-      {p.basis === "closed"
-        ? "잠금"
-        : p.basis === "recurring"
-          ? `정기 ${money(node.recurringAmount ?? 0)} × ${p.remainingCount}회 남음`
-          : null}
-      {p.overrun > 0 &&
-        `${p.basis === "budget" ? "" : " · "}초과 예상 ${money(p.overrun)}`}
+    <small className="nut-tree__projection">
+      {p.basis === "closed" ? (
+        "잠금"
+      ) : p.basis === "recurring" ? (
+        <>
+          정기 {money(node.recurringAmount ?? 0)} × <LiveNumber value={p.remainingCount} unit="회" /> 남음
+        </>
+      ) : null}
+      {p.overrun > 0 && (
+        <>
+          {p.basis === "budget" ? "" : " · "}초과 예상{" "}
+          <span className="nut-negative"><LiveNumber>{money(p.overrun)}</LiveNumber></span>
+        </>
+      )}
     </small>
   );
 }
@@ -457,7 +478,12 @@ function TreeRow({
               <small className="nut-billing">
                 프로젝트에서 계산 ·{" "}
                 {node.vatLines.length
-                  ? node.vatLines.map((line) => `${line.name} ${money(line.vat)}`).join(" + ")
+                  ? node.vatLines.map((line, i) => (
+                      <Fragment key={line.name + i}>
+                        {i ? " + " : ""}
+                        {line.name} <LiveNumber>{money(line.vat)}</LiveNumber>
+                      </Fragment>
+                    ))
                   : "이 반기에 들어올 프로젝트 돈이 없습니다"}
               </small>
             ) : node.payrollLines ? (
@@ -465,7 +491,12 @@ function TreeRow({
               <small className="nut-billing">
                 프로젝트에서 계산(팀원 용역비) ·{" "}
                 {node.payrollLines.length
-                  ? node.payrollLines.map((line) => `${line.name} ${money(line.payout)}`).join(" + ")
+                  ? node.payrollLines.map((line, i) => (
+                      <Fragment key={line.name + i}>
+                        {i ? " + " : ""}
+                        {line.name} <LiveNumber>{money(line.payout)}</LiveNumber>
+                      </Fragment>
+                    ))
                   : "이 반기에 팀원에게 줄 프로젝트 용역비가 없습니다"}
               </small>
             ) : (
@@ -486,25 +517,29 @@ function TreeRow({
           </span>
         </span>
         <span role="gridcell" className="nut-tree__num">
-          {money(node.budget)}
+          {/* 하위 합계·계산식·프로젝트 연동 예산은 데이터에서 나오고, 직접 적은 예산은 그대로다. */}
+          {hasChildren || node.formulaExpression || node.vatLines || node.payrollLines ? (
+            <LiveNumber>{money(node.budget)}</LiveNumber>
+          ) : (
+            money(node.budget)
+          )}
         </span>
         <span role="gridcell" className="nut-tree__num">
-          {money(node.actual)}
+          <LiveNumber>{money(node.actual)}</LiveNumber>
           <Meter
             used={node.actual}
             total={node.budget}
             label={`${node.name} 예산 사용`}
           />
         </span>
-        <span
-          role="gridcell"
-          className={
-            "nut-tree__num" + (node.remaining < 0 ? " nut-negative" : "")
-          }
-        >
-          {node.remaining < 0
-            ? `${money(-node.remaining)} 초과`
-            : money(node.remaining)}
+        <span role="gridcell" className="nut-tree__num">
+          {node.remaining < 0 ? (
+            <span>
+              <span className="nut-negative"><LiveNumber>{money(-node.remaining)}</LiveNumber></span> 초과
+            </span>
+          ) : (
+            <LiveNumber>{money(node.remaining)}</LiveNumber>
+          )}
           <ProjectionNote node={node} />
         </span>
         <span role="gridcell" className="nut-tree__actions">
@@ -781,7 +816,7 @@ function FormulaPreview({ expression }: { expression: string }) {
     );
   return (
     <p className="nut-formula__preview">
-      {formulaWithValues(data, expression)} = <strong>{money(result.value)}</strong>
+      {formulaWithValues(data, expression)} = <strong><LiveNumber>{money(result.value)}</LiveNumber></strong>
     </p>
   );
 }
@@ -1216,6 +1251,8 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
     label?: string;
     sub?: ReactNode;
     budget: number;
+    // 계획 금액이 다른 데이터에서 오는 줄(잔금 연동). 상위 줄은 합계라 늘 바뀐다.
+    live?: boolean;
     actual?: number;
     toCome?: number;
     closed?: boolean;
@@ -1249,14 +1286,16 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
             {opts.sub && <small>{opts.sub}</small>}
           </span>
         </span>
-        <span role="gridcell" className="nut-tree__num">{money(opts.budget)}</span>
         <span role="gridcell" className="nut-tree__num">
-          {opts.actual === undefined ? "" : money(opts.actual)}
+          {opts.level === "minor" && !opts.live ? money(opts.budget) : <LiveNumber>{money(opts.budget)}</LiveNumber>}
         </span>
         <span role="gridcell" className="nut-tree__num">
-          {opts.actual === undefined ? "" : money(opts.toCome ?? 0)}
+          {opts.actual === undefined ? "" : <LiveNumber>{money(opts.actual)}</LiveNumber>}
+        </span>
+        <span role="gridcell" className="nut-tree__num">
+          {opts.actual === undefined ? "" : <LiveNumber>{money(opts.toCome ?? 0)}</LiveNumber>}
           {opts.actual !== undefined && extra > 0 && (
-            <small className="nut-tree__projection">계획보다 {money(extra)} 더 들어옴</small>
+            <small className="nut-tree__projection">계획보다 <LiveNumber>{money(extra)}</LiveNumber> 더 들어옴</small>
           )}
         </span>
         <span role="gridcell" className="nut-tree__actions">{canEdit && opts.actions}</span>
@@ -1317,6 +1356,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
       ),
       sub: line.carryAuto ? "지난 반기 예상 잔액 연동" : line.note,
       budget: line.budget,
+      live: line.carryAuto,
       actual: actualOf(line),
       toCome: toCome(line),
       closed: line.closed,
@@ -1745,7 +1785,7 @@ export function NewPeriod({
               }
             />
             <small>
-              {data.period.label} 예상 잔액 {money(data.projection.closing)}에서
+              {data.period.label} 예상 잔액 <LiveNumber>{money(data.projection.closing)}</LiveNumber>에서
               가져왔습니다. 새 반기 수입 계획의 잔금 줄이 됩니다.
             </small>
           </label>

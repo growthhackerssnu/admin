@@ -1,4 +1,5 @@
 import { PersonName } from "@/components/ui/person-avatar";
+import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, Plus, UserRound, Pencil } from "lucide-react";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
@@ -243,7 +244,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
   };
   const queueContent = (
           <aside className="uw-queue" aria-label="기업 목록">
-            <div className="uw-queue-tools"><div className="uw-filter-row"><div className="uw-filter-leading"><WorkspaceIconButton className="uw-search-toggle" icon={searchOpen ? "close" : "search"} label={searchOpen ? "검색 닫기" : "검색 열기"} onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) setQuery(""); }} /><span>{visible.length}건</span></div><div className="uw-filter-actions">
+            <div className="uw-queue-tools"><div className="uw-filter-row"><div className="uw-filter-leading"><WorkspaceIconButton className="uw-search-toggle" icon={searchOpen ? "close" : "search"} label={searchOpen ? "검색 닫기" : "검색 열기"} onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) setQuery(""); }} /><span><LiveNumber value={visible.length} unit="건" /></span></div><div className="uw-filter-actions">
               <ListFilter label="담당 필터" value={owner} options={[{ value: "mine", label: "내 담당" }, { value: "all", label: "전체 담당" }]} onChange={(value) => onOwnerChange(value as OwnerFilter)} />
               <ListFilter label="상태 필터" value={status} options={statusOptions} onChange={changeStatus} />
               {compact && <WorkspaceIconButton icon="close" label="목록 닫기" onClick={() => setQueueOpen(false)} />}
