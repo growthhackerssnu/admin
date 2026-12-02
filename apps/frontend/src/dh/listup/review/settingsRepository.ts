@@ -18,6 +18,7 @@ export interface SettingsRepository {
   notionPipelineStatus?(fresh?: boolean): Promise<NotionPipelineStatus>;
   /** 수주 관리 설정(팔로업 간격·시즌 목표·킥오프). 샘플 저장소는 비워 둔다. */
   readonly sales?: { settings(): Promise<SalesSettings>; saveSettings(value: SalesSettings): Promise<SalesSettings> };
+  retryResearchErrors?(): Promise<{ requeued: number; skipped: number }>;
   loadOperations(): Promise<{
     summary: OperationsSummary;
     members: AssignmentMember[];

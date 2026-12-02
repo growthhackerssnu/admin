@@ -90,7 +90,11 @@ type OutreachDto = {
   } | null;
 };
 export type OperationsSummary = {
-  assignable: number; researching: number; researchError: number; assigned: number;
+  assignable: number; researching: number; researchError: number;
+  /** 지금 수주 분기에 실제로 보낸 첫 메일 수 */
+  sentThisRound: number;
+  /** 팀원별 배정 현황(맡은 후보의 검토 상태별 수 + 이번 분기 발송) */
+  members?: Array<{ memberId: string; name: string; unreviewed: number; reviewing: number; approved: number; rejected: number; sentThisRound: number; total: number }>;
   autoExcluded: number;
   intakePaused: boolean; intakeVersion: number; canManage: boolean;
   pipelineEnabled: boolean;
@@ -530,10 +534,13 @@ export class LiveReviewRepository implements ReviewRepository {
         break;
       case "send":
         if (!outreachId || !outreachVersion || !candidate.draft) throw new Error("현재 메시지를 다시 불러와주세요.");
-        await this.api.request(`/review-outreaches/${encodeURIComponent(outreachId)}/send-records`, "POST", {
+        await this.api.request(`/review-outreaches/${encodeURIComponent(outreachId)}/${command.direct ? "email-sends" : "send-records"}`, "POST", {
           expectedVersion: outreachVersion,
           draftRevision: candidate.draft.revision,
         }, key);
+        break;
+      case "unassign":
+        await this.api.request(`${route}/unassign`, "POST", { expectedRevision: expectedVersion }, key);
         break;
       case "cancelSend":
         if (!outreachId || !outreachVersion) throw new Error("발송 기록을 다시 불러온 뒤 취소해주세요.");
@@ -576,6 +583,11 @@ export class LiveReviewRepository implements ReviewRepository {
       if (!this.data) throw new Error("분기는 저장됐습니다. 화면을 다시 불러와주세요.");
       throw new SavedReviewRefreshError(this.data);
     }
+  }
+
+  /** 조사 오류(자동 제외 안 된 것)를 모두 조사 대기로 돌린다. */
+  async retryResearchErrors() {
+    return (await this.api.request<{ requeued: number; skipped: number }>("/review-queue/research-retries", "POST", {})).data;
   }
 
   async loadOperations() {

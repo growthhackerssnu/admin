@@ -300,3 +300,10 @@
 .sales-counterpart-form { display: flex; flex-direction: column; gap: 6px; }
 .sales-tl-actions { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; opacity: 0.6; }
 .sales-tl:hover .sales-tl-actions { opacity: 1; }
+
+/* 시즌 목표 바꾸기(GoalCard) */
+.sales-goal-edit { margin-left: auto; }
+.sales-goal-editor { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ds-space-3); margin-top: var(--ds-space-2); }
+.sales-goal-editor label { display: flex; flex-direction: column; gap: 4px; font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
+.sales-goal-editor label input { width: 120px; }
+.sales-goal-editor__actions { display: flex; gap: var(--ds-space-1); }

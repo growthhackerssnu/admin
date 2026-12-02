@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceNames, billedIn, evaluateFormula, fillCohort, nodesToCarry, parameterValues, periodSeason } from "./financeRepository";
+import { advanceNames, billedIn, finesLineName, toQuarterTerms, evaluateFormula, fillCohort, nodesToCarry, parameterValues, periodSeason } from "./financeRepository";
 
 // 2026 하반기 내부운영 시트 '예산안'·'진행안'의 값. 설정을 옮긴 뒤에도 같은 예산이 나와야 한다.
 const sheet = parameterValues(
@@ -39,6 +39,22 @@ describe("budget settings", () => {
     expect(advanceNames("26-S 방학 프로젝트 팀 지원비")).toBe("26-W 방학 프로젝트 팀 지원비");
     expect(advanceNames("26-2 정규 프로젝트 기술 지원비")).toBe("27-1 정규 프로젝트 기술 지원비");
     expect(advanceNames("G-SUITE")).toBe("G-SUITE");
+    expect(advanceNames("26-3Q 방학 프로젝트 기말공유회")).toBe("27-1Q 방학 프로젝트 기말공유회");
+    expect(advanceNames("26-4Q 정규 프로젝트 종강총회")).toBe("27-2Q 정규 프로젝트 종강총회");
+    expect(advanceNames("26-3Q, 4Q 벌금 총계")).toBe("27-1Q, 2Q 벌금 총계");
+    expect(advanceNames("27-1Q, 2Q 벌금 총계")).toBe("27-3Q, 4Q 벌금 총계");
+  });
+  it("turns old semester terms into quarters for budget items", () => {
+    expect(toQuarterTerms("26-W 방학 프로젝트 팀 지원비")).toBe("27-1Q 방학 프로젝트 팀 지원비");
+    expect(toQuarterTerms("27-1 정규 프로젝트 중간공유회")).toBe("27-2Q 정규 프로젝트 중간공유회");
+    expect(toQuarterTerms("26-S 방학")).toBe("26-3Q 방학");
+    expect(toQuarterTerms("26-2 정규")).toBe("26-4Q 정규");
+    expect(toQuarterTerms("27-1Q 그대로")).toBe("27-1Q 그대로");
+    expect(toQuarterTerms("20기 + 21기 단체복")).toBe("20기 + 21기 단체복");
+  });
+  it("names the fines income line after the term's quarters", () => {
+    expect(finesLineName("2026-2h")).toBe("26-3Q, 4Q 벌금 총계");
+    expect(finesLineName("2027-1h")).toBe("27-1Q, 2Q 벌금 총계");
     expect(fillCohort("대협 {senior}기 · {junior}기", 19)).toBe("대협 19기 · 20기");
   });
 

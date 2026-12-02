@@ -253,6 +253,10 @@ export function applyCommand(
       };
       break;
     }
+    case "unassign":
+      candidate.owner = null;
+      candidate.reviewStatus = "unreviewed";
+      break;
     case "retry":
       if (candidate.researchStatus !== "error" || !candidate.error?.retryable)
         throw new Error("재시도할 수 있는 오류가 아닙니다.");

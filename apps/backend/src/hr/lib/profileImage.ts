@@ -3,6 +3,7 @@
 // 신규 등록 자동 동기화(profileImageSync.ts)가 같은 규칙을 쓰도록 한 곳에 둔다.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
+import { logoThumbnail } from "./logoThumbnail";
 import { callNotionRateLimited, getNotionClient } from "./notion";
 
 export const PROFILE_IMAGE_BUCKET = "hr-profile-photos";
@@ -120,7 +121,8 @@ export async function uploadResizedImage(
     height: number;
     // cover: 꽉 채우고 잘라냄(사진). contain: 전부 보이게 줄이고 남는 곳은 흰색(로고).
     // inside: 비율 그대로 이 크기 안에 들어가게만 줄임(본문 이미지, 작으면 키우지 않음).
-    fit: "cover" | "contain" | "inside";
+    // logo: 프로젝트 썸네일(logoThumbnail.ts) — 로고 부분만 잘라 같은 여백 안에 둔다. 사진이면 cover.
+    fit: "cover" | "contain" | "inside" | "logo";
   },
 ): Promise<{ publicUrl: string; path: string; originalBytes: number; resizedBytes: number }> {
   const bucket = opts.bucket ?? PROFILE_IMAGE_BUCKET;
@@ -134,16 +136,19 @@ export async function uploadResizedImage(
   // .rotate(): 폰 사진은 픽셀은 가로로 둔 채 EXIF Orientation 태그로 "세워서 보라"고만
   // 적어 두는 경우가 많다. sharp는 출력할 때 EXIF를 버리므로, 그 전에 태그대로 픽셀을
   // 실제로 돌려 두지 않으면 사진이 옆으로 누운 채 저장된다.
-  const resized = await sharp(originalBuffer)
-    .rotate()
-    .resize(opts.width, opts.height, {
-      fit: opts.fit,
-      background: "#ffffff",
-      withoutEnlargement: opts.fit === "inside",
-    })
-    .flatten({ background: "#ffffff" }) // 투명 PNG 로고가 JPEG에서 검게 나오지 않게
-    .jpeg({ quality: JPEG_QUALITY })
-    .toBuffer();
+  const resized =
+    opts.fit === "logo"
+      ? await logoThumbnail(originalBuffer, opts.width, opts.height, JPEG_QUALITY)
+      : await sharp(originalBuffer)
+          .rotate()
+          .resize(opts.width, opts.height, {
+            fit: opts.fit,
+            background: "#ffffff",
+            withoutEnlargement: opts.fit === "inside",
+          })
+          .flatten({ background: "#ffffff" }) // 투명 PNG 로고가 JPEG에서 검게 나오지 않게
+          .jpeg({ quality: JPEG_QUALITY })
+          .toBuffer();
 
   const { error } = await storage.storage
     .from(bucket)

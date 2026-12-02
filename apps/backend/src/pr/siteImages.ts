@@ -31,15 +31,13 @@ export async function uploadSiteImage(source: Buffer, kind: "thumbnail" | "body"
   if (!format || !ALLOWED_FORMATS.includes(format)) throw new UploadError("이미지 파일을 읽을 수 없습니다.");
   const storage = getStorageAdminClient();
   if (!storage) throw new Error("파일 저장소가 설정되지 않았습니다.");
-  const size = kind === "thumbnail" ? 600 : 1600;
   const month = new Date().toISOString().slice(0, 7).replace("-", "");
+  // 썸네일은 16:9 칸에 같은 여백으로(로고) 또는 꽉 채워(사진) 맞춘다 — logoThumbnail.ts. 본문 이미지는 비율 그대로.
   const { publicUrl } = await uploadResizedImage(storage, {
     bucket: SITE_IMAGE_BUCKET,
     path: `site/uploads/${month}/${randomUUID()}.jpg`,
     source,
-    width: size,
-    height: size,
-    fit: "inside",
+    ...(kind === "thumbnail" ? { width: 640, height: 360, fit: "logo" as const } : { width: 1600, height: 1600, fit: "inside" as const }),
   });
   return publicUrl;
 }

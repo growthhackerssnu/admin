@@ -270,7 +270,7 @@ function LlmLimitPanel({
           </div>
           <p className="text-muted-foreground">
             {usd(limit.spentUsd)} / {usd(limit.limitUsd)}
-            {limit.alerted ? " · 이번 달 50% 알림을 보냈습니다" : ""}
+            {limit.alerted ? " · 이번 달 50% 알림을 총무·대외협력 팀장에게 슬랙 DM(앱 메시지)으로 보냈습니다" : ""}
           </p>
         </>
       )}

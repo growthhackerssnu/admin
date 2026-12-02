@@ -11,7 +11,8 @@ import { toast } from "sonner";
 import { priorities, priorityLabels, type Priority } from "../listup/review/crm";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { salesPath, type SalesBoard } from "./salesApi";
+import { salesPath, type SalesBoard, type SalesSettings } from "./salesApi";
+import { Input } from "@/components/ui/input";
 import "./sales.css";
 
 /**
@@ -65,9 +66,52 @@ export function SeasonPicker({ seasons, value, onChange }: { seasons: string[]; 
   );
 }
 
-/** 시즌 목표(확정 n / 목표, 킥오프까지 N주, 진한 칸 확정 · 옅은 칸 미팅까지 간 곳)와 퍼널. */
-export function GoalCard({ board }: { board: SalesBoard }) {
+/** 시즌 목표 바꾸기(정규·방학 시즌 목표, 팔로업 간격). 저장은 대외협력 팀장만(서버가 막는다). */
+function GoalEditor({ settings, onSave, onClose }: { settings: SalesSettings; onSave: (next: SalesSettings) => Promise<void>; onClose: () => void }) {
+  const [value, setValue] = useState(settings);
+  const [saving, setSaving] = useState(false);
+  const num = (key: "regularTarget" | "vacationTarget" | "followUpDays", raw: string) =>
+    setValue({ ...value, [key]: Math.max(0, Math.round(Number(raw) || 0)) });
+  return (
+    <form
+      className="sales-goal-editor"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        try {
+          await onSave(value);
+          onClose();
+        } catch {
+          // 알림은 onSave가 띄운다. 칸은 열어 둔다.
+        } finally {
+          setSaving(false);
+        }
+      }}
+    >
+      <label>
+        정규 시즌(2·4Q) 목표
+        <Input type="number" min={0} value={value.regularTarget} onChange={(e) => num("regularTarget", e.target.value)} />
+      </label>
+      <label>
+        방학 시즌(1·3Q) 목표
+        <Input type="number" min={0} value={value.vacationTarget} onChange={(e) => num("vacationTarget", e.target.value)} />
+      </label>
+      <label>
+        팔로업 간격(일)
+        <Input type="number" min={1} value={value.followUpDays} onChange={(e) => num("followUpDays", e.target.value)} />
+      </label>
+      <div className="sales-goal-editor__actions">
+        <Button type="button" variant="ghost" size="sm" onClick={onClose}>취소</Button>
+        <Button type="submit" size="sm" disabled={saving}>저장</Button>
+      </div>
+    </form>
+  );
+}
+
+/** 시즌 목표(확정 n / 목표, 킥오프까지 N주, 진한 칸 확정 · 옅은 칸 미팅까지 간 곳)와 퍼널. onSaveSettings가 있으면 목표를 바꿀 수 있다. */
+export function GoalCard({ board, onSaveSettings }: { board: SalesBoard; onSaveSettings?: (next: SalesSettings) => Promise<void> }) {
   const { goal } = board;
+  const [editing, setEditing] = useState(false);
   const pct = (n: number) => (goal.target ? Math.min(100, Math.round((n / goal.target) * 100)) : 0);
   const wonPct = pct(goal.won);
   const likelyPct = Math.min(100 - wonPct, pct(goal.likely));
@@ -78,7 +122,13 @@ export function GoalCard({ board }: { board: SalesBoard }) {
           <span className="sales-muted">{board.season} 수주 목표</span>
           <strong className="sales-goal-number">{goal.won} / {goal.target}건</strong>
           <span className="sales-muted">{goal.ended ? `킥오프 ${goal.kickoff.slice(5).replace("-", "/")} 지남` : `킥오프까지 ${goal.weeksLeft}주`}</span>
+          {onSaveSettings && !editing && (
+            <Button variant="ghost" size="sm" className="sales-goal-edit" onClick={() => setEditing(true)}>
+              목표 바꾸기
+            </Button>
+          )}
         </div>
+        {editing && onSaveSettings && <GoalEditor settings={board.settings} onSave={onSaveSettings} onClose={() => setEditing(false)} />}
         <div
           className="sales-bar"
           role="meter"

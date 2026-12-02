@@ -100,8 +100,8 @@ function withUnit(value: number, unit: string) {
 
 export const billingLabel: Record<Billing, string> = {
   every: "매 반기",
-  spring: "봄·여름 반기만",
-  fall: "가을·겨울 반기만",
+  spring: "1·2Q 반기만 (봄·여름)",
+  fall: "3·4Q 반기만 (가을·겨울)",
   once: "이번 반기만",
 };
 
@@ -136,9 +136,15 @@ export default function BudgetView() {
       ),
     );
 
+  // 반기마다 번갈아 내는 항목(후리스는 가을·겨울, 반팔은 봄·여름 등): 이번 반기에 안 내는 항목은 접어 두고
+  // 아래 버튼으로만 펼친다. 이번 반기에 쓴 돈이 있으면 숨기지 않는다.
+  const [showOffSeason, setShowOffSeason] = useState(false);
+  const isHiddenOff = (node: BudgetNode) => node.offSeason && node.actual === 0;
+  const offSeasonCount = data.budgetTree.filter(isHiddenOff).length;
   const rows: Array<{ node: BudgetNode; depth: number }> = [];
   const visit = (parentId: string | null, depth: number) =>
     (children.get(parentId) ?? []).forEach((node) => {
+      if (!showOffSeason && isHiddenOff(node)) return;
       rows.push({ node, depth });
       if (!collapsed.has(node.id)) visit(node.id, depth + 1);
     });
@@ -247,6 +253,13 @@ export default function BudgetView() {
             />
           ))}
         </div>
+        {offSeasonCount > 0 && (
+          <Button type="text" size="small" className="nut-offseason-toggle" onClick={() => setShowOffSeason((v) => !v)}>
+            {showOffSeason
+              ? "이번 반기에 안 내는 항목 숨기기"
+              : `이번 반기에 안 내는 항목 ${offSeasonCount}개 보기 (다른 반기에만 내는 항목)`}
+          </Button>
+        )}
       </section>
 
       <IncomePlan actualByName={ledgerIncome} />
@@ -816,7 +829,6 @@ function NodeEditor({
   const formulaError =
     expression !== null && "error" in checkFormula(expression, values);
   const hasExtras =
-    value.billing !== "every" ||
     !!value.note ||
     value.closed ||
     !!value.recurringAmount;
@@ -903,12 +915,9 @@ function NodeEditor({
           {expression !== null && <FormulaPreview expression={expression} />}
         </div>
       )}
-      <details className="nut-more" open={hasExtras}>
-        <summary>
-          더보기 <small>결제 시기 · 메모{expense ? " · 잠금" : ""}{leafExpense ? " · 정기 지출" : ""}</small>
-        </summary>
-        <div className="nut-more__body">
-          <label>
+      {/* 결제 시기는 메모와 상관없이 늘 보이는 칸(전엔 '더보기' 안에 메모와 같이 숨어 있어 매 반기 항목은 바꿀 방법이 안 보였다). */}
+      <div className="nut-node-editor__billing">
+        <label>
             결제 시기
             <PlainSelect
               value={value.billing}
@@ -928,6 +937,12 @@ function NodeEditor({
                   : "다른 반기에는 0원으로 잡히고 금액은 남겨 둡니다."}
             </small>
           </label>
+      </div>
+      <details className="nut-more" open={hasExtras}>
+        <summary>
+          더보기 <small>메모{expense ? " · 잠금" : ""}{leafExpense ? " · 정기 지출" : ""}</small>
+        </summary>
+        <div className="nut-more__body">
           <label className="nut-inline-form__wide">
             메모
             <Input
