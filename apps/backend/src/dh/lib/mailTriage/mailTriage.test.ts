@@ -62,6 +62,14 @@ describe("mail triage", () => {
     expect(rest.join("\r\n\r\n")).toBe("--X\r\nbody with > quoted history\r\n--X--");
   });
 
+  it("keeps the original To and Cc when the envelope goes only to the channel (SMTP)", () => {
+    const raw = Buffer.from(["From: A <a@corp.com>", "To: GH <admin@ghsnu.com>", "Cc: B <b@gmail.com>", "Subject: s", "", "body"].join("\r\n"), "latin1");
+    const head = asForward(raw, { user: "admin@ghsnu.com", to: "x@team.slack.com", keepRecipients: true }).toString("latin1").split("\r\n\r\n")[0]!;
+    expect(head).toContain("To: GH <admin@ghsnu.com>");
+    expect(head).toContain("Cc: B <b@gmail.com>");
+    expect(head).not.toContain("x@team.slack.com");
+  });
+
   it("turns html into readable text", () => {
     expect(htmlToText("<ul><li>a</li><li>b</li></ul><br>c")).toBe("• a\n• b\n\nc");
   });

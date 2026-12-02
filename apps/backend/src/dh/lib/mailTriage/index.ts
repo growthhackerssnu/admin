@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { slackApi } from "@/hr/lib/slack";
 import { loadOperatingCohort } from "@/pr/site";
-import { asForward, getMessage, getRaw, listInboxSince, sendRaw } from "./gmail";
+import { asForward, getMessage, getRaw, listInboxSince, smtpSend } from "./gmail";
 import { parseMessage, type ParsedMail } from "./parse";
 import { FREE_MAIL, isAutomatedSender, ruleVerdict, threadVerdict, type TriageContext } from "./rules";
 
@@ -65,7 +65,8 @@ export function mentionText(mail: ParsedMail) {
  * 봇이 @dhm 한 줄을 붙인다. 이메일 카드에는 멘션이 안 걸려서다. 봇 메시지 ts를 돌려준다(못 보내면 null).
  */
 export async function forwardMail(mail: ParsedMail, user: string, target: { email: string; slackChannel: string; name?: string }) {
-  await sendRaw(user, asForward(await getRaw(user, mail.id), { user, to: target.email, toName: target.name }));
+  // 원래 To·Cc를 그대로 보여 주고 실제로는 채널 주소에만(SMTP). 원래 Cc에 있던 사람에게는 가지 않는다.
+  await smtpSend(user, target.email, asForward(await getRaw(user, mail.id), { user, to: target.email, keepRecipients: true }));
   const res = (await slackApi("chat.postMessage", { channel: target.slackChannel, text: mentionText(mail), unfurl_links: false, unfurl_media: false })) as {
     ok: boolean;
     ts?: string;
