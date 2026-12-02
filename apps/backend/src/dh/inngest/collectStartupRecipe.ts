@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { applyDomainExclusion } from "@/dh/lib/humanReview/domainExclusion";
+import { requeueForResend } from "@/dh/lib/humanReview/resend";
 import {
   STARTUP_RECIPE_ARCHIVE,
   STARTUP_RECIPE_PARSER_VERSION,
@@ -262,7 +263,9 @@ export async function collectStartupRecipe(options: { maxArchivePages?: number; 
     });
     // 조사 전에 맞지 않는 도메인을 거른다(TIPS 수집과 같은 단계).
     const exclusion = await applyDomainExclusion();
-    return { articleCount: urls.length, candidateCount: created, failedArticleCount: failed, autoExcluded: exclusion.excluded };
+    // 오래전에 보냈는데 답이 없는 기업은 다른 담당자에게 다시 보내도록 검토 큐로 돌려보낸다.
+    const resend = await requeueForResend();
+    return { articleCount: urls.length, candidateCount: created, failedArticleCount: failed, autoExcluded: exclusion.excluded, requeuedForResend: resend.requeued };
   } catch (error) {
     await prisma.searchRun.update({
       where: { id: run.id },

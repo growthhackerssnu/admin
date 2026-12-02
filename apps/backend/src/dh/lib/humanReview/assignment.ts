@@ -52,9 +52,9 @@ export async function assignmentPreview(
   const { selectedCount } = validateAssignmentInput(input);
   await validateAssignmentMembers(tx, input.memberIds);
   const [eligibleCount, rows] = await Promise.all([
-    tx.candidate.count({ where: assignableCandidateWhere }),
+    tx.candidate.count({ where: assignableCandidateWhere() }),
     tx.candidate.findMany({
-      where: assignableCandidateWhere,
+      where: assignableCandidateWhere(),
       select: { id: true, company: { select: { name: true } } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: selectedCount,

@@ -58,3 +58,23 @@ export async function dueTodayCount(ownerId?: string, now = new Date()) {
   });
   return rows.filter((row) => queueSection(facts(row, now), now, today, settings) === "today").length;
 }
+
+/**
+ * 수주 관리에는 "연락이 온" 기업만 둔다. 대협봇으로 첫 메일만 보내고 답이 없는 곳(회신 대기 + 아웃바운드 +
+ * 결과 대기 + 우선순위 없음 + 기록 없음)은 빼고, 신규 기업 발굴의 발송 기록에서만 본다.
+ * 재수주이거나 우선순위를 매겨 둔 곳은 답이 없어도 둔다.
+ */
+export function awaitingFirstReply(
+  row: Pick<SalesRow, "source" | "priority" | "activities"> & { outreach: { outcomeStatus: string | null } | null },
+  column: string,
+  repeat: boolean,
+) {
+  return (
+    row.source === "outbound_bot" &&
+    column === "contacted" &&
+    !repeat &&
+    !row.priority &&
+    (row.outreach?.outcomeStatus ?? "pending") === "pending" &&
+    row.activities.length === 0
+  );
+}

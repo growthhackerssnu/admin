@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { companyStage } from "@/dh/lib/humanReview/stage";
+import { resendCutoff } from "@/dh/lib/humanReview/resend";
 
 // 담당자·결정자 이름 옆 동그란 사진. 그핵드인 프로필을 인증한 회원만 사진이 있다.
 // photo는 loadPhotoFinder()(@/hr/lib/memberPhotos)로 만든 함수. 생략하면 사진 없이 보낸다.
@@ -23,7 +24,13 @@ export const reviewCandidateInclude = {
   selectedEndpoint: { select: { id: true, channel: true, address: true } },
   activeReviewDecision: { include: { decidedBy: { select: personSelect } } },
   outreaches: {
-    select: { id: true, sendStatus: true, outcomeStatus: true },
+    select: {
+      id: true,
+      sendStatus: true,
+      outcomeStatus: true,
+      recipientContact: { select: { name: true } },
+      sentMessages: { select: { sentAt: true }, orderBy: { sentAt: "desc" }, take: 1 },
+    },
     orderBy: { createdAt: "desc" },
     take: 1,
   },
@@ -58,6 +65,17 @@ export function serializeReviewDecision(
   };
 }
 
+/** 오래전 보낸 메시지에 답이 없어 검토 큐로 돌아온 후보인가(재전송). */
+function isResending(row: ReviewCandidateRow) {
+  const last = row.outreaches[0];
+  const sentAt = last?.sentMessages[0]?.sentAt;
+  return (
+    (row.reviewStatus === "unreviewed" || row.reviewStatus === "reviewing") &&
+    !!sentAt && sentAt <= resendCutoff(new Date()) &&
+    (!last!.outcomeStatus || last!.outcomeStatus === "pending" || last!.outcomeStatus === "unresolved")
+  );
+}
+
 export function serializeReviewCandidate(row: ReviewCandidateRow, viewerId: string, photo: PhotoFinder = noPhoto) {
   const origin = row.originCollectedCompany;
   const failed = row.tasks[0];
@@ -83,6 +101,7 @@ export function serializeReviewCandidate(row: ReviewCandidateRow, viewerId: stri
       reviewOwnerId: row.reviewOwnerId,
       autoExcludedAt: row.autoExcludedAt,
       latestOutreach: row.outreaches[0] ?? null,
+      resending: isResending(row),
     }),
     researchStatus: row.researchStatus,
     reviewStatus: row.reviewStatus,
@@ -97,7 +116,12 @@ export function serializeReviewCandidate(row: ReviewCandidateRow, viewerId: stri
           address: row.selectedEndpoint.address,
         }
       : null,
-    outreachId: row.outreaches[0]?.id ?? null,
+    // 재전송이면 지난 발송 업무 대신 새 업무를 만든다(지난 것은 resend로만 알린다).
+    outreachId: isResending(row) ? null : (row.outreaches[0]?.id ?? null),
+    // 재전송: 지난번 보낸 상대·날짜. 답이 없어 검토 큐로 돌아온 후보에만 있다(다른 담당자를 고른다).
+    resend: isResending(row)
+        ? { recipientName: row.outreaches[0]!.recipientContact?.name ?? null, sentAt: row.outreaches[0]!.sentMessages[0]!.sentAt.toISOString() }
+        : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     error: failed && row.researchStatus === "error"

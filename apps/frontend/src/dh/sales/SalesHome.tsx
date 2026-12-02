@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PersonName } from "@/components/ui/person-avatar";
+import { LiveNumber } from "@/components/ui/live-number";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
 import { localDate } from "../listup/review/crm";
 import { AssignDialog, NextActionDialog, copyText } from "./SalesDialogs";
@@ -41,6 +42,7 @@ export function SalesHome() {
   const [adding, setAdding] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [showAllRehire, setShowAllRehire] = useState(false);
 
   const byId = new Map(board?.deals.map((d) => [d.id, d]));
   const sections = board?.sections.map((s) => ({ ...s, deals: s.ids.map((id) => byId.get(id)!).filter(Boolean) })) ?? [];
@@ -168,14 +170,20 @@ export function SalesHome() {
                     );
                   })}
                 </section>
-                <section className="sales-card sales-side-card" aria-label="재수주 후보">
-                  <h2>재수주 후보</h2>
-                  <p className="sales-muted">지난 시즌({prevSeason(board.season)}) 확정 고객 중 이번 시즌 컨택이 없는 곳</p>
+                <section className="sales-card sales-side-card" aria-label="재컨택할 곳">
+                  <h2>재컨택할 곳 <LiveNumber value={board.rehire.length} /></h2>
+                  <p className="sales-muted">프로젝트·미팅·답장이 있었던 기업 중 이번 시즌 컨택이 없는 곳 · 지난 담당자에게 바로 연락</p>
                   {!board.rehire.length && <p className="sales-muted">모두 이번 시즌 컨택이 있어요.</p>}
-                  {board.rehire.map((r) => (
+                  {board.rehire.slice(0, showAllRehire ? undefined : 8).map((r) => (
                     <div key={r.company.id} className="sales-rehire">
-                      <span className="sales-ellipsis" title={r.company.name}>{r.company.name}</span>
-                      <span className="sales-muted">{r.last}</span>
+                      <span className="sales-rehire__name">
+                        <span className="sales-ellipsis" title={r.company.name}>{r.company.name}</span>
+                        <small className="sales-muted">
+                          {REHIRE_REASON[r.reason]}
+                          {r.last ? ` ${r.last}` : ""}
+                          {r.counterpart ? ` · ${r.counterpart.name}` : ""}
+                        </small>
+                      </span>
                       <Button
                         variant="outline"
                         size="xs"
@@ -185,17 +193,21 @@ export function SalesHome() {
                           if (!people!.members.some((m) => m.id === people!.me.id)) return setAdding(true);
                           setBusy(r.company.id);
                           try {
+                            // 지난 담당자를 이번 컨택 상대로 그대로 잇는다(현직자 메일로 바로 연락).
                             await api.crm.createEngagement({
                               company: { id: r.company.id },
-                              source: "repeat",
+                              source: r.reason === "project" ? "repeat" : "other",
                               ownerId: people!.me.id,
+                              counterpart: r.counterpart ? { contactId: r.counterpart.contactId } : null,
                               startedAt: localDate(),
                               stage: "contacted",
                               targetQuarterId: board.quarterIds[board.season] ?? null,
-                              nextAction: "재수주 제안 메일 보내기",
+                              nextAction: r.counterpart
+                                ? `${r.counterpart.name}님께 ${r.reason === "project" ? "재수주 제안" : "재컨택"} 메일 보내기`
+                                : r.reason === "project" ? "재수주 제안 메일 보내기" : "재컨택 메일 보내기",
                               nextActionDueDate: board.today,
                             });
-                            toast.success(`${r.company.name} 재수주 컨택을 만들었어요.`);
+                            toast.success(`${r.company.name} ${r.reason === "project" ? "재수주" : "재컨택"} 컨택을 만들었어요.`);
                             await reload();
                           } catch (e) {
                             toast.error(e instanceof Error ? e.message : "컨택을 만들지 못했습니다.");
@@ -208,6 +220,11 @@ export function SalesHome() {
                       </Button>
                     </div>
                   ))}
+                  {board.rehire.length > 8 && (
+                    <Button variant="ghost" size="xs" onClick={() => setShowAllRehire((v) => !v)}>
+                      {showAllRehire ? "접기" : `${board.rehire.length - 8}곳 더 보기`}
+                    </Button>
+                  )}
                 </section>
                 <section className="sales-card sales-side-card" aria-label="무산 사유">
                   <h2>무산 사유 · 이번 시즌</h2>
@@ -268,9 +285,4 @@ export function SalesHome() {
 
 const stageNames = { contacted: "회신 대기", meeting: "미팅 예정", after: "미팅 후 회신 대기", won: "확정", lost: "무산" } as const;
 const stageText = (deal: Deal) => stageNames[deal.column];
-const prevSeason = (label: string) => {
-  const m = /^(\d{2})-([1-4])Q$/.exec(label);
-  if (!m) return "";
-  const q = Number(m[2]) - 1;
-  return q ? `${m[1]}-${q}Q` : `${String(Number(m[1]) - 1).padStart(2, "0")}-4Q`;
-};
+const REHIRE_REASON = { project: "프로젝트", meeting: "미팅", reply: "답장" } as const;

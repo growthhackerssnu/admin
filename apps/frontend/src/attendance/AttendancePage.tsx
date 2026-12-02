@@ -35,6 +35,7 @@ export default function AttendancePage() {
   const [recordView, setRecordView] = useState<"list" | "calendar">("calendar");
   // 달력에서 날짜를 우클릭(또는 두 번 클릭)해 연 기록 추가 창의 날짜.
   const [addingOn, setAddingOn] = useState<string | null>(null);
+  const [openRecord, setOpenRecord] = useState<AttendanceRecord | null>(null);
   // 쿼터를 주소에 남겨서 새로고침·링크 공유에도 같은 쿼터가 열리게 한다. 없으면 서버가 지금 쿼터를 고른다.
   const [quarter, setQuarter] = useState(
     () => new URLSearchParams(window.location.search).get("quarter") ?? "",
@@ -208,6 +209,40 @@ export default function AttendancePage() {
             onDone={() => setAdding(false)}
           />
         )}
+        {/* 캘린더에서 기록을 누르면 그 기록을 모달로 연다. 편집 권한이 있으면 바로 고치거나 지운다. */}
+        <Dialog open={openRecord !== null} onOpenChange={(open) => open || setOpenRecord(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {openRecord ? `${openRecord.name} · ${dateLabel(openRecord.date)}` : "출석 기록"}
+              </DialogTitle>
+            </DialogHeader>
+            {openRecord &&
+              (canEdit ? (
+                <RecordForm
+                  record={openRecord}
+                  period={data.quarter}
+                  roster={data.roster}
+                  rules={data.rules}
+                  onSave={(input) =>
+                    save(
+                      () => attendanceApi.save(data.quarter.key, input),
+                      `${input.name} 기록을 고쳤습니다.`,
+                    )
+                  }
+                  onRemove={() =>
+                    save(
+                      () => attendanceApi.remove(data.quarter.key, openRecord.id),
+                      "기록을 삭제했습니다.",
+                    )
+                  }
+                  onDone={() => setOpenRecord(null)}
+                />
+              ) : (
+                <RecordDetail record={openRecord} />
+              ))}
+          </DialogContent>
+        </Dialog>
         <Dialog open={addingOn !== null} onOpenChange={(open) => open || setAddingOn(null)}>
           <DialogContent>
           <DialogHeader>
@@ -235,6 +270,7 @@ export default function AttendancePage() {
             records={data.records}
             quarter={data.quarter}
             onAdd={canEdit ? setAddingOn : undefined}
+            onOpen={setOpenRecord}
           />
         ) : data.records.length === 0 ? (
           <p className="nut-empty">이 쿼터의 출석 기록이 없습니다.</p>
@@ -627,11 +663,14 @@ function RecordCalendar({
   records,
   quarter,
   onAdd,
+  onOpen,
 }: {
   records: AttendanceRecord[];
   quarter: AttendanceData["quarter"];
   // 날짜를 우클릭·두 번 클릭하면 그날 기록 추가(편집 권한자만).
   onAdd?: (date: string) => void;
+  // 기록을 누르면 그 기록을 연다.
+  onOpen: (record: AttendanceRecord) => void;
 }) {
   const byDate = new Map<string, AttendanceRecord[]>();
   records.forEach((record) => byDate.set(record.date, [...(byDate.get(record.date) ?? []), record]));
@@ -689,13 +728,16 @@ function RecordCalendar({
                   >
                     {date && <span className="att-calendar__num">{Number(date.slice(8))}</span>}
                     {list.map((record) => (
-                      <span
+                      <button
+                        type="button"
                         key={record.id}
                         className={`att-calendar__chip att-calendar__chip--${record.type}`}
                         title={`${record.name} · ${calendarLabel(record)}${record.penalty.points ? ` · 벌점 ${record.penalty.points}점` : ""}`}
+                        onClick={() => onOpen(record)}
+                        onDoubleClick={(event) => event.stopPropagation()}
                       >
                         {record.name} {calendarLabel(record)}
-                      </span>
+                      </button>
                     ))}
                   </div>
                 );
@@ -863,6 +905,40 @@ function RecordRow({
         )}
       </td>
     </tr>
+  );
+}
+
+// 편집 권한이 없을 때 캘린더에서 연 기록.
+function RecordDetail({ record }: { record: AttendanceRecord }) {
+  const { penalty } = record;
+  return (
+    <dl className="nut-tax__lines">
+      <div>
+        <dt>유형</dt>
+        <dd>
+          {TYPE_LABEL[record.type]}
+          {record.minutesLate != null && ` · ${record.minutesLate}분`}
+        </dd>
+      </div>
+      <div>
+        <dt>사유·인정</dt>
+        <dd>{EXCUSE_LABEL[record.excuse]}</dd>
+      </div>
+      <div>
+        <dt>벌점</dt>
+        <dd>{penalty.needsMinutes ? "지각 시간 필요" : <LiveNumber value={penalty.points} unit="점" />}</dd>
+      </div>
+      <div>
+        <dt>벌금</dt>
+        <dd>{penalty.needsMinutes ? "—" : <LiveNumber>{money(penalty.fine)}</LiveNumber>}</dd>
+      </div>
+      {(record.project || record.note || record.cleared) && (
+        <div>
+          <dt>메모</dt>
+          <dd>{[record.cleared ? "초기화됨" : null, record.project, record.note].filter(Boolean).join(" · ")}</dd>
+        </div>
+      )}
+    </dl>
   );
 }
 
