@@ -2306,8 +2306,10 @@ body.nut-dragging * {
   justify-content: space-between;
   font-weight: 400;
 }
-.nut-select:has(.nut-select__clear) .nut-select__trigger {
-  padding-right: 2.25rem;
+/* 화살표는 제자리(오른쪽 끝)에 두고, 글자와 화살표 사이에 지우기 버튼 자리를 비운다.
+   trigger 오른쪽 padding을 늘리면 화살표가 지우기 버튼 밑으로 밀려 겹친다. */
+.nut-select:has(.nut-select__clear) .nut-select__trigger > svg:last-child {
+  margin-left: 1.5rem;
 }
 .nut-select__clear {
   position: absolute;

@@ -68,6 +68,10 @@
   cursor: pointer;
 }
 [data-collapsible="icon"] .ds-account__trigger { flex: none; padding: 0; margin: 0; }
+/* 접으면 아바타만 남긴다. Tailwind의 group-data-[collapsible=icon]:hidden은 layer 안이라 아래
+   .ds-account__icon·.ds-account__text의 display(레이어 밖)에 져서 안 숨겨졌다 — 여기서 숨긴다. */
+[data-collapsible="icon"] .ds-account__text,
+[data-collapsible="icon"] .ds-account__icon { display: none; }
 .ds-account__trigger:hover { background: var(--sidebar-accent); }
 .ds-account__trigger:focus-visible { outline: 2px solid var(--sidebar-ring); outline-offset: 1px; }
 .ds-account__text { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.3; }
