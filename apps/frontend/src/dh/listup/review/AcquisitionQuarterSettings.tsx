@@ -98,15 +98,6 @@ export function AcquisitionQuarterSettings({
           <h2 id="ops-quarter-title">수주 분기</h2>
           <p>신규 발굴·재연락 메시지에 공통으로 적용됩니다.</p>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          onClick={() => void act(reload)}
-        >
-          <RefreshCwIcon aria-hidden />
-          다시 불러오기
-        </Button>
       </div>
       {!ready && !error && (
         <p className="uw-ops-loading" role="status">

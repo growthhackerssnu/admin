@@ -1,8 +1,11 @@
-/* LiveNumber: 바뀌는 숫자 칩. 브랜드 파랑을 옅게 깔고 숫자는 고정폭, 앞에 작은 점. */
+/* LiveNumber: 데이터에서 세는 숫자 — 눈에 띄게 꾸미지 않고 힌트만 준다(애플 화면처럼 글자는 그대로).
+   고정폭 숫자 + 아주 옅은 점선 밑줄. 마우스를 올리면 '지금 데이터 기준' 설명이 뜬다. 줄 높이·기준선은 주변 글자 그대로. */
 .live-number {
-  display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 999px;
-  background: color-mix(in srgb, var(--ds-brand-500) 14%, transparent);
-  color: color-mix(in srgb, var(--ds-brand-500) 70%, var(--foreground));
-  font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1.6; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+  text-underline-offset: 0.22em;
+  cursor: help;
 }
-.live-number__dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.8; }

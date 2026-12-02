@@ -4,6 +4,7 @@ import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { assignableCandidateWhere, requireExternalReader } from "@/dh/lib/humanReview/access";
 import { prisma } from "@/lib/prisma";
 import { hasOpsRole } from "@/portal/lib/opsRoles";
+import { memberPeople } from "@/hr/lib/memberPhotos";
 
 export const GET = withListupApiHandler(async (_req, { member }) => {
   requireExternalReader(member);
@@ -33,15 +34,18 @@ export const GET = withListupApiHandler(async (_req, { member }) => {
       : Promise.resolve([] as Array<{ ownerId: string | null; _count: number }>),
   ]);
   const ownerIds = [...new Set([...byOwner.map((r) => r.reviewOwnerId!), ...sentByOwner.flatMap((r) => (r.ownerId ? [r.ownerId] : []))])];
-  const names = new Map(
-    (await prisma.member.findMany({ where: { id: { in: ownerIds } }, select: { id: true, displayName: true } })).map((m) => [m.id, m.displayName]),
-  );
+  const [nameRows, people] = await Promise.all([
+    prisma.member.findMany({ where: { id: { in: ownerIds } }, select: { id: true, displayName: true } }),
+    memberPeople(ownerIds),
+  ]);
+  const names = new Map(nameRows.map((m) => [m.id, m.displayName]));
   const members = ownerIds
     .map((id) => {
       const count = (statuses: string[]) => byOwner.filter((r) => r.reviewOwnerId === id && statuses.includes(r.reviewStatus ?? "unreviewed")).reduce((n, r) => n + r._count, 0);
       return {
         memberId: id,
         name: names.get(id) ?? "(알 수 없음)",
+        photo: people.get(id)?.photo ?? null,
         unreviewed: count(["unreviewed"]),
         reviewing: count(["reviewing"]),
         approved: count(["approved"]),

@@ -15,6 +15,7 @@ import type {
 } from "./liveRepository";
 import type { SettingsRepository } from "./settingsRepository";
 import { PipelineValves } from "./PipelineValves";
+import { PersonName } from "@/components/ui/person-avatar";
 
 const dateText = (offsetDays: number) => {
   const day = new Date();
@@ -69,12 +70,13 @@ export function QueueAssignmentSettings({
   const names = new Map(members.map((member) => [member.id, member.name]));
   const requestedCount = input.memberIds.length * input.perMemberCount;
   const insufficientQueue = requestedCount > summary.assignable;
+  // 흐름 순서: 조사 대기 → 배정 가능 → 이번 분기 발송.
   const metrics = [
+    { label: "조사 대기", value: summary.researching },
     { label: "배정 가능", value: summary.assignable },
-    { label: "조사 대기·진행", value: summary.researching },
-    { label: "조사 오류", value: summary.researchError },
     { label: "이번 분기 발송", value: summary.sentThisRound },
   ];
+  const photoOf = new Map(members.map((member) => [member.id, member.photo]));
 
   return (
     <div className="uw-settings-panel">
@@ -91,14 +93,6 @@ export function QueueAssignmentSettings({
             <h2 id="uw-ops-queue-title">현재 검토 큐</h2>
             <p>배정 가능한 기업만 회차에 포함됩니다.</p>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={() => void act(reload)}
-          >
-            다시 불러오기
-          </Button>
         </div>
         <dl className="uw-ops-metrics">
           {metrics.map((metric) => (
@@ -108,52 +102,34 @@ export function QueueAssignmentSettings({
             </div>
           ))}
         </dl>
-        {summary.researchError > 0 && repository.retryResearchErrors && (
-          <p className="uw-ops-link">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                void act(async () => {
-                  const result = await repository.retryResearchErrors!();
-                  setNotice(`조사 오류 ${result.requeued}건을 조사 대기로 돌렸습니다.${result.skipped ? ` 다시 할 수 없는 오류 ${result.skipped}건은 그대로 둡니다.` : ""}`);
-                  await reload();
-                })
-              }
-            >
-              조사 오류를 조사 대기로
-            </Button>
-          </p>
-        )}
         {summary.members && summary.members.length > 0 && (
-          <table className="uw-ops-members">
-            <caption>팀원별 배정</caption>
-            <thead>
-              <tr>
-                <th scope="col">팀원</th>
-                <th scope="col">배정</th>
-                <th scope="col">검토 전</th>
-                <th scope="col">검토 중</th>
-                <th scope="col">승인</th>
-                <th scope="col">제외</th>
-                <th scope="col">이번 분기 발송</th>
-              </tr>
-            </thead>
-            <tbody>
-              {summary.members.map((row) => (
-                <tr key={row.memberId}>
-                  <th scope="row">{row.name}</th>
-                  <td>{row.total}</td>
-                  <td>{row.unreviewed}</td>
-                  <td>{row.reviewing}</td>
-                  <td>{row.approved}</td>
-                  <td>{row.rejected}</td>
-                  <td>{row.sentThisRound}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="uw-ops-member-stats-wrap">
+          <WorkspaceTable
+            className="uw-ops-member-stats"
+            caption="팀원별 배정"
+            columns={[
+              { key: "name", label: "팀원" },
+              { key: "total", label: <span className="uw-num">배정</span> },
+              { key: "unreviewed", label: <span className="uw-num">검토 전</span> },
+              { key: "reviewing", label: <span className="uw-num">검토 중</span> },
+              { key: "approved", label: <span className="uw-num">승인</span> },
+              { key: "rejected", label: <span className="uw-num">제외</span> },
+              { key: "sent", label: <span className="uw-num">이번 분기 발송</span> },
+            ]}
+          >
+            {summary.members.map((row) => (
+              <TableRow key={row.memberId}>
+                <TableCell><PersonName name={row.name} photo={row.photo ?? photoOf.get(row.memberId)} size={20} /></TableCell>
+                <TableCell className="uw-num">{row.total}</TableCell>
+                <TableCell className="uw-num">{row.unreviewed}</TableCell>
+                <TableCell className="uw-num">{row.reviewing}</TableCell>
+                <TableCell className="uw-num">{row.approved}</TableCell>
+                <TableCell className="uw-num">{row.rejected}</TableCell>
+                <TableCell className="uw-num">{row.sentThisRound}</TableCell>
+              </TableRow>
+            ))}
+          </WorkspaceTable>
+          </div>
         )}
         <p className="uw-ops-link">
           <a href="/dh/settings?section=excluded">
@@ -226,6 +202,22 @@ export function QueueAssignmentSettings({
         </div>
         <fieldset className="uw-ops-members">
           <legend>배정할 팀원</legend>
+          {members.length > 1 && (
+            <label className="uw-ops-members__all">
+              <input
+                type="checkbox"
+                checked={input.memberIds.length === members.length}
+                ref={(el) => {
+                  if (el) el.indeterminate = input.memberIds.length > 0 && input.memberIds.length < members.length;
+                }}
+                disabled={busy}
+                onChange={(event) =>
+                  changeInput({ ...input, memberIds: event.target.checked ? members.map((member) => member.id) : [] })
+                }
+              />
+              전체
+            </label>
+          )}
           {members.length ? (
             members.map((member) => (
               <label key={member.id}>
