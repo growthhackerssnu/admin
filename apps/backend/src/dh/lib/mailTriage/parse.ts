@@ -81,3 +81,19 @@ export function parseMessage(message: GmailMessage): ParsedMail {
 
 /** "이름 <a@b.com>" → "a@b.com" */
 export const emailOf = (from: string) => (/<([^>]+)>/.exec(from)?.[1] ?? from).trim().toLowerCase();
+
+/** 회신 메일에서 이전 대화 인용("…님이 작성:", "On … wrote:", "> " 줄, 원본 메일 머리) 앞까지만. 채널에 최신 답장만 올린다. */
+export function latestReply(text: string) {
+  const lines = text.split("\n");
+  const cut = lines.findIndex(
+    (line, i) =>
+      /^\s*>/.test(line) ||
+      /^\s*(-{2,}\s*)?(Original Message|원본 메시지|전달된 메시지|Forwarded message)/i.test(line) ||
+      /(님이|님께서)\s*작성:?\s*$/.test(line) ||
+      /^\s*On .+wrote:\s*$/i.test(line) ||
+      // 줄바꿈된 "2026년 3월 19일 (목) 오후 12:09, 누구 <a@b>님이\n작성:" 같은 머리
+      (/^\s*\d{4}년 \d{1,2}월 \d{1,2}일/.test(line) && /작성:?\s*$/.test(`${line} ${lines[i + 1] ?? ""}`)) ||
+      /^\s*(From|보낸 사람)\s*:/.test(line),
+  );
+  return (cut === -1 ? text : lines.slice(0, cut).join("\n")).trim();
+}

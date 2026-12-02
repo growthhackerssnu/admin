@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { slackApi } from "@/hr/lib/slack";
 import { loadOperatingCohort } from "@/pr/site";
 import { getMessage, listInboxSince } from "./gmail";
-import { parseMessage, type ParsedMail } from "./parse";
+import { latestReply, parseMessage, type ParsedMail } from "./parse";
 import { FREE_MAIL, isAutomatedSender, ruleVerdict, threadVerdict, type TriageContext } from "./rules";
 
 // admin@ghsnu.com 받은편지함 → 대외협력 수주와 관련 있는 메일만 #대외협력-수주-메일함에 원문 그대로 올리고 @dhm을 부른다.
@@ -13,7 +13,8 @@ const CHANNEL = process.env.MAIL_TRIAGE_CHANNEL_ID ?? "C0BMU2J809J"; // #대외�
 const MENTION = "<!subteam^S0BDAEGF5L6>"; // @dhm(대외협력팀)
 const FIRST_LOOKBACK_MS = 6 * 60 * 60 * 1000; // 처음 켤 때는 최근 6시간만 본다(지난 메일이 한꺼번에 올라가지 않게).
 const OVERLAP_MS = 60 * 60 * 1000; // 늦게 색인되는 메일을 놓치지 않게 마지막 메일 1시간 전부터 다시 본다(이미 본 건 건너뛴다).
-const BODY_FOR_SLACK = 30000;
+// 슬랙은 긴 글을 여러 메시지로 쪼갠다 — 한 메시지에 들어가게(인용은 빼고 최신 답장만).
+const BODY_FOR_SLACK = 3000;
 
 async function context(user: string): Promise<TriageContext> {
   const operating = await loadOperatingCohort(prisma);
@@ -59,7 +60,9 @@ export function slackText(mail: ParsedMail, user: string) {
   const when = new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false,
   }).format(mail.receivedAt);
-  const body = mail.text.length > BODY_FOR_SLACK ? `${mail.text.slice(0, BODY_FOR_SLACK)}\n…(이하 생략 — Gmail에서 전체 보기)` : mail.text;
+  const reply = latestReply(mail.text);
+  const trimmed = reply.length > BODY_FOR_SLACK ? `${reply.slice(0, BODY_FOR_SLACK)}\n…(이하 생략)` : reply;
+  const body = reply.length < mail.text.trim().length ? `${trimmed}\n\n_(이전 대화는 Gmail에서 보기)_` : trimmed;
   return [
     `${MENTION} 수주 관련 메일 · <${link}|Gmail에서 열기>`,
     `*보낸 사람* ${escape(mail.from)}`,

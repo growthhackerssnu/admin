@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
-const { parseMessage, htmlToText, emailOf } = await import("./parse");
+const { parseMessage, htmlToText, emailOf, latestReply } = await import("./parse");
 const { slackText } = await import("./index");
 const { ruleVerdict, threadVerdict, isAutomatedSender } = await import("./rules");
 
@@ -109,5 +109,12 @@ describe("mail triage", () => {
     expect(threadVerdict(plain({ from: "Mail Delivery Subsystem <mailer-daemon@googlemail.com>", subject: "Delivery Status Notification (Failure)" }), ctx).relevant).toBe(false);
     expect(isAutomatedSender('"국세청" <hometaxadmin@hometax.go.kr>')).toBe(true);
     expect(isAutomatedSender('"김현수" <hyunsu.kim@soundok.music>')).toBe(false);
+  });
+
+  it("keeps only the latest reply, not the quoted history", () => {
+    const text = "네 그날 뵙겠습니다.\n\n주지은 드림\n\n2026년 3월 19일 (목) 오후 12:09, Official Growth Hackers <admin@ghsnu.com>님이\n작성:\n\n> 안녕하세요\n> 이전 글";
+    expect(latestReply(text)).toBe("네 그날 뵙겠습니다.\n\n주지은 드림");
+    expect(latestReply("Thanks!\n\nOn Mon, Mar 2, 2026 at 9:00 AM GH <admin@ghsnu.com> wrote:\n> hi")).toBe("Thanks!");
+    expect(latestReply("새 메일 본문")).toBe("새 메일 본문");
   });
 });
