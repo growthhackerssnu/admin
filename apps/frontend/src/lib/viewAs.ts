@@ -3,17 +3,22 @@
 // 다른 계정이 값을 넣어도 아무 일도 없다. 화면 role은 /me가 바뀐 role을 돌려주는 것으로 따라온다.
 
 const KEY = "admin:view-as";
+// "member:<id>"로 볼 때 아래 막대에 보여 줄 이름(값만으로는 누구인지 모른다).
+const LABEL_KEY = "admin:view-as-label";
 
-// 권한이 실제로 갈리는 조합만. 판정 위치는 apps/backend의 hasOpsRole 호출부.
+// 권한이 실제로 갈리는 조합만(직책 없이 이름만 다른 에듀 팀장·팀원은 액팅 회원과 같아서 뺐다).
+// 판정 위치는 apps/backend의 hasOpsRole 호출부와 packages/ui-shell TEAM_APPS.
 export const VIEW_AS_OPTIONS = [
   { value: "alumni", label: "알럼나이", hint: "그핵드인·프로젝트(참여한 것만 본문)·슬랙 백업(19기 이후)" },
-  { value: "acting", label: "액팅 회원 (직책 없음)", hint: "NUT·출석체크 보기만, 대협봇 검토 불가, 홈페이지 편집 가능" },
-  { value: "acting:president", label: "회장·부회장", hint: "출석체크 수정" },
-  { value: "acting:treasurer", label: "총무", hint: "NUT 수정·청구서 계좌번호, 출석체크 수정" },
+  { value: "acting", label: "액팅 회원 (직책 없음)", hint: "NUT·출석체크 보기만, 대협·PR 팀 화면 없음" },
+  { value: "acting:president", label: "회장·부회장", hint: "출석체크 수정, NUT 세금" },
+  { value: "acting:treasurer", label: "총무", hint: "NUT 수정·청구서 계좌번호, 세금, 출석체크 수정" },
   { value: "acting:external_lead", label: "대외협력 팀장", hint: "대협봇 전체 + 템플릿·운영 설정" },
   { value: "acting:external_member", label: "대외협력 팀원", hint: "대협봇 검토·발송" },
-  { value: "acting:pr_member", label: "PR 팀원", hint: "그핵드인 수정 요청 승인 큐" },
-  { value: "acting:hr_member", label: "HR 팀원", hint: "퀘스트 작성(교육팀도 같음)" },
+  { value: "acting:hr_lead", label: "HR 팀장", hint: "회원 명단 보기, 다른 사람 사진 바꾸기, 퀘스트 작성" },
+  { value: "acting:hr_member", label: "HR 팀원", hint: "퀘스트 작성" },
+  { value: "acting:pr_lead", label: "PR 팀장", hint: "홈페이지 편집 + 공개, 그핵드인 수정 요청 승인" },
+  { value: "acting:pr_member", label: "PR 팀원", hint: "홈페이지 편집(공개는 못 함), 그핵드인 수정 요청 승인" },
 ] as const;
 
 export function getViewAs(): string | null {
@@ -25,10 +30,13 @@ export function getViewAs(): string | null {
 }
 
 // 바꾸면 새로고침한다 — /me·화면별 캐시가 모두 새 권한으로 다시 읽힌다.
-export function setViewAs(value: string | null) {
+// label: 특정 회원("member:<id>")으로 볼 때 막대에 띄울 이름.
+export function setViewAs(value: string | null, label?: string) {
   try {
     if (value) localStorage.setItem(KEY, value);
     else localStorage.removeItem(KEY);
+    if (value && label) localStorage.setItem(LABEL_KEY, label);
+    else localStorage.removeItem(LABEL_KEY);
   } catch {
     return;
   }
@@ -36,6 +44,13 @@ export function setViewAs(value: string | null) {
 }
 
 export function viewAsLabel(value: string) {
+  if (value.startsWith("member:")) {
+    try {
+      return localStorage.getItem(LABEL_KEY) ?? "선택한 회원";
+    } catch {
+      return "선택한 회원";
+    }
+  }
   return VIEW_AS_OPTIONS.find((option) => option.value === value)?.label ?? value;
 }
 
@@ -48,7 +63,8 @@ export function installViewAsHeader() {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (!viewAs || !url.startsWith(base)) return original(input, init);
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-    headers.set("X-View-As", viewAs);
+    // 호출한 쪽이 이미 정했으면 둔다(빙의할 회원 목록은 "off"로 진짜 admin 권한으로 읽는다).
+    if (!headers.has("X-View-As")) headers.set("X-View-As", viewAs);
     return original(input, { ...init, headers });
   };
 }

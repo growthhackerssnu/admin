@@ -35,7 +35,11 @@
   align-items: center;
   gap: var(--ds-space-2);
 }
+/* 기수 칸은 InlineCell 안쪽 span이라 inline-edit-cell(inline-flex)을 못 받는다. 같이 맞춰야
+   숨은 연필 아이콘이 기준선에 걸려 "19기"만 위로 뜨지 않는다. */
 .profile-editable {
+  display: inline-flex;
+  align-items: center;
   gap: var(--ds-space-2);
 }
 .profile-editable-block {
@@ -121,11 +125,6 @@
 }
 
 /* Projects 텍스트 중 그핵 프로젝트로 확인된 줄(백서 링크) */
-.profile-project-link {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 /* ===== 모바일 ===== */
 @media (max-width: 599px) {
   .profile-header {

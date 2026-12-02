@@ -1,10 +1,10 @@
-import { lazy, Suspense, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ArrowDown, ArrowUp, CircleAlertIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { uploadSiteFile } from "./api";
 import type { Announcement, FaqItem, SiteContent, SiteFile } from "./content";
@@ -49,25 +49,75 @@ function BodyField({ html, version, onChange }: { html: string; version: string;
   );
 }
 
-function AnnouncementForm({ item, setItem }: { item: Announcement; setItem: Dispatch<SetStateAction<Announcement | null>> }) {
-  const onChange = (next: Announcement) => setItem(next);
+// 공지·FAQ 글 편집 창. 글이 길어 작은 모달에선 제목·버튼이 화면 밖으로 밀렸다 — 화면을 거의 다 쓰는 창에
+// 제목·취소·적용 줄을 위에 고정하고, 가운데 글쓰기 칸만 스크롤한다. side가 있으면 오른쪽에 날짜·썸네일 같은 설정을 둔다.
+function DocDialog({
+  open,
+  title,
+  canApply,
+  onCancel,
+  onApply,
+  main,
+  side,
+}: {
+  open: boolean;
+  title: string;
+  canApply: boolean;
+  onCancel: () => void;
+  onApply: () => void;
+  main: ReactNode;
+  side?: ReactNode;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
+      <DialogContent className="pr-doc-dialog" showCloseButton={false}>
+        <header className="pr-doc-dialog__bar">
+          <div className="pr-doc-dialog__heading">
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>적용한 뒤 편집 화면의 '저장'을 눌러야 초안에 들어갑니다.</DialogDescription>
+          </div>
+          <Button onClick={onCancel}>취소</Button>
+          <Button type="primary" disabled={!canApply} onClick={onApply}>
+            적용
+          </Button>
+        </header>
+        <div className={`pr-doc-dialog__body${side ? " has-side" : ""}`}>
+          <div className="pr-doc-dialog__main">{main}</div>
+          {side && <aside className="pr-doc-dialog__side">{side}</aside>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function useAnnouncementFields(item: Announcement | null, setItem: Dispatch<SetStateAction<Announcement | null>>) {
   const thumb = useImageUpload("thumbnail");
   // 올리는 동안 제목을 고쳐도 덮지 않게 그때의 값에 썸네일만 넣는다.
   const picker = useFilePicker((file) => void thumb.upload(file).then((url) => url && setItem((cur) => cur && { ...cur, thumbnail: url })));
-  return (
-    <div className="pr-group">
-      <label className="pr-field">
-        <span>제목</span>
-        <Input value={item.title} onChange={(e) => onChange({ ...item, title: e.target.value })} />
-      </label>
+  if (!item) return { main: null, side: null };
+  const onChange = (next: Announcement) => setItem(next);
+  const main = (
+    <>
+      <Input
+        className="pr-doc-dialog__title"
+        aria-label="제목"
+        placeholder="제목"
+        value={item.title}
+        onChange={(e) => onChange({ ...item, title: e.target.value })}
+      />
+      <BodyField html={item.html} version={item.id} onChange={(html) => onChange({ ...item, html })} />
+    </>
+  );
+  const side = (
+    <>
       <label className="pr-field">
         <span>날짜</span>
         <Input type="date" value={item.date} onChange={(e) => onChange({ ...item, date: e.target.value })} />
       </label>
       <div className="pr-field">
         <span>목록 썸네일</span>
+        {item.thumbnail && <img className="pr-image-preview" src={item.thumbnail} alt="" />}
         <div className="pi-row">
-          {item.thumbnail && <img className="pr-image-preview" src={item.thumbnail} alt="" style={{ maxHeight: 80 }} />}
           <Button size="small" onClick={picker.pick} loading={thumb.progress !== null}>
             {item.thumbnail ? "바꾸기" : "올리기"}
           </Button>
@@ -79,20 +129,21 @@ function AnnouncementForm({ item, setItem }: { item: Announcement; setItem: Disp
           {picker.input}
         </div>
         {thumb.error && (
-        <Alert variant="destructive">
-          <CircleAlertIcon />
-          <AlertTitle>{thumb.error}</AlertTitle>
-        </Alert>
-      )}
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{thumb.error}</AlertTitle>
+          </Alert>
+        )}
       </div>
-      <BodyField html={item.html} version={item.id} onChange={(html) => onChange({ ...item, html })} />
-    </div>
+    </>
   );
+  return { main, side };
 }
 
 export function AnnouncementsEditor({ content, onChange }: { content: SiteContent; onChange: (content: SiteContent) => void }) {
   const boards = content.boards ?? EMPTY_BOARDS;
   const [editing, setEditing] = useState<Announcement | null>(null);
+  const fields = useAnnouncementFields(editing, setEditing);
   const set = (announcements: Announcement[]) => onChange({ ...content, boards: { ...boards, announcements } });
   const save = () => {
     if (!editing) return;
@@ -118,21 +169,15 @@ export function AnnouncementsEditor({ content, onChange }: { content: SiteConten
         ))}
       </ul>
       {!boards.announcements.length && <p className="pr-hint">공지가 없습니다.</p>}
-      <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="sm:max-w-none" style={{ width: "min(960px, 96vw)" }}>
-          <DialogHeader>
-            <DialogTitle>{editing && boards.announcements.some((a) => a.id === editing.id) ? "공지 고치기" : "새 공지"}</DialogTitle>
-          </DialogHeader>
-        {editing && <AnnouncementForm item={editing} setItem={setEditing} />}
-        <p className="pr-hint">적용한 뒤 위의 '저장'을 눌러야 초안에 들어갑니다.</p>
-          <DialogFooter>
-            <Button onClick={() => setEditing(null)}>취소</Button>
-            <Button type="primary" disabled={!editing?.title.trim() || !editing?.date} onClick={save}>
-              적용
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DocDialog
+        open={!!editing}
+        title={editing && boards.announcements.some((a) => a.id === editing.id) ? "공지 고치기" : "새 공지"}
+        canApply={!!editing?.title.trim() && !!editing?.date}
+        onCancel={() => setEditing(null)}
+        onApply={save}
+        main={fields.main}
+        side={fields.side}
+      />
     </div>
   );
 }
@@ -171,29 +216,27 @@ export function FaqEditor({ content, onChange }: { content: SiteContent; onChang
           </li>
         ))}
       </ul>
-      <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="sm:max-w-none" style={{ width: "min(880px, 96vw)" }}>
-          <DialogHeader>
-            <DialogTitle>{editing && boards.faq.some((f) => f.id === editing.id) ? "질문 고치기" : "새 질문"}</DialogTitle>
-          </DialogHeader>
-        {editing && (
-          <div className="pr-group">
-            <label className="pr-field">
-              <span>질문</span>
-              <Input value={editing.question} onChange={(e) => setEditing({ ...editing, question: e.target.value })} />
-            </label>
-            <BodyField html={editing.html} version={editing.id} onChange={(html) => setEditing({ ...editing, html })} />
-          </div>
-        )}
-        <p className="pr-hint">적용한 뒤 위의 '저장'을 눌러야 초안에 들어갑니다.</p>
-          <DialogFooter>
-            <Button onClick={() => setEditing(null)}>취소</Button>
-            <Button type="primary" disabled={!editing?.question.trim()} onClick={save}>
-              적용
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DocDialog
+        open={!!editing}
+        title={editing && boards.faq.some((f) => f.id === editing.id) ? "질문 고치기" : "새 질문"}
+        canApply={!!editing?.question.trim()}
+        onCancel={() => setEditing(null)}
+        onApply={save}
+        main={
+          editing && (
+            <>
+              <Input
+                className="pr-doc-dialog__title"
+                aria-label="질문"
+                placeholder="질문"
+                value={editing.question}
+                onChange={(e) => setEditing({ ...editing, question: e.target.value })}
+              />
+              <BodyField html={editing.html} version={editing.id} onChange={(html) => setEditing({ ...editing, html })} />
+            </>
+          )
+        }
+      />
     </div>
   );
 }

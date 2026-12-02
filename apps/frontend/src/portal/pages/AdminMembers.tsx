@@ -34,6 +34,7 @@ import {
   type AdminMember,
   type OpsRole,
   type OpsRoleAssignment,
+  OPS_ROLE_LABEL,
 } from "../lib/api";
 import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft } from "../lib/opsRoles";
 import { useSession } from "../../lib/useSession";
@@ -56,19 +57,6 @@ const ROLE_COLOR: Record<AdminMember["role"], string> = {
 // 운영팀 직책의 한국어 이름과 그룹. 백엔드 src/portal/lib/opsRoles.ts와 같은 목록이며,
 // 프론트는 백엔드 코드를 import하지 않으므로 여기 한 벌 더 둔다(ROLE_LABEL도 같다).
 // 값을 추가할 때는 양쪽을 같이 고친다.
-const OPS_ROLE_LABEL: Record<OpsRole, string> = {
-  president: "회장",
-  vice_president: "부회장",
-  treasurer: "총무",
-  external_lead: "대외협력 팀장",
-  hr_lead: "HR 팀장",
-  pr_lead: "PR 팀장",
-  edu_lead: "에듀 팀장",
-  external_member: "대외협력 팀원",
-  hr_member: "HR 팀원",
-  pr_member: "PR 팀원",
-  edu_member: "에듀 팀원",
-};
 
 // 직책(임원·팀장): 한 사람이 하나만, 같은 직책은 기수마다 한 명(인수인계 기간엔 두 기수가
 // 함께 있을 수 있다). 팀원: 여러 팀을 동시에 할 수 있다. 서버도 같은 규칙으로 거절한다.

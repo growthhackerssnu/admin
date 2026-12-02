@@ -8,7 +8,6 @@ import {
   APP_PATH,
   isExternalPath,
   reachableGroups,
-  type AppKey,
 } from "@dhbot/ui-shell";
 import { ApiClientError, getMe, type Me } from "../lib/api";
 import { AuthLoading, AuthStage } from "../components/AuthStage";
@@ -24,33 +23,23 @@ import { signOut } from "../../lib/supabase";
 // 모양: 짙은 남색 무대 위에 갈 수 있는 곳마다 큼직한 둥근 타일(2026-10-02 브랜드 테마를
 // 되살림). 타일 색은 디자인 시스템 브랜드 램프(--ds-brand-*)에서 앱마다 고정해서, 어느
 // role로 들어와도 같은 앱은 같은 색이다. 설명 문구는 초안이다.
-// 첫 화면 타일은 팀 묶음(관리자·NUT·대외협력·HR·PR·슬랙 백업)마다 하나, 그 묶음의 첫 화면으로 간다.
-const TILE: Partial<Record<
-  AppKey,
+// 첫 화면 타일은 팀 묶음(마이페이지·관리자·NUT·대외협력·HR·PR·슬랙 백업)마다 하나, 그 묶음의 첫 화면으로 간다.
+// 문구는 묶음(APP_GROUPS key)으로 찾는다 — 첫 앱으로 찾으면 권한마다 첫 앱이 달라 엉뚱한 문구가 붙는다
+// (예: 마이페이지 타일에 NUT 설명이 붙었다).
+const TILE: Record<
+  string,
   { en: string; desc: string; bg: string; tone: "dark" | "light" }
->> = {
+> = {
+  mypage: {
+    en: "MY PAGE",
+    desc: "내 프로필·할 일·참여한 프로젝트",
+    bg: "var(--ds-brand-200)",
+    tone: "dark",
+  },
   admin: {
     en: "ADMIN",
     desc: "회원 관리·권한 설정",
     bg: "var(--ds-brand-800)",
-    tone: "light",
-  },
-  dh: {
-    en: "DH BOT",
-    desc: "기업 리스트업·컨택 업무",
-    bg: "var(--ds-brand-200)",
-    tone: "dark",
-  },
-  hr: {
-    en: "HR",
-    desc: "그핵드인 디렉토리·퀘스트",
-    bg: "var(--ds-brand-400)",
-    tone: "dark",
-  },
-  projects: {
-    en: "EXTERNAL RELATIONS",
-    desc: "프로젝트·기업 발굴·수주 관리",
-    bg: "var(--ds-brand-700)",
     tone: "light",
   },
   nut: {
@@ -59,22 +48,22 @@ const TILE: Partial<Record<
     bg: "var(--ds-brand-300)",
     tone: "dark",
   },
-  attendance: {
-    en: "ROLL CALL",
-    desc: "출석·지각 기록과 벌점·벌금",
-    bg: "var(--ds-brand-900)",
+  partnership: {
+    en: "EXTERNAL RELATIONS",
+    desc: "프로젝트·기업 발굴·수주 관리",
+    bg: "var(--ds-brand-700)",
     tone: "light",
   },
-  siteView: {
+  hr: {
+    en: "HR",
+    desc: "그핵드인 디렉토리·퀘스트",
+    bg: "var(--ds-brand-400)",
+    tone: "dark",
+  },
+  pr: {
     en: "PR",
     desc: "홈페이지 보기·편집",
     bg: "var(--ds-brand-600)",
-    tone: "dark",
-  },
-  site: {
-    en: "SITE EDIT",
-    desc: "ghsnu.com 홈페이지 편집",
-    bg: "var(--ds-brand-500)",
     tone: "dark",
   },
   slack: {
@@ -167,7 +156,7 @@ export function Index() {
         >
           {groups.map((group, i) => {
             const app = group.apps[0]!;
-            const tile = TILE[app] ?? TILE.nut!;
+            const tile = TILE[group.key] ?? { en: group.label, desc: "", bg: "var(--ds-brand-500)", tone: "dark" as const };
             return (
               <Link
                 key={group.key}

@@ -1,4 +1,5 @@
 import type { OpsRole, Prisma } from "@/generated/prisma";
+import { prisma } from "@/lib/prisma";
 import { ApiError } from "./errors";
 
 // 운영팀 직책 한 곳. DB enum(core.OpsRole)과 화면에 보이는 한국어 이름, 그리고
@@ -119,9 +120,16 @@ export function cohortAlumniTargets(
   return ids;
 }
 
-// admin의 "다른 권한으로 보기"(X-View-As 헤더) 값: "alumni", "acting", "acting:treasurer,pr_member".
-// 직책은 acting에게만 붙는다. 알 수 없는 값이면 null(그대로 admin). 네 도메인 인증이 모두 이걸 쓴다.
-export function applyViewAs<M extends MemberWithOpsRoles>(member: M, value: string): M | null {
+// admin의 "다른 권한으로 보기"(X-View-As 헤더) 값:
+//   "alumni", "acting", "acting:treasurer,pr_member" — admin 계정 그대로 role·직책만 바꾼다.
+//   "member:<회원 id>" — 그 회원으로 본다(이름·기수·직책·참여 프로젝트까지 그 사람). admin 계정·비활성 계정은 안 된다.
+// 알 수 없는 값이면 null(그대로 admin). 네 도메인 인증이 모두 이걸 쓴다.
+export async function applyViewAs<M extends MemberWithOpsRoles>(member: M, value: string): Promise<M | null> {
+  if (value.startsWith("member:")) {
+    const target = await prisma.member.findUnique({ where: { id: value.slice("member:".length) }, include: memberWithOpsRoles });
+    if (!target || !target.active || target.role === "admin") return null;
+    return { ...member, ...target };
+  }
   const [role, list = ""] = value.split(":");
   if (role !== "acting" && role !== "alumni") return null;
   const roles = list ? list.split(",") : [];

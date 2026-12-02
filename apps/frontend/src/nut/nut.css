@@ -75,8 +75,14 @@
   display: flex;
   gap: var(--layout-group-gap);
   margin-bottom: var(--layout-group-gap);
-  border-bottom: 1px solid var(--nut-line);
+  /* 회색선은 줄 안(inset 그림자), 활성 밑줄도 줄 안 — 밖으로 삐져나오면 세로 스크롤바가 생긴다. */
+  box-shadow: inset 0 -1px 0 var(--nut-line);
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.nut-tabs::-webkit-scrollbar {
+  display: none;
 }
 .nut-tab {
   position: relative;
@@ -109,7 +115,7 @@
 .nut-tab--active::after {
   content: "";
   position: absolute;
-  inset: auto 0 -1px;
+  inset: auto 0 0;
   height: 2px;
   background: var(--ds-action-primary);
 }
@@ -2306,8 +2312,10 @@ body.nut-dragging * {
   justify-content: space-between;
   font-weight: 400;
 }
-.nut-select:has(.nut-select__clear) .nut-select__trigger {
-  padding-right: 2.25rem;
+/* 화살표는 제자리(오른쪽 끝)에 두고, 글자와 화살표 사이에 지우기 버튼 자리를 비운다.
+   trigger 오른쪽 padding을 늘리면 화살표가 지우기 버튼 밑으로 밀려 겹친다. */
+.nut-select:has(.nut-select__clear) .nut-select__trigger > svg:last-child {
+  margin-left: 1.5rem;
 }
 .nut-select__clear {
   position: absolute;

@@ -68,6 +68,11 @@
 .project-card-body {
   padding: var(--ds-space-3);
 }
+/* 내가 참여한 프로젝트: 바탕을 브랜드 파랑으로 살짝 물들이고 테두리도 파랗게. 라이트·다크 모두 카드색 위에 섞는다. */
+.project-card.project-card--mine {
+  background: color-mix(in srgb, var(--ds-brand-500) 20%, var(--card));
+  border-color: color-mix(in srgb, var(--ds-brand-500) 60%, var(--color-border));
+}
 @media (hover: hover) {
   .project-card-link:hover .project-card {
     border-color: var(--hr-primary, var(--ds-link));
