@@ -261,7 +261,7 @@ export async function collectStartupRecipe(options: { maxArchivePages?: number; 
       },
     });
     // 조사 전에 맞지 않는 도메인을 거른다(TIPS 수집과 같은 단계).
-    const exclusion = intake?.exclusionPaused ? { excluded: 0 } : await applyDomainExclusion();
+    const exclusion = await applyDomainExclusion();
     return { articleCount: urls.length, candidateCount: created, failedArticleCount: failed, autoExcluded: exclusion.excluded };
   } catch (error) {
     await prisma.searchRun.update({

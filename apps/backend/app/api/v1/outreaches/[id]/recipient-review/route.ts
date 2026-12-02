@@ -1,5 +1,5 @@
 import { withApiHandler } from "@/dh/lib/apiHandler";
-import { ApiError, fieldErrorsOf, successBody } from "@/dh/lib/errors";
+import { ApiError, successBody } from "@/dh/lib/errors";
 import { withIdempotency } from "@/dh/lib/idempotency";
 import { assertVersionMatch } from "@/dh/lib/revision";
 import { assertCanModify } from "@/dh/lib/permissions";

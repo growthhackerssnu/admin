@@ -1,5 +1,5 @@
 import { withApiHandler } from "@/dh/lib/apiHandler";
-import { ApiError, fieldErrorsOf, successBody } from "@/dh/lib/errors";
+import { ApiError, successBody } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
 
 // GET /sends/{sendId} — 발송 당시 스냅샷, 읽기 전용

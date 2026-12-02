@@ -1,5 +1,5 @@
 import { withApiHandler } from "@/dh/lib/apiHandler";
-import { ApiError, fieldErrorsOf, listBody } from "@/dh/lib/errors";
+import { ApiError, listBody } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
 
 // GET /outreaches/{id}/contacts

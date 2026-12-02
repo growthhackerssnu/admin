@@ -90,7 +90,7 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
   { key: "admin", label: "관리자", apps: ["admin"] },
   { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
   // 자동 제외된 기업은 대협 설정 안으로 옮겼다(사이드바에는 없다).
-  { key: "partnership", label: "대외협력", apps: ["projects", "dhSales", "dh", "dhSettings"] },
+  { key: "partnership", label: "DH", apps: ["projects", "dhSales", "dh", "dhSettings"] },
   { key: "hr", label: "HR", apps: ["hr", "quest"] },
   { key: "pr", label: "PR", apps: ["siteView", "site", "sitePublish"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
@@ -171,6 +171,11 @@ export function appAudience(app: AppKey): string {
   return roles[0]!.startsWith("external") ? "대외협력팀" : roles[0]!.startsWith("pr") ? "PR팀" : "HR팀";
 }
 
+/**
+ * 어느 팀 직책도 없는 acting은 에듀세션 준회원뿐이다. NUT에서는 출석체크만, HR에서는 그핵드인만 쓴다.
+ */
+const NO_TEAM_HIDDEN: readonly AppKey[] = ["nut", "nutBudget", "quest"];
+
 export function reachableApps(
   role: Role,
   { slackBackup = false, opsRoles = [] }: { slackBackup?: boolean; opsRoles?: readonly string[] } = {},
@@ -179,7 +184,14 @@ export function reachableApps(
     role === "admin"
       ? ["admin", ...ACTING_APPS]
       : role === "acting"
-        ? ["mypage", ...ACTING_APPS.filter((app) => !TEAM_APPS[app] || TEAM_APPS[app]!.some((r) => opsRoles.includes(r)))]
+        ? [
+            "mypage",
+            ...ACTING_APPS.filter(
+              (app) =>
+                (!TEAM_APPS[app] || TEAM_APPS[app]!.some((r) => opsRoles.includes(r))) &&
+                (opsRoles.length > 0 || !NO_TEAM_HIDDEN.includes(app)),
+            ),
+          ]
         : slackBackup
           ? ["mypage", "projects", "hr", "slack"]
           : ["mypage", "projects", "hr"];

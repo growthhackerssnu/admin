@@ -1,4 +1,5 @@
 import { formatStamp } from "@/lib/date";
+import { LiveNumber } from "@/components/ui/live-number";
 import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,8 +55,9 @@ export function PipelineValves({
     when: string;
     paused: boolean;
     detail: ReactNode;
-    cost: string;
-    onToggle: () => void;
+    cost: ReactNode;
+    // 없으면 보류할 수 없는 단계(자동 제외).
+    onToggle?: () => void;
     extra?: ReactNode;
   }) => (
     <li className="uw-valve" data-paused={opts.paused || undefined}>
@@ -72,7 +74,7 @@ export function PipelineValves({
         <span className="uw-valve-cost">{opts.cost}</span>
       </div>
       {opts.extra}
-      {canManage && (
+      {canManage && opts.onToggle && (
         <Button variant="outline" size="sm" disabled={busy} onClick={opts.onToggle}>
           {opts.paused ? "진행" : "보류"}
         </Button>
@@ -85,7 +87,7 @@ export function PipelineValves({
       <div className="uw-ops-section-head">
         <div>
           <h2 id="uw-ops-valves-title">대협봇 파이프라인</h2>
-          <p>단계마다 진행·보류할 수 있습니다. 보류해도 이미 쌓인 후보와 진행 중인 조사는 그대로입니다.</p>
+          <p>수집과 조사는 보류할 수 있습니다. 자동 제외는 비용이 없어 늘 돕니다. 보류해도 이미 쌓인 후보와 진행 중인 조사는 그대로입니다.</p>
         </div>
         {!summary.pipelineEnabled && <WorkspaceStatus tone="neutral">서버 일정 꺼짐 · 활성화되면 시작</WorkspaceStatus>}
       </div>
@@ -106,11 +108,10 @@ export function PipelineValves({
         {step({
           no: 2,
           title: "자동 제외",
-          when: "수집 직후 · TIPS 산업분류로 신약·반도체·소재 등 제외",
-          paused: summary.exclusionPaused === true,
-          detail: <span>지금까지 제외 {summary.autoExcluded.toLocaleString("ko-KR")}곳</span>,
+          when: "수집 직후 · TIPS 산업분류와 기업 소개로 하드웨어·소재·바이오 등 제외",
+          paused: false,
+          detail: <span>지금까지 제외 <LiveNumber value={summary.autoExcluded} unit="곳" /></span>,
           cost: "비용 없음(규칙)",
-          onToggle: () => void change({ exclusionPaused: !summary.exclusionPaused }),
         })}
         {step({
           no: 3,
@@ -119,14 +120,20 @@ export function PipelineValves({
           paused: summary.researchPaused === true,
           detail: (
             <span>
-              조사 큐 {queued.toLocaleString("ko-KR")}건 · 진행 중 {summary.researching.toLocaleString("ko-KR")}곳 · 하루 최대{" "}
+              조사 큐 <LiveNumber value={queued} unit="건" /> · 진행 중 <LiveNumber value={summary.researching} unit="곳" /> · 하루 최대{" "}
               {daily.toLocaleString("ko-KR")}건{!summary.researchDailyLimitSet && " (서버 기본값)"}
             </span>
           ),
           cost:
             unit === null
               ? "1건당 비용: 아직 끝난 조사가 없어 계산 전"
-              : `1건당 ${usd(unit)}(${krw(unit)}) · 하루 최대 ${usd(unit * daily)}(${krw(unit * daily)}) · 최근 ${summary.researchUnitBasis?.days ?? 30}일 ${summary.researchUnitBasis?.finished ?? 0}건 기준`,
+              : (
+                  <>
+                    1건당 <LiveNumber>{usd(unit)}</LiveNumber>(<LiveNumber>{krw(unit)}</LiveNumber>) · 하루 최대{" "}
+                    <LiveNumber>{usd(unit * daily)}</LiveNumber>(<LiveNumber>{krw(unit * daily)}</LiveNumber>) · 최근{" "}
+                    {summary.researchUnitBasis?.days ?? 30}일 <LiveNumber value={summary.researchUnitBasis?.finished ?? 0} unit="건" /> 기준
+                  </>
+                ),
           onToggle: () => void change({ researchPaused: !summary.researchPaused }),
           extra: canManage && (
             <form
@@ -146,7 +153,7 @@ export function PipelineValves({
                 onChange={(event) => setLimit(event.target.value)}
               />
               <span>건</span>
-              {limitValid && unit !== null && <small>하루 최대 {krw(unit * parsed)}</small>}
+              {limitValid && unit !== null && <small>하루 최대 <LiveNumber>{krw(unit * parsed)}</LiveNumber></small>}
               <Button type="submit" size="sm" disabled={busy || !limitValid || parsed === summary.researchDailyLimit}>
                 저장
               </Button>

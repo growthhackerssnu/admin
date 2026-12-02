@@ -219,7 +219,7 @@ describe("message work inside the company's center pane", () => {
       { type: "send" },
     ).candidates[0];
     const html = markup(candidate);
-    expect(html).toContain("발송 기록 1건");
+    expect(html.replace(/<[^>]+>/g, "")).toContain("발송 기록 1건");
     expect(html).not.toContain("발송 완료 표시");
     expect(html).not.toContain("다시 생성");
     expect(html).toContain(candidate.sent[0].draft.body.slice(0, 20));

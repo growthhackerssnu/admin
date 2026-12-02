@@ -1,4 +1,3 @@
-import type { Member } from "@/generated/prisma";
 import { createGetAuthenticatedMember, getSupabaseAuthClient } from "@dhbot/auth";
 import { ApiError } from "./errors";
 import { prisma } from "@/lib/prisma";

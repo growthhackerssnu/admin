@@ -107,13 +107,13 @@ export default function AttendancePage() {
       <PageHeader
         eyebrow="NUT"
         title="출석체크"
-        subtitle={
-          <span className="nut-header__dates">
-            {data.quarter.start.replaceAll("-", ".")} – {data.quarter.end.replaceAll("-", ".")} · {data.cohorts.join(" · ")}
-          </span>
-        }
         actions={
           <>
+            <LiveNumber title="고른 쿼터의 기간">
+              <span className="nut-header__dates">
+                {data.quarter.start.replaceAll("-", ".")} – {data.quarter.end.replaceAll("-", ".")}
+              </span>
+            </LiveNumber>
             <PlainSelect
               className="nut-period-select"
               value={data.quarter.key}
@@ -563,9 +563,9 @@ function Summary({
           <summary>
             <strong>{group.cohort}</strong>
             <span>
-              {group.rows.length}명 · 벌점{" "}
-              {group.rows.reduce((sum, row) => sum + row.points, 0)}점 · 벌금{" "}
-              {money(group.rows.reduce((sum, row) => sum + row.fine, 0))}
+              <LiveNumber value={group.rows.length} unit="명" /> · 벌점{" "}
+              <LiveNumber value={group.rows.reduce((sum, row) => sum + row.points, 0)} unit="점" /> · 벌금{" "}
+              <LiveNumber>{money(group.rows.reduce((sum, row) => sum + row.fine, 0))}</LiveNumber>
             </span>
           </summary>
           <table className="nut-headcount nut-attendance__table">
@@ -602,7 +602,7 @@ function Summary({
                   <td>
                     <Breakdown records={row.records} />
                   </td>
-                  <td>{row.points}점</td>
+                  <td><LiveNumber value={row.points} unit="점" /></td>
                   <td><LiveNumber>{money(row.fine)}</LiveNumber></td>
                 </tr>
               ))}
@@ -748,7 +748,7 @@ function Breakdown({ records }: { records: AttendanceRecord[] }) {
     <Popover>
       <PopoverTrigger asChild>
         <button type="button" className="nut-attendance__count">
-          {records.length}건
+          <LiveNumber value={records.length} unit="건" />
           <ChevronDown size={14} aria-hidden />
         </button>
       </PopoverTrigger>
@@ -758,9 +758,9 @@ function Breakdown({ records }: { records: AttendanceRecord[] }) {
             {[...byLabel.entries()].map(([label, item]) => (
               <tr key={label}>
                 <th scope="row">{label}</th>
-                <td>{item.count}건</td>
-                <td>{item.points}점</td>
-                <td>{money(item.fine)}</td>
+                <td><LiveNumber value={item.count} unit="건" /></td>
+                <td><LiveNumber value={item.points} unit="점" /></td>
+                <td><LiveNumber>{money(item.fine)}</LiveNumber></td>
               </tr>
             ))}
           </tbody>
@@ -842,8 +842,8 @@ function RecordRow({
         </td>
       ) : (
         <>
-          <td className="nut-attendance__num">{penalty.points}점</td>
-          <td className="nut-attendance__num">{money(penalty.fine)}</td>
+          <td className="nut-attendance__num"><LiveNumber value={penalty.points} unit="점" /></td>
+          <td className="nut-attendance__num"><LiveNumber>{money(penalty.fine)}</LiveNumber></td>
         </>
       )}
       <td className="nut-attendance__memo" title={memo || undefined}>

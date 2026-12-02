@@ -5,7 +5,6 @@ import { withIdempotency } from "@/dh/lib/idempotency";
 import { serializeResearchTask } from "@/dh/lib/listup/serializers";
 import { enqueueResearchTask } from "@/dh/lib/listup/tasks";
 import { researchRequestSchema } from "@/dh/lib/listup/validation";
-import { prisma } from "@/lib/prisma";
 import { assertCanModify } from "@/dh/lib/permissions";
 import { notifyWorker } from "@/dh/inngest/client";
 

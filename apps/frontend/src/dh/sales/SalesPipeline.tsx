@@ -208,7 +208,7 @@ export function SalesPipeline() {
     <AppShell role={role} current="dhSales">
       <main className="sales-page sales-pipeline-page">
         <PageHeader
-          eyebrow="대외협력"
+          eyebrow="DH"
           title="수주 관리"
           actions={
             <div className="sales-actions">

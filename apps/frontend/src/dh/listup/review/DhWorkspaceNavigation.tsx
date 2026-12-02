@@ -14,11 +14,9 @@ const APP_OF: Record<HistoryTab, AppKey> = {
 export function DhWorkspaceNavigation({
   value,
   onChange,
-  canManageOps = false,
 }: {
   value: HistoryTab;
   onChange: (value: HistoryTab) => void | boolean | Promise<void | boolean>;
-  canManageOps?: boolean;
 }) {
   return (
     <WorkspaceSectionSidebar

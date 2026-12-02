@@ -1,4 +1,5 @@
 import { formatStamp } from "@/lib/date";
+import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -281,7 +282,7 @@ export function MessageComposer({
           )}
           {sent && (
             <details className="uw-message-history">
-              <summary>발송 기록 {candidate.sent.length}건</summary>
+              <summary>발송 기록 <LiveNumber value={candidate.sent.length} unit="건" /></summary>
               {candidate.sent.map((item) => (
                 <p key={item.id}>
                   {item.draft.quarter} · {item.draft.recipient.name} ·{" "}

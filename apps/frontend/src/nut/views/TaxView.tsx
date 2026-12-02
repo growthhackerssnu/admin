@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { LiveNumber } from "@/components/ui/live-number";
 import { CircleAlert, Trash2, TriangleAlert } from "lucide-react";
 import {
   useCallback,
@@ -417,40 +418,40 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                 )
               </p>
             </div>
-            <strong className="nut-tax__total">{money(c.total)}</strong>
+            <strong className="nut-tax__total"><LiveNumber>{money(c.total)}</LiveNumber></strong>
           </header>
           <dl className="nut-tax__lines">
             <div>
               <dt>과세 수익</dt>
-              <dd>{money(tax.totals.taxableGains)}</dd>
+              <dd><LiveNumber>{money(tax.totals.taxableGains)}</LiveNumber></dd>
             </div>
             {c.deferredIn > 0 && (
               <div className="nut-tax__detail">
                 <dt>└ 지난 회계연도에 들어온 선수금 포함</dt>
-                <dd>{money(c.deferredIn)}</dd>
+                <dd><LiveNumber>{money(c.deferredIn)}</LiveNumber></dd>
               </div>
             )}
             {c.deferredOut > 0 && (
               <div className="nut-tax__detail">
                 <dt>└ 다음 회계연도로 넘긴 선수금 제외</dt>
-                <dd>{money(c.deferredOut)}</dd>
+                <dd><LiveNumber>{money(c.deferredOut)}</LiveNumber></dd>
               </div>
             )}
             <div className="nut-tax__detail">
               <dt>− 매출 부가세 (수익 아님)</dt>
-              <dd>{money(c.outputVat)}</dd>
+              <dd><LiveNumber>{money(c.outputVat)}</LiveNumber></dd>
             </div>
             <div>
               <dt>− 손금 비용</dt>
-              <dd>{money(tax.totals.deductibleExpenses)}</dd>
+              <dd><LiveNumber>{money(tax.totals.deductibleExpenses)}</LiveNumber></dd>
             </div>
             <div className="nut-tax__detail">
               <dt>+ 공제받는 매입세액 (비용 아님)</dt>
-              <dd>{money(c.inputVat)}</dd>
+              <dd><LiveNumber>{money(c.inputVat)}</LiveNumber></dd>
             </div>
             <div className="nut-tax__sub">
               <dt>수익사업 소득</dt>
-              <dd>{money(c.businessIncome)}</dd>
+              <dd><LiveNumber>{money(c.businessIncome)}</LiveNumber></dd>
             </div>
             <div>
               <dt>
@@ -481,35 +482,35 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   </small>
                 )}
               </dt>
-              <dd>{money(c.reserve)}</dd>
+              <dd><LiveNumber>{money(c.reserve)}</LiveNumber></dd>
             </div>
             <div className="nut-tax__sub">
               <dt>과세표준</dt>
-              <dd>{money(c.taxBase)}</dd>
+              <dd><LiveNumber>{money(c.taxBase)}</LiveNumber></dd>
             </div>
             {c.lines.map((line) => (
               <div key={line.from} className="nut-tax__detail">
                 <dt>
-                  {money(line.from)} 초과 ~ {money(line.to)} ×{" "}
+                  <LiveNumber>{money(line.from)}</LiveNumber> 초과 ~ <LiveNumber>{money(line.to)}</LiveNumber> ×{" "}
                   {Math.round(line.rate * 100)}%
                 </dt>
-                <dd>{money(line.tax)}</dd>
+                <dd><LiveNumber>{money(line.tax)}</LiveNumber></dd>
               </div>
             ))}
             <div>
               <dt>법인세</dt>
-              <dd>{money(c.tax)}</dd>
+              <dd><LiveNumber>{money(c.tax)}</LiveNumber></dd>
             </div>
             <div>
               <dt>지방소득세 (법인세의 10%, 따로 신고)</dt>
-              <dd>{money(c.local)}</dd>
+              <dd><LiveNumber>{money(c.local)}</LiveNumber></dd>
             </div>
           </dl>
           <p className="nut-hint">
             수익·비용은 부가세를 뺀 공급가액 기준입니다. 공제받지 못하는
             매입세액은 비용에 그대로 둡니다. 비과세 수익{" "}
-            {money(tax.totals.nonTaxableGains)}, 손금불산입 비용{" "}
-            {money(tax.totals.nonDeductibleExpenses)}은 계산에서 뺐습니다.
+            <LiveNumber>{money(tax.totals.nonTaxableGains)}</LiveNumber>, 손금불산입 비용{" "}
+            <LiveNumber>{money(tax.totals.nonDeductibleExpenses)}</LiveNumber>은 계산에서 뺐습니다.
           </p>
         </section>
 
@@ -518,7 +519,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             <div>
               <h2 id="classes">분류 확인 (구분경리)</h2>
               <p className="nut-panel__sub">
-                이 회계연도의 거래 {tax.entries.length}건. 분류를 바꾸면 세금이
+                이 회계연도의 거래 <LiveNumber value={tax.entries.length} unit="건" />. 분류를 바꾸면 세금이
                 다시 계산됩니다. 다음 회계연도에 받을 돈이 미리 들어왔다면(예:
                 12월분 11월 입금) 수입 행에서 &apos;선수금&apos;을 체크하세요.
               </p>
@@ -562,8 +563,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             />
             {card !== "all" && (
               <p className="nut-summary-line">
-                {shown.length}건 ·{" "}
-                {money(shown.reduce((sum, entry) => sum + entry.amount, 0))}
+                <LiveNumber value={shown.length} unit="건" /> ·{" "}
+                <LiveNumber>{money(shown.reduce((sum, entry) => sum + entry.amount, 0))}</LiveNumber>
                 {missingReceipts > 0 && (
                   <span className="nut-negative">
                     {" "}
@@ -677,7 +678,12 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               ? {
                   label: `${vatLabel(item.key)} 예정고지 납부`,
                   date: item.prelim.due,
-                  note: `고지서로 납부 · 예상 ${money(item.prelim.noticeAmount)}${item.prelim.noticeAmount < 500_000 ? " (50만원 미만이라 고지 없음)" : ""}`,
+                  note: (
+                    <>
+                      고지서로 납부 · 예상 <LiveNumber>{money(item.prelim.noticeAmount)}</LiveNumber>
+                      {item.prelim.noticeAmount < 500_000 ? " (50만원 미만이라 고지 없음)" : ""}
+                    </>
+                  ),
                 }
               : { label: `${vatLabel(item.key)} 예정신고·납부`, date: item.prelim.due },
           ]
@@ -714,7 +720,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             매출처별 세금계산서합계표 초안 (엑셀)
           </Button>
           <span className="nut-hint">
-            과세 수익 {period.salesRows.length}건 — 아래 &apos;매출&apos; 목록과
+            과세 수익 <LiveNumber value={period.salesRows.length} unit="건" /> — 아래 &apos;매출&apos; 목록과
             홈택스 발급 목록을 맞추세요.
           </span>
         </>
@@ -725,7 +731,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
         </Button>
       ) : (
         <span className="nut-hint">
-          손금 지출 {period.expenseRows.length}건 모두 증빙이 있습니다.
+          손금 지출 <LiveNumber value={period.expenseRows.length} unit="건" /> 모두 증빙이 있습니다.
         </span>
       ),
       compute: (
@@ -771,8 +777,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                 {dotted(period.due)}
                 {period.prelim &&
                   (period.prelim.notice
-                    ? ` · 직전 과세기간 공급가액 ${money(period.prelim.prevSupply)} (1.5억 미만) → 예정고지 대상, ${dotted(period.prelim.due)}까지 고지서 납부`
-                    : ` · 직전 과세기간 공급가액 ${money(period.prelim.prevSupply)} → ${dotted(period.prelim.end)}까지분 예정신고 ${dotted(period.prelim.due)}`)}
+                    ? <> · 직전 과세기간 공급가액 <LiveNumber>{money(period.prelim.prevSupply)}</LiveNumber> (1.5억 미만) → 예정고지 대상, {dotted(period.prelim.due)}까지 고지서 납부</>
+                    : <> · 직전 과세기간 공급가액 <LiveNumber>{money(period.prelim.prevSupply)}</LiveNumber> → {dotted(period.prelim.end)}까지분 예정신고 {dotted(period.prelim.due)}</>)}
               </p>
             </div>
           </header>
@@ -797,13 +803,13 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               </p>
             </div>
             <strong className="nut-tax__total">
-              {money(Math.abs(period.payable))}
+              <LiveNumber>{money(Math.abs(period.payable))}</LiveNumber>
             </strong>
           </header>
           <dl className="nut-tax__lines">
             <div>
               <dt>과세 수익 입금액</dt>
-              <dd>{money(period.receipts)}</dd>
+              <dd><LiveNumber>{money(period.receipts)}</LiveNumber></dd>
             </div>
             <div>
               <dt>
@@ -817,11 +823,11 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   }
                 />
               </dt>
-              <dd>공급가액 {money(period.supply)}</dd>
+              <dd>공급가액 <LiveNumber>{money(period.supply)}</LiveNumber></dd>
             </div>
             <div>
               <dt>매출세액 (10%)</dt>
-              <dd>{money(period.outputTax)}</dd>
+              <dd><LiveNumber>{money(period.outputTax)}</LiveNumber></dd>
             </div>
             {period.contracts.lines.length > 0 && (
               <div className="nut-tax__detail">
@@ -834,8 +840,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   </small>
                 </dt>
                 <dd>
-                  {money(period.contracts.outputTax)}
-                  <small>공급가액 {money(period.contracts.supply)}</small>
+                  <LiveNumber>{money(period.contracts.outputTax)}</LiveNumber>
+                  <small>공급가액 <LiveNumber>{money(period.contracts.supply)}</LiveNumber></small>
                 </dd>
               </div>
             )}
@@ -844,8 +850,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                 − 매입세액
                 <span className="nut-hint">
                   {period.inputTaxManual
-                    ? `직접 입력 (자동 계산 ${money(period.inputTaxAuto)})`
-                    : `자동: 공제 가능 지출 ${money(period.inputTaxSpend)} (${period.inputTaxCount}건: 법인카드 + 세금계산서 받은 건) × 10/110`}
+                    ? <>직접 입력 (자동 계산 <LiveNumber>{money(period.inputTaxAuto)}</LiveNumber>)</>
+                    : <>자동: 공제 가능 지출 <LiveNumber>{money(period.inputTaxSpend)}</LiveNumber> (<LiveNumber value={period.inputTaxCount} unit="건" />: 법인카드 + 세금계산서 받은 건) × 10/110</>}
                 </span>
               </dt>
               <dd>
@@ -874,13 +880,13 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                     )}
                   </>
                 ) : (
-                  money(period.inputTax)
+                  <LiveNumber>{money(period.inputTax)}</LiveNumber>
                 )}
               </dd>
             </div>
             <div className="nut-tax__sub">
               <dt>{period.payable < 0 ? "환급 예상" : "낼 부가세"}</dt>
-              <dd>{money(Math.abs(period.payable))}</dd>
+              <dd><LiveNumber>{money(Math.abs(period.payable))}</LiveNumber></dd>
             </div>
           </dl>
           <p className="nut-hint">
@@ -894,8 +900,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             <div>
               <h2 id="vat-sales">매출 — 세금계산서 발급 확인</h2>
               <p className="nut-panel__sub">
-                {period.salesRows.length}건 ·{" "}
-                {money(sum(period.salesRows))}. 과세 수익으로 분류한
+                <LiveNumber value={period.salesRows.length} unit="건" /> ·{" "}
+                <LiveNumber>{money(sum(period.salesRows))}</LiveNumber>. 과세 수익으로 분류한
                 입금입니다. 각 건에 전자세금계산서를 발급했는지 홈택스 발급
                 목록과 맞추세요.
               </p>
@@ -921,7 +927,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             <div>
               <h2 id="vat-evidence">매입 증빙</h2>
               <p className="nut-panel__sub">
-                이 기의 손금 지출 {period.expenseRows.length}건. 법인카드 전표나
+                이 기의 손금 지출 <LiveNumber value={period.expenseRows.length} unit="건" />. 법인카드 전표나
                 세금계산서·지출증빙이 있어야 매입세액을 공제받습니다. 받았으면
                 바로 체크하세요 — 매입세액이 다시 계산됩니다.
               </p>
@@ -948,7 +954,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               onChange={setVatFilter}
             />
             <p className="nut-summary-line">
-              {evidenceRows.length}건 · {money(sum(evidenceRows))}
+              <LiveNumber value={evidenceRows.length} unit="건" /> · <LiveNumber>{money(sum(evidenceRows))}</LiveNumber>
             </p>
           </div>
           <ul className="nut-list">
@@ -1040,7 +1046,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             <TriangleAlert aria-hidden />
             <AlertTitle>예전에 회계연도 합계로 적은 지급액이 있습니다</AlertTitle>
             <AlertDescription>
-              {`사업소득 ${money(w.legacy.business)}, 기타소득 ${money(w.legacy.other)}. 원천세는 지급한 달마다 신고하므로 아래 달별로 나눠 적은 뒤 지우세요.`}
+              사업소득 <LiveNumber>{money(w.legacy.business)}</LiveNumber>, 기타소득 <LiveNumber>{money(w.legacy.other)}</LiveNumber>. 원천세는 지급한 달마다 신고하므로 아래 달별로 나눠 적은 뒤 지우세요.
             </AlertDescription>
             {canEdit && (
               <Button
@@ -1103,17 +1109,17 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                         )}
                       </dt>
                       <dd>
-                        {money(row[key].national + row[key].local)}
+                        <LiveNumber>{money(row[key].national + row[key].local)}</LiveNumber>
                         <small>
-                          국세 {money(row[key].national)} + 지방{" "}
-                          {money(row[key].local)}
+                          국세 <LiveNumber>{money(row[key].national)}</LiveNumber> + 지방{" "}
+                          <LiveNumber>{money(row[key].local)}</LiveNumber>
                         </small>
                       </dd>
                     </div>
                   ))}
                   <div className="nut-tax__sub">
                     <dt>낼 원천세</dt>
-                    <dd>{money(total)}</dd>
+                    <dd><LiveNumber>{money(total)}</LiveNumber></dd>
                   </div>
                   {row.forecast.paid > 0 && (
                     <div className="nut-tax__detail">
@@ -1121,10 +1127,10 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                         프로젝트 금액 예상 ({w.rate}%)
                         <small>
                           {row.forecast.names.join(", ")} 용역비{" "}
-                          {money(row.forecast.paid)}
+                          <LiveNumber>{money(row.forecast.paid)}</LiveNumber>
                         </small>
                       </dt>
-                      <dd>{money(row.forecast.tax)}</dd>
+                      <dd><LiveNumber>{money(row.forecast.tax)}</LiveNumber></dd>
                     </div>
                   )}
                 </dl>
@@ -1184,8 +1190,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   </small>
                 </dt>
                 <dd>
-                  사업 {money(year.businessPaid)}
-                  <small>기타 {money(year.otherPaid)}</small>
+                  사업 <LiveNumber>{money(year.businessPaid)}</LiveNumber>
+                  <small>기타 <LiveNumber>{money(year.otherPaid)}</LiveNumber></small>
                 </dd>
               </div>
             ))}

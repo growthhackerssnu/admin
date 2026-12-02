@@ -26,14 +26,7 @@
 .uw-ops-metrics div:first-child { padding-left: 0; border-left: 0; }
 .uw-ops-metrics dd { margin: 0; color: var(--ds-text-strong); font-size: var(--ds-type-headline-5); font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .uw-ops-metrics dt { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
-.uw-ops-inline-status { margin-top: var(--layout-field-gap); }
-.uw-ops-inline-status .dw-status { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.uw-ops-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--layout-field-gap); margin-block: var(--layout-group-gap); }
-.uw-ops-members { display: flex; flex-wrap: wrap; gap: var(--layout-control-gap) var(--layout-group-gap); margin: 0; padding: var(--layout-field-gap) 0; border: 0; border-top: 1px solid var(--border); }
-.uw-ops-members legend { padding-bottom: var(--layout-label-gap); color: var(--ds-text-strong); font-size: var(--ds-type-caption); font-weight: 600; }
-.uw-ops-members label { display: inline-flex; align-items: center; gap: var(--layout-label-gap); cursor: pointer; }
-.uw-ops-members input { accent-color: var(--ds-action-primary); width: var(--ds-space-4); height: var(--ds-space-4); }
-.uw-ops-members p { margin: 0; color: var(--ds-gray-700); }
+
 .uw-ops-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--layout-control-gap); margin-top: var(--layout-field-gap); }
 .uw-ops-actions span { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .uw-ops .ds-data-table-scroll:has(.uw-ops-preview-table) { max-height: 360px; margin-top: var(--layout-field-gap); }
@@ -43,13 +36,6 @@
 .uw-settings-tabs [data-slot="tabs-content"][data-state="inactive"] { display: none; }
 .uw-settings-panel { max-width: 960px; }
 .uw-settings-panel > .uw-ops-section:first-of-type { padding-top: 0; border-top: 0; }
-
-/* 발신 정보 */
-.uw-sender { display: grid; margin: var(--layout-field-gap) 0 0; }
-.uw-sender div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--layout-field-gap); padding-block: var(--layout-control-gap); border-bottom: 1px solid var(--border); }
-.uw-sender dt { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
-.uw-sender dd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap); margin: 0; color: var(--ds-text-strong); overflow-wrap: anywhere; }
-.uw-sender dd span[role="alert"] { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 
 /* 메일 양식: 목록 · 편집기 · 쓸 수 있는 자리 */
 .uw-tpl { display: grid; grid-template-columns: 280px minmax(0, 1fr) 280px; gap: var(--layout-group-gap); align-items: start; }
@@ -104,10 +90,10 @@
 @container (max-width: 700px) {
   .uw-ops-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--layout-inset) 0; }
   .uw-ops-metrics div:nth-child(3) { padding-left: 0; border-left: 0; }
-  .uw-ops-fields { grid-template-columns: minmax(0, 1fr); }
+
   .uw-ops-section-head { flex-direction: column; align-items: stretch; gap: var(--layout-field-gap); }
   .uw-tpl { grid-template-columns: minmax(0, 1fr); }
-  .uw-sender div { grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-1); }
+
 }
 
 /* 자동 제외된 기업 */
@@ -146,8 +132,18 @@
 
 /* 검토 큐와 배정: 팀원별 배정 표(다른 표와 같은 WorkspaceTable). 위 숫자들과 띄운다. */
 .uw-ops-member-stats-wrap { margin-top: var(--ds-space-8, 32px); }
-.uw-ops-member-stats span.uw-num { display: block; text-align: right; }
-.uw-ops-member-stats td.uw-num { text-align: right; font-variant-numeric: tabular-nums; }
+/* 숫자 칸은 모두 같은 폭에 가운데 정렬 — 긴 머리글(이번 분기 발송)만 튀지 않게. */
+.uw-ops-member-stats table { table-layout: fixed; width: 100%; }
+.uw-ops-member-stats th:has(span.uw-num) { width: 11%; }
+.uw-ops-member-stats th:first-child { width: 40px; }
+.uw-ops-member-stats span.uw-num { display: block; text-align: center; }
+.uw-ops-member-stats td.uw-num { text-align: center; font-variant-numeric: tabular-nums; }
+.uw-ops-member-stats input[type="checkbox"] { display: block; margin: 0; accent-color: var(--ds-action-primary); width: var(--ds-space-4); height: var(--ds-space-4); cursor: pointer; }
+.uw-ops-cohort { color: var(--ds-gray-700); }
+.uw-ops-assign { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--layout-control-gap) var(--layout-group-gap); margin-top: var(--layout-group-gap); }
+.uw-ops-assign [data-slot="field"] { width: auto; align-items: center; }
+.uw-ops-assign input[type="number"] { width: 80px; }
+.uw-ops-assign > span { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .uw-brochure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 .uw-brochure__file { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
-.uw-ops-members__all { font-weight: 600; padding-right: var(--layout-group-gap); border-right: 1px solid var(--border); }
+

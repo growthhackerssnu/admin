@@ -190,14 +190,12 @@ export function AppNavigationGroups(
 export function AppSidebar({
   role = "acting",
   current,
-  canManageOps = false,
   appearance = "full",
   onAppClick,
   footer,
 }: {
   role?: Role;
   current: AppKey;
-  canManageOps?: boolean;
   appearance?: "full" | "rail";
   onAppClick?: (app: AppKey) => boolean | void;
   /** 지금 앱 전용 링크(대협봇의 자동 제외된 기업·설정). 사이드바 아래쪽에 붙는다. */

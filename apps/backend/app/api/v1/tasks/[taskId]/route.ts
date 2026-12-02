@@ -1,5 +1,5 @@
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
-import { ApiError, fieldErrorsOf } from "@/dh/lib/errors";
+import { ApiError } from "@/dh/lib/errors";
 import { successBody } from "@/dh/lib/listup/errors";
 import { serializeResearchTask } from "@/dh/lib/listup/serializers";
 import { prisma } from "@/lib/prisma";

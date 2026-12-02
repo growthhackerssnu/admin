@@ -275,8 +275,8 @@ export async function collectTips(options: { maxPages?: number } = {}) {
         finishedAt: new Date(),
       },
     });
-    // 자동 제외 단계를 보류했으면 돌리지 않는다(대협 설정의 파이프라인 수도꼭지).
-    const exclusion = intake?.exclusionPaused ? { excluded: 0 } : await applyDomainExclusion();
+    // 자동 제외는 보류할 수 없다(규칙만 쓰고 비용이 없다). 잘못 걸린 기업은 사람이 복원한다.
+    const exclusion = await applyDomainExclusion();
     return { pageCount, candidateCount: created, failedPageCount: failed, autoExcluded: exclusion.excluded };
   } catch (error) {
     await prisma.searchRun.update({

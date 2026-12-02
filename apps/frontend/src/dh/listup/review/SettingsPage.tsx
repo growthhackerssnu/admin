@@ -87,7 +87,7 @@ export function SettingsPage({
     <AppShell role={role} current="dhSettings">
     <main className="uw-ops uw-settings">
         <PageHeader
-          eyebrow="대외협력"
+          eyebrow="DH"
           title="대협 설정"
         />
         {error && (

@@ -143,7 +143,7 @@ export function ProjectList() {
     <AppShell role={me.role} current="projects">
       <main>
         <PageHeader
-          eyebrow="대외협력"
+          eyebrow="DH"
           title="프로젝트"
           subtitle={<>그핵 프로젝트 백서 · <LiveNumber value={projects.length} unit="건" /></>}
           actions={
