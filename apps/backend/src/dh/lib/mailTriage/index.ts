@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { slackApi } from "@/hr/lib/slack";
 import { loadOperatingCohort } from "@/pr/site";
 import { getMessage, listInboxSince } from "./gmail";
-import { parseMessage, type ParsedMail } from "./parse";
+import { latestReply, parseMessage, type ParsedMail } from "./parse";
 import { FREE_MAIL, isAutomatedSender, ruleVerdict, threadVerdict, type TriageContext } from "./rules";
 
 // admin@ghsnu.com 받은편지함 → 대외협력 수주와 관련 있는 메일만 #대외협력-수주-메일함에 원문 그대로 올리고 @dhm을 부른다.
@@ -13,7 +13,8 @@ const CHANNEL = process.env.MAIL_TRIAGE_CHANNEL_ID ?? "C0BMU2J809J"; // #대외�
 const MENTION = "<!subteam^S0BDAEGF5L6>"; // @dhm(대외협력팀)
 const FIRST_LOOKBACK_MS = 6 * 60 * 60 * 1000; // 처음 켤 때는 최근 6시간만 본다(지난 메일이 한꺼번에 올라가지 않게).
 const OVERLAP_MS = 60 * 60 * 1000; // 늦게 색인되는 메일을 놓치지 않게 마지막 메일 1시간 전부터 다시 본다(이미 본 건 건너뛴다).
-const BODY_FOR_SLACK = 30000;
+// 슬랙은 긴 글을 여러 메시지로 쪼갠다 — 한 메시지에 들어가게(인용은 빼고 최신 답장만).
+const BODY_FOR_SLACK = 3000;
 
 async function context(user: string): Promise<TriageContext> {
   const operating = await loadOperatingCohort(prisma);
@@ -54,21 +55,42 @@ async function context(user: string): Promise<TriageContext> {
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export function slackText(mail: ParsedMail, user: string) {
+/**
+ * 채널 메시지 한 개: 예전 Gmail 전달(슬랙 Email 카드)처럼 짧게 — @dhm, 제목(누르면 Gmail), 보낸 사람·시각·첨부.
+ * 본문(최신 답장, 이전 대화 인용 제외)은 그 메시지의 스레드 댓글로 따로 단다(postMail).
+ */
+export function slackCard(mail: ParsedMail, user: string) {
   const link = `https://mail.google.com/mail/u/${encodeURIComponent(user)}/#all/${mail.threadId}`;
   const when = new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false,
+    timeZone: "Asia/Seoul", month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false,
   }).format(mail.receivedAt);
-  const body = mail.text.length > BODY_FOR_SLACK ? `${mail.text.slice(0, BODY_FOR_SLACK)}\n…(이하 생략 — Gmail에서 전체 보기)` : mail.text;
-  return [
-    `${MENTION} 수주 관련 메일 · <${link}|Gmail에서 열기>`,
-    `*보낸 사람* ${escape(mail.from)}`,
-    `*제목* ${escape(mail.subject)}`,
-    `*받은 시각* ${when}`,
-    ...(mail.attachments.length ? [`*첨부* ${escape(mail.attachments.join(", "))}`] : []),
-    "",
-    escape(body) || "(본문 없음)",
-  ].join("\n");
+  const sender = escape(mail.from.replace(/"/g, ""));
+  const meta = [sender, when, ...(mail.attachments.length ? [`첨부 ${mail.attachments.length}개`] : [])].join("  ·  ");
+  return {
+    // 알림·검색에 쓰이는 글자(블록을 못 그리는 곳에서도 이게 보인다).
+    text: `${MENTION} :email: ${escape(mail.subject)} — ${sender}`,
+    blocks: [
+      { type: "section", text: { type: "mrkdwn", text: `${MENTION}  :email:  *<${link}|${escape(mail.subject)}>*` } },
+      { type: "context", elements: [{ type: "mrkdwn", text: meta }] },
+    ],
+  };
+}
+
+/** 스레드 댓글로 다는 본문: 최신 답장만, 한 메시지 길이로. */
+export function slackBody(mail: ParsedMail) {
+  const reply = latestReply(mail.text);
+  const trimmed = reply.length > BODY_FOR_SLACK ? `${reply.slice(0, BODY_FOR_SLACK)}\n…(이하 생략)` : reply;
+  const quoted = reply.length < mail.text.trim().length ? "\n\n_이전 대화는 Gmail에서 보기_" : "";
+  const files = mail.attachments.length ? `\n\n:paperclip: ${escape(mail.attachments.join(", "))}` : "";
+  return `${escape(trimmed) || "(본문 없음)"}${files}${quoted}`;
+}
+
+/** 카드를 올리고 본문을 스레드에 단다. 카드의 ts를 돌려준다(못 올리면 null). */
+export async function postMail(channel: string, mail: ParsedMail, user: string) {
+  const card = (await slackApi("chat.postMessage", { channel, ...slackCard(mail, user), unfurl_links: false, unfurl_media: false })) as { ok: boolean; ts?: string };
+  if (!card.ok || !card.ts) return null;
+  await slackApi("chat.postMessage", { channel, thread_ts: card.ts, text: slackBody(mail), unfurl_links: false, unfurl_media: false });
+  return card.ts;
 }
 
 /** 한 번 실행: 새 메일을 판단하고, 관련 있는 것만 채널에 올린다. 올리기에 실패한 것은 다음 실행에 다시 올린다. */
@@ -120,12 +142,9 @@ export async function triageInbox() {
   let posted = 0;
   for (const row of pending) {
     const mail = parseMessage(await getMessage(user, row.messageId));
-    const res = (await slackApi("chat.postMessage", { channel: CHANNEL, text: slackText(mail, user), unfurl_links: false, unfurl_media: false })) as {
-      ok: boolean;
-      ts?: string;
-    };
-    if (!res.ok || !res.ts) continue;
-    await prisma.dhMailTriage.update({ where: { messageId: row.messageId }, data: { slackTs: res.ts } });
+    const ts = await postMail(CHANNEL, mail, user);
+    if (!ts) continue;
+    await prisma.dhMailTriage.update({ where: { messageId: row.messageId }, data: { slackTs: ts } });
     posted += 1;
   }
   return { judged, posted };

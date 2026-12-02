@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
-const { parseMessage, htmlToText, emailOf } = await import("./parse");
-const { slackText } = await import("./index");
+const { parseMessage, htmlToText, emailOf, latestReply } = await import("./parse");
+const { slackCard, slackBody } = await import("./index");
 const { ruleVerdict, threadVerdict, isAutomatedSender } = await import("./rules");
 
 const b64 = (text: string) => Buffer.from(text, "utf8").toString("base64url");
@@ -42,13 +42,14 @@ describe("mail triage", () => {
     expect(mail.text).toBe("안녕");
   });
 
-  it("posts the original with the @dhm mention, a Gmail link and escaped text", () => {
-    const text = slackText(parseMessage(message), "admin@ghsnu.com");
-    expect(text.startsWith("<!subteam^S0BDAEGF5L6> 수주 관련 메일")).toBe(true);
-    expect(text).toContain("#all/t1|Gmail에서 열기>");
-    expect(text).toContain("&lt;화&gt;");
-    expect(text).toContain("*첨부* 제안서.pdf");
-    expect(text).toContain("12. 02. (수) 19:06");
+  it("posts a short card with @dhm and a Gmail link, and the body separately", () => {
+    const card = slackCard(parseMessage(message), "admin@ghsnu.com");
+    expect(card.text.startsWith("<!subteam^S0BDAEGF5L6>")).toBe(true);
+    expect(JSON.stringify(card.blocks)).toContain("#all/t1|Re: [데이터 분석/모델링 산학협력 제안] 미팅 일정>");
+    expect(JSON.stringify(card.blocks)).toContain("첨부 1개");
+    const body = slackBody(parseMessage(message));
+    expect(body).toContain("&lt;화&gt;");
+    expect(body).toContain(":paperclip: 제안서.pdf");
   });
 
   it("turns html into readable text", () => {
@@ -109,5 +110,12 @@ describe("mail triage", () => {
     expect(threadVerdict(plain({ from: "Mail Delivery Subsystem <mailer-daemon@googlemail.com>", subject: "Delivery Status Notification (Failure)" }), ctx).relevant).toBe(false);
     expect(isAutomatedSender('"국세청" <hometaxadmin@hometax.go.kr>')).toBe(true);
     expect(isAutomatedSender('"김현수" <hyunsu.kim@soundok.music>')).toBe(false);
+  });
+
+  it("keeps only the latest reply, not the quoted history", () => {
+    const text = "네 그날 뵙겠습니다.\n\n주지은 드림\n\n2026년 3월 19일 (목) 오후 12:09, Official Growth Hackers <admin@ghsnu.com>님이\n작성:\n\n> 안녕하세요\n> 이전 글";
+    expect(latestReply(text)).toBe("네 그날 뵙겠습니다.\n\n주지은 드림");
+    expect(latestReply("Thanks!\n\nOn Mon, Mar 2, 2026 at 9:00 AM GH <admin@ghsnu.com> wrote:\n> hi")).toBe("Thanks!");
+    expect(latestReply("새 메일 본문")).toBe("새 메일 본문");
   });
 });

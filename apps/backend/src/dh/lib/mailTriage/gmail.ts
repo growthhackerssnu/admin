@@ -94,6 +94,8 @@ export type OutgoingMail = {
   to: { name?: string | null; address: string };
   subject: string;
   text: string;
+  /** 있으면 text/html 대안도 넣는다(multipart/alternative). Gmail 서명을 붙일 때 쓴다. */
+  html?: string;
   attachments?: Array<{ filename: string; mimeType: string; content: Buffer }>;
 };
 
@@ -111,12 +113,22 @@ export function buildMime(mail: OutgoingMail, boundary = `gh-${Math.random().toS
     `Subject: ${encodeHeader(mail.subject.replace(/[\r\n]+/g, " "))}`,
     "MIME-Version: 1.0",
   ];
-  const textPart = [
-    "Content-Type: text/plain; charset=UTF-8",
+  const part = (type: string, body: string) => [
+    `Content-Type: ${type}; charset=UTF-8`,
     "Content-Transfer-Encoding: base64",
     "",
-    wrap76(Buffer.from(mail.text.replace(/\r?\n/g, "\r\n"), "utf8").toString("base64")),
+    wrap76(Buffer.from(body.replace(/\r?\n/g, "\r\n"), "utf8").toString("base64")),
   ];
+  const alt = `${boundary}-alt`;
+  const textPart = mail.html
+    ? [
+        `Content-Type: multipart/alternative; boundary="${alt}"`,
+        "",
+        [`--${alt}`, ...part("text/plain", mail.text)].join("\r\n"),
+        [`--${alt}`, ...part("text/html", mail.html)].join("\r\n"),
+        `--${alt}--`,
+      ]
+    : part("text/plain", mail.text);
   if (!mail.attachments?.length) return [...head, ...textPart].join("\r\n");
   const parts = [
     [`--${boundary}`, ...textPart].join("\r\n"),
@@ -133,6 +145,12 @@ export function buildMime(mail: OutgoingMail, boundary = `gh-${Math.random().toS
     `--${boundary}--`,
   ];
   return [...head, `Content-Type: multipart/mixed; boundary="${boundary}"`, "", ...parts].join("\r\n");
+}
+
+/** 기본 보내는 주소의 Gmail 서명(HTML). 없으면 null. */
+export async function defaultSignature(user: string) {
+  const res = await gmail<{ sendAs?: Array<{ isDefault?: boolean; signature?: string }> }>(user, "settings/sendAs");
+  return res.sendAs?.find((s) => s.isDefault)?.signature?.trim() || null;
 }
 
 /** user(admin@ghsnu.com) 이름으로 보낸다. 보낸편지함에 남고, 상대 회신은 받은편지함으로 와서 수주 메일함 분류에 잡힌다. */

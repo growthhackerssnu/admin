@@ -2,7 +2,9 @@ import { z } from "zod";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { requireReviewOwner } from "@/dh/lib/humanReview/access";
 import { createSentSnapshot, loadSendable, markOutreachSent, sentMessageBody } from "@/dh/lib/humanReview/firstSend";
-import { sendMail } from "@/dh/lib/mailTriage/gmail";
+import { defaultSignature, sendMail } from "@/dh/lib/mailTriage/gmail";
+import { loadSender } from "@/dh/lib/humanReview/messageTemplateStore";
+import { withSignature } from "@/dh/lib/humanReview/emailBody";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
 
@@ -42,13 +44,18 @@ export const POST = withListupApiHandler<{ outreachId: string }>(async (req, { m
     return { sendable, pendingId: pending.id };
   });
 
-  // 2) 보낸다.
+  // 2) 보낸다(Gmail 서명은 못 읽어도 보내기는 막지 않는다).
   try {
+    const [signature, lead] = await Promise.all([
+      defaultSignature(from.address).catch(() => null),
+      loadSender(prisma).then((s) => s.leadName).catch(() => null),
+    ]);
+    const body = await withSignature(sendable.draft.body, signature, lead);
     await sendMail(from.address, {
       from,
       to: { name: sendable.outreach.recipientContact.name, address: sendable.outreach.recipientEndpoint.address },
       subject: sendable.draft.subject ?? "",
-      text: sendable.draft.body,
+      ...body,
       attachments: await brochure(),
     });
   } catch (error) {
