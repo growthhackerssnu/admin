@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { CircleAlert, Trash2, TriangleAlert } from "lucide-react";
 import {
   useCallback,
@@ -224,6 +225,9 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
   const [tax, setTax] = useState<TaxOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [card, setCard] = useState<"all" | "missing" | PayMethod>("all");
+  const [periodSlot, setPeriodSlot] = useState<HTMLElement | null>(null);
+  const [showAllVat, setShowAllVat] = useState(false);
+  useEffect(() => setPeriodSlot(document.getElementById("nut-period-slot")), []);
   const [vatKey, setVatKey] = useState<string | null>(null);
   const [vatFilter, setVatFilter] = useState<"all" | "eligible" | "missing">(
     "all",
@@ -647,9 +651,19 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
   }
 
   // ── 부가세 ──
-  function vatPage(tax: TaxOverview) {
-    if (!tax.vat.length)
+  function vatPage(taxAll: TaxOverview) {
+    if (!taxAll.vat.length)
       return <p className="nut-hint">이 회계연도에 걸친 부가세 과세기간이 없습니다.</p>;
+    // 지금 운영팀(고른 반기)이 볼 일이 있는 기만: 과세기간이 반기와 겹치거나(그 기간 매출·매입을 챙긴다)
+    // 예정·확정 신고 기한이 반기 안에 드는 기(신고·납부를 한다). 없으면 전부.
+    const { start: periodStart, end: periodEnd } = data.period;
+    const ownVat = taxAll.vat.filter(
+      (item) =>
+        (item.start <= periodEnd && item.end >= periodStart) ||
+        [item.prelim?.due, item.due].some((date) => date && date >= periodStart && date <= periodEnd),
+    );
+    const hiddenVat = showAllVat || !ownVat.length ? 0 : taxAll.vat.length - ownVat.length;
+    const tax = { ...taxAll, vat: hiddenVat ? ownVat : taxAll.vat };
     const now = today();
     // 기본은 확정신고 기한이 아직 안 지난 첫 기.
     const period =
@@ -741,6 +755,11 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             }))}
             onChange={setVatKey}
           />
+        )}
+        {(hiddenVat > 0 || showAllVat) && (
+          <Button type="link" size="small" onClick={() => setShowAllVat((value) => !value)}>
+            {showAllVat ? "이번 반기에 신고할 기만 보기" : `다른 기 ${hiddenVat}개도 보기`}
+          </Button>
         )}
 
         <section className="nut-panel" aria-labelledby="vat-steps">
@@ -1176,19 +1195,24 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     );
   }
 
+  const fySelect = (
+    <PlainSelect
+      className="nut-period-select"
+      aria-label="회계연도"
+      value={String(tax.fiscalYear)}
+      options={tax.fiscalYears.map((fy) => ({
+        value: String(fy),
+        label: fyLabel(fy),
+      }))}
+      onChange={(fy) => void load(Number(fy))}
+    />
+  );
   return (
     <div className="nut-tax">
+      {/* 회계연도 고르기는 다른 화면의 기간 고르기처럼 제목 줄 오른쪽(App의 nut-period-slot)에. 자리가 없으면 여기. */}
+      {periodSlot ? createPortal(fySelect, periodSlot) : null}
       <div className="nut-toolbar">
-        <PlainSelect
-          className="nut-toolbar__select nut-toolbar__select--wide"
-          aria-label="회계연도"
-          value={String(tax.fiscalYear)}
-          options={tax.fiscalYears.map((fy) => ({
-            value: String(fy),
-            label: fyLabel(fy),
-          }))}
-          onChange={(fy) => void load(Number(fy))}
-        />
+        {!periodSlot && fySelect}
         <p className="nut-summary-line">
           {dotted(tax.range.start)} – {dotted(tax.range.end)}
         </p>

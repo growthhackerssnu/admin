@@ -31,6 +31,7 @@ type View =
 
 // 사이드바의 NUT 세 항목: 재무 현황(요약·거래 내역·청구서) / 예산·운영(예산·프로젝트(팀 지원비 포함)·설정·환급 계좌) / 세금.
 export type NutSection = "status" | "budget" | "tax";
+const SECTION_TITLE: Record<NutSection, string> = { status: "재무 현황", budget: "예산·운영", tax: "세금" };
 const SECTION_VIEWS: Record<NutSection, View[]> = {
   status: ["overview", "ledger", "claims"],
   budget: ["budget", "contracts", "settings", "accounts"],
@@ -171,9 +172,23 @@ export default function App({ section = "status" }: { section?: NutSection }) {
   return (
     <NutContext.Provider value={context}>
       <div className="nut">
+        {/* 머리는 HR 화면과 같은 꼴: 위 작은 글씨 영역(NUT) · 큰 글씨 페이지 이름 · 기간 고르기는 오른쪽. */}
         <PageHeader
-          eyebrow="NUT 재무"
-          title={
+          eyebrow="NUT"
+          title={SECTION_TITLE[section]}
+          subtitle={
+            // 세금은 회계연도로 본다(기간은 세금 화면 안에 나온다).
+            section !== "tax" && (
+              <span className="nut-header__dates">
+                {data.period.label} · {data.period.start.replaceAll("-", ".")} – {data.period.end.replaceAll("-", ".")}
+              </span>
+            )
+          }
+          actions={
+            section === "tax" ? (
+              // 세금은 반기가 아니라 회계연도로 본다 — TaxView가 회계연도 고르기를 이 자리에 넣는다(같은 위치).
+              <span id="nut-period-slot" />
+            ) : (
             <PlainSelect
               className="nut-period-select"
               value={data.period.id}
@@ -194,12 +209,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
                   : void load(periodId)
               }
             />
-          }
-          subtitle={
-            <span className="nut-header__dates">
-              {data.period.start.replaceAll("-", ".")} –{" "}
-              {data.period.end.replaceAll("-", ".")}
-            </span>
+            )
           }
         />
 

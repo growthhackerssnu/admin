@@ -104,29 +104,29 @@ export default function AttendancePage() {
   return (
     <div className="nut nut-attendance">
       <PageHeader
-        eyebrow="출석체크"
-        title={
-          <PlainSelect
-            className="nut-period-select"
-            value={data.quarter.key}
-            aria-label="쿼터 선택"
-            options={data.quarters.map((key) => ({ value: key, label: key }))}
-            onChange={setQuarter}
-          />
-        }
+        eyebrow="NUT"
+        title="출석체크"
         subtitle={
           <span className="nut-header__dates">
-            {data.quarter.start.replaceAll("-", ".")} –{" "}
-            {data.quarter.end.replaceAll("-", ".")} · {data.cohorts.join(" · ")}
+            {data.quarter.start.replaceAll("-", ".")} – {data.quarter.end.replaceAll("-", ".")} · {data.cohorts.join(" · ")}
           </span>
         }
         actions={
-          <Button
-            icon={<Settings size={14} aria-hidden />}
-            onClick={() => setRulesOpen(true)}
-          >
-            기간·벌점 기준
-          </Button>
+          <>
+            <PlainSelect
+              className="nut-period-select"
+              value={data.quarter.key}
+              aria-label="쿼터 선택"
+              options={data.quarters.map((key) => ({ value: key, label: key }))}
+              onChange={setQuarter}
+            />
+            <Button
+              icon={<Settings size={14} aria-hidden />}
+              onClick={() => setRulesOpen(true)}
+            >
+              기간·벌점 기준
+            </Button>
+          </>
         }
       />
       {!data.quarter.current && (

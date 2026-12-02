@@ -139,6 +139,25 @@ export function AdminCosts() {
         <PageHeader
           eyebrow="관리자"
           title="비용"
+          subtitle={summary ? `${formatDate(summary.period.start)} ~ ${formatDate(summary.period.end)} (UTC)` : undefined}
+          actions={summary && (
+            <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  aria-label="지난 달"
+                  title="지난 달"
+                  icon={<ChevronLeftIcon size="1em" />}
+                  onClick={() => setMonth(shiftMonth(summary!.period.month, -1))}
+                />
+                <strong className="tabular-nums">{summary!.period.month.replace("-", "년 ")}월</strong>
+                <Button
+                  aria-label="다음 달"
+                  title="다음 달"
+                  icon={<ChevronRightIcon size="1em" />}
+                  disabled={summary!.period.current}
+                  onClick={() => setMonth(shiftMonth(summary!.period.month, 1))}
+                />
+              </div>
+          )}
         />
         <AdminNav />
         {error && (
@@ -159,26 +178,6 @@ export function AdminCosts() {
             <Skeleton className="h-48" />
           ) : (
             <>
-              <div className="mb-4 flex flex-wrap items-center gap-2">
-                <Button
-                  aria-label="지난 달"
-                  title="지난 달"
-                  icon={<ChevronLeftIcon size="1em" />}
-                  onClick={() => setMonth(shiftMonth(summary.period.month, -1))}
-                />
-                <strong className="tabular-nums">{summary.period.month.replace("-", "년 ")}월</strong>
-                <Button
-                  aria-label="다음 달"
-                  title="다음 달"
-                  icon={<ChevronRightIcon size="1em" />}
-                  disabled={summary.period.current}
-                  onClick={() => setMonth(shiftMonth(summary.period.month, 1))}
-                />
-                <span className="text-muted-foreground">
-                  {formatDate(summary.period.start)} ~{" "}
-                  {formatDate(summary.period.end)} (UTC)
-                </span>
-              </div>
               <dl className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
                 {stats.map((stat) => (
                   <div key={stat.title}>

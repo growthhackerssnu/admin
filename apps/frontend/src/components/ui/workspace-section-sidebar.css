@@ -130,3 +130,7 @@
   .ds-section-sidebar-head { padding-inline: var(--ds-space-2); }
 }
 @media (prefers-reduced-motion: reduce) { .ds-app-rail-content { transition: none; } }
+
+/* 작업 화면(신규 기업 발굴 등) 맨 위 줄의 제목도 다른 화면(PageHeader)처럼: 위 작은 글씨 영역 · 아래 페이지 이름 */
+.ds-section-heading { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.2; }
+.ds-section-eyebrow { color: var(--ds-gray-700); font-size: var(--ds-type-caption); font-weight: 600; }
