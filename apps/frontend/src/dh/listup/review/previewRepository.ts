@@ -253,6 +253,12 @@ export function applyCommand(
       };
       break;
     }
+    case "schedule":
+      candidate.scheduledSend = { scheduledAt: command.at, status: "scheduled", error: null };
+      break;
+    case "cancelSchedule":
+      candidate.scheduledSend = null;
+      break;
     case "unassign":
       candidate.owner = null;
       candidate.reviewStatus = "unreviewed";

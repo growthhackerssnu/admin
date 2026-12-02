@@ -158,3 +158,9 @@
     max-width: 240px;
   }
 }
+
+/* 메일 보내기 예약 */
+.mc-scheduled { display: inline-flex; align-items: center; gap: 4px; font-size: var(--ds-type-caption); color: var(--ds-text-strong); }
+.mc-scheduled--failed { color: var(--destructive); }
+.mc-schedule { display: flex; flex-direction: column; gap: var(--ds-space-2); width: auto; }
+.mc-schedule label { display: flex; flex-direction: column; gap: 4px; font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
