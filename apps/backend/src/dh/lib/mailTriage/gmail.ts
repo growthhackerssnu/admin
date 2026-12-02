@@ -165,3 +165,68 @@ export async function sendMail(user: string, mail: OutgoingMail) {
   if (!res.ok) throw new Error(`Gmail 발송 실패(${res.status}): ${(await res.text()).slice(0, 300)}`);
   return (await res.json()) as { id: string; threadId: string };
 }
+
+// ---------- 전달(슬랙 채널 이메일 주소로) ----------
+
+/** 원문(RFC 822) 그대로. */
+export async function getRaw(user: string, id: string) {
+  const res = await gmail<{ raw: string }>(user, `messages/${id}?format=raw`);
+  return Buffer.from(res.raw, "base64url");
+}
+
+/** RFC 2047 머리 글자(=?UTF-8?B?…?=, =?…?Q?…?=)를 풀어 쓴다. */
+export function decodeWords(value: string) {
+  return value.replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=(\s+(?==\?))?/g, (_, charset: string, kind: string, data: string) => {
+    const bytes =
+      kind.toUpperCase() === "B"
+        ? Buffer.from(data, "base64")
+        : Buffer.from(data.replace(/_/g, " ").replace(/=([0-9A-Fa-f]{2})/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16))), "latin1");
+    try {
+      return new TextDecoder(charset).decode(bytes);
+    } catch {
+      return bytes.toString("utf8");
+    }
+  });
+}
+
+const unfold = (head: string) => head.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/);
+
+/**
+ * 원문을 슬랙 채널 이메일 주소로 전달할 메시지로 바꾼다. 본문(이전 대화 이력·첨부 포함)은 그대로 두고 머리만 다시 쓴다:
+ * 보낸 사람 표시는 원래 보낸 사람(주소는 Gmail 규칙상 user), 회신은 원래 보낸 사람에게, 받는 사람은 채널 주소만
+ * (원래 To·Cc에 있던 사람에게 다시 가지 않게). 슬랙이 예전 Gmail 필터 전달과 같은 이메일 카드로 보여 준다.
+ */
+export function asForward(raw: Buffer, opts: { user: string; to: string; toName?: string }) {
+  const text = raw.toString("latin1"); // 바이트 그대로 다루려고(본문은 건드리지 않는다)
+  const split = text.search(/\r?\n\r?\n/);
+  const head = split === -1 ? text : text.slice(0, split);
+  const body = split === -1 ? "" : text.slice(split);
+  const headers = unfold(head);
+  const get = (name: string) => headers.find((line) => line.toLowerCase().startsWith(`${name.toLowerCase()}:`))?.slice(name.length + 1).trim();
+  const keep = ["subject", "date", "mime-version", "content-type", "content-transfer-encoding", "content-language"];
+  const kept = headers.filter((line) => keep.includes(line.split(":")[0]!.trim().toLowerCase()));
+  const from = get("From") ?? "";
+  const fromAddress = /<([^>]+)>/.exec(from)?.[1] ?? from;
+  // 원래 이름(인코딩돼 있으면 풀어서) + 주소를 표시 이름으로, 다시 인코딩한다(따옴표 안 인코딩은 풀리지 않는다).
+  const fromName = decodeWords((/^(.*?)\s*<[^>]+>/.exec(from)?.[1] ?? "").replace(/^"|"$/g, "").trim());
+  const display = (fromName ? `${fromName} (${fromAddress})` : fromAddress).replace(/["\r\n]/g, "");
+  const newHead = [
+    `From: ${/^[\x20-\x7e]*$/.test(display) ? `"${display}"` : encodeHeader(display)} <${opts.user}>`,
+    `Reply-To: ${from}`,
+    `To: ${opts.toName ? `"${opts.toName}" ` : ""}<${opts.to}>`,
+    ...kept,
+  ].join("\r\n");
+  return Buffer.from(newHead + body, "latin1");
+}
+
+/** 원문 바이트를 그대로 보낸다(업로드 주소). */
+export async function sendRaw(user: string, raw: Buffer) {
+  const res = await fetch(`https://gmail.googleapis.com/upload/gmail/v1/users/${encodeURIComponent(user)}/messages/send?uploadType=media`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await gmailToken(user, SEND)}`, "Content-Type": "message/rfc822" },
+    body: new Uint8Array(raw),
+    signal: AbortSignal.timeout(60000),
+  });
+  if (!res.ok) throw new Error(`Gmail 전달 실패(${res.status}): ${(await res.text()).slice(0, 300)}`);
+  return (await res.json()) as { id: string };
+}
