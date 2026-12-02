@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 const { parseMessage, htmlToText, emailOf } = await import("./parse");
 const { slackText } = await import("./index");
+const { ruleVerdict } = await import("./rules");
 
 const b64 = (text: string) => Buffer.from(text, "utf8").toString("base64url");
 
@@ -52,5 +53,43 @@ describe("mail triage", () => {
 
   it("turns html into readable text", () => {
     expect(htmlToText("<ul><li>a</li><li>b</li></ul><br>c")).toBe("• a\n• b\n\nc");
+  });
+
+  const ctx = {
+    user: "admin@ghsnu.com",
+    leads: ["여재욱"],
+    members: ["조영서"],
+    knownEmails: new Set(["contact@known.co.kr"]),
+    knownDomains: new Set(["known.co.kr"]),
+  };
+  const plain = (over: Partial<ReturnType<typeof parseMessage>>) => ({
+    ...parseMessage(message),
+    subject: "안녕하세요",
+    text: "",
+    attachments: [],
+    from: "누군가 <someone@corp.com>",
+    ...over,
+  });
+
+  it("decides without scoring: own, known contact, reply to our proposal, bulk, Gmail tabs, no-reply", () => {
+    expect(ruleVerdict(plain({ from: "GH <admin@ghsnu.com>" }), ctx).relevant).toBe(false);
+    expect(ruleVerdict(plain({ from: "담당 <contact@known.co.kr>" }), ctx).reason).toContain("연락한 기업 담당자");
+    expect(ruleVerdict(plain({ subject: "RE: [데이터 분석/모델링 산학협력 제안] 서울대학교 Growth Hackers" }), ctx).relevant).toBe(true);
+    expect(ruleVerdict(plain({ subject: "산학협력 제안 프로젝트", bulk: true }), ctx).relevant).toBe(false);
+    expect(ruleVerdict(plain({ subject: "프로젝트 협업", labels: ["INBOX", "CATEGORY_PROMOTIONS"] }), ctx).relevant).toBe(false);
+    expect(ruleVerdict(plain({ from: "Slack <no-reply@slack.com>", subject: "프로젝트 미팅" }), ctx).relevant).toBe(false);
+  });
+
+  it("scores the rest: inquiries from companies pass, recruiting and chit-chat don't", () => {
+    // 기업의 새 협업 문의(팀 이름 없음)
+    expect(ruleVerdict(plain({ subject: "데이터 분석 프로젝트 협업 문의드립니다", text: "저희 회사 고객 데이터로 함께 분석 프로젝트를 진행하고 싶습니다." }), ctx).relevant).toBe(true);
+    // 팀장 이름이 나오는 기업 연락
+    expect(ruleVerdict(plain({ subject: "자료 보내드립니다", text: "여재욱 팀장님께 말씀드린 자료입니다.", attachments: ["회사소개.pdf"] }), ctx).relevant).toBe(true);
+    // 연락했던 기업의 다른 사람
+    expect(ruleVerdict(plain({ from: "다른 분 <other@known.co.kr>", subject: "일정 조율" }), ctx).relevant).toBe(true);
+    // 지원자 문의(개인 메일, 리크루팅 단어)
+    expect(ruleVerdict(plain({ from: "지원자 <a@gmail.com>", subject: "20기 지원 관련 문의", text: "프로젝트 경험이 없어도 지원 가능한가요?" }), ctx).relevant).toBe(false);
+    // 아무 근거 없는 메일
+    expect(ruleVerdict(plain({ from: "친구 <b@naver.com>", subject: "안부", text: "잘 지내?" }), ctx).relevant).toBe(false);
   });
 });

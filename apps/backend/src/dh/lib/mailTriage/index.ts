@@ -1,59 +1,49 @@
 import { prisma } from "@/lib/prisma";
 import { slackApi } from "@/hr/lib/slack";
 import { loadOperatingCohort } from "@/pr/site";
-import { runStructuredOutput } from "@/dh/lib/listup/gemini";
 import { getMessage, listInboxSince } from "./gmail";
-import { emailOf, parseMessage, type ParsedMail } from "./parse";
+import { parseMessage, type ParsedMail } from "./parse";
+import { FREE_MAIL, ruleVerdict, type TriageContext } from "./rules";
 
 // admin@ghsnu.com 받은편지함 → 대외협력 수주와 관련 있는 메일만 #대외협력-수주-메일함에 원문 그대로 올리고 @dhm을 부른다.
-// 예전 Gmail 필터(팀장 이름·"프로젝트" 같은 단어)는 팀장이 바뀔 때마다 고쳐야 해서, Gemini가 내용을 보고 고른다.
-// 지금 대외협력팀(운영 기수의 팀장·팀원) 이름은 판단 근거로 DB에서 그때그때 읽는다.
-// MAIL_TRIAGE_USER(읽을 계정, 예: admin@ghsnu.com)가 없으면 아무것도 하지 않는다.
+// 판단은 규칙(rules.ts, LLM 없음). 근거(지금 대외협력팀 이름, 우리가 연락한 기업 주소·도메인)는 DB에서 그때그때 읽어서
+// 팀장이 바뀌어도 고칠 일이 없다. MAIL_TRIAGE_USER(읽을 계정, 예: admin@ghsnu.com)가 없으면 아무것도 하지 않는다.
 
 const CHANNEL = process.env.MAIL_TRIAGE_CHANNEL_ID ?? "C0BMU2J809J"; // #대외협력-수주-메일함
 const MENTION = "<!subteam^S0BDAEGF5L6>"; // @dhm(대외협력팀)
 const FIRST_LOOKBACK_MS = 6 * 60 * 60 * 1000; // 처음 켤 때는 최근 6시간만 본다(지난 메일이 한꺼번에 올라가지 않게).
 const OVERLAP_MS = 60 * 60 * 1000; // 늦게 색인되는 메일을 놓치지 않게 마지막 메일 1시간 전부터 다시 본다(이미 본 건 건너뛴다).
-const BODY_FOR_LLM = 6000;
 const BODY_FOR_SLACK = 30000;
 
-async function externalTeam() {
+async function context(user: string): Promise<TriageContext> {
   const operating = await loadOperatingCohort(prisma);
-  const rows = await prisma.memberOpsRole.findMany({
-    where: { opsRole: { in: ["external_lead", "external_member"] }, member: { active: true } },
-    select: { opsRole: true, cohort: true, member: { select: { displayName: true, email: true } } },
-  });
+  const [rows, endpoints] = await Promise.all([
+    prisma.memberOpsRole.findMany({
+      where: { opsRole: { in: ["external_lead", "external_member"] }, member: { active: true } },
+      select: { opsRole: true, cohort: true, member: { select: { displayName: true } } },
+    }),
+    // 우리가 메일을 보냈거나 보내려고 고른 기업 담당자 주소와 그 기업 도메인.
+    prisma.contactEndpoint.findMany({
+      where: { channel: "email", OR: [{ recipientOnSends: { some: {} } }, { recipientOnOutreaches: { some: {} } }] },
+      select: { address: true, company: { select: { canonicalDomain: true, domain: true } } },
+    }),
+  ]);
   const current = rows.filter((row) => row.cohort === operating);
-  const list = current.length ? current : rows;
-  return list.map((row) => `${row.member.displayName}(${row.opsRole === "external_lead" ? "대외협력 팀장" : "대외협력 팀원"})`);
-}
-
-export async function judge(mail: ParsedMail, team: string[]) {
-  const prompt = `너는 서울대 비즈니스 데이터 분석 학회 Growth Hackers의 공용 메일함(admin@ghsnu.com)을 분류한다.
-대외협력팀은 기업과의 산학협력 프로젝트를 수주한다(기업에 협업 제안 메일 보내기 → 회신·미팅·조건 협의·계약·데이터 공유·NDA·견적·일정 조율·프로젝트 진행 중 연락).
-지금 대외협력팀: ${team.join(", ") || "(정보 없음)"}
-
-이 메일이 대외협력팀이 봐야 하는 "수주·기업 협업" 메일인지 판단해라.
-관련 있음: 기업·기관이 보낸 협업/프로젝트 문의, 우리가 보낸 산학협력 제안 메일에 대한 회신(수락·거절·보류 모두), 미팅·계약·데이터·NDA·견적·세금계산서 등 진행 중인 기업 프로젝트 연락, 대외협력팀 사람을 찾는 기업 연락.
-관련 없음: 광고·뉴스레터·마케팅, 구글/슬랙/노션 등 서비스 자동 알림, 학회 지원자·리크루팅 문의, 학교·동아리 공지, 회원 개인 연락, 결제 영수증(기업 프로젝트와 무관한 것), 스팸.
-지금 대외협력 팀장의 이름이 메일(받는 사람·본문·서명 인용 등)에 나오면 수주 관련일 가능성이 크다(우리 제안 메일에 팀장 이름으로 서명한다) — 참고하되 내용으로 판단해라.
-애매하면 관련 있음으로 본다(놓치는 것이 더 나쁘다).
-
-보낸 사람: ${mail.from}
-받는 사람: ${mail.to}
-제목: ${mail.subject}
-첨부: ${mail.attachments.join(", ") || "없음"}
-본문:
-${mail.text.slice(0, BODY_FOR_LLM)}`;
-  const { value } = await runStructuredOutput<{ relevant: boolean; reason: string }>(prompt, {
-    type: "object",
-    properties: {
-      relevant: { type: "boolean" },
-      reason: { type: "string", description: "한국어 한 문장" },
-    },
-    required: ["relevant", "reason"],
-  });
-  return value;
+  const team = current.length ? current : rows;
+  const knownEmails = new Set(endpoints.map((e) => e.address.trim().toLowerCase()));
+  const knownDomains = new Set(
+    endpoints
+      .flatMap((e) => [e.address.split("@")[1], e.company.canonicalDomain, e.company.domain])
+      .map((d) => (d ?? "").trim().toLowerCase().replace(/^www\./, ""))
+      .filter((d) => d && !FREE_MAIL.has(d)),
+  );
+  return {
+    user,
+    leads: team.filter((r) => r.opsRole === "external_lead").map((r) => r.member.displayName),
+    members: team.filter((r) => r.opsRole === "external_member").map((r) => r.member.displayName),
+    knownEmails,
+    knownDomains,
+  };
 }
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -86,13 +76,16 @@ export async function triageInbox() {
   const seen = new Set(
     (await prisma.dhMailTriage.findMany({ where: { messageId: { in: ids } }, select: { messageId: true } })).map((r) => r.messageId),
   );
-  const team = await externalTeam();
+  const ctx = await context(user);
   let judged = 0;
   for (const id of ids.filter((id) => !seen.has(id))) {
     const mail = parseMessage(await getMessage(user, id));
-    // 우리가 보낸 메일(받은편지함에 남은 자기 발신)은 판단하지 않는다.
-    const own = emailOf(mail.from) === user.toLowerCase();
-    const verdict = own ? { relevant: false, reason: "보낸 메일" } : await judge(mail, team);
+    // 이미 관련으로 올린 대화의 후속 메일은 규칙과 상관없이 관련으로 본다(우리가 보낸 메일만 빼고).
+    const threadRelevant = await prisma.dhMailTriage.findFirst({ where: { threadId: mail.threadId, relevant: true }, select: { messageId: true } });
+    const verdict =
+      threadRelevant && !mail.from.toLowerCase().includes(user.toLowerCase())
+        ? { relevant: true, reason: "관련으로 올린 대화의 후속 메일" }
+        : ruleVerdict(mail, ctx);
     await prisma.dhMailTriage.create({
       data: {
         messageId: mail.id,

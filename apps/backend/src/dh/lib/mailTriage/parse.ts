@@ -11,6 +11,10 @@ export type ParsedMail = {
   subject: string;
   text: string;
   attachments: string[];
+  /** Gmail 라벨(CATEGORY_PROMOTIONS 등) */
+  labels: string[];
+  /** 대량·자동 발송 표시(List-Unsubscribe, Precedence: bulk, Auto-Submitted 등) */
+  bulk: boolean;
 };
 
 const header = (part: GmailPart, name: string) =>
@@ -67,6 +71,11 @@ export function parseMessage(message: GmailMessage): ParsedMail {
     subject: header(message.payload, "Subject") || "(제목 없음)",
     text: (plain || htmlToText(out.html.join("\n"))).replace(/\r\n/g, "\n"),
     attachments: out.files,
+    labels: message.labelIds ?? [],
+    bulk:
+      !!header(message.payload, "List-Unsubscribe") ||
+      /bulk|list|junk/i.test(header(message.payload, "Precedence")) ||
+      /auto-(generated|replied)/i.test(header(message.payload, "Auto-Submitted")),
   };
 }
 
