@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { getPeople, type PersonSummary } from "../../hr/lib/api";
 import { supabase } from "../../lib/supabase";
@@ -29,6 +30,7 @@ export function ChipPicker({
   loading,
   disabled,
   emptyText = "결과 없음",
+  chipHref,
 }: {
   id?: string;
   options: ChipOption[];
@@ -45,6 +47,8 @@ export function ChipPicker({
   filter?: boolean;
   loading?: boolean;
   disabled?: boolean;
+  /** 칩을 눌렀을 때 갈 주소(없으면 칩은 글자만). */
+  chipHref?: (value: string) => string;
   emptyText?: string;
 }) {
   const listId = useId();
@@ -111,9 +115,20 @@ export function ChipPicker({
           const o = seen.current.get(v);
           return (
             <span key={v} className="chip-picker__chip">
-              {o?.avatar}
-              <span>{o?.label ?? v}</span>
-              {o?.hint && <small>{o.hint}</small>}
+              {chipHref ? (
+                // 칩을 누르면 그 대상 페이지로(사람 칩 → 그핵드인 프로필). 칸 포커스는 열지 않는다.
+                <Link className="chip-picker__link" to={chipHref(v)} onMouseDown={(e) => e.stopPropagation()}>
+                  {o?.avatar}
+                  <span>{o?.label ?? v}</span>
+                  {o?.hint && <small>{o.hint}</small>}
+                </Link>
+              ) : (
+                <>
+                  {o?.avatar}
+                  <span>{o?.label ?? v}</span>
+                  {o?.hint && <small>{o.hint}</small>}
+                </>
+              )}
               {!disabled && (
                 <button
                   type="button"
@@ -260,6 +275,7 @@ export function PeoplePicker({
       loading={!people}
       disabled={disabled}
       emptyText="그핵드인 명단에 없는 이름이에요"
+      chipHref={(id) => `/hr/people/${id}`}
     />
   );
 }

@@ -82,3 +82,7 @@
 .chip-picker__list li.is-active { background: var(--accent, var(--ds-gray-100)); }
 .chip-picker__list .chip-picker__empty { color: var(--muted-foreground); cursor: default; }
 .chip-picker__create { color: var(--ds-brand-700, var(--primary)); font-weight: 500; }
+
+/* 사람 칩: 눌러서 프로필로. 모양은 칩 그대로, 지나갈 때만 밑줄. */
+.chip-picker__link { display: inline-flex; align-items: center; gap: inherit; color: inherit; text-decoration: none; }
+.chip-picker__link:hover span { text-decoration: underline; text-underline-offset: 2px; }
