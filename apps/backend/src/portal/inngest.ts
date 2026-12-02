@@ -1,5 +1,6 @@
 import { inngest } from "@/dh/inngest/client";
 import { syncNotionMembers } from "@/portal/lib/notionMemberSync";
+import { triageInbox } from "@/dh/lib/mailTriage";
 
 // 10분마다 노션 People DB와 회원·운영팀 직책을 맞춘다(notionMemberSync.ts). 노션에는 바뀐 걸
 // 알려주는 쪽이 없어서 주기적으로 읽는다 — 300여 명이라 노션 호출은 한 번에 서너 번이다.
@@ -7,4 +8,11 @@ export const syncNotionMembersCron = inngest.createFunction(
   { id: "portal-sync-notion-members", retries: 1, concurrency: { limit: 1 } },
   { cron: "*/10 * * * *" },
   async ({ step }) => step.run("sync-notion-members", () => syncNotionMembers()),
+);
+
+// admin@ghsnu.com 받은편지함에서 대외협력 수주 메일을 골라 슬랙에 올린다(dh/lib/mailTriage). 5분마다, 한 번에 하나만.
+export const mailTriageCron = inngest.createFunction(
+  { id: "dh-mail-triage", retries: 1, concurrency: { limit: 1 } },
+  { cron: "*/5 * * * *" },
+  async ({ step }) => step.run("triage-inbox", () => triageInbox()),
 );
