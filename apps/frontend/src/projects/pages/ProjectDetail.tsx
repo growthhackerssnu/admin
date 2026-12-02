@@ -42,7 +42,6 @@ import {
   type Project,
   type DhCompanyLink,
   type ProjectDetail as Detail,
-  type ProjectMember,
   type PublicInfo,
   type IntroDraft,
   type PublicRequest,

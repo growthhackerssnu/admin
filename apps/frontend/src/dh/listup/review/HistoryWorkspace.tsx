@@ -1,6 +1,6 @@
 import { useDhParams } from "@/dh/dhRoutes";
 import { LiveNumber } from "@/components/ui/live-number";
-import { PersonName, RoundAvatar } from "@/components/ui/person-avatar";
+import { PersonName } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, ArrowLeft, Pencil } from "lucide-react";
@@ -253,13 +253,6 @@ export function HistoryWorkspace({
       repository.searchCompanies?.(query) ?? Promise.resolve([]),
     [repository],
   );
-  const fetchCompany = useCallback(
-    (id: string) =>
-      repository.loadCompany
-        ? repository.loadCompany(id)
-        : Promise.reject(new Error("기업 조회를 사용할 수 없습니다.")),
-    [repository],
-  );
   const load = useCallback(async () => {
     if (repository.mode === "unavailable") return;
     const request = ++requestNumber.current;
@@ -495,17 +488,6 @@ export function HistoryWorkspace({
             ? c.sends.length > 0 || collaborationCompany(c)
             : c.sends.length > 0 && !collaborationCompany(c),
       );
-  const owners = [
-    ...new Set(
-      all
-        .map((c) =>
-          collaboration
-            ? latestProject(c)?.ownerName
-            : previousSend(c)?.owner.name,
-        )
-        .filter(Boolean),
-    ),
-  ] as string[];
   const quarters =
     data?.quarters ??
     [

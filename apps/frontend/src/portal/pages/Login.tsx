@@ -18,7 +18,6 @@ import { signInWithGoogle, signOut } from "../../lib/supabase";
 import { useSession } from "../../lib/useSession";
 
 const RESEND_COOLDOWN_SECONDS = 60;
-const MAX_OTP_ATTEMPTS = 5;
 
 type Mode = "login" | "signup";
 type SignupStep = "form" | "otp" | "done";
@@ -39,7 +38,6 @@ export function Login() {
   const [signupRequestId, setSignupRequestId] = useState<string>();
   const [sentTo, setSentTo] = useState<string>();
   const [otp, setOtp] = useState("");
-  const [attemptsLeft, setAttemptsLeft] = useState(MAX_OTP_ATTEMPTS);
   const [otpError, setOtpError] = useState<string>();
   const [terminalFailure, setTerminalFailure] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -87,7 +85,6 @@ export function Login() {
     setSignupRequestId(undefined);
     setSentTo(undefined);
     setOtp("");
-    setAttemptsLeft(MAX_OTP_ATTEMPTS);
     setOtpError(undefined);
     setTerminalFailure(false);
     setCooldown(0);
@@ -130,7 +127,6 @@ export function Login() {
       setSentTo(result.sentTo);
       setOtp("");
       setOtpError(undefined);
-      setAttemptsLeft(MAX_OTP_ATTEMPTS);
       setCooldown(RESEND_COOLDOWN_SECONDS);
       toast.success("인증코드를 다시 보냈습니다.");
     } catch (e) {
@@ -156,7 +152,6 @@ export function Login() {
         setTerminalFailure(true);
       } else if (e instanceof ApiClientError) {
         setOtpError(e.message);
-        setAttemptsLeft((n) => Math.max(0, n - 1));
       } else {
         setOtpError("인증 중 오류가 발생했습니다.");
       }

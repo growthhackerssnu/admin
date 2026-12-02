@@ -243,36 +243,3 @@ export function normalizeStoredState(state: ListupState): ListupState {
     }),
   };
 }
-
-/** Isolated, fictional fixtures for comparing page and result selection. */
-export function initialSelectionPreviewState(): ListupState {
-  const state = initialState();
-  const companies: Company[] = Array.from({ length: 48 }, (_, index) => ({
-    ...structuredClone(sampleCompanies[0]),
-    id: `selection-example-${index + 1}`,
-    name: `샘플 기업 ${String(index + 1).padStart(2, "0")}`,
-    service: "전체 선택 검토용 가상 기업",
-    people: [
-      {
-        id: `selection-person-${index + 1}`,
-        name: "샘플 담당자",
-        role: "Product Manager",
-        email: `sample-${index + 1}@example.com`,
-        linkedin: "https://www.linkedin.com/",
-      },
-    ],
-  }));
-  return {
-    ...state,
-    companies,
-    batches: state.batches.map((batch, index) => ({
-      ...batch,
-      condition: `전체 선택 검토용 배치 ${index + 1}`,
-      companyIds: companies
-        .slice(index * 24, (index + 1) * 24)
-        .map((company) => company.id),
-      researchLimit: 24,
-    })),
-    tasks: [],
-  };
-}

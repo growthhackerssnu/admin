@@ -122,8 +122,6 @@
 .sales-lost { display: flex; justify-content: space-between; gap: var(--layout-label-gap); }
 .sales-meeting-body strong { max-width: 100%; }
 
-/* 파이프라인 */
-.sales-filters { display: flex; flex-wrap: wrap; gap: var(--layout-label-gap); }
 .sales-filter { height: 30px; padding: 0 10px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); color: var(--ds-gray-700); font: inherit; font-size: var(--ds-type-caption); cursor: pointer; }
 .sales-filter[aria-pressed="true"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); font-weight: 600; }
 .sales-pipeline-page > .sales-muted { margin: 0; }
@@ -278,7 +276,7 @@
 
 /* 파이프라인 → 기업 목록(예전 기업 관리 화면을 같은 페이지 머리·탭 안에 그린다) */
 .hw-page .hw-data-region { padding: 0; }
-.hw-page .hw-table-tools { padding-bottom: var(--layout-field-gap); }
+
 .hw-page .page-header__subtitle:empty { display: none; }
 .hw-deal-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 

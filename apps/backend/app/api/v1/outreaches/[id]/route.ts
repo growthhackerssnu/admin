@@ -1,5 +1,5 @@
 import { withApiHandler } from "@/dh/lib/apiHandler";
-import { ApiError, fieldErrorsOf, successBody } from "@/dh/lib/errors";
+import { ApiError, successBody } from "@/dh/lib/errors";
 import { serializeOutreachDetail } from "@/dh/lib/serializers/outreach";
 
 // GET /outreaches/{id}

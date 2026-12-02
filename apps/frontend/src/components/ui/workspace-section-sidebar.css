@@ -80,19 +80,7 @@
 .ds-section-sidebar[data-mobile="true"] {
   background: var(--ds-surface-canvas);
 }
-.ds-section-sidebar-head {
-  height: var(--layout-header-height);
-  min-height: var(--layout-header-height);
-  padding: 0 var(--layout-control-gap) 0 var(--layout-field-gap);
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-.ds-section-sidebar-head strong {
-  font-size: var(--ds-type-body-2);
-  font-weight: 600;
-}
-.ds-section-sidebar-head > button { margin-right: auto; }
+
 .ds-section-sidebar [data-slot="sidebar-group"] {
   padding: var(--layout-control-gap);
 }
@@ -127,7 +115,7 @@
   .ds-workspace .ds-app-rail[data-slot="sidebar"] {
     display: none;
   }
-  .ds-section-sidebar-head { padding-inline: var(--ds-space-2); }
+
 }
 @media (prefers-reduced-motion: reduce) { .ds-app-rail-content { transition: none; } }
 

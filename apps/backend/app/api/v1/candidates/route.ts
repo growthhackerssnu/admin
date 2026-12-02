@@ -1,6 +1,6 @@
 import type { ContactStatus, FitVerdict, Prisma, ResearchTask } from "@/generated/prisma";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
-import { ApiError, fieldErrorsOf } from "@/dh/lib/errors";
+import { ApiError } from "@/dh/lib/errors";
 import { listBody } from "@/dh/lib/listup/errors";
 import { decisionSourceFilter, decisionSourceOf } from "@/dh/lib/listup/state";
 import { serializeEffectiveFit, serializeResearchTask } from "@/dh/lib/listup/serializers";

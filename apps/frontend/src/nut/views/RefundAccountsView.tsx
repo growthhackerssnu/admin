@@ -1,6 +1,6 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
-import { Pencil, Plus, Trash2, UserPlus } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { refundApi, type RefundAccountInput } from "../api";
 import {
   buildRefundGroups,
-  cohortLabel,
   cohortsNewestFirst,
   UNKNOWN_COHORT,
   type RefundCandidate,
@@ -30,13 +29,10 @@ export default function RefundAccountsView() {
   const [removing, setRemoving] = useState<RefundCohortGroup | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [adding, setAdding] = useState(false);
   const [roster, setRoster] = useState<{
     members: RefundCandidate[];
     people: RefundCandidate[];
   }>({ members: [], people: [] });
-  const [loaded, setLoaded] = useState<string[]>([]);
-  const [picked, setPicked] = useState<string>();
   // 빈 칸에 입력 중인 계좌(placeholder key → 계좌).
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
@@ -57,11 +53,8 @@ export default function RefundAccountsView() {
   );
   const groups = useMemo(
     () =>
-      buildRefundGroups(data.refundAccounts, [
-        ...roster.members,
-        ...roster.people.filter((p) => loaded.includes(cohortLabel(p.cohort))),
-      ]),
-    [data.refundAccounts, roster, loaded],
+      buildRefundGroups(data.refundAccounts, roster.members),
+    [data.refundAccounts, roster],
   );
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -79,18 +72,6 @@ export default function RefundAccountsView() {
       }))
       .filter((g) => g.accounts.length + g.placeholders.length > 0);
   }, [groups, query]);
-
-  function loadCohort() {
-    const cohort = picked ?? cohorts[0];
-    if (!cohort) return;
-    setLoaded((prev) => (prev.includes(cohort) ? prev : [...prev, cohort]));
-    const missing = buildRefundGroups(
-      data.refundAccounts,
-      roster.people.filter((p) => cohortLabel(p.cohort) === cohort),
-    ).reduce((sum, g) => sum + g.placeholders.length, 0);
-    if (missing === 0)
-      toast.info(`${cohort}는 모두 계좌가 등록돼 있습니다.`);
-  }
 
   async function saveDrafts(placeholders: Placeholder[]) {
     const ready = placeholders.filter((p) => drafts[p.key]?.trim());

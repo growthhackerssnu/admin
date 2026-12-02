@@ -13,7 +13,6 @@ import { ApiError } from "@/nut/lib/errors";
 
 export const HOME = "home";
 const HOME_DRAFT = "home:draft";
-const PROJECTS = "projects";
 const PROJECTS_DRAFT = "projects:draft";
 const HISTORY_PREFIX = "history:";
 const HISTORY_SHOWN = 20;

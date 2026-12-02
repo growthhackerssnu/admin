@@ -8,32 +8,6 @@
   align-items: start;
 }
 
-/* 왼쪽 레일: 내 프로필 카드 + 패싯 패널. 레일 전체가 스크롤을 따라 붙는다. */
-.directory-side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  position: sticky;
-  top: var(--space-lg);
-  /* 패싯 목록(특히 소속팀)이 메인 그리드보다 아래에 있으면, 페이지 전체
-     스크롤에 묶여서 271명을 다 지나야 보이는 문제가 있었다(2026-09-28,
-     실제 확인) — 이 레일만 독립적으로 스크롤되게 분리한다. */
-  max-height: calc(100vh - var(--space-lg) * 2);
-  overflow-y: auto;
-}
-
-.directory-facets {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-}
-
-.facet-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
 .facet-options {
   display: flex;
   flex-direction: column;
@@ -130,18 +104,6 @@
   white-space: nowrap;
 }
 
-/* ===== 2026-10-01 UI 리프레시 (협의 팔레트 색, NUT 계열 굵기·모서리) ===== */
-
-/* 패싯 패널: 흰 카드 + 연한 초록 선. 제목은 NUT 라벨처럼 굵게. */
-.directory-facets {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  padding: var(--ds-space-1) var(--ds-space-3);
-}
-.directory-facets .facet-accordion-trigger {
-  font-weight: 700;
-}
 .hr-count-badge {
   display: inline-block;
   min-width: 20px;
@@ -207,7 +169,6 @@
 
 /* 터치 영역: 접기 헤더·체크박스를 손가락으로 누르기 편한 높이로 */
 @media (max-width: 999px) {
-  .directory-facets .facet-accordion-trigger,
   .cohort-collapse .cohort-collapse-header {
     min-height: 44px;
     align-items: center;

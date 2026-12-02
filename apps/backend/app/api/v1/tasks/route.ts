@@ -1,6 +1,6 @@
 import type { ResearchTaskStatus, ResearchTaskType } from "@/generated/prisma";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
-import { ApiError, fieldErrorsOf } from "@/dh/lib/errors";
+import { ApiError } from "@/dh/lib/errors";
 import { listBody } from "@/dh/lib/listup/errors";
 import { serializeResearchTask } from "@/dh/lib/listup/serializers";
 import { buildPage, parseCursor, parseLimit, takeWithLookahead } from "@/dh/lib/pagination";

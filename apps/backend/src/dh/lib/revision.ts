@@ -40,9 +40,3 @@ export function assertVersionMatch<T extends { id: string }>(
 ): asserts current is T {
   assertMatch(current, actualVersion, expectedVersion, "VERSION_CONFLICT");
 }
-
-export function assertActiveQuarter(currentQuarterId: string, expectedQuarterId: string) {
-  if (currentQuarterId !== expectedQuarterId) {
-    throw new ApiError("INVALID_STATE", "이 컨택 건의 분기가 아닙니다. 최신 내용을 다시 확인해주세요.");
-  }
-}

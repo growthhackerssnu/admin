@@ -241,18 +241,6 @@ export function deactivateMembers(token: string, memberIds: string[]) {
   );
 }
 
-export function reactivateMembers(token: string, memberIds: string[]) {
-  return request<{ items: { id: string; active: boolean }[] }>(
-    "/api/v1/admin/members/reactivate",
-    {
-      method: "POST",
-      token,
-      headers: { "Idempotency-Key": idempotencyKey() },
-      body: JSON.stringify({ memberIds }),
-    },
-  );
-}
-
 // --- 관리자: GH Bot 접근 토큰 ---
 
 export interface GhbotTokenSummary {

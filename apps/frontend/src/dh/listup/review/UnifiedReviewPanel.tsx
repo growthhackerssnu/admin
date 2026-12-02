@@ -266,7 +266,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
   );
   return <SidebarProvider defaultOpen data-queue-open={queueOpen} className="ds-workspace uw-shell dw-section-workspace">
     {dialog}
-    <DhWorkspaceNavigation value="review" onChange={onTabChange} canManageOps={canManageOps} />
+    <DhWorkspaceNavigation value="review" onChange={onTabChange} />
     <SidebarInset className="uw-inset">
       <ShellToolbar><div className="ds-section-heading"><span className="ds-section-eyebrow">대외협력</span><h1 className="ds-section-page-title">신규 기업 발굴</h1></div></ShellToolbar>
       {error && <div className={`uw-error${reload ? " uw-refresh-notice" : ""}`} role={reload ? "status" : "alert"}><span>{error}</span>{reload && <Button variant="outline" size="sm" disabled={reloading} onClick={reload}>다시 불러오기</Button>}</div>}

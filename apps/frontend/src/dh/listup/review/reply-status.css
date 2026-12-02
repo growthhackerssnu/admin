@@ -66,9 +66,7 @@
 .uw-message-content > .rs-above-message {
   margin-top: var(--layout-field-gap);
 }
-.hw-send .rs-section {
-  margin-top: var(--layout-field-gap);
-}
+
 .hw-reply-status {
   margin-top: var(--layout-field-gap);
 }

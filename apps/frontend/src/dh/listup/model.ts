@@ -134,11 +134,6 @@ export function quarterOfTimestamp(value: string): string | null {
   const month = Number(parts.find((part) => part.type === "month")?.value);
   return `${year}-Q${Math.floor((month - 1) / 3) + 1}`;
 }
-export const fitLabel: Record<Fit, string> = {
-  fit: "적합",
-  pending: "판단 보류",
-  unfit: "부적합",
-};
 
 export function reviewFit(
   company: Company,
@@ -152,16 +147,6 @@ export function reviewFit(
     fit,
     fitChanges: [...company.fitChanges, { fit, by, at }],
   };
-}
-
-export function formatActivityTime(at: string | null) {
-  if (!at) return "시각 기록 없음";
-  return new Intl.DateTimeFormat("ko-KR", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(at));
 }
 
 export function hasContactOption(company: Company) {

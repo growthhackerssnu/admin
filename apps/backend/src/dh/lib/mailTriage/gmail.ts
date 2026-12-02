@@ -224,18 +224,6 @@ export function asForward(raw: Buffer, opts: { user: string; to: string; toName?
   return Buffer.from(newHead + body, "latin1");
 }
 
-/** 원문 바이트를 그대로 보낸다(업로드 주소). */
-export async function sendRaw(user: string, raw: Buffer) {
-  const res = await fetch(`https://gmail.googleapis.com/upload/gmail/v1/users/${encodeURIComponent(user)}/messages/send?uploadType=media`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${await gmailToken(user, SEND)}`, "Content-Type": "message/rfc822" },
-    body: new Uint8Array(raw),
-    signal: AbortSignal.timeout(60000),
-  });
-  if (!res.ok) throw new Error(`Gmail 전달 실패(${res.status}): ${(await res.text()).slice(0, 300)}`);
-  return (await res.json()) as { id: string };
-}
-
 // ---------- SMTP(받는 사람을 머리와 따로 지정) ----------
 
 /** 원문을 rcpt에게만 보낸다(Gmail SMTP, XOAUTH2). 머리의 To·Cc 주소로는 가지 않는다. */

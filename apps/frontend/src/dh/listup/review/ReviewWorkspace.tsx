@@ -24,7 +24,6 @@ import {
   ReviewActionError,
   researchLabels,
   reviewLabels,
-  type Candidate,
   type ReviewData,
   type ReviewRepository,
 } from "./contracts";

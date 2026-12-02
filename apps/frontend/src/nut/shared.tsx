@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { contractApi } from "./api";
-import type { BudgetNode, FinanceOverview, PayMethod, ProjectSuggestion, TaxClass } from "./types";
+import type { FinanceOverview, PayMethod, ProjectSuggestion, TaxClass } from "./types";
 
 export function money(value: number) {
   return value.toLocaleString("ko-KR") + "원";
@@ -130,16 +130,6 @@ export function BucketName({
   ) : (
     <>{row.bucket}</>
   );
-}
-
-// 항목이 속한 대분류 이름. 목록에서 "어디에 쓴 돈인지"를 한눈에 보여주는 데 쓴다.
-export function majorOf(data: FinanceOverview, name: string) {
-  const byId = new Map(data.budgetTree.map((node) => [node.id, node]));
-  let node: BudgetNode | undefined = data.budgetTree.find(
-    (item) => item.name === name,
-  );
-  while (node?.parentId) node = byId.get(node.parentId);
-  return node && node.name !== name ? node.name : undefined;
 }
 
 // 회계 항목 이름으로 어느 팀 돈인지 판단한다. 팀을 고르게 할지, 어떤 팀 목록을 보여줄지에 쓴다.

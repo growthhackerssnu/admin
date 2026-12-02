@@ -132,9 +132,7 @@
   border-radius: var(--radius);
   background: var(--background);
 }
-.nut-panel--quiet {
-  background: var(--ds-surface-canvas);
-}
+
 .nut-panel__head {
   display: flex;
   align-items: flex-start;
@@ -378,11 +376,7 @@
   border-radius: var(--radius);
   background: var(--ds-surface-canvas);
 }
-.nut-quick-add--compact {
-  padding: var(--ds-space-3);
-  background: var(--ds-gray-100);
-  border: 0;
-}
+
 .nut-quick-add__date {
   width: 148px;
 }
@@ -579,8 +573,7 @@
   flex: 1 1 280px;
 }
 .nut-entry-editor label,
-.nut-inline-form label,
-.nut-form-grid > label:not(.nut-check) {
+.nut-inline-form label {
   display: flex;
   flex-direction: column;
   gap: var(--layout-label-gap);
@@ -602,8 +595,7 @@
   font-weight: 400;
 }
 .nut-entry-editor label small,
-.nut-inline-form label small,
-.nut-form-grid label small {
+.nut-inline-form label small {
   color: var(--nut-muted);
   font-weight: 400;
 }
@@ -629,19 +621,7 @@
   background: var(--ds-surface-canvas);
   color: var(--ds-gray-800);
 }
-.nut-form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--ds-space-4);
-}
-.nut-form-grid__wide,
-.nut-form-grid > .nut-check {
-  grid-column: 1 / -1;
-}
-.nut-claim-form .nut-form-actions {
-  justify-content: flex-end;
-  margin-top: var(--ds-space-4);
-}
+
 .nut-claim {
   display: flex;
   justify-content: space-between;
@@ -786,8 +766,7 @@ button.nut-tree__toggle:hover {
   font-size: var(--ds-type-caption);
   font-weight: 600;
 }
-.nut-projection-fields small,
-.nut-income-row small.nut-billing {
+.nut-projection-fields small {
   color: var(--nut-muted);
   font-size: var(--ds-type-caption);
   font-weight: 400;
@@ -942,36 +921,6 @@ button.nut-tree__toggle:hover {
   opacity: 1;
 }
 
-.nut-params {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: var(--ds-space-3) var(--layout-group-gap);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nut-param {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
-}
-.nut-param__label {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-}
-.nut-param__label strong {
-  font-weight: 600;
-}
-.nut-param__label code {
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-}
-.nut-param [data-slot="input-group"] {
-  width: 130px;
-}
-
 /* ---------- 팀별 지원비 ---------- */
 .nut-team-list {
   display: flex;
@@ -1052,9 +1001,8 @@ button.nut-tree__toggle:hover {
     flex: 1 1 100% !important;
     width: 100% !important;
   }
-  .nut-form-grid,
   .nut-entry-editor__fields,
-  .nut-team__meters {
+.nut-team__meters {
     grid-template-columns: minmax(0, 1fr);
   }
   .nut-entry-editor__wide {
@@ -1459,13 +1407,6 @@ button.nut-tree__toggle:hover {
   font-weight: 400;
 }
 
-/* ---------- 팀별 지원비: 방학·정규 나란히 ---------- */
-.nut-term-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--layout-group-gap);
-  align-items: start;
-}
 .nut-term-column {
   display: flex;
   flex-direction: column;
@@ -1483,11 +1424,6 @@ button.nut-tree__toggle:hover {
 }
 .nut-term-column .nut-team__meters {
   grid-template-columns: minmax(0, 1fr);
-}
-@media (max-width: 900px) {
-  .nut-term-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* ---------- 계산식 보기·수입 ---------- */
@@ -1508,11 +1444,7 @@ button.nut-tree__toggle:hover {
 .nut-formula-toggle[aria-expanded="true"] {
   color: var(--nut-muted);
 }
-.nut-income-row .nut-budget-row__top > span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ds-space-1);
-}
+
 .nut-quick-add__team {
   width: 160px;
 }
@@ -1749,13 +1681,7 @@ button.nut-tree__toggle:hover {
   color: var(--nut-muted);
   text-decoration: line-through;
 }
-/* 줄 어디를 눌러도 편집기가 열린다(모바일에서 옆으로 밀어 버튼을 찾지 않게). */
-.nut-contracts__row--editable {
-  cursor: pointer;
-}
-.nut-contracts__row--editable:hover > * {
-  background: var(--ds-surface-selected);
-}
+
 .nut-contracts__open {
   padding: 0;
   border: 0;
@@ -1802,25 +1728,6 @@ button.nut-tree__toggle:hover {
   gap: 2px;
 }
 
-/* ---------- 프로젝트: 입금 반기로 묶은 줄 ---------- */
-.nut-proj-summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-space-3);
-  margin-bottom: var(--layout-group-gap);
-}
-.nut-proj-summary .nut-balance__facts > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 11rem;
-}
-.nut-proj-summary .nut-balance__facts dd {
-  font-size: var(--ds-type-headline-5);
-  letter-spacing: -0.01em;
-}
-.nut-proj-summary__income {
-  color: var(--nut-income);
-}
 .nut-proj-group {
   margin-bottom: var(--layout-group-gap);
   padding: 0;
@@ -1943,9 +1850,7 @@ button.nut-tree__toggle:hover {
   max-width: 9rem;
   margin-top: 2px;
 }
-.nut-proj-row__todo {
-  font-weight: 600;
-}
+
 .nut-receipt-chip {
   align-self: flex-start;
   padding: 2px 8px;
@@ -2183,7 +2088,6 @@ body.nut-dragging * {
 .nut-suggest > span { color: var(--ds-gray-600, #777); margin-right: 2px; }
 .nut-suggest .nut-suggest__tag { height: auto; min-height: 1.5rem; padding: 0 8px; font-size: 12px; font-weight: 400; white-space: normal; }
 .nut-quick-add > .nut-suggest { order: 10; }
-
 
 /* 입금 묶음 안: 방학 분기 / 정규 학기 분기로 접기 */
 .nut-proj-kind > summary {

@@ -662,5 +662,3 @@ export class LiveReviewRepository implements ReviewRepository {
     )).data;
   }
 }
-
-export const liveReviewRepository = new LiveReviewRepository();

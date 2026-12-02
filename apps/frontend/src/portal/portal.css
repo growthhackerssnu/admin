@@ -85,19 +85,7 @@ body.portal-theme-active,
   line-height: 1.6;
   color: var(--ds-gray-700);
 }
-.login-brand-points {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--layout-label-gap);
-  margin-top: var(--layout-group-gap);
-}
-.login-brand-points span {
-  padding: var(--ds-space-1) var(--ds-space-3);
-  border-radius: var(--radius);
-  font-size: var(--ds-type-caption);
-  background: var(--ds-brand-900);
-  color: var(--ds-action-primary);
-}
+
 .login-card {
   overflow: hidden;
   border-radius: var(--radius);

@@ -30,7 +30,6 @@ import {
   deactivateMembers,
   getMe,
   listAdminMembers,
-  reactivateMembers,
   type AdminMember,
   type OpsRole,
   type OpsRoleAssignment,
@@ -691,7 +690,7 @@ export function AdminMembers() {
   ];
 
   function memberRow(m: AdminMember) {
-    const { role, opsRoles, active } = m;
+    const { role, opsRoles } = m;
     return (
       <TableRow key={m.id} data-state={selectedIds.includes(m.id) ? "selected" : undefined}>
         <TableCell className="w-10">
