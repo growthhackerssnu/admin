@@ -25,6 +25,7 @@ import {
   type Term,
 } from "../formula";
 import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, money, taxClassFor, useNut } from "../shared";
+import { LiveNumber } from "@/components/ui/live-number";
 import type {
   Billing,
   BudgetNode,
@@ -167,8 +168,8 @@ export default function BudgetView() {
           <div>
             <h2 id="expense-budget">지출 예산</h2>
             <p className="nut-panel__sub">
-              예산 {money(data.expenseBudget)} · 사용{" "}
-              {money(data.expenseActual)} · 남음{" "}
+              예산 <LiveNumber>{money(data.expenseBudget)}</LiveNumber> · 사용{" "}
+              <LiveNumber>{money(data.expenseActual)}</LiveNumber> · 남음{" "}
               <span
                 className={
                   data.expenseBudget - data.expenseActual < 0
@@ -291,14 +292,14 @@ function ProjectedBalance() {
         <div>
           <dt>예산안 기준 반기 말 잔액</dt>
           <dd className={planned < 0 ? "nut-negative" : undefined}>
-            {money(planned)}
+            <LiveNumber>{money(planned)}</LiveNumber>
           </dd>
         </div>
         {started && (
           <div>
             <dt>지금 기준 예상 잔액</dt>
             <dd className={p.closing < 0 ? "nut-negative" : undefined}>
-              {money(p.closing)}
+              <LiveNumber>{money(p.closing)}</LiveNumber>
               <small>
                 {" "}
                 지금 {money(p.currentCash)} + 들어올 돈 {money(p.incomeToCome)}{" "}
@@ -1339,7 +1340,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
         <div>
           <h2 id="income-plan">수입 계획</h2>
           <p className="nut-panel__sub">
-            계획 {money(planned)} · 들어옴 {money(actual)}
+            계획 <LiveNumber>{money(planned)}</LiveNumber> · 들어옴 <LiveNumber>{money(actual)}</LiveNumber>
           </p>
         </div>
         <div className="nut-panel__tools">

@@ -154,7 +154,8 @@ export const TEAM_APPS: Partial<Record<AppKey, readonly OpsRole[]>> = {
   dhSales: ["external_lead", "external_member"],
   dh: ["external_lead", "external_member"],
   dhExcluded: ["external_lead", "external_member"],
-  dhSettings: ["external_lead", "external_member"],
+  // 대협 설정은 고칠 수 있는 사람(관리자·대외협력 팀장)에게만 보인다. 팀원에게는 탭 자체를 숨긴다.
+  dhSettings: ["external_lead"],
   site: ["pr_lead", "pr_member"],
   sitePublish: ["pr_lead", "pr_member"],
   approvals: ["pr_lead", "pr_member"],

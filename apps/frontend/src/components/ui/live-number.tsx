@@ -1,15 +1,15 @@
+import type { ReactNode } from "react";
 import "./live-number.css";
 
 /**
- * 데이터에서 그때그때 세는 숫자(명단 인원, 백서 수 등). 글 속에 섞여도 고정된 글자가 아니라 바뀌는 값이라는 걸
- * 알아볼 수 있게 작은 칩(점 + 숫자)으로 그린다. 정해진 문구 안의 숫자(예: '3기', '25MB까지')에는 쓰지 않는다.
+ * 데이터에서 그때그때 세거나 계산하는 숫자(명단 인원, 백서 수, 벌금 합계, 예상 잔액 등).
+ * 고정된 글자와 구분되게 옅은 점선 밑줄만 준다. 정해진 문구 안의 숫자(예: '3기', '25MB까지')에는 쓰지 않는다.
+ * <data> 요소라 주변 CSS의 span 규칙(작은 라벨 글씨 등)에 걸리지 않는다. children이 있으면 그 글자(이미 서식을 입힌 금액 등)를 그대로 감싼다.
  */
-export function LiveNumber({ value, unit = "", title = "지금 데이터 기준으로 센 수" }: { value: number; unit?: string; title?: string }) {
+export function LiveNumber({ value, unit = "", title = "지금 데이터 기준", children }: { value?: number; unit?: string; title?: string; children?: ReactNode }) {
   return (
-    <span className="live-number" title={title}>
-      <span className="live-number__dot" aria-hidden />
-      {value.toLocaleString("ko-KR")}
-      {unit}
-    </span>
+    <data className="live-number" title={title}>
+      {children ?? `${(value ?? 0).toLocaleString("ko-KR")}${unit}`}
+    </data>
   );
 }

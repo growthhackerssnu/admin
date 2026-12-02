@@ -1,5 +1,6 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { BucketName, Meter, money, shortDate, useNut } from "../shared";
+import { LiveNumber } from "@/components/ui/live-number";
 
 type Tab = "claims" | "budget";
 
@@ -31,7 +32,7 @@ export default function OverviewView({
       <div className="nut-balance">
         <div className="nut-balance__main">
           <span>지금 통장 잔액</span>
-          <strong>{money(data.carriedCash?.amount ?? data.currentCash)}</strong>
+          <strong><LiveNumber>{money(data.carriedCash?.amount ?? data.currentCash)}</LiveNumber></strong>
           {data.carriedCash && (
             <small>
               아직 시작 전인 반기라 {data.carriedCash.label} 잔액을 보여줍니다
@@ -41,26 +42,26 @@ export default function OverviewView({
         <dl className="nut-balance__facts">
           <div>
             <dt>이번 반기 들어온 돈</dt>
-            <dd>{money(data.actual.income)}</dd>
+            <dd><LiveNumber>{money(data.actual.income)}</LiveNumber></dd>
           </div>
           <div>
             <dt>이번 반기 쓴 돈</dt>
-            <dd>{money(data.actual.expense)}</dd>
+            <dd><LiveNumber>{money(data.actual.expense)}</LiveNumber></dd>
           </div>
           {started ? (
             <>
               <div>
                 <dt>더 들어올 돈</dt>
-                <dd>{money(p.incomeToCome)}</dd>
+                <dd><LiveNumber>{money(p.incomeToCome)}</LiveNumber></dd>
               </div>
               <div>
                 <dt>더 나갈 돈</dt>
-                <dd>{money(toPay)}</dd>
+                <dd><LiveNumber>{money(toPay)}</LiveNumber></dd>
               </div>
               <div>
                 <dt>지금 기준 예상 잔액</dt>
                 <dd className={p.closing < 0 ? "nut-negative" : undefined}>
-                  {money(p.closing)}
+                  <LiveNumber>{money(p.closing)}</LiveNumber>
                 </dd>
               </div>
             </>
@@ -68,7 +69,7 @@ export default function OverviewView({
             <div>
               <dt>예산안 기준 반기 말 잔액</dt>
               <dd className={planned < 0 ? "nut-negative" : undefined}>
-                {money(planned)}
+                <LiveNumber>{money(planned)}</LiveNumber>
               </dd>
             </div>
           )}

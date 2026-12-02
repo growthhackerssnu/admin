@@ -25,6 +25,7 @@ import type {
   Excuse,
 } from "../nut/types";
 import { PageHeader } from "@/components/ui/page-header";
+import { LiveNumber } from "@/components/ui/live-number";
 
 // /attendance — Slack '출석핑' 워크플로가 쌓은 기록과 사람별 벌점·벌금(예전 시트의 출석체크·벌점벌금 탭).
 // 벌점·벌금이 쿼터마다 새로 시작해서 쿼터(그핵 분기, "26-4Q")별로 본다. 지난 쿼터는 그때 활동하던 기수가 명단이다.
@@ -551,7 +552,7 @@ function Summary({
         <div>
           <h2 id="attendance-summary">벌점·벌금</h2>
           <p className="nut-panel__sub">
-            {data.quarter.key} 합계 · 벌금 총액 {money(totalFine)}
+            {data.quarter.key} 합계 · 벌금 총액 <LiveNumber>{money(totalFine)}</LiveNumber>
           </p>
 
         </div>
@@ -602,7 +603,7 @@ function Summary({
                     <Breakdown records={row.records} />
                   </td>
                   <td>{row.points}점</td>
-                  <td>{money(row.fine)}</td>
+                  <td><LiveNumber>{money(row.fine)}</LiveNumber></td>
                 </tr>
               ))}
             </tbody>

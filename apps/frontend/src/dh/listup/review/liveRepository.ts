@@ -95,7 +95,7 @@ export type OperationsSummary = {
   /** 지금 수주 분기에 실제로 보낸 첫 메일 수 */
   sentThisRound: number;
   /** 팀원별 배정 현황(맡은 후보의 검토 상태별 수 + 이번 분기 발송) */
-  members?: Array<{ memberId: string; name: string; unreviewed: number; reviewing: number; approved: number; rejected: number; sentThisRound: number; total: number }>;
+  members?: Array<{ memberId: string; name: string; photo?: string | null; unreviewed: number; reviewing: number; approved: number; rejected: number; sentThisRound: number; total: number }>;
   autoExcluded: number;
   intakePaused: boolean; intakeVersion: number; canManage: boolean;
   pipelineEnabled: boolean;
