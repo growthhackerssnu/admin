@@ -148,7 +148,7 @@ export function SidebarAccount({ role }: { role: Role }) {
                   {(account?.name ?? ROLE_LABEL[role]).slice(0, 1).toUpperCase()}
                 </span>
               )}
-              <span className="ds-account__text group-data-[collapsible=icon]:hidden">
+              <span className="ds-account__text">
                 <strong>{account?.name ?? "내 계정"}</strong>
                 {/* 운영팀 직책(여럿이면 · 로 잇는다), 없으면 회원 구분(관리자·액팅·알럼나이) */}
                 <small>{account?.titles?.length ? account.titles.join(" · ") : ROLE_LABEL[role]}</small>
@@ -182,7 +182,7 @@ export function SidebarAccount({ role }: { role: Role }) {
           {/* 사이드바 아래쪽 자리를 아끼려고 테마·로그아웃은 아이콘 버튼 두 개로 둔다. 테마는 누를 때마다 라이트 → 다크 → 시스템. */}
           <button
             type="button"
-            className="ds-account__icon group-data-[collapsible=icon]:hidden"
+            className="ds-account__icon"
             title={`화면 테마: ${current.label} (눌러서 바꾸기)`}
             aria-label={`화면 테마 ${current.label}, 눌러서 ${next.label}로 바꾸기`}
             onClick={() => setPreference(next.value)}
@@ -191,7 +191,7 @@ export function SidebarAccount({ role }: { role: Role }) {
           </button>
           <button
             type="button"
-            className="ds-account__icon group-data-[collapsible=icon]:hidden"
+            className="ds-account__icon"
             title="로그아웃"
             aria-label="로그아웃"
             onClick={() => void logout()}

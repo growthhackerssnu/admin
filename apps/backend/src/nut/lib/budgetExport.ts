@@ -162,7 +162,7 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
       put(`B${row}`, i + 1, "no");
       put(`C${row}`, line.name, "text");
       put(`D${row}`, settle ? line.actual : line.budget, "incomeMoney");
-      put(`E${row}`, [line.closed && "종료", line.note].filter(Boolean).join(" / ") || null, "text");
+      put(`E${row}`, [line.closed && "잠금", line.note].filter(Boolean).join(" / ") || null, "text");
     });
   row++;
   const incomeTotal = row;
@@ -198,7 +198,7 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
       !settle && !n.offSeason && n.formulaExpression ? excelFormula(n.formulaExpression, refs) : null;
     put(`L${row}`, formula ? f(`ROUND(${formula},0)`, n.budget) : amount(n), "money");
     const note = [
-      n.closed ? "종료" : n.closedByParent ? "상위 종료" : null,
+      n.closed ? "잠금" : n.closedByParent ? "상위 잠금" : null,
       n.formulaExpression && formulaText(n.formulaExpression, params),
       BILLING_LABEL[n.billing] &&
         `${BILLING_LABEL[n.billing]}${n.offSeason ? ` (이번 반기 0원, 평소 ${n.amount.toLocaleString("ko-KR")}원)` : ""}`,

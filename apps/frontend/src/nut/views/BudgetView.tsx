@@ -1,5 +1,5 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleCheck, Download, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Lock, LockOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -256,7 +256,7 @@ export default function BudgetView() {
 }
 
 // 예상 잔액: 반기 말에 남을 돈. 계산은 서버(projectPeriod)가 한다.
-// 종료한 항목은 쓴 돈 그대로, 정기 지출은 남은 횟수만큼 더, 나머지는 남은 예산을 다 쓴다고 본다.
+// 잠근 항목은 쓴 돈 그대로, 정기 지출은 남은 횟수만큼 더, 나머지는 남은 예산을 다 쓴다고 본다.
 function ProjectedBalance() {
   const { data } = useNut();
   const planned = data.openingCash + data.plan.income - data.plan.expense;
@@ -329,9 +329,9 @@ function ProjectedBalance() {
       {started && (p.closedSaved !== 0 || p.overrun > 0) && (
         <p className="nut-hint">
           {p.closedSaved > 0 &&
-            `종료한 항목에서 예산보다 ${money(p.closedSaved)} 덜 썼습니다. `}
+            `잠근 항목에서 예산보다 ${money(p.closedSaved)} 덜 썼습니다. `}
           {p.closedSaved < 0 &&
-            `종료한 항목에서 예산보다 ${money(-p.closedSaved)} 더 썼습니다. `}
+            `잠근 항목에서 예산보다 ${money(-p.closedSaved)} 더 썼습니다. `}
           {p.overrun > 0 && (
             <span className="nut-negative">
               예산 초과 예상 {money(p.overrun)}.{" "}
@@ -350,7 +350,7 @@ function ProjectionNote({ node }: { node: BudgetNode }) {
   return (
     <small className={"nut-tree__projection" + (p.overrun > 0 ? " nut-negative" : "")}>
       {p.basis === "closed"
-        ? "종료"
+        ? "잠금"
         : p.basis === "recurring"
           ? `정기 ${money(node.recurringAmount ?? 0)} × ${p.remainingCount}회 남음`
           : null}
@@ -399,7 +399,7 @@ function TreeRow({
         className={
           "nut-tree__row nut-tree__row--" +
           node.level +
-          (node.closedByParent ? " nut-tree__row--dim" : "")
+          (node.closed || node.closedByParent ? " nut-tree__row--dim" : "")
         }
         role="row"
       >
@@ -424,9 +424,9 @@ function TreeRow({
           <span>
             <strong>
               {node.name}
-              {node.closed && <span className="nut-tag">종료</span>}
+              {node.closed && <span className="nut-tag">잠금</span>}
               {node.closedByParent && (
-                <span className="nut-tag nut-tag--muted">상위 종료</span>
+                <span className="nut-tag nut-tag--muted">상위 잠금</span>
               )}
             </strong>
             {node.billing !== "every" && (
@@ -529,29 +529,25 @@ function TreeRow({
                   type="text"
                   size="small"
                   aria-pressed={!!node.closed}
-                  aria-label={node.closed ? `${node.name} 종료 취소` : `${node.name} 종료`}
+                  aria-label={node.closed ? `${node.name} 잠금 풀기` : `${node.name} 잠그기`}
                   title={
                     node.closed
-                      ? "종료 취소 — 다시 남은 예산을 쓴다고 보고 계산합니다."
+                      ? "잠금 풀기 — 다시 남은 예산을 쓴다고 보고 계산합니다."
                       : hasChildren
-                        ? "종료 — 이번 반기에 이 항목과 아래 항목으로 더 나갈 돈이 없습니다."
-                        : "종료 — 이번 반기에 이 항목으로 더 나갈 돈이 없습니다."
+                        ? "잠그기 — 이번 반기에 이 항목과 아래 항목으로 더 나갈 돈이 없습니다."
+                        : "잠그기 — 이번 반기에 이 항목으로 더 나갈 돈이 없습니다."
                   }
                   onClick={() =>
                     void run(
                       () =>
                         budgetApi.updateNode(node.id, { closed: !node.closed }),
                       node.closed
-                        ? `${node.name} 종료를 취소했습니다.`
-                        : `${node.name}을 종료했습니다.`,
+                        ? `${node.name} 잠금을 풀었습니다.`
+                        : `${node.name}을 잠갔습니다.`,
                     )
                   }
                 >
-                  {node.closed ? (
-                    <RotateCcw size={14} aria-hidden />
-                  ) : (
-                    <CircleCheck size={14} aria-hidden />
-                  )}
+                  {node.closed ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
                 </Button>
               )}
               <Button
@@ -909,7 +905,7 @@ function NodeEditor({
       )}
       <details className="nut-more" open={hasExtras}>
         <summary>
-          더보기 <small>결제 시기 · 메모{expense ? " · 종료" : ""}{leafExpense ? " · 정기 지출" : ""}</small>
+          더보기 <small>결제 시기 · 메모{expense ? " · 잠금" : ""}{leafExpense ? " · 정기 지출" : ""}</small>
         </summary>
         <div className="nut-more__body">
           <label>
@@ -947,11 +943,11 @@ function NodeEditor({
                 checked={value.closed}
                 onChange={(closed) => setValue({ ...value, closed })}
               >
-                종료 — 이번 반기에 더 나갈 돈 없음
-                {hasChildren && " (아래 항목도 모두 종료로 봅니다)"}
+                잠금 — 이번 반기에 더 나갈 돈 없음
+                {hasChildren && " (아래 항목도 모두 잠근 것으로 봅니다)"}
               </CheckLabel>
               {node.closedByParent && (
-                <small>상위 항목이 종료돼서 이 항목도 종료로 봅니다.</small>
+                <small>상위 항목이 잠겨서 이 항목도 잠근 것으로 봅니다.</small>
               )}
               {leafExpense && !value.closed && !node.closedByParent && (
                 <>
@@ -1144,7 +1140,7 @@ export function projectMiddles(periodId: string) {
 }
 
 function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
-  const { data } = useNut();
+  const { data, run } = useNut();
   const canEdit = data.viewer.canEdit;
   const [adding, setAdding] = useState(false);
   // 접은 대분류·중분류(키). 지출 예산처럼 처음엔 다 펼친다.
@@ -1190,6 +1186,9 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
     });
   const planned = sum(lines, (line) => line.budget);
   const actual = sum(lines, actualOf);
+  // 더 들어올 돈: 잠근 줄은 0, 계획보다 더 들어온 줄도 0(음수로 두면 '남은 돈'이 마이너스로 보여 헷갈린다).
+  // 서버 예상 잔액도 같은 기준이다(잠금이면 받은 돈, 아니면 max(계획, 받은 돈)).
+  const toCome = (line?: IncomeLine) => (!line || line.closed ? 0 : Math.max(0, line.budget - actualOf(line)));
 
   // 한 줄: 항목 | 계획 | 들어온 돈 | 남은 돈 | 관리 (지출 예산과 같은 칸).
   const row = (opts: {
@@ -1197,23 +1196,31 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
     level: "major" | "middle" | "minor";
     depth: number;
     name: ReactNode;
+    // name이 글자가 아닐 때(태그를 붙인 줄) 접기 버튼 이름.
+    label?: string;
     sub?: ReactNode;
     budget: number;
     actual?: number;
+    toCome?: number;
+    closed?: boolean;
     toggleKey?: string;
     actions?: ReactNode;
   }) => {
     const open = opts.toggleKey ? !collapsed.has(opts.toggleKey) : false;
-    const remaining = opts.budget - (opts.actual ?? 0);
+    const extra = (opts.actual ?? 0) - opts.budget;
     return (
-      <div key={opts.key} className={`nut-tree__row nut-tree__row--${opts.level}`} role="row">
+      <div
+        key={opts.key}
+        className={`nut-tree__row nut-tree__row--${opts.level}${opts.closed ? " nut-tree__row--dim" : ""}`}
+        role="row"
+      >
         <span className="nut-tree__name" role="gridcell" style={{ paddingLeft: opts.depth * 20 }}>
           {opts.toggleKey ? (
             <button
               type="button"
               className="nut-tree__toggle"
               aria-expanded={open}
-              aria-label={`${opts.name} ${open ? "접기" : "펼치기"}`}
+              aria-label={`${opts.label ?? opts.name} ${open ? "접기" : "펼치기"}`}
               onClick={() => toggle(opts.toggleKey!)}
             >
               {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
@@ -1231,7 +1238,10 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
           {opts.actual === undefined ? "" : money(opts.actual)}
         </span>
         <span role="gridcell" className="nut-tree__num">
-          {opts.actual === undefined ? "" : money(remaining)}
+          {opts.actual === undefined ? "" : money(opts.toCome ?? 0)}
+          {opts.actual !== undefined && extra > 0 && (
+            <small className="nut-tree__projection">계획보다 {money(extra)} 더 들어옴</small>
+          )}
         </span>
         <span role="gridcell" className="nut-tree__actions">{canEdit && opts.actions}</span>
       </div>
@@ -1247,6 +1257,37 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
       onClick={() => setEditing(editing === key ? null : key)}
     />
   );
+  // 지출 예산의 잠금과 같은 자물쇠 버튼. 계약에서 자동으로 생긴 줄(auto:)은 저장된 줄이 아니라 잠글 수 없다.
+  const lockButton = (line?: IncomeLine) =>
+    line && !line.id.startsWith("auto:") ? (
+      <Button
+        type="text"
+        size="small"
+        aria-pressed={line.closed}
+        aria-label={line.closed ? `${line.name} 잠금 풀기` : `${line.name} 잠그기`}
+        title={
+          line.closed
+            ? "잠금 풀기 — 다시 남은 계획 금액이 들어온다고 보고 계산합니다."
+            : "잠그기 — 이번 반기에 이 항목으로 더 들어올 돈이 없습니다."
+        }
+        onClick={() =>
+          void run(
+            () =>
+              incomeApi.save(data.period.id, {
+                id: line.id,
+                name: line.name,
+                budget: line.budget,
+                note: line.note ?? null,
+                closed: !line.closed,
+                ...(line.name.includes("잔금") ? { carryAuto: line.carryAuto } : {}),
+              }),
+            line.closed ? `${line.name} 잠금을 풀었습니다.` : `${line.name}을 잠갔습니다.`,
+          )
+        }
+      >
+        {line.closed ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
+      </Button>
+    ) : null;
   const lineRows = (line: IncomeLine, depth: number) => [
     row({
       key: line.id,
@@ -1255,13 +1296,20 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
       name: (
         <>
           {line.name}
-          {line.closed && <span className="nut-tag">종료</span>}
+          {line.closed && <span className="nut-tag">잠금</span>}
         </>
       ),
       sub: line.carryAuto ? "지난 반기 예상 잔액 연동" : line.note,
       budget: line.budget,
       actual: actualOf(line),
-      actions: !line.byContract && editButton(line.id, line.name),
+      toCome: toCome(line),
+      closed: line.closed,
+      actions: (
+        <>
+          {lockButton(line)}
+          {!line.byContract && editButton(line.id, line.name)}
+        </>
+      ),
     }),
     editing === line.id && (
       <div key={`${line.id}-edit`} className="nut-tree__editor">
@@ -1313,6 +1361,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
               name: section.title,
               budget: sum(section.lines, (line) => line.budget),
               actual: sum(section.lines, actualOf),
+              toCome: sum(section.lines, toCome),
               toggleKey: section.key,
             }),
             open &&
@@ -1331,10 +1380,18 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                         key,
                         level: "middle",
                         depth: 1,
-                        name: group.label,
+                        name: (
+                          <>
+                            {group.label}
+                            {group.line?.closed && <span className="nut-tag">잠금</span>}
+                          </>
+                        ),
+                        label: group.label,
                         sub: manual ? group.line?.note : undefined,
                         budget: group.line?.budget ?? 0,
                         actual: actualOf(group.line),
+                        toCome: toCome(group.line),
+                        closed: group.line?.closed,
                         toggleKey: hasKids ? key : undefined,
                         actions: (
                           <>
@@ -1348,6 +1405,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                                 onClick={() => setDummyFor(group.name)}
                               />
                             )}
+                            {lockButton(group.line)}
                             {manual && editButton(key, group.label)}
                           </>
                         ),
@@ -1566,7 +1624,7 @@ function IncomeForm({
         checked={value.closed}
         onChange={(closed) => setValue({ ...value, closed })}
       >
-        종료 — 이번 반기에 더 들어올 돈 없음(남은 계획 금액을 예상 잔액에 더하지
+        잠금 — 이번 반기에 더 들어올 돈 없음(남은 계획 금액을 예상 잔액에 더하지
         않습니다)
       </CheckLabel>
       <div className="nut-form-actions">
