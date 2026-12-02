@@ -42,6 +42,7 @@ import { LoadingScreen } from "../../lib/LoadingScreen";
 import "./AdminMembers.css";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
 import { PageHeader } from "@/components/ui/page-header";
+import { LiveNumber } from "@/components/ui/live-number";
 
 const ROLE_LABEL: Record<AdminMember["role"], string> = {
   admin: "admin",
@@ -280,7 +281,8 @@ export function AdminMembers() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [view, setView] = useState<"all" | "active" | "inactive">("all");
+  // 활성/비활성은 화면에서 다루지 않는다(삭제 = 비활성화, 삭제한 회원은 목록에 없다). 권한으로 나눠 본다.
+  const [view, setView] = useState<"all" | "acting" | "alumni">("all");
   // 기수 필터(여럿 고르면 그중 하나). 비어 있으면 전체.
   const [cohortFilter, setCohortFilter] = useState<string[]>([]);
   // 운영팀 필터(여럿 고르면 그중 하나라도 가진 사람). UNASSIGNED는 직책·팀이 없는 acting.
@@ -303,7 +305,7 @@ export function AdminMembers() {
     teams: [],
     initialTeams: [],
   });
-  // 기수 단위 alumni 전환 모달: 고른 기수(undefined면 닫힘).
+  // 운영 기수 변경(기수 단위 alumni 전환) 창: 고른 기수(undefined면 닫힘).
   const [alumniCohort, setAlumniCohort] = useState<number>();
   // 운영팀 칸은 고르는 즉시 저장한다. 연달아 고르면 요청이 뒤섞이지 않게 차례로 보낸다.
   const opsSaveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -381,7 +383,7 @@ export function AdminMembers() {
     confirm({
       title: `${selectedIds.length}명을 정말 삭제(비활성화)할까요?`,
       description:
-        "선택한 회원은 로그인은 되지만 모든 기능 접근이 막힙니다. 나중에 재활성화할 수 있습니다.",
+        "회원 목록에서 빠지고, 로그인해도 모든 기능 접근이 막힙니다.",
       okText: "삭제",
       danger: true,
       onConfirm: () =>
@@ -395,13 +397,12 @@ export function AdminMembers() {
   const selectedMembers =
     members?.filter((m) => selectedIds.includes(m.id)) ?? [];
   const hasAdminSelected = selectedMembers.some((m) => m.role === "admin");
-  const hasInactiveSelected = selectedMembers.some((m) => !m.active);
-  const hasActiveSelected = selectedMembers.some((m) => m.active);
 
+  const listed = (members ?? []).filter((m) => m.active);
   const viewCounts = {
-    all: members?.length ?? 0,
-    active: members?.filter((m) => m.active).length ?? 0,
-    inactive: members?.filter((m) => !m.active).length ?? 0,
+    all: listed.length,
+    acting: listed.filter((m) => m.role === "acting").length,
+    alumni: listed.filter((m) => m.role === "alumni").length,
   };
   const cohortOptions = [...new Set((members ?? []).map((m) => m.cohort ?? ""))]
     .sort((a, b) => (Number(b) || -1) - (Number(a) || -1))
@@ -461,8 +462,9 @@ export function AdminMembers() {
       )
     )
       return false;
-    if (view === "active") return m.active;
-    if (view === "inactive") return !m.active;
+    if (!m.active) return false;
+    if (view === "acting") return m.role === "acting";
+    if (view === "alumni") return m.role === "alumni";
     return true;
   });
   // 칸 머리를 누를 때마다 오름차순 → 내림차순 → 정렬 없음(기본 순서).
@@ -653,31 +655,6 @@ export function AdminMembers() {
     });
   }
 
-  function changeActiveInline(m: AdminMember, active: boolean) {
-    setEditing(null);
-    if (active === m.active) return;
-    if (active) {
-      void withBusyReload(
-        () => reactivateMembers(token!, [m.id]),
-        `${m.displayName} 님을 재활성화했습니다.`,
-        { keepSelection: true },
-      );
-      return;
-    }
-    confirm({
-      title: `${m.displayName} 님을 비활성화할까요?`,
-      description:
-        "로그인은 되지만 모든 기능 접근이 막힙니다. 나중에 재활성화할 수 있습니다.",
-      okText: "비활성화",
-      danger: true,
-      onConfirm: () =>
-        withBusyReload(
-          () => deactivateMembers(token!, [m.id]),
-          `${m.displayName} 님을 비활성화했습니다.`,
-          { keepSelection: true },
-        ),
-    });
-  }
 
   // 권한·상태 칸의 선택 메뉴. 지금 값에는 ✓를 붙인다.
   function menu<T extends string | boolean>(
@@ -709,7 +686,6 @@ export function AdminMembers() {
     { key: "member", label: sortHeader("member", "회원") },
     { key: "role", label: "권한" },
     { key: "ops", label: sortHeader("ops", "운영팀") },
-    { key: "active", label: "상태" },
     { key: "createdAt", label: sortHeader("createdAt", "가입일") },
     { key: "lastLoginAt", label: sortHeader("lastLoginAt", "최근 접속일") },
   ];
@@ -794,23 +770,6 @@ export function AdminMembers() {
             {opsRolesView(opsRoles, m)}
           </InlineCell>
         </TableCell>
-        <TableCell className="w-[100px]">
-          <InlineCell
-            editable={m.role !== "admin"}
-            open={isEditing(m.id, "active")}
-            onOpenChange={(open) => setCellOpen(m, "active", open)}
-            content={menu(
-              active,
-              [
-                { value: true, label: <Tag color="green">활성</Tag> },
-                { value: false, label: <Tag>비활성</Tag> },
-              ],
-              (value) => changeActiveInline(m, value),
-            )}
-          >
-            {active ? <Tag color="green">활성</Tag> : <Tag>비활성</Tag>}
-          </InlineCell>
-        </TableCell>
         <TableCell className="w-[150px] whitespace-nowrap tabular-nums">{formatDate(m.createdAt)}</TableCell>
         <TableCell className="w-[150px] whitespace-nowrap tabular-nums">{formatDate(m.lastLoginAt)}</TableCell>
       </TableRow>
@@ -851,7 +810,14 @@ export function AdminMembers() {
         <PageHeader
           eyebrow="관리자"
           title="회원 관리"
-          subtitle="기수, 이름, 이메일, 권한, 가입일, 최근 접속일 · 권한·운영팀·상태 칸을 누르면 그 자리에서 고칠 수 있습니다(운영팀은 고르는 즉시 저장)"
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <InviteMembersButton onDone={() => void load()} />
+              <Button type="primary" danger disabled={busy || actingCohorts.length === 0} onClick={() => setAlumniCohort(actingCohorts[0])}>
+                운영 기수 변경
+              </Button>
+            </div>
+          }
         />
 
         <AdminNav />
@@ -876,9 +842,9 @@ export function AdminMembers() {
                 setSelectedIds([]);
               }}
             >
-              <ToggleGroupItem value="all">전체 ({viewCounts.all})</ToggleGroupItem>
-              <ToggleGroupItem value="active">활성 ({viewCounts.active})</ToggleGroupItem>
-              <ToggleGroupItem value="inactive">비활성 ({viewCounts.inactive})</ToggleGroupItem>
+              <ToggleGroupItem value="all">전체 <LiveNumber value={viewCounts.all} /></ToggleGroupItem>
+              <ToggleGroupItem value="acting">액팅 <LiveNumber value={viewCounts.acting} /></ToggleGroupItem>
+              <ToggleGroupItem value="alumni">알럼나이 <LiveNumber value={viewCounts.alumni} /></ToggleGroupItem>
             </ToggleGroup>
             <MultiFilter
               className="min-w-[180px]"
@@ -902,17 +868,6 @@ export function AdminMembers() {
             />
           </div>
 
-          <div style={{ marginBottom: 16 }}>
-            <div className="flex flex-wrap gap-2">
-              <InviteMembersButton onDone={() => void load()} />
-              <Button
-                disabled={busy || actingCohorts.length === 0}
-                onClick={() => setAlumniCohort(actingCohorts[0])}
-              >
-                기수 단위로 alumni 전환
-              </Button>
-            </div>
-          </div>
 
           {selectedIds.length > 0 && (
             <div
@@ -938,20 +893,7 @@ export function AdminMembers() {
                 >
                   alumni로 변경
                 </Button>
-                {hasInactiveSelected && (
-                  <Button
-                    disabled={busy}
-                    onClick={() =>
-                      withBusyReload(
-                        () => reactivateMembers(token!, selectedIds),
-                        "선택한 회원을 재활성화했습니다.",
-                      )
-                    }
-                  >
-                    재활성화
-                  </Button>
-                )}
-                {hasActiveSelected && (
+                {selectedIds.length > 0 && (
                   <Button
                     danger
                     disabled={busy || hasAdminSelected}
@@ -985,7 +927,7 @@ export function AdminMembers() {
         <Dialog open={alumniCohort !== undefined} onOpenChange={(open) => !open && setAlumniCohort(undefined)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>기수 단위로 alumni 전환</DialogTitle>
+              <DialogTitle>운영 기수 변경</DialogTitle>
             </DialogHeader>
             <div className="flex w-full flex-col gap-2">
               <Select
@@ -1042,7 +984,7 @@ export function AdminMembers() {
                     <TriangleAlertIcon />
                     <AlertTitle className="line-clamp-none">운영팀 직책·팀원은 모두 지워집니다(노션 이력은 그대로).</AlertTitle>
                     <AlertDescription>
-                      운영 기수·홈페이지 임원·DH 발신자는 다음 acting 기수로 넘어갑니다. /pr에서 운영 기수를 직접 정해 두었다면 그 값이 우선합니다.
+                      운영 기수·홈페이지 회장단·대협 발신자는 다음 acting 기수로 넘어갑니다.
                     </AlertDescription>
                   </Alert>
                 </>

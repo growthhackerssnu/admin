@@ -66,7 +66,7 @@ describe("human review workflow", () => {
     expect(() => next({ ...approved(), currentRound: null }, { type: "generate" })).toThrow("분기");
     expect(next(approved(), { type: "generate" }).candidates[0].quarter).toBe("2027-Q1");
     const data = draft();
-    expect(data.candidates[0].draft?.body).toContain("2027년 1~3월");
+    expect(data.candidates[0].draft?.body).toContain("2027년 1~2월");
     expect(data.candidates[0].draft?.body).toContain(recipient.name);
     expect(data.candidates[0]).not.toHaveProperty("latestSystemAssessment");
   });

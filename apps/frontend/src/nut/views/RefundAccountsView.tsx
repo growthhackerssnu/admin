@@ -122,11 +122,6 @@ export default function RefundAccountsView() {
 
   return (
     <div className="nut-accounts">
-      <p className="nut-claims__intro">
-        Slack 청구서에 계좌가 없으면 청구인의 Slack 이메일로, 그것도 없으면
-        이름으로 여기서 찾아 채웁니다. 총무·관리자만 볼 수 있습니다. 활동 중인
-        회원은 계좌가 없어도 빈 칸으로 보이니 계좌만 넣으면 됩니다.
-      </p>
       <div className="nut-toolbar">
         <SearchInput
           className="nut-toolbar__search"
@@ -134,25 +129,7 @@ export default function RefundAccountsView() {
           value={query}
           onChange={setQuery}
         />
-        <span className="nut-spacer" />
-        {cohorts.length > 0 && (
-          <>
-            <PlainSelect
-              aria-label="불러올 기수"
-              value={picked ?? cohorts[0]}
-              onChange={setPicked}
-              options={cohorts.map((cohort) => ({
-                value: cohort,
-                label: cohort,
-              }))}
-              triggerClassName="min-w-24"
-            />
-            <Button icon={<UserPlus size={14} aria-hidden />} onClick={loadCohort}>새 기수 불러오기</Button>
-          </>
-        )}
-        <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>계좌</Button>
       </div>
-      {adding && <AccountForm cohorts={cohorts} onDone={() => setAdding(false)} />}
       {visible.length === 0 ? (
         <p className="nut-empty">
           {query ? "찾는 사람이 없습니다." : "등록된 환급 계좌가 없습니다."}

@@ -228,7 +228,6 @@ export default function SiteEditor() {
           title="홈페이지"
           subtitle={
             <>
-              페이지에서 점선 칸 글자를 눌러 바로 고치고, 이미지는 눌러 바꿉니다 · 저장은 초안으로 ·{" "}
               {savedAt ? `마지막 저장 ${stamp(savedAt)}` : "아직 저장 안 함"}
             </>
           }
