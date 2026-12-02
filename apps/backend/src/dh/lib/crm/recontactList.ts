@@ -23,6 +23,8 @@ export type RecontactItem = {
 };
 
 const RANK = { project: 0, meeting: 1, reply: 2 } as const;
+// 우리 학회 자체(GH X GH 같은 내부 프로젝트)는 연락할 기업이 아니다.
+const OWN_ORG = /^(그로스\s?해커스|growth\s?hackers)/i;
 
 /** 유의미한 컨택만 남겨 기업마다 하나로 묶는다. 프로젝트 > 미팅 > 답장, 같은 급이면 최근 것. */
 export function recontactList(
@@ -33,7 +35,7 @@ export function recontactList(
   const best = new Map<string, RecontactItem & { at: number }>();
   const blocked = new Set(contacts.filter((c) => c.recontactOn && c.recontactOn > today).map((c) => c.companyId));
   const put = (item: RecontactItem & { at: number }) => {
-    if (contactedNow.has(item.company.id) || blocked.has(item.company.id)) return;
+    if (contactedNow.has(item.company.id) || blocked.has(item.company.id) || OWN_ORG.test(item.company.name.trim())) return;
     const prev = best.get(item.company.id);
     if (!prev || RANK[item.reason] < RANK[prev.reason] || (RANK[item.reason] === RANK[prev.reason] && item.at > prev.at))
       best.set(item.company.id, { ...item, counterpart: item.counterpart ?? prev?.counterpart ?? null });
