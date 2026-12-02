@@ -29,6 +29,8 @@ export const POST = withListupApiHandler<{ outreachId: string }>(async (req, { m
     const sendable = await loadSendable(tx, params.outreachId, input);
     await markOutreachSent(tx, sendable, input.expectedVersion, member.id, sentAt);
     const sent = await createSentSnapshot(tx, sendable, member.id, sentAt, "sent");
+    // 밖에서 보내고 기록했으면 남은 메일 보내기 예약은 지운다.
+    await tx.dhScheduledSend.deleteMany({ where: { outreachId: params.outreachId } });
     return { status: 201, body: { data: sentMessageBody(sent, input.expectedVersion) } };
   });
 });

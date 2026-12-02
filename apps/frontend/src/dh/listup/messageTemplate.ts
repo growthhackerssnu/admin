@@ -9,7 +9,11 @@ export function projectSchedule(quarter: string) {
   const match = /^(\d{4})-Q([1-4])$/.exec(quarter);
   if (!match) throw new Error(`Invalid target quarter: ${quarter}`);
   const year = Number(match[1]);
-  const first = (Number(match[2]) - 1) * 3 + 1;
+  const quarterNo = Number(match[2]);
+  const first = (quarterNo - 1) * 3 + 1;
+  // 방학 분기(1Q·3Q)는 두 달, 학기 분기는 석 달 — 서버 quarterSchedule(dh/config/humanReviewMessageTemplate.ts)과 같다.
+  const last = first + (quarterNo % 2 === 1 ? 1 : 2);
+  const nextQuarter = quarterNo === 4 ? 1 : quarterNo + 1;
   const previousYear = first === 1 ? year - 1 : year;
   const previousMonth = first === 1 ? 12 : first - 1;
   const nextYear = first === 10 ? year + 1 : year;
@@ -17,11 +21,11 @@ export function projectSchedule(quarter: string) {
   // Week 5 is replaced by the last week when that month has only four weeks.
   const days = new Date(Date.UTC(previousYear, previousMonth, 0)).getUTCDate();
   return {
-    period: `${year}년 ${first}~${first + 2}월`,
+    period: `${year}년 ${first}~${last}월`,
     kickoff: `${previousYear}년 ${previousMonth}월 4주차~${days > 28 ? "5주차" : "마지막 주"}`,
     interim: `${year}년 ${first + 1}월 1~2주차`,
-    final: `${year}년 ${first + 2}월 3~4주차`,
-    next: `${nextYear}년 ${nextMonth}~${nextMonth + 1}월`,
+    final: `${year}년 ${last}월 3~4주차`,
+    next: `${nextYear}년 ${nextMonth}~${nextMonth + (nextQuarter % 2 === 1 ? 1 : 2)}월`,
   };
 }
 

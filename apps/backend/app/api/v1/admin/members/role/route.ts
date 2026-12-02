@@ -175,6 +175,19 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
     };
   });
 
+  // 운영 기수 변경(기수 단위 alumni 전환): 예전에 홈페이지 편집에서 정해 둔 운영 기수(content.term)가 있으면 그게 이겨서
+  // 홈페이지 회장단·대협 발신자가 옛 기수에 남는다 — 지워서 남은 acting 기수를 따르게 한다(공개본·초안 모두).
+  if (change.role === "alumni" && change.cohort !== undefined) {
+    const rows = await prisma.prSiteContent.findMany({ where: { key: { in: ["home", "home:draft"] } } });
+    for (const row of rows) {
+      const data = row.data as Record<string, unknown> | null;
+      if (data && typeof data === "object" && "term" in data) {
+        const { term: _old, ...rest } = data;
+        await prisma.prSiteContent.update({ where: { key: row.key }, data: { data: rest as object } });
+      }
+    }
+  }
+
   if (change.role === "acting") {
     await pushOpsRolesToNotion(change.memberIds);
     // 노션 "직책"으로 순서를 매기는 그핵드인·홈페이지 명단 캐시를 비운다 — 안 비우면 칩은 바뀌었는데

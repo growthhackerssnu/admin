@@ -83,6 +83,8 @@ export interface Candidate {
   quarter: string | null;
   draft: Draft | null;
   sent: Sent[];
+  /** 메일 보내기 예약(이메일 수신자). failed면 보내지 않은 사유가 error에. */
+  scheduledSend?: { scheduledAt: string; status: "scheduled" | "sending" | "failed"; error: string | null } | null;
   version: number;
   outreachId?: string | null;
   outreachVersion?: number | null;
@@ -150,6 +152,9 @@ export type CandidateCommand =
   | { type: "approveDraft" }
   /** direct: 이메일 수신자에게 admin@ghsnu.com Gmail로 바로 보내고 기록한다(분기 학회소개서 첨부). 없으면 '발송 완료 표시'(기록만). */
   | { type: "send"; direct?: boolean }
+  /** 메일 보내기 예약(at: ISO 시각). */
+  | { type: "schedule"; at: string }
+  | { type: "cancelSchedule" }
   /** 미배정 큐로 돌려놓는다(검토를 끝내기 전, 메시지 업무가 없을 때). */
   | { type: "unassign" }
   /** 잘못 누른 발송 완료를 되돌린다. 회신을 기록하기 전, 열린 회차에서만 된다. */

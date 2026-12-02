@@ -338,8 +338,10 @@ export default function ReviewWorkspace({
   const maxPage = Math.max(1, Math.ceil(filtered.length / 10));
   const currentPage = Math.min(page, maxPage);
   const rows = filtered.slice((currentPage - 1) * 10, currentPage * 10);
+  // 고른 기업이 지금 필터(상태·담당자·검색)에 없으면 붙잡지 않는다 — 필터를 바꿨는데 이전 기업이 계속 열려 있던 문제.
+  const selectedInView = selected && filtered.some((item) => item.id === selected.id) ? selected : undefined;
   const focused =
-    selected ?? (params.get("candidate") === "none" ? undefined : rows[0]);
+    selectedInView ?? (params.get("candidate") === "none" ? undefined : rows[0]);
   const openMessage = (id: string) =>
     navigate({ message: null, candidate: id, view: "review", owner: candidates.find(item => item.id === id)?.owner?.id === actor.id ? params.get("owner") : "all" });
   const changeTab = (next: HistoryTab) => navigate({

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     outreachOutcomeEvent: { create: vi.fn() },
     sentMessage: { create: vi.fn() },
     engagement: { upsert: vi.fn() },
+    dhScheduledSend: { deleteMany: vi.fn() },
   },
 }));
 

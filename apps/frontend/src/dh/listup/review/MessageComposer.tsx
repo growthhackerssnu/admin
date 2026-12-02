@@ -1,6 +1,9 @@
 import { formatStamp } from "@/lib/date";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Clock } from "lucide-react";
 import { MessageDraftEditor } from "./MessageDraftEditor";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
@@ -369,10 +372,31 @@ export function MessageComposer({
                   >
                     본문 복사
                   </Button>
+                  {candidate.recipient?.channel === "email" && candidate.scheduledSend?.status !== "failed" && candidate.scheduledSend && (
+                    <span className="mc-scheduled" role="status">
+                      {candidate.scheduledSend.status === "sending" ? "예약 메일 보내는 중…" : `예약됨 · ${scheduleLabel(candidate.scheduledSend.scheduledAt)}`}
+                      {candidate.scheduledSend.status === "scheduled" && (
+                        <Button size="sm" variant="ghost" disabled={locked} onClick={() => void change(candidate, { type: "cancelSchedule" })}>
+                          예약 취소
+                        </Button>
+                      )}
+                    </span>
+                  )}
+                  {candidate.scheduledSend?.status === "failed" && (
+                    <span className="mc-scheduled mc-scheduled--failed" role="alert">
+                      예약 메일을 보내지 않았습니다 · {candidate.scheduledSend.error}
+                    </span>
+                  )}
+                  {candidate.recipient?.channel === "email" && (!candidate.scheduledSend || candidate.scheduledSend.status === "failed") && (
+                    <SchedulePicker
+                      disabled={locked || !copyable || needsInput}
+                      onPick={(at) => void change(candidate, { type: "schedule", at })}
+                    />
+                  )}
                   {candidate.recipient?.channel === "email" && (
                     <Button
                       size="sm"
-                      disabled={locked || !copyable || needsInput}
+                      disabled={locked || !copyable || needsInput || candidate.scheduledSend?.status === "sending"}
                       onClick={async () => {
                         if (
                           await confirm(
@@ -411,5 +435,52 @@ export function MessageComposer({
         </footer>
       )}
     </section>
+  );
+}
+
+const scheduleLabel = (iso: string) =>
+  new Intl.DateTimeFormat("ko-KR", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+
+/** 가장 가까운 평일 오전 9시(현지 시각) — 오늘 9시 전이고 평일이면 오늘, 아니면 다음 평일. datetime-local 형식. */
+export function nextWeekdayNine(now = new Date()) {
+  const d = new Date(now);
+  d.setHours(9, 0, 0, 0);
+  if (d.getTime() <= now.getTime() + 60_000) d.setDate(d.getDate() + 1);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T09:00`;
+}
+
+/** 메일 보내기 예약: 날짜·시각을 고르면 그 시각에 서버가 보낸다. */
+function SchedulePicker({ disabled, onPick }: { disabled: boolean; onPick: (iso: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(() => nextWeekdayNine());
+  const at = new Date(value);
+  const valid = !Number.isNaN(at.getTime()) && at.getTime() > Date.now() + 60_000;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="outline" disabled={disabled}>
+          <Clock size={14} aria-hidden />
+          예약
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="mc-schedule">
+        <label>
+          보낼 시각
+          <Input type="datetime-local" value={value} onChange={(event) => setValue(event.target.value)} />
+        </label>
+        <Button
+          size="sm"
+          disabled={!valid}
+          onClick={() => {
+            onPick(at.toISOString());
+            setOpen(false);
+          }}
+        >
+          {valid ? `${scheduleLabel(at.toISOString())}에 보내기` : "지금 이후 시각을 고르세요"}
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }

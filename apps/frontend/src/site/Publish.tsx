@@ -121,7 +121,6 @@ export default function Publish() {
         <PageHeader
           eyebrow="PR"
           title="미리보기·공개"
-          subtitle="페이지 변경은 공개 전 홈페이지(staging.ghsnu.com)를 확인하고 관리자·PR 팀장이 공개합니다. 프로필·프로젝트 변경은 PR팀이 승인합니다."
           actions={
             tab === "pages" && saved?.canPublish ? (
               <ConfirmDialog

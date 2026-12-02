@@ -1,0 +1,8 @@
+/* LiveNumber: 바뀌는 숫자 칩. 브랜드 파랑을 옅게 깔고 숫자는 고정폭, 앞에 작은 점. */
+.live-number {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ds-brand-500) 14%, transparent);
+  color: color-mix(in srgb, var(--ds-brand-500) 70%, var(--foreground));
+  font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1.6; white-space: nowrap;
+}
+.live-number__dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.8; }

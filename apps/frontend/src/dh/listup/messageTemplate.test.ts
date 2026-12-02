@@ -12,11 +12,11 @@ import { initialState } from "./fixtures";
 describe("공통 컨택 메시지 템플릿", () => {
   it("목표 분기 일정과 연도 경계를 계산한다", () => {
     expect(projectSchedule("2027-Q1")).toEqual({
-      period: "2027년 1~3월",
+      period: "2027년 1~2월",
       kickoff: "2026년 12월 4주차~5주차",
       interim: "2027년 2월 1~2주차",
-      final: "2027년 3월 3~4주차",
-      next: "2027년 4~5월",
+      final: "2027년 2월 3~4주차",
+      next: "2027년 4~6월",
     });
     expect(projectSchedule("2026-Q4").next).toBe("2027년 1~2월");
     expect(projectSchedule("2026-Q2").kickoff).toBe("2026년 3월 4주차~5주차");
@@ -63,9 +63,9 @@ describe("공통 컨택 메시지 템플릿", () => {
       contactMessage(sampleCompanies[0], "2026-Q4", []).body +
       "\n직접 수정한 제안";
     const after = changeMessageQuarter(before, "2026-Q4", "2027-Q1");
-    expect(after).toContain("2027년 1~3월");
+    expect(after).toContain("2027년 1~2월");
     expect(after).toContain("2026년 12월 4주차~5주차");
-    expect(after).toContain("2027년 4~5월");
+    expect(after).toContain("2027년 4~6월");
     expect(after).not.toContain("2026년 10~12월");
     expect(after).toContain("직접 수정한 제안");
   });

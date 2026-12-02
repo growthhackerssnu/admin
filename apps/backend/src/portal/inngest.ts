@@ -1,6 +1,7 @@
 import { inngest } from "@/dh/inngest/client";
 import { syncNotionMembers } from "@/portal/lib/notionMemberSync";
 import { triageInbox } from "@/dh/lib/mailTriage";
+import { sendDueScheduled } from "@/dh/lib/humanReview/emailSend";
 
 // 10분마다 노션 People DB와 회원·운영팀 직책을 맞춘다(notionMemberSync.ts). 노션에는 바뀐 걸
 // 알려주는 쪽이 없어서 주기적으로 읽는다 — 300여 명이라 노션 호출은 한 번에 서너 번이다.
@@ -15,4 +16,11 @@ export const mailTriageCron = inngest.createFunction(
   { id: "dh-mail-triage", retries: 1, concurrency: { limit: 1 } },
   { cron: "*/5 * * * *" },
   async ({ step }) => step.run("triage-inbox", () => triageInbox()),
+);
+
+// 대협 '메일 보내기' 예약: 시각이 된 것을 보낸다(1분마다, 한 번에 하나만).
+export const scheduledSendCron = inngest.createFunction(
+  { id: "dh-scheduled-send", retries: 0, concurrency: { limit: 1 } },
+  { cron: "* * * * *" },
+  async ({ step }) => step.run("send-due", () => sendDueScheduled()),
 );

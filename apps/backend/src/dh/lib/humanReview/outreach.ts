@@ -103,6 +103,10 @@ export async function getHumanOutreachDetail(tx: Prisma.TransactionClient, outre
       createdAt: sent.createdAt.toISOString(),
       recordedById: sent.recordedById,
     } : null,
+    // 메일 보내기 예약(있으면). failed면 보내지 않은 사유가 error에.
+    scheduledSend: await tx.dhScheduledSend
+      .findUnique({ where: { outreachId: row.id } })
+      .then((s) => (s ? { scheduledAt: s.scheduledAt.toISOString(), status: s.status, error: s.error } : null)),
     latestOutcome: outcome ? {
       status: outcome.toStatus,
       note: outcome.note,
