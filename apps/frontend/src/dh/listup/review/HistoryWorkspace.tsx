@@ -624,7 +624,7 @@ export function HistoryWorkspace({
               <span className="hw-top-meta">
                 {repository.mode === "mock" && <WorkspaceStatus className="hw-mock-label">목업 데이터</WorkspaceStatus>}
                 {repository.mode === "preview" ? "개발용 예시 데이터" : ""}
-                {data?.round && <span>대협봇 회차 {quarterLabel(data.round.quarter)}</span>}
+                {data?.round && <span>수주 분기 {quarterLabel(data.round.quarter)}</span>}
               </span>
             )
           }
@@ -1381,7 +1381,7 @@ export function HistoryWorkspace({
                     </ol>
                   </section>
                 </div>
-                {/* 대협봇 메시지는 수주 회차가 열려 있거나 이미 이번 작업이 있을 때만 쓸 수 있다. 못 쓰면 단추 대신 이유만 짧게. */}
+                {/* 대협봇 메시지는 수주 분기가 열려 있거나 이미 이번 작업이 있을 때만 쓸 수 있다. 못 쓰면 단추 대신 이유만 짧게. */}
                 {selected.work || data.round ? (
                   <footer className="hw-composer-footer">
                     <Button disabled={actionPending} onClick={() => (selected.work ? setMode("compose") : void start())}>
@@ -1397,8 +1397,8 @@ export function HistoryWorkspace({
                 ) : (
                   <footer className="hw-composer-footer hw-footer-note">
                     <p className="hw-muted">
-                      대협봇 메시지는 수주 회차가 열려 있을 때 쓸 수 있어요.{" "}
-                      {data.canManage ? <Link to="/dh/settings">대협 설정에서 회차 열기</Link> : "팀장에게 회차를 열어 달라고 해 주세요."}
+                      대협봇 메시지는 수주 분기가 열려 있을 때 쓸 수 있어요.{" "}
+                      {data.canManage ? <Link to="/dh/settings">대협 설정에서 수주 분기 열기</Link> : "팀장에게 수주 분기를 열어 달라고 해 주세요."}
                     </p>
                   </footer>
                 )}

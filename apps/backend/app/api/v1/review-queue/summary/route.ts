@@ -33,12 +33,21 @@ export const GET = withListupApiHandler(async (_req, { member }) => {
       ? prisma.outreach.groupBy({ by: ["ownerId"], where: { acquisitionRoundId: round.id, sendStatus: "sent" }, _count: true })
       : Promise.resolve([] as Array<{ ownerId: string | null; _count: number }>),
   ]);
-  const ownerIds = [...new Set([...byOwner.map((r) => r.reviewOwnerId!), ...sentByOwner.flatMap((r) => (r.ownerId ? [r.ownerId] : []))])];
-  const [nameRows, people] = await Promise.all([
+  // 배정할 수 있는 팀원(액팅 대외협력 팀원)은 아직 배정이 없어도 표에 나온다 — 표에서 바로 골라 배정한다.
+  const assignableMembers = await prisma.member.findMany({
+    where: { active: true, role: "acting", opsRoles: { some: { opsRole: "external_member" } } },
+    select: { id: true },
+  });
+  const assignableIds = new Set(assignableMembers.map((m) => m.id));
+  const ownerIds = [...new Set([...assignableIds, ...byOwner.map((r) => r.reviewOwnerId!), ...sentByOwner.flatMap((r) => (r.ownerId ? [r.ownerId] : []))])];
+  const [nameRows, people, cohortRows] = await Promise.all([
     prisma.member.findMany({ where: { id: { in: ownerIds } }, select: { id: true, displayName: true } }),
     memberPeople(ownerIds),
+    prisma.peopleDirectory.findMany({ where: { claimedByMemberId: { in: ownerIds } }, select: { claimedByMemberId: true, cohort: true } }),
   ]);
   const names = new Map(nameRows.map((m) => [m.id, m.displayName]));
+  const cohorts = new Map(cohortRows.map((row) => [row.claimedByMemberId!, row.cohort]));
+  const cohortNo = (cohort: string | null) => Number(cohort?.match(/\d+/)?.[0] ?? Number.POSITIVE_INFINITY);
   const members = ownerIds
     .map((id) => {
       const count = (statuses: string[]) => byOwner.filter((r) => r.reviewOwnerId === id && statuses.includes(r.reviewStatus ?? "unreviewed")).reduce((n, r) => n + r._count, 0);
@@ -46,6 +55,8 @@ export const GET = withListupApiHandler(async (_req, { member }) => {
         memberId: id,
         name: names.get(id) ?? "(알 수 없음)",
         photo: people.get(id)?.photo ?? null,
+        cohort: cohorts.get(id) ?? null,
+        assignable: assignableIds.has(id),
         unreviewed: count(["unreviewed"]),
         reviewing: count(["reviewing"]),
         approved: count(["approved"]),
@@ -54,7 +65,8 @@ export const GET = withListupApiHandler(async (_req, { member }) => {
       };
     })
     .map((m) => ({ ...m, total: m.unreviewed + m.reviewing + m.approved + m.rejected }))
-    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "ko"));
+    // 기수 순, 같은 기수 안에서는 이름 순.
+    .sort((a, b) => cohortNo(a.cohort) - cohortNo(b.cohort) || a.name.localeCompare(b.name, "ko"));
   return {
     body: {
       data: {

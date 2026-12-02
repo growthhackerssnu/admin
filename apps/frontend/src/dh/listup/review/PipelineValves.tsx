@@ -56,7 +56,8 @@ export function PipelineValves({
     paused: boolean;
     detail: ReactNode;
     cost: ReactNode;
-    onToggle: () => void;
+    // 없으면 보류할 수 없는 단계(자동 제외).
+    onToggle?: () => void;
     extra?: ReactNode;
   }) => (
     <li className="uw-valve" data-paused={opts.paused || undefined}>
@@ -73,7 +74,7 @@ export function PipelineValves({
         <span className="uw-valve-cost">{opts.cost}</span>
       </div>
       {opts.extra}
-      {canManage && (
+      {canManage && opts.onToggle && (
         <Button variant="outline" size="sm" disabled={busy} onClick={opts.onToggle}>
           {opts.paused ? "진행" : "보류"}
         </Button>
@@ -86,7 +87,7 @@ export function PipelineValves({
       <div className="uw-ops-section-head">
         <div>
           <h2 id="uw-ops-valves-title">대협봇 파이프라인</h2>
-          <p>단계마다 진행·보류할 수 있습니다. 보류해도 이미 쌓인 후보와 진행 중인 조사는 그대로입니다.</p>
+          <p>수집과 조사는 보류할 수 있습니다. 자동 제외는 비용이 없어 늘 돕니다. 보류해도 이미 쌓인 후보와 진행 중인 조사는 그대로입니다.</p>
         </div>
         {!summary.pipelineEnabled && <WorkspaceStatus tone="neutral">서버 일정 꺼짐 · 활성화되면 시작</WorkspaceStatus>}
       </div>
@@ -108,10 +109,9 @@ export function PipelineValves({
           no: 2,
           title: "자동 제외",
           when: "수집 직후 · TIPS 산업분류와 기업 소개로 하드웨어·소재·바이오 등 제외",
-          paused: summary.exclusionPaused === true,
+          paused: false,
           detail: <span>지금까지 제외 <LiveNumber value={summary.autoExcluded} unit="곳" /></span>,
           cost: "비용 없음(규칙)",
-          onToggle: () => void change({ exclusionPaused: !summary.exclusionPaused }),
         })}
         {step({
           no: 3,

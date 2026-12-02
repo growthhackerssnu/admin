@@ -146,8 +146,18 @@
 
 /* 검토 큐와 배정: 팀원별 배정 표(다른 표와 같은 WorkspaceTable). 위 숫자들과 띄운다. */
 .uw-ops-member-stats-wrap { margin-top: var(--ds-space-8, 32px); }
-.uw-ops-member-stats span.uw-num { display: block; text-align: right; }
-.uw-ops-member-stats td.uw-num { text-align: right; font-variant-numeric: tabular-nums; }
+/* 숫자 칸은 모두 같은 폭에 가운데 정렬 — 긴 머리글(이번 분기 발송)만 튀지 않게. */
+.uw-ops-member-stats table { table-layout: fixed; width: 100%; }
+.uw-ops-member-stats th:has(span.uw-num) { width: 11%; }
+.uw-ops-member-stats th:first-child { width: 40px; }
+.uw-ops-member-stats span.uw-num { display: block; text-align: center; }
+.uw-ops-member-stats td.uw-num { text-align: center; font-variant-numeric: tabular-nums; }
+.uw-ops-member-stats input[type="checkbox"] { display: block; margin: 0; accent-color: var(--ds-action-primary); width: var(--ds-space-4); height: var(--ds-space-4); cursor: pointer; }
+.uw-ops-cohort { color: var(--ds-gray-700); }
+.uw-ops-assign { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--layout-control-gap) var(--layout-group-gap); margin-top: var(--layout-group-gap); }
+.uw-ops-assign [data-slot="field"] { width: auto; align-items: center; }
+.uw-ops-assign input[type="number"] { width: 80px; }
+.uw-ops-assign > span { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .uw-brochure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 .uw-brochure__file { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 .uw-ops-members__all { font-weight: 600; padding-right: var(--layout-group-gap); border-right: 1px solid var(--border); }
