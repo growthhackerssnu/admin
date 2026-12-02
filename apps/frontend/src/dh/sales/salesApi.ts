@@ -261,10 +261,10 @@ export class SalesApi {
   members() {
     this.people ??= Promise.all([
       this.api.request<{ userId: string; displayName: string }>("/me"),
-      this.api.request<{ items: { id: string; displayName: string; photo: string | null }[] }>("/members?team=external"),
+      this.api.request<{ items: { id: string; displayName: string; photo: string | null; lead?: boolean }[] }>("/members?team=external"),
     ]).then(([me, team]) => ({
       me: { id: me.data.userId, name: me.data.displayName },
-      members: team.data.items.map((m) => ({ id: m.id, name: m.displayName, photo: m.photo })),
+      members: team.data.items.map((m) => ({ id: m.id, name: m.displayName, photo: m.photo, lead: m.lead })),
     }));
     return this.people;
   }
@@ -291,6 +291,7 @@ export class SalesApi {
 export const salesPath = {
   home: (season?: string) => `/dh/sales${season ? `?season=${encodeURIComponent(season)}` : ""}`,
   pipeline: (season?: string) => `/dh/sales/pipeline${season ? `?season=${encodeURIComponent(season)}` : ""}`,
+  recontact: (season?: string) => `/dh/sales/recontact${season ? `?season=${encodeURIComponent(season)}` : ""}`,
   deal: (companyId: string, id: string) => `/dh/sales/deal?company=${encodeURIComponent(companyId)}&id=${encodeURIComponent(id)}`,
   /** 기업 페이지: 그 기업의 가장 최근 컨택 상세(SalesDeal이 고른다). */
   company: (companyId: string) => `/dh/sales/deal?company=${encodeURIComponent(companyId)}`,

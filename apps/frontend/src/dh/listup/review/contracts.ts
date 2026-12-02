@@ -15,6 +15,8 @@ export interface Actor {
   name: string;
   /** 그핵드인 프로필 사진. 프로필을 인증하지 않았으면 없다. */
   photo?: string | null;
+  /** 대외협력팀장. 재수주 컨택의 기본 담당자다(담당자 고르기 목록에서만 온다). */
+  lead?: boolean;
 }
 export interface Recipient {
   name: string;

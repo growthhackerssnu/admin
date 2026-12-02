@@ -9,6 +9,7 @@ import { createPreviewSettingsRepository } from "./previewSettings";
 import { LiveHistoryRepository } from "./liveHistoryRepository";
 import { SalesHome } from "../../sales/SalesHome";
 import { SalesPipeline } from "../../sales/SalesPipeline";
+import { SalesRecontact } from "../../sales/SalesRecontact";
 import { SalesDeal } from "../../sales/SalesDeal";
 import { companyListKind, legacySalesRedirect, lensOf } from "../../sales/salesRoutes";
 import { salesPath } from "../../sales/salesApi";
@@ -47,5 +48,6 @@ export default function LiveReviewWorkspace() {
   if (params.get("view") === "sales") return <SalesHome />;
   if (params.get("view") === "sales-pipeline" && lensOf(params) === "board") return <SalesPipeline />;
   if (params.get("view") === "sales-deal") return <SalesDeal />;
+  if (params.get("view") === "sales-recontact") return <SalesRecontact />;
   return <ReviewWorkspace repository={repository} liveHistoryRepository={historyRepository} />;
 }

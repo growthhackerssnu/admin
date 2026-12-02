@@ -29,7 +29,10 @@ describe("재컨택할 곳", () => {
         { ...base, companyId: "now", hadMeeting: true },
         { ...base, companyId: "later", hadMeeting: true, recontactOn: new Date("2027-03-01") },
       ],
-      [{ companyId: "proj", companyName: "사운독", season: "25-4Q", contactId: null }],
+      [
+        { companyId: "proj", companyName: "사운독", season: "25-4Q", contactId: null },
+        { companyId: "gh", companyName: "그로스해커스", season: "26-3Q", contactId: null },
+      ],
       { contactedNow: new Set(["now"]), today },
     );
     expect(list.map((i) => i.company.id)).toEqual(["proj"]);

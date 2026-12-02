@@ -5,6 +5,7 @@ import { useLocation, useNavigate, useSearchParams, type NavigateOptions } from 
 //   /dh/discovery               신규 기업 발굴(안의 보기: ?view=messages·collection)
 //   /dh/sales                   수주 관리 · 오늘 할 일
 //   /dh/sales/pipeline          파이프라인(시즌 보드, ?lens=companies면 기업 목록)
+//   /dh/sales/recontact         재컨택할 곳(지난 기업 다시 연락)
 //   /dh/sales/deal              컨택 상세(?company=&id=)
 //   /dh/settings                대협 설정(?section=)
 //   /dh/projects(/:id)          프로젝트(라우트는 main.tsx)
@@ -14,6 +15,7 @@ import { useLocation, useNavigate, useSearchParams, type NavigateOptions } from 
 const PATH_OF_VIEW: Record<string, string> = {
   sales: "/dh/sales",
   "sales-pipeline": "/dh/sales/pipeline",
+  "sales-recontact": "/dh/sales/recontact",
   "sales-deal": "/dh/sales/deal",
   settings: "/dh/settings",
 };

@@ -13,6 +13,7 @@ import {
   stageInputOf,
   updateEngagementInput,
   createCounterpartContact,
+  externalLeadId,
 } from "@/dh/lib/crm/engagement";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -42,6 +43,11 @@ export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, 
       throw new ApiError("VALIDATION_ERROR", "목표 분기를 다시 선택해주세요.");
     if (input.newCounterpart)
       input.counterpartContactId = (await createCounterpartContact(tx, current.companyId, input.newCounterpart)).id;
+    // 이전 시즌 컨택을 다른 시즌으로 넘기면(이어서 수주) 대외협력팀장의 몫이 된다. 담당자를 함께 정했으면 그 값.
+    if (!input.ownerId && input.targetQuarterId && current.targetQuarterId && input.targetQuarterId !== current.targetQuarterId) {
+      const lead = await externalLeadId(tx);
+      if (lead) input.ownerId = lead;
+    }
     await tx.engagement.update({
       where: { id: current.id },
       data: {

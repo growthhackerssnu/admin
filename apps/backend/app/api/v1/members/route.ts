@@ -2,7 +2,7 @@ import { withApiHandler } from "@/dh/lib/apiHandler";
 import { listBody } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
-import { externalTeamWhere } from "@/dh/lib/crm/engagement";
+import { externalLeadId, externalTeamWhere } from "@/dh/lib/crm/engagement";
 
 // GET /members?active&team
 // 담당자 선택용 짧은 목록이라 페이지네이션하지 않는다 — page는 형식을 맞추기 위해 싣는다.
@@ -12,7 +12,7 @@ export const GET = withApiHandler(async (req) => {
   const activeOnly = searchParams.get("active") !== "false";
   const externalTeam = searchParams.get("team") === "external";
 
-  const [members, photo] = await Promise.all([
+  const [members, photo, leadId] = await Promise.all([
     prisma.member.findMany({
       where: externalTeam
         ? externalTeamWhere
@@ -21,6 +21,7 @@ export const GET = withApiHandler(async (req) => {
       orderBy: { displayName: "asc" },
     }),
     loadPhotoFinder(),
+    externalTeam ? externalLeadId(prisma) : Promise.resolve(null),
   ]);
 
   return {
@@ -30,6 +31,8 @@ export const GET = withApiHandler(async (req) => {
         id: m.id,
         displayName: m.displayName,
         photo: m.claimedPersonEntry ? photo(m.claimedPersonEntry.notionPageId) : null,
+        // 대외협력팀장: 재수주 컨택의 기본 담당자.
+        lead: m.id === leadId,
       })),
       null,
     ),

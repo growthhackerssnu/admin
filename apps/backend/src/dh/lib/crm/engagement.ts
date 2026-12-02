@@ -260,6 +260,24 @@ export const externalTeamWhere: Prisma.MemberWhereInput = {
   opsRoles: { some: { opsRole: { in: ["external_lead", "external_member"] } } },
 };
 
+/**
+ * 지금 대외협력팀장(재수주·이전 시즌에서 넘어온 컨택의 기본 담당자). 팀장 권한이 여럿이면(다음 기수 팀장이 미리 있는 때)
+ * 기수가 가장 앞선 사람 — 지금 운영 기수의 팀장이다.
+ */
+export async function externalLeadId(db: Pick<Tx, "member" | "peopleDirectory">): Promise<string | null> {
+  const leads = await db.member.findMany({
+    where: { active: true, opsRoles: { some: { opsRole: "external_lead" } } },
+    select: { id: true, displayName: true },
+  });
+  if (leads.length <= 1) return leads[0]?.id ?? null;
+  const cohorts = await db.peopleDirectory.findMany({
+    where: { claimedByMemberId: { in: leads.map((l) => l.id) } },
+    select: { claimedByMemberId: true, cohort: true },
+  });
+  const cohortOf = (id: string) => Number(cohorts.find((c) => c.claimedByMemberId === id)?.cohort.match(/\d+/)?.[0] ?? Infinity);
+  return [...leads].sort((a, b) => cohortOf(a.id) - cohortOf(b.id) || a.displayName.localeCompare(b.displayName, "ko"))[0]!.id;
+}
+
 /** 담당자·사전조사 담당자로 새로 고른 사람이 모두 지금 대외협력 팀원(팀장 포함)인지 확인한다. */
 export async function assertExternalTeam(db: Pick<Tx, "member">, memberIds: string[]) {
   const ids = [...new Set(memberIds)];

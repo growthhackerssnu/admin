@@ -11,20 +11,16 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
-import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PersonName } from "@/components/ui/person-avatar";
-import { LiveNumber } from "@/components/ui/live-number";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
-import { localDate } from "../listup/review/crm";
 import { AssignDialog, NextActionDialog, copyText } from "./SalesDialogs";
-import { PrioritySelect, SeasonPicker, GoalCard, SalesTabs } from "./SalesParts";
+import { SeasonPicker, GoalCard, SalesTabs } from "./SalesParts";
 import {
   actionOf,
   meetingLabel,
   salesPath,
   sectionMeta,
   sectionRule,
-  shortSource,
   templates,
   whenOf,
   type Deal,
@@ -36,16 +32,18 @@ const SHOW = 5;
 // ① 오늘 할 일 — 대외협력 → 수주 관리의 첫 탭(파이프라인·기업 탭과 함께). 시즌 목표·퍼널과 규칙으로 고른 할 일 칸(기한 지남·미팅 준비·미팅 후속·멈춘 곳).
 export function SalesHome() {
   const role = useAppRole();
-  const { api, board, setBoard, error, reload, season, pickSeason, people } = useSales();
+  const { api, board, error, reload, season, pickSeason, people } = useSales();
   const [done, setDone] = useState<Deal | null>(null);
   const [assign, setAssign] = useState<Deal | null>(null);
   const [adding, setAdding] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  const [showAllRehire, setShowAllRehire] = useState(false);
 
   const byId = new Map(board?.deals.map((d) => [d.id, d]));
-  const sections = board?.sections.map((s) => ({ ...s, deals: s.ids.map((id) => byId.get(id)!).filter(Boolean) })) ?? [];
+  // 오늘 할 일은 지금 움직일 것만: 멈춘 곳(다음 할 일 없음)은 파이프라인에서 정리한다.
+  const sections = (board?.sections ?? [])
+    .filter((s) => s.key !== "stale")
+    .map((s) => ({ ...s, deals: s.ids.map((id) => byId.get(id)!).filter(Boolean) }))
+    .filter((s) => s.deals.length > 0);
   // 탭 숫자 = '기한 지남 · 오늘' 칸(사이드바 배지와 같은 규칙). 미팅 준비·후속·멈춘 곳은 각 칸에만 센다.
   const dueCount = sections.find((s) => s.key === "today")?.deals.length ?? 0;
   const photoOf = (id: string) => people?.members.find((m) => m.id === id)?.photo;
@@ -84,6 +82,7 @@ export function SalesHome() {
         {board && (
           <>
             <GoalCard
+              compact
               board={board}
               onSaveSettings={async (next) => {
                 try {
@@ -98,6 +97,7 @@ export function SalesHome() {
             />
             <div className="sales-columns">
               <div className="sales-main">
+                {!sections.length && <p className="sales-card sales-empty">오늘 할 일이 없어요. 새로 연락할 곳은 재컨택할 곳에서 고를 수 있어요.</p>}
                 {sections.map((s) => {
                   const meta = sectionMeta[s.key];
                   const shown = expanded[s.key] ? s.deals : s.deals.slice(0, SHOW);
@@ -105,11 +105,9 @@ export function SalesHome() {
                     <section key={s.key} className="sales-card sales-queue" aria-label={meta.title}>
                       <header className="sales-queue-head">
                         <span className="sales-dot" data-tone={meta.tone} aria-hidden />
-                        <h2>{meta.title}</h2>
-                        <span className="sales-muted">{sectionRule(s.key, board.settings.followUpDays)}</span>
+                        <h2 title={sectionRule(s.key, board.settings.followUpDays)}>{meta.title}</h2>
                         <span className="sales-queue-count">{s.deals.length}</span>
                       </header>
-                      {!s.deals.length && <p className="sales-empty">다 처리했어요.</p>}
                       {shown.map((deal) => {
                         const when = whenOf(deal, board.today);
                         return (
@@ -117,25 +115,14 @@ export function SalesHome() {
                             <div className="sales-row-body">
                               <div className="sales-row-title">
                                 <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-company" title={deal.company.name}>{deal.company.name}</Link>
-                                <WorkspaceStatus tone="info">{shortSource[deal.source]}</WorkspaceStatus>
-                                <PrioritySelect
-                                  compact
-                                  label={`${deal.company.name} 우선순위`}
-                                  value={deal.priority}
-                                  onSave={async (priority) => {
-                                    await api.patch(deal.id, { priority });
-                                    setBoard((b) => b && { ...b, deals: b.deals.map((d) => (d.id === deal.id ? { ...d, priority } : d)) });
-                                  }}
-                                />
-                                <span className="sales-muted">{stageText(deal)}</span>
                                 <span className="sales-muted sales-row-owner"><PersonName name={deal.owner.name} photo={photoOf(deal.owner.id)} size={16} /></span>
                               </div>
                               <span className="sales-row-action sales-clamp" title={actionOf(deal)}>{actionOf(deal)}</span>
                               <span className="sales-when" data-tone={when.tone}>{when.text}</span>
                             </div>
                             <div className="sales-row-buttons">
-                              {deal.primary && <Button variant="outline" size="sm" disabled={busy === deal.id} onClick={() => primary(deal)}>{deal.primary.label}</Button>}
-                              {deal.primary?.kind !== "plan" && <Button size="sm" disabled={busy === deal.id} onClick={() => setDone(deal)}>완료</Button>}
+                              {deal.primary && <Button variant="outline" size="sm" onClick={() => primary(deal)}>{deal.primary.label}</Button>}
+                              {deal.primary?.kind !== "plan" && <Button size="sm" onClick={() => setDone(deal)}>완료</Button>}
                             </div>
                           </div>
                         );
@@ -169,69 +156,6 @@ export function SalesHome() {
                       </Link>
                     );
                   })}
-                </section>
-                <section className="sales-card sales-side-card" aria-label="재컨택할 곳">
-                  <h2>재컨택할 곳 <LiveNumber value={board.rehire.length} /></h2>
-                  <p className="sales-muted">프로젝트·미팅·답장이 있었던 기업 중 이번 시즌 컨택이 없는 곳 · 지난 담당자에게 바로 연락</p>
-                  {!board.rehire.length && <p className="sales-muted">모두 이번 시즌 컨택이 있어요.</p>}
-                  {board.rehire.slice(0, showAllRehire ? undefined : 8).map((r) => (
-                    <div key={r.company.id} className="sales-rehire">
-                      <span className="sales-rehire__name">
-                        <span className="sales-ellipsis" title={r.company.name}>{r.company.name}</span>
-                        <small className="sales-muted">
-                          {REHIRE_REASON[r.reason]}
-                          {r.last ? ` ${r.last}` : ""}
-                          {r.counterpart ? ` · ${r.counterpart.name}` : ""}
-                        </small>
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        disabled={!people || busy === r.company.id}
-                        onClick={async () => {
-                          // 담당자는 지금 대외협력 팀원만 될 수 있다. 내가 팀원이 아니면 컨택 추가 창에서 담당자를 고른다.
-                          if (!people!.members.some((m) => m.id === people!.me.id)) return setAdding(true);
-                          setBusy(r.company.id);
-                          try {
-                            // 지난 담당자를 이번 컨택 상대로 그대로 잇는다(현직자 메일로 바로 연락).
-                            await api.crm.createEngagement({
-                              company: { id: r.company.id },
-                              source: r.reason === "project" ? "repeat" : "other",
-                              ownerId: people!.me.id,
-                              counterpart: r.counterpart ? { contactId: r.counterpart.contactId } : null,
-                              startedAt: localDate(),
-                              stage: "contacted",
-                              targetQuarterId: board.quarterIds[board.season] ?? null,
-                              nextAction: r.counterpart
-                                ? `${r.counterpart.name}님께 ${r.reason === "project" ? "재수주 제안" : "재컨택"} 메일 보내기`
-                                : r.reason === "project" ? "재수주 제안 메일 보내기" : "재컨택 메일 보내기",
-                              nextActionDueDate: board.today,
-                            });
-                            toast.success(`${r.company.name} ${r.reason === "project" ? "재수주" : "재컨택"} 컨택을 만들었어요.`);
-                            await reload();
-                          } catch (e) {
-                            toast.error(e instanceof Error ? e.message : "컨택을 만들지 못했습니다.");
-                          } finally {
-                            setBusy(null);
-                          }
-                        }}
-                      >
-                        컨택 시작
-                      </Button>
-                    </div>
-                  ))}
-                  {board.rehire.length > 8 && (
-                    <Button variant="ghost" size="xs" onClick={() => setShowAllRehire((v) => !v)}>
-                      {showAllRehire ? "접기" : `${board.rehire.length - 8}곳 더 보기`}
-                    </Button>
-                  )}
-                </section>
-                <section className="sales-card sales-side-card" aria-label="무산 사유">
-                  <h2>무산 사유 · 이번 시즌</h2>
-                  {!board.lost.length && <p className="sales-muted">무산된 곳이 없어요.</p>}
-                  {board.lost.map((l) => (
-                    <div key={l.reason} className="sales-lost"><span className="sales-ellipsis" title={l.reason}>{l.reason}</span><strong>{l.count}</strong></div>
-                  ))}
                 </section>
               </aside>
             </div>
@@ -283,6 +207,3 @@ export function SalesHome() {
   );
 }
 
-const stageNames = { contacted: "회신 대기", meeting: "미팅 예정", after: "미팅 후 회신 대기", won: "확정", lost: "무산" } as const;
-const stageText = (deal: Deal) => stageNames[deal.column];
-const REHIRE_REASON = { project: "프로젝트", meeting: "미팅", reply: "답장" } as const;
