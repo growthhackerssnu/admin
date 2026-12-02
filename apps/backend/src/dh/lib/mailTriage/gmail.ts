@@ -137,11 +137,12 @@ export function buildMime(mail: OutgoingMail, boundary = `gh-${Math.random().toS
 
 /** user(admin@ghsnu.com) 이름으로 보낸다. 보낸편지함에 남고, 상대 회신은 받은편지함으로 와서 수주 메일함 분류에 잡힌다. */
 export async function sendMail(user: string, mail: OutgoingMail) {
-  const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/${encodeURIComponent(user)}/messages/send`, {
+  // 업로드 주소(uploadType=media)로 원문을 그대로 보낸다 — 일반 주소(JSON raw)는 첨부가 몇 MB만 돼도 크기 제한에 걸린다(업로드는 35MB).
+  const res = await fetch(`https://gmail.googleapis.com/upload/gmail/v1/users/${encodeURIComponent(user)}/messages/send?uploadType=media`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${await gmailToken(user, SEND)}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ raw: Buffer.from(buildMime(mail), "utf8").toString("base64url") }),
-    signal: AbortSignal.timeout(30000),
+    headers: { Authorization: `Bearer ${await gmailToken(user, SEND)}`, "Content-Type": "message/rfc822" },
+    body: buildMime(mail),
+    signal: AbortSignal.timeout(60000),
   });
   if (!res.ok) throw new Error(`Gmail 발송 실패(${res.status}): ${(await res.text()).slice(0, 300)}`);
   return (await res.json()) as { id: string; threadId: string };
