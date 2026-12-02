@@ -58,7 +58,9 @@ export function PersonSelect({
     : people;
   return (
     <div className="relative w-full" style={{ minWidth: 160 }}>
+      {/* modal: 대화창(출석 기록 추가 등) 안에서 열면 대화창의 스크롤 잠금이 목록 휠 스크롤까지 막는다 — 팝오버가 스스로 잠금을 가지면 목록은 스크롤된다. */}
       <Popover
+        modal
         open={open}
         onOpenChange={(next) => {
           setOpen(next);

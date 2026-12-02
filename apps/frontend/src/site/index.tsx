@@ -7,7 +7,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -101,8 +100,6 @@ export default function SiteEditor() {
   const session = useSession();
   const navigate = useNavigate();
   const { confirm, dialog } = useConfirmation();
-  // 운영 기수 칸에 입력 중인 글자(비우거나 범위를 벗어나도 입력은 이어지게). 칸을 떠나면 저장된 값으로 돌아간다.
-  const [cohortDraft, setCohortDraft] = useState<string | null>(null);
   const [content, setContent] = useState<SiteContent>(EMPTY_CONTENT);
   const [lists, setLists] = useState<SiteLists | null>(null);
   const [records, setRecords] = useState<PublicProject[]>([]);
@@ -308,50 +305,6 @@ export default function SiteEditor() {
                     />
                 </AccordionContent>
               </AccordionItem>
-              {/* 운영 기수는 관리자만 바꾼다(서버도 다른 사람이 보낸 값은 버린다). */}
-              {role === "admin" && (
-              <AccordionItem value="term">
-                <AccordionTrigger>{`운영 기수 (${content.term?.cohort ?? lists.leaders?.cohort ?? "-"}기)`}</AccordionTrigger>
-                <AccordionContent>
-                    <div className="pr-group">
-                      <p className="pr-hint">
-                        이 기수의 회장·부회장 정보가 인사말·하단 연락처에 자동으로 들어갑니다. 임기가 바뀌면 숫자만 바꾸고
-                        저장하세요(사진·이름은 그핵드인, 전화번호는 명단에서 가져옵니다).
-                      </p>
-                      <InputGroup className="w-32">
-                        <InputGroupInput
-                          type="number"
-                          min={1}
-                          max={99}
-                          aria-label="운영 기수"
-                          value={cohortDraft ?? String(content.term?.cohort ?? lists.leaders?.cohort ?? "")}
-                          onChange={(event) => {
-                            setCohortDraft(event.target.value);
-                            const cohort = Number(event.target.value);
-                            if (event.target.value === "" || !Number.isInteger(cohort) || cohort < 1 || cohort > 99) return;
-                            setContent({ ...content, term: { cohort } });
-                            setDirty(true);
-                          }}
-                          onBlur={() => setCohortDraft(null)}
-                        />
-                        <InputGroupAddon align="inline-end">
-                          <InputGroupText>기</InputGroupText>
-                        </InputGroupAddon>
-                      </InputGroup>
-                      {lists.leaders && (
-                        <p className="pr-hint">
-                          {content.term && content.term.cohort !== lists.leaders.cohort
-                            ? "저장하면 새 기수의 회장단으로 바뀝니다."
-                            : `지금: 회장 ${lists.leaders.president?.name ?? "(그핵드인에 없음)"}` +
-                              (lists.leaders.vicePresidents.length
-                                ? ` · 부회장 ${lists.leaders.vicePresidents.map((v) => v.name).join(", ")}`
-                                : "")}
-                        </p>
-                      )}
-                    </div>
-                </AccordionContent>
-              </AccordionItem>
-              )}
               <AccordionItem value="announcements">
                 <AccordionTrigger>{`공지 (${content.boards?.announcements.length ?? 0})`}</AccordionTrigger>
                 <AccordionContent>

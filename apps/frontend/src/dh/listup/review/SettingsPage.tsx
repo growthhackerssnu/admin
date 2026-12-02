@@ -14,13 +14,12 @@ import type { AssignmentMember, OperationsSummary } from "./liveRepository";
 import { MessageTemplateSettings } from "./MessageTemplateSettings";
 import type { MessageTemplateData } from "./messageTemplates";
 import { QueueAssignmentSettings } from "./QueueAssignmentSettings";
+import { BrochureSettings } from "./BrochureSettings";
 import type { SettingsRepository } from "./settingsRepository";
 import "./operations.css";
-import { SalesSettingsForm } from "../../sales/SalesSettingsForm";
 
 export const settingsSections = [
   { value: "quarter", label: "수주 분기" },
-  { value: "sales", label: "수주 관리" },
   { value: "queue", label: "검토 큐와 배정" },
   { value: "templates", label: "메일 양식" },
   { value: "excluded", label: "자동 제외된 기업" },
@@ -137,15 +136,7 @@ export function SettingsPage({
             <TabsContent value="quarter" forceMount>
               <div className="uw-settings-panel">
                 <AcquisitionQuarterSettings api={repository.acquisitionQuarters} />
-              </div>
-            </TabsContent>
-            <TabsContent value="sales" forceMount>
-              <div className="uw-settings-panel">
-                {repository.sales ? (
-                  <SalesSettingsForm api={repository.sales} />
-                ) : (
-                  <p className="hw-muted">샘플 화면에서는 수주 관리 설정을 불러오지 않습니다.</p>
-                )}
+                <BrochureSettings api={repository.acquisitionQuarters} />
               </div>
             </TabsContent>
             <TabsContent value="queue" forceMount>

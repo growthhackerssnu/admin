@@ -75,6 +75,7 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
     }
   };
   const [noteError, setNoteError] = useState("");
+  const { confirm: askUnassign, dialog: unassignDialog } = useConfirmation();
   const decide = async (status: "approved" | "rejected_fit" | "rejected_contact") => {
     // 부적합은 사유 메모가 있어야 저장된다(서버도 같은 검사를 한다).
     if (status === "rejected_fit" && !note.trim()) {
@@ -121,6 +122,14 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
       <header className="uw-pane-head">
         <div className="uw-head-copy"><h1>{candidate.name}</h1><p>{candidate.summary}</p></div>
         {candidate.owner && !owned && <span className="uw-readonly"><PersonName name={candidate.owner.name} photo={candidate.owner.photo} /> · 조회 전용</span>}
+        {unassignDialog}
+        {/* 검토를 끝내기 전·메시지 업무가 없을 때만 미배정 큐로 돌려놓을 수 있다. */}
+        {owned && !decided && !candidate.outreachId && !candidate.sent.length && (
+          <Button variant="ghost" size="sm" disabled={pending}
+            onClick={async () => { if (await askUnassign("이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있습니다.", "미배정으로 돌리기", "돌려놓기")) void change(candidate, { type: "unassign" }); }}>
+            미배정으로 돌리기
+          </Button>
+        )}
       </header>
       {messageMode ? <MessageComposer candidate={candidate} actor={actor} currentRound={currentRound} roundError={roundError} retryRound={retryRound} canManageOps={canManageOps} change={change} pending={pending || Boolean(mode)}
         onDirty={trackMessageDirty} recipientControls={contactControls}
