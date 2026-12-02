@@ -1,6 +1,5 @@
 import { inngest, notifySearchRun, notifyWorker } from "./client";
-import { computeInsight, insightReport, sendInsightReport } from "@/dh/lib/humanReview/insights";
-import type { FeatureRow } from "@/dh/lib/humanReview/insightStats";
+import { computeInsight } from "@/dh/lib/humanReview/insights";
 import { currentSeason, salesSettingsOf } from "@/dh/lib/crm/sales";
 import { formatDate, todayKst } from "@/dh/lib/crm/engagement";
 import {
@@ -47,7 +46,7 @@ export const collectTipsDaily = inngest.createFunction(
   async ({ step }) => step.run("collect-tips", collectTips),
 );
 
-// 분기 회고: 매 분기 첫날 00:00 UTC(09:00 KST)에 답장 특징을 다시 계산해 배정 순서·초안 예시를 바꾸고 보고한다.
+// 매 분기 첫날 00:00 UTC(09:00 KST)에 답장 온 곳의 특징을 다시 계산해 배정 순서·초안 예시를 바꾼다(insights.ts).
 export const quarterlyOutreachInsight = inngest.createFunction(
   { id: "quarterly-outreach-insight", retries: 2 },
   { cron: "0 0 1 1,4,7,10 *" },
@@ -56,8 +55,7 @@ export const quarterlyOutreachInsight = inngest.createFunction(
       const settings = salesSettingsOf(await prisma.salesSetting.findUnique({ where: { id: "default" } }));
       const today = formatDate(todayKst(new Date()))!;
       const row = await computeInsight(currentSeason(today, settings));
-      const sent = await sendInsightReport(insightReport({ ...row, features: row.features as FeatureRow[], weights: row.weights as Record<string, number> }));
-      return { id: row.id, sent: row.sent, replied: row.replied, reported: sent };
+      return { id: row.id, sent: row.sent, replied: row.replied, weights: row.weights };
     }),
 );
 

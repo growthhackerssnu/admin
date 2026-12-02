@@ -1,11 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import { slackApi } from "@/hr/lib/slack";
 import {
   assignmentWeights,
   featureTable,
   recommendationScore,
   type CompanyFacts,
-  type FeatureRow,
   type SentFacts,
 } from "./insightStats";
 
@@ -61,7 +59,7 @@ async function loadSent() {
   });
 }
 
-/** 지금까지 보낸 메시지로 분석해 한 줄 저장한다. 매 분기 시작(크론)과 대협 설정의 "지금 다시 분석"이 부른다. */
+/** 지금까지 보낸 메시지로 분석해 한 줄 저장한다. 매 분기 시작에 크론이 부른다. */
 export async function computeInsight(season: string) {
   const sent = await loadSent();
   const facts = sent.map((s) => s.facts);
@@ -101,33 +99,4 @@ export async function repliedExamples(excludeCompanyId: string) {
     const hide = (text: string) => text.split(r.company.name).join("[기업]");
     return [{ subject: m.subjectSnapshot ? hide(m.subjectSnapshot) : null, body: hide(m.bodySnapshot).slice(0, 2500) }];
   });
-}
-
-/** 슬랙 보고 문구. 의미 있는 것과 아직 표본이 부족한 것을 나눠 짧게. */
-export function insightReport(row: { season: string; sent: number; replied: number; features: FeatureRow[]; weights: Record<string, number> }) {
-  const pct = (n: number) => `${Math.round(n * 100)}%`;
-  const sig = row.features.filter((f) => f.significant);
-  const lines = [
-    `*대협봇 분기 회고 · ${row.season}*`,
-    `지금까지 보낸 메시지 ${row.sent}건 중 답장 ${row.replied}건 (${row.sent ? pct(row.replied / row.sent) : "0%"})`,
-    "",
-    sig.length ? "*의미 있는 차이*" : "*아직 의미 있는 차이 없음* — 답장이 더 쌓이면 다음 분기에 다시 봅니다.",
-    ...sig.map((f) => `• ${f.feature} ${f.value}: ${f.replied}/${f.total} (${pct(f.rate)})${f.kind === "company" ? " → 배정 순서에 반영" : " → 참고만"}`),
-    "",
-    Object.keys(row.weights).length ? "배정은 위 기업 특징이 있는 후보부터 나갑니다." : "배정 순서는 그대로(먼저 들어온 순)입니다.",
-    "메시지 초안은 최근 답장이 온 메시지를 참고 예시로 씁니다.",
-  ];
-  return lines.join("\n");
-}
-
-/** 보고를 받는 사람. 처음에는 김주형에게만 보내고, 확인한 뒤 채널로 넓힌다. */
-const REPORT_EMAILS = ["csjay@snu.ac.kr"];
-
-export async function sendInsightReport(text: string) {
-  let sent = 0;
-  for (const email of REPORT_EMAILS) {
-    const found = (await slackApi("users.lookupByEmail", { email }).catch(() => null)) as { user?: { id?: string } } | null;
-    if (found?.user?.id && ((await slackApi("chat.postMessage", { channel: found.user.id, text })) as { ok?: boolean }).ok) sent += 1;
-  }
-  return sent;
 }
