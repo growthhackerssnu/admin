@@ -297,7 +297,11 @@ export function createPreviewSettingsRepository(
     assignable: previewQueue.length,
     researching: 3,
     researchError: 1,
-    assigned: 8,
+    sentThisRound: 8,
+    members: [
+      { memberId: "a", name: "샘플 팀원 A", unreviewed: 3, reviewing: 1, approved: 4, rejected: 2, sentThisRound: 3, total: 10 },
+      { memberId: "b", name: "샘플 팀원 B", unreviewed: 5, reviewing: 0, approved: 2, rejected: 1, sentThisRound: 2, total: 8 },
+    ],
     autoExcluded: 5,
     intakePaused: false,
     intakeVersion: 1,
@@ -346,7 +350,7 @@ export function createPreviewSettingsRepository(
     },
     confirmAssignment: async (preview: AssignmentPreview) => {
       summary.assignable -= preview.selectedCount;
-      summary.assigned += preview.selectedCount;
+      summary.assignable -= 0;
       return null;
     },
   };

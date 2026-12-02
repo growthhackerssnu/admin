@@ -73,7 +73,7 @@ export function QueueAssignmentSettings({
     { label: "배정 가능", value: summary.assignable },
     { label: "조사 대기·진행", value: summary.researching },
     { label: "조사 오류", value: summary.researchError },
-    { label: "이미 배정됨", value: summary.assigned },
+    { label: "이번 분기 발송", value: summary.sentThisRound },
   ];
 
   return (
@@ -108,6 +108,53 @@ export function QueueAssignmentSettings({
             </div>
           ))}
         </dl>
+        {summary.researchError > 0 && repository.retryResearchErrors && (
+          <p className="uw-ops-link">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                void act(async () => {
+                  const result = await repository.retryResearchErrors!();
+                  setNotice(`조사 오류 ${result.requeued}건을 조사 대기로 돌렸습니다.${result.skipped ? ` 다시 할 수 없는 오류 ${result.skipped}건은 그대로 둡니다.` : ""}`);
+                  await reload();
+                })
+              }
+            >
+              조사 오류를 조사 대기로
+            </Button>
+          </p>
+        )}
+        {summary.members && summary.members.length > 0 && (
+          <table className="uw-ops-members">
+            <caption>팀원별 배정</caption>
+            <thead>
+              <tr>
+                <th scope="col">팀원</th>
+                <th scope="col">배정</th>
+                <th scope="col">검토 전</th>
+                <th scope="col">검토 중</th>
+                <th scope="col">승인</th>
+                <th scope="col">제외</th>
+                <th scope="col">이번 분기 발송</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.members.map((row) => (
+                <tr key={row.memberId}>
+                  <th scope="row">{row.name}</th>
+                  <td>{row.total}</td>
+                  <td>{row.unreviewed}</td>
+                  <td>{row.reviewing}</td>
+                  <td>{row.approved}</td>
+                  <td>{row.rejected}</td>
+                  <td>{row.sentThisRound}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         <p className="uw-ops-link">
           <a href="/dh/settings?section=excluded">
             도메인 자동 제외 {summary.autoExcluded}건 보기

@@ -793,6 +793,9 @@ model SalesSetting {
   regularTarget  Int      @default(5) @map("regular_target")
   vacationTarget Int      @default(3) @map("vacation_target")
   kickoffs       Json     @default("{}")
+  // 제안 메일에 붙이는 학회소개서(PDF, 공개 버킷 site-files). 하나만 둔다 — 새로 올리면 이전 파일은 저장소에서 지운다.
+  brochureUrl    String?  @map("brochure_url")
+  brochureName   String?  @map("brochure_name")
   changedById    String?  @map("changed_by_id")
   changedBy      Member?  @relation("SalesSettingChangedBy", fields: [changedById], references: [id])
   updatedAt      DateTime @updatedAt @map("updated_at")

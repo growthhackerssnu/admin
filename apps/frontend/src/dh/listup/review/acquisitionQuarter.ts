@@ -5,8 +5,31 @@ import {
   type ApiEnvelope,
 } from "./humanReviewApi";
 
+export type Brochure = { url: string | null; name: string | null };
+
 export class AcquisitionQuarterApi {
   constructor(private readonly api: HumanReviewTransport) {}
+  /** 제안 메일에 첨부하는 학회소개서(하나). */
+  async brochure() {
+    return (await this.api.request<Brochure>("/dh-brochure")).data;
+  }
+  /** PDF를 저장소에 바로 올리고(서명된 주소) 학회소개서로 정한다. 이전 파일은 서버가 지운다. */
+  async uploadBrochure(file: File) {
+    const { bucket, path, token, publicUrl } = (
+      await this.api.request<{ bucket: string; path: string; token: string; publicUrl: string }>("/dh-brochure", "POST", {
+        name: file.name,
+        type: file.type,
+        size: file.size,
+      })
+    ).data;
+    const { supabase } = await import("../../../lib/supabase");
+    const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(path, token, file, { contentType: file.type });
+    if (error) throw new Error(`파일을 올리지 못했습니다: ${error.message}`);
+    return (await this.api.request<Brochure>("/dh-brochure", "PUT", { url: publicUrl, name: file.name })).data;
+  }
+  async removeBrochure() {
+    return (await this.api.request<Brochure>("/dh-brochure", "DELETE")).data;
+  }
   async current() {
     return (
       await this.api.request<AcquisitionRound | null>(

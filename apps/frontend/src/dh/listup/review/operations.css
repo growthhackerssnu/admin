@@ -143,3 +143,12 @@
 .uw-valve-limit input { width: 96px; }
 .uw-valve-limit small { color: var(--ds-gray-700); }
 .uw-valve > button { align-self: flex-start; }
+
+/* 검토 큐와 배정: 팀원별 배정 표 */
+.uw-ops-members { width: 100%; border-collapse: collapse; font-size: var(--ds-type-body-2); font-variant-numeric: tabular-nums; }
+.uw-ops-members caption { text-align: left; font-weight: 600; padding-bottom: var(--ds-space-2); color: var(--ds-text-strong); }
+.uw-ops-members th, .uw-ops-members td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.uw-ops-members th[scope="row"], .uw-ops-members thead th:first-child { text-align: left; font-weight: 500; }
+.uw-ops-members thead th { color: var(--ds-gray-700); font-weight: 500; font-size: var(--ds-type-caption); }
+.uw-brochure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.uw-brochure__file { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }

@@ -148,7 +148,10 @@ export type CandidateCommand =
   | { type: "generate"; templateId?: string; purpose?: string }
   | { type: "saveDraft"; subject: string; body: string }
   | { type: "approveDraft" }
-  | { type: "send" }
+  /** direct: 이메일 수신자에게 admin@ghsnu.com Gmail로 바로 보내고 기록한다(분기 학회소개서 첨부). 없으면 '발송 완료 표시'(기록만). */
+  | { type: "send"; direct?: boolean }
+  /** 미배정 큐로 돌려놓는다(검토를 끝내기 전, 메시지 업무가 없을 때). */
+  | { type: "unassign" }
   /** 잘못 누른 발송 완료를 되돌린다. 회신을 기록하기 전, 열린 회차에서만 된다. */
   | { type: "cancelSend" }
   | ({ type: "outcome" } & ReplyRecordInput)

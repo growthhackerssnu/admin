@@ -115,11 +115,13 @@ async function syncThumbnails(candidates: ThumbnailCandidate[]): Promise<void> {
     uploads++;
     try {
       const { publicUrl } = await uploadResizedImage(storage, {
-        path: `whitepapers/${c.notionPageId}.jpg`,
+        // 같은 경로를 덮어쓰면 1년 캐시 때문에 안 바뀌어 보인다 — 올릴 때마다 새 이름.
+        path: `whitepapers/${c.notionPageId}-${Date.now().toString(36)}.jpg`,
         sourceUrl: image.url,
         width: WIDTH,
         height: HEIGHT,
-        fit: "contain",
+        // 로고는 같은 여백 안에, 사진은 꽉 채워(logoThumbnail.ts).
+        fit: "logo",
       });
       store[c.notionPageId] = { lastEditedTime: c.lastEditedTime, source: image.source, url: publicUrl };
     } catch (err) {

@@ -411,7 +411,8 @@ export function LabelSelect<V extends string | number>(props: LabelSelectProps<V
   };
   return (
     <span className={cn("nut-select", className)}>
-      <Popover open={open} onOpenChange={close}>
+      {/* modal: 대화창 안에서도 목록이 휠로 스크롤되게(person-select.tsx와 같은 이유). */}
+      <Popover modal open={open} onOpenChange={close}>
         <PopoverTrigger asChild>
           <Button
             id={id}

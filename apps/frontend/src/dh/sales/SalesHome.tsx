@@ -81,7 +81,19 @@ export function SalesHome() {
         {!board && !error && <Skeleton className="h-40 w-full" />}
         {board && (
           <>
-            <GoalCard board={board} />
+            <GoalCard
+              board={board}
+              onSaveSettings={async (next) => {
+                try {
+                  await api.saveSettings(next);
+                  toast.success("목표를 바꿨습니다.");
+                  await reload();
+                } catch (failure) {
+                  toast.error(failure instanceof Error ? failure.message : "저장하지 못했습니다.");
+                  throw failure;
+                }
+              }}
+            />
             <div className="sales-columns">
               <div className="sales-main">
                 {sections.map((s) => {

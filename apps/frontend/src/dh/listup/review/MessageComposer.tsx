@@ -369,9 +369,27 @@ export function MessageComposer({
                   >
                     본문 복사
                   </Button>
+                  {candidate.recipient?.channel === "email" && (
+                    <Button
+                      size="sm"
+                      disabled={locked || !copyable || needsInput}
+                      onClick={async () => {
+                        if (
+                          await confirm(
+                            `${candidate.recipient?.name ?? ""} <${candidate.recipient?.address ?? ""}>에게 admin@ghsnu.com으로 보냅니다. 이번 분기 학회소개서가 올라가 있으면 첨부합니다.`,
+                            "메일 보내기",
+                            "보내기",
+                          )
+                        )
+                          void change(candidate, { type: "send", direct: true });
+                      }}
+                    >
+                      메일 보내기
+                    </Button>
+                  )}
                   <Button
                     size="sm"
-                    variant={copyable && !needsInput ? "default" : "outline"}
+                    variant={copyable && !needsInput && candidate.recipient?.channel !== "email" ? "default" : "outline"}
                     disabled={locked || !copyable || needsInput}
                     onClick={async () => {
                       if (

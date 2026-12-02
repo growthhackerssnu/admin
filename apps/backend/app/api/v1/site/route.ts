@@ -122,13 +122,11 @@ export const PUT = withApiHandler(
       const ids = publicProjects.map((p) => p.notionPageId.replace(/-/g, ""));
       if (new Set(ids).size !== ids.length) throw new ApiError("BAD_REQUEST", "같은 백서에 공개 소개가 두 개 연결돼 있습니다.");
     }
-    // 운영 기수(term)는 관리자만 바꾼다. 다른 사람이 보낸 값은 버리고 지금 저장된 값을 그대로 둔다.
-    let next: Record<string, unknown> = content;
-    if (member.role !== "admin") {
-      const { term: _sent, ...rest } = content;
-      const current = (await loadEditable()).content as { term?: unknown } | null;
-      next = current?.term === undefined ? rest : { ...rest, term: current.term };
-    }
+    // 운영 기수(term)는 홈페이지 편집에서 바꾸지 않는다(관리자 회원관리의 '운영 기수 변경'에서 정한다).
+    // 보낸 값은 버리고 지금 저장된 값을 그대로 둔다.
+    const { term: _sent, ...rest } = content;
+    const current = (await loadEditable()).content as { term?: unknown } | null;
+    const next: Record<string, unknown> = current?.term === undefined ? rest : { ...rest, term: current.term };
     // 공개 화면(site.js)도 DOMPurify로 거르지만, 저장할 때도 허용한 태그·속성만 남긴다.
     await saveDraft(sanitizeSiteContent(next) as object, publicProjects, member.displayName);
     return { body: await editorBody(member, requestId) };
