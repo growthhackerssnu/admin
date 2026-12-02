@@ -25,7 +25,7 @@ export const POST = withListupApiHandler(async (req, { member }) => {
   return withIdempotency(req, member, "/review-assignment-batches", input, async (tx) => {
     await validateAssignmentMembers(tx, input.memberIds);
     const candidates = await tx.candidate.findMany({
-      where: { AND: [assignableCandidateWhere, { id: { in: candidateIds } }] },
+      where: { AND: [assignableCandidateWhere(), { id: { in: candidateIds } }] },
       select: { id: true },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
@@ -34,7 +34,7 @@ export const POST = withListupApiHandler(async (req, { member }) => {
       candidates.some((candidate, index) => candidate.id !== candidateIds[index])
     ) throw new ApiError("PREVIEW_EXPIRED", "후보 상태가 바뀌었습니다. 배정을 다시 미리보세요.");
 
-    const eligibleCountAtSnapshot = await tx.candidate.count({ where: assignableCandidateWhere });
+    const eligibleCountAtSnapshot = await tx.candidate.count({ where: assignableCandidateWhere() });
     const batch = await tx.reviewAssignmentBatch.create({
       data: {
         workStartsOn: start,
@@ -51,7 +51,7 @@ export const POST = withListupApiHandler(async (req, { member }) => {
         .filter((item) => item.memberId === memberId)
         .map((item) => item.candidateId);
       const changed = await tx.candidate.updateMany({
-        where: { AND: [assignableCandidateWhere, { id: { in: assignedCandidateIds } }] },
+        where: { AND: [assignableCandidateWhere(), { id: { in: assignedCandidateIds } }] },
         data: { reviewOwnerId: memberId, revision: { increment: 1 } },
       });
       if (changed.count !== assignedCandidateIds.length)

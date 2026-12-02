@@ -119,6 +119,8 @@
 .sales-meeting-body strong { color: var(--ds-text-strong); }
 .sales-rehire { display: flex; align-items: center; gap: var(--layout-label-gap); }
 .sales-rehire > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sales-rehire__name { display: flex; flex-direction: column; gap: 1px; }
+.sales-rehire__name small { font-size: var(--ds-type-caption); }
 .sales-lost { display: flex; justify-content: space-between; gap: var(--layout-label-gap); }
 .sales-meeting-body strong { max-width: 100%; }
 

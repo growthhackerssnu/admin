@@ -38,6 +38,8 @@ export type StageInput = {
     sendStatus: "before_send" | "sent" | null;
     outcomeStatus: "pending" | "in_discussion" | "won" | "rejected" | "unresolved" | null;
   } | null;
+  // 재전송: 오래전 보낸 메시지에 답이 없어 검토 큐로 돌아온 후보(resend.ts가 판단). 지난 발송 대신 검토 상태로 본다.
+  resending?: boolean;
 };
 
 export type StageResult = {
@@ -57,7 +59,7 @@ export function companyStage(input: StageInput): StageResult {
   // 발송은 되돌릴 수 없는 사실이라 검토 상태보다 먼저 본다.
   // 결과만 기록되고 발송 상태가 빈 과거 데이터도 발송된 것으로 본다.
   const outreach = input.latestOutreach;
-  if (outreach && (outreach.sendStatus === "sent" || outreach.outcomeStatus)) {
+  if (outreach && !input.resending && (outreach.sendStatus === "sent" || outreach.outcomeStatus)) {
     if (outreach.outcomeStatus === "won") return result("won");
     if (outreach.outcomeStatus === "in_discussion") return result("in_discussion");
     if (outreach.outcomeStatus === "rejected")

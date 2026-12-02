@@ -4,6 +4,7 @@ import { requireReviewOwner } from "@/dh/lib/humanReview/access";
 import { getReviewCandidateDetail } from "@/dh/lib/humanReview/detail";
 import { personSelect, serializeReviewDecision } from "@/dh/lib/humanReview/serializers";
 import { withIdempotency } from "@/dh/lib/idempotency";
+import { previousRecipientIds } from "@/dh/lib/humanReview/resend";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
@@ -50,6 +51,9 @@ export const POST = withListupApiHandler<{ candidateId: string }>(async (req, { 
       candidate.selectedEndpoint.companyId !== candidate.companyId ||
       candidate.selectedEndpoint.contactId !== candidate.selectedContact.id
     )) throw new ApiError("STATE_CONFLICT", "승인 전에 유효한 관계자를 저장해야 합니다.");
+    // 재전송: 지난번 답이 없던 담당자에게 또 보내지 않는다(다른 담당자로).
+    if (input.action === "approve" && (await previousRecipientIds(tx, candidate.companyId)).has(candidate.selectedContactId!))
+      throw new ApiError("STATE_CONFLICT", "지난번 메시지에 답이 없던 담당자예요. 다른 담당자를 골라 주세요.");
 
     const decision = await tx.candidateReviewDecision.create({
       data: {

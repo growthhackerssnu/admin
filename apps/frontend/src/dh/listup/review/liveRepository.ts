@@ -34,6 +34,7 @@ type CandidateDto = {
   owner: Actor | null;
   selectedRecipient: RecipientDto | null;
   outreachId: string | null;
+  resend?: { recipientName: string | null; sentAt: string } | null;
   error: { message: string; retryable: boolean } | null;
   research?: {
     id: string;
@@ -246,6 +247,7 @@ function normalizeCandidate(row: CandidateDto, outreach?: OutreachDto): Candidat
     sent,
     version: row.revision,
     outreachId: outreach?.id ?? row.outreachId,
+    resend: row.resend ?? null,
     outreachVersion: outreach?.version ?? null,
     outreachRound: outreach?.acquisitionRound,
     canEditMessage: outreach?.canEdit,

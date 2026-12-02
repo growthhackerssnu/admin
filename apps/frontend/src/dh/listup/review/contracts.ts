@@ -87,6 +87,8 @@ export interface Candidate {
   scheduledSend?: { scheduledAt: string; status: "scheduled" | "sending" | "failed"; error: string | null } | null;
   version: number;
   outreachId?: string | null;
+  /** 재전송: 지난번 보낸 상대·날짜. 답이 없어 검토 큐로 돌아온 후보에만 있다(다른 담당자를 고른다). */
+  resend?: { recipientName: string | null; sentAt: string } | null;
   outreachVersion?: number | null;
   outreachRound?: AcquisitionRound | null;
   canEditMessage?: boolean;

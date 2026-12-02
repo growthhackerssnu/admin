@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { applyDomainExclusion } from "@/dh/lib/humanReview/domainExclusion";
+import { requeueForResend } from "@/dh/lib/humanReview/resend";
 import { normalizeCollectedName } from "./startupRecipe";
 import {
   TIPS_API_BASE,
@@ -277,7 +278,9 @@ export async function collectTips(options: { maxPages?: number } = {}) {
     });
     // 자동 제외는 보류할 수 없다(규칙만 쓰고 비용이 없다). 잘못 걸린 기업은 사람이 복원한다.
     const exclusion = await applyDomainExclusion();
-    return { pageCount, candidateCount: created, failedPageCount: failed, autoExcluded: exclusion.excluded };
+    // 오래전에 보냈는데 답이 없는 기업은 다른 담당자에게 다시 보내도록 검토 큐로 돌려보낸다.
+    const resend = await requeueForResend();
+    return { pageCount, candidateCount: created, failedPageCount: failed, autoExcluded: exclusion.excluded, requeuedForResend: resend.requeued };
   } catch (error) {
     await prisma.searchRun.update({
       where: { id: run.id },

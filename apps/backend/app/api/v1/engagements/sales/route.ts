@@ -1,7 +1,7 @@
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { successBody } from "@/dh/lib/listup/errors";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
-import { engagementInclude, engagementStage, formatDate, memberNames, stageInputOf, todayKst, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
+import { engagementStage, formatDate, memberNames, stageInputOf, todayKst, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
 import { parseSeason, salesColumns, seasonLabel, type SalesColumn } from "@/dh/lib/crm/notionPipelineMap";
 import {
   currentSeason,
@@ -27,6 +27,8 @@ import {
 } from "@/dh/lib/crm/sales";
 import { prisma } from "@/lib/prisma";
 import { awaitingFirstReply, facts, quarterWhere, salesInclude } from "@/dh/lib/crm/salesRows";
+import { recontactList } from "@/dh/lib/crm/recontactList";
+import { engagementInclude as baseInclude } from "@/dh/lib/crm/engagement";
 
 const sortKey = (section: string, d: { nextActionDueDate: string | null; nextMeetingAt: string | null; lastMeetingAt: string | null; lastTouchAt: string }) =>
   (section === "today" ? d.nextActionDueDate : section === "prep" ? d.nextMeetingAt : section === "after" ? d.lastMeetingAt : d.lastTouchAt) ?? "";
@@ -45,7 +47,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const prev = shiftSeason(season, -1);
   const week = weekRange(now);
 
-  const [quarters, projectSeasons, rows, prevRows, projects, weekMeetings] = await Promise.all([
+  const [quarters, projectSeasons, rows, projects, weekMeetings] = await Promise.all([
     prisma.targetQuarter.findMany({ where: { engagements: { some: visibleEngagementWhere } }, select: { id: true, year: true, quarter: true } }),
     // 프로젝트(백서)가 있는 시즌도 고를 수 있게 한다(재수주 후보를 보려고).
     prisma.pastProject.findMany({
@@ -54,7 +56,6 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       select: { year: true, quarter: true },
     }),
     prisma.engagement.findMany({ where: { ...visibleEngagementWhere, ...quarterWhere(season) }, include: salesInclude, orderBy: [{ startedAt: "desc" }, { id: "desc" }] }),
-    prisma.engagement.findMany({ where: { ...visibleEngagementWhere, ...quarterWhere(prev) }, include: engagementInclude }),
     prisma.pastProject.findMany({
       where: { OR: [parseSeason(season)!, parseSeason(prev)!].map((s) => ({ year: s.year, quarter: s.quarter })) },
       select: { companyId: true, year: true, quarter: true, company: { select: { name: true } } },
@@ -142,11 +143,41 @@ export const GET = withListupApiHandler(async (req, { member }) => {
     { column: "won", label: "확정", count: won.size, hint: wonNames.length ? wonNames.slice(0, 3).join("·") + (wonNames.length > 3 ? ` 외 ${wonNames.length - 3}` : "") : "아직 없음", warn: false },
   ];
 
-  // 재수주 후보: 지난 시즌 확정 고객 중 이번 시즌 컨택이 없는 곳. 백서엔 재수주 O/X 의견 칸이 없어 의견은 싣지 않는다.
-  const prevWon = new Map<string, string>();
-  for (const e of prevRows) if (["won", "completed"].includes(engagementStage(stageInputOf(e)))) prevWon.set(e.companyId, e.company.name);
-  for (const p of projects) if (inSeason(p, prev)) prevWon.set(p.companyId, p.company.name);
-  const rehire = [...prevWon].filter(([id]) => !companyIds.includes(id)).map(([id, name]) => ({ company: { id, name }, last: prev }));
+  // 재컨택할 곳(대협 수주 시도 ② 과거 기업 재컨택): 프로젝트·미팅·답장이 있었던 지난 기업 중 이번 시즌 컨택이 없는 곳.
+  // ponytail: 지난 컨택은 수백 건이라 전부 읽어 메모리에서 고른다. 수천 건이 되면 유의미한 것만 SQL로 거른다.
+  const [pastRows, allProjects] = await Promise.all([
+    prisma.engagement.findMany({
+      where: { ...visibleEngagementWhere, NOT: quarterWhere(season) },
+      include: {
+        ...baseInclude,
+        counterpartContact: { select: { id: true, name: true, title: true, endpoints: { where: { channel: "email" }, select: { address: true }, take: 1 } } },
+        activities: { where: { type: "meeting" }, select: { id: true }, take: 1 },
+      },
+    }),
+    prisma.pastProject.findMany({ select: { companyId: true, year: true, quarter: true, contactId: true, company: { select: { name: true } } } }),
+  ]);
+  const rehire = recontactList(
+    pastRows.map((e) => ({
+      companyId: e.companyId,
+      companyName: e.company.name,
+      season: e.targetQuarter ? seasonLabel(e.targetQuarter.year, e.targetQuarter.quarter) : null,
+      at: e.startedAt,
+      stage: engagementStage(stageInputOf(e)),
+      hadMeeting: e.activities.length > 0,
+      replied: !!e.outreach?.outcomeStatus && e.outreach.outcomeStatus !== "pending",
+      recontactOn: e.recontactOn,
+      counterpart: e.counterpartContact
+        ? { contactId: e.counterpartContact.id, name: e.counterpartContact.name, email: e.counterpartContact.endpoints[0]?.address ?? null }
+        : null,
+    })),
+    allProjects.map((p) => ({
+      companyId: p.companyId,
+      companyName: p.company.name,
+      season: p.year !== null && p.quarter !== null ? seasonLabel(p.year, p.quarter) : null,
+      contactId: p.contactId,
+    })),
+    { contactedNow: new Set(companyIds), today: now },
+  );
 
   const lostCounts = new Map<string, number>();
   for (const d of deals.filter((d) => d.column === "lost")) {

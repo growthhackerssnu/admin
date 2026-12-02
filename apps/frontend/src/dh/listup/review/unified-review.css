@@ -106,3 +106,7 @@
 .uw-shell .app-shell-toolbar .ds-section-heading { display: flex; flex-direction: column; gap: var(--ds-space-1); }
 .uw-shell .app-shell-toolbar .ds-section-page-title { font-size: var(--ds-type-headline-5); line-height: 1.3; }
 .uw-shell .uw-empty, .uw-shell .uw-empty-main { font-size: var(--ds-type-body-2); }
+
+/* 재전송(지난번 답 없던 기업을 다른 담당자에게). */
+.uw-resend-note { margin: 0 0 var(--layout-control-gap); padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-md); background: var(--ds-gray-100); color: var(--ds-gray-800); font-size: var(--ds-type-caption); line-height: 1.5; }
+.uw-resend-tag { flex: 0 0 auto; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--ds-gray-100); color: var(--ds-gray-700); font-size: var(--ds-type-caption); font-weight: 500; }

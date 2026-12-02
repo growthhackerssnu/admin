@@ -94,6 +94,9 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
             {(!decided || candidate.recipient) && <div className="uw-section-heading"><h2>{messageMode ? "수신자" : "연락할 관계자"}</h2>
               {!decided && owned && <a href={`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(candidate.name)}`} target="_blank" rel="noopener noreferrer">LinkedIn에서 찾기</a>}
             </div>}
+            {candidate.resend && !decided && <p className="uw-resend-note" role="note">
+              재전송 · 지난번 {candidate.resend.recipientName ? `${candidate.resend.recipientName}님께 ` : ""}{new Date(candidate.resend.sentAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}에 보냈고 답이 없었어요. 다른 담당자를 골라 주세요.
+            </p>}
             {saved.length > 1 && <div className="uw-contact-options" aria-label="저장된 관계자">
               {saved.map((item, index) => <Button variant="outline" size="xs" key={`${item.address}-${index}`} type="button" aria-pressed={candidate.recipient?.address === item.address}
                 disabled={!canAct} onClick={() => void change(candidate, { type: "selectContact", index })}>{item.name}</Button>)}
@@ -251,7 +254,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
             </div></div>
               {searchOpen && <InputGroup className="uw-search"><InputGroupAddon><Search size={15} /></InputGroupAddon><InputGroupInput autoFocus aria-label="기업명 또는 설명 검색" placeholder="기업명 또는 설명 검색" value={query} onChange={(e) => { setStickyId(null); setQuery(e.target.value); }} /></InputGroup>}</div>
             <div ref={queueScrollRef} className="uw-items">{visible.map((candidate) => <button className="uw-item" type="button" key={candidate.id} aria-current={focused?.id === candidate.id} onClick={() => { onSelect(candidate.id); if (compact) setQueueOpen(false); }}>
-              <span className="uw-item-head"><strong>{candidate.name}</strong><StatusBadge candidate={candidate} /></span>
+              <span className="uw-item-head"><strong>{candidate.name}</strong>{candidate.resend && <span className="uw-resend-tag">재전송</span>}<StatusBadge candidate={candidate} /></span>
               <span className="uw-item-meta"><span className="uw-item-summary" title={candidate.summary}>{candidate.summary}</span>
                 {owner === "all" && <small className="uw-item-owner">{candidate.owner ? <PersonName name={candidate.owner.name} photo={candidate.owner.photo} size={16} /> : "미배정"}</small>}</span></button>)}
               {loadingRest && owner === "all" && <p className="uw-empty" role="status">다른 담당자의 기업을 불러오는 중…</p>}

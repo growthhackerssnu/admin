@@ -10,7 +10,7 @@ export const GET = withListupApiHandler(async (_req, { member }) => {
   requireExternalReader(member);
   const round = await prisma.acquisitionRound.findFirst({ where: { endedAt: null }, select: { id: true } });
   const [assignable, researching, researchError, sentThisRound, intake, autoExcluded, researchQueued, unitCost, lastRun, byOwner, sentByOwner] = await Promise.all([
-    prisma.candidate.count({ where: assignableCandidateWhere }),
+    prisma.candidate.count({ where: assignableCandidateWhere() }),
     prisma.candidate.count({ where: { originCollectedCompanyId: { not: null }, autoExcludedAt: null, researchStatus: { in: ["queued", "running"] } } }),
     // 자동 제외된 기업은 조사하지 않으므로(결제 한도로 실패했다가 제외 처리된 756건 등) 오류로 세지 않는다.
     prisma.candidate.count({ where: { originCollectedCompanyId: { not: null }, autoExcludedAt: null, researchStatus: "error" } }),

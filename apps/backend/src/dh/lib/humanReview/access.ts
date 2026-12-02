@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { ApiError } from "@/dh/lib/errors";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { resendableCompanyWhere } from "./resend";
 
 type Member = Pick<MemberWithOpsRoles, "id" | "role" | "opsRoles">;
 
@@ -22,10 +23,11 @@ export function requireReviewOwner(member: Member, ownerId: string | null) {
     throw new ApiError("OWNER_CONFLICT", "배정 담당자만 이 후보를 수정할 수 있습니다.");
 }
 
-export const assignableCandidateWhere: Prisma.CandidateWhereInput = {
+/** 배정할 수 있는 후보. 보낸 적 없는 기업과, 오래전에 보내 답이 없어 다시 보낼 기업(재전송)을 함께 둔다. */
+export const assignableCandidateWhere = (now = new Date()): Prisma.CandidateWhereInput => ({
   researchStatus: "ready",
   reviewStatus: "unreviewed",
   reviewOwnerId: null,
   autoExcludedAt: null,
-  company: { outreaches: { none: {} }, pastProjects: { none: {} } },
-};
+  company: resendableCompanyWhere(now),
+});

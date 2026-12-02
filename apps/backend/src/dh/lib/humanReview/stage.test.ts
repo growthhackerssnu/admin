@@ -32,6 +32,12 @@ describe("company stage", () => {
     ).toBe("won");
   });
 
+  it("puts a no-reply send that came back for 재전송 back into review", () => {
+    const back: StageInput = { ...sent, reviewStatus: "unreviewed", reviewOwnerId: null, resending: true };
+    expect(companyStage(back).stage).toBe("awaiting_assignment");
+    expect(companyStage({ ...back, reviewOwnerId: "member-2", reviewStatus: "reviewing" }).stage).toBe("in_review");
+  });
+
   it("reports research progress only while researching", () => {
     expect(companyStage(collected).researchProgress).toBe("waiting");
     expect(companyStage({ ...collected, researchStatus: null }).researchProgress).toBe("waiting");
