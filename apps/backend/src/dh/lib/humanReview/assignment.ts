@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma";
 import { ApiError } from "@/dh/lib/errors";
 import { assignableCandidateWhere } from "./access";
+import { rankForAssignment } from "./insights";
 
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const assignmentInput = z.object({
@@ -51,15 +52,29 @@ export async function assignmentPreview(
 ) {
   const { selectedCount } = validateAssignmentInput(input);
   await validateAssignmentMembers(tx, input.memberIds);
-  const [eligibleCount, rows] = await Promise.all([
-    tx.candidate.count({ where: assignableCandidateWhere() }),
-    tx.candidate.findMany({
-      where: assignableCandidateWhere(),
-      select: { id: true, company: { select: { name: true } } },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      take: selectedCount,
-    }),
-  ]);
+  // 배정 순서 = 기업 추천: 분기 회고(insights.ts)에서 답장과 관련 있던 기업 특징이 있는 후보부터, 같으면 먼저 들어온 순.
+  const pool = await tx.candidate.findMany({
+    where: assignableCandidateWhere(),
+    select: {
+      id: true,
+      createdAt: true,
+      company: { select: { name: true, industryCodes: true, product: true } },
+      originCollectedCompany: { select: { summary: true, item: { select: { source: { select: { name: true } } } } } },
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  const ranked = await rankForAssignment(
+    pool.map((c) => ({
+      ...c,
+      facts: {
+        source: c.originCollectedCompany?.item.source.name ?? null,
+        industryCodes: c.company.industryCodes,
+        summary: c.originCollectedCompany?.summary ?? c.company.product ?? "",
+      },
+    })),
+  );
+  const eligibleCount = pool.length;
+  const rows = ranked.slice(0, selectedCount);
   if (rows.length < selectedCount)
     throw new ApiError("INSUFFICIENT_CANDIDATES", "배정 가능한 기업이 요청한 총량보다 적습니다.", {
       details: { eligibleCount, selectedCount },

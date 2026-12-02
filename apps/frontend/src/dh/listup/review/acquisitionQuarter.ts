@@ -7,8 +7,26 @@ import {
 
 export type Brochure = { url: string | null; name: string | null };
 
+export type OutreachInsight = {
+  id: string;
+  season: string;
+  sent: number;
+  replied: number;
+  features: { kind: "company" | "message"; feature: string; value: string; replied: number; total: number; rate: number; p: number; significant: boolean }[];
+  weights: Record<string, number>;
+  createdAt: string;
+};
+
 export class AcquisitionQuarterApi {
   constructor(private readonly api: HumanReviewTransport) {}
+  /** 분기 회고: 답장이 온 메시지의 특징(가장 최근 분석). 없으면 null. */
+  async insight() {
+    return (await this.api.request<OutreachInsight | null>("/review-insights")).data;
+  }
+  /** 지금까지 보낸 메시지로 다시 분석한다(팀장). */
+  async recomputeInsight() {
+    return (await this.api.request<OutreachInsight>("/review-insights", "POST", {}, crypto.randomUUID())).data;
+  }
   /** 제안 메일에 첨부하는 학회소개서(하나). */
   async brochure() {
     return (await this.api.request<Brochure>("/dh-brochure")).data;

@@ -19,6 +19,7 @@ import {
 import { loadSender, suggestedTemplateId } from "@/dh/lib/humanReview/messageTemplateStore";
 import { assertRoundOpen } from "@/dh/lib/rounds";
 import { prisma } from "@/lib/prisma";
+import { repliedExamples } from "./insights";
 
 const kindLabels: Record<TemplateKind, string> = {
   new: "신규 발굴",
@@ -63,6 +64,8 @@ export type TemplateFillInput = {
   pastProjects: { companyName: string; title: string; summary: string | null }[];
   /** 이 기업과의 이전 연락과 프로젝트. 신규 발굴에는 없다. */
   history: { outreaches: HistorySnapshot["outreaches"]; projects: HistorySnapshot["projects"] } | null;
+  /** 분기 회고: 다른 기업에 보내 답장이 온 메시지(기업 이름은 [기업]). 문체·제안 각도 참고용. */
+  repliedExamples?: { subject: string | null; body: string }[];
 };
 
 // AI는 양식 전체가 아니라 표시된 자리만 쓴다. 고정 문장은 서버가 그대로 조립한다.
@@ -76,6 +79,7 @@ export function templateFillPrompt(input: TemplateFillInput) {
     "manualInputs: for each name return the value only when the supplied history states it explicitly. Otherwise return an empty string. Never guess.",
     "In history, outcome events record what happened after a message was sent: 'in_discussion' means the company replied and talks were under way, 'rejected' means the company declined, and note / revisitCondition hold the reason and when the company asked to be contacted again.",
     "An outcome of 'unresolved' only means no result was recorded when the round ended. It is not evidence that the company did not reply.",
+    "repliedExamples, when present, are earlier messages to other companies that got a reply. Use them only as a guide to tone, length and the kind of project angle that worked. Never copy their facts, company details or wording about another company.",
     "Return topic (a short Korean summary of the proposed angle, under 120 characters), sections (one per aiSections entry, same names), and inputs (one per manualInputs name, same names).",
     JSON.stringify(input),
   ].join("\n\n");
@@ -205,7 +209,7 @@ export async function generateTemplateDraft(opts: {
   // 4. AI 구간과 담당자 입력. 둘 다 없는 양식이면 AI를 부르지 않는다.
   let filled: ReturnType<typeof readGenerated> = { topic: "", ai: {}, manual: {} };
   if (slots.ai.length || slots.manual.length) {
-    const [research, portfolio] = await Promise.all([
+    const [research, portfolio, examples] = await Promise.all([
       loadResearch(ctx.researchId, outreach.companyId),
       prisma.pastProject.findMany({
         where: { companyId: { not: outreach.companyId } },
@@ -213,6 +217,7 @@ export async function generateTemplateDraft(opts: {
         orderBy: [{ year: "desc" }, { quarter: "desc" }, { title: "asc" }],
         take: 100,
       }),
+      repliedExamples(outreach.companyId).catch(() => []),
     ]);
     const instructions = (version.aiInstructions ?? {}) as Record<string, string>;
     const generation = await runStructuredOutput<Generated>(
@@ -236,6 +241,7 @@ export async function generateTemplateDraft(opts: {
           summary: project.summary,
         })),
         history: ctx.history ? { outreaches: ctx.history.outreaches, projects: selectedProjects } : null,
+        repliedExamples: examples,
       }),
       templateFillSchema,
     );

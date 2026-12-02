@@ -804,6 +804,28 @@ model SalesSetting {
   @@schema("dh")
 }
 
+// 분기 회고: 지금까지 보낸 메시지에서 답장이 온 곳의 특징(src/dh/lib/humanReview/insights.ts).
+// 매 분기 시작에 새로 계산해 한 줄 쌓는다. 가장 최근 줄의 weights가 배정 순서(기업 추천)에,
+// exampleOutreachIds가 메시지 초안 생성의 참고 예시에 쓰인다.
+model OutreachInsight {
+  id                 String   @id @default(cuid())
+  // 분석한 시점의 수주 분기(예: "27-1Q").
+  season             String
+  sent               Int
+  replied            Int
+  // 특징 값별 답장률·p값·의미 여부(FeatureRow[]).
+  features           Json
+  // 배정 가중치("특징=값" → 점수). 의미 있는 기업 특징만.
+  weights            Json     @default("{}")
+  // 답장이 온 메시지 업무 id(초안 생성 때 문체·제안 각도 참고).
+  exampleOutreachIds String[] @default([]) @map("example_outreach_ids")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("outreach_insights")
+  @@schema("dh")
+}
+
 // 컨택의 활동 기록(메모·미팅·통화·메일·단계 변경). 작성자나 관리자가 고치고 지울 수 있다.
 // 참석자는 id 목록이다 — 우리 쪽은 core.members, 상대 쪽은 dh.contacts. 참조 무결성은 앱이 보장한다(§4).
 model EngagementActivity {

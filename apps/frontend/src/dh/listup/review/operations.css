@@ -147,3 +147,10 @@
 .uw-brochure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 .uw-brochure__file { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 
+
+/* 분기 회고 */
+.uw-insight-line { margin: var(--layout-control-gap) 0; color: var(--ds-text-strong); }
+.uw-insight-empty { margin: 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.uw-insight-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.uw-insight-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--layout-group-gap); align-items: baseline; padding: var(--ds-space-2) 0; border-top: 1px solid var(--border); }
+.uw-insight-list small { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }

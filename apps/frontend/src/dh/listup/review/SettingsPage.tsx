@@ -15,6 +15,7 @@ import { MessageTemplateSettings } from "./MessageTemplateSettings";
 import type { MessageTemplateData } from "./messageTemplates";
 import { QueueAssignmentSettings } from "./QueueAssignmentSettings";
 import { BrochureSettings } from "./BrochureSettings";
+import { InsightSettings } from "./InsightSettings";
 import type { SettingsRepository } from "./settingsRepository";
 import "./operations.css";
 
@@ -145,6 +146,9 @@ export function SettingsPage({
                 members={operations.members}
                 reload={reloadOperations}
               />
+              <div className="uw-settings-panel">
+                <InsightSettings api={repository.acquisitionQuarters} canManage={canManage} />
+              </div>
             </TabsContent>
             <TabsContent value="templates" forceMount>
               {templateData ? (
