@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 const { parseMessage, htmlToText, emailOf } = await import("./parse");
 const { slackText } = await import("./index");
-const { ruleVerdict } = await import("./rules");
+const { ruleVerdict, threadVerdict, isAutomatedSender } = await import("./rules");
 
 const b64 = (text: string) => Buffer.from(text, "utf8").toString("base64url");
 
@@ -91,5 +91,23 @@ describe("mail triage", () => {
     expect(ruleVerdict(plain({ from: "지원자 <a@gmail.com>", subject: "20기 지원 관련 문의", text: "프로젝트 경험이 없어도 지원 가능한가요?" }), ctx).relevant).toBe(false);
     // 아무 근거 없는 메일
     expect(ruleVerdict(plain({ from: "친구 <b@naver.com>", subject: "안부", text: "잘 지내?" }), ctx).relevant).toBe(false);
+  });
+
+  it("fixes found in the 90-day evaluation", () => {
+    // 깃허브 봇의 'Re: [growthhackerssnu/admin] …'은 회신 규칙에 걸리지 않는다.
+    expect(ruleVerdict(plain({ from: '"vercel[bot]" <notifications@github.com>', subject: "Re: [growthhackerssnu/admin] fix: x" }), ctx).relevant).toBe(false);
+    // 'Monday' 안의 nda는 NDA가 아니다.
+    expect(ruleVerdict(plain({ subject: "Weekly update", text: "See you on Monday and Sunday" }), ctx).reason).not.toContain("NDA");
+    // 우리와 기업을 나란히 쓴 제목 + 전에 수주 메일이 온 도메인
+    expect(ruleVerdict(plain({ from: "서 <seoyy@infocz.co.kr>", subject: "INFOCZ X Growth Hackers" }), { ...ctx, learnedDomains: new Set(["infocz.co.kr"]) }).relevant).toBe(true);
+    // 회원 행정 회신은 회신 규칙에서 뺀다.
+    expect(ruleVerdict(plain({ subject: "RE: [Growth Hackers] 220동 204호 강연 자료" }), ctx).relevant).toBe(false);
+    // 전자계약은 서명완료만
+    expect(ruleVerdict(plain({ from: '"모두싸인" <no-reply@modusign.co.kr>', subject: "[서명완료] '사운독_GH 계약서'문서에 서명이 완료되었습니다." }), ctx).relevant).toBe(true);
+    expect(ruleVerdict(plain({ from: '"모두싸인" <no-reply@modusign.co.kr>', subject: "[서명요청] '그로**'님이 '사운독_GH 계약서'에 서명할 차례입니다." }), ctx).relevant).toBe(false);
+    // 관련 대화 안의 전송 실패 알림은 무관
+    expect(threadVerdict(plain({ from: "Mail Delivery Subsystem <mailer-daemon@googlemail.com>", subject: "Delivery Status Notification (Failure)" }), ctx).relevant).toBe(false);
+    expect(isAutomatedSender('"국세청" <hometaxadmin@hometax.go.kr>')).toBe(true);
+    expect(isAutomatedSender('"김현수" <hyunsu.kim@soundok.music>')).toBe(false);
   });
 });

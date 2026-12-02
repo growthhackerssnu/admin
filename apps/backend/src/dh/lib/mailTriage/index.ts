@@ -3,7 +3,7 @@ import { slackApi } from "@/hr/lib/slack";
 import { loadOperatingCohort } from "@/pr/site";
 import { getMessage, listInboxSince } from "./gmail";
 import { parseMessage, type ParsedMail } from "./parse";
-import { FREE_MAIL, ruleVerdict, type TriageContext } from "./rules";
+import { FREE_MAIL, isAutomatedSender, ruleVerdict, threadVerdict, type TriageContext } from "./rules";
 
 // admin@ghsnu.com 받은편지함 → 대외협력 수주와 관련 있는 메일만 #대외협력-수주-메일함에 원문 그대로 올리고 @dhm을 부른다.
 // 판단은 규칙(rules.ts, LLM 없음). 근거(지금 대외협력팀 이름, 우리가 연락한 기업 주소·도메인)는 DB에서 그때그때 읽어서
@@ -17,7 +17,7 @@ const BODY_FOR_SLACK = 30000;
 
 async function context(user: string): Promise<TriageContext> {
   const operating = await loadOperatingCohort(prisma);
-  const [rows, endpoints] = await Promise.all([
+  const [rows, endpoints, posted] = await Promise.all([
     prisma.memberOpsRole.findMany({
       where: { opsRole: { in: ["external_lead", "external_member"] }, member: { active: true } },
       select: { opsRole: true, cohort: true, member: { select: { displayName: true } } },
@@ -27,6 +27,7 @@ async function context(user: string): Promise<TriageContext> {
       where: { channel: "email", OR: [{ recipientOnSends: { some: {} } }, { recipientOnOutreaches: { some: {} } }] },
       select: { address: true, company: { select: { canonicalDomain: true, domain: true } } },
     }),
+    prisma.dhMailTriage.findMany({ where: { relevant: true }, select: { sender: true } }),
   ]);
   const current = rows.filter((row) => row.cohort === operating);
   const team = current.length ? current : rows;
@@ -43,6 +44,11 @@ async function context(user: string): Promise<TriageContext> {
     members: team.filter((r) => r.opsRole === "external_member").map((r) => r.member.displayName),
     knownEmails,
     knownDomains,
+    learnedDomains: new Set(
+      posted
+        .map((row) => (/<([^>]+)>/.exec(row.sender)?.[1] ?? row.sender).trim().toLowerCase().split("@")[1] ?? "")
+        .filter((d) => d && !FREE_MAIL.has(d) && !/\.(ac|go|or)\.kr$|\.edu$|\.gov$|ghsnu\.com$/.test(d)),
+    ),
   };
 }
 
@@ -80,12 +86,17 @@ export async function triageInbox() {
   let judged = 0;
   for (const id of ids.filter((id) => !seen.has(id))) {
     const mail = parseMessage(await getMessage(user, id));
-    // 이미 관련으로 올린 대화의 후속 메일은 규칙과 상관없이 관련으로 본다(우리가 보낸 메일만 빼고).
+    // 이미 관련으로 올린 대화의 후속 메일은 관련(우리가 보낸 것·자동 발송 제외).
     const threadRelevant = await prisma.dhMailTriage.findFirst({ where: { threadId: mail.threadId, relevant: true }, select: { messageId: true } });
-    const verdict =
-      threadRelevant && !mail.from.toLowerCase().includes(user.toLowerCase())
-        ? { relevant: true, reason: "관련으로 올린 대화의 후속 메일" }
-        : ruleVerdict(mail, ctx);
+    let verdict = threadRelevant ? threadVerdict(mail, ctx) : ruleVerdict(mail, ctx);
+    // 같은 자동 알림이 두 통씩 오는 경우(전자계약 서명완료 등): 하루 안에 같은 보낸 사람·제목으로 올린 게 있으면 건너뛴다.
+    if (verdict.relevant && isAutomatedSender(mail.from)) {
+      const twin = await prisma.dhMailTriage.findFirst({
+        where: { relevant: true, sender: mail.from.slice(0, 500), subject: mail.subject.slice(0, 500), receivedAt: { gte: new Date(mail.receivedAt.getTime() - 86_400_000) } },
+        select: { messageId: true },
+      });
+      if (twin) verdict = { relevant: false, reason: "같은 알림 중복" };
+    }
     await prisma.dhMailTriage.create({
       data: {
         messageId: mail.id,
