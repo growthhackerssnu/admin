@@ -20,10 +20,12 @@ import "./sales.css";
  * 수주 관리 안의 탭: 오늘 할 일 · 파이프라인. 예전 "기업" 탭(기업 관리)은 파이프라인의 "기업 목록" 보기로 합쳤다
  * (같은 기업들을 시즌 컨택 보드로 보느냐, 기업 하나당 한 줄로 보느냐의 차이라서).
  */
-export function SalesTabs({ current, season, count }: { current: "home" | "pipeline"; season?: string; /** 오늘 할 일 개수 */ count?: number }) {
+export function SalesTabs({ current, season, count }: { current: "home" | "pipeline" | "recontact"; season?: string; /** 오늘 할 일 개수 */ count?: number }) {
+  // 탭마다 일이 하나: 오늘 할 일(지금 움직일 것) · 파이프라인(시즌 전체 상황) · 재컨택할 곳(새로 연락할 지난 기업).
   const tabs = [
     { key: "home", label: "오늘 할 일", to: salesPath.home(season) },
     { key: "pipeline", label: "파이프라인", to: salesPath.pipeline(season) },
+    { key: "recontact", label: "재컨택할 곳", to: salesPath.recontact(season) },
   ] as const;
   return (
     <nav className="sales-tabs" aria-label="수주 관리">
@@ -110,7 +112,7 @@ function GoalEditor({ settings, onSave, onClose }: { settings: SalesSettings; on
 }
 
 /** 시즌 목표(확정 n / 목표, 킥오프까지 N주, 진한 칸 확정 · 옅은 칸 미팅까지 간 곳)와 퍼널. onSaveSettings가 있으면 목표를 바꿀 수 있다. */
-export function GoalCard({ board, onSaveSettings }: { board: SalesBoard; onSaveSettings?: (next: SalesSettings) => Promise<void> }) {
+export function GoalCard({ board, onSaveSettings, compact }: { board: SalesBoard; onSaveSettings?: (next: SalesSettings) => Promise<void>; /** 단계별 숫자 없이 목표 줄만(오늘 할 일) */ compact?: boolean }) {
   const { goal } = board;
   const [editing, setEditing] = useState(false);
   const pct = (n: number) => (goal.target ? Math.min(100, Math.round((n / goal.target) * 100)) : 0);
@@ -141,9 +143,9 @@ export function GoalCard({ board, onSaveSettings }: { board: SalesBoard; onSaveS
           <span className="sales-bar-won" style={{ width: `${wonPct}%` }} />
           <span className="sales-bar-likely" style={{ width: `${likelyPct}%` }} />
         </div>
-        <span className="sales-caption">진한 칸 확정 · 옅은 칸 미팅까지 간 곳(예상)</span>
+        {!compact && <span className="sales-caption">진한 칸 확정 · 옅은 칸 미팅까지 간 곳(예상)</span>}
       </div>
-      <dl className="sales-funnel">
+      {!compact && <dl className="sales-funnel">
         {board.funnel.map((f) => (
           <div key={f.column}>
             <dt>{f.label}</dt>
@@ -151,7 +153,7 @@ export function GoalCard({ board, onSaveSettings }: { board: SalesBoard; onSaveS
             <span className="sales-caption" data-warn={f.warn || undefined}>{f.hint}</span>
           </div>
         ))}
-      </dl>
+      </dl>}
     </section>
   );
 }

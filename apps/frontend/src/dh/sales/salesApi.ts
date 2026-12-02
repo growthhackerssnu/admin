@@ -291,6 +291,7 @@ export class SalesApi {
 export const salesPath = {
   home: (season?: string) => `/dh/sales${season ? `?season=${encodeURIComponent(season)}` : ""}`,
   pipeline: (season?: string) => `/dh/sales/pipeline${season ? `?season=${encodeURIComponent(season)}` : ""}`,
+  recontact: (season?: string) => `/dh/sales/recontact${season ? `?season=${encodeURIComponent(season)}` : ""}`,
   deal: (companyId: string, id: string) => `/dh/sales/deal?company=${encodeURIComponent(companyId)}&id=${encodeURIComponent(id)}`,
   /** 기업 페이지: 그 기업의 가장 최근 컨택 상세(SalesDeal이 고른다). */
   company: (companyId: string) => `/dh/sales/deal?company=${encodeURIComponent(companyId)}`,
