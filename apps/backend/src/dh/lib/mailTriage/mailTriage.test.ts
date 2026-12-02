@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 const { parseMessage, htmlToText, emailOf, latestReply } = await import("./parse");
-const { slackCard, slackBody } = await import("./index");
+const { mentionText } = await import("./index");
+const { asForward } = await import("./gmail");
 const { ruleVerdict, threadVerdict, isAutomatedSender } = await import("./rules");
 
 const b64 = (text: string) => Buffer.from(text, "utf8").toString("base64url");
@@ -42,14 +43,31 @@ describe("mail triage", () => {
     expect(mail.text).toBe("안녕");
   });
 
-  it("posts a short card with @dhm and a Gmail link, and the body separately", () => {
-    const card = slackCard(parseMessage(message), "admin@ghsnu.com");
-    expect(card.text.startsWith("<!subteam^S0BDAEGF5L6>")).toBe(true);
-    expect(JSON.stringify(card.blocks)).toContain("#all/t1|Re: [데이터 분석/모델링 산학협력 제안] 미팅 일정>");
-    expect(JSON.stringify(card.blocks)).toContain("첨부 1개");
-    const body = slackBody(parseMessage(message));
-    expect(body).toContain("&lt;화&gt;");
-    expect(body).toContain(":paperclip: 제안서.pdf");
+  it("mentions @dhm with the subject", () => {
+    expect(mentionText(parseMessage(message))).toBe("<!subteam^S0BDAEGF5L6> 수주 메일: Re: [데이터 분석/모델링 산학협력 제안] 미팅 일정");
+  });
+
+  it("rewrites only the headers when forwarding, so Cc people get nothing and the body stays as is", () => {
+    const raw = Buffer.from(
+      ["From: =?UTF-8?B?7KO87KeA7J2A?= <sienna@localduck.io>", "To: Official Growth Hackers <admin@ghsnu.com>", "Cc: a@gmail.com,", " b@gmail.com", "Subject: Re: test", "Date: Wed, 2 Dec 2026 19:06:00 +0900", "MIME-Version: 1.0", 'Content-Type: multipart/alternative; boundary="X"', "DKIM-Signature: v=1; a=rsa", "", "--X", "body with > quoted history", "--X--"].join("\r\n"),
+      "latin1",
+    );
+    const out = asForward(raw, { user: "admin@ghsnu.com", to: "x-1@team.slack.com", toName: "Official Growth Hackers" }).toString("latin1");
+    const [head, ...rest] = out.split("\r\n\r\n");
+    expect(head).toContain(`From: =?UTF-8?B?${Buffer.from("주지은 (sienna@localduck.io)").toString("base64")}?= <admin@ghsnu.com>`);
+    expect(head).toContain("Reply-To: =?UTF-8?B?7KO87KeA7J2A?= <sienna@localduck.io>");
+    expect(head).toContain('To: "Official Growth Hackers" <x-1@team.slack.com>');
+    expect(head).toContain("Subject: Re: test");
+    expect(head).not.toMatch(/^Cc:|DKIM|b@gmail/m);
+    expect(rest.join("\r\n\r\n")).toBe("--X\r\nbody with > quoted history\r\n--X--");
+  });
+
+  it("keeps the original To and Cc when the envelope goes only to the channel (SMTP)", () => {
+    const raw = Buffer.from(["From: A <a@corp.com>", "To: GH <admin@ghsnu.com>", "Cc: B <b@gmail.com>", "Subject: s", "", "body"].join("\r\n"), "latin1");
+    const head = asForward(raw, { user: "admin@ghsnu.com", to: "x@team.slack.com", keepRecipients: true }).toString("latin1").split("\r\n\r\n")[0]!;
+    expect(head).toContain("To: GH <admin@ghsnu.com>");
+    expect(head).toContain("Cc: B <b@gmail.com>");
+    expect(head).not.toContain("x@team.slack.com");
   });
 
   it("turns html into readable text", () => {

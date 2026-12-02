@@ -1,3 +1,4 @@
+import { connect } from "node:tls";
 // admin@ghsnu.com Gmail: 받은편지함 읽기(수주 메일함)와 대협봇 제안 메일 보내기. Google Workspace 도메인 위임(domain-wide delegation)으로
 // Cloud Run 서비스 계정이 그 사람 대신 Gmail을 읽는다 — 키 파일 없이(IAM Credentials signJwt), 승인 만료도 없다.
 // 준비(한 번): 서비스 계정에 자기 자신의 '서비스 계정 토큰 생성자' 역할, Workspace 관리 콘솔에서 그 계정의
@@ -6,6 +7,9 @@
 const READ = "https://www.googleapis.com/auth/gmail.readonly";
 // 보내기(대협봇 제안 메일을 admin@ghsnu.com 이름으로 바로 발송). 관리 콘솔 위임에 이 범위도 있어야 한다.
 const SEND = "https://www.googleapis.com/auth/gmail.send";
+// 수주 메일 전달(SMTP). 원래 To·Cc를 머리에 그대로 보여 주면서 실제로는 채널 주소에만 보내려면 SMTP(받는 사람을 따로 지정)가 필요하고,
+// Gmail SMTP의 XOAUTH2는 이 범위만 받는다. 관리 콘솔 위임에 있어야 한다.
+const FULL = "https://mail.google.com/";
 const SERVICE_ACCOUNT =
   process.env.MAIL_TRIAGE_SERVICE_ACCOUNT ?? "admin-backend-run@gh-adminpage.iam.gserviceaccount.com";
 
@@ -164,4 +168,120 @@ export async function sendMail(user: string, mail: OutgoingMail) {
   });
   if (!res.ok) throw new Error(`Gmail 발송 실패(${res.status}): ${(await res.text()).slice(0, 300)}`);
   return (await res.json()) as { id: string; threadId: string };
+}
+
+// ---------- 전달(슬랙 채널 이메일 주소로) ----------
+
+/** 원문(RFC 822) 그대로. */
+export async function getRaw(user: string, id: string) {
+  const res = await gmail<{ raw: string }>(user, `messages/${id}?format=raw`);
+  return Buffer.from(res.raw, "base64url");
+}
+
+/** RFC 2047 머리 글자(=?UTF-8?B?…?=, =?…?Q?…?=)를 풀어 쓴다. */
+export function decodeWords(value: string) {
+  return value.replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=(\s+(?==\?))?/g, (_, charset: string, kind: string, data: string) => {
+    const bytes =
+      kind.toUpperCase() === "B"
+        ? Buffer.from(data, "base64")
+        : Buffer.from(data.replace(/_/g, " ").replace(/=([0-9A-Fa-f]{2})/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16))), "latin1");
+    try {
+      return new TextDecoder(charset).decode(bytes);
+    } catch {
+      return bytes.toString("utf8");
+    }
+  });
+}
+
+const unfold = (head: string) => head.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/);
+
+/**
+ * 원문을 슬랙 채널 이메일 주소로 전달할 메시지로 바꾼다. 본문(이전 대화 이력·첨부 포함)은 그대로 두고 머리만 다시 쓴다:
+ * 보낸 사람 표시는 원래 보낸 사람(주소는 Gmail 규칙상 user), 회신은 원래 보낸 사람에게, 받는 사람은 채널 주소만
+ * (원래 To·Cc에 있던 사람에게 다시 가지 않게). 슬랙이 예전 Gmail 필터 전달과 같은 이메일 카드로 보여 준다.
+ */
+export function asForward(raw: Buffer, opts: { user: string; to: string; toName?: string; keepRecipients?: boolean }) {
+  const text = raw.toString("latin1"); // 바이트 그대로 다루려고(본문은 건드리지 않는다)
+  const split = text.search(/\r?\n\r?\n/);
+  const head = split === -1 ? text : text.slice(0, split);
+  const body = split === -1 ? "" : text.slice(split);
+  const headers = unfold(head);
+  const get = (name: string) => headers.find((line) => line.toLowerCase().startsWith(`${name.toLowerCase()}:`))?.slice(name.length + 1).trim();
+  // keepRecipients: 원래 To·Cc를 그대로 보여 준다(SMTP로 채널 주소에만 보낼 때 — 머리의 주소로는 보내지 않는다).
+  const keep = ["subject", "date", "mime-version", "content-type", "content-transfer-encoding", "content-language", ...(opts.keepRecipients ? ["to", "cc"] : [])];
+  const kept = headers.filter((line) => keep.includes(line.split(":")[0]!.trim().toLowerCase()));
+  const from = get("From") ?? "";
+  const fromAddress = /<([^>]+)>/.exec(from)?.[1] ?? from;
+  // 원래 이름(인코딩돼 있으면 풀어서) + 주소를 표시 이름으로, 다시 인코딩한다(따옴표 안 인코딩은 풀리지 않는다).
+  const fromName = decodeWords((/^(.*?)\s*<[^>]+>/.exec(from)?.[1] ?? "").replace(/^"|"$/g, "").trim());
+  const display = (fromName ? `${fromName} (${fromAddress})` : fromAddress).replace(/["\r\n]/g, "");
+  const newHead = [
+    `From: ${/^[\x20-\x7e]*$/.test(display) ? `"${display}"` : encodeHeader(display)} <${opts.user}>`,
+    `Reply-To: ${from}`,
+    ...(opts.keepRecipients ? [] : [`To: ${opts.toName ? `"${opts.toName}" ` : ""}<${opts.to}>`]),
+    ...kept,
+  ].join("\r\n");
+  return Buffer.from(newHead + body, "latin1");
+}
+
+/** 원문 바이트를 그대로 보낸다(업로드 주소). */
+export async function sendRaw(user: string, raw: Buffer) {
+  const res = await fetch(`https://gmail.googleapis.com/upload/gmail/v1/users/${encodeURIComponent(user)}/messages/send?uploadType=media`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await gmailToken(user, SEND)}`, "Content-Type": "message/rfc822" },
+    body: new Uint8Array(raw),
+    signal: AbortSignal.timeout(60000),
+  });
+  if (!res.ok) throw new Error(`Gmail 전달 실패(${res.status}): ${(await res.text()).slice(0, 300)}`);
+  return (await res.json()) as { id: string };
+}
+
+// ---------- SMTP(받는 사람을 머리와 따로 지정) ----------
+
+/** 원문을 rcpt에게만 보낸다(Gmail SMTP, XOAUTH2). 머리의 To·Cc 주소로는 가지 않는다. */
+export async function smtpSend(user: string, rcpt: string, raw: Buffer) {
+  const token = await gmailToken(user, FULL);
+  const socket = connect({ host: "smtp.gmail.com", port: 465, servername: "smtp.gmail.com" });
+  socket.setTimeout(60000);
+  let buffer = "";
+  const waiters: Array<(line: string) => void> = [];
+  socket.on("data", (chunk: Buffer) => {
+    buffer += chunk.toString("latin1");
+    let index;
+    while ((index = buffer.indexOf("\r\n")) !== -1) {
+      const line = buffer.slice(0, index);
+      buffer = buffer.slice(index + 2);
+      // 여러 줄 응답("250-…")은 마지막 줄("250 …")까지 건너뛴다.
+      if (/^\d{3} /.test(line)) waiters.shift()?.(line);
+    }
+  });
+  const failed = new Promise<never>((_, reject) => {
+    socket.on("error", reject);
+    socket.on("timeout", () => reject(new Error("SMTP 시간 초과")));
+  });
+  const reply = () => Promise.race([new Promise<string>((resolve) => waiters.push(resolve)), failed]);
+  const expect = async (code: string, sent?: string) => {
+    const line = await reply();
+    if (!line.startsWith(code)) throw new Error(`SMTP ${sent ?? "연결"} 실패: ${line.slice(0, 200)}`);
+  };
+  const command = async (text: string, code: string, label = text.split(" ")[0]) => {
+    socket.write(`${text}\r\n`);
+    await expect(code, label);
+  };
+  try {
+    await expect("220");
+    await command("EHLO ghsnu.com", "250");
+    const auth = Buffer.from(`user=${user}\x01auth=Bearer ${token}\x01\x01`).toString("base64");
+    await command(`AUTH XOAUTH2 ${auth}`, "235", "AUTH");
+    await command(`MAIL FROM:<${user}>`, "250");
+    await command(`RCPT TO:<${rcpt}>`, "250");
+    await command("DATA", "354");
+    // 줄 끝을 CRLF로 맞추고, 점으로 시작하는 줄은 점을 하나 더(dot-stuffing).
+    const data = raw.toString("latin1").replace(/\r?\n/g, "\r\n").replace(/^\./gm, "..");
+    socket.write(Buffer.from(`${data}${data.endsWith("\r\n") ? "" : "\r\n"}.\r\n`, "latin1"));
+    await expect("250", "DATA 끝");
+    socket.write("QUIT\r\n");
+  } finally {
+    socket.end();
+  }
 }
