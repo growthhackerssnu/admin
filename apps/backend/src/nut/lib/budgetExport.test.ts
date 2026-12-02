@@ -88,7 +88,7 @@ describe("budgetGrid 예산안", () => {
   });
 
   it("수입·결산(예상)", () => {
-    expect([v("C14"), v("D15"), v("E15")]).toEqual(["회비", 1_000_000, "종료 / 기업 후원"]);
+    expect([v("C14"), v("D15"), v("E15")]).toEqual(["회비", 1_000_000, "잠금 / 기업 후원"]);
     expect(v("D16")).toEqual({ formula: "SUM(D14:D15)", result: 4_000_000 });
     expect(v("B19")).toBe("결 산 ( 예 상 )");
     expect([v("D21"), v("D22"), v("D23")]).toEqual([

@@ -16,6 +16,7 @@ import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { WorkspaceTable } from "@/components/ui/workspace-table";
 import { HumanReviewApiError } from "./humanReviewApi";
+import { TemplateHighlight } from "./TemplateHighlight";
 import {
   aiSectionNames,
   insertAtCursor,
@@ -119,6 +120,7 @@ export function MessageTemplateSettings({
     ? unknownAutoFields(form.subject, form.body, data.autoFields)
     : [];
   const unnamed = form ? unnamedTokens(form.subject, form.body) : [];
+  const knownFields = new Set(data.autoFields.map((field) => field.name));
   const dirty = Boolean(
     form &&
       selected &&
@@ -505,6 +507,7 @@ export function MessageTemplateSettings({
               <FieldLabel htmlFor="tpl-subject" required>
                 제목
               </FieldLabel>
+              <TemplateHighlight value={form.subject} known={knownFields}>
               <Input
                 id="tpl-subject"
                 aria-required="true"
@@ -521,11 +524,13 @@ export function MessageTemplateSettings({
                   setForm({ ...form, subject: event.target.value });
                 }}
               />
+              </TemplateHighlight>
             </Field>
             <Field>
               <FieldLabel htmlFor="tpl-body" required>
                 본문
               </FieldLabel>
+              <TemplateHighlight value={form.body} known={knownFields} multiline>
               <Textarea
                 id="tpl-body"
                 className="uw-tpl-body"
@@ -545,6 +550,7 @@ export function MessageTemplateSettings({
                   setForm({ ...form, body: event.target.value });
                 }}
               />
+              </TemplateHighlight>
             </Field>
           </div>
 

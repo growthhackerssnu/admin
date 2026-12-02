@@ -509,15 +509,27 @@
       .then(function (payload) {
         var detail = payload && payload.data;
         if (!detail) return;
-        var section = function (title, text) {
+        // links: 원래 줄 순서("\n"으로 나눈 그대로)마다 공개 소개 프로젝트 {id, logo} 또는 null(Projects만).
+        // 이어진 줄은 노션 링크 멘션처럼 작은 기업 로고 + 밑줄 이름으로 프로젝트 상세에 잇는다(.ghs-mention, site.css).
+        var section = function (title, text, links) {
           var lines = String(text || "")
             .split("\n")
-            .map(function (line) { return line.replace(/^\s*[-•·*]\s*/, "").trim(); })
-            .filter(Boolean);
+            .map(function (line, i) { return { text: line.replace(/^\s*[-•·*]\s*/, "").trim(), link: links && links[i] }; })
+            .filter(function (line) { return line.text; });
           if (!lines.length) return "";
+          var lineHtml = function (line) {
+            if (!line.link) return escapeHtml(line.text);
+            var icon = line.link.logo
+              ? '<img class="ghs-mention__icon" src="' + escapeHtml(line.link.logo) + '" alt="">'
+              : "";
+            return (
+              '<a class="ghs-mention" href="/site/project-view.html?id=' + encodeURIComponent(line.link.id) + '">' +
+              icon + "<span>" + escapeHtml(line.text) + "</span></a>"
+            );
+          };
           return (
             "<div>" + title + "</div>" +
-            lines.map(function (line) { return "<div>&nbsp;• " + escapeHtml(line) + "</div>"; }).join("") +
+            lines.map(function (line) { return "<div>&nbsp;• " + lineHtml(line) + "</div>"; }).join("") +
             "<div><br></div>"
           );
         };
@@ -536,7 +548,7 @@
         if (target)
           target.innerHTML =
             "<div><br></div>" +
-            section("Projects", detail.projectsText) +
+            section("Projects", detail.projectsText, detail.projectsTextLinks) +
             section("Careers", detail.careersText) +
             section("Activities", detail.activitiesText) +
             contactsHtml;
@@ -908,7 +920,9 @@
     if (readonly) return;
     editableBlocks().forEach(function (block) {
       // 원본이 "편집 가능한 글자"로 표시해 둔 곳(data-edit)만 연다. 레이아웃은 건드리지 않는다.
-      $$('[data-edit="true"]', block).forEach(function (el) {
+      // 첫 화면 ACTIVITIES 타임라인(EDUCATION 등)은 원본 편집기 밖에서 손으로 만든 HTML이라 data-edit이 없다 —
+      // 제목과 설명 링크의 글자만 연다(링크 자체는 남는다).
+      $$('[data-edit="true"], .timeline-title, .timeline-content > a', block).forEach(function (el) {
         el.setAttribute("contenteditable", "true");
       });
       var timer;

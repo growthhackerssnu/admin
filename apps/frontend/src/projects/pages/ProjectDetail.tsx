@@ -52,6 +52,7 @@ import { joinLabel } from "../../site/publicIntro";
 import { NotionBlocks } from "../components/NotionBlocks";
 import { PublicBlocks } from "../components/PublicBlocks";
 import { companyName, ProjectThumbnail } from "../components/ProjectThumbnail";
+import { LinkMention } from "@/components/ui/link-mention";
 import { salesPath } from "../../dh/sales/salesApi";
 import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
@@ -178,11 +179,6 @@ export function ProjectDetail() {
                 {view.oneLiner ?? view.publicTitle}
               </span>
             )}
-            {view.isMine && (
-              <div>
-                <span className="hr-badge">내 프로젝트</span>
-              </div>
-            )}
           </div>
         </div>
         {project?.canEdit ? (
@@ -221,7 +217,7 @@ export function ProjectDetail() {
               dh && {
                 key: "dh",
                 label: "연결된 기업",
-                children: <DhCompanySummary link={dh} />,
+                children: <DhCompanySummary link={dh} logo={view.thumbnailUrl} />,
               },
             ]}
           />
@@ -555,8 +551,13 @@ function TagList({ values, color }: { values: string[]; color?: string }) {
 
 // 이 백서의 기업이 대협봇에서 어떻게 연락됐는지 한 줄로 보여주고 기업 관리(프로젝트 있음)로 잇는다.
 // 연결된 기업: 파이프라인에서 여는 것과 같은 기업(컨택) 페이지로 가는 링크 한 줄.
-function DhCompanySummary({ link }: { link: DhCompanyLink }) {
-  return <Link to={salesPath.company(link.company.id)}>{link.company.name}</Link>;
+// 링크 멘션 모양(기업 로고 + 이름)이라 글자만 있을 때보다 눌러서 가는 곳으로 보인다.
+function DhCompanySummary({ link, logo }: { link: DhCompanyLink; logo?: string | null }) {
+  return (
+    <LinkMention to={salesPath.company(link.company.id)} icon={logo}>
+      {link.company.name}
+    </LinkMention>
+  );
 }
 
 // 편집할 수 있는 사람의 개요: 칸마다 그 자리에서 고친다(빈 칸도 보여 채울 수 있게).
@@ -577,7 +578,7 @@ function InlineOverview({
       className="project-inline"
       items={[
         ...items,
-        dh && { key: "dh", label: "연결된 기업", children: <DhCompanySummary link={dh} /> },
+        dh && { key: "dh", label: "연결된 기업", children: <DhCompanySummary link={dh} logo={project.thumbnailUrl} /> },
       ]}
     />
   );

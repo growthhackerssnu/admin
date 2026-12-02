@@ -1,4 +1,4 @@
-import { CircleAlertIcon, InfoIcon } from "lucide-react";
+import { CircleAlertIcon, InfoIcon, Monitor, PanelLeftClose, PanelLeftOpen, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertTitle } from "@/components/ui/alert";
@@ -77,6 +77,25 @@ function LinkedList({
   );
 }
 
+// 데스크톱 보기: 페이지를 이 폭으로 그린 뒤 칸에 맞게 줄인다(좁은 칸에 그대로 띄우면 홈페이지가 휴대폰 모양이 된다).
+const DESKTOP_WIDTH = 1280;
+const MOBILE_WIDTH = 390;
+
+// 미리보기 칸 크기에 맞춰 iframe을 줄이는 배율. 칸보다 좁은 페이지(모바일)는 줄이지 않는다.
+// 칸은 목록을 받은 뒤에야 그려지므로 callback ref로 붙는 순간부터 잰다.
+function useFit(width: number) {
+  const [el, stage] = useState<HTMLDivElement | null>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setBox({ w: entry!.contentRect.width, h: entry!.contentRect.height }));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  const scale = box.w ? Math.min(1, box.w / width) : 1;
+  return { stage, scale, height: box.h ? box.h / scale : 0 };
+}
+
 export default function SiteEditor() {
   const role = useAppRole();
   const session = useSession();
@@ -108,6 +127,9 @@ export default function SiteEditor() {
     void imageUpload.upload(file).then((src) => src && setImage((current) => current && { ...current, src })),
   );
   const frame = useRef<HTMLIFrameElement>(null);
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [panelOpen, setPanelOpen] = useState(true);
+  const fit = useFit(device === "desktop" ? DESKTOP_WIDTH : MOBILE_WIDTH);
 
   useEffect(() => {
     if (session === null) navigate("/login", { replace: true });
@@ -209,7 +231,7 @@ export default function SiteEditor() {
           title="홈페이지"
           subtitle={
             <>
-              ghsnu.com 복제본 · 오른쪽 페이지에서 글자를 바로 고치고, 이미지를 눌러 바꿉니다 · 저장은 초안으로 ·{" "}
+              페이지에서 점선 칸 글자를 눌러 바로 고치고, 이미지는 눌러 바꿉니다 · 저장은 초안으로 ·{" "}
               {savedAt ? `마지막 저장 ${stamp(savedAt)}` : "아직 저장 안 함"}
             </>
           }
@@ -245,34 +267,8 @@ export default function SiteEditor() {
         {!lists ? (
           !error && <Skeleton className="h-64" />
         ) : (
-          <div className="pr-editor__body">
-            <Accordion type="multiple" defaultValue={["page"]} className="pr-editor__form">
-              <AccordionItem value="page">
-                <AccordionTrigger>페이지 글자·이미지</AccordionTrigger>
-                <AccordionContent>
-                    <div className="pr-group">
-                      <p className="pr-hint">
-                        오른쪽에서 점선 테두리가 생기는 글자는 눌러서 바로 고칩니다. 이미지는 누르면 새 주소를 넣을 수 있습니다.
-                        메뉴 링크를 누르면 다른 페이지로 옮겨 갑니다.
-                      </p>
-                      <p className="pr-hint">
-                        이 페이지에서 고친 블록 {editedBlocks.length}개
-                        {editedBlocks.length > 0 && (
-                          <Button
-                            size="small"
-                            type="link"
-                            onClick={async () => {
-                              if (await confirm("이 페이지에서 고친 내용을 모두 원본으로 되돌릴까요? 저장해야 반영됩니다.", "원본으로 되돌리기", "확인"))
-                                resetPage();
-                            }}
-                          >
-                            원본으로 되돌리기
-                          </Button>
-                        )}
-                      </p>
-                    </div>
-                </AccordionContent>
-              </AccordionItem>
+          <div className={`pr-editor__body${panelOpen ? "" : " is-wide"}`}>
+            <Accordion type="multiple" className="pr-editor__form" hidden={!panelOpen}>
               {requests && (
               <AccordionItem value="requests">
                 <AccordionTrigger>{`공개 소개 승인 요청 (${requests.filter((r) => r.status === "pending").length})`}</AccordionTrigger>
@@ -312,6 +308,8 @@ export default function SiteEditor() {
                     />
                 </AccordionContent>
               </AccordionItem>
+              {/* 운영 기수는 관리자만 바꾼다(서버도 다른 사람이 보낸 값은 버린다). */}
+              {role === "admin" && (
               <AccordionItem value="term">
                 <AccordionTrigger>{`운영 기수 (${content.term?.cohort ?? lists.leaders?.cohort ?? "-"}기)`}</AccordionTrigger>
                 <AccordionContent>
@@ -353,6 +351,7 @@ export default function SiteEditor() {
                     </div>
                 </AccordionContent>
               </AccordionItem>
+              )}
               <AccordionItem value="announcements">
                 <AccordionTrigger>{`공지 (${content.boards?.announcements.length ?? 0})`}</AccordionTrigger>
                 <AccordionContent>
@@ -391,32 +390,84 @@ export default function SiteEditor() {
               </AccordionItem>
             </Accordion>
             <section className="pr-editor__preview-wrap">
-              <Select
-                value={file}
-                onValueChange={(next) => {
-                  setFile(next);
-                  setFrameSrc(next);
-                  setFrameKey((key) => key + 1);
-                }}
-              >
-                <SelectTrigger className="pr-editor__page">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SITE_PAGES.map((p) => (
-                    <SelectItem key={p.file} value={p.file}>
-                      {p.label}
-                    </SelectItem>
+              <div className="pr-editor__toolbar">
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label={panelOpen ? "목록 숨기기" : "목록 보이기"}
+                  title={panelOpen ? "목록 숨기고 페이지 넓게 보기" : "목록 보이기"}
+                  icon={panelOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+                  onClick={() => setPanelOpen((open) => !open)}
+                />
+                <Select
+                  value={file}
+                  onValueChange={(next) => {
+                    setFile(next);
+                    setFrameSrc(next);
+                    setFrameKey((key) => key + 1);
+                  }}
+                >
+                  <SelectTrigger className="pr-editor__page" aria-label="편집할 페이지">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SITE_PAGES.map((p) => (
+                      <SelectItem key={p.file} value={p.file}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <span className="pr-editor__edited">
+                  {editedBlocks.length ? `이 페이지에서 고친 블록 ${editedBlocks.length}개` : "고친 곳 없음"}
+                  {editedBlocks.length > 0 && (
+                    <Button
+                      size="small"
+                      type="link"
+                      onClick={async () => {
+                        if (await confirm("이 페이지에서 고친 내용을 모두 원본으로 되돌릴까요? 저장해야 반영됩니다.", "원본으로 되돌리기", "확인"))
+                          resetPage();
+                      }}
+                    >
+                      원본으로 되돌리기
+                    </Button>
+                  )}
+                </span>
+                <div className="pr-editor__devices" role="radiogroup" aria-label="미리보기 크기">
+                  {(
+                    [
+                      ["desktop", "데스크톱", Monitor],
+                      ["mobile", "모바일", Smartphone],
+                    ] as const
+                  ).map(([value, label, Icon]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={device === value}
+                      title={`${label}로 보기`}
+                      onClick={() => setDevice(value)}
+                    >
+                      <Icon size={14} aria-hidden />
+                      {label}
+                    </button>
                   ))}
-                </SelectContent>
-              </Select>
-              <iframe
-                key={`${frameSrc}:${frameKey}`}
-                ref={frame}
-                className="pr-editor__preview"
-                title="홈페이지 편집"
-                src={`/site/${frameSrc}?edit=1`}
-              />
+                </div>
+              </div>
+              <div ref={fit.stage} className={`pr-editor__stage is-${device}`}>
+                <iframe
+                  key={`${frameSrc}:${frameKey}`}
+                  ref={frame}
+                  className="pr-editor__preview"
+                  title="홈페이지 편집"
+                  src={`/site/${frameSrc}?edit=1`}
+                  style={{
+                    width: device === "desktop" ? DESKTOP_WIDTH : MOBILE_WIDTH,
+                    height: fit.height || undefined,
+                    transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined,
+                  }}
+                />
+              </div>
             </section>
           </div>
         )}

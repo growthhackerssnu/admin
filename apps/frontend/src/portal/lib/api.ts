@@ -127,6 +127,21 @@ export type OpsRole =
   | "edu_member";
 
 /** 직책이면 cohort가 그 사람의 기수(19기 회장 — 그핵드인 명단에 없으면 null), 팀원이면 null. */
+// 운영팀 직책의 한국어 이름(백엔드 src/portal/lib/opsRoles.ts와 같은 목록, 값을 추가하면 양쪽을 같이 고친다).
+export const OPS_ROLE_LABEL: Record<OpsRole, string> = {
+  president: "회장",
+  vice_president: "부회장",
+  treasurer: "총무",
+  external_lead: "대외협력 팀장",
+  hr_lead: "HR 팀장",
+  pr_lead: "PR 팀장",
+  edu_lead: "에듀 팀장",
+  external_member: "대외협력 팀원",
+  hr_member: "HR 팀원",
+  pr_member: "PR 팀원",
+  edu_member: "에듀 팀원",
+};
+
 export interface OpsRoleAssignment {
   opsRole: OpsRole;
   cohort: number | null;
@@ -162,6 +177,14 @@ export function listAdminMembers(token: string) {
     "/api/v1/admin/members?limit=200",
     { token },
   );
+}
+
+// "다른 회원으로 보기" 목록. 이미 누군가로 보는 중이어도 진짜 admin 권한으로 읽는다(X-View-As: off → 서버가 무시).
+export function listViewAsMembers(token: string) {
+  return request<{ items: AdminMember[]; nextCursor: string | null }>("/api/v1/admin/members?limit=200", {
+    token,
+    headers: { "X-View-As": "off" },
+  });
 }
 
 export function changeMemberRole(

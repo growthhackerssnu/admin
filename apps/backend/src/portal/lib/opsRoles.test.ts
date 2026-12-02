@@ -3,7 +3,15 @@ import type { OpsRole } from "@/generated/prisma";
 import { applyViewAs, cohortAlumniTargets, hasOpsRole, nextTeams, OFFICE_ROLES, opsRoleTitle, sortOpsRoles, TEAM_ROLES } from "./opsRoles";
 import { bulkRoleChangeSchema } from "./validation/admin";
 
-vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+// 특정 회원으로 보기(applyViewAs "member:<id>")가 읽는 회원 세 명.
+const PEOPLE: Record<string, unknown> = {
+  m1: { id: "m1", role: "acting", active: true, displayName: "PR 팀장", opsRoles: [{ opsRole: "pr_lead" }] },
+  m2: { id: "m2", role: "admin", active: true, displayName: "다른 관리자", opsRoles: [] },
+  m3: { id: "m3", role: "alumni", active: false, displayName: "비활성", opsRoles: [] },
+};
+vi.mock("@/lib/prisma", () => ({
+  prisma: { member: { findUnique: async ({ where }: { where: { id: string } }) => PEOPLE[where.id] ?? null } },
+}));
 const { canReviewEditRequests } = await import("@/hr/lib/auth");
 
 const member = (role: "admin" | "acting" | "alumni", ...opsRoles: OpsRole[]) =>
@@ -119,16 +127,25 @@ describe("기수 단위 alumni 전환 대상", () => {
 
 describe("applyViewAs", () => {
   const admin = { id: "a", role: "admin", opsRoles: [] } as unknown as Parameters<typeof applyViewAs>[0];
-  it("turns admin into the chosen role and ops roles", () => {
-    const treasurer = applyViewAs(admin, "acting:treasurer,pr_member")!;
+  it("turns admin into the chosen role and ops roles", async () => {
+    const treasurer = (await applyViewAs(admin, "acting:treasurer,pr_member"))!;
     expect(treasurer.role).toBe("acting");
     expect(hasOpsRole(treasurer, "treasurer")).toBe(true);
     expect(hasOpsRole(treasurer, "pr_member")).toBe(true);
-    expect(applyViewAs(admin, "alumni")!.opsRoles).toEqual([]);
+    expect((await applyViewAs(admin, "alumni"))!.opsRoles).toEqual([]);
   });
-  it("rejects unknown roles, admin, and ops roles on alumni", () => {
-    expect(applyViewAs(admin, "admin")).toBeNull();
-    expect(applyViewAs(admin, "acting:king")).toBeNull();
-    expect(applyViewAs(admin, "alumni:treasurer")).toBeNull();
+  it("rejects unknown roles, admin, and ops roles on alumni", async () => {
+    expect(await applyViewAs(admin, "admin")).toBeNull();
+    expect(await applyViewAs(admin, "acting:king")).toBeNull();
+    expect(await applyViewAs(admin, "alumni:treasurer")).toBeNull();
+  });
+  it("becomes a chosen active non-admin member, with their own ops roles", async () => {
+    const pr = (await applyViewAs(admin, "member:m1"))!;
+    expect(pr.id).toBe("m1");
+    expect(pr.role).toBe("acting");
+    expect(hasOpsRole(pr, "pr_lead")).toBe(true);
+    expect(await applyViewAs(admin, "member:m2")).toBeNull();
+    expect(await applyViewAs(admin, "member:m3")).toBeNull();
+    expect(await applyViewAs(admin, "member:nobody")).toBeNull();
   });
 });
