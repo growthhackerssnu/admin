@@ -599,7 +599,7 @@ export function HistoryWorkspace({
     <AppShell role={role} current="dhSales">
       <main className="sales-page dw-section-workspace hw-page">
         <PageHeader
-          eyebrow="대외협력"
+          eyebrow="DH"
           title="수주 관리"
           subtitle={
             (repository.mode !== "live" || data?.round) && (

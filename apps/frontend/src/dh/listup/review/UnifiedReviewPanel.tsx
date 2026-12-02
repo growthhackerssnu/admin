@@ -268,7 +268,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
     {dialog}
     <DhWorkspaceNavigation value="review" onChange={onTabChange} />
     <SidebarInset className="uw-inset">
-      <ShellToolbar><div className="ds-section-heading"><span className="ds-section-eyebrow">대외협력</span><h1 className="ds-section-page-title">신규 기업 발굴</h1></div></ShellToolbar>
+      <ShellToolbar><div className="ds-section-heading"><span className="ds-section-eyebrow">DH</span><h1 className="ds-section-page-title">신규 기업 발굴</h1></div></ShellToolbar>
       {error && <div className={`uw-error${reload ? " uw-refresh-notice" : ""}`} role={reload ? "status" : "alert"}><span>{error}</span>{reload && <Button variant="outline" size="sm" disabled={reloading} onClick={reload}>다시 불러오기</Button>}</div>}
       <div className="uw-workspace-body">
         {queueOpen && !compact && <div className="uw-fixed-queue">{queueContent}</div>}
@@ -295,7 +295,7 @@ export function UnifiedReviewLoading() {
   return <SidebarProvider defaultOpen className="ds-workspace uw-shell dw-section-workspace">
     <DhWorkspaceNavigation value="review" onChange={() => undefined} />
     <SidebarInset className="uw-inset">
-      <ShellToolbar><div className="ds-section-heading"><span className="ds-section-eyebrow">대외협력</span><h1 className="ds-section-page-title">신규 기업 발굴</h1></div></ShellToolbar>
+      <ShellToolbar><div className="ds-section-heading"><span className="ds-section-eyebrow">DH</span><h1 className="ds-section-page-title">신규 기업 발굴</h1></div></ShellToolbar>
       <div className="uw-loading" role="status" aria-label="연락 업무 불러오는 중">
         <div className="uw-loading-list"><Skeleton className="h-8 w-28" />{Array.from({ length: 6 }, (_, i) => <Skeleton className="h-16 w-full" key={i} />)}</div>
         <div className="uw-loading-main"><Skeleton className="h-9 w-48" /><Skeleton className="h-5 w-72" /><Skeleton className="mt-10 h-44 w-full" /></div>

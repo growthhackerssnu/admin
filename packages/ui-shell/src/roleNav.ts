@@ -171,6 +171,11 @@ export function appAudience(app: AppKey): string {
   return roles[0]!.startsWith("external") ? "대외협력팀" : roles[0]!.startsWith("pr") ? "PR팀" : "HR팀";
 }
 
+/**
+ * 어느 팀 직책도 없는 acting은 에듀세션 준회원뿐이다. NUT에서는 출석체크만, HR에서는 그핵드인만 쓴다.
+ */
+const NO_TEAM_HIDDEN: readonly AppKey[] = ["nut", "nutBudget", "quest"];
+
 export function reachableApps(
   role: Role,
   { slackBackup = false, opsRoles = [] }: { slackBackup?: boolean; opsRoles?: readonly string[] } = {},
@@ -179,7 +184,14 @@ export function reachableApps(
     role === "admin"
       ? ["admin", ...ACTING_APPS]
       : role === "acting"
-        ? ["mypage", ...ACTING_APPS.filter((app) => !TEAM_APPS[app] || TEAM_APPS[app]!.some((r) => opsRoles.includes(r)))]
+        ? [
+            "mypage",
+            ...ACTING_APPS.filter(
+              (app) =>
+                (!TEAM_APPS[app] || TEAM_APPS[app]!.some((r) => opsRoles.includes(r))) &&
+                (opsRoles.length > 0 || !NO_TEAM_HIDDEN.includes(app)),
+            ),
+          ]
         : slackBackup
           ? ["mypage", "projects", "hr", "slack"]
           : ["mypage", "projects", "hr"];
