@@ -342,14 +342,37 @@ export function fillCohort(text: string, operatingCohort: number) {
 }
 
 // 새 반기로 복사할 때 항목 이름의 기수·학기를 한 칸 민다: "19기"→"20기", "26-S"→"26-W", "26-2"→"27-1".
+// 분기 표기("26-3Q", "26-3Q, 4Q")는 반기만큼(두 분기) 민다: 26-3Q → 27-1Q, "26-3Q, 4Q" → "27-1Q, 2Q".
+const shiftHalf = (year: number, quarter: number) => (quarter > 2 ? [year + 1, quarter - 2] : [year, quarter + 2]);
+const yy = (year: number) => String(year % 100).padStart(2, "0");
+
 export function advanceNames(name: string) {
   return name
     .replace(/(\d+)기/g, (_, cohort: string) => `${Number(cohort) + 1}기`)
+    .replace(/\b(\d{2})-([1-4]) ?Q((?:\s*,\s*[1-4] ?Q)*)/g, (_, year: string, quarter: string, rest: string) => {
+      const [y, q] = shiftHalf(Number(year), Number(quarter));
+      const more = [...rest.matchAll(/[1-4]/g)].map((m) => `${shiftHalf(Number(year), Number(m[0]))[1]}Q`);
+      return [`${yy(y!)}-${q}Q`, ...more].join(", ");
+    })
     .replace(/\b(\d{2})-([12SW])\b/g, (_, year: string, term: string) => {
       const y = Number(year);
       const next = { "1": [y, "2"], "2": [y + 1, "1"], S: [y, "W"], W: [y + 1, "S"] }[term] as [number, string];
       return `${String(next[0]).padStart(2, "0")}-${next[1]}`;
     });
+}
+
+// 지출 항목 이름은 분기(Q)로 통일한다: 예전 학기 표기 "26-1"(1학기=2Q)·"26-S"(여름=3Q)·"26-2"(2학기=4Q)·"26-W"(겨울=다음 해 1Q).
+// 수입 계획의 프로젝트 줄('26-2 정규 프로젝트')은 계약·거래 분류 이름과 묶여 있어 그대로 둔다(incomeGroupName).
+export function toQuarterTerms(name: string) {
+  return name.replace(/\b(\d{2})-([12SW])\b/g, (_, year: string, term: string) =>
+    term === "W" ? `${yy(Number(year) + 1)}-1Q` : `${year}-${{ "1": 2, S: 3, "2": 4 }[term as "1" | "S" | "2"]}Q`,
+  );
+}
+
+// 수입 계획의 벌금 줄 이름: 그 반기(임기)의 두 쿼터 출석 벌금. 2026-2h(19기) → "26-3Q, 4Q 벌금 총계", 2027-1h(20기) → "27-1Q, 2Q 벌금 총계".
+export function finesLineName(periodId: string) {
+  const year = yy(Number(periodId.slice(0, 4)));
+  return periodId.endsWith("1h") ? `${year}-1Q, 2Q 벌금 총계` : `${year}-3Q, 4Q 벌금 총계`;
 }
 
 // 입력 기준 + 계산 기준. 계산 기준은 위 순서대로 앞의 값을 쓸 수 있다.
@@ -1756,8 +1779,8 @@ export async function createPeriod(input: {
     await tx.nutBudgetNode.createMany({
       data: nodes.map((node) => ({
         ...node,
-        name: advanceNames(node.name),
-        note: node.note ? advanceNames(node.note) : null,
+        name: toQuarterTerms(advanceNames(node.name)),
+        note: node.note ? toQuarterTerms(advanceNames(node.note)) : null,
         id: newIds.get(node.id)!,
         parentId: node.parentId ? (newIds.get(node.parentId) ?? null) : null,
         periodId: input.id,
@@ -1778,7 +1801,8 @@ export async function createPeriod(input: {
     });
     const copied = incomeLines.map((line) => ({
       ...line,
-      name: advanceNames(line.name),
+      // 벌금 줄은 이름을 새 임기의 쿼터로 정한다(예전 이름이 어떻든).
+      name: line.name.includes("벌금") ? finesLineName(input.id) : advanceNames(line.name),
       id: `income-${crypto.randomUUID()}`,
       periodId: input.id,
       actual: 0n,

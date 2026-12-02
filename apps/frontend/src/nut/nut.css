@@ -841,6 +841,9 @@ button.nut-tree__toggle:hover {
 .nut-node-editor__name {
   max-width: 420px;
 }
+.nut-node-editor__billing {
+  max-width: 320px;
+}
 .nut-node-editor__budget {
   display: flex;
   flex-direction: column;
