@@ -55,6 +55,16 @@ describe("matchesProject", () => {
 });
 
 describe("groupByQuarter", () => {
+  it("puts regular projects before side projects within a quarter", () => {
+    const [group] = groupByQuarter([
+      { ...project, notionPageId: "s1", title: "알파 (26.4Q-S)", quarter: "26-4Q" },
+      { ...project, notionPageId: "r1", title: "베타 (26.4Q)", quarter: "26-4Q" },
+      { ...project, notionPageId: "s2", title: "감마 (26.4Q-S)", quarter: "26-4Q" },
+      { ...project, notionPageId: "r2", title: "델타 (26.4Q)", quarter: "26-4Q" },
+    ]);
+    expect(group!.projects.map((p) => p.notionPageId)).toEqual(["r1", "r2", "s1", "s2"]);
+  });
+
   const at = (id: string, quarter: string | null): Project => ({
     ...project,
     notionPageId: id,

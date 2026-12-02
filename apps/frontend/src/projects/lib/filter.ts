@@ -45,8 +45,11 @@ export interface QuarterGroup {
   projects: Project[];
 }
 
+// 사이드 프로젝트: Notion 제목 끝이 "(26.4Q-S)"처럼 -S로 끝난다(autoPageName·서버 projectPageName과 같은 규칙).
+export const isSideProject = (p: Pick<Project, "title">) => /-S\)\s*$/i.test(p.title);
+
 // 목록을 분기별로 묶는다. 서버가 최신 분기순으로 주므로 등장 순서를 그대로 쓰고,
-// 분기가 없는 프로젝트는 맨 뒤 "분기 미정"으로 모은다.
+// 분기가 없는 프로젝트는 맨 뒤 "분기 미정"으로 모은다. 분기 안에서는 정규 프로젝트 먼저, 사이드는 뒤로(각각 원래 순서).
 export function groupByQuarter(projects: Project[]): QuarterGroup[] {
   const groups = new Map<string | null, Project[]>();
   for (const p of projects) {
@@ -59,7 +62,7 @@ export function groupByQuarter(projects: Project[]): QuarterGroup[] {
     .map(([quarter, list]) => ({
       quarter,
       label: quarterLabel(quarter),
-      projects: list,
+      projects: [...list].sort((x, y) => Number(isSideProject(x)) - Number(isSideProject(y))),
     }));
 }
 

@@ -258,7 +258,11 @@ export function ProjectCard({
       onFocus={onIntent}
       onTouchStart={onIntent}
     >
-      <Card className="project-card">
+      {/* 내 프로젝트는 글자 배지 대신 카드 바탕을 파랗게 물들인다(title·화면 낭독기용 이름은 남긴다). */}
+      <Card
+        className={project.isMine ? "project-card project-card--mine" : "project-card"}
+        title={project.isMine ? "내가 참여한 프로젝트" : undefined}
+      >
         <ProjectThumbnail project={project} />
         <div className="project-card-body">
           <div className="project-card-title">{project.title}</div>
@@ -288,7 +292,7 @@ export function ProjectCard({
               </span>
             </span>
             {project.isMine ? (
-              <span className="hr-badge">내 프로젝트</span>
+              <span className="sr-only">내가 참여한 프로젝트</span>
             ) : (
               !project.canRead && (
                 <span

@@ -51,9 +51,9 @@ export type CreateAuthOptions<M extends AuthMemberShape> = {
   /**
    * admin이 다른 권한으로 보기(X-View-As 헤더). 진짜 role이 admin일 때만 부르고,
    * 헤더 값으로 바꾼 회원을 돌려준다(값이 이상하면 null → 그대로 admin).
-   * 권한을 낮추기만 하므로 admin이 원래 못 하던 일은 생기지 않는다.
+   * 권한을 낮추기만 하므로 admin이 원래 못 하던 일은 생기지 않는다. 특정 회원으로 볼 때처럼 DB를 읽어야 하면 Promise를 돌려도 된다.
    */
-  viewAs?: (member: M, value: string) => M | null;
+  viewAs?: (member: M, value: string) => M | null | Promise<M | null>;
   messages?: {
     /** members 화이트리스트에 없을 때 */
     notMember?: string;
@@ -131,7 +131,7 @@ export function createGetAuthenticatedMember<M extends AuthMemberShape>(
     const real = alreadyFresh ? found : await markLogin(found.id, supabaseUserId);
     // 다른 권한으로 보기: deny 검사 전에 바꿔야 알럼나이로 볼 때 NUT·대협이 진짜처럼 막힌다.
     const viewAsValue = req.headers.get("x-view-as");
-    const member = (real.role === "admin" && viewAsValue && viewAs?.(real, viewAsValue)) || real;
+    const member = (real.role === "admin" && viewAsValue && (await viewAs?.(real, viewAsValue))) || real;
 
     if (deny.includes(member.role)) {
       throw toError("FORBIDDEN", messages.deniedRole ?? "이 계정은 이 서비스에 접근할 수 없습니다.");

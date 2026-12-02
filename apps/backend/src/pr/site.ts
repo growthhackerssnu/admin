@@ -3,7 +3,7 @@ import { canReviewEditRequests } from "@/hr/lib/auth";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { getPeopleList, getPersonDetail, type PersonSummary } from "@/hr/lib/peopleCache";
 import { loadPublicProjects, type PublicBlock, type PublicProjectRecord } from "@/hr/lib/publicProjects";
-import { getWhitepaperList, quarterKey } from "@/hr/lib/whitepapers";
+import { getProjectTextLinks, getWhitepaperList, quarterKey } from "@/hr/lib/whitepapers";
 import { currentOperatingCohort } from "@/nut/lib/attendance";
 
 const norm = (id: string) => id.replace(/-/g, "");
@@ -163,10 +163,11 @@ async function getSiteLeaders(people: PersonSummary[], acting: Set<string>, sett
   return toSiteLeaders(people, cohort, contacts);
 }
 
-// 라벨 "26-3Q | 워프스페이스", "25-3Q Side | 1SelfWorld"의 분기로 최신순.
+// 라벨 "26-3Q | 워프스페이스", "25-3Q Side | 1SelfWorld"의 분기로 최신순, 같은 분기에선 정규 먼저·사이드 뒤.
+const isSide = (label: string) => /\bSide\b/i.test(label.split("|")[0] ?? "");
 export function toSiteProjects(records: PublicProjectRecord[], settings: SiteSettings): SiteProject[] {
   return [...records]
-    .sort((a, b) => quarterKey(b.label) - quarterKey(a.label))
+    .sort((a, b) => quarterKey(b.label) - quarterKey(a.label) || Number(isSide(a.label)) - Number(isSide(b.label)))
     .map((p) => ({
       id: p.notionPageId,
       title: p.label,
@@ -213,15 +214,26 @@ export async function getSiteLists(settings: SiteSettings, draftRecords?: Public
 // 이메일도 원본 홈페이지처럼 보여 준다(PR팀 요청 — 그핵드인 노션 "이메일" 칸 그대로). 숨긴 사람은 /pr에서 목록에서 빼면 상세도 안 나온다.
 // 목록에 보이는 사람(숨기지 않은 사람)만 준다.
 export async function getSitePersonDetail(notionPageId: string, settings: SiteSettings) {
-  const [people, acting] = await Promise.all([getPeopleList(), actingPeopleIds()]);
+  const [people, acting, records] = await Promise.all([getPeopleList(), actingPeopleIds(), loadPublicProjects()]);
   const listed = toSitePeople(people, acting, settings).filter((p) => !p.hidden);
   const index = listed.findIndex((p) => p.id.replace(/-/g, "") === notionPageId.replace(/-/g, ""));
   if (index === -1) return null;
   const detail = await getPersonDetail(listed[index]!.id);
   if (!detail) return null;
+  // Projects 줄("\n"으로 나눈 순서)마다 공개 소개가 있는 프로젝트면 그 상세 페이지 id와 로고(링크 멘션용). 숨긴 프로젝트는 잇지 않는다.
+  const key = (id: string) => id.replace(/-/g, "");
+  const shown = new Map(
+    toSiteProjects(records, settings)
+      .filter((p) => !p.hidden)
+      .map((p) => [key(p.id), { id: p.id, logo: p.thumbnailUrl ?? null }]),
+  );
+  const projectsTextLinks = (await getProjectTextLinks(detail.notionPageId, detail.projectsText)).map(
+    (id) => (id && shown.get(key(id))) || null,
+  );
   return {
     ...listed[index]!,
     projectsText: detail.projectsText,
+    projectsTextLinks,
     careersText: detail.careersText,
     activitiesText: detail.activitiesText,
     linkedin: detail.linkedin,

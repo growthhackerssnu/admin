@@ -33,6 +33,7 @@ import {
 } from "../lib/api";
 import { buildInitialFormValues, isPendingField, splitTags, validateProfileValues } from "./profileEdit";
 import { projectPath } from "../../projects/api";
+import { LinkMention } from "@/components/ui/link-mention";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import "./ProfileDetail.css";
@@ -669,12 +670,9 @@ function ProjectsText({ person }: { person: PersonDetail }) {
             {projectId ? (
               <>
                 {bullet}
-                <Link
-                  to={projectPath(projectId)}
-                  className="profile-project-link"
-                >
+                <LinkMention to={projectPath(projectId)} icon={person.projectsTextThumbs?.[i]}>
                   {body}
-                </Link>
+                </LinkMention>
               </>
             ) : (
               line

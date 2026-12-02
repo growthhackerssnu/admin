@@ -115,6 +115,8 @@ export interface PersonDetail extends PersonSummary {
   projectsText: string;
   /** projectsText를 "\n"으로 나눈 줄마다 이어질 프로젝트(백서) ID, 없으면 null. */
   projectsTextLinks: (string | null)[];
+  /** 같은 줄 프로젝트의 기업 로고(썸네일) URL. 링크 멘션 아이콘으로 쓴다. */
+  projectsTextThumbs?: (string | null)[];
 }
 
 export async function getPerson(notionPageId: string, token: string): Promise<PersonDetail> {

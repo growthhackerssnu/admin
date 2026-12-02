@@ -75,6 +75,8 @@
 .uw-tpl-editor-actions { display: flex; gap: var(--layout-label-gap); }
 .uw-tpl-fields { display: flex; flex-direction: column; gap: var(--layout-field-gap); }
 .uw-tpl-fields .uw-tpl-body { min-height: 360px; line-height: 1.75; }
+/* 자리표시자 색칠(TemplateHighlight)의 겹친 글자도 본문 칸과 같은 줄 간격 */
+.uw-tpl-fields .tpl-hl--multi .tpl-hl__backdrop { line-height: 1.75; }
 .uw-tpl-block { display: flex; flex-direction: column; gap: var(--layout-control-gap); padding-top: var(--layout-group-gap); border-top: 1px solid var(--border); }
 .uw-tpl-preview { display: flex; flex-direction: column; gap: var(--layout-control-gap); padding: var(--layout-field-gap); border-radius: var(--radius); background: var(--ds-surface-canvas); overflow-wrap: anywhere; }
 .uw-tpl-preview p { margin: 0; color: var(--ds-gray-900); line-height: 1.75; white-space: pre-wrap; }
