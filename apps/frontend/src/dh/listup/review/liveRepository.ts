@@ -80,6 +80,7 @@ type OutreachDto = {
   owner?: Actor;
   outcomeStatus?: ReplyStatus | null;
   latestOutcome?: ReplyRecord | null;
+  scheduledSend?: Candidate["scheduledSend"];
   latestSend: {
     id: string;
     sentAt: string;
@@ -254,6 +255,7 @@ function normalizeCandidate(row: CandidateDto, outreach?: OutreachDto): Candidat
     messageTemplate: outreach?.messageTemplate,
     outcomeStatus: outreach?.outcomeStatus,
     latestOutcome: outreach?.latestOutcome,
+    scheduledSend: outreach?.scheduledSend ?? null,
   };
 }
 
@@ -538,6 +540,18 @@ export class LiveReviewRepository implements ReviewRepository {
           expectedVersion: outreachVersion,
           draftRevision: candidate.draft.revision,
         }, key);
+        break;
+      case "schedule":
+        if (!outreachId || !outreachVersion || !candidate.draft) throw new Error("현재 메시지를 다시 불러와주세요.");
+        await this.api.request(`/review-outreaches/${encodeURIComponent(outreachId)}/scheduled-send`, "PUT", {
+          expectedVersion: outreachVersion,
+          draftRevision: candidate.draft.revision,
+          scheduledAt: command.at,
+        }, key);
+        break;
+      case "cancelSchedule":
+        if (!outreachId) throw new Error("현재 메시지를 다시 불러와주세요.");
+        await this.api.request(`/review-outreaches/${encodeURIComponent(outreachId)}/scheduled-send`, "DELETE", undefined, key);
         break;
       case "unassign":
         await this.api.request(`${route}/unassign`, "POST", { expectedRevision: expectedVersion }, key);
