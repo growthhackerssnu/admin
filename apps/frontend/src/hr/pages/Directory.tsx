@@ -65,6 +65,7 @@ import { signOut } from "../../lib/supabase";
 import "./Directory.css";
 import { PageHeader } from "@/components/ui/page-header";
 import { InviteMembersButton } from "../../portal/components/InviteMembers";
+import { LiveNumber } from "@/components/ui/live-number";
 
 // 디렉토리(/hr) — 로그인 후 기본 화면. ARCHITECTURE.md §12.2 와이어프레임 그대로:
 // 실시간 검색 + 체크박스 패싯 필터(기수/직무계열/학과/소속팀) + 4열 고정 그리드
@@ -253,7 +254,7 @@ export function Directory() {
         <PageHeader
           eyebrow="HR"
           title="그핵드인"
-          subtitle={`알럼나이 디렉토리 · ${people.length}명`}
+          subtitle={<>알럼나이 디렉토리 · <LiveNumber value={people.length} unit="명" /></>}
           actions={
             // 회원 초대는 관리자와 HR 팀장(서버도 같은 규칙).
             (me.role === "admin" || me.opsRoles?.includes("HR 팀장")) && <InviteMembersButton />

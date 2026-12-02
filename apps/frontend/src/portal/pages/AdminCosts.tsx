@@ -139,7 +139,6 @@ export function AdminCosts() {
         <PageHeader
           eyebrow="관리자"
           title="비용"
-          subtitle="그 달 사용량에 공개 단가를 곱한 추정치입니다. 실제 청구 금액과 다를 수 있습니다."
         />
         <AdminNav />
         {error && (
@@ -217,14 +216,6 @@ export function AdminCosts() {
                   </TableRow>
                 ))}
               </WorkspaceTable>
-              <p className="mt-4 text-muted-foreground">
-                LLM 비용은 백엔드가 기록한 Gemini 호출 사용량 기준입니다
-                {summary.llmTrackingSince
-                  ? ` (${formatDate(summary.llmTrackingSince)}부터 기록)`
-                  : " (아직 기록된 호출이 없습니다)"}
-                . Vercel·Supabase·Inngest·Resend는 각 서비스 대시보드에서
-                확인해야 합니다.
-              </p>
             </>
           )}
         </div>
@@ -270,7 +261,7 @@ function LlmLimitPanel({
           </div>
           <p className="text-muted-foreground">
             {usd(limit.spentUsd)} / {usd(limit.limitUsd)}
-            {limit.alerted ? " · 이번 달 50% 알림을 총무·대외협력 팀장에게 슬랙 DM(앱 메시지)으로 보냈습니다" : ""}
+            {limit.alerted ? " · 50% 알림 보냄" : ""}
           </p>
         </>
       )}
@@ -284,7 +275,7 @@ function LlmLimitPanel({
             min={0}
             step={1}
             aria-label="LLM 월 한도 (USD)"
-            placeholder="비워 두면 한도 없음"
+            placeholder="한도 없음"
             value={value ?? ""}
             onChange={(event) => {
               const next = event.target.valueAsNumber;
@@ -296,10 +287,6 @@ function LlmLimitPanel({
           저장
         </Button>
       </div>
-      <p className="mt-2 text-muted-foreground">
-        이번 달(UTC) LLM 추정 비용이 한도에 닿으면 Gemini 호출을 멈춥니다. 50%를
-        넘으면 총무·대외협력 팀장에게 Slack DM으로 한 번 알립니다.
-      </p>
     </div>
   );
 }

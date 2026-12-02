@@ -238,3 +238,13 @@ describe("message work inside the company's center pane", () => {
     expect(markup({ ...sent, messageBlockReasons: ["round_closed"] })).not.toContain("발송 기록 취소");
   });
 });
+
+describe("nextWeekdayNine", () => {
+  it("picks today 9:00 before nine on a weekday, otherwise the next weekday", async () => {
+    const { nextWeekdayNine } = await import("./MessageComposer");
+    expect(nextWeekdayNine(new Date(2026, 11, 3, 0, 30))).toBe("2026-12-03T09:00"); // 목 새벽 → 오늘 9시
+    expect(nextWeekdayNine(new Date(2026, 11, 3, 10, 0))).toBe("2026-12-04T09:00"); // 목 오전 10시 → 금
+    expect(nextWeekdayNine(new Date(2026, 11, 4, 10, 0))).toBe("2026-12-07T09:00"); // 금 오전 10시 → 월
+    expect(nextWeekdayNine(new Date(2026, 11, 5, 8, 0))).toBe("2026-12-07T09:00"); // 토 → 월
+  });
+});

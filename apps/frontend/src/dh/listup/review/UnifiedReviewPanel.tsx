@@ -218,12 +218,19 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
+  // 방금 판단했거나 링크로 연 기업은 상태가 바뀌어도 목록에서 사라지지 않게 잡아 둔다 — 단, 필터·검색을 바꾸면 놓는다
+  // (전엔 필터를 바꿔도 고른 기업이 계속 끌려다녔다).
+  const [stickyId, setStickyId] = useState<string | null>(selectedId);
+  useEffect(() => setStickyId(selectedId), [selectedId]);
   const visible = useMemo(() => candidates.filter((candidate) =>
     (owner === "all" || candidate.owner?.id === actor.id) &&
-    // 지금 열어 둔 기업은 필터와 상관없이 목록에 남긴다 — 방금 판단했거나 링크로 연 기업이 사라지지 않게.
-    (status === "all" || candidateStage(candidate).stage === status || candidate.id === selectedId) &&
+    (status === "all" || candidateStage(candidate).stage === status || candidate.id === stickyId) &&
     `${candidate.name} ${candidate.summary}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())
-  ), [candidates, actor.id, owner, status, query, selectedId]);
+  ), [candidates, actor.id, owner, status, query, stickyId]);
+  // 필터·검색을 바꿔 고른 기업이 목록에서 빠지면 목록의 첫 기업을 연다.
+  useEffect(() => {
+    if (selectedId && !visible.some((candidate) => candidate.id === selectedId) && !dirty && visible[0]) onSelect(visible[0].id);
+  }, [visible, selectedId, dirty, onSelect]);
   useEffect(() => { if (!selectedId && visible[0]) onSelect(visible[0].id); }, [selectedId, visible, onSelect]);
   const selectedCandidate = candidates.find((candidate) => candidate.id === selectedId);
   const focused = visible.find((candidate) => candidate.id === selectedId) ?? (dirty ? selectedCandidate : undefined) ?? visible[0];
@@ -231,6 +238,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
     if (dirty && !await confirm("저장하지 않은 입력을 버리고 필터를 바꿀까요?", "저장하지 않은 입력", "버리고 변경")) return;
     if (dirty) setEditorEpoch(value => value + 1);
     reportDirty(false);
+    setStickyId(null);
     setStatus(value as StatusFilter);
   };
   const queueContent = (
@@ -240,7 +248,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
               <ListFilter label="상태 필터" value={status} options={statusOptions} onChange={changeStatus} />
               {compact && <WorkspaceIconButton icon="close" label="목록 닫기" onClick={() => setQueueOpen(false)} />}
             </div></div>
-              {searchOpen && <InputGroup className="uw-search"><InputGroupAddon><Search size={15} /></InputGroupAddon><InputGroupInput autoFocus aria-label="기업명 또는 설명 검색" placeholder="기업명 또는 설명 검색" value={query} onChange={(e) => setQuery(e.target.value)} /></InputGroup>}</div>
+              {searchOpen && <InputGroup className="uw-search"><InputGroupAddon><Search size={15} /></InputGroupAddon><InputGroupInput autoFocus aria-label="기업명 또는 설명 검색" placeholder="기업명 또는 설명 검색" value={query} onChange={(e) => { setStickyId(null); setQuery(e.target.value); }} /></InputGroup>}</div>
             <div ref={queueScrollRef} className="uw-items">{visible.map((candidate) => <button className="uw-item" type="button" key={candidate.id} aria-current={focused?.id === candidate.id} onClick={() => { onSelect(candidate.id); if (compact) setQueueOpen(false); }}>
               <span className="uw-item-head"><strong>{candidate.name}</strong><StatusBadge candidate={candidate} /></span>
               <span className="uw-item-meta"><span className="uw-item-summary" title={candidate.summary}>{candidate.summary}</span>

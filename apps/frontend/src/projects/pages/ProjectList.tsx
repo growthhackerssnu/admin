@@ -32,6 +32,7 @@ import { ProjectCreateModal } from "../components/ProjectForm";
 import { ChipPicker } from "../components/ChipPicker";
 import "./ProjectList.css";
 import { PageHeader } from "@/components/ui/page-header";
+import { LiveNumber } from "@/components/ui/live-number";
 
 // 프로젝트(/projects) — Notion Projects DB의 프로젝트 백서 목록. 서버가 최신 분기순으로
 // 주고, 화면은 분기별로 묶어 보여준다. 검색(기업·한줄설명·참여자·산업)과 분기·기술분류·내 프로젝트 필터는 메모리에서
@@ -144,7 +145,7 @@ export function ProjectList() {
         <PageHeader
           eyebrow="대외협력"
           title="프로젝트"
-          subtitle={`그핵 프로젝트 백서 · ${projects.length}건`}
+          subtitle={<>그핵 프로젝트 백서 · <LiveNumber value={projects.length} unit="건" /></>}
           actions={
             canCreate && (
               <Button type="primary" icon={<PlusIcon className="size-3.5" />} onClick={() => setCreating(true)}>

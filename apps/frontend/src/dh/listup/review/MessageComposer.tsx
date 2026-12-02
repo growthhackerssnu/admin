@@ -441,11 +441,12 @@ export function MessageComposer({
 const scheduleLabel = (iso: string) =>
   new Intl.DateTimeFormat("ko-KR", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 
-/** 내일 오전 9시(현지 시각) — datetime-local 형식. */
-function tomorrowNine() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
+/** 가장 가까운 평일 오전 9시(현지 시각) — 오늘 9시 전이고 평일이면 오늘, 아니면 다음 평일. datetime-local 형식. */
+export function nextWeekdayNine(now = new Date()) {
+  const d = new Date(now);
   d.setHours(9, 0, 0, 0);
+  if (d.getTime() <= now.getTime() + 60_000) d.setDate(d.getDate() + 1);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T09:00`;
 }
@@ -453,7 +454,7 @@ function tomorrowNine() {
 /** 메일 보내기 예약: 날짜·시각을 고르면 그 시각에 서버가 보낸다. */
 function SchedulePicker({ disabled, onPick }: { disabled: boolean; onPick: (iso: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(tomorrowNine);
+  const [value, setValue] = useState(() => nextWeekdayNine());
   const at = new Date(value);
   const valid = !Number.isNaN(at.getTime()) && at.getTime() > Date.now() + 60_000;
   return (

@@ -11,7 +11,6 @@ export default function Slack() {
         <PageHeader
           eyebrow="슬랙"
           title="슬랙 백업"
-          subtitle="내가 볼 수 있는 모든 채널·비공개 채널·DM의 메시지, 스레드, 파일을 내 컴퓨터 폴더에 저장하고 여기서 읽기 전용으로 봅니다. 데이터는 서버에 저장되지 않습니다."
         />
         <SlackPage />
       </main>
