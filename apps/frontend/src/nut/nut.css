@@ -34,7 +34,10 @@
   text-align: center;
 }
 .nut-visually-hidden {
+  /* left·top을 두지 않으면 원래 자리(표 오른쪽 끝 등)에 붙어 가로 스크롤 상자 밖으로 화면을 넓힌다. */
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -1040,10 +1043,25 @@ button.nut-tree__toggle:hover {
   .nut-toolbar__search {
     flex-basis: 100%;
   }
-  .nut-toolbar .nut-choice {
+  /* 탭 모양 선택지(청구서 상태, 세금 결제 수단 등)는 잘리지 않게 줄을 바꾸고, 붙은 모양 대신 낱개 버튼으로. */
+  .nut-toolbar [data-slot="toggle-group"] {
+    flex-wrap: wrap;
+    width: auto;
     max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
+    gap: 4px;
+    box-shadow: none;
+  }
+  .nut-toolbar [data-slot="toggle-group-item"] {
+    flex: 0 0 auto;
+    border-left-width: 1px;
+    border-radius: var(--radius);
+  }
+  /* 긴 버튼 글자(이번 반기에 안 내는 항목 …)는 줄을 바꾼다. */
+  .nut-offseason-toggle {
+    height: auto;
+    min-height: 2rem;
+    white-space: normal;
+    text-align: left;
   }
   .nut-toolbar__select,
   .nut-toolbar__select--wide {

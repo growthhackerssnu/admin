@@ -1,9 +1,9 @@
 import { withApiHandler } from "@/hr/lib/apiHandler";
 import { successBody } from "@/hr/lib/errors";
-import { requireRecruitEditor, saveSetting } from "@/hr/lib/recruit";
+import { requireRecruitSettingsEditor, saveSetting } from "@/hr/lib/recruit";
 
-// PUT /api/v1/recruit/settings — 기수별 서류·면접 비중과 평가 항목. 없는 기수면 새로 만든다(가장 큰 기수가 지금 기수).
+// PUT /api/v1/recruit/settings — 모집 기수(운영 기수 + 1)의 서류 비중·인원·평가 항목. 관리자와 HR 팀장만.
 export const PUT = withApiHandler(async (req, { member, requestId }) => {
-  requireRecruitEditor(member);
+  requireRecruitSettingsEditor(member);
   return { body: successBody(await saveSetting(await req.json().catch(() => null)), requestId) };
 });
