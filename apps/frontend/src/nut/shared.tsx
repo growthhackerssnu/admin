@@ -309,19 +309,21 @@ export const payMethodOptions = (Object.keys(payMethodLabel) as PayMethod[]).map
 export const payMethodChipClass = (method: PayMethod) =>
   "nut-card-chip nut-card-chip--" + (method === "personal_card" ? "personal" : "biz");
 
-// 내용으로 고른 추천 항목. 누르면 그 항목으로 바꾼다(지금 고른 것은 눌린 모양).
+// 내용으로 고른 추천 항목(또는 팀). 누르면 그 항목으로 바꾼다(지금 고른 것은 눌린 모양).
 export function SuggestedCategories({
   options,
   current,
   onPick,
+  label = "추천 항목",
 }: {
   options: { value: string; label: string }[];
   current?: string | null;
   onPick: (value: string) => void;
+  label?: string;
 }) {
   if (!options.length) return null;
   return (
-    <div className="nut-suggest" role="group" aria-label="추천 항목">
+    <div className="nut-suggest" role="group" aria-label={label}>
       <span>추천</span>
       {options.map((option) => (
         <Toggle

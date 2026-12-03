@@ -5,7 +5,7 @@
 //   2. 내용에 항목 이름이 들어 있으면("리크루팅 점심" → "20기 리크루팅") 그 항목에도 점수를 준다.
 // 비슷함은 글자 두 개씩 묶음(bigram)의 겹침(Dice)이라 띄어쓰기·조사가 달라도 잡힌다.
 // ponytail: 매 입력마다 지난 기록(최대 3000건)을 훑는다. 묶음은 데이터마다 한 번만 만들어 두므로 충분히 빠르다.
-import { categoryOptions } from "./shared";
+import { categoryOptions, teamsFor } from "./shared";
 import type { FinanceOverview, LedgerType } from "./types";
 
 type Option = { value: string; label: string };
@@ -123,6 +123,45 @@ export function suggestCategories(data: FinanceOverview, type: LedgerType, detai
     .slice(0, limit)
     .map(([value]) => options.find((o) => o.value === value)!)
     .map(({ value, label }) => ({ value, label }));
+}
+
+/**
+ * 프로젝트·운영팀 지원비 항목이면 어느 팀 돈인지 추천한다(잘 맞는 것부터, 최대 limit개).
+ *   1. 내용에 팀 이름이 들어 있으면("팀지원비 · 트이다" → 트이다) 가장 큰 점수.
+ *   2. 비슷한 내용의 이번 반기 거래가 이어진 팀.
+ *   3. 같은 사람(청구자)이 이번 반기에 가장 많이 쓴 팀.
+ * 팀이 필요 없는 항목이면 빈 배열.
+ */
+export function suggestTeams(data: FinanceOverview, bucket: string, detail: string, claimant?: string, limit = 3): Option[] {
+  const teams = teamsFor(data, bucket);
+  if (!teams.length) return [];
+  const ids = new Set(teams.map((team) => team.id));
+  const score = new Map<string, number>();
+  const add = (id: string, points: number) => score.set(id, (score.get(id) ?? 0) + points);
+
+  const plain = squash(expand(detail));
+  for (const team of teams) {
+    const name = squash(team.name);
+    if (name.length >= 2 && plain.includes(name)) add(team.id, 1);
+  }
+  const query = grams(expand(detail));
+  const linked = data.ledger.filter((entry) => entry.teamId && ids.has(entry.teamId));
+  if (query.size)
+    linked
+      .map((entry) => ({ id: entry.teamId!, sim: dice(query, grams(expand(entry.detail))) }))
+      .filter((row) => row.sim >= 0.5)
+      .sort((a, b) => b.sim - a.sim)
+      .slice(0, NEIGHBORS)
+      .forEach(({ id, sim }) => add(id, sim * 0.5));
+  const mine = claimant ? linked.filter((entry) => entry.claimant === claimant) : [];
+  mine.forEach((entry) => add(entry.teamId!, 0.6 / mine.length));
+
+  return [...score.entries()]
+    .filter(([, points]) => points >= MIN_SCORE)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([id]) => teams.find((team) => team.id === id)!)
+    .map((team) => ({ value: team.id, label: team.name }));
 }
 
 /** 항목 칸 목록 순서: 이 반기에 자주 쓴 항목부터(같으면 예산 순서). 내용으로 고른 추천은 withSuggested가 맨 위에 둔다. */

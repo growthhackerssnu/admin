@@ -1,6 +1,6 @@
 import { PersonLink } from "../../lib/PersonLink";
 import { useMemo, useState } from "react";
-import { suggestCategories, withSuggested } from "../suggest";
+import { suggestCategories, suggestTeams, withSuggested } from "../suggest";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -334,8 +334,12 @@ function PayForm({ claim, onDone }: FormProps) {
     claim.bucket === "미분류" ? "" : claim.bucket,
   );
   const [budgetNodeId, setBudgetNodeId] = useState(claim.budgetNodeId);
+  // 팀은 항목 이름으로 정해지면 그 팀, 아니면 추천 1순위를 미리 골라 둔다.
+  const guessTeam = (bucket: string) =>
+    defaultTeamId(data, bucket) ??
+    suggestTeams(data, bucket, claim.detail, claim.claimant)[0]?.value;
   const [teamId, setTeamId] = useState<string | undefined>(
-    defaultTeamId(data, claim.bucket),
+    guessTeam(claim.bucket),
   );
   // 청구서 내용으로 고른 추천 항목(suggest.ts) — 거래 내역 빠른 입력과 같다.
   const suggested = useMemo(
@@ -346,9 +350,21 @@ function PayForm({ claim, onDone }: FormProps) {
     const picked = pickCategory(data, value);
     setBucket(picked.bucket);
     setBudgetNodeId(picked.budgetNodeId ?? undefined);
-    setTeamId(defaultTeamId(data, picked.bucket));
+    setTeamId(guessTeam(picked.bucket));
   };
   const teams = teamsFor(data, bucket);
+  // 프로젝트·운영팀 지원비면 팀도 추천한다(내용의 팀 이름, 비슷한 거래, 청구자가 쓴 팀). 추천을 목록 맨 위에.
+  const suggestedTeams = useMemo(
+    () => suggestTeams(data, bucket, claim.detail, claim.claimant),
+    [data, bucket, claim.detail, claim.claimant],
+  );
+  const picked = new Set(suggestedTeams.map((team) => team.value));
+  const teamOptions = [
+    ...suggestedTeams,
+    ...teams
+      .filter((team) => !picked.has(team.id))
+      .map((team) => ({ value: team.id, label: team.name })),
+  ];
   return (
     <div className="nut-inline-form nut-claim__form">
       <label>
@@ -379,11 +395,14 @@ function PayForm({ claim, onDone }: FormProps) {
           <PlainSelect
             placeholder="팀 고르기"
             value={teamId}
-            options={teams.map((team) => ({
-              value: team.id,
-              label: team.name,
-            }))}
+            options={teamOptions}
             onChange={setTeamId}
+          />
+          <SuggestedCategories
+            options={suggestedTeams}
+            current={teamId}
+            onPick={setTeamId}
+            label="추천 팀"
           />
         </label>
       )}

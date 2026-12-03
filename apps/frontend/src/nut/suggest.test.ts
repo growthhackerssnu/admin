@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rankedCategories, stripPeriod, suggestCategories, withSuggested } from "./suggest";
+import { rankedCategories, stripPeriod, suggestCategories, suggestTeams, withSuggested } from "./suggest";
 import type { FinanceOverview } from "./types";
 
 const node = (id: string, name: string) => ({ id, name, kind: "expense", parentId: null });
@@ -36,5 +36,20 @@ describe("항목 추천", () => {
     expect(rankedCategories(data, "expense").map((o) => o.value)).toEqual(["mt", "team", "tech", "dh"]);
     const more = { ...data, ledger: [...data.ledger, { id: "2", type: "expense", budgetNodeId: "tech" }, { id: "3", type: "expense", budgetNodeId: "tech" }] } as unknown as FinanceOverview;
     expect(rankedCategories(more, "expense").map((o) => o.value)).toEqual(["tech", "mt", "team", "dh"]);
+  });
+  it("프로젝트·팀 지원비면 팀도 추천한다", () => {
+    const team = (id: string, name: string, scope = "project") => ({ id, name, scope, term: "regular" });
+    const withTeams = {
+      ...data,
+      accountingSummaries: [team("t1", "트이다"), team("t2", "코인원"), team("ops", "회장단", "team")],
+      ledger: [
+        ...data.ledger,
+        { id: "4", type: "expense", bucket: "26-2 정규 프로젝트 팀 지원비", detail: "회식", claimant: "김철수", teamId: "t2" },
+      ],
+    } as unknown as FinanceOverview;
+    const bucket = "26-2 정규 프로젝트 팀 지원비";
+    expect(suggestTeams(withTeams, bucket, "팀지원비 · 트이다", "김철수").map((o) => o.value)).toEqual(["t1", "t2"]);
+    expect(suggestTeams(withTeams, bucket, "택시비", "김철수")[0]?.value).toBe("t2");
+    expect(suggestTeams(withTeams, "리크루팅 MT 지원비", "팀지원비 · 트이다", "김철수")).toEqual([]);
   });
 });
