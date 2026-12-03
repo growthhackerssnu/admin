@@ -599,3 +599,48 @@
   border-left: 3px solid var(--ds-gray-200);
   color: var(--ds-gray-700);
 }
+
+/* 마크다운 보기 서식: 제목은 브랜드 색과 구분선으로 단을 나누고, 강조·링크·표·인용에 색을 준다(읽기 화면·이전 기수 참고 공통). */
+.quest-markdown { color: var(--ds-gray-800); }
+.quest-markdown h1 {
+  padding-bottom: 0.35em;
+  border-bottom: 2px solid var(--ds-action-primary);
+  color: var(--ds-action-primary);
+}
+.quest-markdown h2 {
+  margin-top: 1.6em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--ds-gray-200);
+  color: var(--ds-text-strong);
+}
+.quest-markdown h3 {
+  padding-left: 0.6em;
+  border-left: 3px solid var(--ds-action-primary);
+  color: var(--ds-text-strong);
+}
+.quest-markdown h4 { font-size: 1em; color: var(--ds-action-primary); }
+.quest-markdown strong { color: var(--ds-text-strong); font-weight: 700; }
+.quest-markdown em { color: var(--ds-gray-700); }
+.quest-markdown a { color: var(--ds-link); text-decoration: underline; text-underline-offset: 2px; }
+.quest-markdown li { margin: 0.25em 0; }
+.quest-markdown li::marker { color: var(--ds-action-primary); font-weight: 600; }
+.quest-markdown li > ul,
+.quest-markdown li > ol { margin: 0.25em 0 0.25em; }
+.quest-markdown hr { margin: 1.5em 0; border: 0; border-top: 1px solid var(--ds-gray-200); }
+.quest-markdown blockquote {
+  padding: 0.6em 1em;
+  border-left-color: var(--ds-action-primary);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: color-mix(in srgb, var(--ds-action-primary) 6%, transparent);
+  color: var(--ds-gray-800);
+}
+.quest-markdown blockquote > :last-child { margin-bottom: 0; }
+.quest-markdown th {
+  background: var(--ds-gray-100);
+  color: var(--ds-text-strong);
+  font-weight: 600;
+  text-align: left;
+}
+.quest-markdown tr:nth-child(even) td { background: color-mix(in srgb, var(--ds-gray-100) 50%, transparent); }
+.quest-markdown :not(pre) > code { color: var(--ds-action-primary); font-size: 0.92em; }
+.quest-markdown input[type="checkbox"] { margin-right: 0.4em; accent-color: var(--ds-action-primary); }

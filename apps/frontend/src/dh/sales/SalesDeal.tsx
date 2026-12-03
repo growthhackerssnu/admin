@@ -20,7 +20,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PersonName } from "@/components/ui/person-avatar";
 import { activityLabels, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
-import { AssignDialog, MoveDialog, copyText } from "./SalesDialogs";
+import { AssignDialog, MoveDialog } from "./SalesDialogs";
 import { PreResearchDetail } from "./PreResearchCard";
 import { PrioritySelect } from "./SalesParts";
 import { CompanyProfile } from "./CompanyProfile";
@@ -36,7 +36,6 @@ import {
   salesPath,
   seasonOfQuarter,
   stageGuides,
-  templates,
   type LostReason,
   type SalesBoard,
   type SalesColumn,
@@ -134,7 +133,6 @@ export function SalesDeal() {
     toast.success(`${activityLabels[type]}를 남겼어요.`);
     await reload();
   };
-  const t = templates(crm?.company.name ?? "", contact?.name ?? null);
 
   return (
     <AppShell role={role} current="dhSales">
@@ -196,7 +194,6 @@ export function SalesDeal() {
                 <>
                   <Button variant="outline" onClick={() => setDialog("note")}>메모</Button>
                   <Button variant="outline" onClick={() => setDialog("log")}>통화·메일 기록</Button>
-                  <Button variant="outline" onClick={() => setDialog("template")}>템플릿 메일</Button>
                   {column !== "lost" && <Button variant="outline" className="sales-danger-button" onClick={() => setDialog("lost")}>무산 처리</Button>}
                 </>
               }
@@ -376,7 +373,6 @@ export function SalesDeal() {
             }}
           />
           <ActivityDialog open={dialog === "note" || dialog === "log"} kind={dialog === "note" ? "note" : "log"} onClose={() => setDialog(null)} onSubmit={add} />
-          <TemplateDialog open={dialog === "template"} templates={Object.values(t)} onClose={() => setDialog(null)} />
           {people && (
             <AssignDialog
               open={dialog === "researcher" || dialog === "owner"}
@@ -532,26 +528,3 @@ function ActivityDialog({
   );
 }
 
-function TemplateDialog({ open, templates, onClose }: { open: boolean; templates: { label: string; text: string }[]; onClose: () => void }) {
-  return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="ds-workspace crm-dialog">
-        <DialogHeader>
-          <DialogTitle>템플릿 메일</DialogTitle>
-          <DialogDescription>복사해서 메일·문자에 붙여 넣고, 보낸 뒤 "통화·메일 기록"으로 남겨 주세요.</DialogDescription>
-        </DialogHeader>
-        <div className="sales-templates">
-          {templates.map((t) => (
-            <section key={t.label}>
-              <div className="sales-next-head">
-                <strong>{t.label}</strong>
-                <Button size="sm" variant="outline" onClick={() => void copyText(t.text, t.label)}>복사</Button>
-              </div>
-              <pre>{t.text}</pre>
-            </section>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
