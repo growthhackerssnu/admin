@@ -47,6 +47,24 @@ export function matchesQuery(text: string, query: string): boolean {
   });
 }
 
+/** 얼마나 딱 맞는지(작을수록 위): 같음 0, 앞부분 일치 1, 중간 일치 2, 초성·받침 전 일치 3, 안 맞음 -1. */
+export function queryRank(text: string, query: string): number {
+  const t = normalize(text);
+  const q = normalize(query);
+  if (!matchesQuery(text, query)) return -1;
+  return t === q ? 0 : t.startsWith(q) ? 1 : t.includes(q) ? 2 : 3;
+}
+
+/** 검색어에 맞는 것만, 더 딱 맞는 것부터. 같은 정도면 받은 순서 그대로("김민주"를 치면 김민주가 김민준보다 위). */
+export function rankByQuery<T>(items: T[], textsOf: (item: T) => string[], query: string): T[] {
+  if (!normalize(query)) return items;
+  return items
+    .map((item) => ({ item, rank: Math.min(...textsOf(item).map((t) => queryRank(t, query)).map((r) => (r < 0 ? Infinity : r))) }))
+    .filter((r) => r.rank !== Infinity)
+    .sort((a, b) => a.rank - b.rank)
+    .map((r) => r.item);
+}
+
 export interface PickerOption {
   value: string;
   label: string;
@@ -55,11 +73,13 @@ export interface PickerOption {
   keywords?: string[];
 }
 
-/** 고르지 않은 것 중 검색어에 맞는 것. 순서는 받은 그대로(사람은 최근 기수 먼저로 넘긴다). */
+/** 고르지 않은 것 중 검색어에 맞는 것, 더 딱 맞는 것부터. 같은 정도면 받은 순서(사람은 최근 기수 먼저로 넘긴다). */
 export function filterOptions<T extends PickerOption>(options: T[], query: string, selected: string[]): T[] {
   const chosen = new Set(selected);
-  return options.filter(
-    (o) => !chosen.has(o.value) && [o.label, o.hint ?? "", ...(o.keywords ?? [])].some((text) => matchesQuery(text, query)),
+  return rankByQuery(
+    options.filter((o) => !chosen.has(o.value)),
+    (o) => [o.label, o.hint ?? "", ...(o.keywords ?? [])],
+    query,
   );
 }
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, ChevronsUpDown, XIcon } from "lucide-react";
-import { matchesQuery } from "@/projects/lib/projectForm";
+import { rankByQuery } from "@/projects/lib/projectForm";
 import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./command";
@@ -53,9 +53,7 @@ export function PersonSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const selected = people.find((p) => p.id === value);
-  const shown = query
-    ? people.filter((p) => [p.name, p.hint ?? ""].some((text) => matchesQuery(text, query)))
-    : people;
+  const shown = rankByQuery(people, (p) => [p.name, p.hint ?? ""], query);
   return (
     <div className="relative w-full" style={{ minWidth: 160 }}>
       {/* modal: 대화창(출석 기록 추가 등) 안에서 열면 대화창의 스크롤 잠금이 목록 휠 스크롤까지 막는다 — 팝오버가 스스로 잠금을 가지면 목록은 스크롤된다. */}
