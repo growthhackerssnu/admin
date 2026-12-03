@@ -9,7 +9,7 @@
 .invite-grid-head,
 .invite-grid-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 72px 32px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 32px;
   gap: var(--ds-space-2);
   align-items: center;
 }
@@ -99,4 +99,18 @@
   .invite-grid-row {
     animation: none;
   }
+}
+
+.invite-cohort {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-3);
+  font-size: var(--ds-type-body);
+}
+.invite-cohort > span:first-child {
+  font-weight: 600;
+}
+.invite-cohort input {
+  width: 72px;
 }

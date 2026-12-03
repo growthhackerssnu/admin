@@ -19,6 +19,12 @@
 .dw-sidebar [data-slot="sidebar-menu-button"]:is(:hover,:focus-visible,[data-active="true"]) { color: var(--sidebar-accent-foreground); }
 /* 사이드바 알림: 펼치면 숫자 배지, 아이콘만 보일 땐 아이콘 오른쪽 위 점. */
 .dw-sidebar-badge[data-sidebar="menu-badge"] { padding: 0 6px; border-radius: var(--ds-radius-md); background: var(--ds-action-primary); color: var(--primary-foreground); }
+.dw-sidebar-group-toggle { width: 100%; gap: 4px; cursor: pointer; text-align: left; }
+.dw-sidebar-group-toggle:hover { color: var(--sidebar-foreground); }
+.dw-sidebar-group-chevron { opacity: 0; transition: transform 0.2s var(--ds-ease), opacity 0.15s; }
+.dw-sidebar-group-toggle:hover .dw-sidebar-group-chevron, .dw-sidebar-group-toggle:focus-visible .dw-sidebar-group-chevron, .dw-sidebar-group-toggle[aria-expanded="false"] .dw-sidebar-group-chevron { opacity: 1; }
+.dw-sidebar-group-toggle[aria-expanded="false"] .dw-sidebar-group-chevron { transform: rotate(-90deg); }
+.dw-sidebar-group-count { margin-left: auto; padding: 0 6px; border-radius: var(--ds-radius-md); background: var(--ds-action-primary); color: var(--primary-foreground); font-size: 11px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .dw-sidebar-dot { display: none; position: absolute; top: 5px; left: 21px; width: 8px; height: 8px; border-radius: 50%; background: var(--ds-action-primary); box-shadow: 0 0 0 2px var(--sidebar); pointer-events: none; }
 [data-collapsible="icon"] .dw-sidebar-dot, .dw-sidebar-dot--always { display: block; }
 .dw-status { min-height: 23px; gap: 6px; padding: 2px 8px; border-color: var(--ds-gray-300); background: var(--background); color: var(--ds-text-strong); font: 500 var(--ds-type-caption)/1.4 var(--ds-font-family); }

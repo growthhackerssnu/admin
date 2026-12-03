@@ -299,6 +299,32 @@ describe("runExport", () => {
     ).toBe("early");
   });
 
+  it("re-sync reuses saved replies of threads that did not change", async () => {
+    const folder = memoryFolder();
+    const thread = (count: number, latest: string) => ({
+      ts: july, text: "thread", thread_ts: july, reply_count: count, latest_reply: latest,
+    });
+    const first = fakeSlack({
+      history: { C1: [thread(1, reply)] },
+      replies: { [`C1:${july}`]: [{ ts: reply, text: "reply", thread_ts: july }] },
+    });
+    await runExport({ client: first.client, folder, download });
+
+    const same = fakeSlack({ history: { C1: [thread(1, reply)] } });
+    await runExport({ client: same.client, folder, download });
+    expect(same.calls.some((c) => c.method === "conversations.replies")).toBe(false);
+    const saved = JSON.parse((await folder.read("messages/C1/2026-07.json"))!);
+    expect(saved[0].replies.map((m: SlackMessage) => m.text)).toEqual(["reply"]);
+
+    const later = String(Number(reply) + 60);
+    const grown = fakeSlack({
+      history: { C1: [thread(2, later)] },
+      replies: { [`C1:${july}`]: [{ ts: reply, text: "reply" }, { ts: later, text: "new" }] },
+    });
+    await runExport({ client: grown.client, folder, download });
+    expect(grown.calls.some((c) => c.method === "conversations.replies")).toBe(true);
+  });
+
   it("full re-sync fetches everything", async () => {
     const folder = memoryFolder();
     const { client } = fakeSlack({

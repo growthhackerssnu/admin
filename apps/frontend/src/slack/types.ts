@@ -36,6 +36,7 @@ export type SlackMessage = {
   text?: string;
   thread_ts?: string;
   reply_count?: number;
+  latest_reply?: string;
   edited?: { user?: string; ts: string };
   reactions?: SlackReaction[];
   files?: SlackFile[];
@@ -67,7 +68,7 @@ export type SlackConversation = {
   created?: number;
 };
 
-export type SlackUserGroup = { id: string; handle: string; name?: string };
+export type SlackUserGroup = { id: string; handle: string; name?: string; users?: string[] };
 
 export type ConversationState = {
   /** 이번 실행에서 끝났는지. 실행이 끝나면 다음 실행 시작 때 다시 false로 돌린다. */

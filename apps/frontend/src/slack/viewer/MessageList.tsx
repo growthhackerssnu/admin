@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SlackConversation, SlackMessage } from "../types";
 import { dayKey, dayLabel, loadMonth, type ExportData } from "./data";
 import { monthKey } from "../exporter";
@@ -128,14 +128,21 @@ export function MessageList({
   }
 
   // "스레드에 답글" 줄: 부모가 읽어 둔 범위에 없으면 그 달 파일에서 찾는다.
-  async function openThreadByTs(threadTs: string) {
-    const parent =
-      loaded.messages.find((m) => m.ts === threadTs) ??
-      (await loadMonth(data.folder, conversation.id, monthKey(threadTs))).find(
-        (m) => m.ts === threadTs,
-      );
-    if (parent) onOpenThread(parent);
-  }
+  // 메시지(memo)가 다시 그려지지 않게 함수는 한 번만 만들고 최신 값은 ref로 읽는다.
+  const latest = useRef({ loaded, onOpenThread });
+  latest.current = { loaded, onOpenThread };
+  const openThreadByTs = useCallback(
+    async (threadTs: string) => {
+      const parent =
+        latest.current.loaded.messages.find((m) => m.ts === threadTs) ??
+        (await loadMonth(data.folder, conversation.id, monthKey(threadTs))).find(
+          (m) => m.ts === threadTs,
+        );
+      if (parent) latest.current.onOpenThread(parent);
+    },
+    [data.folder, conversation.id],
+  );
+  const openThread = useCallback((m: SlackMessage) => latest.current.onOpenThread(m), []);
 
   const messages = loaded.messages;
   return (
@@ -170,7 +177,7 @@ export function MessageList({
               message={message}
               compact={!newDay && isCompact(previous, message)}
               focused={focusTs === message.ts}
-              onOpenThread={onOpenThread}
+              onOpenThread={openThread}
               onOpenBroadcastThread={openThreadByTs}
             />
           </Fragment>

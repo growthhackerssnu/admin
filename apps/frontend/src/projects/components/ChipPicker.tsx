@@ -31,6 +31,8 @@ export function ChipPicker({
   disabled,
   emptyText = "결과 없음",
   chipHref,
+  chipRemovable = true,
+  needQuery = false,
 }: {
   id?: string;
   options: ChipOption[];
@@ -50,6 +52,10 @@ export function ChipPicker({
   /** 칩을 눌렀을 때 갈 주소(없으면 칩은 글자만). */
   chipHref?: (value: string) => string;
   emptyText?: string;
+  /** false면 칩의 ✕를 숨긴다(바꾸기만 되고 비울 수는 없는 칸). */
+  chipRemovable?: boolean;
+  /** true면 한 글자라도 쳐야 목록을 연다(칸만 눌러도 사람 이름이 쏟아지지 않게). */
+  needQuery?: boolean;
 }) {
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -129,7 +135,7 @@ export function ChipPicker({
                   {o?.hint && <small>{o.hint}</small>}
                 </>
               )}
-              {!disabled && (
+              {!disabled && chipRemovable && (
                 <button
                   type="button"
                   className="chip-picker__remove"
@@ -175,7 +181,7 @@ export function ChipPicker({
           />
         )}
       </div>
-      {open && !full && !disabled && (
+      {open && !full && !disabled && (!needQuery || q) && (
         <ul className="chip-picker__list" id={listId} role="listbox">
           {rows.map((row, i) => (
             <li
@@ -275,6 +281,7 @@ export function PeoplePicker({
       loading={!people}
       disabled={disabled}
       emptyText="그핵드인 명단에 없는 이름이에요"
+      needQuery
       chipHref={(id) => `/hr/people/${id}`}
     />
   );

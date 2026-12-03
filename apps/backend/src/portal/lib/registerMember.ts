@@ -10,6 +10,7 @@ import { getNotionClient } from "@/portal/lib/notion";
 import { normalizeCohort, normalizeName } from "@/portal/lib/normalize";
 import { notifyNewMember } from "@/portal/lib/newMemberNotice";
 import { invalidatePeople } from "@/hr/lib/peopleCache";
+import { invalidateFieldOptions } from "@/hr/lib/fieldOptions";
 import { getStorageAdminClient } from "@/hr/lib/profileImage";
 
 export type Invitee = { email: string; name: string; cohort: number };
@@ -59,6 +60,7 @@ export async function registerMember({ name, cohort, email }: Invitee, role: "ac
       return added;
     });
     invalidatePeople();
+    invalidateFieldOptions(); // 새 기수면 Notion 기수 옵션이 생겼다 — 기수 드롭다운에 바로 보이게
     await notifyNewMember({ name, cohort: String(cohort), email, role: created.role, source: "admin" });
     return { id: created.id, notionPageId: page.id };
   } catch (error) {

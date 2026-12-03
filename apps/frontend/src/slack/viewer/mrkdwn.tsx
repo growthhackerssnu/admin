@@ -8,6 +8,8 @@ export type MrkdwnContext = {
   /** 사용자 그룹(@cm) 핸들. 모르면 null */
   userGroupName: (id: string) => string | null;
   emoji: (name: string) => ReactNode | null;
+  /** 사람·그룹 멘션을 감싼다(마우스를 올리면 이름 보이기). 없으면 글자만. */
+  mention?: (kind: "user" | "group", id: string, node: ReactNode) => ReactNode;
 };
 
 const unescape = (s: string) =>
@@ -18,12 +20,12 @@ const INLINE =
 
 function link(inner: string, ctx: MrkdwnContext, key: number): ReactNode {
   const [target, label] = inner.split("|", 2);
-  if (target.startsWith("@"))
-    return (
-      <span key={key} className="slk-mention">
-        @{label ?? ctx.userName(target.slice(1))}
-      </span>
+  if (target.startsWith("@")) {
+    const node = (
+      <span className="slk-mention">@{label ?? ctx.userName(target.slice(1))}</span>
     );
+    return <Fragment key={key}>{ctx.mention?.("user", target.slice(1), node) ?? node}</Fragment>;
+  }
   if (target.startsWith("#"))
     return (
       <span key={key} className="slk-mention">
@@ -35,11 +37,8 @@ function link(inner: string, ctx: MrkdwnContext, key: number): ReactNode {
       label?.replace(/^@/, "") ??
       ctx.userGroupName(target.split("^")[1]) ??
       "그룹";
-    return (
-      <span key={key} className="slk-mention">
-        @{unescape(name)}
-      </span>
-    );
+    const node = <span className="slk-mention">@{unescape(name)}</span>;
+    return <Fragment key={key}>{ctx.mention?.("group", target.split("^")[1], node) ?? node}</Fragment>;
   }
   if (target.startsWith("!")) {
     const special = target.slice(1).split("^")[0];

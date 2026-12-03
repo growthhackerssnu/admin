@@ -248,6 +248,7 @@ export interface UpdateProjectInput {
   year?: number;
   quarter?: number;
   side?: boolean;
+  companyId?: string;
 }
 
 export async function updateProject(

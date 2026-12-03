@@ -5,6 +5,7 @@ import { getViewer, getWhitepaperFor } from "@/hr/lib/whitepapers";
 import { canWritePublicIntro, getIntroDraft, loadProjectRequests, pendingFor } from "@/pr/projectRequests";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { ApiError as DhApiError } from "@/dh/lib/errors";
+import { requireExternalReader } from "@/dh/lib/humanReview/access";
 import { canEditProject, projectFields, updateProject } from "@/dh/lib/projects";
 
 // GET /api/v1/whitepapers/:notionPageId — 백서 상세. 본문(blocks)은 canRead일 때만
@@ -43,6 +44,7 @@ const patchInput = z.object({
   year: projectFields.year.optional(),
   quarter: projectFields.quarter.optional(),
   side: z.boolean().optional(),
+  companyId: z.string().min(1).max(64).optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "수정할 필드가 없습니다.");
 
 // PATCH /api/v1/whitepapers/:notionPageId — 상세에서 PM·참여인원 연결과 한줄설명·기술분류·분기 수정.
@@ -50,6 +52,7 @@ const patchInput = z.object({
 export const PATCH = withListupApiHandler<{ notionPageId: string }>(async (req, { member, params }) => {
   const parsed = patchInput.safeParse(await req.json().catch(() => null));
   if (!parsed.success) throw new DhApiError("VALIDATION_ERROR", "프로젝트 수정 요청이 올바르지 않습니다.");
+  if (parsed.data.companyId) requireExternalReader(member); // 기업 목록은 대협 권한이 있어야 본다
   const viewer = await getViewer(member);
   await updateProject(params.notionPageId, parsed.data, member, viewer.notionPageId);
   return { body: { data: { ok: true } } };

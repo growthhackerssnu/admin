@@ -92,7 +92,12 @@ export function invalidatePeople(...notionPageIds: string[]): void {
   memoryDelete("list", ...notionPageIds.map(dashedId));
 }
 
-export async function getPeopleList(): Promise<PersonSummary[]> {
+/** fresh: 이 인스턴스 메모리(5분)를 건너뛰고 DB에서 읽는다 — 다른 Cloud Run 인스턴스에서 승인된 수정도 바로 보이게(홈페이지). */
+export async function getPeopleList({ fresh = false } = {}): Promise<PersonSummary[]> {
+  if (fresh) {
+    const list = await prisma.profile.findMany({ select: SUMMARY_SELECT, orderBy: [{ cohort: "asc" }, { name: "asc" }] });
+    if (list.length) return list;
+  }
   const inMemory = memoryGet<PersonSummary[]>("list");
   if (inMemory) return inMemory;
 
@@ -208,7 +213,7 @@ export async function getPersonDetail(id: string): Promise<PersonDetail | null> 
 export async function importProfileFromNotion(notionPageId: string): Promise<PersonDetail | null> {
   const detail = await readNotionPerson(notionPageId);
   if (!detail) return null;
-  await prisma.profile.upsert({ where: { notionPageId: detail.notionPageId }, create: detail, update: detail });
+  await prisma.profile.upsert({ where: { notionPageId: detail.notionPageId }, create: { ...detail, publishedAt: new Date() }, update: detail }); // Notion에서 가져온 사람은 이미 홈페이지에 있던 사람
   invalidatePeople(detail.notionPageId);
   return detail;
 }

@@ -36,6 +36,11 @@ export async function approveEditRequest(reviewer: Member, editRequestId: string
     where: { notionPageId: dashedId(editRequest.notionPageId) },
     data: profilePatch(diff),
   });
+  // 초대된 사람의 첫 승인이면 이때부터 ghsnu.com 멤버 목록에 보인다.
+  await prisma.profile.updateMany({
+    where: { notionPageId: dashedId(editRequest.notionPageId), publishedAt: null },
+    data: { publishedAt: new Date() },
+  });
   invalidatePeople(editRequest.notionPageId);
   await mirrorToNotion(editRequest.notionPageId, diff);
   // 새 옵션이 Notion 선택지로 생겼을 수 있으니 옵션 목록 캐시도 비운다.

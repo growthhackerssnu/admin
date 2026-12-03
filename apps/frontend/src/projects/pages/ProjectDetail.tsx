@@ -36,6 +36,9 @@ import {
   getDhCompanyLink,
   getProject,
   peekProject,
+  searchCompanies,
+  updateProject,
+  type CompanyOption,
   ProjectsApiError,
   saveIntroDraft,
   submitPublicIntro,
@@ -56,6 +59,7 @@ import { salesPath } from "../../dh/sales/salesApi";
 import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
 import { useProjectInlineItems } from "../components/ProjectForm";
+import { ChipPicker } from "../components/ChipPicker";
 // 편집기(ProseMirror)는 [편집]을 누를 때만 불러온다 — 보기만 하는 사람의 번들은 그대로.
 const WhitepaperEditor = lazy(() => import("../components/WhitepaperEditor"));
 
@@ -77,7 +81,9 @@ export function ProjectDetail() {
   );
   const [project, setProject] = useState<Detail>();
   const [error, setError] = useState<string>();
-  const [dh, setDh] = useState<DhCompanyLink | null>(null);
+  // undefined: 대협 권한이 없거나 아직 못 받음. null: 받았는데 이어진 기업이 없음.
+  const [dh, setDh] = useState<DhCompanyLink | null | undefined>(undefined);
+  const [dhReload, setDhReload] = useState(0);
   const [editingBody, setEditingBody] = useState(false);
   const [reload, setReload] = useState(0);
 
@@ -115,7 +121,6 @@ export function ProjectDetail() {
   // 권한 없는 acting은 서버가 403을 주므로 조용히 안 보여준다.
   const canSeeDh = me !== undefined && me.role !== "alumni";
   useEffect(() => {
-    setDh(null);
     if (!canSeeDh || !notionPageId) return;
     let alive = true;
     getDhCompanyLink(notionPageId)
@@ -124,7 +129,7 @@ export function ProjectDetail() {
     return () => {
       alive = false;
     };
-  }, [canSeeDh, notionPageId]);
+  }, [canSeeDh, notionPageId, dhReload]);
 
   const view: Project | undefined = project ?? summary;
   if (session === undefined || session === null || (!error && (!view || !me))) {
@@ -185,6 +190,7 @@ export function ProjectDetail() {
             project={project}
             userId={session.user.id}
             dh={dh}
+            onCompanySaved={() => setDhReload((n) => n + 1)}
             onSaved={() => {
               // 화면을 비우지 않고 서버 값으로 다시 채운다.
               void getProject(project.notionPageId, session.user.id).then(setProject, () => {});
@@ -213,7 +219,7 @@ export function ProjectDetail() {
                 label: "참여인원",
                 children: <MemberChips members={members} />,
               },
-              dh && {
+              dh != null && {
                 key: "dh",
                 label: "연결된 기업",
                 children: <DhCompanySummary link={dh} logo={view.thumbnailUrl} />,
@@ -559,17 +565,68 @@ function DhCompanySummary({ link, logo }: { link: DhCompanyLink; logo?: string |
   );
 }
 
+// 연결된 기업 고르기: 대협 기업 목록에서 검색해 하나만. 칩을 누르면 기업 페이지로.
+function CompanyEditor({ link, onPick }: { link: DhCompanyLink | null; onPick: (companyId: string) => Promise<void> }) {
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<CompanyOption[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) return setFound([]);
+    let alive = true;
+    setSearching(true);
+    const timer = setTimeout(() => {
+      searchCompanies(q)
+        .then((rows) => alive && setFound(rows))
+        .catch(() => alive && setFound([]))
+        .finally(() => alive && setSearching(false));
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+  const options = [
+    ...(link ? [{ value: link.company.id, label: link.company.name }] : []),
+    ...found.filter((c) => c.id !== link?.company.id).map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined })),
+  ];
+  return (
+    <ChipPicker
+      options={options}
+      value={link ? [link.company.id] : []}
+      onChange={(next) => {
+        const picked = next.find((id) => id !== link?.company.id);
+        if (!picked || saving) return;
+        setSaving(true);
+        void onPick(picked).finally(() => setSaving(false));
+      }}
+      filter={false}
+      onQueryChange={setQuery}
+      loading={searching}
+      disabled={saving}
+      placeholder={link ? "다른 기업으로 바꾸기" : "기업 이름으로 검색"}
+      emptyText="기업 이름을 입력하세요"
+      chipHref={(id) => salesPath.company(id)}
+      chipRemovable={false}
+      needQuery
+    />
+  );
+}
+
 // 편집할 수 있는 사람의 개요: 칸마다 그 자리에서 고친다(빈 칸도 보여 채울 수 있게).
 function InlineOverview({
   project,
   userId,
   dh,
   onSaved,
+  onCompanySaved,
 }: {
   project: Detail;
   userId: string;
-  dh: DhCompanyLink | null;
+  dh: DhCompanyLink | null | undefined;
   onSaved: () => void;
+  onCompanySaved: () => void;
 }) {
   const items = useProjectInlineItems({ project, userId, onSaved });
   return (
@@ -577,7 +634,25 @@ function InlineOverview({
       className="project-inline"
       items={[
         ...items,
-        dh && { key: "dh", label: "연결된 기업", children: <DhCompanySummary link={dh} logo={project.thumbnailUrl} /> },
+        // 대협 권한이 있을 때만(기업 검색이 대협 권한) 고른다.
+        dh !== undefined && {
+          key: "dh",
+          label: "연결된 기업",
+          children: (
+            <CompanyEditor
+              link={dh}
+              onPick={async (companyId) => {
+                try {
+                  await updateProject(project.notionPageId, userId, { companyId });
+                  toast.success("연결된 기업을 바꿨습니다. Notion에도 반영됐어요.");
+                  onCompanySaved();
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "기업을 바꾸지 못했습니다.");
+                }
+              }}
+            />
+          ),
+        },
       ]}
     />
   );
