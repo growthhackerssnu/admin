@@ -2489,6 +2489,8 @@ model RecruitSetting {
   // 면접 대본(마크다운, docx를 올리면 바꿔 넣는다)과 면접 자료(면접문제 PDF 등, 버킷 hr-recruit-files의 <기수>/materials/)
   interviewScript   String    @default("") @map("interview_script")
   interviewMaterials Json     @default("[]") @map("interview_materials")
+  // 드라이브 연결 { script | memberUnavailable | acquaintance | applicantAvailability: { id, name } } — "지금 가져오기"로 읽는다
+  driveLinks        Json      @default("{}") @map("drive_links")
   // 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원
   interviewCount    Int?     @map("interview_count")
   scorePassCount    Int?     @map("score_pass_count")

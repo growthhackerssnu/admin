@@ -310,3 +310,67 @@
 .idocs__list a { text-decoration: underline; }
 .idocs__textarea { font-family: ui-monospace, monospace; font-size: 12px; }
 .idocs__edit { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.dl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dl__row { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: center; }
+.dl__label { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.dl__linked { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.dl__linked a { display: inline-flex; align-items: center; gap: 4px; text-decoration: underline; }
+@media (max-width: 760px) { .dl__row { grid-template-columns: 1fr; } }
+/* 면접관 의견 = 사진 + 의견 색 테두리 */
+.vf { display: inline-flex; gap: 4px; align-items: center; }
+.vf__one { display: inline-flex; border-radius: 999px; padding: 2px; border: 2px dashed var(--ds-gray-300); }
+.vf__one.is-done { border: 2px solid var(--verdict); }
+.vf__one.is-empty { opacity: 0.5; }
+.vf__blank { width: 24px; height: 24px; border-radius: 999px; background: var(--ds-gray-100); }
+.ov-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.ov-sort.is-on { color: var(--ds-text-strong); font-weight: 700; }
+.overview__final { font-weight: 700; }
+.overview { min-width: 980px; }
+/* 지원자 점수 한눈에 */
+.overview-sheet { width: min(1100px, 100vw) !important; max-width: 100vw !important; }
+.ss__head { border-bottom: 1px solid var(--ds-gray-200); }
+.ss__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 14px; }
+.ss__summary strong { font-size: 16px; }
+.ss__summary small { color: var(--ds-gray-600); }
+.ss { overflow-y: auto; padding: 12px 20px 32px; display: flex; flex-direction: column; gap: 8px; }
+.ss h3 { margin: 12px 0 0; font-size: 15px; font-weight: 700; }
+.ss__scroll { overflow-x: auto; border: 1px solid var(--ds-gray-200); border-radius: 8px; }
+.ss__table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.ss__table th, .ss__table td { padding: 6px 8px; border-bottom: 1px solid var(--ds-gray-100); text-align: center; vertical-align: middle; white-space: nowrap; }
+.ss__table th { position: sticky; top: 0; background: var(--ds-gray-100); font-weight: 600; }
+.ss__table .ss__item { text-align: left; white-space: normal; min-width: 220px; }
+.ss__grp { display: block; font-size: 11px; color: var(--ds-gray-600); }
+.ss__cat td { text-align: left; font-weight: 700; background: color-mix(in srgb, var(--ds-gray-100) 60%, transparent); }
+.ss__none { color: var(--ds-gray-400); }
+.ss__avg { font-weight: 700; }
+.ss__total td { font-weight: 700; border-top: 2px solid var(--ds-gray-200); }
+.ss__comments td { white-space: normal; text-align: left; min-width: 120px; font-size: 12px; }
+.ss__face { display: inline-flex; align-items: center; gap: 4px; }
+.ss__face small { color: var(--ds-gray-600); font-weight: 500; }
+.overview__rank { width: 28px; text-align: right; }
+.overview__section td { font-weight: 700; font-size: 13px; padding-top: 16px; background: none; cursor: default; }
+.overview tbody tr.overview__section:hover { background: none; }
+/* 타임블록: 전형 색, 문제풀이 25 · 면접 50 · 정리 15를 옅은·진한·옅은 띠로 */
+.ib-card.is-da { --blk: #3b82f6; }
+.ib-card.is-ds { --blk: #10b981; }
+.ib-card.is-na { --blk: #9ca3af; }
+.ib__placed .ib-card {
+  border: 0; border-left: 4px solid var(--blk); border-radius: 6px; box-shadow: none;
+  background: linear-gradient(to bottom,
+    color-mix(in srgb, var(--blk) 10%, var(--ds-surface-canvas)) 0 27.8%,
+    color-mix(in srgb, var(--blk) 22%, var(--ds-surface-canvas)) 27.8% 83.3%,
+    color-mix(in srgb, var(--blk) 10%, var(--ds-surface-canvas)) 83.3%);
+}
+.ib__placed .ib-card:hover { filter: brightness(0.97); }
+.ib-card.is-compact { border-left: 4px solid var(--blk); }
+.ib-card.has-issue { border-width: 0; }
+.ib__placed .ib-card.is-mine { box-shadow: 0 0 0 2px var(--blk); }
+.ib-card__issue { color: var(--ds-warning-foreground, #9a6700); font-weight: 600; }
+.ib__lane + .ib__lane { border-left: 1px solid var(--ds-gray-200); }
+.ib__cell { border-top: 1px solid color-mix(in srgb, var(--ds-gray-200) 60%, transparent); }
+.ib__cell:nth-child(2n) { border-top-style: dashed; }
+.todo-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--ds-danger); color: #fff; font-size: 11px; font-weight: 700; }
+.ss > * { flex-shrink: 0; }
+.overview__rank { width: 36px; white-space: nowrap; }
+.ss__table td.ss__who, .ss__table th.ss__who { text-align: left; white-space: normal; }
+.ss__given { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; font-weight: 600; }

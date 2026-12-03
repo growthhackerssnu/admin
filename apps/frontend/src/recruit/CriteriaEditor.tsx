@@ -69,7 +69,7 @@ export function CriteriaEditor({
         {label} 평가 항목
         <span className="recruit-sub">
           {" "}
-          DA 만점 {fmtPoint(total(value, "DA"))}점 · DS 만점 {fmtPoint(total(value, "DS"))}점 (공통 + 그 전형 항목, 점수는 100점으로 환산)
+          DA {fmtPoint(total(value, "DA"))}점 · DS {fmtPoint(total(value, "DS"))}점
         </span>
       </legend>
       {t.map((cat) => {

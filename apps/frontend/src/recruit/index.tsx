@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import "../quest/quest.css";
@@ -37,13 +37,17 @@ import {
   type RecruitVerdict,
 } from "../hr/lib/api";
 import { AssignPane, MyQuestions } from "./GradeByQuestion";
-import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
+import { reviewFiles as reviewFilesFlat, ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
 import { InterviewBoard } from "./InterviewBoard";
 import { AvailabilityPane } from "./Availability";
 import { InterviewDocs } from "./InterviewDocs";
+import { DriveLinks } from "./DriveLinks";
 import { CriteriaEditor, type CriterionDraft } from "./CriteriaEditor";
 import { fmtPoint, groupCriteria, sumMax } from "./criteria";
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
+import { LiveNumber } from "@/components/ui/live-number";
+import { refreshNotifications } from "@/components/ui/use-notifications";
 import "./recruit.css";
 
 // /hr/recruit — 지원자 검토. recruit@ghsnu.com으로 온 지원 메일을 서버가 지원자별로 묶어 둔다(apps/backend/src/hr/lib/recruit.ts).
@@ -101,7 +105,10 @@ export default function Recruit() {
   function load() {
     if (!token) return;
     getRecruitBoard(token, cohort)
-      .then(setBoard)
+      .then((b) => {
+        setBoard(b);
+        void refreshNotifications();
+      })
       .catch((e) => setError(errorText(e, "지원자 목록을 불러오지 못했습니다.")));
   }
   useEffect(() => {
@@ -182,13 +189,18 @@ export default function Recruit() {
         <PageHeader
           eyebrow="HR"
           title="지원자 검토"
-          subtitle={`${setting.cohort}기 모집 · 지원자 ${board.applicants.length}명 (DA ${count("DA")} · DS ${count("DS")})`}
+          subtitle={
+            <>
+              {setting.cohort}기 모집 · 지원자 <LiveNumber value={allBoard.applicants.length} unit="명" /> (DA <LiveNumber value={count("DA")} /> · DS{" "}
+              <LiveNumber value={count("DS")} />)
+            </>
+          }
           actions={
             <div className="recruit-actions">
               <div className="recruit-track" role="tablist" aria-label="전형">
                 {(["all", "DA", "DS"] as const).map((t) => (
                   <button key={t} type="button" role="tab" aria-selected={(trackFilter ?? "all") === t} className="recruit-review__tab" onClick={() => go({ track: t, a: null })}>
-                    {t === "all" ? "전체" : `${t} ${count(t)}`}
+                    {t === "all" ? "전체" : <>{t} <LiveNumber value={count(t)} /></>}
                   </button>
                 ))}
               </div>
@@ -217,8 +229,12 @@ export default function Recruit() {
         <Tabs value={tab} onValueChange={(next) => go({ tab: next as Tab })}>
           <TabsList>
             <TabsTrigger value="applicants">지원자</TabsTrigger>
-            <TabsTrigger value="document">서류 채점</TabsTrigger>
-            <TabsTrigger value="interview">면접 채점</TabsTrigger>
+            <TabsTrigger value="document">
+              서류 채점{board.todo.document > 0 && <span className="todo-badge" title="내게 배정된 문제를 아직 다 안 매긴 지원자">{board.todo.document}</span>}
+            </TabsTrigger>
+            <TabsTrigger value="interview">
+              면접 채점{board.todo.interviewToday > 0 && <span className="todo-badge" title="오늘 내 면접인데 아직 점수를 안 낸 지원자">{board.todo.interviewToday}</span>}
+            </TabsTrigger>
             <TabsTrigger value="settings">설정</TabsTrigger>
           </TabsList>
           {(["applicants", "document", "interview"] as const).map((t) => (
@@ -227,7 +243,7 @@ export default function Recruit() {
                   <div className="recruit-views" role="tablist" aria-label="서류 채점 보기">
                     {(
                       [
-                        ["mine", "내 문제"],
+                        ["mine", board.todo.document > 0 ? `내 문제 · ${board.todo.document}` : "내 문제"],
                         ["applicants", "지원자별"],
                         ...(board.canEditSettings ? [["assign", "문제별 배정"]] : []),
                       ] as [DocView, string][]
@@ -284,13 +300,11 @@ export default function Recruit() {
               onSaved={load}
             />
             <InterviewDocs key={setting.interviewScript.length} board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
+            <DriveLinks board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
             {board.canPurge && (
               <section className="recruit-danger">
                 <h3>리크루팅 기록 삭제</h3>
-                <p className="recruit-sub">
-                  선발이 끝나면 지원자 개인정보를 폐기합니다. {setting.cohort}기 지원 메일·첨부 파일·점수·면접 일정·최종 결정을 한 번에 지웁니다.
-                  메일함의 지원 메일은 다시 가져오지 않습니다. HR 팀장만 할 수 있습니다.
-                </p>
+                <p className="recruit-sub">그 기수의 지원자·메일·파일·점수·면접 일정·결정을 모두 지웁니다.</p>
                 <Button danger onClick={purge} disabled={purging || !board.applicants.length}>
                   <Trash2Icon className="size-4" aria-hidden /> {purging ? "삭제 중…" : `${setting.cohort}기 기록 모두 삭제`}
                 </Button>
@@ -309,6 +323,41 @@ export default function Recruit() {
 const DECISIONS: RecruitDecision[] = ["서류 불합격", "면접 불합격", "최종 합격"];
 const ROLE_LABEL = { lead: "Lead", da: "DA", ds: "DS", staff: "Staff" } as const;
 
+type SortKey = "final" | "yes" | "document" | "interview" | "received";
+const SORTS: Record<SortKey, (a: RecruitApplicantRow, b: RecruitApplicantRow) => number> = {
+  final: (a, b) => (b.final ?? -1) - (a.final ?? -1),
+  // 찬성 많은 순, 같으면 반대 적은 순, 그다음 최종 점수
+  yes: (a, b) =>
+    verdictCount(b, "찬성") - verdictCount(a, "찬성") || verdictCount(a, "반대") - verdictCount(b, "반대") || (b.final ?? -1) - (a.final ?? -1),
+  document: (a, b) => (b.document.average ?? -1) - (a.document.average ?? -1),
+  interview: (a, b) => (b.interview.average ?? -1) - (a.interview.average ?? -1),
+  received: (a, b) => a.lastMailAt.localeCompare(b.lastMailAt),
+};
+function verdictCount(r: RecruitApplicantRow, v: RecruitVerdict) {
+  return r.verdicts.filter((x) => x.verdict === v).length;
+}
+
+/** 면접관 의견: 면접관 사진, 테두리 색이 의견(찬성 초록·보류 노랑·반대 빨강, 아직이면 회색 점선). */
+export function VerdictFaces({ row, people }: { row: RecruitApplicantRow; people: Map<string, { displayName: string; photo: string | null }> }) {
+  const list = row.verdicts.length ? row.verdicts : Array.from({ length: 4 }, () => ({ role: null, graderId: null, verdict: null }));
+  return (
+    <span className="vf">
+      {list.map((v, i) => {
+        const p = v.graderId ? people.get(v.graderId) : undefined;
+        return (
+          <span
+            key={i}
+            className={`vf__one${v.verdict ? ` verdict--${VERDICT_KEY[v.verdict]} is-done` : ""}${v.graderId ? "" : " is-empty"}`}
+            title={`${v.role ? `${ROLE_LABEL[v.role]} ` : ""}${p?.displayName ?? "미배정"}: ${v.verdict ?? "아직"}`}
+          >
+            {p ? <RoundAvatar src={p.photo} name={p.displayName} size={24} /> : <span className="vf__blank" />}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 function Overview({
   board,
   token,
@@ -322,10 +371,15 @@ function Overview({
   onSelect: (id: string | null) => void;
   onSaved: () => void;
 }) {
-  const name = new Map([...board.interviewers, ...board.graders].map((m) => [m.id, m.displayName]));
-  // 최종 점수 높은 순, 없으면 받은 순
-  const rows = [...board.applicants].sort((a, b) => (b.final ?? -1) - (a.final ?? -1) || a.lastMailAt.localeCompare(b.lastMailAt));
+  const people = new Map([...board.interviewers, ...board.graders].map((m) => [m.id, m]));
+  const [sort, setSort] = useState<SortKey>("final");
+  const rows = [...board.applicants].sort((a, b) => SORTS[sort](a, b) || a.lastMailAt.localeCompare(b.lastMailAt));
+  // DA·DS는 따로 뽑으므로 따로 정렬하고 순위도 따로 매긴다(전형을 모르는 지원자는 맨 아래)
+  const sections = (["DA", "DS", null] as const)
+    .map((t) => ({ track: t, rows: rows.filter((r) => r.track === t) }))
+    .filter((sec) => sec.rows.length);
   const open = board.applicants.find((a) => a.id === selected);
+  const { documentWeight: dw, interviewWeight: iw } = board.setting;
 
   async function decide(row: RecruitApplicantRow, decision: RecruitDecision | null) {
     try {
@@ -336,6 +390,14 @@ function Overview({
       toast.error(errorText(e, "최종 의견을 저장하지 못했습니다."));
     }
   }
+  const head = (key: SortKey, label: string, title?: string) => (
+    <th title={title}>
+      <button type="button" className={`ov-sort${sort === key ? " is-on" : ""}`} onClick={() => setSort(key)}>
+        {label}
+        {sort === key && " ↓"}
+      </button>
+    </th>
+  );
 
   if (!rows.length)
     return (
@@ -351,38 +413,45 @@ function Overview({
         <table className="recruit-list overview">
           <thead>
             <tr>
+              <th className="overview__rank">#</th>
               <th>이름</th>
               <th>이메일</th>
-              <th>받은 때</th>
-              <th>서류 점수</th>
-              <th title="면접관마다 후한 정도를 맞춘 점수(같은 지원자를 본 다른 면접관과 비교)">면접 점수(보정)</th>
-              <th>면접관 의견</th>
+              {head("received", "받은 때")}
+              {head("document", "서류")}
+              {head("interview", "면접(보정)", "면접관마다 후한 정도를 맞춘 점수(같은 지원자를 본 다른 면접관과 비교)")}
+              {head("final", "최종 점수", `서류 ${dw}% + 면접(보정) ${iw}%`)}
+              {head("yes", "면접관 의견", "찬성 많은 순으로 정렬")}
               <th>최종 의견</th>
             </tr>
           </thead>
-          <tbody>
-            {rows.map((row) => (
+          {sections.map((sec) => (
+          <tbody key={sec.track ?? "none"}>
+            {sections.length > 1 && (
+              <tr className="overview__section">
+                <td colSpan={9}>
+                  {sec.track ?? "전형 모름"} <span className="recruit-sub"><LiveNumber value={sec.rows.length} unit="명" /></span>
+                </td>
+              </tr>
+            )}
+            {sec.rows.map((row, index) => (
               <tr key={row.id} className={row.id === selected ? "is-selected" : undefined} onClick={() => onSelect(row.id)}>
+                <td className="overview__rank recruit-sub">{index + 1}</td>
                 <td>
                   <div className="recruit-name">
                     {row.name}
                     <span className="recruit-badge recruit-badge--track">{row.track ?? "전형?"}</span>
+                    {sort === "final" && board.setting.scorePassCount !== null && row.final !== null && index < board.setting.scorePassCount && (
+                      <span className="recruit-badge">점수 합격</span>
+                    )}
                   </div>
                 </td>
                 <td className="recruit-sub">{row.email}</td>
                 <td className="recruit-sub">{fmtDate(row.lastMailAt)}</td>
-                <td>{row.document.average === null ? <span className="recruit-sub">{row.document.done}/{row.document.total}항목</span> : fmtScore(row.document.average)}</td>
-                <td title={row.interview.raw === null ? undefined : `원점수 ${fmtScore(row.interview.raw)}`}>{fmtScore(row.interview.average)}</td>
+                <td>{row.document.average === null ? <span className="recruit-sub"><LiveNumber value={row.document.done} />/{row.document.total}항목</span> : <LiveNumber>{fmtScore(row.document.average)}</LiveNumber>}</td>
+                <td title={row.interview.raw === null ? undefined : `원점수 ${fmtScore(row.interview.raw)}`}>{row.interview.average === null ? "–" : <LiveNumber>{fmtScore(row.interview.average)}</LiveNumber>}</td>
+                <td className="overview__final">{row.final === null ? "–" : <LiveNumber>{fmtScore(row.final)}</LiveNumber>}</td>
                 <td>
-                  <span className="verdict-dots">
-                    {(row.verdicts.length ? row.verdicts : Array.from({ length: 4 }, () => ({ role: null, graderId: null, verdict: null }))).map((v, i) => (
-                      <span
-                        key={i}
-                        className={`verdict-dot${v.verdict ? ` verdict--${VERDICT_KEY[v.verdict]}` : ""}`}
-                        title={`${v.role ? `${ROLE_LABEL[v.role]} ` : ""}${v.graderId ? (name.get(v.graderId) ?? "") : "미배정"}: ${v.verdict ?? "아직"}`}
-                      />
-                    ))}
-                  </span>
+                  <VerdictFaces row={row} people={people} />
                 </td>
                 <td onClick={(e) => e.stopPropagation()}>
                   {board.canEditSettings ? (
@@ -406,31 +475,273 @@ function Overview({
               </tr>
             ))}
           </tbody>
+          ))}
         </table>
       </div>
       <Sheet open={!!open} onOpenChange={(next) => !next && onSelect(null)}>
         <SheetContent side="right" className="overview-sheet" aria-describedby={undefined}>
-          <SheetHeader className="sr-only">
-            <SheetTitle>{open?.name}</SheetTitle>
-          </SheetHeader>
-          {open && (
-            <div className="overview-sheet__body">
-              <ApplicantDetail
-                key={open.id}
-                id={open.id}
-                token={token}
-                setting={board.setting}
-                canEdit={board.canEdit}
-                me={board.me}
-                lead={board.canEditSettings}
-                schedule={open.schedule}
-                materials={board.materials}
-                onSaved={onSaved}
-              />
-            </div>
-          )}
+          {open && <ScoreSheet key={open.id} row={open} board={board} token={token} people={people} />}
         </SheetContent>
       </Sheet>
+    </>
+  );
+}
+
+/** 지원자 한 명의 점수 한눈에: 서류 문항별 채점자 점수, 면접 문항별 면접관 4명 점수·의견·코멘트, 파일. 채점은 서류·면접 탭에서. */
+function ScoreSheet({
+  row,
+  board,
+  token,
+  people,
+}: {
+  row: RecruitApplicantRow;
+  board: RecruitBoard;
+  token: string;
+  people: Map<string, { displayName: string; photo: string | null }>;
+}) {
+  const [detail, setDetail] = useState<RecruitApplicantDetail>();
+  const [viewing, setViewing] = useState<RecruitFile | null>();
+  useEffect(() => {
+    getRecruitApplicant(row.id, token)
+      .then(setDetail)
+      .catch((e) => toast.error(errorText(e, "지원자를 불러오지 못했습니다.")));
+  }, [row.id, token]);
+  const setting = board.setting;
+  const doc = criteriaFor(setting.documentCriteria, row.track);
+  const iv = criteriaFor(setting.interviewCriteria, row.track);
+  const docRows = detail?.scores.filter((s) => s.stage === "서류") ?? [];
+  const ivRows = detail?.scores.filter((s) => s.stage === "면접") ?? [];
+  // 면접관 열 순서: 배정된 Lead·DA·DS·Staff, 그 밖에 점수를 낸 사람
+  const panel = row.verdicts.filter((v) => v.graderId).map((v) => ({ id: v.graderId!, role: v.role }));
+  const ivCols = [...panel, ...ivRows.filter((s) => !panel.some((p) => p.id === s.graderId)).map((s) => ({ id: s.graderId, role: null }))];
+  const docCols = docRows.map((s) => s.graderId);
+  const files = detail?.mails.flatMap((m) => m.attachments) ?? [];
+  const avg = (vals: (number | undefined)[]) => {
+    const n = vals.filter((v): v is number => typeof v === "number");
+    return n.length ? n.reduce((a, b) => a + b, 0) / n.length : undefined;
+  };
+  const face = (id: string, sub?: string) => (
+    <span className="ss__face">
+      <RoundAvatar src={people.get(id)?.photo} name={people.get(id)?.displayName ?? "?"} size={22} />
+      <span>{people.get(id)?.displayName ?? detail?.scores.find((s) => s.graderId === id)?.graderName ?? "?"}</span>
+      {sub && <small>{sub}</small>}
+    </span>
+  );
+
+  const table = (criteria: RecruitCriterion[], cols: { id: string; role?: string | null }[], rowsOf: typeof docRows, extra?: React.ReactNode) => (
+    <div className="ss__scroll">
+      <table className="ss__table">
+        <thead>
+          <tr>
+            <th className="ss__item">문항</th>
+            {cols.map((c) => (
+              <th key={c.id}>{face(c.id, c.role ? ROLE_LABEL[c.role as keyof typeof ROLE_LABEL] : undefined)}</th>
+            ))}
+            <th>평균</th>
+            <th>만점</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groupCriteria(criteria).map((cat) => (
+            <Fragment key={cat.category || "_"}>
+              {cat.category && (
+                <tr className="ss__cat">
+                  <td colSpan={cols.length + 3}>{cat.category}</td>
+                </tr>
+              )}
+              {cat.groups.flatMap((g) =>
+                g.items.map((c, i) => {
+                  const vals = cols.map((col) => rowsOf.find((s) => s.graderId === col.id)?.scores[c.id]);
+                  const a = avg(vals);
+                  return (
+                    <tr key={c.id}>
+                      <td className="ss__item">
+                        {i === 0 && g.group && <span className="ss__grp">{g.group}</span>}
+                        {c.name}
+                      </td>
+                      {vals.map((v, j) => (
+                        <td key={j} className={v === undefined ? "ss__none" : undefined}>
+                          {v === undefined ? "–" : fmtPoint(v)}
+                        </td>
+                      ))}
+                      <td className="ss__avg">{a === undefined ? "–" : fmtPoint(Math.round(a * 100) / 100)}</td>
+                      <td className="recruit-sub">{fmtPoint(c.max)}</td>
+                    </tr>
+                  );
+                }),
+              )}
+            </Fragment>
+          ))}
+          <tr className="ss__total">
+            <td>합계</td>
+            {cols.map((col) => {
+              const s = rowsOf.find((x) => x.graderId === col.id);
+              return <td key={col.id}>{s ? fmtPoint(criteria.reduce((t, c) => t + (s.scores[c.id] ?? 0), 0)) : "–"}</td>;
+            })}
+            <td className="ss__avg">{fmtPoint(Math.round(criteria.reduce((t, c) => t + (avg(cols.map((col) => rowsOf.find((s) => s.graderId === col.id)?.scores[c.id])) ?? 0), 0) * 100) / 100)}</td>
+            <td className="recruit-sub">{fmtPoint(sumMax(criteria))}</td>
+          </tr>
+          {extra}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  // 서류는 문제마다 채점자가 달라(문제별 배정) 열 대신 한 칸에 "사진 점수"를 모은다
+  const docTable = () => (
+    <div className="ss__scroll">
+      <table className="ss__table">
+        <thead>
+          <tr>
+            <th className="ss__item">문항</th>
+            <th className="ss__who">채점</th>
+            <th>평균</th>
+            <th>만점</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groupCriteria(doc).map((cat) => (
+            <Fragment key={cat.category || "_"}>
+              {cat.category && (
+                <tr className="ss__cat">
+                  <td colSpan={4}>{cat.category}</td>
+                </tr>
+              )}
+              {cat.groups.flatMap((g) =>
+                g.items.map((c, i) => {
+                  const given = docRows.filter((r) => typeof r.scores[c.id] === "number");
+                  const a = avg(given.map((r) => r.scores[c.id]));
+                  return (
+                    <tr key={c.id}>
+                      <td className="ss__item">
+                        {i === 0 && g.group && <span className="ss__grp">{g.group}</span>}
+                        {c.name}
+                      </td>
+                      <td className="ss__who">
+                        {given.length ? (
+                          given.map((r) => (
+                            <span key={r.graderId} className="ss__given" title={r.graderName}>
+                              <RoundAvatar src={people.get(r.graderId)?.photo} name={r.graderName} size={20} />
+                              {fmtPoint(r.scores[c.id]!)}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="ss__none">아직</span>
+                        )}
+                      </td>
+                      <td className="ss__avg">{a === undefined ? "–" : fmtPoint(Math.round(a * 100) / 100)}</td>
+                      <td className="recruit-sub">{fmtPoint(c.max)}</td>
+                    </tr>
+                  );
+                }),
+              )}
+            </Fragment>
+          ))}
+          <tr className="ss__total">
+            <td>합계</td>
+            <td />
+            <td className="ss__avg">
+              {fmtPoint(Math.round(doc.reduce((t, c) => t + (avg(docRows.map((r) => r.scores[c.id])) ?? 0), 0) * 100) / 100)}
+            </td>
+            <td className="recruit-sub">{fmtPoint(sumMax(doc))}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+
+  return (
+    <>
+      <SheetHeader className="ss__head">
+        <SheetTitle>
+          {row.name} <span className="recruit-badge recruit-badge--track">{row.track ?? "?"}</span>
+        </SheetTitle>
+        <div className="ss__summary">
+          <span>
+            서류 <strong><LiveNumber>{fmtScore(row.document.average)}</LiveNumber></strong>
+          </span>
+          <span>
+            면접(보정) <strong><LiveNumber>{fmtScore(row.interview.average)}</LiveNumber></strong>
+            {row.interview.raw !== null && <small> 원점수 {fmtScore(row.interview.raw)}</small>}
+          </span>
+          <span>
+            최종 <strong><LiveNumber>{fmtScore(row.final)}</LiveNumber></strong>
+          </span>
+          <VerdictFaces row={row} people={people} />
+          {row.decision && <span className={`decision--${DECISIONS.indexOf(row.decision)}`}>{row.decision}</span>}
+        </div>
+        <span className="recruit-sub">
+          {row.email} · {fmtDate(row.lastMailAt)} 받음
+        </span>
+      </SheetHeader>
+      <div className="ss">
+        {!detail ? (
+          <Spinner />
+        ) : (
+          <>
+            <h3>서류</h3>
+            {docCols.length ? docTable() : <p className="recruit-sub">아직 서류 점수가 없습니다.</p>}
+            <h3>면접</h3>
+            {ivCols.length
+              ? table(
+                  iv,
+                  ivCols,
+                  ivRows,
+                  <>
+                    <tr>
+                      <td>최종 의견</td>
+                      {ivCols.map((c) => {
+                        const v = ivRows.find((s) => s.graderId === c.id)?.verdict;
+                        return (
+                          <td key={c.id}>
+                            {v ? (
+                              <span className={`verdict-tag verdict--${VERDICT_KEY[v]}`}>
+                                <span className="verdict-dot" aria-hidden />
+                                {v}
+                              </span>
+                            ) : (
+                              "–"
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td colSpan={2} />
+                    </tr>
+                    <tr className="ss__comments">
+                      <td>코멘트</td>
+                      {ivCols.map((c) => (
+                        <td key={c.id}>{ivRows.find((s) => s.graderId === c.id)?.comment || "–"}</td>
+                      ))}
+                      <td colSpan={2} />
+                    </tr>
+                  </>,
+                )
+              : <p className="recruit-sub">아직 면접 점수가 없습니다.</p>}
+            <h3>파일</h3>
+            <ul className="recruit-files">
+              {reviewFilesFlat(files).map((f) => (
+                <li key={`${f.from ?? ""}/${f.name}`}>
+                  <PaperclipIcon className="size-3.5" aria-hidden />
+                  <button type="button" className="recruit-files__open" onClick={() => setViewing(f)} disabled={!f.url}>
+                    {f.name}
+                  </button>
+                  <span className="recruit-sub">{fmtSize(f.size)}</span>
+                </li>
+              ))}
+            </ul>
+            <Sheet open={viewing !== undefined} onOpenChange={(next) => !next && setViewing(undefined)}>
+              <SheetContent side="right" className="recruit-review-sheet" aria-describedby={undefined}>
+                <SheetHeader className="recruit-review-sheet__head">
+                  <SheetTitle>{row.name}</SheetTitle>
+                </SheetHeader>
+                {viewing !== undefined && (
+                  <ReviewWorkspace files={files} initial={viewing ?? undefined} side={<p className="recruit-sub">채점은 서류 채점·면접 채점 탭에서 합니다.</p>} />
+                )}
+              </SheetContent>
+            </Sheet>
+          </>
+        )}
+      </div>
     </>
   );
 }
@@ -462,7 +773,10 @@ function ApplicantsPane({
     return [...board.applicants].sort((a, b) => (key(b) ?? -1) - (key(a) ?? -1));
   }, [board.applicants, stage]);
   // 설정한 인원까지 표시: 서류 탭은 서류 점수 상위 '면접 인원', 면접 탭은 최종 점수 상위 '점수 합격 인원'.
-  const cutoff = (row: RecruitApplicantRow, index: number) => {
+  // 인원은 전형별: 같은 전형 안에서 몇 번째인지로 자른다
+  const rankInTrack = (row: RecruitApplicantRow) => rows.filter((r) => r.track === row.track).indexOf(row);
+  const cutoff = (row: RecruitApplicantRow, _index: number) => {
+    const index = rankInTrack(row);
     if (stage === "서류" && setting.interviewCount !== null && row.document.average !== null && index < setting.interviewCount) return "면접";
     if (stage === "면접" && setting.scorePassCount !== null && row.final !== null && index < setting.scorePassCount) return "점수 합격";
     return null;
@@ -482,8 +796,8 @@ function ApplicantsPane({
       {stage && (
         <p className="recruit-sub recruit-counts">
           {stage === "서류"
-            ? `면접 ${setting.interviewCount ?? "–"}명 · 서류 ${setting.documentWeight}% 반영`
-            : `총 선발 ${setting.totalSelect ?? "–"}명 중 점수 합격 ${setting.scorePassCount ?? "–"}명${
+            ? `전형별 면접 ${setting.interviewCount ?? "–"}명 · 서류 ${setting.documentWeight}% 반영`
+            : `전형별 총 선발 ${setting.totalSelect ?? "–"}명 중 점수 합격 ${setting.scorePassCount ?? "–"}명${
                 setting.totalSelect !== null && setting.scorePassCount !== null ? ` · 논의 ${setting.totalSelect - setting.scorePassCount}명` : ""
               } · 서류 ${setting.documentWeight}% + 면접 ${setting.interviewWeight}%`}
         </p>
@@ -510,7 +824,7 @@ function ApplicantsPane({
             <tr key={row.id} className={row.id === selected ? "is-selected" : undefined} onClick={() => onSelect(row.id)}>
               <td>
                 <div className="recruit-name">
-                  {stage && <span className="recruit-rank">{index + 1}</span>}
+                  {stage && <span className="recruit-rank">{rankInTrack(row) + 1}</span>}
                   {row.name}
                   <span className="recruit-badge recruit-badge--track">{row.track ?? "전형?"}</span>
                   {cutoff(row, index) && <span className="recruit-badge">{cutoff(row, index)}</span>}
@@ -846,46 +1160,7 @@ function ScoreForm({
           </Button>
         </div>
       )}
-      <h3>채점 현황</h3>
-      {others.length && compact ? (
-        <ul className="recruit-grades-compact">
-          {others.map((s) => (
-            <li key={s.graderId}>
-              <strong>{s.graderName}</strong>{" "}
-              {s.verdict && <span className={`verdict-tag verdict--${VERDICT_KEY[s.verdict]}`}><span className="verdict-dot" aria-hidden />{s.verdict}</span>}{" "}
-              <span className="recruit-sub">
-                {criteria.reduce((sum, c) => sum + (s.scores[c.id] ?? 0), 0)} / {max}
-              </span>
-              {s.comment && <p className="recruit-grades__comment">{s.comment}</p>}
-            </li>
-          ))}
-        </ul>
-      ) : others.length ? (
-        <table className="recruit-grades">
-          <thead>
-            <tr>
-              <th>채점자</th>
-              {criteria.map((c) => (
-                <th key={c.id}>{c.name}</th>
-              ))}
-              <th>코멘트</th>
-            </tr>
-          </thead>
-          <tbody>
-            {others.map((s) => (
-              <tr key={s.graderId}>
-                <td>{s.graderName}</td>
-                {criteria.map((c) => (
-                  <td key={c.id}>{s.scores[c.id] ?? "–"}</td>
-                ))}
-                <td className="recruit-grades__comment">{s.comment}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="recruit-sub">아직 채점한 사람이 없습니다.</p>
-      )}
+      {!canEdit && <p className="recruit-sub">채점은 관리자와 HR팀, 배정된 면접관만 할 수 있습니다.</p>}
     </div>
   );
 }
@@ -989,16 +1264,13 @@ function SettingsPane({
   return (
     <div className="recruit-settings">
       <div className="recruit-settings__head">
-        <p className="recruit-sub">
-          {setting.cohort}기 모집(운영 기수 + 1). {setting.saved ? "" : "아직 저장하지 않은 기본값입니다. "}
-          recruit@ghsnu.com 지원 메일은 이 기수로 모입니다.
-        </p>
+        <strong>{setting.cohort}기 모집 설정</strong>
         {canEdit ? (
           <Button type="primary" onClick={save} disabled={saving || !weightOk || !criteriaOk}>
             저장
           </Button>
         ) : (
-          <p className="recruit-sub">모집 설정은 관리자와 HR 팀장만 바꿀 수 있습니다.</p>
+          <span className="recruit-sub">HR 팀장만 바꿀 수 있습니다</span>
         )}
       </div>
       <fieldset disabled={!canEdit} className="recruit-settings__row">
@@ -1009,27 +1281,23 @@ function SettingsPane({
         </label>
       </fieldset>
       <fieldset disabled={!canEdit} className="recruit-settings__row recruit-settings__row--3">
-        <NumberField label="면접 볼 인원" value={draft.interviewCount} onChange={(v) => set({ interviewCount: v })} suffix="명" />
-        <NumberField label="점수만으로 합격" value={draft.scorePassCount} onChange={(v) => set({ scorePassCount: v })} suffix="명" />
-        <NumberField label="총 선발 인원" value={draft.totalSelect} onChange={(v) => set({ totalSelect: v })} suffix="명" />
+        <NumberField label="면접 볼 인원 (전형별)" value={draft.interviewCount} onChange={(v) => set({ interviewCount: v })} suffix="명" />
+        <NumberField label="점수로 합격 (전형별 상위)" value={draft.scorePassCount} onChange={(v) => set({ scorePassCount: v })} suffix="명" />
+        <NumberField label="총 선발 (전형별)" value={draft.totalSelect} onChange={(v) => set({ totalSelect: v })} suffix="명" />
       </fieldset>
-      <p className="recruit-sub">
-        서류 채점 탭은 서류 점수 상위 면접 인원까지, 면접 채점 탭은 최종 점수(서류 × 서류 비중 + 면접 × 면접 비중) 상위 점수 합격 인원까지 표시합니다.
-        총 선발 인원에서 점수 합격 인원을 뺀 자리는 논의로 정합니다.
-      </p>
       <CriteriaEditor
         label="서류"
         value={draft.documentCriteria}
         onChange={(documentCriteria) => set({ documentCriteria })}
         disabled={!canEdit}
-        ruleHint="채점 규칙 (예: 문제 의도대로 풀면 1점, 의도와 달라도 코드가 맞고 논리가 있으면 1점, 논리가 없으면 0.5점, 코드가 틀리면 0점)"
+        ruleHint="채점 규칙"
       />
       <CriteriaEditor
         label="면접"
         value={draft.interviewCriteria}
         onChange={(interviewCriteria) => set({ interviewCriteria })}
         disabled={!canEdit}
-        ruleHint={"채점 규칙 (예: 시간대별 트래픽으로 지역을 평가하면 3점까지\n논리적으로 설명하면 +3점\n재질문으로 보충하면 -1점)"}
+        ruleHint="채점 규칙 (예: ~까지 말하면 3점, 재질문으로 보충하면 -1)"
       />
     </div>
   );

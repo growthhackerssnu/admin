@@ -445,7 +445,10 @@ export interface RecruitSetting {
   interviewerPool: Record<string, { roles?: RecruitRole[]; unavailable?: string[] }>;
   /** 면접 대본(마크다운) */
   interviewScript: string;
+  /** 드라이브 연결 */
+  driveLinks: Partial<Record<RecruitDriveKey, { id: string; name: string; syncedAt?: string }>>;
 }
+export type RecruitDriveKey = "script" | "memberUnavailable" | "acquaintance" | "applicantAvailability";
 export type RecruitRole = "lead" | "da" | "ds" | "staff";
 export type RecruitDay = { date: string; from: string; to: string };
 export type RecruitVerdict = "찬성" | "보류" | "반대";
@@ -506,6 +509,8 @@ export interface RecruitBoard {
   materials: { name: string; path: string; contentType: string; size: number; url: string | null }[];
   /** 기록 전체 삭제(HR 팀장만) */
   canPurge: boolean;
+  /** 내 할 일: 배정된 서류 문제를 다 안 매긴 지원자, 오늘 내 면접인데 점수를 안 낸 지원자 */
+  todo: { document: number; interviewToday: number };
   /** 내 회원 id */
   me: string;
 }
@@ -625,4 +630,11 @@ export function saveRecruitInterviewScript(markdown: string, token: string) {
 }
 export function removeRecruitMaterial(path: string, token: string) {
   return request<{ removed: string }>("/api/v1/recruit/interview-docs", { method: "DELETE", body: JSON.stringify({ path }), token });
+}
+
+export function saveRecruitDriveLink(key: RecruitDriveKey, url: string | null, token: string) {
+  return request<unknown>("/api/v1/recruit/drive-links", { method: "PUT", body: JSON.stringify({ key, url }), token });
+}
+export function syncRecruitDriveLink(key: RecruitDriveKey, token: string) {
+  return request<{ updated: number; unmatched: string[] }>("/api/v1/recruit/drive-links", { method: "POST", body: JSON.stringify({ key }), token });
 }

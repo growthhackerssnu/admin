@@ -8,6 +8,8 @@ import { getAttachment, getMessage, listInboxSince, type GmailPart } from "@/dh/
 import { emailOf, parseMessage } from "@/dh/lib/mailTriage/parse";
 import { ApiError } from "./errors";
 import { memberPeople } from "./memberPhotos";
+import { allBlocks, driveFileId, matchPerson, parseAcquaintance, parseCsv, parseTimeGrid } from "./recruitForms";
+import { DRIVE, driveToken } from "./quests";
 import { autoSchedule, ROLES as SCHED_ROLES, type PlanDay, type Pool } from "./recruitSchedule";
 import { getStorageAdminClient } from "./profileImage";
 import mammoth from "mammoth";
@@ -184,6 +186,8 @@ export type SettingView = {
   interviewScript: string;
   /** 면접 자료(면접문제 PDF 등) */
   interviewMaterials: RecruitAttachment[];
+  /** 드라이브 연결 */
+  driveLinks: Partial<Record<DriveLinkKey, { id: string; name: string; syncedAt?: string }>>;
 };
 
 const CriterionInput = z.object({
@@ -221,6 +225,7 @@ type SettingRow = {
   interviewerPool?: unknown;
   interviewScript?: string;
   interviewMaterials?: unknown;
+  driveLinks?: unknown;
 };
 const toView = (row: SettingRow, saved = true): SettingView => ({
   cohort: row.cohort,
@@ -238,6 +243,7 @@ const toView = (row: SettingRow, saved = true): SettingView => ({
   interviewerPool: (row.interviewerPool ?? {}) as Pool,
   interviewScript: row.interviewScript ?? "",
   interviewMaterials: (row.interviewMaterials ?? []) as RecruitAttachment[],
+  driveLinks: (row.driveLinks ?? {}) as SettingView["driveLinks"],
 });
 
 /** 그 기수(기본: 모집 기수) 설정. 저장한 적이 없으면 기본값. */
@@ -299,7 +305,7 @@ export async function saveAssignments(body: unknown) {
     if (unique.some((m) => !people.has(m))) throw new ApiError("VALIDATION_ERROR", "HR 팀장·팀원만 배정할 수 있습니다.");
     if (unique.length) clean[id] = unique;
   }
-  const { cohort, saved: _saved, purgedAt: _purged, interviewDays: _days, interviewerPool: _pool, interviewScript: _script, interviewMaterials: _mat, ...rest } = setting;
+  const { cohort, saved: _saved, purgedAt: _purged, interviewDays: _days, interviewerPool: _pool, interviewScript: _script, interviewMaterials: _mat, driveLinks: _links, ...rest } = setting;
   const row = await prisma.recruitSetting.upsert({
     where: { cohort },
     create: { cohort, ...rest, documentAssignments: clean },
@@ -359,6 +365,28 @@ export async function saveInterview(applicantId: string, body: unknown) {
     await prisma.recruitInterview.deleteMany({ where: { applicantId } });
     return null;
   }
+  if (new Set(ids).size !== ids.length) throw new ApiError("CONFLICT", "한 사람이 한 면접에서 두 역할을 맡을 수 없습니다.");
+  // 겹침은 저장하지 않는다: 같은 면접실(같은 전형)은 90분, 같은 면접관은 면접 부분(50분)이 겹치면 안 된다
+  if (input.startsAt) {
+    const start = new Date(input.startsAt).getTime();
+    const me = await prisma.recruitApplicant.findUnique({ where: { id: applicantId }, select: { cohort: true, track: true } });
+    const others = await prisma.recruitInterview.findMany({
+      where: { applicantId: { not: applicantId }, startsAt: { not: null }, applicant: { cohort: me!.cohort } },
+      include: { applicant: { select: { name: true, track: true } } },
+    });
+    for (const o of others) {
+      const gap = Math.abs(o.startsAt!.getTime() - start) / 60000;
+      if (me!.track && o.applicant.track === me!.track && gap < 90)
+        throw new ApiError("CONFLICT", `${me!.track} 면접실이 ${o.applicant.name}님 면접과 겹칩니다.`);
+      if (gap < 50) {
+        const clash = ids.find((id) => [o.leadId, o.daId, o.dsId, o.staffId].includes(id));
+        if (clash) {
+          const who = await prisma.member.findUnique({ where: { id: clash }, select: { displayName: true } });
+          throw new ApiError("CONFLICT", `${who?.displayName ?? "면접관"}님이 같은 시간에 ${o.applicant.name}님 면접에 들어가 있습니다.`);
+        }
+      }
+    }
+  }
   const data = {
     startsAt: input.startsAt ? new Date(input.startsAt) : null,
     leadId: input.lead,
@@ -387,7 +415,7 @@ export const PlanInput = z.object({
 async function ensureSetting(cohort: number) {
   const s = await currentSetting(cohort);
   if (!s.saved) {
-    const { cohort: _c, saved: _s, purgedAt: _p, interviewDays: _d, interviewerPool: _pl, interviewScript: _sc, interviewMaterials: _m, ...rest } = s;
+    const { cohort: _c, saved: _s, purgedAt: _p, interviewDays: _d, interviewerPool: _pl, interviewScript: _sc, interviewMaterials: _m, driveLinks: _dl, ...rest } = s;
     await prisma.recruitSetting.create({ data: { cohort, ...rest } });
   }
 }
@@ -412,9 +440,13 @@ export async function savePoolEntry(member: MemberWithOpsRoles, memberId: string
   const lead = canEditRecruitSettings(member);
   if (input.roles && !lead) throw new ApiError("FORBIDDEN", "면접관 역할은 HR 팀장만 정할 수 있습니다.");
   if (input.unavailable && !lead && member.id !== memberId) throw new ApiError("FORBIDDEN", "다른 사람의 가능 시간은 HR 팀장만 바꿀 수 있습니다.");
+  return writePool(memberId, input);
+}
+
+/** 면접관 한 명의 칸만 바꾼다(동시에 여러 사람이 고쳐도 서로 덮지 않게 JSONB 한 칸만). 권한 확인은 부르는 쪽에서. */
+async function writePool(memberId: string, input: { roles?: Pool[string]["roles"]; unavailable?: string[] }) {
   const cohort = await recruitCohort();
   await ensureSetting(cohort);
-  // 동시에 여러 사람이 고쳐도 서로 덮지 않게 그 사람 칸만 JSONB로 바꾼다
   const current = ((await currentSetting(cohort)).interviewerPool[memberId] ?? {}) as Pool[string];
   const next = { ...current, ...(input.roles ? { roles: input.roles } : {}), ...(input.unavailable ? { unavailable: [...new Set(input.unavailable)].sort() } : {}) };
   await prisma.$executeRaw`UPDATE hr.recruit_settings SET interviewer_pool = jsonb_set(interviewer_pool, ARRAY[${memberId}], ${JSON.stringify(next)}::jsonb, true), updated_at = now() WHERE cohort = ${cohort}`;
@@ -553,6 +585,167 @@ async function signMaterials(list: RecruitAttachment[]) {
   );
 }
 
+// --- 드라이브 연결 ---
+// 설정에 드라이브 파일을 붙여 두고 "지금 가져오기"로 읽는다. 서비스 계정(quests.ts driveToken)이 그 파일을 볼 수 있어야 한다
+// (그룹 드라이브 HR 폴더에 두거나 서비스 계정에 보기 권한 공유).
+//   script: 면접 대본(구글 문서 또는 docx) → 대본 마크다운
+//   memberUnavailable: 학회원 "면접 불가 시간" 폼 응답 시트 → 면접관 불가 시간
+//   acquaintance: "지원자 지인 체크" 폼 응답 시트 → 지원자별 아는 면접관
+//   applicantAvailability: 지원자 가능(또는 불가) 시간 폼 응답 시트 → 지원자 가능 시간
+
+export const DRIVE_LINK_KEYS = ["script", "memberUnavailable", "acquaintance", "applicantAvailability"] as const;
+export type DriveLinkKey = (typeof DRIVE_LINK_KEYS)[number];
+
+async function driveMeta(token: string, id: string) {
+  const res = await fetch(`${DRIVE}/${id}?fields=id,name,mimeType&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${token}` } });
+  if (res.status === 404 || res.status === 403)
+    throw new ApiError("VALIDATION_ERROR", "그 파일을 열 수 없습니다. 그룹 드라이브 HR 폴더에 두거나 서비스 계정에 보기 권한을 주세요.");
+  if (!res.ok) throw new Error(`drive files.get: HTTP ${res.status}`);
+  return (await res.json()) as { id: string; name: string; mimeType: string };
+}
+
+/** 파일 내용: 구글 문서는 마크다운, 시트는 CSV(첫 시트), docx는 마크다운으로, csv는 그대로. */
+async function driveText(token: string, meta: { id: string; name: string; mimeType: string }): Promise<string> {
+  const get = async (url: string) => {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new ApiError("VALIDATION_ERROR", `드라이브에서 받지 못했습니다(HTTP ${res.status}).`);
+    return res;
+  };
+  if (meta.mimeType === "application/vnd.google-apps.document")
+    return (await get(`${DRIVE}/${meta.id}/export?mimeType=text/markdown`)).text();
+  if (meta.mimeType === "application/vnd.google-apps.spreadsheet") return (await get(`${DRIVE}/${meta.id}/export?mimeType=text/csv`)).text();
+  const bytes = Buffer.from(await (await get(`${DRIVE}/${meta.id}?alt=media&supportsAllDrives=true`)).arrayBuffer());
+  if (/\.docx$/i.test(meta.name)) return htmlToMarkdown((await mammoth.convertToHtml({ buffer: bytes })).value);
+  if (/\.(csv|txt|md)$/i.test(meta.name)) return bytes.toString("utf8");
+  throw new ApiError("VALIDATION_ERROR", "구글 문서·구글 시트·docx·csv만 읽을 수 있습니다(엑셀 파일은 구글 시트로 여세요).");
+}
+
+export const DriveLinkInput = z.object({ key: z.enum(DRIVE_LINK_KEYS), url: z.string().max(500).nullable() });
+
+/** 드라이브 파일 붙이기/떼기(HR 팀장·관리자). 붙일 때 열리는지 확인한다. */
+export async function saveDriveLink(body: unknown) {
+  const { key, url } = parseInput(DriveLinkInput, body);
+  const cohort = await recruitCohort();
+  await ensureSetting(cohort);
+  const links = { ...(await currentSetting(cohort)).driveLinks };
+  if (!url) delete links[key];
+  else {
+    const id = driveFileId(url);
+    if (!id) throw new ApiError("VALIDATION_ERROR", "드라이브 파일 링크가 아닙니다.");
+    const meta = await driveMeta(await driveToken(), id);
+    links[key] = { id: meta.id, name: meta.name };
+  }
+  await prisma.recruitSetting.update({ where: { cohort }, data: { driveLinks: links } });
+  return links;
+}
+
+/** 붙여 둔 드라이브 파일을 지금 읽어 넣는다. 무엇을 넣었고 누구를 못 찾았는지 돌려준다. */
+export async function syncDriveLink(body: unknown) {
+  const { key } = parseInput(z.object({ key: z.enum(DRIVE_LINK_KEYS) }), body);
+  const cohort = await recruitCohort();
+  const setting = await currentSetting(cohort);
+  const link = setting.driveLinks[key];
+  if (!link) throw new ApiError("VALIDATION_ERROR", "먼저 드라이브 파일을 붙이세요.");
+  const token = await driveToken();
+  const text = await driveText(token, await driveMeta(token, link.id));
+  const summary: { updated: number; unmatched: string[] } = { updated: 0, unmatched: [] };
+
+  if (key === "script") {
+    await prisma.recruitSetting.update({ where: { cohort }, data: { interviewScript: text } });
+    summary.updated = 1;
+  } else {
+    if (key !== "acquaintance" && !setting.interviewDays.length) throw new ApiError("VALIDATION_ERROR", "면접 날짜·시간대를 먼저 정하세요(그 날짜로 시트를 읽습니다).");
+    const rows = parseCsv(text);
+    const applicants = await prisma.recruitApplicant.findMany({ where: { cohort }, select: { id: true, name: true, email: true, excludedInterviewers: true } });
+    const members = (await interviewerCandidates()).map((m) => ({ ...m, name: m.displayName }));
+    if (key === "memberUnavailable") {
+      const grid = parseTimeGrid(rows, setting.interviewDays);
+      if (!grid.timeColumns) throw new ApiError("VALIDATION_ERROR", "날짜·시각이 적힌 열(예: \"9월 5일 … [10시]\")을 찾지 못했습니다. 면접 날짜와 시트의 날짜가 맞는지 보세요.");
+      const all = allBlocks(setting.interviewDays);
+      for (const r of grid.rows) {
+        const m = matchPerson(r.cells, members);
+        if (!m) {
+          summary.unmatched.push(r.cells.filter(Boolean).slice(1, 2).join("") || r.cells.join(" ").slice(0, 30));
+          continue;
+        }
+        // '가능'을 묻는 폼이면 가능하지 않은 칸이 불가
+        const unavailable = r.unavailable.length || !r.available.length ? r.unavailable : all.filter((b) => !r.available.includes(b));
+        await writePool(m.id, { unavailable });
+        summary.updated += 1;
+      }
+    } else if (key === "applicantAvailability") {
+      const grid = parseTimeGrid(rows, setting.interviewDays);
+      if (!grid.timeColumns) throw new ApiError("VALIDATION_ERROR", "날짜·시각이 적힌 열을 찾지 못했습니다. 면접 날짜와 시트의 날짜가 맞는지 보세요.");
+      const all = allBlocks(setting.interviewDays);
+      const items = [];
+      for (const r of grid.rows) {
+        const a = matchPerson(r.cells, applicants);
+        if (!a) {
+          summary.unmatched.push(r.cells.filter(Boolean).slice(1, 3).join(" ") || "?");
+          continue;
+        }
+        items.push({ applicantId: a.id, availability: r.available.length ? r.available : all.filter((b) => !r.unavailable.includes(b)) });
+      }
+      await saveAvailability({ items });
+      summary.updated = items.length;
+    } else {
+      // 지인: 줄마다 학회원 한 명 + 아는 지원자 이름들 → 지원자 쪽에 면접관 제외로
+      const add = new Map<string, Set<string>>();
+      for (const r of parseAcquaintance(rows)) {
+        const m = matchPerson(r.cells, members);
+        if (!m) {
+          summary.unmatched.push(r.cells[1] ?? "?");
+          continue;
+        }
+        for (const n of r.names) {
+          const a = applicants.find((x) => x.name === n);
+          if (a) add.set(a.id, new Set([...(add.get(a.id) ?? []), m.id]));
+        }
+      }
+      const items = [...add].map(([applicantId, ids]) => {
+        const before = (applicants.find((a) => a.id === applicantId)?.excludedInterviewers ?? []) as string[];
+        return { applicantId, excluded: [...new Set([...before, ...ids])] };
+      });
+      await saveAvailability({ items });
+      summary.updated = items.length;
+    }
+  }
+  const links = { ...setting.driveLinks, [key]: { ...link, syncedAt: new Date().toISOString() } };
+  await prisma.recruitSetting.update({ where: { cohort }, data: { driveLinks: links } });
+  return summary;
+}
+
+// --- 내 할 일(알림 배지) ---
+
+/** 내 담당인데 아직 안 한 것: 배정된 서류 문제를 다 매기지 않은 지원자 수, 오늘(서울) 내 면접인데 면접 점수를 안 낸 지원자 수. */
+export async function recruitTodo(member: MemberWithOpsRoles) {
+  if (member.role === "alumni") return { document: 0, interviewToday: 0 };
+  const setting = await currentSetting();
+  const mine = setting.documentCriteria.filter((c) => setting.documentAssignments[c.id]?.includes(member.id));
+  const today = dateToKey(new Date()).slice(0, 10);
+  const from = keyToDate(`${today}T00:00`);
+  const to = new Date(from.getTime() + 86_400_000);
+  const rows = await prisma.recruitApplicant.findMany({
+    where: { cohort: setting.cohort, OR: [{ decision: null }, { decision: { not: "서류 불합격" } }] },
+    select: {
+      track: true,
+      scores: { where: { graderId: member.id }, select: { stage: true, scores: true } },
+      interview: { select: { startsAt: true, leadId: true, daId: true, dsId: true, staffId: true } },
+    },
+  });
+  let document = 0;
+  let interviewToday = 0;
+  for (const r of rows) {
+    const need = criteriaFor(mine, r.track);
+    const done = (r.scores.find((s) => s.stage === "서류")?.scores ?? {}) as Record<string, unknown>;
+    if (need.some((c) => typeof done[c.id] !== "number")) document += 1;
+    const iv = r.interview;
+    if (iv?.startsAt && iv.startsAt >= from && iv.startsAt < to && [iv.leadId, iv.daId, iv.dsId, iv.staffId].includes(member.id) && !r.scores.some((s) => s.stage === "면접"))
+      interviewToday += 1;
+  }
+  return { document, interviewToday };
+}
+
 // --- 목록·상세 ---
 
 export async function board(member: MemberWithOpsRoles, cohort?: number) {
@@ -633,8 +826,8 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
   const all = [...new Set([await recruitCohort(), ...cohorts.map((c) => c.cohort)])].sort((a, b) => b - a);
   const [graders, interviewers] = await Promise.all([canEdit ? graderCandidates() : [], interviewerCandidates()]);
   const bias = [...calibration.bias].map(([id, b]) => ({ id, bias: b.bias, n: b.n }));
-  const materials = await signMaterials(setting.interviewMaterials);
-  return { setting, cohorts: all, applicants, canEdit, canEditSettings, canPurge: canPurgeRecruit(member), graders, interviewers, interviewerBias: bias, materials, me: member.id };
+  const [materials, todo] = await Promise.all([signMaterials(setting.interviewMaterials), recruitTodo(member)]);
+  return { setting, cohorts: all, applicants, canEdit, canEditSettings, canPurge: canPurgeRecruit(member), graders, interviewers, interviewerBias: bias, materials, todo, me: member.id };
 }
 
 export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
