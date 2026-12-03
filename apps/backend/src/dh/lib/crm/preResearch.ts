@@ -132,7 +132,7 @@ ${searchText}
   const result: PreResearch = { ...value, sources: await resolveSources(sourceUrls.slice(0, 10)) };
 
   const blockIds = engagement.notionPageId
-    ? await writeNotion(engagement.notionPageId, result, (engagement.preResearch as PreResearch | null)?.notionBlockIds ?? []).catch((error) => {
+    ? await writeNotion(engagement.notionPageId, result, (engagement.preResearch as PreResearch | null)?.notionBlockIds ?? [], company.name).catch((error) => {
         console.error("[pre-research] 노션 쓰기 실패", engagementId, error);
         return undefined;
       })
@@ -197,16 +197,109 @@ export function notionBlocks(r: PreResearch, date: string) {
   ];
 }
 
-async function writeNotion(pageId: string, r: PreResearch, previous: string[]): Promise<string[]> {
-  // 다시 조사하면 지난번에 쓴 블록을 지우고 새로 쓴다(사람이 그 아래에 쓴 내용은 건드리지 않는다).
-  for (const id of previous) await notion((c: Client) => c.blocks.delete({ block_id: id })).catch(() => undefined);
-  const blocks = notionBlocks(r, new Date().toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" }));
+type NotionBlock = { id: string; type: string; has_children?: boolean } & Record<string, unknown>;
+const textOf = (b: NotionBlock) =>
+  (((b[b.type] as { rich_text?: { plain_text?: string }[] } | undefined)?.rich_text ?? []).map((t) => t.plain_text ?? "").join("")).trim();
+
+/** 템플릿의 빈 자리인지: 빈 줄, "설립:"처럼 값 없는 이름, "[회사명]" 같은 대괄호 자리, 예시 문구. 사람이 쓴 건 아니라고 볼 수 있는 것만. */
+export function isPlaceholder(text: string): boolean {
+  if (!text) return true;
+  if (/^[^:\n]{1,40}:\s*$/.test(text)) return true;
+  if (/\[[^\]]+\]/.test(text) && text.replace(/\[[^\]]+\]/g, "").replace(/[\s:()·,./~\-]/g, "").length <= 20) return true;
+  return /^(기능 \d|구독 전환율|리텐션 등|추가 제안 지표|\(재수주 시\) 기존에 사용한 지표)$/.test(text);
+}
+
+async function listChildren(id: string): Promise<NotionBlock[]> {
+  const out: NotionBlock[] = [];
+  let cursor: string | undefined;
+  do {
+    const res = await notion((c: Client) => c.blocks.children.list({ block_id: id, start_cursor: cursor, page_size: 100 }));
+    out.push(...(res.results as unknown as NotionBlock[]));
+    cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
+  } while (cursor);
+  return out;
+}
+
+async function insertAfter(pageId: string, afterId: string, blocks: unknown[]): Promise<string[]> {
   const ids: string[] = [];
+  let after = afterId;
   for (let i = 0; i < blocks.length; i += 90) {
     const res = await notion((c: Client) =>
-      c.blocks.children.append({ block_id: pageId, children: blocks.slice(i, i + 90) as never }),
+      c.blocks.children.append({ block_id: pageId, after, children: blocks.slice(i, i + 90) as never } as never),
     );
-    ids.push(...res.results.map((b) => b.id));
+    const got = (res as { results: { id: string }[] }).results.map((b) => b.id);
+    // after 위치에 넣으면 응답에 페이지의 뒤쪽 블록까지 올 수 있다 — 넣은 개수만큼만.
+    ids.push(...got.slice(0, blocks.slice(i, i + 90).length));
+    after = ids[ids.length - 1] ?? after;
+  }
+  return ids;
+}
+
+/**
+ * 노션 행 본문에 쓴다. 행에 "사전조사 템플릿"(1. 회사 소개 ~ 6. 추가 자료)이 붙어 있으면 그 칸을 채운다:
+ * 각 칸의 빈 자리(isPlaceholder)만 지우고 제목 바로 아래에 넣는다. 사람이 쓴 줄·'직접 써보고 느낀 점'·'재무 상황' 토글은 그대로 둔다.
+ * 템플릿이 없으면 맨 아래에 "사전조사 (자동)" 묶음으로 붙인다. 다시 조사하면 지난번에 넣은 블록부터 지운다.
+ */
+async function writeNotion(pageId: string, r: PreResearch, previous: string[], companyName: string): Promise<string[]> {
+  for (const id of previous) await notion((c: Client) => c.blocks.delete({ block_id: id })).catch(() => undefined);
+  const date = new Date().toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" });
+  const blocks = await listChildren(pageId);
+  const headings = blocks
+    .map((b, index) => ({ b, index, n: b.type === "heading_2" ? /^([1-6])\./.exec(textOf(b))?.[1] : undefined }))
+    .filter((h) => h.n);
+  if (!headings.some((h) => h.n === "1") || !headings.some((h) => h.n === "5")) {
+    const res = await notion((c: Client) => c.blocks.children.append({ block_id: pageId, children: notionBlocks(r, date) as never }));
+    return res.results.map((b) => b.id);
+  }
+
+  const ids: string[] = [];
+  for (const { b: heading, index, n } of headings) {
+    // 이 칸: 제목 다음부터 다음 제목(heading_2) 전까지.
+    const end = blocks.findIndex((x, k) => k > index && x.type === "heading_2");
+    const section = blocks.slice(index + 1, end === -1 ? undefined : end);
+    // 사람 몫으로 남길 곳: '직접 써보고 느낀 점' 소제목부터 그 칸 끝까지, 재무 토글.
+    const keepFrom = section.findIndex((x) => x.type === "heading_4" && textOf(x).startsWith("직접 써보고"));
+    const fillable = keepFrom === -1 ? section : section.slice(0, keepFrom);
+    for (const x of fillable) {
+      if (x.type === "divider" || x.type === "toggle") continue;
+      if (x.type === "heading_4" && !/\[/.test(textOf(x))) continue; // "주요 기능" 같은 소제목은 둔다
+      if (isPlaceholder(textOf(x))) await notion((c: Client) => c.blocks.delete({ block_id: x.id })).catch(() => undefined);
+    }
+    // 제목의 [회사명]·[서비스명]을 채운다.
+    const title = textOf(heading);
+    if (/\[(회사명|서비스명)\]/.test(title) && companyName)
+      await notion((c: Client) =>
+        c.blocks.update({ block_id: heading.id, heading_2: { rich_text: rich(title.replace(/\[(회사명|서비스명)\]/, companyName)) } } as never),
+      ).catch(() => undefined);
+    const featureHeading = section.find((x) => x.type === "heading_4" && textOf(x).startsWith("주요 기능"));
+    const c = r.company;
+    const content: Record<string, unknown[]> = {
+      "1": [
+        { object: "block", type: "quote", quote: { rich_text: rich(`한 문장 정의: ${r.oneLiner}`) } },
+        ...[c.founded && `설립: ${c.founded}`, c.ceo && `대표: ${c.ceo}`, c.funding && `투자: ${c.funding}`].filter((x): x is string => Boolean(x)).map(bullet),
+      ],
+      "2": [bullet(`핵심 구조: ${r.service.flow}`), bullet(`규모 지표: ${r.service.scale ?? "공개된 숫자 없음"}`)],
+      "3": [...r.revenue.map((x) => ({ object: "block", type: "numbered_list_item", numbered_list_item: { rich_text: rich(`${x.source}: ${x.note}`) } })), para(`⇒ 우리가 접근 가능한 영역: ${r.ourAngle}`)],
+      "4": [para("이번에 움직이려는 핵심 지표"), ...r.kpis.map((k) => bullet(`${k.name}: ${k.why}`))],
+      "5": r.ideas.flatMap((i, k) => [
+        { object: "block", type: "heading_4", heading_4: { rich_text: rich(`${String.fromCharCode(65 + k)}. ${i.title} (${i.kind})`) } },
+        bullet(`프로젝트 내용: ${i.content}`),
+        bullet(`예상 산출물: ${i.output}`),
+        bullet(`필요 데이터: ${i.data}`),
+      ]),
+      "6": [
+        { object: "block", type: "heading_4", heading_4: { rich_text: rich("미팅에서 물어볼 것") } },
+        ...r.questions.map((q) => ({ object: "block", type: "numbered_list_item", numbered_list_item: { rich_text: rich(q) } })),
+        ...r.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => linkBullet(l.title, l.url)),
+        ...r.sources.map((url) => linkBullet(hostOf(url), url)),
+      ],
+    };
+    const mine = content[n!] ?? [];
+    // 사전조사봇이 쓴 표시(칸마다 한 줄 대신 1번 칸 위에 한 번).
+    if (n === "1") mine.unshift(para(`🤖 사전조사봇 초안(${date}) — 서비스 사진·직접 써본 느낌은 사람이 채워 주세요.`));
+    if (mine.length) ids.push(...(await insertAfter(pageId, heading.id, mine)));
+    if (n === "2" && featureHeading)
+      ids.push(...(await insertAfter(pageId, featureHeading.id, r.service.features.map((f) => bullet(`${f.name}${f.revenue ? " (수익 연결)" : ""}`)))));
   }
   return ids;
 }
