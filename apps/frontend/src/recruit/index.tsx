@@ -8,6 +8,7 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Spinner } from "@/components/ui/spinner";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadingScreen } from "../lib/LoadingScreen";
@@ -25,7 +26,9 @@ import {
   type RecruitCriterion,
   type RecruitSetting,
   type RecruitStage,
+  type RecruitTrack,
 } from "../hr/lib/api";
+import { NotebookView } from "./NotebookView";
 import "./recruit.css";
 
 // /hr/recruit — 지원자 검토. recruit@ghsnu.com으로 온 지원 메일을 서버가 지원자별로 묶어 둔다(apps/backend/src/hr/lib/recruit.ts).
@@ -34,6 +37,9 @@ import "./recruit.css";
 
 type Tab = "applicants" | "document" | "interview" | "settings";
 const STAGE_OF: Partial<Record<Tab, RecruitStage>> = { document: "서류", interview: "면접" };
+
+/** 지원자 전형에 맞는 항목: 공통 + 그 전형(백엔드 criteriaFor와 같다). */
+const criteriaFor = (criteria: RecruitCriterion[], track: RecruitTrack | null) => criteria.filter((c) => !c.track || c.track === track);
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.message : fallback);
 const fmtScore = (value: number | null) => (value === null ? "–" : value.toFixed(1));
@@ -245,6 +251,7 @@ function ApplicantsPane({
                 <div className="recruit-name">
                   {stage && <span className="recruit-rank">{index + 1}</span>}
                   {row.name}
+                  <span className="recruit-badge recruit-badge--track">{row.track ?? "전형?"}</span>
                   {cutoff(row, index) && <span className="recruit-badge">{cutoff(row, index)}</span>}
                 </div>
                 <div className="recruit-sub">{row.email}</div>
@@ -313,7 +320,9 @@ function ApplicantDetail({
   return (
     <div className="recruit-detail__body">
       <header>
-        <h2>{detail.name}</h2>
+        <h2>
+          {detail.name} <span className="recruit-badge recruit-badge--track">{detail.track ?? "전형 모름"}</span>
+        </h2>
         <a className="recruit-sub" href={`mailto:${detail.email}`}>{detail.email}</a>
       </header>
       {stage ? (
@@ -323,7 +332,7 @@ function ApplicantDetail({
             key={stage}
             detail={detail}
             stage={stage}
-            criteria={stage === "서류" ? setting.documentCriteria : setting.interviewCriteria}
+            criteria={criteriaFor(stage === "서류" ? setting.documentCriteria : setting.interviewCriteria, detail.track)}
             canEdit={canEdit}
             token={token}
             onSaved={(next) => {
@@ -348,24 +357,52 @@ function ApplicantDetail({
   );
 }
 
-function FileList({ files }: { files: RecruitApplicantDetail["mails"][number]["attachments"] }) {
+type RecruitFile = RecruitApplicantDetail["mails"][number]["attachments"][number];
+const isNotebook = (file: RecruitFile) => file.name.toLowerCase().endsWith(".ipynb");
+
+// zip은 서버가 풀어 둔다(from = zip 이름). zip 밑에 푼 파일을 들여 쓰고, 노트북은 이 화면에서 바로 연다.
+function FileList({ files }: { files: RecruitFile[] }) {
+  const [open, setOpen] = useState<RecruitFile>();
   if (!files.length) return <p className="recruit-sub">첨부 파일 없음</p>;
+  const top = files.filter((f) => !f.from);
+  const inside = (zip: RecruitFile) => files.filter((f) => f.from === zip.name);
+  const row = (file: RecruitFile, nested: boolean, index: number) => (
+    <li key={`${file.name}-${index}`} className={nested ? "recruit-files__nested" : undefined}>
+      <PaperclipIcon className="size-3.5" aria-hidden />
+      {file.url && isNotebook(file) ? (
+        <button type="button" className="recruit-files__open" onClick={() => setOpen(file)}>
+          {file.name}
+        </button>
+      ) : file.url ? (
+        <a href={file.url} target="_blank" rel="noreferrer">
+          {file.name}
+        </a>
+      ) : (
+        <span>{file.name}</span>
+      )}
+      <span className="recruit-sub">{fmtSize(file.size)}</span>
+      {file.url && isNotebook(file) && (
+        <a className="recruit-sub" href={file.url} download={file.name}>
+          받기
+        </a>
+      )}
+    </li>
+  );
   return (
-    <ul className="recruit-files">
-      {files.map((file, index) => (
-        <li key={`${file.name}-${index}`}>
-          <PaperclipIcon className="size-3.5" aria-hidden />
-          {file.url ? (
-            <a href={file.url} target="_blank" rel="noreferrer">
-              {file.name}
-            </a>
-          ) : (
-            <span>{file.name}</span>
-          )}
-          <span className="recruit-sub">{fmtSize(file.size)}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="recruit-files">
+        {top.flatMap((file, index) => [row(file, false, index), ...inside(file).map((child, j) => row(child, true, index * 100 + j + 1))])}
+      </ul>
+      <Sheet open={!!open} onOpenChange={(next) => !next && setOpen(undefined)}>
+        <SheetContent side="right" className="recruit-nb-sheet">
+          <SheetHeader>
+            <SheetTitle>{open?.name}</SheetTitle>
+            <SheetDescription>{open?.from ?? ""}</SheetDescription>
+          </SheetHeader>
+          <div className="recruit-nb-sheet__body">{open?.url && <NotebookView url={open.url} />}</div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
 
@@ -415,6 +452,7 @@ function ScoreForm({
   if (!criteria.length) return <p className="recruit-sub">설정 탭에서 {stage} 평가 항목을 먼저 정하세요.</p>;
   return (
     <div className="recruit-score">
+      {!detail.track && <p className="recruit-sub">메일에서 전형(DA·DS)을 찾지 못해 공통 항목만 보입니다.</p>}
       {canEdit && (
         <div className="recruit-score__form">
           <h3>내 {stage} 점수</h3>
@@ -478,7 +516,7 @@ function ScoreForm({
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 // 숫자 칸은 글자로 들고 있는다(Number로 바로 바꾸면 지운 칸이 0이 돼 "60"을 치면 "060"이 된다).
-type CriterionDraft = { id: string; name: string; max: string };
+type CriterionDraft = { id: string; name: string; max: string; track: RecruitTrack | null };
 type Draft = {
   documentWeight: string;
   interviewCount: string;
@@ -493,8 +531,8 @@ const toDraft = (s: RecruitSetting): Draft => ({
   interviewCount: text(s.interviewCount),
   scorePassCount: text(s.scorePassCount),
   totalSelect: text(s.totalSelect),
-  documentCriteria: s.documentCriteria.map((c) => ({ ...c, max: String(c.max) })),
-  interviewCriteria: s.interviewCriteria.map((c) => ({ ...c, max: String(c.max) })),
+  documentCriteria: s.documentCriteria.map((c) => ({ ...c, max: String(c.max), track: c.track ?? null })),
+  interviewCriteria: s.interviewCriteria.map((c) => ({ ...c, max: String(c.max), track: c.track ?? null })),
 });
 const count = (value: string) => (value.trim() === "" ? null : Math.round(Number(value)));
 const isInt = (value: string, min: number, max: number) => /^\d+$/.test(value.trim()) && Number(value) >= min && Number(value) <= max;
@@ -533,7 +571,7 @@ function SettingsPane({
   async function save() {
     setSaving(true);
     try {
-      const criteria = (list: CriterionDraft[]): RecruitCriterion[] => list.map((c) => ({ id: c.id, name: c.name.trim(), max: Number(c.max) }));
+      const criteria = (list: CriterionDraft[]): RecruitCriterion[] => list.map((c) => ({ id: c.id, name: c.name.trim(), max: Number(c.max), track: c.track }));
       await saveRecruitSetting(
         {
           documentWeight: Number(draft.documentWeight),
@@ -557,10 +595,26 @@ function SettingsPane({
   const criteriaEditor = (key: "documentCriteria" | "interviewCriteria", label: string) => (
     <fieldset className="recruit-settings__criteria" disabled={!canEdit}>
       <legend>{label} 평가 항목</legend>
+      <p className="recruit-sub">
+        {(["DA", "DS"] as const)
+          .map((t) => `${t} 만점 ${criteriaFor(draft[key].map((c) => ({ ...c, max: Number(c.max) || 0 })), t).reduce((sum, c) => sum + c.max, 0)}점`)
+          .join(" · ")}{" "}
+        (공통 + 그 전형 항목. 점수는 100점으로 환산)
+      </p>
       {draft[key].map((c, index) => {
         const update = (patch: Partial<CriterionDraft>) => set({ [key]: draft[key].map((x, i) => (i === index ? { ...x, ...patch } : x)) });
         return (
           <div key={c.id} className="recruit-settings__criterion">
+            <select
+              className="recruit-settings__track"
+              aria-label="전형"
+              value={c.track ?? ""}
+              onChange={(event) => update({ track: (event.target.value || null) as RecruitTrack | null })}
+            >
+              <option value="">공통</option>
+              <option value="DA">DA</option>
+              <option value="DS">DS</option>
+            </select>
             <Input placeholder="항목 이름" value={c.name} onChange={(event) => update({ name: event.target.value })} />
             <Input type="text" inputMode="numeric" aria-label="만점" value={c.max} onChange={(event) => update({ max: event.target.value.replace(/[^0-9]/g, "") })} />
             <span className="recruit-sub">점</span>
@@ -573,7 +627,7 @@ function SettingsPane({
         );
       })}
       {canEdit && (
-        <Button type="text" onClick={() => set({ [key]: [...draft[key], { id: newId(), name: "", max: "10" }] })}>
+        <Button type="text" onClick={() => set({ [key]: [...draft[key], { id: newId(), name: "", max: "10", track: null }] })}>
           <PlusIcon className="size-4" aria-hidden /> 항목 추가
         </Button>
       )}

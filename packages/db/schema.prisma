@@ -2475,6 +2475,7 @@ model RecruitSetting {
   cohort            Int      @id
   documentWeight    Int      @default(50) @map("document_weight")
   interviewWeight   Int      @default(50) @map("interview_weight")
+  // [{ id, name, max, track? }] — track(DA | DS)이 없으면 공통 항목
   documentCriteria  Json     @default("[]") @map("document_criteria")
   interviewCriteria Json     @default("[]") @map("interview_criteria")
   // 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원
@@ -2492,6 +2493,8 @@ model RecruitApplicant {
   cohort    Int
   email     String
   name      String
+  // 전형 DA | DS(메일 제목·첨부 이름에서 읽는다). 모르면 NULL — 공통 항목만 채점
+  track     String?
   createdAt DateTime       @default(now()) @map("created_at")
   mails     RecruitMail[]
   scores    RecruitScore[]
