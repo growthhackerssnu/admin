@@ -20,8 +20,8 @@ export function phoneIn(text: string): string | null {
   return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
 
-export async function applyReplyToDeal(mail: ParsedMail): Promise<{ engagementId: string; moved: boolean } | null> {
-  const address = emailOf(mail.from);
+/** 주소 → 우리가 연락한 기업. 그 주소로 연락했던 담당자, 아니면 같은 회사 도메인(기업 도메인·그 기업에 연락한 다른 주소). */
+async function companyOf(address: string) {
   const domain = address.split("@")[1] ?? "";
   // 이 주소로 연락했던 담당자 → 그 기업. 없으면 같은 회사 도메인의 기업(새 담당자가 처음 보낸 경우).
   const endpoint = await prisma.contactEndpoint.findFirst({
@@ -39,6 +39,12 @@ export async function applyReplyToDeal(mail: ParsedMail): Promise<{ engagementId
           select: { companyId: true },
         }))?.companyId)
       : undefined);
+  return { endpoint, companyId };
+}
+
+export async function applyReplyToDeal(mail: ParsedMail): Promise<{ engagementId: string; moved: boolean } | null> {
+  const address = emailOf(mail.from);
+  const { endpoint, companyId } = await companyOf(address);
   if (!companyId) return null;
 
   const engagement = await prisma.engagement.findFirst({
@@ -95,4 +101,46 @@ export async function applyReplyToDeal(mail: ParsedMail): Promise<{ engagementId
   });
   await queueNotionPush(engagement.id).catch((error) => console.error("[mail-triage] notion push", engagement.id, error));
   return { engagementId: engagement.id, moved };
+}
+
+/** 받는 사람 칸의 주소들(이름 포함 "a <x@y>, b <z@w>"). */
+export const addressesIn = (header: string) =>
+  [...header.matchAll(/[^\s<>,;"']+@[^\s<>,;"']+/g)].map((m) => m[0]!.toLowerCase());
+
+/**
+ * 우리가 admin 계정에서 보낸 메일(회신·후속 메일)을 받는 기업의 열린 컨택 활동으로 남긴다. 단계는 바꾸지 않는다.
+ * 대협봇 첫 메일은 발송 기록(sent_messages)에 이미 있으니 그 시각 ±15분 발송이 있으면 건너뛴다.
+ */
+export async function applySentToDeal(mail: ParsedMail): Promise<string | null> {
+  for (const address of addressesIn(mail.to)) {
+    const { companyId } = await companyOf(address);
+    if (!companyId) continue;
+    const engagement = await prisma.engagement.findFirst({
+      where: { AND: [visibleEngagementWhere, { companyId }] },
+      include: { ...engagementInclude, counterpartContact: { select: { id: true, name: true, title: true } } },
+      orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+    });
+    if (!engagement || engagementStage(stageInputOf(engagement)) === "closed") return null;
+    const window = 15 * 60 * 1000;
+    if (
+      engagement.outreachId &&
+      (await prisma.sentMessage.findFirst({
+        where: { outreachId: engagement.outreachId, sentAt: { gte: new Date(mail.receivedAt.getTime() - window), lte: new Date(mail.receivedAt.getTime() + window) } },
+        select: { id: true },
+      }))
+    )
+      return null;
+    await prisma.engagementActivity.create({
+      data: {
+        engagementId: engagement.id,
+        type: "email",
+        body: `보낸 메일: ${mail.subject}`.slice(0, 2000),
+        occurredAt: mail.receivedAt,
+        authorId: await defaultActorId(prisma),
+      },
+    });
+    await queueNotionPush(engagement.id).catch((error) => console.error("[mail-triage] notion push", engagement.id, error));
+    return engagement.id; // 한 메일은 한 컨택에만
+  }
+  return null;
 }

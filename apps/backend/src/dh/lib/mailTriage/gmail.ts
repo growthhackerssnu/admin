@@ -71,11 +71,11 @@ export type GmailPart = {
 export type GmailMessage = { id: string; threadId: string; internalDate: string; labelIds?: string[]; payload: GmailPart };
 
 /** 받은편지함에서 이 시각(초) 이후 받은 메일 id. 오래된 것부터 limit개. */
-export async function listInboxSince(user: string, afterSeconds: number, limit = 30) {
+export async function listInboxSince(user: string, afterSeconds: number, limit = 30, box: "inbox" | "sent" = "inbox") {
   const ids: string[] = [];
   let pageToken: string | undefined;
   do {
-    const q = encodeURIComponent(`in:inbox after:${afterSeconds}`);
+    const q = encodeURIComponent(`in:${box} after:${afterSeconds}`);
     const page = await gmail<{ messages?: Array<{ id: string }>; nextPageToken?: string }>(
       user,
       `messages?q=${q}&maxResults=100${pageToken ? `&pageToken=${pageToken}` : ""}`,
