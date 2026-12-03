@@ -133,6 +133,8 @@ function DhEntry() {
   const target = new URLSearchParams(location.search).get("view");
   const stray = target !== null && !["review", "messages", "collection"].includes(target) && target !== current;
   if (legacy || stray) return <Navigate to={{ pathname: href.split("?")[0], search: href.split("?")[1] ?? "", hash: location.hash }} replace />;
+  // 대협 설정은 팀장만(사이드바와 같은 규칙). 다른 권한으로 보기로 바꿔도 주소가 그대로면 여기서 막는다.
+  if (current === "settings") return <RequireApp app="dhSettings"><DhReviewWorkspace /></RequireApp>;
   return <DhReviewWorkspace />;
 }
 

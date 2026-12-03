@@ -9,7 +9,7 @@ import { memberPeople } from "@/hr/lib/memberPhotos";
 export const GET = withListupApiHandler(async (_req, { member }) => {
   requireExternalReader(member);
   const round = await prisma.acquisitionRound.findFirst({ where: { endedAt: null }, select: { id: true } });
-  const [assignable, researching, researchError, sentThisRound, intake, autoExcluded, researchQueued, unitCost, lastRun, byOwner, sentByOwner] = await Promise.all([
+  const [assignable, researching, researchError, sentThisRound, intake, autoExcluded, researchQueued, unitCost, lastRun, byOwner, autoExcludedByOwner, sentByOwner] = await Promise.all([
     prisma.candidate.count({ where: assignableCandidateWhere() }),
     prisma.candidate.count({ where: { originCollectedCompanyId: { not: null }, autoExcludedAt: null, researchStatus: { in: ["queued", "running"] } } }),
     // 자동 제외된 기업은 조사하지 않으므로(결제 한도로 실패했다가 제외 처리된 756건 등) 오류로 세지 않는다.
@@ -25,7 +25,13 @@ export const GET = withListupApiHandler(async (_req, { member }) => {
     // 팀원별 배정 현황: 맡은 후보의 검토 상태별 수.
     prisma.candidate.groupBy({
       by: ["reviewOwnerId", "reviewStatus"],
-      where: { originCollectedCompanyId: { not: null }, reviewOwnerId: { not: null } },
+      // 배정 뒤 업종 규칙으로 자동 제외된 후보는 팀원 화면에서 '제외'로 보이니 검토 전·중에서 빼고 제외로 센다.
+      where: { originCollectedCompanyId: { not: null }, reviewOwnerId: { not: null }, autoExcludedAt: null },
+      _count: true,
+    }),
+    prisma.candidate.groupBy({
+      by: ["reviewOwnerId"],
+      where: { originCollectedCompanyId: { not: null }, reviewOwnerId: { not: null }, autoExcludedAt: { not: null } },
       _count: true,
     }),
     // 팀원별 이번 분기 발송 수.
@@ -60,7 +66,7 @@ export const GET = withListupApiHandler(async (_req, { member }) => {
         unreviewed: count(["unreviewed"]),
         reviewing: count(["reviewing"]),
         approved: count(["approved"]),
-        rejected: count(["rejected_fit", "rejected_contact"]),
+        rejected: count(["rejected_fit", "rejected_contact"]) + (autoExcludedByOwner.find((r) => r.reviewOwnerId === id)?._count ?? 0),
         sentThisRound: sentByOwner.find((r) => r.ownerId === id)?._count ?? 0,
       };
     })
