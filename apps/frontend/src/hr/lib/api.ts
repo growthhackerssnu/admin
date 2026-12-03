@@ -430,6 +430,9 @@ export interface RecruitSetting {
   /** 서류 항목별 채점자 { 항목 id: 회원 id[] }. 없는 항목은 HR팀 누구나 */
   documentAssignments: Record<string, string[]>;
 }
+export type RecruitSchedule = { startsAt: string | null; leadId: string | null; daId: string | null; dsId: string | null; staffId: string | null };
+export type RecruitInterviewInput = { startsAt: string | null; lead: string | null; da: string | null; ds: string | null; staff: string | null };
+
 /** 단계 점수: 항목별 채점자 평균의 합(100점 환산). 모든 항목이 채점돼야 average가 나온다. */
 export type RecruitStageSummary = { average: number | null; graders: number; done: number; total: number };
 export interface RecruitApplicantRow {
@@ -447,6 +450,8 @@ export interface RecruitApplicantRow {
   myDocumentScores: Record<string, number>;
   /** 서류 항목별 채점한 사람 수 */
   documentCounts: Record<string, number>;
+  /** 면접 일시(90분 슬롯 시작)와 면접관 회원 id. 안 정했으면 null */
+  schedule: RecruitSchedule | null;
   document: RecruitStageSummary;
   interview: RecruitStageSummary;
   final: number | null;
@@ -461,6 +466,8 @@ export interface RecruitBoard {
   canEditSettings: boolean;
   /** 배정 후보(HR 팀장·팀원). 채점 권한이 없으면 빈 목록 */
   graders: { id: string; displayName: string }[];
+  /** 면접관 후보(활동 중인 학회원) */
+  interviewers: { id: string; displayName: string }[];
   /** 내 회원 id */
   me: string;
 }
@@ -525,4 +532,12 @@ export function syncRecruitMail(token: string) {
 
 export function saveRecruitAssignments(assignments: Record<string, string[]>, token: string) {
   return request<RecruitSetting>("/api/v1/recruit/assignments", { method: "PUT", body: JSON.stringify({ assignments }), token });
+}
+
+export function saveRecruitInterview(applicantId: string, input: RecruitInterviewInput, token: string) {
+  return request<RecruitSchedule | null>(`/api/v1/recruit/interviews/${encodeURIComponent(applicantId)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    token,
+  });
 }

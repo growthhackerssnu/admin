@@ -229,6 +229,56 @@ export function canScoreCriterion(member: MemberWithOpsRoles, setting: SettingVi
   return !assigned?.length || assigned.includes(member.id) || canEditRecruitSettings(member);
 }
 
+// --- 면접 일정·면접관 ---
+
+export const INTERVIEW_ROLES = ["lead", "da", "ds", "staff"] as const;
+export type InterviewRole = (typeof INTERVIEW_ROLES)[number];
+const ROLE_FIELD = { lead: "leadId", da: "daId", ds: "dsId", staff: "staffId" } as const;
+
+/** 면접관 후보: 지금 활동 중인 학회원(acting). */
+export async function interviewerCandidates() {
+  return prisma.member.findMany({ where: { active: true, role: "acting" }, select: { id: true, displayName: true }, orderBy: { displayName: "asc" } });
+}
+
+export const InterviewInput = z.object({
+  startsAt: z.string().datetime({ offset: true }).nullable(),
+  lead: z.string().max(40).nullable(),
+  da: z.string().max(40).nullable(),
+  ds: z.string().max(40).nullable(),
+  staff: z.string().max(40).nullable(),
+});
+
+/** 한 지원자의 면접 일시·면접관을 저장한다(HR 팀장·관리자). 다 비우면 지운다. */
+export async function saveInterview(applicantId: string, body: unknown) {
+  const input = parseInput(InterviewInput, body);
+  const applicant = await prisma.recruitApplicant.findUnique({ where: { id: applicantId }, select: { id: true } });
+  if (!applicant) throw new ApiError("NOT_FOUND", "지원자를 찾을 수 없습니다.");
+  const ids = INTERVIEW_ROLES.map((r) => input[r]).filter((v): v is string => !!v);
+  if (ids.length) {
+    const found = await prisma.member.count({ where: { id: { in: [...new Set(ids)] }, active: true } });
+    if (found !== new Set(ids).size) throw new ApiError("VALIDATION_ERROR", "면접관은 활동 중인 학회원만 고를 수 있습니다.");
+  }
+  if (!input.startsAt && !ids.length) {
+    await prisma.recruitInterview.deleteMany({ where: { applicantId } });
+    return null;
+  }
+  const data = {
+    startsAt: input.startsAt ? new Date(input.startsAt) : null,
+    leadId: input.lead,
+    daId: input.da,
+    dsId: input.ds,
+    staffId: input.staff,
+  };
+  return prisma.recruitInterview.upsert({ where: { applicantId }, create: { applicantId, ...data }, update: data });
+}
+
+type InterviewRow = { leadId: string | null; daId: string | null; dsId: string | null; staffId: string | null } | null;
+/** 이 지원자의 면접 점수를 매겨도 되는지: 면접관이 안 정해졌으면 HR팀 누구나, 정해졌으면 그 넷과 HR 팀장·관리자. */
+export function canScoreInterview(member: MemberWithOpsRoles, interview: InterviewRow) {
+  const assigned = interview ? INTERVIEW_ROLES.map((r) => interview[ROLE_FIELD[r]]).filter(Boolean) : [];
+  return !assigned.length || assigned.includes(member.id) || canEditRecruitSettings(member);
+}
+
 // --- 목록·상세 ---
 
 export async function board(member: MemberWithOpsRoles, cohort?: number) {
@@ -249,6 +299,7 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
       createdAt: true,
       mails: { select: { receivedAt: true, attachments: true }, orderBy: { receivedAt: "desc" } },
       scores: { select: { stage: true, scores: true, graderId: true } },
+      interview: { select: { startsAt: true, leadId: true, daId: true, dsId: true, staffId: true } },
     },
   });
   const applicants = rows.map((row) => {
@@ -268,13 +319,14 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
     fileCount: row.mails.reduce((sum, m) => sum + ((m.attachments as RecruitAttachment[]) ?? []).length, 0),
     myStages: STAGES.filter((stage) => row.scores.some((s) => s.stage === stage && s.graderId === member.id)),
     myDocumentScores: mine,
+    schedule: row.interview,
     documentCounts: counts,
     ...summarize(row.scores, setting, row.track),
     };
   });
   const all = [...new Set([await recruitCohort(), ...cohorts.map((c) => c.cohort)])].sort((a, b) => b - a);
-  const graders = canEdit ? await graderCandidates() : [];
-  return { setting, cohorts: all, applicants, canEdit, canEditSettings, graders, me: member.id };
+  const [graders, interviewers] = await Promise.all([canEdit ? graderCandidates() : [], interviewerCandidates()]);
+  return { setting, cohorts: all, applicants, canEdit, canEditSettings, graders, interviewers, me: member.id };
 }
 
 export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
@@ -330,13 +382,15 @@ export const ScoreInput = z.object({
 
 export async function saveScore(member: MemberWithOpsRoles, applicantId: string, body: unknown) {
   const input = parseInput(ScoreInput, body);
-  const applicant = await prisma.recruitApplicant.findUnique({ where: { id: applicantId }, select: { cohort: true, track: true } });
+  const applicant = await prisma.recruitApplicant.findUnique({ where: { id: applicantId }, select: { cohort: true, track: true, interview: { select: { leadId: true, daId: true, dsId: true, staffId: true } } } });
   if (!applicant) throw new ApiError("NOT_FOUND", "지원자를 찾을 수 없습니다.");
   const setting = await currentSetting(applicant.cohort);
   const criteria = criteriaFor(input.stage === "서류" ? setting.documentCriteria : setting.interviewCriteria, applicant.track);
   for (const c of criteria)
     if ((input.scores[c.id] ?? 0) > c.max) throw new ApiError("VALIDATION_ERROR", `${c.name}은(는) ${c.max}점까지입니다.`);
   const known = new Set(criteria.map((c) => c.id));
+  if (input.stage === "면접" && !canScoreInterview(member, applicant.interview))
+    throw new ApiError("FORBIDDEN", "이 지원자의 면접관(Lead·DA·DS·Staff)과 HR 팀장만 면접 점수를 매길 수 있습니다.");
   if (input.stage === "서류")
     for (const id of Object.keys(input.scores))
       if (known.has(id) && !canScoreCriterion(member, setting, id))

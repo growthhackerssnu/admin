@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { criteriaFor, percent, stageScore, senderName, summarize, trackOf, unzipFiles, type SettingView } from "./recruit";
+import { canScoreInterview, criteriaFor, percent, stageScore, senderName, summarize, trackOf, unzipFiles, type SettingView } from "./recruit";
 
 const setting: SettingView = {
   cohort: 21,
@@ -82,5 +82,16 @@ describe("zip 풀기", () => {
     const cp949 = Buffer.from([0xc8, 0xab, 0xb1, 0xe6, 0xb5, 0xbf, 0x2e, 0x70, 0x64, 0x66]); // "홍길동.pdf"
     const buf = await zip.generateAsync({ type: "nodebuffer", encodeFileName: (() => cp949) as unknown as (name: string) => string });
     expect((await unzipFiles(buf)).map((f) => f.name)).toEqual(["홍길동.pdf"]);
+  });
+});
+
+describe("면접 점수 권한", () => {
+  const who = (id: string, roles: string[] = [], role = "acting") => ({ id, role, opsRoles: roles.map((opsRole) => ({ opsRole })) }) as never;
+  const interview = { leadId: "a", daId: "b", dsId: null, staffId: "c" };
+  it("면접관이 정해지면 그 사람들과 HR 팀장만", () => {
+    expect(canScoreInterview(who("b", ["hr_member"]), interview)).toBe(true);
+    expect(canScoreInterview(who("x", ["hr_member"]), interview)).toBe(false);
+    expect(canScoreInterview(who("y", ["hr_lead"]), interview)).toBe(true);
+    expect(canScoreInterview(who("x", ["hr_member"]), null)).toBe(true);
   });
 });

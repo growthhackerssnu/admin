@@ -138,3 +138,24 @@
   .grade__question { min-width: 180px; }
   .assign__table th:nth-child(3), .assign__table td:nth-child(3) { display: none; }
 }
+/* 면접 타임테이블 */
+.tt { display: flex; flex-direction: column; gap: 10px; margin-top: var(--ds-space-4); }
+.tt__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tt__head p { margin: 0; }
+.tt__mine { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.tt__scroll { overflow-x: auto; border: 1px solid var(--ds-gray-200); border-radius: 8px; }
+.tt__table { border-collapse: collapse; width: 100%; font-size: 13px; white-space: nowrap; }
+.tt__table th { position: sticky; top: 0; background: var(--ds-gray-100); font-weight: 600; font-size: 12px; padding: 8px 10px; text-align: center; border-bottom: 1px solid var(--ds-gray-200); }
+.tt__table td { padding: 6px 10px; text-align: center; border-bottom: 1px solid var(--ds-gray-100); }
+.tt__table input[type="date"], .tt__table input[type="time"] { width: auto !important; min-width: 120px; height: 32px; }
+.tt__name { font-weight: 600; text-align: left !important; }
+.tt__role--lead { --tt-hue: #1e3a6e; }
+.tt__role--da { --tt-hue: #2f6fd1; }
+.tt__role--ds { --tt-hue: #4f8a2e; }
+.tt__role--staff { --tt-hue: #7a5aa8; }
+.tt__table th.tt__role { background: var(--tt-hue); color: #fff; }
+.tt__who { background: color-mix(in srgb, var(--tt-hue) 14%, transparent); font-weight: 500; }
+.tt__who select { height: 30px; border: 1px solid var(--ds-gray-300); border-radius: 6px; background: var(--ds-surface-canvas); color: inherit; font: inherit; padding: 0 4px; max-width: 120px; }
+.tt__who--me { box-shadow: inset 0 0 0 2px var(--tt-hue); }
+.tt__who--clash { background: color-mix(in srgb, var(--ds-danger) 22%, transparent); }
+.tt__row--mine .tt__name { text-decoration: underline; text-underline-offset: 3px; }

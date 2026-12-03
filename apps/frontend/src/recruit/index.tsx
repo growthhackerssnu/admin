@@ -25,11 +25,13 @@ import {
   type RecruitBoard,
   type RecruitCriterion,
   type RecruitSetting,
+  type RecruitSchedule,
   type RecruitStage,
   type RecruitTrack,
 } from "../hr/lib/api";
 import { AssignPane, MyQuestions } from "./GradeByQuestion";
 import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
+import { Timetable } from "./Timetable";
 import "./recruit.css";
 
 // /hr/recruit — 지원자 검토. recruit@ghsnu.com으로 온 지원 메일을 서버가 지원자별로 묶어 둔다(apps/backend/src/hr/lib/recruit.ts).
@@ -39,6 +41,8 @@ import "./recruit.css";
 type Tab = "applicants" | "document" | "interview" | "settings";
 // 서류 채점 탭 안의 보기: 내 문제(배정된 문제를 지원자 전원에게) / 지원자별 / 배정(팀장)
 type DocView = "mine" | "applicants" | "assign";
+// 면접 채점 탭 안의 보기: 타임테이블(일시·면접관) / 지원자별 채점
+type InterviewView = "timetable" | "applicants";
 const STAGE_OF: Partial<Record<Tab, RecruitStage>> = { document: "서류", interview: "면접" };
 
 /** 지원자 전형에 맞는 항목: 공통 + 그 전형(백엔드 criteriaFor와 같다). */
@@ -63,6 +67,7 @@ export default function Recruit() {
   const tab = (params.get("tab") as Tab) || "applicants";
   const selected = params.get("a");
   const docView = (params.get("view") as DocView) || "mine";
+  const interviewView = (params.get("iview") as InterviewView) || "timetable";
 
   function load() {
     if (!token) return;
@@ -75,11 +80,12 @@ export default function Recruit() {
     else load();
   }, [session, cohort]);
 
-  const go = (next: { tab?: Tab; a?: string | null; view?: DocView }) =>
+  const go = (next: { tab?: Tab; a?: string | null; view?: DocView; iview?: InterviewView }) =>
     setParams(
       (p) => {
         if (next.tab) p.set("tab", next.tab);
         if (next.view) p.set("view", next.view);
+        if (next.iview) p.set("iview", next.iview);
         if (next.a === null) p.delete("a");
         else if (next.a) p.set("a", next.a);
         return p;
@@ -169,7 +175,23 @@ export default function Recruit() {
                     ))}
                   </div>
                 )}
-                {t === "document" && docView === "mine" ? (
+                {t === "interview" && (
+                  <div className="recruit-views" role="tablist" aria-label="면접 보기">
+                    {(
+                      [
+                        ["timetable", "타임테이블"],
+                        ["applicants", "지원자별 채점"],
+                      ] as [InterviewView, string][]
+                    ).map(([v, label]) => (
+                      <button key={v} type="button" role="tab" aria-selected={interviewView === v} className="recruit-review__tab" onClick={() => go({ iview: v })}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {t === "interview" && interviewView === "timetable" ? (
+                  <Timetable board={board} token={token} onSaved={load} />
+                ) : t === "document" && docView === "mine" ? (
                   <MyQuestions board={board} token={token} onSaved={load} />
                 ) : t === "document" && docView === "assign" && board.canEditSettings ? (
                   <AssignPane board={board} token={token} onSaved={load} />
@@ -316,6 +338,7 @@ function ApplicantsPane({
             canEdit={board.canEdit}
             me={board.me}
             lead={board.canEditSettings}
+            schedule={board.applicants.find((r) => r.id === selected)?.schedule ?? null}
             onSaved={onSaved}
           />
         ) : (
@@ -335,6 +358,7 @@ function ApplicantDetail({
   canEdit,
   me,
   lead,
+  schedule,
   onSaved,
 }: {
   id: string;
@@ -345,6 +369,8 @@ function ApplicantDetail({
   me: string;
   /** HR 팀장·관리자: 배정과 상관없이 모든 항목을 매길 수 있다 */
   lead: boolean;
+  /** 면접 일정·면접관. 면접관이 정해졌으면 그 넷과 팀장만 면접 점수를 매긴다 */
+  schedule: RecruitSchedule | null;
   onSaved: () => void;
 }) {
   const [detail, setDetail] = useState<RecruitApplicantDetail>();
@@ -361,13 +387,15 @@ function ApplicantDetail({
   if (error) return <p className="recruit-error">{error}</p>;
   if (!detail) return <Spinner />;
   const files = detail.mails.flatMap((mail) => mail.attachments);
+  const panel = schedule ? [schedule.leadId, schedule.daId, schedule.dsId, schedule.staffId].filter(Boolean) : [];
+  const interviewAllowed = lead || !panel.length || panel.includes(me);
   const scoreForm = (which: RecruitStage, compact = false) => (
     <ScoreForm
       key={which}
       detail={detail}
       stage={which}
       criteria={criteriaFor(which === "서류" ? setting.documentCriteria : setting.interviewCriteria, detail.track)}
-      canEdit={canEdit}
+      canEdit={canEdit && (which !== "면접" || interviewAllowed)}
       // 서류는 배정된 문제만 매긴다(배정 없는 문제는 누구나, 팀장은 전부)
       locked={
         which === "서류" && !lead
