@@ -73,7 +73,10 @@ async function teamMembers(team: HomeTeam) {
     ).map((p) => [key(p.notionPageId), p]),
   );
   const byMember = new Map<string, { id: string; name: string; title: string | null; rank: number; profileId: string | null; cohort: number | null; photo: string | null }>();
+  // HR 홈 팀원은 HR 직책이 있는 사람만(에듀팀만 하는 사람은 뺀다).
+  const hrIds = new Set(rows.filter((r) => r.opsRole.startsWith("hr_")).map((r) => r.member.id));
   for (const r of rows) {
+    if (team === "HR" && !hrIds.has(r.member.id)) continue;
     const rank = order.get(r.opsRole)!;
     const prev = byMember.get(r.member.id);
     if (prev && prev.rank <= rank) continue; // 한 사람이 여러 직책이면 위 직책 하나만
@@ -255,4 +258,27 @@ export async function updateTask(member: MemberWithOpsRoles, id: string, patch: 
 export async function deleteTask(member: MemberWithOpsRoles, id: string) {
   await editable(member, id);
   await prisma.opsTask.delete({ where: { id } });
+}
+
+const HOME_APP = { DH: "dhHome", HR: "hrHome", PR: "prHome", NUT: "nutHome" } as const;
+
+/** 사이드바 알림: 팀 홈마다 1주일 안에 해야 하는(지난 것 포함) 내 업무 개수. 키는 사이드바 화면 키(dhHome 등). */
+export async function dueSoonCounts(member: MemberWithOpsRoles, now = new Date()) {
+  const limit = kstMidnight(addDays(kstDate(now), 8)); // 오늘부터 7일 뒤 끝까지
+  const roles = member.opsRoles.map((r) => r.opsRole);
+  const out: Partial<Record<(typeof HOME_APP)[HomeTeam], number>> = {};
+  for (const team of Object.keys(HOME_APP) as HomeTeam[]) {
+    if (!canUseHome(member.role, roles, team)) continue;
+    const n = await prisma.opsTask.count({
+      where: {
+        assigneeIds: { has: member.id },
+        kind: "work",
+        status: { not: "done" },
+        teams: { hasSome: [...HOME_TEAMS[team]] },
+        OR: [{ endsAt: { lt: limit } }, { endsAt: null, startsAt: { lt: limit } }],
+      },
+    });
+    if (n) out[HOME_APP[team]] = n;
+  }
+  return out;
 }

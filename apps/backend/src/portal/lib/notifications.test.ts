@@ -12,6 +12,7 @@ const dueTodayCount = vi.fn(async (_ownerId?: string) => 5);
 vi.mock("@/dh/lib/crm/salesRows", () => ({ dueTodayCount: (ownerId?: string) => dueTodayCount(ownerId) }));
 vi.mock("@/nut/lib/financeRepository", () => ({ resolvePeriodId: async () => "2026-2" }));
 vi.mock("@/pr/sitePublish", () => ({ pagesAwaitingPublish: async () => 1 }));
+vi.mock("@/opsTasks/tasks", () => ({ dueSoonCounts: async () => ({}) }));
 vi.mock("@/pr/projectRequests", () => ({
   loadProjectRequests: async () => [{ status: "pending" }, { status: "approved" }, { status: "pending" }],
 }));

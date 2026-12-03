@@ -7,13 +7,14 @@ import { resolvePeriodId } from "@/nut/lib/financeRepository";
 import { loadProjectRequests } from "@/pr/projectRequests";
 import { pagesAwaitingPublish } from "@/pr/sitePublish";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { dueSoonCounts } from "@/opsTasks/tasks";
 
 // 사이드바 알림 배지. "이 사람이 지금 처리해야 할 일"을 사이드바 화면(AppKey)별 개수로 센다.
-// 화면 키는 packages/ui-shell의 AppKey와 같다(nut·sitePublish·dh·dhSales).
+// 화면 키는 packages/ui-shell의 AppKey와 같다(nut·sitePublish·dh·dhSales·팀 홈 dhHome 등).
 // admin은 모든 계정의 알림을 본다 — "내게 배정된 것" 대신 전체 개수.
 // 누가 무엇을 보는지는 notificationPlan 한 곳에서 정하고, 실제 세기는 getNotificationCounts가 한다.
 
-export type NotificationKey = "nut" | "sitePublish" | "dh" | "dhSales";
+export type NotificationKey = "nut" | "sitePublish" | "dh" | "dhSales" | "dhHome" | "hrHome" | "prHome" | "nutHome";
 export type NotificationCounts = Partial<Record<NotificationKey, number>>;
 
 type Scope = "all" | "mine" | null;
@@ -100,6 +101,14 @@ export async function getNotificationCounts(member: MemberWithOpsRoles): Promise
     // 수주 관리: 오늘 할 일의 '기한 지남 · 오늘' 칸(다음 할 일 날짜가 오늘이거나 지남) 중 내 담당. 화면 탭 숫자와 같은 규칙.
     put("dhSales", "수주 관리 기한 지남·오늘", () => dueTodayCount(plan.external === "all" ? undefined : member.id));
   }
+
+  // 팀 홈: 1주일 안에 해야 하는(지난 것 포함) 내 업무. 관리자 계정은 담당자가 될 수 없어 보통 0이다.
+  jobs.push(
+      safe("팀 홈 1주일 안 할 일", async () => {
+        Object.assign(counts, await dueSoonCounts(member));
+        return 0;
+      }).then(() => undefined),
+    );
 
   await Promise.all(jobs);
   return counts;

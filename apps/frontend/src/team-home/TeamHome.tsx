@@ -52,14 +52,12 @@ export default function TeamHome({ team }: { team: HomeTeam }) {
     await reload();
   };
 
-  const today = data?.today;
   return (
     <AppShell role={role} current={APP[team]}>
       <main className="team-home">
         <PageHeader
           eyebrow={EYEBROW[team]}
           title="홈"
-          subtitle={today ? `${data?.cohort ? `${data.cohort}기 · ` : ""}${Number(today.slice(5, 7))}월 ${Number(today.slice(8, 10))}일 ${weekday(today)}요일` : undefined}
           actions={
             <Button type="primary" icon={<PlusIcon size="1em" />} onClick={() => setDraft({})} disabled={!data}>
               할 일 추가
@@ -68,7 +66,7 @@ export default function TeamHome({ team }: { team: HomeTeam }) {
         />
         {error && <WorkspaceError message={error} onRetry={reload} />}
         {!data && !error && <Skeleton className="h-64 w-full" />}
-        {data && today && (
+        {data && (
           <div className="team-home__grid">
             <MyTasks data={data} team={team} salesCount={team === "DH" ? (counts.dhSales ?? 0) : 0} onOpen={(t) => setDraft({ task: t })} onToggle={setStatus} />
             <Upcoming data={data} onOpen={(t) => setDraft({ task: t })} />
