@@ -507,6 +507,8 @@ export interface RecruitBoard {
   interviewerBias: { id: string; bias: number; n: number }[];
   /** 면접 자료(면접문제 PDF 등, 서명 URL 1시간) */
   materials: { name: string; path: string; contentType: string; size: number; url: string | null }[];
+  /** 퀘스트 데이터(노트북 실행용, 서명 URL). track이 없으면 공통 */
+  questData: { name: string; path: string; contentType: string; size: number; url: string | null; track: RecruitTrack | null }[];
   /** 기록 전체 삭제(HR 팀장만) */
   canPurge: boolean;
   /** 내 할 일: 배정된 서류 문제를 다 안 매긴 지원자, 오늘 내 면접인데 점수를 안 낸 지원자 */
@@ -637,4 +639,17 @@ export function saveRecruitDriveLink(key: RecruitDriveKey, url: string | null, t
 }
 export function syncRecruitDriveLink(key: RecruitDriveKey, token: string) {
   return request<{ updated: number; unmatched: string[] }>("/api/v1/recruit/drive-links", { method: "POST", body: JSON.stringify({ key }), token });
+}
+
+export async function uploadRecruitQuestData(file: File, track: RecruitTrack | null, token: string) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("track", track ?? "");
+  const res = await fetch(`${BASE_URL}/api/v1/recruit/quest-data`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  return json.data as { name: string };
+}
+export function removeRecruitQuestData(path: string, token: string) {
+  return request<{ removed: string }>("/api/v1/recruit/quest-data", { method: "DELETE", body: JSON.stringify({ path }), token });
 }

@@ -6,8 +6,10 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   ApiClientError,
   removeRecruitMaterial,
+  removeRecruitQuestData,
   saveRecruitInterviewScript,
   uploadRecruitInterviewDoc,
+  uploadRecruitQuestData,
   type RecruitBoard,
 } from "../hr/lib/api";
 
@@ -113,6 +115,75 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
           </Button>
         </div>
       )}
+    </section>
+  );
+}
+
+/** 설정 > 퀘스트 데이터: 지원자 노트북을 화면에서 돌려 볼 때 쓰는 CSV 등(배포한 그대로). 공통/DA/DS. */
+export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBoard; token: string; canEdit: boolean; onSaved: () => void }) {
+  const [track, setTrack] = useState<"" | "DA" | "DS">("");
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  async function upload(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    try {
+      for (const f of Array.from(files)) await uploadRecruitQuestData(f, track || null, token);
+      toast.success(`${files.length}개 파일을 올렸습니다.`);
+      onSaved();
+    } catch (e) {
+      toast.error(errorText(e, "올리지 못했습니다."));
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+  return (
+    <section className="idocs">
+      <div className="idocs__head">
+        <h3>퀘스트 데이터</h3>
+        {canEdit && (
+          <span className="idocs__actions">
+            <select className="recruit-select" value={track} onChange={(e) => setTrack(e.target.value as "" | "DA" | "DS")} aria-label="전형">
+              <option value="">공통</option>
+              <option value="DA">DA</option>
+              <option value="DS">DS</option>
+            </select>
+            <input ref={input} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} />
+            <Button onClick={() => input.current?.click()} disabled={busy}>
+              <UploadIcon className="size-4" aria-hidden /> {busy ? "올리는 중…" : "파일 올리기"}
+            </Button>
+          </span>
+        )}
+      </div>
+      <p className="recruit-sub">지원자 노트북을 "실행해 보기"할 때 작업 폴더에 넣는 파일입니다(같은 전형·같은 이름이면 바꿉니다).</p>
+      <ul className="idocs__list">
+        {board.questData.map((d) => (
+          <li key={d.path}>
+            <FileTextIcon className="size-4" aria-hidden />
+            <span className="recruit-badge recruit-badge--track">{d.track ?? "공통"}</span>
+            {d.name}
+            <span className="recruit-sub">{d.size > 1024 * 1024 ? `${(d.size / 1024 / 1024).toFixed(1)}MB` : `${Math.ceil(d.size / 1024)}KB`}</span>
+            {canEdit && (
+              <Button
+                type="text"
+                aria-label={`${d.name} 지우기`}
+                onClick={async () => {
+                  try {
+                    await removeRecruitQuestData(d.path, token);
+                    onSaved();
+                  } catch (e) {
+                    toast.error(errorText(e, "지우지 못했습니다."));
+                  }
+                }}
+              >
+                <Trash2Icon className="size-4" aria-hidden />
+              </Button>
+            )}
+          </li>
+        ))}
+        {!board.questData.length && <li className="recruit-sub">아직 없습니다.</li>}
+      </ul>
     </section>
   );
 }

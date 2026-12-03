@@ -19,6 +19,7 @@ const setting: SettingView = {
   interviewScript: "",
   interviewMaterials: [],
   driveLinks: {},
+  questData: [],
 };
 
 describe("지원자 점수", () => {

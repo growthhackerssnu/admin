@@ -37,10 +37,10 @@ import {
   type RecruitVerdict,
 } from "../hr/lib/api";
 import { AssignPane, MyQuestions } from "./GradeByQuestion";
-import { reviewFiles as reviewFilesFlat, ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
+import { reviewFiles as reviewFilesFlat, ReviewWorkspace, runFilesFor, type RecruitFile } from "./ReviewWorkspace";
 import { InterviewBoard } from "./InterviewBoard";
 import { AvailabilityPane } from "./Availability";
-import { InterviewDocs } from "./InterviewDocs";
+import { InterviewDocs, QuestData } from "./InterviewDocs";
 import { DriveLinks } from "./DriveLinks";
 import { CriteriaEditor, type CriterionDraft } from "./CriteriaEditor";
 import { fmtPoint, groupCriteria, sumMax } from "./criteria";
@@ -300,6 +300,7 @@ export default function Recruit() {
               onSaved={load}
             />
             <InterviewDocs key={setting.interviewScript.length} board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
+            <QuestData board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
             <DriveLinks board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
             {board.canPurge && (
               <section className="recruit-danger">
@@ -735,7 +736,12 @@ function ScoreSheet({
                   <SheetTitle>{row.name}</SheetTitle>
                 </SheetHeader>
                 {viewing !== undefined && (
-                  <ReviewWorkspace files={files} initial={viewing ?? undefined} side={<p className="recruit-sub">채점은 서류 채점·면접 채점 탭에서 합니다.</p>} />
+                  <ReviewWorkspace
+                    files={files}
+                    initial={viewing ?? undefined}
+                    runFiles={runFilesFor(board.questData, row.track)}
+                    side={<p className="recruit-sub">채점은 서류 채점·면접 채점 탭에서 합니다.</p>}
+                  />
                 )}
               </SheetContent>
             </Sheet>
@@ -867,6 +873,7 @@ function ApplicantsPane({
             lead={board.canEditSettings}
             schedule={board.applicants.find((r) => r.id === selected)?.schedule ?? null}
             materials={board.materials}
+            questData={board.questData}
             onSaved={onSaved}
           />
         ) : (
@@ -888,6 +895,7 @@ function ApplicantDetail({
   lead,
   schedule,
   materials,
+  questData,
   onSaved,
 }: {
   id: string;
@@ -902,6 +910,7 @@ function ApplicantDetail({
   schedule: RecruitSchedule | null;
   /** 면접 자료(면접문제 PDF 등) — 면접 채점 때 파일 탭에 같이 */
   materials: RecruitBoard["materials"];
+  questData: RecruitBoard["questData"];
   onSaved: () => void;
 }) {
   const [detail, setDetail] = useState<RecruitApplicantDetail>();
@@ -988,6 +997,7 @@ function ApplicantDetail({
                   : []
               }
               initialExtra={stage === "면접" ? "script" : undefined}
+              runFiles={runFilesFor(questData, detail.track)}
               initial={viewing ?? undefined}
               side={
                 <>
