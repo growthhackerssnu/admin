@@ -1,3 +1,4 @@
+import JSZip from "jszip";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
@@ -17,8 +18,12 @@ import { requireQuestAccess } from "./quests";
 export const RECRUIT_BUCKET = "hr-recruit-files";
 export const STAGES = ["서류", "면접"] as const;
 export type Stage = (typeof STAGES)[number];
-export type Criterion = { id: string; name: string; max: number };
-export type RecruitAttachment = { name: string; path: string; contentType: string; size: number };
+export const TRACKS = ["DA", "DS"] as const;
+export type Track = (typeof TRACKS)[number];
+/** track이 없으면 공통 항목(DA·DS 모두 채점). */
+export type Criterion = { id: string; name: string; max: number; track?: Track | null };
+/** from: zip에서 푼 파일이면 그 zip 이름. name은 zip 안 경로(맨 위 폴더 하나는 뗀다). */
+export type RecruitAttachment = { name: string; path: string; contentType: string; size: number; from?: string };
 
 const RECRUIT_ADDRESS = process.env.RECRUIT_ADDRESS?.trim() || "recruit@ghsnu.com";
 // 첫 실행이면 60일 전부터, 그 뒤로는 마지막으로 받은 메일 하루 전부터 다시 훑는다(이미 받은 메일은 messageId로 건너뛴다).
@@ -46,6 +51,9 @@ export function requireRecruitEditor(member: MemberWithOpsRoles) {
 
 type ScoreRow = { stage: string; scores: unknown };
 
+/** 지원자 전형에 맞는 항목: 공통 + 그 전형. 전형을 모르면 공통만. */
+export const criteriaFor = (criteria: Criterion[], track: string | null) => criteria.filter((c) => !c.track || c.track === track);
+
 /** 채점자 한 명의 점수를 100점 만점으로. 설정의 항목만 센다(지운 항목 점수는 버린다). 항목이 없거나 하나도 안 매겼으면 null. */
 export function percent(scores: unknown, criteria: Criterion[]): number | null {
   const values = (scores ?? {}) as Record<string, unknown>;
@@ -56,9 +64,9 @@ export function percent(scores: unknown, criteria: Criterion[]): number | null {
 }
 
 /** 단계별 채점자 평균과 비중을 곱한 최종 점수. 최종은 두 단계 점수가 다 있을 때만(비중이 0인 단계는 없어도 된다). */
-export function summarize(rows: ScoreRow[], setting: SettingView) {
+export function summarize(rows: ScoreRow[], setting: SettingView, track: string | null = null) {
   const stage = (name: Stage) => {
-    const criteria = name === "서류" ? setting.documentCriteria : setting.interviewCriteria;
+    const criteria = criteriaFor(name === "서류" ? setting.documentCriteria : setting.interviewCriteria, track);
     const values = rows.filter((r) => r.stage === name).map((r) => percent(r.scores, criteria)).filter((v): v is number => v !== null);
     return { average: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null, graders: values.length };
   };
@@ -97,6 +105,7 @@ const CriterionInput = z.object({
   id: z.string().trim().min(1).max(40),
   name: z.string().trim().min(1, "항목 이름을 입력하세요.").max(100),
   max: z.number().int().min(1).max(1000),
+  track: z.enum(TRACKS).nullable().default(null),
 });
 const Count = z.number().int().min(0).max(1000).nullable();
 export const SettingInput = z.object({
@@ -171,6 +180,7 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
       id: true,
       name: true,
       email: true,
+      track: true,
       createdAt: true,
       mails: { select: { receivedAt: true, attachments: true }, orderBy: { receivedAt: "desc" } },
       scores: { select: { stage: true, scores: true, graderId: true } },
@@ -180,11 +190,12 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
     id: row.id,
     name: row.name,
     email: row.email,
+    track: row.track,
     lastMailAt: row.mails[0]?.receivedAt ?? row.createdAt,
     mailCount: row.mails.length,
     fileCount: row.mails.reduce((sum, m) => sum + ((m.attachments as RecruitAttachment[]) ?? []).length, 0),
     myStages: STAGES.filter((stage) => row.scores.some((s) => s.stage === stage && s.graderId === member.id)),
-    ...summarize(row.scores, setting),
+    ...summarize(row.scores, setting, row.track),
   }));
   const all = [...new Set([await recruitCohort(), ...cohorts.map((c) => c.cohort)])].sort((a, b) => b - a);
   return { setting, cohorts: all, applicants, canEdit, canEditSettings };
@@ -219,6 +230,7 @@ export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
     cohort: row.cohort,
     name: row.name,
     email: row.email,
+    track: row.track,
     mails,
     scores: row.scores.map((s) => ({
       stage: s.stage as Stage,
@@ -240,10 +252,10 @@ export const ScoreInput = z.object({
 
 export async function saveScore(member: MemberWithOpsRoles, applicantId: string, body: unknown) {
   const input = parseInput(ScoreInput, body);
-  const applicant = await prisma.recruitApplicant.findUnique({ where: { id: applicantId }, select: { cohort: true } });
+  const applicant = await prisma.recruitApplicant.findUnique({ where: { id: applicantId }, select: { cohort: true, track: true } });
   if (!applicant) throw new ApiError("NOT_FOUND", "지원자를 찾을 수 없습니다.");
   const setting = await currentSetting(applicant.cohort);
-  const criteria = input.stage === "서류" ? setting.documentCriteria : setting.interviewCriteria;
+  const criteria = criteriaFor(input.stage === "서류" ? setting.documentCriteria : setting.interviewCriteria, applicant.track);
   for (const c of criteria)
     if ((input.scores[c.id] ?? 0) > c.max) throw new ApiError("VALIDATION_ERROR", `${c.name}은(는) ${c.max}점까지입니다.`);
   const known = new Set(criteria.map((c) => c.id));
@@ -267,13 +279,108 @@ function fileParts(part: GmailPart, out: FilePart[] = []): FilePart[] {
   return out;
 }
 
-/** "홍길동 <a@b.com>" → 홍길동. 이름이 없으면 주소 앞부분. */
+/** "홍길동 <a@b.com>" → 홍길동. 서울대 메일의 "\u00ad홍길동 / 학생 / 산업공학과"도 홍길동. 이름이 없으면 주소 앞부분. */
 export function senderName(from: string) {
-  const name = from.replace(/<[^>]*>/, "").replace(/^["'\s]+|["'\s]+$/g, "").trim();
+  const name = from.replace(/<[^>]*>/, "").replace(/\u00ad/g, "").replace(/^["'\s]+|["'\s]+$/g, "").split(" / ")[0]!.trim();
   return name && !name.includes("@") ? name : emailOf(from).split("@")[0]!;
 }
 
+/** 전형: 제목·첨부 이름·본문에서 "_DA_", "[GH19기_DS_…]", "DA 전형" 같은 표시를 찾는다. 못 찾으면 null. */
+export function trackOf(...texts: string[]): Track | null {
+  for (const text of texts) {
+    const hit = /(?:^|[^A-Za-z])(DA|DS)(?=[^A-Za-z]|$)/.exec(text);
+    if (hit) return hit[1] as Track;
+  }
+  return null;
+}
+
 const extOf = (name: string) => (/\.([a-z0-9]{1,8})$/i.exec(name)?.[1] ?? "").toLowerCase();
+const isZip = (name: string, contentType: string) => extOf(name) === "zip" || /zip/i.test(contentType);
+// 서명 URL로 열 때 브라우저가 바로 보여 주도록 확장자로 형식을 정한다(zip 안 파일은 형식 정보가 없다).
+const MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  ipynb: "application/x-ipynb+json",
+  py: "text/x-python",
+  csv: "text/csv",
+  txt: "text/plain",
+  md: "text/markdown",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  hwp: "application/x-hwp",
+  zip: "application/zip",
+};
+const MAX_ZIP_FILES = 50;
+// 맥 압축의 덧붙이 파일, 주피터 자동 저장본은 버린다.
+const JUNK = /(^|\/)(__MACOSX|\.ipynb_checkpoints)\/|(^|\/)(\.DS_Store|\._[^/]*)$/;
+
+// zip 파일 이름: UTF-8 표시가 없으면 윈도우 압축(CP949)일 수 있다. UTF-8로 안 읽히면 CP949로.
+function decodeZipName(bytes: string[] | Uint8Array | Buffer) {
+  if (Array.isArray(bytes)) return bytes.join("");
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("euc-kr").decode(bytes);
+  }
+}
+
+/** zip을 풀어 파일 목록으로. 폴더·찌꺼기는 빼고, 모두 한 폴더 안에 있으면 그 폴더 이름은 뗀다. 너무 큰 파일은 건너뛴다. */
+export async function unzipFiles(bytes: Buffer): Promise<{ name: string; bytes: Buffer }[]> {
+  const zip = await JSZip.loadAsync(bytes, { decodeFileName: decodeZipName });
+  const entries = Object.values(zip.files).filter((e) => !e.dir && !JUNK.test(e.name)).slice(0, MAX_ZIP_FILES);
+  const names = entries.map((e) => e.name.normalize("NFC"));
+  const top = names[0]?.split("/")[0];
+  const strip = names.length > 0 && names.every((n) => n.includes("/") && n.split("/")[0] === top);
+  const out: { name: string; bytes: Buffer }[] = [];
+  for (const [i, entry] of entries.entries()) {
+    const data = await entry.async("nodebuffer");
+    if (data.length > MAX_ATTACHMENT_BYTES) continue;
+    out.push({ name: strip ? names[i]!.slice(top!.length + 1) : names[i]!, bytes: data });
+  }
+  return out;
+}
+
+type Storage = NonNullable<ReturnType<typeof getStorageAdminClient>>;
+async function upload(storage: Storage, path: string, bytes: Buffer, contentType: string) {
+  const { error } = await storage.storage.from(RECRUIT_BUCKET).upload(path, bytes, { contentType, upsert: true });
+  if (error) throw new Error(`첨부 저장 실패(${path}): ${error.message}`);
+}
+
+/** zip 첨부를 풀어 안의 파일을 따로 올리고 목록으로 돌려준다(zip 자체는 이미 올라가 있다). 못 풀면 빈 목록. */
+async function expandZip(storage: Storage, zipFile: RecruitAttachment, bytes: Buffer): Promise<RecruitAttachment[]> {
+  let files: { name: string; bytes: Buffer }[];
+  try {
+    files = await unzipFiles(bytes);
+  } catch {
+    return [];
+  }
+  const out: RecruitAttachment[] = [];
+  for (const [j, file] of files.entries()) {
+    const ext = extOf(file.name);
+    const path = `${zipFile.path.replace(/\.[^./]*$/, "")}/${j}${ext ? `.${ext}` : ""}`;
+    const contentType = MIME[ext] ?? "application/octet-stream";
+    await upload(storage, path, file.bytes, contentType);
+    out.push({ name: file.name, path, contentType, size: file.bytes.length, from: zipFile.name });
+  }
+  return out;
+}
+
+/** 이 기능 전에 받아 둔 zip도 푼다: zip은 있는데 거기서 푼 파일이 없는 메일. */
+async function expandStoredZips(storage: Storage, cohort: number) {
+  const mails = await prisma.recruitMail.findMany({ where: { applicant: { cohort } }, select: { messageId: true, attachments: true } });
+  for (const mail of mails) {
+    const files = (mail.attachments ?? []) as RecruitAttachment[];
+    const pending = files.filter((f) => !f.from && isZip(f.name, f.contentType) && !files.some((x) => x.from === f.name));
+    if (!pending.length) continue;
+    const added: RecruitAttachment[] = [];
+    for (const zipFile of pending) {
+      const { data } = await storage.storage.from(RECRUIT_BUCKET).download(zipFile.path);
+      if (data) added.push(...(await expandZip(storage, zipFile, Buffer.from(await data.arrayBuffer()))));
+    }
+    if (added.length) await prisma.recruitMail.update({ where: { messageId: mail.messageId }, data: { attachments: [...files, ...added] } });
+  }
+}
 
 /** 한 번 실행: 모집 기수(운영 기수 + 1)로 새 지원 메일을 가져온다. */
 export async function syncRecruitMail() {
@@ -285,6 +392,8 @@ export async function syncRecruitMail() {
   await storage.storage.createBucket(RECRUIT_BUCKET, { public: false }).then(({ error }) => {
     if (error && !/already exists|duplicate/i.test(error.message)) throw error;
   });
+
+  await expandStoredZips(storage, setting.cohort);
 
   const last = await prisma.recruitMail.findFirst({ orderBy: { receivedAt: "desc" }, select: { receivedAt: true } });
   const since = last ? last.receivedAt.getTime() - OVERLAP_MS : Date.now() - FIRST_LOOKBACK_MS;
@@ -304,14 +413,18 @@ export async function syncRecruitMail() {
       if (bytes.length > MAX_ATTACHMENT_BYTES) continue;
       // 경로는 ASCII로(Storage 키 제한). 원래 이름은 name에 둔다.
       const path = `${setting.cohort}/${id}/${index}${extOf(file.name) ? `.${extOf(file.name)}` : ""}`;
-      const { error } = await storage.storage.from(RECRUIT_BUCKET).upload(path, bytes, { contentType: file.contentType, upsert: true });
-      if (error) throw new Error(`첨부 저장 실패(${file.name}): ${error.message}`);
-      attachments.push({ name: file.name, path, contentType: file.contentType, size: bytes.length });
+      await upload(storage, path, bytes, file.contentType);
+      const stored = { name: file.name, path, contentType: file.contentType, size: bytes.length };
+      attachments.push(stored);
+      // 지원서·퀘스트는 zip 하나로 온다 — 풀어서 파일마다 따로 볼 수 있게
+      if (isZip(file.name, file.contentType)) attachments.push(...(await expandZip(storage, stored, bytes)));
     }
+    const track = trackOf(mail.subject, ...attachments.map((a) => a.name), mail.text);
     const applicant = await prisma.recruitApplicant.upsert({
       where: { cohort_email: { cohort: setting.cohort, email } },
-      create: { cohort: setting.cohort, email, name: senderName(mail.from) },
-      update: {},
+      create: { cohort: setting.cohort, email, name: senderName(mail.from), track },
+      // 다시 낸 메일에 전형이 보이면 그걸로(전형을 바꿔 다시 내는 경우)
+      update: track ? { track } : {},
       select: { id: true },
     });
     await prisma.recruitMail.create({

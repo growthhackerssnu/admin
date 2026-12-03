@@ -1,5 +1,6 @@
+import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { percent, senderName, summarize, type SettingView } from "./recruit";
+import { criteriaFor, percent, senderName, summarize, trackOf, unzipFiles, type SettingView } from "./recruit";
 
 const setting: SettingView = {
   cohort: 21,
@@ -32,5 +33,43 @@ describe("지원자 점수", () => {
   it("보낸 사람 이름", () => {
     expect(senderName('"홍길동" <hong@snu.ac.kr>')).toBe("홍길동");
     expect(senderName("hong@snu.ac.kr")).toBe("hong");
+    expect(senderName("\u00ad김주형 / 학생 / 산업공학과 <csjay@snu.ac.kr>")).toBe("김주형");
+  });
+  it("전형은 제목·첨부 이름에서, 없으면 null", () => {
+    expect(trackOf("김주형_DA_GH20기_지원")).toBe("DA");
+    expect(trackOf("[GH19기_DS_홍길동] 지원서 제출")).toBe("DS");
+    expect(trackOf("[김주형 GH19기 지원] 지원서 제출합니다", "김주형_DA_GH19기_지원.zip")).toBe("DA");
+    expect(trackOf("Growth Hackers 20기 DA 전형 지원자")).toBe("DA");
+    expect(trackOf("DATA 지원합니다", "ADS.pdf")).toBeNull();
+  });
+  it("전형별 항목: 공통 + 그 전형, 다른 전형 항목은 만점에 넣지 않는다", () => {
+    const criteria = [
+      { id: "q1", name: "공통", max: 30 },
+      { id: "da", name: "DA", max: 70, track: "DA" as const },
+      { id: "ds", name: "DS", max: 70, track: "DS" as const },
+    ];
+    expect(criteriaFor(criteria, "DA").map((c) => c.id)).toEqual(["q1", "da"]);
+    expect(criteriaFor(criteria, null).map((c) => c.id)).toEqual(["q1"]);
+    const s = { ...setting, documentWeight: 100, interviewWeight: 0, documentCriteria: criteria };
+    expect(summarize([{ stage: "서류", scores: { q1: 30, da: 35 } }], s, "DA").document.average).toBe(65);
+  });
+});
+
+describe("zip 풀기", () => {
+  it("맨 위 폴더는 떼고, 맥 찌꺼기·체크포인트는 버린다", async () => {
+    const zip = new JSZip();
+    zip.file("김주형_DA_GH20기_지원/김주형_DA_GH20기_지원.pdf", "pdf");
+    zip.file("김주형_DA_GH20기_지원/Quest_1.ipynb", "{}");
+    zip.file("김주형_DA_GH20기_지원/.ipynb_checkpoints/Quest_1-checkpoint.ipynb", "{}");
+    zip.file("__MACOSX/김주형_DA_GH20기_지원/._Quest_1.ipynb", "x");
+    const files = await unzipFiles(await zip.generateAsync({ type: "nodebuffer" }));
+    expect(files.map((f) => f.name).sort()).toEqual(["Quest_1.ipynb", "김주형_DA_GH20기_지원.pdf"]);
+  });
+  it("윈도우 압축(CP949 이름, UTF-8 표시 없음)도 한글로 읽는다", async () => {
+    const zip = new JSZip();
+    zip.file("홍길동.pdf", "pdf");
+    const cp949 = Buffer.from([0xc8, 0xab, 0xb1, 0xe6, 0xb5, 0xbf, 0x2e, 0x70, 0x64, 0x66]); // "홍길동.pdf"
+    const buf = await zip.generateAsync({ type: "nodebuffer", encodeFileName: () => cp949 });
+    expect((await unzipFiles(buf)).map((f) => f.name)).toEqual(["홍길동.pdf"]);
   });
 });

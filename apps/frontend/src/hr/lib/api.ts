@@ -410,7 +410,9 @@ export async function getQuestFile(id: string, token: string): Promise<Blob> {
 // --- 지원자 검토 (/hr/recruit, apps/backend/src/hr/lib/recruit.ts) ---
 
 export type RecruitStage = "서류" | "면접";
-export type RecruitCriterion = { id: string; name: string; max: number };
+export type RecruitTrack = "DA" | "DS";
+/** track이 없으면 공통 항목 */
+export type RecruitCriterion = { id: string; name: string; max: number; track?: RecruitTrack | null };
 export interface RecruitSetting {
   /** 모집 기수(운영 기수 + 1) */
   cohort: number;
@@ -431,6 +433,8 @@ export interface RecruitApplicantRow {
   id: string;
   name: string;
   email: string;
+  /** 전형. 메일에서 못 읽었으면 null */
+  track: RecruitTrack | null;
   lastMailAt: string;
   mailCount: number;
   fileCount: number;
@@ -454,12 +458,14 @@ export interface RecruitApplicantDetail {
   cohort: number;
   name: string;
   email: string;
+  track: RecruitTrack | null;
   mails: {
     messageId: string;
     receivedAt: string;
     subject: string;
     body: string;
-    attachments: { name: string; contentType: string; size: number; url: string | null }[];
+    /** from: zip에서 푼 파일이면 그 zip 이름 */
+    attachments: { name: string; contentType: string; size: number; url: string | null; from?: string }[];
   }[];
   scores: {
     stage: RecruitStage;
