@@ -1,7 +1,7 @@
 // 팀 홈 할 일의 규칙(순수 함수, 테스트 대상). DB 읽기·쓰기는 tasks.ts.
 
-/** 팀 홈마다 보는 노션 "담당부서" 값. EDU는 HR 홈에 합쳤다. */
-export const HOME_TEAMS = { DH: ["DH"], HR: ["HR", "EDU"], PR: ["PR"] } as const;
+/** 팀 홈마다 보는 노션 "담당부서" 값. EDU는 HR 홈에, 회장단·운영진은 NUT 홈에 합쳤다. */
+export const HOME_TEAMS = { DH: ["DH"], HR: ["HR", "EDU"], PR: ["PR"], NUT: ["NUT", "회장단", "운영진"] } as const;
 export type HomeTeam = keyof typeof HOME_TEAMS;
 export const isHomeTeam = (v: unknown): v is HomeTeam => typeof v === "string" && v in HOME_TEAMS;
 
@@ -10,15 +10,28 @@ export const HOME_ROLES: Record<HomeTeam, readonly string[]> = {
   DH: ["external_lead", "external_member", "president", "vice_president"],
   HR: ["hr_lead", "hr_member", "edu_lead", "edu_member", "president", "vice_president"],
   PR: ["pr_lead", "pr_member", "president", "vice_president"],
+  NUT: ["president", "vice_president", "treasurer"],
 };
 export const canUseHome = (role: string, opsRoles: readonly string[], team: HomeTeam) =>
   role === "admin" || opsRoles.some((r) => HOME_ROLES[team].includes(r));
 
-/** 팀원 명단에 넣는 직책(팀장 먼저). */
-export const TEAM_ROLES: Record<HomeTeam, { lead: readonly string[]; member: readonly string[] }> = {
-  DH: { lead: ["external_lead"], member: ["external_member"] },
-  HR: { lead: ["hr_lead", "edu_lead"], member: ["hr_member", "edu_member"] },
-  PR: { lead: ["pr_lead"], member: ["pr_member"] },
+/** 팀원 명단에 넣는 직책과 이름표(위에 있을수록 먼저). 이름표가 null이면 팀원. */
+export const TEAM_ROLES: Record<HomeTeam, [string, string | null][]> = {
+  DH: [["external_lead", "팀장"], ["external_member", null]],
+  HR: [["hr_lead", "팀장"], ["edu_lead", "에듀 팀장"], ["hr_member", null], ["edu_member", "에듀"]],
+  PR: [["pr_lead", "팀장"], ["pr_member", null]],
+  NUT: [["president", "회장"], ["vice_president", "부회장"], ["treasurer", "총무"]],
+};
+
+/** 노션 Guides "책임자" → 팀 홈. */
+export const GUIDE_OWNER_TEAM: Record<string, HomeTeam> = {
+  대외협력팀장: "DH",
+  HR팀장: "HR",
+  교육팀장: "HR",
+  PR팀장: "PR",
+  회장: "NUT",
+  부회장: "NUT",
+  총무: "NUT",
 };
 
 /** 누구에게나 보이는 것: 운영진 회의. */
@@ -41,14 +54,25 @@ export function fromNotionDate(d: { start: string; end: string | null } | null) 
   return { startsAt: at(d.start), endsAt: d.end ? at(d.end) : null, allDay };
 }
 
-/** 같은 시기 작년: 오늘 기준 1년 전 3일 전 ~ 3주 뒤. */
-export function lastYearWindow(today: string) {
-  const base = addDays(today, -365);
-  return { from: kstMidnight(addDays(base, -3)), to: kstMidnight(addDays(base, 21)) };
+/** 지난 기수 이맘때: 지난 해들 중 오늘(월·일) 1주 전 ~ 6주 뒤에 해당하는 날인지. 연말·연초를 넘는 창도 맞춘다. */
+export function inSeason(day: string, today: string) {
+  const year = Number(today.slice(0, 4));
+  const from = addDays(today, -7);
+  const to = addDays(today, 42);
+  const dayYear = Number(day.slice(0, 4));
+  if (day >= from) return false;
+  // 몇 해 뒤로 옮기면 창에 들어오는지(창이 해를 넘으면 한 해 더 옮겨 본다). 옮긴 햇수를 돌려준다.
+  for (const shift of [year - dayYear, year - dayYear + 1]) {
+    if (shift <= 0) continue;
+    const moved = `${Number(day.slice(0, 4)) + shift}${day.slice(4)}`;
+    if (moved >= from && moved <= to) return shift;
+  }
+  return false;
 }
 
-/** 작년 할 일을 올해로: 날짜는 1년 뒤(같은 요일 맞추려 364일), 제목의 기수 숫자는 하나씩 올린다("19-20기 MT" → "20-21기 MT"). */
+/** 지난 기수 할 일을 올해로: 제목의 기수 숫자를 하나씩 올린다("19-20기 MT" → "20-21기 MT"). */
 export function carryOver(title: string) {
-  return title.replace(/(\d{1,2})(?=(?:-\d{1,2})?기)|(?<=\d{1,2}-)(\d{1,2})(?=기)/g, (n) => String(Number(n) + 1));
+  return title
+    .replace(/^\[\d{6}\]\s*/, "") // 회의록 제목 앞 날짜 "[251228] "
+.replace(/(\d{1,2})(?=(?:-\d{1,2})?기)|(?<=\d{1,2}-)(\d{1,2})(?=기)/g, (n) => String(Number(n) + 1));
 }
-export const CARRY_DAYS = 364;

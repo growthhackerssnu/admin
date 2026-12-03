@@ -181,6 +181,7 @@ function Root() {
                 <Route path="/dh/home" element={<RequireApp app="dhHome"><TeamHome team="DH" /></RequireApp>} />
                 <Route path="/hr/home" element={<RequireApp app="hrHome"><TeamHome team="HR" /></RequireApp>} />
                 <Route path="/pr/home" element={<RequireApp app="prHome"><TeamHome team="PR" /></RequireApp>} />
+                <Route path="/nut/home" element={<RequireApp app="nutHome"><TeamHome team="NUT" /></RequireApp>} />
                 {/* 옛 승인 큐 주소는 PR '승인 요청'으로 옮겼다. */}
                 <Route path="/hr/admin" element={<Navigate to="/pr/publish?tab=profiles" replace />} />
                 <Route

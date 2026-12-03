@@ -2556,3 +2556,20 @@ enum OpsTaskStatus {
 
   @@schema("core")
 }
+
+// 팀 홈 "자료" 링크. 노션 Guides DB(책임자로 팀을 정함)에서 옮겨 왔고 사이트에서 더하고 지운다.
+// team은 팀 홈 키(DH·HR·PR·NUT), 모든 팀 홈에 보일 공통 자료는 "ALL".
+model OpsLink {
+  id           String   @id @default(cuid())
+  notionPageId String?  @unique @map("notion_page_id")
+  team         String
+  title        String
+  url          String
+  kind         String?
+  createdById  String?  @map("created_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([team])
+  @@map("ops_links")
+  @@schema("core")
+}

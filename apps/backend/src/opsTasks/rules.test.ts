@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, canUseHome, carryOver, fromNotionDate, kstDate, kstMidnight, lastYearWindow } from "./rules";
+import { addDays, canUseHome, carryOver, fromNotionDate, inSeason, kstDate, kstMidnight } from "./rules";
 
 describe("ops task rules", () => {
   it("stores all-day Notion dates at KST midnight and timed ones as given", () => {
@@ -13,10 +13,13 @@ describe("ops task rules", () => {
     expect(fromNotionDate(null)).toEqual({ startsAt: null, endsAt: null, allDay: true });
   });
 
-  it("finds the same season last year", () => {
-    const w = lastYearWindow("2026-12-03");
-    expect(kstDate(w.from)).toBe("2025-11-30");
-    expect(kstDate(w.to)).toBe("2025-12-24");
+  it("finds the same season in past years, across the new year", () => {
+    expect(inSeason("2025-12-10", "2026-12-03")).toBe(1);
+    expect(inSeason("2025-01-12", "2026-12-03")).toBe(2); // 2027-01-12로 옮겨야 창에 든다
+    expect(inSeason("2026-01-10", "2026-12-03")).toBe(1); // 올해 1월 = 지난 기수의 1월
+    expect(inSeason("2024-12-01", "2026-12-03")).toBe(2);
+    expect(inSeason("2025-10-01", "2026-12-03")).toBe(false);
+    expect(inSeason("2026-12-05", "2026-12-03")).toBe(false);
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(kstDate(kstMidnight("2026-03-01"))).toBe("2026-03-01");
   });
@@ -26,6 +29,7 @@ describe("ops task rules", () => {
     expect(carryOver("20기 명함 발주")).toBe("21기 명함 발주");
     expect(carryOver("19기 4Q 프로젝트 배정")).toBe("20기 4Q 프로젝트 배정");
     expect(carryOver("신년회 카드뉴스 제작")).toBe("신년회 카드뉴스 제작");
+    expect(carryOver("[251228] 1차 운영진 회의")).toBe("1차 운영진 회의");
   });
 
   it("lets only the team, president, vice president and admins into a team home", () => {

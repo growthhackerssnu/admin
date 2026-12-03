@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase";
 // 팀 홈 API(/api/v1/ops-tasks). 사람마다 자기가 담당자인 할 일과 운영진 회의만 온다.
 const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
-export type HomeTeam = "DH" | "HR" | "PR";
+export type HomeTeam = "DH" | "HR" | "PR" | "NUT";
 export type TaskKind = "schedule" | "work" | "meeting";
 export type TaskStatus = "todo" | "doing" | "done";
 
@@ -19,17 +19,34 @@ export interface OpsTask {
   startsAt: string | null;
   endsAt: string | null;
   assignees: { id: string | null; name: string }[];
+  /** 노션에서 옮겨 온 것이면 원래 페이지(회의록 본문 등). */
+  notionUrl: string | null;
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  /** 팀장·회장·총무·"에듀" 같은 이름표. 팀원이면 null. */
+  title: string | null;
+  profileId: string | null;
+  cohort: number | null;
+  department: string | null;
+  photo: string | null;
 }
 
 export interface TeamHomeData {
   me: string;
   today: string;
+  /** 지금 운영 기수 */
+  cohort: number | null;
   upcoming: OpsTask[];
   todo: OpsTask[];
-  lastYear: { id: string; title: string; kind: TaskKind; startsAt: string | null }[];
+  meetings: OpsTask[];
+  timeline: OpsTask[];
+  previous: { cohort: number | null; tasks: { id: string; title: string; kind: TaskKind; startsAt: string; originalDate: string }[] };
+  links: { id: string; title: string; url: string; kind: string | null; common: boolean }[];
+  members: TeamMember[];
   people: { id: string; name: string; hint?: string }[];
-  /** 팀원(팀장 먼저, 기수·이름 순). profileId는 그핵드인 페이지. */
-  members: { id: string; name: string; lead: boolean; edu: boolean; profileId: string | null; cohort: number | null; department: string | null; photo: string | null }[];
 }
 
 export interface TaskInput {
@@ -62,4 +79,6 @@ export const teamHomeApi = {
   update: (id: string, patch: Partial<TaskInput> & { status?: TaskStatus }) =>
     request<{ id: string }>(`/api/v1/ops-tasks/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
   remove: (id: string) => request<{ id: string }>(`/api/v1/ops-tasks/${id}`, { method: "DELETE" }),
+  addLink: (team: HomeTeam, link: { title: string; url: string }) => request<{ id: string }>("/api/v1/ops-links", { method: "POST", body: JSON.stringify({ ...link, team }) }),
+  removeLink: (id: string) => request<{ id: string }>(`/api/v1/ops-links/${id}`, { method: "DELETE" }),
 };

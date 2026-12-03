@@ -2,9 +2,9 @@ import type { OpsRole, OpsTask, OpsTaskKind, OpsTaskStatus, Prisma } from "@/gen
 import { prisma } from "@/lib/prisma";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError } from "@/portal/lib/errors";
-import { ALL_TEAMS_TAG, TEAM_ROLES, canUseHome, CARRY_DAYS, HOME_TEAMS, type HomeTeam, addDays, carryOver, kstDate, kstMidnight, lastYearWindow } from "./rules";
+import { ALL_TEAMS_TAG, TEAM_ROLES, canUseHome, HOME_TEAMS, type HomeTeam, addDays, carryOver, inSeason, kstDate, kstMidnight } from "./rules";
 
-// 팀 홈 할 일. 사람마다 자기가 담당자인 것만 보이고, 운영진 회의는 모두에게 보인다.
+// 팀 홈. 내 할 일·앞으로 2주는 담당자인 것만(운영진 회의는 모두), 타임라인·회의록은 팀 전체(노션 팀 페이지처럼).
 
 const UPCOMING_DAYS = 14;
 
@@ -41,11 +41,12 @@ async function memberNames() {
   return rows;
 }
 
-/** 팀원 명단(노션 팀 페이지 MEMBERS처럼): 팀장 먼저, 그다음 기수·이름 순. 사진·학과는 그핵드인 프로필. */
+/** 팀원 명단(노션 팀 페이지 MEMBERS처럼): 직책 순(팀장 먼저), 그다음 기수·이름 순. 사진·학과는 그핵드인 프로필. */
 async function teamMembers(team: HomeTeam) {
   const roles = TEAM_ROLES[team];
+  const order = new Map(roles.map(([role], i) => [role, i]));
   const rows = await prisma.memberOpsRole.findMany({
-    where: { opsRole: { in: [...roles.lead, ...roles.member] as OpsRole[] }, member: { active: true } },
+    where: { opsRole: { in: roles.map(([r]) => r) as OpsRole[] }, member: { active: true } },
     select: { opsRole: true, member: { select: { id: true, displayName: true, claimedPersonEntry: { select: { notionPageId: true } } } } },
   });
   const pageIds = rows.flatMap((r) => (r.member.claimedPersonEntry ? [r.member.claimedPersonEntry.notionPageId] : []));
@@ -59,43 +60,59 @@ async function teamMembers(team: HomeTeam) {
       })
     ).map((p) => [key(p.notionPageId), p]),
   );
-  const byMember = new Map<string, { id: string; name: string; lead: boolean; edu: boolean; profileId: string | null; cohort: number | null; department: string | null; photo: string | null }>();
+  const byMember = new Map<string, { id: string; name: string; title: string | null; rank: number; profileId: string | null; cohort: number | null; department: string | null; photo: string | null }>();
   for (const r of rows) {
+    const rank = order.get(r.opsRole)!;
+    const prev = byMember.get(r.member.id);
+    if (prev && prev.rank <= rank) continue; // 한 사람이 여러 직책이면 위 직책 하나만
     const pageId = r.member.claimedPersonEntry?.notionPageId ?? null;
     const prof = pageId ? profiles.get(key(pageId)) : undefined;
-    const prev = byMember.get(r.member.id);
     byMember.set(r.member.id, {
       id: r.member.id,
       name: r.member.displayName,
-      lead: (prev?.lead ?? false) || roles.lead.includes(r.opsRole),
-      edu: (prev?.edu ?? false) || r.opsRole.startsWith("edu_"),
+      title: roles[rank]![1],
+      rank,
       profileId: pageId,
       cohort: prof?.cohort ?? null,
       department: prof?.department[0] ?? null,
       photo: prof?.profileImageUrl ?? null,
     });
   }
-  return [...byMember.values()].sort(
-    (a, b) => Number(b.lead) - Number(a.lead) || (a.cohort ?? 99) - (b.cohort ?? 99) || a.name.localeCompare(b.name, "ko"),
-  );
+  // 팀장·임원(이름표가 있는 직책 중 "에듀" 같은 소속 표시는 빼고) 먼저, 나머지는 기수·이름 순.
+  const isHead = (m: { title: string | null }) => !!m.title && m.title !== "에듀";
+  return [...byMember.values()]
+    .sort((a, b) => Number(isHead(b)) - Number(isHead(a)) || (isHead(a) ? a.rank - b.rank : 0) || (a.cohort ?? 99) - (b.cohort ?? 99) || a.name.localeCompare(b.name, "ko"))
+    .map(({ rank: _rank, ...m }) => m);
 }
 
-/** 팀 홈 한 화면: 앞으로 2주 일정·회의, 아직 안 끝난 내 업무, 작년 이맘때, 담당자 고르기 명단. */
+/** 지금 운영 기수: 최근 반년 동안 날짜가 있는 할 일이 가장 많은 기수. */
+async function currentCohort(now: Date) {
+  const rows = await prisma.opsTask.groupBy({
+    by: ["cohort"],
+    where: { cohort: { not: null }, startsAt: { gte: new Date(+now - 180 * 86_400_000), lte: now } },
+    _count: true,
+  });
+  return rows.sort((a, b) => b._count - a._count)[0]?.cohort ?? null;
+}
+
+const notionUrl = (id: string | null) => (id ? `https://www.notion.so/${id.replace(/-/g, "")}` : null);
+
+/**
+ * 팀 홈 한 화면(노션 팀 페이지를 본떴다):
+ * 내 할 일(담당자인 것만) · 앞으로 2주(내 일정 + 운영진 회의) · 팀원 · 회의록 · 이번 기수 타임라인(팀 전체) ·
+ * 지난 기수 이맘때 · 자료.
+ */
 export async function teamHome(member: MemberWithOpsRoles, team: HomeTeam, now = new Date()) {
   assertHome(member, team);
   const today = kstDate(now);
   const from = kstMidnight(today);
   const until = kstMidnight(addDays(today, UPCOMING_DAYS));
+  const tags = [...HOME_TEAMS[team]];
   const mine = { AND: [visibleTo(member.id), ofTeam(team)] };
-  const last = lastYearWindow(today);
-  const [upcoming, todo, lastYear, people, members] = await Promise.all([
+  const cohort = await currentCohort(now);
+  const [upcoming, todo, meetings, timeline, pastRows, links, people, members] = await Promise.all([
     prisma.opsTask.findMany({
-      where: {
-        ...mine,
-        kind: { in: ["schedule", "meeting"] },
-        startsAt: { lt: until },
-        OR: [{ startsAt: { gte: from } }, { endsAt: { gte: from } }],
-      },
+      where: { ...mine, kind: { in: ["schedule", "meeting"] }, startsAt: { lt: until }, OR: [{ startsAt: { gte: from } }, { endsAt: { gte: from } }] },
       orderBy: { startsAt: "asc" },
     }),
     prisma.opsTask.findMany({
@@ -103,25 +120,69 @@ export async function teamHome(member: MemberWithOpsRoles, team: HomeTeam, now =
       orderBy: [{ startsAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
       take: 50,
     }),
-    // 작년 같은 시기 이 팀의 일(누구 것이든). 제목·날짜만 보여주고 올해 것으로 가져올 수 있다.
+    // 회의록: 이 팀 회의(이번 기수), 최근 것부터.
     prisma.opsTask.findMany({
-      where: { teams: { hasSome: [...HOME_TEAMS[team]] }, kind: { not: "meeting" }, startsAt: { gte: last.from, lt: last.to } },
-      orderBy: { startsAt: "asc" },
-      take: 20,
+      where: { kind: "meeting", teams: { hasSome: tags }, ...(cohort ? { cohort: { gte: cohort } } : {}), startsAt: { not: null } },
+      orderBy: { startsAt: "desc" },
+      take: 8,
     }),
+    // 타임라인: 이번 기수 이 팀의 일정·업무 전체(노션 TIMELINE & TASKS).
+    prisma.opsTask.findMany({
+      where: { kind: { not: "meeting" }, teams: { hasSome: tags }, ...(cohort ? { cohort: { gte: cohort } } : {}) },
+      orderBy: [{ startsAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+      take: 300,
+    }),
+    // 지난 기수 이맘때 후보: 이 팀의 지난 해 일정·업무·회의.
+    prisma.opsTask.findMany({
+      where: { teams: { hasSome: tags }, startsAt: { lt: kstMidnight(addDays(today, -7)) }, ...(cohort ? { cohort: { lt: cohort } } : {}) },
+      select: { id: true, title: true, kind: true, cohort: true, startsAt: true },
+    }),
+    prisma.opsLink.findMany({ where: { team: { in: [team, "ALL"] } }, orderBy: [{ team: "asc" }, { createdAt: "asc" }] }),
     memberNames(),
     teamMembers(team),
   ]);
   const names = new Map(people.map((p) => [p.id, p.displayName]));
+  const ser = (t: OpsTask) => ({ ...serialize(t, names), notionUrl: notionUrl(t.notionPageId) });
+
+  // 지난 기수 이맘때: 이맘때(1주 전~6주 뒤) 일이 있는 가장 최근 기수 하나를 골라 그 일들을 올해 날짜로.
+  const seasonal = pastRows.flatMap((t) => {
+    const day = kstDate(t.startsAt!);
+    const shift = inSeason(day, today);
+    return shift ? [{ ...t, day, moved: `${Number(day.slice(0, 4)) + shift}${day.slice(4)}` }] : [];
+  });
+  const lastCohort = Math.max(...seasonal.map((t) => t.cohort ?? 0), 0) || null;
+  const previous = seasonal
+    .filter((t) => (t.cohort ?? 0) === (lastCohort ?? 0))
+    .sort((a, b) => a.moved.localeCompare(b.moved))
+    .slice(0, 30)
+    .map((t) => ({ id: t.id, title: carryOver(t.title), kind: t.kind, startsAt: t.moved, originalDate: t.day }));
+
   return {
     me: member.id,
     today,
-    upcoming: upcoming.map((t) => serialize(t, names)),
-    todo: todo.map((t) => serialize(t, names)),
-    lastYear: lastYear.map((t) => ({ id: t.id, title: carryOver(t.title), kind: t.kind, startsAt: t.startsAt ? addDays(kstDate(t.startsAt), CARRY_DAYS) : null })),
+    cohort,
+    upcoming: upcoming.map(ser),
+    todo: todo.map(ser),
+    meetings: meetings.map(ser),
+    timeline: timeline.map(ser),
+    previous: { cohort: lastCohort, tasks: previous },
+    links: links.map((l) => ({ id: l.id, title: l.title, url: l.url, kind: l.kind, common: l.team === "ALL" })),
     members,
     people: people.map((p) => ({ id: p.id, name: p.displayName, hint: p.claimedPersonEntry ? `${p.claimedPersonEntry.cohort}기` : undefined })),
   };
+}
+
+/** 자료 링크 더하기·지우기(그 팀 홈에 들어올 수 있는 사람). */
+export async function addLink(member: MemberWithOpsRoles, team: HomeTeam, input: { title: string; url: string }) {
+  assertHome(member, team);
+  return prisma.opsLink.create({ data: { team, title: input.title, url: input.url, createdById: member.id } });
+}
+export async function removeLink(member: MemberWithOpsRoles, id: string) {
+  const link = await prisma.opsLink.findUnique({ where: { id } });
+  if (!link) throw new ApiError("NOT_FOUND", "링크를 찾을 수 없어요.");
+  if (link.team === "ALL" ? member.role !== "admin" : !canUseHome(member.role, member.opsRoles.map((r) => r.opsRole), link.team as HomeTeam))
+    throw new ApiError("FORBIDDEN", "이 링크는 지울 수 없어요.");
+  await prisma.opsLink.delete({ where: { id } });
 }
 
 export type TaskInput = {

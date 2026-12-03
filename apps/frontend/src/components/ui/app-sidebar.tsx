@@ -56,6 +56,7 @@ const icons: Record<AppKey, typeof Wallet> = {
   dhHome: House,
   hrHome: House,
   prHome: House,
+  nutHome: House,
   admin: ShieldCheck,
   dh: Handshake,
   dhSales: ListChecks,
