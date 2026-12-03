@@ -46,10 +46,8 @@ export function SalesRecontact() {
         startedAt: localDate(),
         stage: "contacted",
         targetQuarterId: board.quarterIds[board.season] ?? null,
-        nextAction: `${r.counterpart ? `${r.counterpart.name}님께 ` : ""}${repeat ? "재수주 제안" : "재컨택"} 메일 보내기`,
-        nextActionDueDate: board.today,
       });
-      toast.success(`${r.company.name} 컨택을 만들었어요${repeat && lead ? ` (담당 ${lead.name})` : ""}. 오늘 할 일에 올라가요.`);
+      toast.success(`${r.company.name} 컨택을 만들었어요${repeat && lead ? ` (담당 ${lead.name})` : ""}.`);
       await reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "컨택을 만들지 못했습니다.");

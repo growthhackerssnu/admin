@@ -1,6 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { dueTodayCount } from "@/dh/lib/crm/salesRows";
 import { canReviewEditRequests } from "@/hr/lib/auth";
 import { canEditFinance } from "@/nut/lib/respond";
 import { resolvePeriodId } from "@/nut/lib/financeRepository";
@@ -98,8 +97,7 @@ export async function getNotificationCounts(member: MemberWithOpsRoles): Promise
         },
       }),
     );
-    // 수주 관리: 오늘 할 일의 '기한 지남 · 오늘' 칸(다음 할 일 날짜가 오늘이거나 지남) 중 내 담당. 화면 탭 숫자와 같은 규칙.
-    put("dhSales", "수주 관리 기한 지남·오늘", () => dueTodayCount(plan.external === "all" ? undefined : member.id));
+    // 수주 관리 배지는 "할 일"을 없애면서 뺐다(2026-12-03).
   }
 
   // 팀 홈: 1주일 안에 해야 하는(지난 것 포함) 내 업무. 관리자 계정은 담당자가 될 수 없어 보통 0이다.
