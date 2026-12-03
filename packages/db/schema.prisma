@@ -2482,6 +2482,13 @@ model RecruitSetting {
   documentAssignments Json   @default("{}") @map("document_assignments")
   // 기록을 모두 지운 때. 이보다 먼저 받은 지원 메일은 다시 가져오지 않는다(메일함에 남아 있어도)
   purgedAt          DateTime? @map("purged_at")
+  // 면접 날짜·시간대 { days: [{ date: "2026-09-05", from: "10:00", to: "22:00" }] }
+  interviewPlan     Json      @default("{}") @map("interview_plan")
+  // 면접관 { 회원 id: { roles: ["lead","da","ds","staff"], unavailable: ["2026-09-05T10:00", …(30분 블록, 서울 시각)] } }
+  interviewerPool   Json      @default("{}") @map("interviewer_pool")
+  // 면접 대본(마크다운, docx를 올리면 바꿔 넣는다)과 면접 자료(면접문제 PDF 등, 버킷 hr-recruit-files의 <기수>/materials/)
+  interviewScript   String    @default("") @map("interview_script")
+  interviewMaterials Json     @default("[]") @map("interview_materials")
   // 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원
   interviewCount    Int?     @map("interview_count")
   scorePassCount    Int?     @map("score_pass_count")
@@ -2501,6 +2508,10 @@ model RecruitApplicant {
   track     String?
   // 최종 결정(HR 팀장): 서류 불합격 | 면접 불합격 | 최종 합격. 안 정했으면 NULL
   decision  String?
+  // 면접 가능 시간(30분 블록 "2026-09-05T10:00", 서울 시각). NULL이면 모름 = 아무 때나
+  availability Json?
+  // 아는 사이라 면접관에서 빼야 하는 회원 id
+  excludedInterviewers Json   @default("[]") @map("excluded_interviewers")
   createdAt DateTime       @default(now()) @map("created_at")
   mails     RecruitMail[]
   scores    RecruitScore[]

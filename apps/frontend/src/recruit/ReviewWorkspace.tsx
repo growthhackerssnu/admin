@@ -68,41 +68,59 @@ function FileView({ file }: { file: RecruitFile }) {
   );
 }
 
+export type ExtraTab = { key: string; label: string; node: ReactNode };
+
 export function ReviewWorkspace({
   files,
   initial,
   side,
+  extra = [],
+  initialExtra,
 }: {
   files: RecruitFile[];
   initial?: RecruitFile;
   /** 오른쪽 채점 패널 */
   side: ReactNode;
+  /** 파일 앞에 붙는 탭(면접 대본 등) */
+  extra?: ExtraTab[];
+  /** 처음 열 탭(extra의 key) */
+  initialExtra?: string;
 }) {
   const list = reviewFiles(files);
   const [current, setCurrent] = useState<RecruitFile | undefined>(() => list.find((f) => initial && keyOf(f) === keyOf(initial)) ?? list[0]);
+  const [tab, setTab] = useState<string | undefined>(() => (!initial && initialExtra && extra.some((e) => e.key === initialExtra) ? initialExtra : undefined));
+  const shownExtra = extra.find((e) => e.key === tab);
   return (
     <div className="recruit-review">
       <section className="recruit-review__viewer">
         <div className="recruit-review__tabs" role="tablist">
+          {extra.map((e) => (
+            <button key={e.key} type="button" role="tab" aria-selected={tab === e.key} className="recruit-review__tab is-extra" onClick={() => setTab(e.key)}>
+              {e.label}
+            </button>
+          ))}
+          {extra.length > 0 && list.length > 0 && <span className="recruit-review__sep" aria-hidden />}
           {list.map((f) => (
             <button
               key={keyOf(f)}
               type="button"
               role="tab"
-              aria-selected={!!current && keyOf(f) === keyOf(current)}
+              aria-selected={!tab && !!current && keyOf(f) === keyOf(current)}
               className="recruit-review__tab"
-              onClick={() => setCurrent(f)}
+              onClick={() => (setTab(undefined), setCurrent(f))}
             >
               {f.name}
             </button>
           ))}
-          {current?.url && (
+          {!tab && current?.url && (
             <a className="recruit-review__download" href={current.url} download={current.name} aria-label="이 파일 받기">
               <DownloadIcon className="size-4" aria-hidden />
             </a>
           )}
         </div>
-        <div className="recruit-review__file">{current ? <FileView key={keyOf(current)} file={current} /> : <p className="recruit-sub">첨부 파일 없음</p>}</div>
+        <div className="recruit-review__file">
+          {shownExtra ? shownExtra.node : current ? <FileView key={keyOf(current)} file={current} /> : <p className="recruit-sub">첨부 파일 없음</p>}
+        </div>
       </section>
       <aside className="recruit-review__side">{side}</aside>
     </div>

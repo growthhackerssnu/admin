@@ -14,6 +14,10 @@ const setting: SettingView = {
   interviewCriteria: [{ id: "c", name: "태도", max: 5 }],
   documentAssignments: {},
   purgedAt: null,
+  interviewDays: [],
+  interviewerPool: {},
+  interviewScript: "",
+  interviewMaterials: [],
 };
 
 describe("지원자 점수", () => {

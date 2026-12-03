@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import "../quest/quest.css";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { PaperclipIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
@@ -35,7 +38,9 @@ import {
 } from "../hr/lib/api";
 import { AssignPane, MyQuestions } from "./GradeByQuestion";
 import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
-import { Timetable } from "./Timetable";
+import { InterviewBoard } from "./InterviewBoard";
+import { AvailabilityPane } from "./Availability";
+import { InterviewDocs } from "./InterviewDocs";
 import { CriteriaEditor, type CriterionDraft } from "./CriteriaEditor";
 import { fmtPoint, groupCriteria, sumMax } from "./criteria";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
@@ -49,8 +54,18 @@ type Tab = "applicants" | "document" | "interview" | "settings";
 // 서류 채점 탭 안의 보기: 내 문제(배정된 문제를 지원자 전원에게) / 지원자별 / 배정(팀장)
 type DocView = "mine" | "applicants" | "assign";
 // 면접 채점 탭 안의 보기: 타임테이블(일시·면접관) / 지원자별 채점
-type InterviewView = "timetable" | "applicants";
+type InterviewView = "timetable" | "availability" | "applicants";
 const STAGE_OF: Partial<Record<Tab, RecruitStage>> = { document: "서류", interview: "면접" };
+
+/** 면접 대본(퀘스트 읽기 창과 같은 서식). "지원자님"은 그대로 두고 맨 위에 지원자 이름만 보여 준다. */
+function ScriptView({ markdown, name }: { markdown: string; name: string }) {
+  return (
+    <div className="quest-markdown script-view">
+      <p className="recruit-sub">지원자: {name}</p>
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{markdown}</ReactMarkdown>
+    </div>
+  );
+}
 
 export const VERDICTS: RecruitVerdict[] = ["찬성", "보류", "반대"];
 export const VERDICT_KEY: Record<RecruitVerdict, string> = { 찬성: "yes", 보류: "hold", 반대: "no" };
@@ -227,7 +242,8 @@ export default function Recruit() {
                   <div className="recruit-views" role="tablist" aria-label="면접 보기">
                     {(
                       [
-                        ["timetable", "타임테이블"],
+                        ["timetable", "일정"],
+                        ["availability", "가능 시간"],
                         ["applicants", "지원자별 채점"],
                       ] as [InterviewView, string][]
                     ).map(([v, label]) => (
@@ -238,7 +254,9 @@ export default function Recruit() {
                   </div>
                 )}
                 {t === "interview" && interviewView === "timetable" ? (
-                  <Timetable board={view} token={token} onSaved={load} />
+                  <InterviewBoard board={view} token={token} onSaved={load} />
+                ) : t === "interview" && interviewView === "availability" ? (
+                  <AvailabilityPane board={view} token={token} onSaved={load} />
                 ) : t === "document" && docView === "mine" ? (
                   <MyQuestions board={view} token={token} onSaved={load} />
                 ) : t === "document" && docView === "assign" && board.canEditSettings ? (
@@ -265,6 +283,7 @@ export default function Recruit() {
               canEdit={board.canEditSettings}
               onSaved={load}
             />
+            <InterviewDocs key={setting.interviewScript.length} board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
             {board.canPurge && (
               <section className="recruit-danger">
                 <h3>리크루팅 기록 삭제</h3>
@@ -405,6 +424,7 @@ function Overview({
                 me={board.me}
                 lead={board.canEditSettings}
                 schedule={open.schedule}
+                materials={board.materials}
                 onSaved={onSaved}
               />
             </div>
@@ -532,6 +552,7 @@ function ApplicantsPane({
             me={board.me}
             lead={board.canEditSettings}
             schedule={board.applicants.find((r) => r.id === selected)?.schedule ?? null}
+            materials={board.materials}
             onSaved={onSaved}
           />
         ) : (
@@ -552,6 +573,7 @@ function ApplicantDetail({
   me,
   lead,
   schedule,
+  materials,
   onSaved,
 }: {
   id: string;
@@ -564,6 +586,8 @@ function ApplicantDetail({
   lead: boolean;
   /** 면접 일정·면접관. 면접관이 정해졌으면 그 넷과 팀장만 면접 점수를 매긴다 */
   schedule: RecruitSchedule | null;
+  /** 면접 자료(면접문제 PDF 등) — 면접 채점 때 파일 탭에 같이 */
+  materials: RecruitBoard["materials"];
   onSaved: () => void;
 }) {
   const [detail, setDetail] = useState<RecruitApplicantDetail>();
@@ -643,7 +667,13 @@ function ApplicantDetail({
           </SheetHeader>
           {viewing !== undefined && (
             <ReviewWorkspace
-              files={files}
+              files={scoreStage === "면접" ? [...materials.map((m) => ({ ...m, from: "면접 자료" })), ...files] : files}
+              extra={
+                setting.interviewScript.trim()
+                  ? [{ key: "script", label: "면접 대본", node: <ScriptView markdown={setting.interviewScript} name={detail.name} /> }]
+                  : []
+              }
+              initialExtra={stage === "면접" ? "script" : undefined}
               initial={viewing ?? undefined}
               side={
                 <>
