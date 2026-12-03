@@ -18,7 +18,7 @@ import {
   type RecruitCriterion,
   type RecruitPerson,
 } from "../hr/lib/api";
-import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
+import { ReviewWorkspace, runFilesFor, type RecruitFile } from "./ReviewWorkspace";
 import { fmtPoint, pathOf } from "./criteria";
 
 // 서류 채점은 지원자별이 아니라 문제별로 한다: HR 팀장이 서류 항목마다 HR팀원 n명을 배정하고(AssignPane),
@@ -165,6 +165,7 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
               row={rows[open]}
               criterion={criterion}
               position={`${open + 1} / ${rows.length}`}
+              runFiles={runFilesFor(board.questData, rows[open].track)}
               onPrev={open > 0 ? () => setOpen(open - 1) : undefined}
               onNext={open < rows.length - 1 ? () => setOpen(open + 1) : undefined}
               onSaved={onSaved}
@@ -259,6 +260,7 @@ function FocusReview({
   row,
   criterion,
   position,
+  runFiles,
   onPrev,
   onNext,
   onSaved,
@@ -267,6 +269,7 @@ function FocusReview({
   row: RecruitApplicantRow;
   criterion: RecruitCriterion;
   position: string;
+  runFiles: { name: string; url: string }[];
   onPrev?: () => void;
   onNext?: () => void;
   onSaved: () => void;
@@ -293,6 +296,7 @@ function FocusReview({
         <ReviewWorkspace
           files={files}
           initial={fileFor(criterion, files)}
+          runFiles={runFiles}
           side={
             <div className="grade__focus">
               {pathOf(criterion) && <div className="recruit-sub">{pathOf(criterion)}</div>}

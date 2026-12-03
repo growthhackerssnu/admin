@@ -2491,6 +2491,8 @@ model RecruitSetting {
   interviewMaterials Json     @default("[]") @map("interview_materials")
   // 드라이브 연결 { script | memberUnavailable | acquaintance | applicantAvailability: { id, name } } — "지금 가져오기"로 읽는다
   driveLinks        Json      @default("{}") @map("drive_links")
+  // 퀘스트 데이터(지원자 노트북을 화면에서 돌려 볼 때 쓰는 CSV 등) [{ name, path, contentType, size, track }] — 버킷 <기수>/quest-data/
+  questData         Json      @default("[]") @map("quest_data")
   // 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원
   interviewCount    Int?     @map("interview_count")
   scorePassCount    Int?     @map("score_pass_count")

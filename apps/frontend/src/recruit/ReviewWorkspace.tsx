@@ -51,11 +51,13 @@ function TextView({ url, name }: { url: string; name: string }) {
   );
 }
 
-function FileView({ file }: { file: RecruitFile }) {
+type RunFiles = { name: string; url: string }[];
+
+function FileView({ file, runFiles }: { file: RecruitFile; runFiles?: RunFiles }) {
   if (!file.url) return <p className="recruit-sub">파일 주소를 만들지 못했습니다. 새로고침해 보세요.</p>;
   const e = ext(file.name);
   if (e === "pdf") return <iframe key={file.url} src={file.url} title={file.name} className="recruit-review__pdf" />;
-  if (e === "ipynb") return <NotebookView url={file.url} />;
+  if (e === "ipynb") return <NotebookView url={file.url} runFiles={runFiles} />;
   if (IMAGE.has(e)) return <img src={file.url} alt={file.name} className="nb-img" />;
   if (TEXT.has(e)) return <TextView url={file.url} name={file.name} />;
   return (
@@ -76,6 +78,7 @@ export function ReviewWorkspace({
   side,
   extra = [],
   initialExtra,
+  runFiles,
 }: {
   files: RecruitFile[];
   initial?: RecruitFile;
@@ -85,6 +88,8 @@ export function ReviewWorkspace({
   extra?: ExtraTab[];
   /** 처음 열 탭(extra의 key) */
   initialExtra?: string;
+  /** 노트북 실행용 퀘스트 데이터(서명 URL) */
+  runFiles?: RunFiles;
 }) {
   const list = reviewFiles(files);
   const [current, setCurrent] = useState<RecruitFile | undefined>(() => list.find((f) => initial && keyOf(f) === keyOf(initial)) ?? list[0]);
@@ -119,10 +124,14 @@ export function ReviewWorkspace({
           )}
         </div>
         <div className="recruit-review__file">
-          {shownExtra ? shownExtra.node : current ? <FileView key={keyOf(current)} file={current} /> : <p className="recruit-sub">첨부 파일 없음</p>}
+          {shownExtra ? shownExtra.node : current ? <FileView key={keyOf(current)} file={current} runFiles={runFiles} /> : <p className="recruit-sub">첨부 파일 없음</p>}
         </div>
       </section>
       <aside className="recruit-review__side">{side}</aside>
     </div>
   );
 }
+
+/** 이 지원자 전형에 맞는 퀘스트 데이터(공통 + 그 전형) */
+export const runFilesFor = (data: { name: string; url: string | null; track: string | null }[], track: string | null) =>
+  data.filter((d) => d.url && (!d.track || d.track === track)).map((d) => ({ name: d.name, url: d.url! }));

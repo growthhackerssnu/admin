@@ -186,6 +186,8 @@ export type SettingView = {
   interviewScript: string;
   /** 면접 자료(면접문제 PDF 등) */
   interviewMaterials: RecruitAttachment[];
+  /** 퀘스트 데이터(노트북 실행용) */
+  questData: (RecruitAttachment & { track: Track | null })[];
   /** 드라이브 연결 */
   driveLinks: Partial<Record<DriveLinkKey, { id: string; name: string; syncedAt?: string }>>;
 };
@@ -226,6 +228,7 @@ type SettingRow = {
   interviewScript?: string;
   interviewMaterials?: unknown;
   driveLinks?: unknown;
+  questData?: unknown;
 };
 const toView = (row: SettingRow, saved = true): SettingView => ({
   cohort: row.cohort,
@@ -244,6 +247,7 @@ const toView = (row: SettingRow, saved = true): SettingView => ({
   interviewScript: row.interviewScript ?? "",
   interviewMaterials: (row.interviewMaterials ?? []) as RecruitAttachment[],
   driveLinks: (row.driveLinks ?? {}) as SettingView["driveLinks"],
+  questData: (row.questData ?? []) as SettingView["questData"],
 });
 
 /** 그 기수(기본: 모집 기수) 설정. 저장한 적이 없으면 기본값. */
@@ -305,7 +309,7 @@ export async function saveAssignments(body: unknown) {
     if (unique.some((m) => !people.has(m))) throw new ApiError("VALIDATION_ERROR", "HR 팀장·팀원만 배정할 수 있습니다.");
     if (unique.length) clean[id] = unique;
   }
-  const { cohort, saved: _saved, purgedAt: _purged, interviewDays: _days, interviewerPool: _pool, interviewScript: _script, interviewMaterials: _mat, driveLinks: _links, ...rest } = setting;
+  const { cohort, saved: _saved, purgedAt: _purged, interviewDays: _days, interviewerPool: _pool, interviewScript: _script, interviewMaterials: _mat, driveLinks: _links, questData: _qd, ...rest } = setting;
   const row = await prisma.recruitSetting.upsert({
     where: { cohort },
     create: { cohort, ...rest, documentAssignments: clean },
@@ -415,7 +419,7 @@ export const PlanInput = z.object({
 async function ensureSetting(cohort: number) {
   const s = await currentSetting(cohort);
   if (!s.saved) {
-    const { cohort: _c, saved: _s, purgedAt: _p, interviewDays: _d, interviewerPool: _pl, interviewScript: _sc, interviewMaterials: _m, driveLinks: _dl, ...rest } = s;
+    const { cohort: _c, saved: _s, purgedAt: _p, interviewDays: _d, interviewerPool: _pl, interviewScript: _sc, interviewMaterials: _m, driveLinks: _dl, questData: _q, ...rest } = s;
     await prisma.recruitSetting.create({ data: { cohort, ...rest } });
   }
 }
@@ -568,6 +572,34 @@ export async function removeMaterial(body: unknown) {
   if (!setting.interviewMaterials.some((m) => m.path === path)) throw new ApiError("NOT_FOUND", "없는 자료입니다.");
   await getStorageAdminClient()?.storage.from(RECRUIT_BUCKET).remove([path]);
   await prisma.recruitSetting.update({ where: { cohort }, data: { interviewMaterials: setting.interviewMaterials.filter((m) => m.path !== path) } });
+  return { removed: path };
+}
+
+/** 퀘스트 데이터 올리기(같은 전형·같은 이름이면 바꾼다). track이 없으면 두 전형 공통. */
+export async function uploadQuestData(file: File, track: Track | null) {
+  if (file.size > 60 * 1024 * 1024) throw new ApiError("VALIDATION_ERROR", "60MB가 넘는 파일은 올릴 수 없습니다.");
+  const cohort = await recruitCohort();
+  await ensureSetting(cohort);
+  const storage = getStorageAdminClient();
+  if (!storage) throw new ApiError("INTERNAL_ERROR", "파일 저장소에 연결하지 못했습니다.");
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const ext = extOf(file.name);
+  const path = `${cohort}/quest-data/${crypto.randomUUID()}${ext ? `.${ext}` : ""}`;
+  await upload(storage, path, bytes, MIME[ext] ?? "application/octet-stream");
+  const setting = await currentSetting(cohort);
+  const old = setting.questData.filter((d) => d.name === file.name && d.track === track);
+  if (old.length) await storage.storage.from(RECRUIT_BUCKET).remove(old.map((d) => d.path));
+  const next = [...setting.questData.filter((d) => !old.includes(d)), { name: file.name, path, contentType: MIME[ext] ?? "application/octet-stream", size: bytes.length, track }];
+  await prisma.recruitSetting.update({ where: { cohort }, data: { questData: next } });
+  return { name: file.name };
+}
+
+export async function removeQuestData(body: unknown) {
+  const { path } = parseInput(z.object({ path: z.string().max(300) }), body);
+  const cohort = await recruitCohort();
+  const setting = await currentSetting(cohort);
+  await getStorageAdminClient()?.storage.from(RECRUIT_BUCKET).remove([path]);
+  await prisma.recruitSetting.update({ where: { cohort }, data: { questData: setting.questData.filter((d) => d.path !== path) } });
   return { removed: path };
 }
 
@@ -826,8 +858,12 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
   const all = [...new Set([await recruitCohort(), ...cohorts.map((c) => c.cohort)])].sort((a, b) => b - a);
   const [graders, interviewers] = await Promise.all([canEdit ? graderCandidates() : [], interviewerCandidates()]);
   const bias = [...calibration.bias].map(([id, b]) => ({ id, bias: b.bias, n: b.n }));
-  const [materials, todo] = await Promise.all([signMaterials(setting.interviewMaterials), recruitTodo(member)]);
-  return { setting, cohorts: all, applicants, canEdit, canEditSettings, canPurge: canPurgeRecruit(member), graders, interviewers, interviewerBias: bias, materials, todo, me: member.id };
+  const [materials, todo, questData] = await Promise.all([
+    signMaterials(setting.interviewMaterials),
+    recruitTodo(member),
+    signMaterials(setting.questData).then((list) => list.map((d, i) => ({ ...d, track: setting.questData[i]!.track }))),
+  ]);
+  return { setting, cohorts: all, applicants, canEdit, canEditSettings, canPurge: canPurgeRecruit(member), graders, interviewers, interviewerBias: bias, materials, questData, todo, me: member.id };
 }
 
 export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
