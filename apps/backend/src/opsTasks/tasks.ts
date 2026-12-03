@@ -1,8 +1,8 @@
-import type { OpsTask, OpsTaskKind, OpsTaskStatus, Prisma } from "@/generated/prisma";
+import type { OpsRole, OpsTask, OpsTaskKind, OpsTaskStatus, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError } from "@/portal/lib/errors";
-import { ALL_TEAMS_TAG, canUseHome, CARRY_DAYS, HOME_TEAMS, type HomeTeam, addDays, carryOver, kstDate, kstMidnight, lastYearWindow } from "./rules";
+import { ALL_TEAMS_TAG, TEAM_ROLES, canUseHome, CARRY_DAYS, HOME_TEAMS, type HomeTeam, addDays, carryOver, kstDate, kstMidnight, lastYearWindow } from "./rules";
 
 // 팀 홈 할 일. 사람마다 자기가 담당자인 것만 보이고, 운영진 회의는 모두에게 보인다.
 
@@ -41,6 +41,45 @@ async function memberNames() {
   return rows;
 }
 
+/** 팀원 명단(노션 팀 페이지 MEMBERS처럼): 팀장 먼저, 그다음 기수·이름 순. 사진·학과는 그핵드인 프로필. */
+async function teamMembers(team: HomeTeam) {
+  const roles = TEAM_ROLES[team];
+  const rows = await prisma.memberOpsRole.findMany({
+    where: { opsRole: { in: [...roles.lead, ...roles.member] as OpsRole[] }, member: { active: true } },
+    select: { opsRole: true, member: { select: { id: true, displayName: true, claimedPersonEntry: { select: { notionPageId: true } } } } },
+  });
+  const pageIds = rows.flatMap((r) => (r.member.claimedPersonEntry ? [r.member.claimedPersonEntry.notionPageId] : []));
+  // 노션 페이지 ID는 표마다 대시 유무가 다를 수 있어 대시를 뺀 값으로 맞춘다.
+  const key = (id: string) => id.replace(/-/g, "");
+  const profiles = new Map(
+    (
+      await prisma.profile.findMany({
+        where: { notionPageId: { in: [...pageIds, ...pageIds.map(key)] } },
+        select: { notionPageId: true, cohort: true, department: true, profileImageUrl: true },
+      })
+    ).map((p) => [key(p.notionPageId), p]),
+  );
+  const byMember = new Map<string, { id: string; name: string; lead: boolean; edu: boolean; profileId: string | null; cohort: number | null; department: string | null; photo: string | null }>();
+  for (const r of rows) {
+    const pageId = r.member.claimedPersonEntry?.notionPageId ?? null;
+    const prof = pageId ? profiles.get(key(pageId)) : undefined;
+    const prev = byMember.get(r.member.id);
+    byMember.set(r.member.id, {
+      id: r.member.id,
+      name: r.member.displayName,
+      lead: (prev?.lead ?? false) || roles.lead.includes(r.opsRole),
+      edu: (prev?.edu ?? false) || r.opsRole.startsWith("edu_"),
+      profileId: pageId,
+      cohort: prof?.cohort ?? null,
+      department: prof?.department[0] ?? null,
+      photo: prof?.profileImageUrl ?? null,
+    });
+  }
+  return [...byMember.values()].sort(
+    (a, b) => Number(b.lead) - Number(a.lead) || (a.cohort ?? 99) - (b.cohort ?? 99) || a.name.localeCompare(b.name, "ko"),
+  );
+}
+
 /** 팀 홈 한 화면: 앞으로 2주 일정·회의, 아직 안 끝난 내 업무, 작년 이맘때, 담당자 고르기 명단. */
 export async function teamHome(member: MemberWithOpsRoles, team: HomeTeam, now = new Date()) {
   assertHome(member, team);
@@ -49,7 +88,7 @@ export async function teamHome(member: MemberWithOpsRoles, team: HomeTeam, now =
   const until = kstMidnight(addDays(today, UPCOMING_DAYS));
   const mine = { AND: [visibleTo(member.id), ofTeam(team)] };
   const last = lastYearWindow(today);
-  const [upcoming, todo, lastYear, people] = await Promise.all([
+  const [upcoming, todo, lastYear, people, members] = await Promise.all([
     prisma.opsTask.findMany({
       where: {
         ...mine,
@@ -71,6 +110,7 @@ export async function teamHome(member: MemberWithOpsRoles, team: HomeTeam, now =
       take: 20,
     }),
     memberNames(),
+    teamMembers(team),
   ]);
   const names = new Map(people.map((p) => [p.id, p.displayName]));
   return {
@@ -79,6 +119,7 @@ export async function teamHome(member: MemberWithOpsRoles, team: HomeTeam, now =
     upcoming: upcoming.map((t) => serialize(t, names)),
     todo: todo.map((t) => serialize(t, names)),
     lastYear: lastYear.map((t) => ({ id: t.id, title: carryOver(t.title), kind: t.kind, startsAt: t.startsAt ? addDays(kstDate(t.startsAt), CARRY_DAYS) : null })),
+    members,
     people: people.map((p) => ({ id: p.id, name: p.displayName, hint: p.claimedPersonEntry ? `${p.claimedPersonEntry.cohort}기` : undefined })),
   };
 }

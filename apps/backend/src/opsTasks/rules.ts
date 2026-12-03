@@ -14,6 +14,13 @@ export const HOME_ROLES: Record<HomeTeam, readonly string[]> = {
 export const canUseHome = (role: string, opsRoles: readonly string[], team: HomeTeam) =>
   role === "admin" || opsRoles.some((r) => HOME_ROLES[team].includes(r));
 
+/** 팀원 명단에 넣는 직책(팀장 먼저). */
+export const TEAM_ROLES: Record<HomeTeam, { lead: readonly string[]; member: readonly string[] }> = {
+  DH: { lead: ["external_lead"], member: ["external_member"] },
+  HR: { lead: ["hr_lead", "edu_lead"], member: ["hr_member", "edu_member"] },
+  PR: { lead: ["pr_lead"], member: ["pr_member"] },
+};
+
 /** 누구에게나 보이는 것: 운영진 회의. */
 export const ALL_TEAMS_TAG = "운영진";
 

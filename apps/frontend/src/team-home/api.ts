@@ -28,6 +28,8 @@ export interface TeamHomeData {
   todo: OpsTask[];
   lastYear: { id: string; title: string; kind: TaskKind; startsAt: string | null }[];
   people: { id: string; name: string; hint?: string }[];
+  /** 팀원(팀장 먼저, 기수·이름 순). profileId는 그핵드인 페이지. */
+  members: { id: string; name: string; lead: boolean; edu: boolean; profileId: string | null; cohort: number | null; department: string | null; photo: string | null }[];
 }
 
 export interface TaskInput {

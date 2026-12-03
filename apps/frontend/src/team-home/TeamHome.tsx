@@ -9,13 +9,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import { useNotifications } from "@/components/ui/use-notifications";
 import { teamHomeApi, type HomeTeam, type OpsTask, type TeamHomeData } from "./api";
 import { dueLabel, groupByDay, shortDate, weekday, whenLabel } from "./dates";
 import { TaskDialog, type TaskDraft } from "./TaskDialog";
 import "./team-home.css";
 
-// 팀 홈(/dh/home·/hr/home·/pr/home). 한 화면에 세 가지만: 내 할 일, 앞으로 2주 일정, 작년 이맘때.
+// 팀 홈(/dh/home·/hr/home·/pr/home). 내 할 일, 팀원(노션 팀 페이지 MEMBERS처럼), 앞으로 2주 일정, 작년 이맘때.
 // 사람마다 자기가 담당자인 것만 보이고, 운영진 회의는 모두에게 보인다(백엔드 src/opsTasks).
 
 const APP: Record<HomeTeam, AppKey> = { DH: "dhHome", HR: "hrHome", PR: "prHome" };
@@ -98,6 +99,35 @@ export default function TeamHome({ team }: { team: HomeTeam }) {
                           {t.status === "doing" ? "진행 중 · " : ""}
                           {due.text}
                         </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+
+              <section className="team-home__card" aria-label="팀원">
+                <h2>
+                  팀원 <span className="team-home__count">{data.members.length}</span>
+                </h2>
+                <ul className="team-home__members">
+                  {data.members.map((m) => {
+                    const meta = [m.cohort ? `${m.cohort}기` : null, m.department].filter(Boolean).join(" · ");
+                    const body = (
+                      <>
+                        <RoundAvatar src={m.photo} size={32} name={m.name} />
+                        <span className="team-home__member-text">
+                          <strong>
+                            {m.name}
+                            {m.lead && <span className="team-home__badge">팀장</span>}
+                            {team === "HR" && m.edu && <span className="team-home__badge team-home__badge--soft">에듀</span>}
+                          </strong>
+                          {meta && <span className="team-home__muted">{meta}</span>}
+                        </span>
+                      </>
+                    );
+                    return (
+                      <li key={m.id}>
+                        {m.profileId ? <Link className="team-home__member" to={`/hr/people/${m.profileId}`}>{body}</Link> : <div className="team-home__member">{body}</div>}
                       </li>
                     );
                   })}
