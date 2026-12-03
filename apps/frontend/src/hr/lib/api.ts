@@ -439,7 +439,15 @@ export interface RecruitSetting {
   interviewCriteria: RecruitCriterion[];
   /** 서류 항목별 채점자 { 항목 id: 회원 id[] }. 없는 항목은 HR팀 누구나 */
   documentAssignments: Record<string, string[]>;
+  /** 면접 날짜·시간대 */
+  interviewDays: RecruitDay[];
+  /** 면접관 { 회원 id: { roles, unavailable(30분 블록 "2026-09-05T10:00") } } */
+  interviewerPool: Record<string, { roles?: RecruitRole[]; unavailable?: string[] }>;
+  /** 면접 대본(마크다운) */
+  interviewScript: string;
 }
+export type RecruitRole = "lead" | "da" | "ds" | "staff";
+export type RecruitDay = { date: string; from: string; to: string };
 export type RecruitVerdict = "찬성" | "보류" | "반대";
 export type RecruitDecision = "서류 불합격" | "면접 불합격" | "최종 합격";
 export type RecruitPerson = { id: string; displayName: string; photo: string | null };
@@ -469,6 +477,10 @@ export interface RecruitApplicantRow {
   documentGraders: Record<string, string[]>;
   /** 최종 결정(HR 팀장) */
   decision: RecruitDecision | null;
+  /** 면접 가능 시간(30분 블록). null이면 모름 */
+  availability: string[] | null;
+  /** 아는 사이라 빼야 하는 면접관 */
+  excluded: string[];
   /** 면접관 의견: 면접관이 정해졌으면 Lead·DA·DS·Staff 순서 */
   verdicts: { role: "lead" | "da" | "ds" | "staff" | null; graderId: string | null; verdict: RecruitVerdict | null }[];
   document: RecruitStageSummary;
@@ -490,6 +502,8 @@ export interface RecruitBoard {
   interviewers: RecruitPerson[];
   /** 면접관별 치우침(100점 기준, +면 후함)과 비교에 쓴 지원자 수 */
   interviewerBias: { id: string; bias: number; n: number }[];
+  /** 면접 자료(면접문제 PDF 등, 서명 URL 1시간) */
+  materials: { name: string; path: string; contentType: string; size: number; url: string | null }[];
   /** 기록 전체 삭제(HR 팀장만) */
   canPurge: boolean;
   /** 내 회원 id */
@@ -578,4 +592,37 @@ export function saveRecruitDecision(applicantId: string, decision: RecruitDecisi
 /** 그 기수의 지원자·메일·첨부·점수·면접 일정·결정을 모두 지운다(HR 팀장만). */
 export function purgeRecruit(cohort: number, token: string) {
   return request<{ applicants: number; files: number }>(`/api/v1/recruit/purge`, { method: "POST", body: JSON.stringify({ cohort }), token });
+}
+
+export function saveRecruitPlan(days: RecruitDay[], token: string) {
+  return request<RecruitSetting>("/api/v1/recruit/interview-plan", { method: "PUT", body: JSON.stringify({ days }), token });
+}
+export function saveRecruitPoolEntry(memberId: string, input: { roles?: RecruitRole[]; unavailable?: string[] }, token: string) {
+  return request<RecruitSetting>(`/api/v1/recruit/interviewer-pool/${encodeURIComponent(memberId)}`, { method: "PUT", body: JSON.stringify(input), token });
+}
+export function saveRecruitAvailability(items: { applicantId: string; availability?: string[] | null; excluded?: string[] }[], token: string) {
+  return request<{ saved: number }>("/api/v1/recruit/availability", { method: "PUT", body: JSON.stringify({ items }), token });
+}
+export type RecruitAutoResult = {
+  assigned: { id: string; start: string; panel: Record<RecruitRole, string> }[];
+  failed: { id: string; reason: string }[];
+};
+export function autoRecruitInterviews(apply: boolean, token: string) {
+  return request<RecruitAutoResult>("/api/v1/recruit/interviews/auto", { method: "POST", body: JSON.stringify({ apply }), token });
+}
+
+// 면접 대본·자료. .docx는 대본으로 바꿔 덮어쓰고, 그 밖의 파일은 면접 자료로 더한다. multipart라 request를 못 쓴다.
+export async function uploadRecruitInterviewDoc(file: File, token: string): Promise<{ kind: "script" | "material"; name: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${BASE_URL}/api/v1/recruit/interview-docs`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  return json.data;
+}
+export function saveRecruitInterviewScript(markdown: string, token: string) {
+  return request<{ markdown: string }>("/api/v1/recruit/interview-docs", { method: "PUT", body: JSON.stringify({ markdown }), token });
+}
+export function removeRecruitMaterial(path: string, token: string) {
+  return request<{ removed: string }>("/api/v1/recruit/interview-docs", { method: "DELETE", body: JSON.stringify({ path }), token });
 }

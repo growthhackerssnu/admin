@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { Prisma } from "@/generated/prisma";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
@@ -7,8 +8,10 @@ import { getAttachment, getMessage, listInboxSince, type GmailPart } from "@/dh/
 import { emailOf, parseMessage } from "@/dh/lib/mailTriage/parse";
 import { ApiError } from "./errors";
 import { memberPeople } from "./memberPhotos";
+import { autoSchedule, ROLES as SCHED_ROLES, type PlanDay, type Pool } from "./recruitSchedule";
 import { getStorageAdminClient } from "./profileImage";
-import { canEditQuests, parseInput } from "./questDrafts";
+import mammoth from "mammoth";
+import { canEditQuests, htmlToMarkdown, parseInput } from "./questDrafts";
 import { requireQuestAccess } from "./quests";
 
 // 지원자 검토(/hr/recruit). 지원자는 recruit@ghsnu.com으로 지원서·퀘스트를 메일로 보내고, 그 메일이 admin@ghsnu.com으로
@@ -173,6 +176,14 @@ export type SettingView = {
   documentAssignments: Record<string, string[]>;
   /** 기록을 모두 지운 때 */
   purgedAt: Date | null;
+  /** 면접 날짜·시간대 */
+  interviewDays: PlanDay[];
+  /** 면접관 역할·불가 시간 */
+  interviewerPool: Pool;
+  /** 면접 대본(마크다운) */
+  interviewScript: string;
+  /** 면접 자료(면접문제 PDF 등) */
+  interviewMaterials: RecruitAttachment[];
 };
 
 const CriterionInput = z.object({
@@ -206,6 +217,10 @@ type SettingRow = {
   interviewCriteria: unknown;
   documentAssignments: unknown;
   purgedAt?: Date | null;
+  interviewPlan?: unknown;
+  interviewerPool?: unknown;
+  interviewScript?: string;
+  interviewMaterials?: unknown;
 };
 const toView = (row: SettingRow, saved = true): SettingView => ({
   cohort: row.cohort,
@@ -219,6 +234,10 @@ const toView = (row: SettingRow, saved = true): SettingView => ({
   interviewCriteria: (row.interviewCriteria ?? []) as Criterion[],
   documentAssignments: (row.documentAssignments ?? {}) as Record<string, string[]>,
   purgedAt: row.purgedAt ?? null,
+  interviewDays: ((row.interviewPlan ?? {}) as { days?: PlanDay[] }).days ?? [],
+  interviewerPool: (row.interviewerPool ?? {}) as Pool,
+  interviewScript: row.interviewScript ?? "",
+  interviewMaterials: (row.interviewMaterials ?? []) as RecruitAttachment[],
 });
 
 /** 그 기수(기본: 모집 기수) 설정. 저장한 적이 없으면 기본값. */
@@ -280,7 +299,7 @@ export async function saveAssignments(body: unknown) {
     if (unique.some((m) => !people.has(m))) throw new ApiError("VALIDATION_ERROR", "HR 팀장·팀원만 배정할 수 있습니다.");
     if (unique.length) clean[id] = unique;
   }
-  const { cohort, saved: _saved, purgedAt: _purged, ...rest } = setting;
+  const { cohort, saved: _saved, purgedAt: _purged, interviewDays: _days, interviewerPool: _pool, interviewScript: _script, interviewMaterials: _mat, ...rest } = setting;
   const row = await prisma.recruitSetting.upsert({
     where: { cohort },
     create: { cohort, ...rest, documentAssignments: clean },
@@ -357,6 +376,183 @@ export function canScoreInterview(member: MemberWithOpsRoles, interview: Intervi
   return !assigned.length || assigned.includes(member.id) || canEditRecruitSettings(member);
 }
 
+// --- 면접 날짜·가능 시간·자동 배정 ---
+
+const BlockKey = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:(00|30)$/, "30분 블록 시각이 아닙니다.");
+const HM = z.string().regex(/^\d{2}:(00|30)$/);
+export const PlanInput = z.object({
+  days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), from: HM, to: HM })).max(7),
+});
+
+async function ensureSetting(cohort: number) {
+  const s = await currentSetting(cohort);
+  if (!s.saved) {
+    const { cohort: _c, saved: _s, purgedAt: _p, interviewDays: _d, interviewerPool: _pl, interviewScript: _sc, interviewMaterials: _m, ...rest } = s;
+    await prisma.recruitSetting.create({ data: { cohort, ...rest } });
+  }
+}
+
+/** 면접 날짜·시간대(HR 팀장·관리자). */
+export async function savePlan(body: unknown) {
+  const { days } = parseInput(PlanInput, body);
+  for (const d of days) if (d.from >= d.to) throw new ApiError("VALIDATION_ERROR", `${d.date}: 끝나는 시각이 시작보다 늦어야 합니다.`);
+  const cohort = await recruitCohort();
+  await ensureSetting(cohort);
+  await prisma.recruitSetting.update({ where: { cohort }, data: { interviewPlan: { days: [...days].sort((a, b) => a.date.localeCompare(b.date)) } } });
+  return currentSetting(cohort);
+}
+
+export const PoolInput = z.object({
+  roles: z.array(z.enum(SCHED_ROLES)).max(4).optional(),
+  unavailable: z.array(BlockKey).max(500).optional(),
+});
+/** 면접관 한 명의 역할(HR 팀장·관리자)과 불가 시간(본인이나 HR 팀장·관리자). */
+export async function savePoolEntry(member: MemberWithOpsRoles, memberId: string, body: unknown) {
+  const input = parseInput(PoolInput, body);
+  const lead = canEditRecruitSettings(member);
+  if (input.roles && !lead) throw new ApiError("FORBIDDEN", "면접관 역할은 HR 팀장만 정할 수 있습니다.");
+  if (input.unavailable && !lead && member.id !== memberId) throw new ApiError("FORBIDDEN", "다른 사람의 가능 시간은 HR 팀장만 바꿀 수 있습니다.");
+  const cohort = await recruitCohort();
+  await ensureSetting(cohort);
+  // 동시에 여러 사람이 고쳐도 서로 덮지 않게 그 사람 칸만 JSONB로 바꾼다
+  const current = ((await currentSetting(cohort)).interviewerPool[memberId] ?? {}) as Pool[string];
+  const next = { ...current, ...(input.roles ? { roles: input.roles } : {}), ...(input.unavailable ? { unavailable: [...new Set(input.unavailable)].sort() } : {}) };
+  await prisma.$executeRaw`UPDATE hr.recruit_settings SET interviewer_pool = jsonb_set(interviewer_pool, ARRAY[${memberId}], ${JSON.stringify(next)}::jsonb, true), updated_at = now() WHERE cohort = ${cohort}`;
+  return currentSetting(cohort);
+}
+
+export const AvailabilityInput = z.object({
+  items: z
+    .array(
+      z.object({
+        applicantId: z.string().max(40),
+        availability: z.array(BlockKey).max(500).nullable().optional(),
+        excluded: z.array(z.string().max(40)).max(50).optional(),
+      }),
+    )
+    .max(300),
+});
+/** 지원자 가능 시간·아는 면접관(여럿 한 번에, HR 팀장·관리자). 안 보낸 칸은 그대로. */
+export async function saveAvailability(body: unknown) {
+  const { items } = parseInput(AvailabilityInput, body);
+  await prisma.$transaction(
+    items.map((i) =>
+      prisma.recruitApplicant.update({
+        where: { id: i.applicantId },
+        data: {
+          ...(i.availability !== undefined ? { availability: i.availability === null ? Prisma.DbNull : [...new Set(i.availability)].sort() } : {}),
+          ...(i.excluded ? { excludedInterviewers: [...new Set(i.excluded)] } : {}),
+        },
+      }),
+    ),
+  );
+  return { saved: items.length };
+}
+
+/** 서울 시각 블록 키 ↔ Date */
+export const keyToDate = (key: string) => new Date(`${key}:00+09:00`);
+export const dateToKey = (d: Date) => d.toLocaleString("sv-SE", { timeZone: "Asia/Seoul" }).slice(0, 16).replace(" ", "T");
+
+/** 아직 일정·면접관이 빈 지원자를 자동 배정한다. apply면 저장, 아니면 미리 보기만. */
+export async function autoInterviews(body: unknown) {
+  const { apply } = parseInput(z.object({ apply: z.boolean().default(false) }), body);
+  const setting = await currentSetting();
+  if (!setting.interviewDays.length) throw new ApiError("VALIDATION_ERROR", "면접 날짜·시간대를 먼저 정하세요.");
+  const [rows, members] = await Promise.all([
+    prisma.recruitApplicant.findMany({
+      // decision이 NULL인 지원자도 넣는다(SQL에서 NULL <> 값은 거짓이라 not만 쓰면 빠진다)
+      where: { cohort: setting.cohort, OR: [{ decision: null }, { decision: { not: "서류 불합격" } }] },
+      select: { id: true, track: true, availability: true, excludedInterviewers: true, interview: true },
+    }).then((r) => r),
+    interviewerCandidates(),
+  ]);
+  const poolIds = Object.keys(setting.interviewerPool);
+  // 면접관 풀에 사람이 있으면 그 사람들만, 없으면 활동 중인 학회원 모두
+  const memberIds = poolIds.length ? members.filter((m) => poolIds.includes(m.id)).map((m) => m.id) : members.map((m) => m.id);
+  const result = autoSchedule({
+    days: setting.interviewDays,
+    pool: setting.interviewerPool,
+    members: memberIds,
+    applicants: rows.map((r) => ({
+      id: r.id,
+      track: (r.track as "DA" | "DS" | null) ?? null,
+      availability: (r.availability ?? null) as string[] | null,
+      excluded: (r.excludedInterviewers ?? []) as string[],
+      start: r.interview?.startsAt ? dateToKey(r.interview.startsAt) : null,
+      panel: { lead: r.interview?.leadId, da: r.interview?.daId, ds: r.interview?.dsId, staff: r.interview?.staffId },
+    })),
+  });
+  if (apply)
+    await prisma.$transaction(
+      result.assigned.map((a) => {
+        const data = { startsAt: keyToDate(a.start), leadId: a.panel.lead, daId: a.panel.da, dsId: a.panel.ds, staffId: a.panel.staff };
+        return prisma.recruitInterview.upsert({ where: { applicantId: a.id }, create: { applicantId: a.id, ...data }, update: data });
+      }),
+    );
+  return result;
+}
+
+// --- 면접 대본·자료 ---
+
+const MAX_DOC_BYTES = 20 * 1024 * 1024;
+
+/** 면접 대본 마크다운 저장(HR 팀장·관리자). */
+export async function saveScript(body: unknown) {
+  const { markdown } = parseInput(z.object({ markdown: z.string().max(200_000) }), body);
+  const cohort = await recruitCohort();
+  await ensureSetting(cohort);
+  await prisma.recruitSetting.update({ where: { cohort }, data: { interviewScript: markdown } });
+  return { markdown };
+}
+
+/** 파일 올리기: .docx는 대본으로(마크다운으로 바꿔 덮어쓴다), 그 밖의 파일(PDF 등)은 면접 자료로 더한다. */
+export async function uploadInterviewDoc(file: File) {
+  if (file.size > MAX_DOC_BYTES) throw new ApiError("VALIDATION_ERROR", "20MB가 넘는 파일은 올릴 수 없습니다.");
+  const cohort = await recruitCohort();
+  await ensureSetting(cohort);
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (/\.docx$/i.test(file.name)) {
+    const { value } = await mammoth.convertToHtml({ buffer: bytes });
+    const markdown = htmlToMarkdown(value);
+    await prisma.recruitSetting.update({ where: { cohort }, data: { interviewScript: markdown } });
+    return { kind: "script" as const, name: file.name };
+  }
+  const storage = getStorageAdminClient();
+  if (!storage) throw new ApiError("INTERNAL_ERROR", "파일 저장소에 연결하지 못했습니다.");
+  const ext = extOf(file.name);
+  const path = `${cohort}/materials/${crypto.randomUUID()}${ext ? `.${ext}` : ""}`;
+  const contentType = MIME[ext] ?? (file.type || "application/octet-stream");
+  await upload(storage, path, bytes, contentType);
+  const setting = await currentSetting(cohort);
+  const next = [...setting.interviewMaterials, { name: file.name, path, contentType, size: bytes.length }];
+  await prisma.recruitSetting.update({ where: { cohort }, data: { interviewMaterials: next } });
+  return { kind: "material" as const, name: file.name };
+}
+
+export async function removeMaterial(body: unknown) {
+  const { path } = parseInput(z.object({ path: z.string().max(300) }), body);
+  const cohort = await recruitCohort();
+  const setting = await currentSetting(cohort);
+  if (!setting.interviewMaterials.some((m) => m.path === path)) throw new ApiError("NOT_FOUND", "없는 자료입니다.");
+  await getStorageAdminClient()?.storage.from(RECRUIT_BUCKET).remove([path]);
+  await prisma.recruitSetting.update({ where: { cohort }, data: { interviewMaterials: setting.interviewMaterials.filter((m) => m.path !== path) } });
+  return { removed: path };
+}
+
+/** 면접 자료 서명 URL(1시간). */
+async function signMaterials(list: RecruitAttachment[]) {
+  const storage = getStorageAdminClient();
+  return Promise.all(
+    list.map(async (m) => ({
+      name: m.name,
+      path: m.path,
+      contentType: m.contentType,
+      size: m.size,
+      url: storage ? ((await storage.storage.from(RECRUIT_BUCKET).createSignedUrl(m.path, SIGNED_URL_SECONDS)).data?.signedUrl ?? null) : null,
+    })),
+  );
+}
+
 // --- 목록·상세 ---
 
 export async function board(member: MemberWithOpsRoles, cohort?: number) {
@@ -375,6 +571,8 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
       email: true,
       track: true,
       decision: true,
+      availability: true,
+      excludedInterviewers: true,
       createdAt: true,
       mails: { select: { receivedAt: true, attachments: true }, orderBy: { receivedAt: "desc" } },
       scores: { select: { stage: true, scores: true, graderId: true, verdict: true } },
@@ -424,6 +622,8 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
     documentCounts: counts,
     documentGraders: gradedBy,
     decision: row.decision,
+    availability: (row.availability ?? null) as string[] | null,
+    excluded: (row.excludedInterviewers ?? []) as string[],
     verdicts,
     document: summary.document,
     interview,
@@ -433,7 +633,8 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
   const all = [...new Set([await recruitCohort(), ...cohorts.map((c) => c.cohort)])].sort((a, b) => b - a);
   const [graders, interviewers] = await Promise.all([canEdit ? graderCandidates() : [], interviewerCandidates()]);
   const bias = [...calibration.bias].map(([id, b]) => ({ id, bias: b.bias, n: b.n }));
-  return { setting, cohorts: all, applicants, canEdit, canEditSettings, canPurge: canPurgeRecruit(member), graders, interviewers, interviewerBias: bias, me: member.id };
+  const materials = await signMaterials(setting.interviewMaterials);
+  return { setting, cohorts: all, applicants, canEdit, canEditSettings, canPurge: canPurgeRecruit(member), graders, interviewers, interviewerBias: bias, materials, me: member.id };
 }
 
 export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
