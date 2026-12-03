@@ -406,3 +406,85 @@ export async function getQuestFile(id: string, token: string): Promise<Blob> {
   }
   return res.blob();
 }
+
+// --- 지원자 검토 (/hr/recruit, apps/backend/src/hr/lib/recruit.ts) ---
+
+export type RecruitStage = "서류" | "면접";
+export type RecruitCriterion = { id: string; name: string; max: number };
+export interface RecruitSetting {
+  cohort: number;
+  documentWeight: number;
+  interviewWeight: number;
+  documentCriteria: RecruitCriterion[];
+  interviewCriteria: RecruitCriterion[];
+}
+export type RecruitStageSummary = { average: number | null; graders: number };
+export interface RecruitApplicantRow {
+  id: string;
+  name: string;
+  email: string;
+  lastMailAt: string;
+  mailCount: number;
+  fileCount: number;
+  /** 내가 이미 채점한 단계 */
+  myStages: RecruitStage[];
+  document: RecruitStageSummary;
+  interview: RecruitStageSummary;
+  final: number | null;
+}
+export interface RecruitBoard {
+  setting: RecruitSetting | null;
+  cohorts: number[];
+  applicants: RecruitApplicantRow[];
+  canEdit: boolean;
+}
+export interface RecruitApplicantDetail {
+  id: string;
+  cohort: number;
+  name: string;
+  email: string;
+  mails: {
+    messageId: string;
+    receivedAt: string;
+    subject: string;
+    body: string;
+    attachments: { name: string; contentType: string; size: number; url: string | null }[];
+  }[];
+  scores: {
+    stage: RecruitStage;
+    graderId: string;
+    graderName: string;
+    scores: Record<string, number>;
+    comment: string;
+    updatedAt: string;
+    mine: boolean;
+  }[];
+}
+
+export function getRecruitBoard(token: string, cohort?: number) {
+  return request<RecruitBoard>(`/api/v1/recruit${cohort ? `?cohort=${cohort}` : ""}`, { token });
+}
+
+export function getRecruitApplicant(id: string, token: string) {
+  return request<RecruitApplicantDetail>(`/api/v1/recruit/applicants/${encodeURIComponent(id)}`, { token });
+}
+
+export function saveRecruitScore(
+  id: string,
+  input: { stage: RecruitStage; scores: Record<string, number>; comment: string },
+  token: string,
+) {
+  return request<RecruitApplicantDetail>(`/api/v1/recruit/applicants/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    token,
+  });
+}
+
+export function saveRecruitSetting(input: RecruitSetting, token: string) {
+  return request<RecruitSetting>("/api/v1/recruit/settings", { method: "PUT", body: JSON.stringify(input), token });
+}
+
+export function syncRecruitMail(token: string) {
+  return request<{ checked?: number; added?: number; skipped?: string }>("/api/v1/recruit/sync", { method: "POST", token });
+}

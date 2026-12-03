@@ -303,6 +303,8 @@ model Member {
   // hr — 앱에서 작성한 퀘스트(/hr/quests)
   questDraftsCreated    QuestDraft[]  @relation("QuestDraftCreator")
   questDraftsUpdated    QuestDraft[]  @relation("QuestDraftUpdater")
+  // hr — 지원자 검토(/hr/recruit) 채점
+  recruitScores         RecruitScore[]
 
   @@map("members")
   @@schema("core")
@@ -2463,6 +2465,67 @@ model QuestDraft {
 
   @@index([cohort])
   @@map("quest_drafts")
+  @@schema("hr")
+}
+
+// 지원자 검토(/hr/recruit). recruit@ghsnu.com 메일(admin@으로 자동 전달)을 서버가 10분마다 모아 지원자별로 묶는다
+// (src/hr/lib/recruit.ts). 메일함은 지원 기간 뒤 지우므로 본문은 여기, 첨부는 비공개 버킷 hr-recruit-files에 복사해 둔다.
+// 기수별 설정: 서류·면접 비중, 평가 항목([{ id, name, max }]). 가장 큰 기수가 지금 기수다.
+model RecruitSetting {
+  cohort            Int      @id
+  documentWeight    Int      @default(50) @map("document_weight")
+  interviewWeight   Int      @default(50) @map("interview_weight")
+  documentCriteria  Json     @default("[]") @map("document_criteria")
+  interviewCriteria Json     @default("[]") @map("interview_criteria")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("recruit_settings")
+  @@schema("hr")
+}
+
+model RecruitApplicant {
+  id        String         @id @default(cuid())
+  cohort    Int
+  email     String
+  name      String
+  createdAt DateTime       @default(now()) @map("created_at")
+  mails     RecruitMail[]
+  scores    RecruitScore[]
+
+  @@unique([cohort, email])
+  @@map("recruit_applicants")
+  @@schema("hr")
+}
+
+model RecruitMail {
+  messageId   String           @id @map("message_id") // Gmail 메시지 id
+  applicantId String           @map("applicant_id")
+  applicant   RecruitApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  receivedAt  DateTime         @map("received_at")
+  subject     String
+  body        String           @default("")
+  // [{ name, path, contentType, size }] — path는 버킷 hr-recruit-files 안 경로
+  attachments Json             @default("[]")
+
+  @@index([applicantId])
+  @@map("recruit_mails")
+  @@schema("hr")
+}
+
+// 채점자 한 명이 한 지원자의 한 단계(서류 | 면접)에 준 항목별 점수 { 항목 id: 점수 }.
+model RecruitScore {
+  id          String           @id @default(cuid())
+  applicantId String           @map("applicant_id")
+  applicant   RecruitApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  stage       String // 서류 | 면접
+  graderId    String           @map("grader_id")
+  grader      Member           @relation(fields: [graderId], references: [id])
+  scores      Json             @default("{}")
+  comment     String           @default("")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  @@unique([applicantId, stage, graderId])
+  @@map("recruit_scores")
   @@schema("hr")
 }
 

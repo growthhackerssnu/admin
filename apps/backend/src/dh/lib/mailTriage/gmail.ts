@@ -71,11 +71,11 @@ export type GmailPart = {
 export type GmailMessage = { id: string; threadId: string; internalDate: string; labelIds?: string[]; payload: GmailPart };
 
 /** 받은편지함에서 이 시각(초) 이후 받은 메일 id. 오래된 것부터 limit개. */
-export async function listInboxSince(user: string, afterSeconds: number, limit = 30, box: "inbox" | "sent" = "inbox") {
+export async function listInboxSince(user: string, afterSeconds: number, limit = 30, box: "inbox" | "sent" | "anywhere" = "inbox", extra = "") {
   const ids: string[] = [];
   let pageToken: string | undefined;
   do {
-    const q = encodeURIComponent(`in:${box} after:${afterSeconds}`);
+    const q = encodeURIComponent(`in:${box} after:${afterSeconds} ${extra}`.trim());
     const page = await gmail<{ messages?: Array<{ id: string }>; nextPageToken?: string }>(
       user,
       `messages?q=${q}&maxResults=100${pageToken ? `&pageToken=${pageToken}` : ""}`,
@@ -89,6 +89,12 @@ export async function listInboxSince(user: string, afterSeconds: number, limit =
 
 export function getMessage(user: string, id: string) {
   return gmail<GmailMessage>(user, `messages/${id}?format=full`);
+}
+
+/** 첨부 내용(바이트). attachmentId는 같은 메시지를 다시 받으면 바뀔 수 있어 받은 직후에 쓴다. */
+export async function getAttachment(user: string, messageId: string, attachmentId: string) {
+  const { data } = await gmail<{ data: string }>(user, `messages/${messageId}/attachments/${attachmentId}`);
+  return Buffer.from(data, "base64url");
 }
 
 // ---------- 보내기 ----------
