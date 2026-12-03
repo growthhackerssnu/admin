@@ -4,6 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { changeEngagementStage, engagementInclude, engagementStage, stageInputOf, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
 import { defaultActorId, queueNotionPush } from "@/dh/lib/crm/notionPipeline";
+import { transitionOutcome } from "@/dh/lib/humanReview/outcome";
 import { emailOf, type ParsedMail } from "./parse";
 import { FREE_MAIL } from "./rules";
 
@@ -95,6 +96,20 @@ export async function applyReplyToDeal(mail: ParsedMail): Promise<{ engagementId
         authorId: actorId,
       },
     });
+    // 대협봇 컨택이면 수주 진행상황(발송 결과)도 회신 대기 → 논의 중.
+    if (engagement.outreachId) {
+      const outreach = await tx.outreach.findUnique({ where: { id: engagement.outreachId }, select: { outcomeStatus: true, version: true } });
+      if (outreach && (outreach.outcomeStatus ?? "pending") === "pending")
+        await transitionOutcome(tx, {
+          outreachId: engagement.outreachId,
+          expectedVersion: outreach.version,
+          from: outreach.outcomeStatus,
+          to: "in_discussion",
+          source: "manual",
+          actorId,
+          note: "회신 메일이 와서 자동으로 바꿈",
+        });
+    }
     if (stage !== "contacted") return false;
     await changeEngagementStage(tx, { id: engagement.id, ...stageInputOf(engagement) }, "discussing", actorId, mail.receivedAt);
     return true;
