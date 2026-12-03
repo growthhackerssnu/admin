@@ -252,6 +252,10 @@ export class SalesApi {
   move(id: string, body: MoveInput) {
     return this.send(`/engagements/${encodeURIComponent(id)}/move`, "POST", body);
   }
+  /** 사전조사봇을 지금 돌린다(20~40초). */
+  preResearch(id: string) {
+    return this.send(`/engagements/${encodeURIComponent(id)}/pre-research`, "POST");
+  }
   patch(id: string, body: Record<string, unknown>) {
     return this.send(`/engagements/${encodeURIComponent(id)}`, "PATCH", body);
   }

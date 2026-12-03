@@ -30,6 +30,7 @@ import { prisma } from "@/lib/prisma";
 import { collectStartupRecipe } from "./collectStartupRecipe";
 import { collectTips } from "./collectTips";
 import { pushEngagementToNotion, syncNotionPipelineCron } from "./notionPipeline";
+import { preResearchOnAssign } from "./preResearch";
 
 // 01:00 UTC = 10:00 KST. Collection only stages names and descriptions;
 // factual research runs independently on its own schedule.
@@ -207,5 +208,6 @@ export const inngestFunctions = [
   reconcileQueuedListupTasks,
   pushEngagementToNotion,
   syncNotionPipelineCron,
+  preResearchOnAssign,
   quarterlyOutreachInsight,
 ];

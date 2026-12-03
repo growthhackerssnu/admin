@@ -223,6 +223,8 @@ export function serializeEngagement(row: EngagementRow, names: Map<string, strin
     notes: row.notes,
     latestStatus: row.latestStatus,
     notionUrl: row.notionPageId ? notionPageUrl(row.notionPageId) : null,
+    preResearch: row.preResearch ?? null,
+    preResearchAt: row.preResearchAt?.toISOString() ?? null,
     notionSyncError: row.notionSyncError,
     researcher: row.researcher ? { id: row.researcher.id, name: row.researcher.displayName } : null,
     lostReason: row.lostReason,

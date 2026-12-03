@@ -69,6 +69,9 @@ export interface Engagement {
   /** 노션 최근 상태. 앱에서 메모를 남기면 그 메모가 된다. */
   latestStatus: string | null;
   notionUrl: string | null;
+  /** 사전조사봇 결과(sales/PreResearchCard.tsx의 PreResearch). */
+  preResearch?: import("../../sales/PreResearchCard").PreResearch | null;
+  preResearchAt?: string | null;
   /** 마지막 노션 쓰기 실패 사유. 성공하면 null. */
   notionSyncError: string | null;
   /** 사전조사 담당자(노션 "사전조사 담당자"). */

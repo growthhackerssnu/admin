@@ -56,7 +56,7 @@ function pipelineClient(): Client {
   cachedClient = new Client({ auth });
   return cachedClient;
 }
-const notion = <T>(fn: (c: Client) => Promise<T>) => callNotionRateLimited(() => fn(pipelineClient()));
+export const notion = <T>(fn: (c: Client) => Promise<T>) => callNotionRateLimited(() => fn(pipelineClient()));
 
 /** 노션 오류 → 사람이 읽을 문장. 연결 안 됨(404)은 설정 안내 문구. */
 export function pipelineErrorMessage(err: unknown): string {
