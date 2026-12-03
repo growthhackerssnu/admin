@@ -7,9 +7,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
-import { ArrowLeftRight, LogOut, Monitor, Moon, Sun, UserRoundCog } from "lucide-react";
+import { ArrowLeftRight, LogOut, Monitor, Moon, Snowflake, Sun, UserRoundCog } from "lucide-react";
 import type { Role } from "@dhbot/ui-shell";
 import { useTheme, type ThemePreference } from "@/lib/theme";
+import { useChristmas } from "@/lib/season";
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -128,6 +129,7 @@ export function SidebarAccount({ role }: { role: Role }) {
   const index = Math.max(0, THEMES.findIndex((t) => t.value === preference));
   const current = THEMES[index]!;
   const next = THEMES[(index + 1) % THEMES.length]!;
+  const christmas = useChristmas();
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>
@@ -189,6 +191,18 @@ export function SidebarAccount({ role }: { role: Role }) {
           >
             <current.Icon aria-hidden />
           </button>
+          {christmas.available && (
+            <button
+              type="button"
+              className="ds-account__icon"
+              title={`크리스마스 테마 ${christmas.on ? "끄기" : "켜기"}`}
+              aria-label={`크리스마스 테마 ${christmas.on ? "끄기" : "켜기"}`}
+              aria-pressed={christmas.on}
+              onClick={() => christmas.setOn(!christmas.on)}
+            >
+              <Snowflake aria-hidden />
+            </button>
+          )}
           <button
             type="button"
             className="ds-account__icon"

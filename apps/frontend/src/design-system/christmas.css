@@ -1,0 +1,76 @@
+/* 크리스마스 테마: <html data-season="christmas">일 때 브랜드 파랑을 상록 초록으로 바꾼다.
+   색만 바꾸고 배치는 그대로 둔다(lib/season.ts가 12월 1~26일에 켠다). 눈·가랜드·산타 등은 components/season/ChristmasDecor. */
+:root[data-season="christmas"] {
+  --ds-brand-0: #010503;
+  --ds-brand-100: #06190f;
+  --ds-brand-200: #0b2f1d;
+  --ds-brand-300: #12452b;
+  --ds-brand-400: #1b603c;
+  --ds-brand-500: #2a7a4f;
+  --ds-brand-600: #4f9a70;
+  --ds-brand-700: #82b898;
+  --ds-brand-800: #b7d6c2;
+  --ds-brand-900: #e9f2ec;
+  --ds-surface-selected: #e9f2ec;
+  --ds-surface-selected-border: #c6dccd;
+  --ds-info-foreground: #1b603c;
+}
+:root[data-season="christmas"][data-theme="dark"] {
+  --ds-brand-0: #f4faf6;
+  --ds-brand-100: #e9f2ec;
+  --ds-brand-200: #b7d6c2;
+  --ds-brand-300: #82b898;
+  --ds-brand-400: #5fa67d;
+  --ds-brand-500: #2a7a4f;
+  --ds-brand-600: #22683f;
+  --ds-brand-700: #1d5236;
+  --ds-brand-800: #173826;
+  --ds-brand-900: #12261b;
+  --ds-action-primary: #2a7a4f;
+  --ds-action-primary-hover: #35915f;
+  --ds-gradient-primary: linear-gradient(180deg, #33895a 0%, #2a7a4f 100%);
+  --ds-surface-selected: #16291f;
+  --ds-surface-selected-border: #285039;
+  --sidebar-accent: rgba(130, 184, 152, 0.14);
+  --ds-info-foreground: #9cc9ad;
+}
+
+/* GH 앱 아이콘(파랑)도 초록으로. */
+:root[data-season="christmas"] img[src*="GH_APP_ICON"] { filter: hue-rotate(-78deg) saturate(0.85) brightness(0.92); }
+
+/* 사이드바 로고에 산타 모자. */
+:root[data-season="christmas"] .ds-sidebar-brand { position: relative; }
+:root[data-season="christmas"] .ds-sidebar-brand::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 24px;
+  top: calc(50% - 24px);
+  width: 30px;
+  height: 22px;
+  transform: rotate(-14deg);
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 22'%3E%3Cpath d='M4 17 Q10 2 22 3 Q27 4 28 11 L24 12 Q22 8 19 9 Q16 12 15 17 Z' fill='%23d9344a'/%3E%3Crect x='2' y='15' width='17' height='6' rx='3' fill='%23fbfdff'/%3E%3Ccircle cx='26' cy='13' r='3.4' fill='%23fbfdff'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+:root[data-season="christmas"] .ds-sidebar-brand[data-collapsed="true"]::before { left: calc(50% - 22px); }
+
+/* 첫 화면(로그인·앱 고르기) 무대도 초록 램프로. portal.css가 다크에서 파랑 램프를 다시 넣으므로 같은 자리에서 덮는다. */
+:root[data-season="christmas"] body.portal-theme-active:has(.auth-stage-vivid),
+:root[data-season="christmas"] .auth-stage-vivid {
+  --ds-brand-0: #010503;
+  --ds-brand-100: #06190f;
+  --ds-brand-200: #0b2f1d;
+  --ds-brand-300: #12452b;
+  --ds-brand-400: #1b603c;
+  --ds-brand-500: #2a7a4f;
+  --ds-brand-600: #4f9a70;
+  --ds-brand-700: #82b898;
+  --ds-brand-800: #b7d6c2;
+  --ds-brand-900: #e9f2ec;
+}
+:root[data-season="christmas"] .auth-stage-vivid .auth-backdrop {
+  background:
+    radial-gradient(58% 52% at 80% 6%, rgb(179 38 58 / 0.32), transparent 70%),
+    radial-gradient(48% 48% at 8% 92%, rgb(242 182 50 / 0.12), transparent 72%),
+    linear-gradient(155deg, var(--ds-brand-100) 0%, var(--ds-brand-200) 55%, var(--ds-brand-300) 100%);
+}

@@ -20,6 +20,9 @@ import "./design-system/globals.css";
 import "./lib/brand.css";
 import "./design-system/workspace.css";
 import "./design-system/layout.css";
+import "./design-system/christmas.css";
+import { useChristmas } from "./lib/season";
+import { ChristmasDecor } from "./components/season/ChristmasDecor";
 
 // /admin(회원 관리)은 hr 승인 큐와 같은 밝은 앱 화면이라 hr 레이아웃(브랜드 테마) 안에서 보인다.
 const AdminMembers = lazy(() =>
@@ -139,6 +142,10 @@ function PrefixRedirect({ from, to }: { from: string; to: string }) {
 
 installViewAsHeader();
 
+function SeasonDecor() {
+  return useChristmas().on ? <ChristmasDecor /> : null;
+}
+
 function Root() {
   const { resolved } = useTheme();
   return (
@@ -146,6 +153,7 @@ function Root() {
         <Toaster theme={resolved} position="top-center" richColors closeButton />
         <BrowserRouter>
           <ViewAsBar />
+          <SeasonDecor />
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               {/* portal: "/"는 Google OAuth redirectTo(origin) 착지점이기도 하다 */}
