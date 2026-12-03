@@ -44,6 +44,7 @@ export function domainExclusion(codes: string[], text = "") {
 }
 
 // 미검토 후보 중 아직 판정하지 않았고 사람이 복원하지 않은 후보에 규칙을 적용한다.
+// 이미 배정된 후보(검토 전)가 걸리면 배정도 푼다 — 제외된 기업이 팀원 몫으로 남지 않게. 배정 미리보기 전에도 부른다.
 export async function applyDomainExclusion() {
   const rows = await prisma.candidate.findMany({
     where: {
@@ -66,8 +67,9 @@ export async function applyDomainExclusion() {
     // 판정 사이에 검토가 시작됐으면 건드리지 않는다.
     const updated = await prisma.candidate.updateMany({
       where: { id: row.id, reviewStatus: "unreviewed", autoExcludedAt: null, autoExclusionRestoredAt: null },
-      data: { autoExcludedAt: now, autoExcludedCategory: verdict.category, autoExcludedReason: verdict.reason },
+      data: { autoExcludedAt: now, autoExcludedCategory: verdict.category, autoExcludedReason: verdict.reason, reviewOwnerId: null },
     });
+    if (updated.count) await prisma.reviewAssignmentItem.deleteMany({ where: { candidateId: row.id } });
     excluded += updated.count;
   }
   return { checked: rows.length, excluded };
