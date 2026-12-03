@@ -196,7 +196,7 @@ export const visibleEngagementWhere: Prisma.EngagementWhereInput = {
 };
 
 /** 대표 담당자 + 함께 맡는 담당자(중복 없이, 대표가 먼저). */
-export const ownerIdsOf = (row: { ownerId: string; coOwnerIds: string[] }) => [...new Set([row.ownerId, ...row.coOwnerIds])];
+export const ownerIdsOf = (row: { ownerId: string; coOwnerIds?: string[] | null }) => [...new Set([row.ownerId, ...(row.coOwnerIds ?? [])])];
 
 /** 이 사람이 맡은 컨택(대표든 함께든). */
 export const ownedBy = (memberId: string): Prisma.EngagementWhereInput => ({
