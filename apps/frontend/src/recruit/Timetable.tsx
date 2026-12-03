@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { PersonName } from "@/components/ui/person-avatar";
+import { PersonSelect, type PersonOption } from "@/components/ui/person-select";
 import { ApiClientError, saveRecruitInterview, type RecruitApplicantRow, type RecruitBoard, type RecruitSchedule } from "../hr/lib/api";
 
 // 면접 타임테이블: 지원자마다 90분 슬롯(문제풀이 25 → 면접 50 → 정리 15)과 면접관 Lead·DA·DS·Staff.
@@ -100,7 +102,7 @@ export function Timetable({ board, token, onSaved }: { board: RecruitBoard; toke
                 </th>
               ))}
               {ROLES.map((r) => (
-                <th key={r.key} className={`tt__role tt__role--${r.key}`}>
+                <th key={r.key}>
                   {r.label}
                 </th>
               ))}
@@ -158,6 +160,8 @@ function Row({
   onSaved: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(row.schedule));
+  const people: PersonOption[] = interviewers.map((m) => ({ id: m.id, name: label(m.id), photo: m.photo }));
+  const photo = (id: string) => interviewers.find((m) => m.id === id)?.photo ?? null;
   const at = row.schedule?.startsAt ? new Date(row.schedule.startsAt) : null;
 
   async function save(next: Draft) {
@@ -220,18 +224,11 @@ function Row({
       {ROLES.map((role) => {
         const id = draft[role.key];
         return (
-          <td key={role.key} className={`tt__who tt__role--${role.key}${clash(role.key) ? " tt__who--clash" : ""}${id === me ? " tt__who--me" : ""}`}>
+          <td key={role.key} className={`tt__who${clash(role.key) ? " tt__who--clash" : ""}${id === me ? " tt__who--me" : ""}`} title={clash(role.key) ? "같은 시간에 다른 면접이 있습니다" : undefined}>
             {editable ? (
-              <select value={id} onChange={(e) => void save({ ...draft, [role.key]: e.target.value })} aria-label={`${row.name} ${role.label}`}>
-                <option value="">–</option>
-                {interviewers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {label(m.id)}
-                  </option>
-                ))}
-              </select>
+              <PersonSelect people={people} value={id || null} onChange={(next) => void save({ ...draft, [role.key]: next ?? "" })} placeholder={role.label} />
             ) : id ? (
-              label(id)
+              <PersonName name={label(id)} photo={photo(id)} />
             ) : (
               "–"
             )}

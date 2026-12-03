@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { canScoreInterview, criteriaFor, percent, stageScore, senderName, summarize, trackOf, unzipFiles, type SettingView } from "./recruit";
+import { calibrateInterviews, canScoreInterview, criteriaFor, percent, stageScore, senderName, summarize, trackOf, unzipFiles, type SettingView } from "./recruit";
 
 const setting: SettingView = {
   cohort: 21,
@@ -13,6 +13,7 @@ const setting: SettingView = {
   documentCriteria: [{ id: "a", name: "논리", max: 10 }, { id: "b", name: "코드", max: 10 }],
   interviewCriteria: [{ id: "c", name: "태도", max: 5 }],
   documentAssignments: {},
+  purgedAt: null,
 };
 
 describe("지원자 점수", () => {
@@ -93,5 +94,27 @@ describe("면접 점수 권한", () => {
     expect(canScoreInterview(who("x", ["hr_member"]), interview)).toBe(false);
     expect(canScoreInterview(who("y", ["hr_lead"]), interview)).toBe(true);
     expect(canScoreInterview(who("x", ["hr_member"]), null)).toBe(true);
+  });
+});
+
+describe("면접 보정", () => {
+  it("같은 지원자를 본 다른 면접관보다 늘 후한 사람의 점수를 깎는다(몇 번 안 봤으면 덜)", () => {
+    // 후한 H는 늘 다른 사람보다 10점 높다. A·B는 공정하다.
+    const rows = [
+      { applicantId: "x", graderId: "H", percent: 90 },
+      { applicantId: "x", graderId: "A", percent: 80 },
+      { applicantId: "y", graderId: "H", percent: 70 },
+      { applicantId: "y", graderId: "B", percent: 60 },
+      { applicantId: "z", graderId: "A", percent: 50 },
+      { applicantId: "z", graderId: "B", percent: 50 },
+    ];
+    const { scores, bias } = calibrateInterviews(rows);
+    // H: 차이 +10, +10 → 20 / (2 + 2) = 5
+    expect(bias.get("H")!.bias).toBe(5);
+    expect(scores.get("x")!.raw).toBe(85);
+    // x: H 90-5, A 80-(-10/(2+2))=82.5 → 83.75
+    expect(scores.get("x")!.calibrated).toBeCloseTo(83.75);
+    // 혼자 본 지원자도 그 면접관 치우침만큼 보정된다
+    expect(calibrateInterviews([{ applicantId: "q", graderId: "H", percent: 90 }, ...rows]).scores.get("q")!.calibrated).toBe(85);
   });
 });

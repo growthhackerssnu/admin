@@ -2480,6 +2480,8 @@ model RecruitSetting {
   interviewCriteria Json     @default("[]") @map("interview_criteria")
   // 서류 항목별 채점자 { 항목 id: 회원 id[] } — 문제마다 HR팀원 n명을 배정한다. 비면 누구나
   documentAssignments Json   @default("{}") @map("document_assignments")
+  // 기록을 모두 지운 때. 이보다 먼저 받은 지원 메일은 다시 가져오지 않는다(메일함에 남아 있어도)
+  purgedAt          DateTime? @map("purged_at")
   // 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원
   interviewCount    Int?     @map("interview_count")
   scorePassCount    Int?     @map("score_pass_count")
@@ -2497,6 +2499,8 @@ model RecruitApplicant {
   name      String
   // 전형 DA | DS(메일 제목·첨부 이름에서 읽는다). 모르면 NULL — 공통 항목만 채점
   track     String?
+  // 최종 결정(HR 팀장): 서류 불합격 | 면접 불합격 | 최종 합격. 안 정했으면 NULL
+  decision  String?
   createdAt DateTime       @default(now()) @map("created_at")
   mails     RecruitMail[]
   scores    RecruitScore[]
@@ -2549,6 +2553,8 @@ model RecruitScore {
   grader      Member           @relation(fields: [graderId], references: [id])
   scores      Json             @default("{}")
   comment     String           @default("")
+  // 면접 최종 의견: 찬성 | 보류 | 반대 (서류는 NULL)
+  verdict     String?
   updatedAt   DateTime         @updatedAt @map("updated_at")
 
   @@unique([applicantId, stage, graderId])

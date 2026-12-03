@@ -430,6 +430,9 @@ export interface RecruitSetting {
   /** 서류 항목별 채점자 { 항목 id: 회원 id[] }. 없는 항목은 HR팀 누구나 */
   documentAssignments: Record<string, string[]>;
 }
+export type RecruitVerdict = "찬성" | "보류" | "반대";
+export type RecruitDecision = "서류 불합격" | "면접 불합격" | "최종 합격";
+export type RecruitPerson = { id: string; displayName: string; photo: string | null };
 export type RecruitSchedule = { startsAt: string | null; leadId: string | null; daId: string | null; dsId: string | null; staffId: string | null };
 export type RecruitInterviewInput = { startsAt: string | null; lead: string | null; da: string | null; ds: string | null; staff: string | null };
 
@@ -452,8 +455,15 @@ export interface RecruitApplicantRow {
   documentCounts: Record<string, number>;
   /** 면접 일시(90분 슬롯 시작)와 면접관 회원 id. 안 정했으면 null */
   schedule: RecruitSchedule | null;
+  /** 서류 항목별 채점한 사람 id */
+  documentGraders: Record<string, string[]>;
+  /** 최종 결정(HR 팀장) */
+  decision: RecruitDecision | null;
+  /** 면접관 의견: 면접관이 정해졌으면 Lead·DA·DS·Staff 순서 */
+  verdicts: { role: "lead" | "da" | "ds" | "staff" | null; graderId: string | null; verdict: RecruitVerdict | null }[];
   document: RecruitStageSummary;
-  interview: RecruitStageSummary;
+  /** average는 보정 점수, raw는 면접관 원점수 평균 */
+  interview: RecruitStageSummary & { raw: number | null };
   final: number | null;
 }
 export interface RecruitBoard {
@@ -465,9 +475,13 @@ export interface RecruitBoard {
   /** 설정(관리자·HR 팀장) */
   canEditSettings: boolean;
   /** 배정 후보(HR 팀장·팀원). 채점 권한이 없으면 빈 목록 */
-  graders: { id: string; displayName: string }[];
+  graders: RecruitPerson[];
   /** 면접관 후보(활동 중인 학회원) */
-  interviewers: { id: string; displayName: string }[];
+  interviewers: RecruitPerson[];
+  /** 면접관별 치우침(100점 기준, +면 후함)과 비교에 쓴 지원자 수 */
+  interviewerBias: { id: string; bias: number; n: number }[];
+  /** 기록 전체 삭제(HR 팀장만) */
+  canPurge: boolean;
   /** 내 회원 id */
   me: string;
 }
@@ -491,6 +505,7 @@ export interface RecruitApplicantDetail {
     graderName: string;
     scores: Record<string, number>;
     comment: string;
+    verdict: RecruitVerdict | null;
     updatedAt: string;
     mine: boolean;
   }[];
@@ -507,7 +522,7 @@ export function getRecruitApplicant(id: string, token: string) {
 export function saveRecruitScore(
   id: string,
   /** scores는 보낸 항목만 바뀐다(null이면 지움). comment를 빼면 그대로 둔다. */
-  input: { stage: RecruitStage; scores: Record<string, number | null>; comment?: string },
+  input: { stage: RecruitStage; scores: Record<string, number | null>; comment?: string; verdict?: RecruitVerdict | null },
   token: string,
 ) {
   return request<RecruitApplicantDetail>(`/api/v1/recruit/applicants/${encodeURIComponent(id)}`, {
@@ -540,4 +555,17 @@ export function saveRecruitInterview(applicantId: string, input: RecruitIntervie
     body: JSON.stringify(input),
     token,
   });
+}
+
+export function saveRecruitDecision(applicantId: string, decision: RecruitDecision | null, token: string) {
+  return request<{ decision: RecruitDecision | null }>(`/api/v1/recruit/applicants/${encodeURIComponent(applicantId)}/decision`, {
+    method: "PUT",
+    body: JSON.stringify({ decision }),
+    token,
+  });
+}
+
+/** 그 기수의 지원자·메일·첨부·점수·면접 일정·결정을 모두 지운다(HR 팀장만). */
+export function purgeRecruit(cohort: number, token: string) {
+  return request<{ applicants: number; files: number }>(`/api/v1/recruit/purge`, { method: "POST", body: JSON.stringify({ cohort }), token });
 }
