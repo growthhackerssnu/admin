@@ -120,7 +120,7 @@ export default function Publish() {
       <main className="pr-editor">
         <PageHeader
           eyebrow="PR"
-          title="미리보기·공개"
+          title="페이지 변경 승인"
           actions={
             tab === "pages" && saved?.canPublish ? (
               <ConfirmDialog

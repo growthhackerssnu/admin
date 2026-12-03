@@ -19,6 +19,8 @@ export type ExportData = {
   emoji: Record<string, string>;
   /** 사용자 그룹 id → 핸들(cm). 예전 백업엔 없을 수 있다. */
   userGroups: Map<string, string>;
+  /** 사용자 그룹 id → 이름·사람들(include_users로 받은 백업만 사람이 있다). */
+  userGroupInfo: Map<string, SlackUserGroup>;
   /** bot_id → 이름·아이콘(bots.json). 예전 백업엔 없을 수 있다. */
   bots: Map<string, BotInfo>;
 };
@@ -27,6 +29,7 @@ export async function loadExport(folder: Folder): Promise<ExportData | null> {
   const manifest = await readJson<Manifest>(folder, "manifest.json");
   if (!manifest) return null;
   const users = (await readJson<SlackUser[]>(folder, "users.json")) ?? [];
+  const groups = (await readJson<SlackUserGroup[]>(folder, "usergroups.json")) ?? [];
   return {
     folder,
     manifest,
@@ -40,11 +43,8 @@ export async function loadExport(folder: Folder): Promise<ExportData | null> {
         (await readJson<Record<string, BotInfo>>(folder, "bots.json")) ?? {},
       ),
     ),
-    userGroups: new Map(
-      ((await readJson<SlackUserGroup[]>(folder, "usergroups.json")) ?? []).map(
-        (g) => [g.id, g.handle],
-      ),
-    ),
+    userGroups: new Map(groups.map((g) => [g.id, g.handle])),
+    userGroupInfo: new Map(groups.map((g) => [g.id, g])),
   };
 }
 
@@ -99,6 +99,18 @@ export function avatarPaths(
   return [image && `avatars/${message.user}.${ext}`, botIcon].filter(
     (p): p is string => !!p,
   );
+}
+
+/** DM·그룹 DM의 상대(사이드바 사진용). 그룹 DM은 이름 "mpdm-a--b--c-1"에서 찾는다. */
+export function dmUsers(data: ExportData, c: SlackConversation): string[] {
+  if (c.is_im) return c.user ? [c.user] : [];
+  if (!c.is_mpim) return [];
+  return (c.name ?? "")
+    .replace(/^mpdm-/, "")
+    .replace(/-\d+$/, "")
+    .split("--")
+    .map((n) => data.usersByName.get(n)?.id)
+    .filter((id): id is string => !!id);
 }
 
 export function conversationLabel(data: ExportData, c: SlackConversation) {

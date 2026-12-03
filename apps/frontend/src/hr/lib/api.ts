@@ -206,6 +206,8 @@ export interface AdminEditRequest extends EditRequest {
   requesterPhoto: string | null;
   // 대기 중 요청 중 Notion에 아직 없는 새 옵션(오타·중복 검토용). 키는 속성명("직무 계열"/"학과").
   newOptions?: Record<string, string[]>;
+  // 초대 뒤 첫 프로필 등록 — 승인하면 ghsnu.com 멤버 목록에 처음 보인다.
+  firstRegistration?: boolean;
 }
 
 export async function getAdminEditRequests(token: string): Promise<AdminEditRequest[]> {

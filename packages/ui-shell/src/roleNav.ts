@@ -88,8 +88,8 @@ export const APP_LABEL: Record<AppKey, string> = {
   attendance: "출석체크",
   site: "홈페이지 편집",
   siteView: "홈페이지",
-  sitePublish: "미리보기·공개",
-  approvals: "미리보기·공개", // 승인 요청은 미리보기·공개 화면의 탭이 됐다(/pr/approvals → /pr/publish).
+  sitePublish: "페이지 변경 승인",
+  approvals: "페이지 변경 승인", // 승인 요청은 미리보기·공개 화면의 탭이 됐다(/pr/approvals → /pr/publish).
   slack: "슬랙 백업",
 };
 

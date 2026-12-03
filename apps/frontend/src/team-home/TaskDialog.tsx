@@ -118,6 +118,7 @@ export function TaskDialog({
           <Field>
             <FieldLabel htmlFor="task-people">담당자</FieldLabel>
             <ChipPicker
+              needQuery
               id="task-people"
               options={[...groupOptions, ...people.map((p) => ({ value: p.id, label: p.name, hint: p.hint }))]}
               value={form.assigneeIds}

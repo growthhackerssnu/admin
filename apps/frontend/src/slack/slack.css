@@ -81,9 +81,9 @@
 }
 .slk-sidebar {
   overflow-y: auto;
-  /* 슬랙처럼 늘 짙은 남색(다크 모드에서 회색 단계가 뒤집혀도 그대로). */
-  background: #172641;
-  color: #d6dcea;
+  /* 그핵 블루(--ds-brand-300 라이트 값). 다크 모드에서 브랜드 단계가 뒤집혀도 그대로 둔다. */
+  background: #01397c;
+  color: #dbe7f6;
   padding: 8px 0 16px;
 }
 .slk-team {
@@ -95,7 +95,7 @@
   padding: 6px 16px;
   font-size: var(--ds-type-body-2);
   cursor: pointer;
-  color: #aab6cf;
+  color: #a9c4e6;
 }
 .slk-sidebar button {
   display: flex;
@@ -119,8 +119,39 @@
   background: rgba(255, 255, 255, 0.08);
 }
 .slk-sidebar button.slk-active {
-  background: var(--ds-action-primary);
+  background: rgba(255, 255, 255, 0.18);
   color: #fff;
+  font-weight: 600;
+}
+.slk-dm-avatars {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.slk-sidebar .slk-dm-avatars > * {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}
+.slk-sidebar .slk-dm-pair > * {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1.5px #01397c;
+}
+.slk-dm-pair > :first-child {
+  top: 0;
+  left: 0;
+}
+.slk-dm-pair > :last-child {
+  right: 0;
+  bottom: 0;
+}
+.slk-mention-tip {
+  max-width: 280px;
+  line-height: 1.45;
 }
 .slk-dm-dot {
   width: 8px;

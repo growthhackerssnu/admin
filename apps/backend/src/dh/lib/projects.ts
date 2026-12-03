@@ -328,6 +328,7 @@ export type UpdateProjectInput = {
   year?: number;
   quarter?: number;
   side?: boolean;
+  companyId?: string; // 연결된 대협 기업을 바꾼다(Notion 기업 relation도 같이)
 };
 
 type Actor = { id: string; role: string; opsRoles: readonly { opsRole: OpsRole }[] };
@@ -363,9 +364,18 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
   const year = input.year;
   const quarter = input.quarter;
   const quarterChanged = year !== undefined && quarter !== undefined;
+  // 기업을 바꾸면 그 기업의 Notion 페이지로 relation을 바꾼다(없으면 만든다).
+  const newCompany = input.companyId
+    ? await prisma.company.findUnique({ where: { id: input.companyId }, select: { id: true, name: true, aliases: true } })
+    : null;
+  if (input.companyId && !newCompany) throw new ApiError("VALIDATION_ERROR", "대협 기업 목록에 없는 기업입니다.");
   // 기업 relation이 비어 있으면(옛 행) 이번에 잇는다. 대협 행의 기업 이름 → 없으면 제목 "기업 (분기)".
   let companyLink: Awaited<ReturnType<typeof findCompanyPage>> = null;
-  if (!page.companyIds.length) {
+  if (newCompany) {
+    companyLink = await findCompanyPage([newCompany.name, ...newCompany.aliases], true).catch((err) => {
+      throw new ApiError("SERVICE_UNAVAILABLE", notionErrorMessage(err, "기업 페이지를 찾"));
+    });
+  } else if (!page.companyIds.length) {
     const row = await prisma.pastProject.findUnique({
       where: { notionPageId: page.id },
       select: { company: { select: { name: true, aliases: true } } },
@@ -377,7 +387,7 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
       return null;
     });
   }
-  const companyPageId = page.companyIds[0] ?? companyLink?.pageId;
+  const companyPageId = newCompany ? companyLink?.pageId : (page.companyIds[0] ?? companyLink?.pageId);
   if (input.industry !== undefined && !companyPageId)
     throw new ApiError("VALIDATION_ERROR", "이 프로젝트에 연결된 노션 기업을 찾지 못해 산업 분류를 쓸 수 없습니다.");
   try {
@@ -406,11 +416,25 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
     ...(input.technology !== undefined ? { technologyCategory: joinOrNull(input.technology) } : {}),
     ...(input.industry !== undefined ? { industryCategory: joinOrNull(input.industry) } : {}),
     ...(quarterChanged ? { year, quarter } : {}),
+    ...(newCompany ? { companyId: newCompany.id } : {}),
   };
-  if (Object.keys(data).length)
-    await prisma.pastProject.updateMany({
-      where: { notionPageId: page.id },
-      data: { ...data, updatedById: actor.id, version: { increment: 1 } },
+  const updated = Object.keys(data).length
+    ? await prisma.pastProject.updateMany({
+        where: { notionPageId: page.id },
+        data: { ...data, updatedById: actor.id, version: { increment: 1 } },
+      })
+    : null;
+  // 대협 행이 없던 옛 프로젝트에 기업을 이으면 행을 새로 만든다(기업 관리에 협업으로 보이게).
+  if (newCompany && updated?.count === 0)
+    await prisma.pastProject.create({
+      data: {
+        companyId: newCompany.id,
+        notionPageId: page.id,
+        title: input.oneLiner ?? page.name,
+        ...(quarterChanged ? { year, quarter } : {}),
+        createdById: actor.id,
+        updatedById: actor.id,
+      },
     });
   await invalidateWhitepaperList().catch((err) => console.error("[updateProject] 백서 캐시 비우기 실패", err));
 }

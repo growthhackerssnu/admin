@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   UsersRound,
   Wallet,
+  ChevronDown,
 } from "lucide-react";
 import { Link, useInRouterContext } from "react-router-dom";
 import {
@@ -43,7 +44,7 @@ import {
   SidebarFooter,
   SidebarRail,
 } from "./sidebar";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { SidebarAccount, useAccount } from "./sidebar-account";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
@@ -178,18 +179,60 @@ export function AppNavigationLinks({
 export function AppNavigationGroups(
   props: Omit<Parameters<typeof AppNavigationLinks>[0], "apps">,
 ) {
+  const [closed, setClosed] = useState<string[]>(readClosedGroups);
+  const notifications = useNotifications();
+  const toggle = (key: string) =>
+    setClosed((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+      try {
+        localStorage.setItem(CLOSED_GROUPS_KEY, JSON.stringify(next));
+      } catch {
+        // 저장 못 하면 이번 화면에서만 접힌다.
+      }
+      return next;
+    });
   return reachableGroups(props.role, { slackBackup: props.slackBackup, opsRoles: props.opsRoles }).map(
-    (group) => (
-      <SidebarGroup key={group.key}>
-        {!(group.apps.length === 1 && APP_LABEL[group.apps[0]!] === group.label) && (
-          <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-        )}
-        <SidebarGroupContent>
-          <AppNavigationLinks {...props} apps={group.apps} />
-        </SidebarGroupContent>
-      </SidebarGroup>
-    ),
+    (group) => {
+      const titled = !(group.apps.length === 1 && APP_LABEL[group.apps[0]!] === group.label);
+      // 아이콘만 보일 땐 접지 않는다(묶음 이름이 안 보이니 펼 방법이 없다).
+      const isClosed = titled && !props.iconOnly && closed.includes(group.key);
+      const pending = isClosed ? group.apps.reduce((sum, app) => sum + (notifications[app] ?? 0), 0) : 0;
+      return (
+        <SidebarGroup key={group.key}>
+          {titled && (
+            <SidebarGroupLabel asChild>
+              <button
+                type="button"
+                className="dw-sidebar-group-toggle"
+                aria-expanded={!isClosed}
+                onClick={() => toggle(group.key)}
+              >
+                <span>{group.label}</span>
+                <ChevronDown className="dw-sidebar-group-chevron" aria-hidden />
+                {pending > 0 && <span className="dw-sidebar-group-count">{pending > 99 ? "99+" : pending}</span>}
+              </button>
+            </SidebarGroupLabel>
+          )}
+          {!isClosed && (
+            <SidebarGroupContent>
+              <AppNavigationLinks {...props} apps={group.apps} />
+            </SidebarGroupContent>
+          )}
+        </SidebarGroup>
+      );
+    },
   );
+}
+
+// 접은 묶음(NUT·DH…)은 이 브라우저에만 기억한다.
+const CLOSED_GROUPS_KEY = "admin:nav-closed-groups";
+function readClosedGroups(): string[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(CLOSED_GROUPS_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 export function AppSidebar({

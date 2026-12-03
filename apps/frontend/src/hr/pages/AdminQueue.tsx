@@ -353,7 +353,7 @@ export function AdminQueue({
                   {record.requesterCohort ? `${record.requesterCohort}기` : "-"}
                 </TableCell>
                 <TableCell className="whitespace-nowrap tabular-nums">{formatSubmittedAt(record.submittedAt)}</TableCell>
-                <TableCell>{summarizeDiff(record.diff)}</TableCell>
+                <TableCell>{record.firstRegistration ? `첫 등록 · ${summarizeDiff(record.diff)}` : summarizeDiff(record.diff)}</TableCell>
                 <TableCell>
                   <EditRequestStatusTag status={record.status} />
                 </TableCell>
@@ -370,10 +370,13 @@ export function AdminQueue({
             <DialogHeader>
               <DialogTitle>
                 {detail
-                  ? `${detail.requesterName}(${detail.requesterCohort ?? "-"}기) 수정 요청`
+                  ? `${detail.requesterName}(${detail.requesterCohort ?? "-"}기) ${detail.firstRegistration ? "첫 등록" : "수정 요청"}`
                   : ""}
               </DialogTitle>
             </DialogHeader>
+            {detail?.firstRegistration && (
+              <p className="text-muted-foreground text-sm">승인하면 ghsnu.com 멤버 목록에 처음 보입니다.</p>
+            )}
             {detail && (
               <EditRequestDiff
                 diff={detail.diff}

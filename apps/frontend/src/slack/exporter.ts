@@ -3,6 +3,8 @@
 // 폴더 구조와 이어 하기·동기화 규칙은 docs/superpowers/specs/2026-10-11-slack-export-design.md.
 // 요약: 대화 하나를 다 받으면 manifest에 done을 남긴다. 끊긴 실행(finishedAt=null)을 다시 열면 done인
 // 대화는 건너뛴다. 끝난 실행 다음에는 대화마다 마지막 메시지 30일 전부터만 다시 받는다.
+// 그 30일 안의 스레드도 답글 수·마지막 답글이 저장본과 같으면 conversations.replies를 다시 부르지 않는다
+// (replies는 스레드마다 한 번씩이라 분당 50회 제한에 걸려 동기화가 가장 느려지던 곳).
 import {
   AUTH_ERRORS,
   paginate,
@@ -193,6 +195,7 @@ export async function runExport({
   try {
     const groups = await client.call("usergroups.list", {
       include_disabled: true,
+      include_users: true, // 멘션에 마우스를 올리면 그룹 사람들 이름을 보여 주려고
     });
     await writeJson(folder, "usergroups.json", groups.usergroups ?? []);
   } catch (error) {
@@ -213,6 +216,7 @@ export async function runExport({
   await writeJson(folder, "conversations.json", conversations);
 
   let messageCount = 0;
+  const touchedFiles: string[] = [];
   for (const [index, conversation] of conversations.entries()) {
     signal?.throwIfAborted();
     const state = (run.conversations[conversation.id] ??= {
@@ -234,6 +238,22 @@ export async function runExport({
         !run.fullRun && state.latestTs
           ? String(Number(state.latestTs) - OVERLAP_SECONDS)
           : undefined;
+      // 다시 받는 범위의 저장본. 답글이 그대로인 스레드는 여기서 답글을 가져다 쓴다.
+      const windowMonths = state.months.filter(
+        (month) => oldest === undefined || monthEnd(month) > Number(oldest),
+      );
+      const saved = new Map<string, SlackMessage[]>();
+      const savedByTs = new Map<string, SlackMessage>();
+      if (!run.fullRun)
+        for (const month of windowMonths) {
+          const list =
+            (await readJson<SlackMessage[]>(
+              folder,
+              `messages/${conversation.id}/${month}.json`,
+            )) ?? [];
+          saved.set(month, list);
+          for (const m of list) savedByTs.set(m.ts, m);
+        }
       const fetched = await paginate<SlackMessage>(
         client,
         "conversations.history",
@@ -242,7 +262,15 @@ export async function runExport({
         signal,
       );
       for (const message of fetched) {
-        if (message.reply_count && message.thread_ts === message.ts) {
+        const before = savedByTs.get(message.ts);
+        if (
+          message.reply_count &&
+          before?.replies &&
+          before.reply_count === message.reply_count &&
+          before.latest_reply === message.latest_reply
+        ) {
+          message.replies = before.replies;
+        } else if (message.reply_count && message.thread_ts === message.ts) {
           const thread = await paginate<SlackMessage>(
             client,
             "conversations.replies",
@@ -270,16 +298,15 @@ export async function runExport({
         const key = monthKey(message.ts);
         byMonth.set(key, [...(byMonth.get(key) ?? []), message]);
       }
-      const touched = new Set([
-        ...byMonth.keys(),
-        ...state.months.filter(
-          (month) => oldest === undefined || monthEnd(month) > Number(oldest),
-        ),
-      ]);
+      const touched = new Set([...byMonth.keys(), ...windowMonths]);
       const months = new Set(state.months);
       for (const month of touched) {
         const path = `messages/${conversation.id}/${month}.json`;
-        const existing = (await readJson<SlackMessage[]>(folder, path)) ?? [];
+        const existing =
+          saved.get(month) ??
+          (await readJson<SlackMessage[]>(folder, path)) ??
+          [];
+        touchedFiles.push(path);
         const merged = mergeWindow(existing, byMonth.get(month) ?? [], oldest);
         await writeJson(folder, path, merged);
         if (merged.length) months.add(month);
@@ -312,19 +339,20 @@ export async function runExport({
     name: "봇 정보",
     messages: messageCount,
   });
-  const bots =
-    (await readJson<Record<string, BotInfo>>(folder, "bots.json")) ?? {};
+  // bots.json이 이미 있으면 이번에 쓴 달만 훑는다(전체 훑기는 처음 한 번 — 달 파일이 수천 개라 느리다).
+  const knownBots = await readJson<Record<string, BotInfo>>(folder, "bots.json");
+  const bots = knownBots ?? {};
+  const scan = knownBots
+    ? touchedFiles
+    : Object.entries(run.conversations).flatMap(([id, state]) =>
+        state.months.map((month) => `messages/${id}/${month}.json`),
+      );
   const unknown = new Map<string, SlackBotProfile | undefined>();
-  for (const [id, state] of Object.entries(run.conversations)) {
-    for (const month of state.months) {
-      for (const message of (await readJson<SlackMessage[]>(
-        folder,
-        `messages/${id}/${month}.json`,
-      )) ?? []) {
-        for (const m of [message, ...(message.replies ?? [])]) {
-          if (m.bot_id && !bots[m.bot_id] && !unknown.get(m.bot_id))
-            unknown.set(m.bot_id, m.bot_profile);
-        }
+  for (const path of scan) {
+    for (const message of (await readJson<SlackMessage[]>(folder, path)) ?? []) {
+      for (const m of [message, ...(message.replies ?? [])]) {
+        if (m.bot_id && !bots[m.bot_id] && !unknown.get(m.bot_id))
+          unknown.set(m.bot_id, m.bot_profile);
       }
     }
   }

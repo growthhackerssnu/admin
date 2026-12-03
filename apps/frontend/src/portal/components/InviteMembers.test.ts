@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { parseInvitees, validateRow } from "./InviteMembers";
+import { parseCohort, validateRow } from "./InviteMembers";
 
 describe("invite rows", () => {
-  const row = (email: string, name: string, cohort: string) => ({ id: 1, email, name, cohort });
+  const row = (email: string, name: string) => ({ id: 1, email, name });
 
   it("빈 행은 무시하고, 다 맞는 행은 오류가 없다", () => {
-    expect(validateRow(row("", "", ""))).toBeNull();
-    expect(validateRow(row("hong@gmail.com", "홍길동", "21"))).toEqual({});
-    expect(validateRow(row("hong@gmail.com", "홍길동", "21기"))).toEqual({});
+    expect(validateRow(row("", ""))).toBeNull();
+    expect(validateRow(row("hong@gmail.com", "홍길동"))).toEqual({});
   });
 
   it("틀린 칸만 표시한다", () => {
-    expect(validateRow(row("nope", "홍길동", "0"))).toEqual({ email: true, name: false, cohort: true });
+    expect(validateRow(row("nope", "홍길동"))).toEqual({ email: true, name: false });
   });
 
-  it("붙여넣은 탭·쉼표 줄을 사람으로 나눈다", () => {
-    expect(parseInvitees("a@b.co\t김\t3\nbad").people).toEqual([{ email: "a@b.co", name: "김", cohort: 3 }]);
+  it("기수는 한 번만 받는다", () => {
+    expect(parseCohort("21기")).toBe(21);
+    expect(parseCohort("0")).toBeNull();
+    expect(parseCohort("")).toBeNull();
   });
 });

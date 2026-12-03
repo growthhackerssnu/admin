@@ -193,14 +193,22 @@ export function siteStats(peopleCount: number, quarters: (string | null)[]) {
   return { members: peopleCount, projects: PROJECTS_THROUGH_25_2Q + quarters.filter((q) => quarterKey(q) > 2502).length };
 }
 
+// 초대만 되고 첫 프로필이 아직 승인 전인 사람(hr.profiles.published_at null). 홈페이지엔 안 보인다.
+async function unpublishedPeople(): Promise<Set<string>> {
+  const rows = await prisma.profile.findMany({ where: { publishedAt: null }, select: { notionPageId: true } });
+  return new Set(rows.map((r) => norm(r.notionPageId)));
+}
+
 // records: 초안 미리보기처럼 공개 소개 목록을 따로 줄 때. 없으면 지금 공개된 목록.
 export async function getSiteLists(settings: SiteSettings, draftRecords?: PublicProjectRecord[]) {
-  const [records, people, acting, whitepapers] = await Promise.all([
+  const [records, everyone, acting, whitepapers, unpublished] = await Promise.all([
     draftRecords ?? loadPublicProjects(),
-    getPeopleList(),
+    getPeopleList({ fresh: true }), // 홈페이지 응답은 따로 60초 메모가 있다
     actingPeopleIds(),
     getWhitepaperList(),
+    unpublishedPeople(),
   ]);
+  const people = everyone.filter((p) => !unpublished.has(norm(p.notionPageId)));
   return {
     stats: siteStats(people.length, whitepapers.map((w) => w.quarter)),
     records,
@@ -214,7 +222,8 @@ export async function getSiteLists(settings: SiteSettings, draftRecords?: Public
 // 이메일도 원본 홈페이지처럼 보여 준다(PR팀 요청 — 그핵드인 노션 "이메일" 칸 그대로). 숨긴 사람은 /pr에서 목록에서 빼면 상세도 안 나온다.
 // 목록에 보이는 사람(숨기지 않은 사람)만 준다.
 export async function getSitePersonDetail(notionPageId: string, settings: SiteSettings) {
-  const [people, acting, records] = await Promise.all([getPeopleList(), actingPeopleIds(), loadPublicProjects()]);
+  const [everyone, acting, records, unpublished] = await Promise.all([getPeopleList({ fresh: true }), actingPeopleIds(), loadPublicProjects(), unpublishedPeople()]);
+  const people = everyone.filter((p) => !unpublished.has(norm(p.notionPageId)));
   const listed = toSitePeople(people, acting, settings).filter((p) => !p.hidden);
   const index = listed.findIndex((p) => p.id.replace(/-/g, "") === notionPageId.replace(/-/g, ""));
   if (index === -1) return null;

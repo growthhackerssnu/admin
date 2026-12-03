@@ -2403,6 +2403,9 @@ model Profile {
   careersText          String   @default("") @map("careers_text")
   activitiesText       String   @default("") @map("activities_text")
   projectsText         String   @default("") @map("projects_text")
+  // ghsnu.com 멤버 목록에 처음 보인 시각. 초대로 막 만든 빈 프로필은 null — 첫 프로필 수정 요청을
+  // PR팀이 승인하면 채워진다(editRequestApproval.ts). null이면 홈페이지에 안 보인다.
+  publishedAt          DateTime? @map("published_at")
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt            DateTime @updatedAt @map("updated_at")
 

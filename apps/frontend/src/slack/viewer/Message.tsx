@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   Tooltip,
@@ -79,8 +79,45 @@ export function useMrkdwnContext(data: ExportData): MrkdwnContext {
         standardEmoji(name) || data.emoji[name] ? (
           <EmojiChar data={data} name={name} />
         ) : null,
+      mention: (kind, id, node) => {
+        const title = kind === "user" ? userTitle(data, id) : groupTitle(data, id);
+        if (!title) return node;
+        // Viewer가 TooltipProvider 하나로 감싼다.
+        return (
+          <Tooltip>
+            <TooltipTrigger asChild>{node}</TooltipTrigger>
+            <TooltipContent className="slk-mention-tip">{title}</TooltipContent>
+          </Tooltip>
+        );
+      },
     }),
     [data],
+  );
+}
+
+// 사람 멘션: 실명(표시 이름과 다를 때 같이).
+function userTitle(data: ExportData, id: string): string | null {
+  const user = data.users.get(id);
+  if (!user) return null;
+  const real = user.profile?.real_name || user.real_name;
+  const shown = userName(data, id);
+  return real && real !== shown ? `${real} (@${shown})` : real || shown;
+}
+
+// 그룹 멘션: 그룹 이름과 사람들. 예전 백업(사람 목록 없음)은 이름만.
+function groupTitle(data: ExportData, id: string): ReactNode {
+  const group = data.userGroupInfo.get(id);
+  if (!group) return null;
+  const names = (group.users ?? []).map((u) => userName(data, u));
+  const head = `${group.name ?? group.handle}${names.length ? ` · ${names.length}명` : ""}`;
+  if (!names.length) return head;
+  const shown = names.slice(0, 12).join(", ");
+  return (
+    <>
+      <b>{head}</b>
+      <br />
+      {names.length > 12 ? `${shown} 외 ${names.length - 12}명` : shown}
+    </>
   );
 }
 
@@ -227,7 +264,8 @@ function ReactionChip({
   );
 }
 
-export function MessageView({
+// 한 달치 메시지를 한 번에 그리므로, 달을 더 불러와도 이미 그린 메시지는 다시 그리지 않게 memo.
+export const MessageView = memo(function MessageView({
   data,
   ctx,
   message,
@@ -311,7 +349,7 @@ export function MessageView({
       </div>
     </div>
   );
-}
+});
 
 /** 같은 사람이 5분 안에 이어 쓴 메시지는 이름·사진 없이 붙인다. */
 export const isCompact = (

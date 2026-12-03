@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { Hash, Lock, Search, X } from "lucide-react";
 import type { SlackConversation, SlackMessage } from "../types";
-import { conversationLabel, type ExportData } from "./data";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { conversationLabel, dmUsers, type ExportData } from "./data";
 import { MessageList, type Target } from "./MessageList";
-import { isCompact, MessageView, useMrkdwnContext } from "./Message";
+import { Avatar, isCompact, MessageView, useMrkdwnContext } from "./Message";
 import { SearchPanel } from "./Search";
 
 type Group = { title: string; items: SlackConversation[]; collapsed?: boolean };
@@ -69,6 +70,7 @@ export function Viewer({ data }: { data: ExportData }) {
   }
 
   return (
+    <TooltipProvider delayDuration={200}>
     <div className={`slk-viewer${thread || searching ? " slk-with-side" : ""}`}>
       <nav className="slk-sidebar" aria-label="대화 목록">
         <div className="slk-team">{data.manifest.team.name}</div>
@@ -83,7 +85,7 @@ export function Viewer({ data }: { data: ExportData }) {
                 onClick={() => open(c.id)}
               >
                 {c.is_im || c.is_mpim ? (
-                  <span className="slk-dm-dot" />
+                  <DmAvatar data={data} users={dmUsers(data, c)} />
                 ) : c.is_private || c.is_group ? (
                   <Lock size={14} />
                 ) : (
@@ -190,5 +192,20 @@ export function Viewer({ data }: { data: ExportData }) {
         </aside>
       )}
     </div>
+    </TooltipProvider>
+  );
+}
+
+// DM은 상대 사진, 그룹 DM은 두 사람 사진을 겹쳐서(슬랙처럼).
+function DmAvatar({ data, users }: { data: ExportData; users: string[] }) {
+  const others = users.filter((u) => u !== data.manifest.exportedBy);
+  const shown = (others.length ? others : users).slice(0, 2);
+  if (!shown.length) return <span className="slk-dm-dot" />;
+  return (
+    <span className={`slk-dm-avatars${shown.length > 1 ? " slk-dm-pair" : ""}`}>
+      {shown.map((u) => (
+        <Avatar key={u} data={data} message={{ user: u }} small />
+      ))}
+    </span>
   );
 }
