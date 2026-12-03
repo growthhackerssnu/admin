@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { PaperclipIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import { PaperclipIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -36,6 +36,8 @@ import {
 import { AssignPane, MyQuestions } from "./GradeByQuestion";
 import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
 import { Timetable } from "./Timetable";
+import { CriteriaEditor, type CriterionDraft } from "./CriteriaEditor";
+import { fmtPoint, groupCriteria, sumMax } from "./criteria";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import "./recruit.css";
 
@@ -755,27 +757,46 @@ function ScoreForm({
       {canEdit && (
         <div className="recruit-score__form">
           <h3>내 {stage} 점수</h3>
-          {criteria.map((c) => (
-            <label key={c.id} className="recruit-score__row">
-              <span>
-                {c.name}
-                {locked?.has(c.id) && <span className="recruit-sub"> · 다른 팀원 배정</span>}
-              </span>
-              <Input
-                type="number"
-                min={0}
-                max={c.max}
-                step="any"
-                inputMode="decimal"
-                disabled={locked?.has(c.id)}
-                value={values[c.id] ?? ""}
-                onChange={(event) => setValues({ ...values, [c.id]: event.target.value })}
-              />
-              <span className="recruit-sub">/ {c.max}</span>
-            </label>
+          {groupCriteria(criteria).map((cat) => (
+            <div key={cat.category || "_"} className="score-cat">
+              {cat.category && (
+                <h4 className="score-cat__head">
+                  {cat.category}
+                  <span className="recruit-sub">
+                    {fmtPoint(cat.groups.flatMap((g) => g.items).reduce((t, c) => t + (Number(values[c.id]) || 0), 0))} / {fmtPoint(sumMax(cat.groups.flatMap((g) => g.items)))}
+                  </span>
+                </h4>
+              )}
+              {cat.groups.map((grp) => (
+                <div key={grp.group || "_"} className="score-grp">
+                  {grp.group && <div className="score-grp__head">{grp.group}</div>}
+                  {grp.items.map((c) => (
+                    <label key={c.id} className="recruit-score__row">
+                      <span>
+                        {c.name}
+                        {c.track && <span className="recruit-badge recruit-badge--track">{c.track}</span>}
+                        {locked?.has(c.id) && <span className="recruit-sub"> · 다른 팀원 배정</span>}
+                        {c.rule && <span className="score-rule">{c.rule}</span>}
+                      </span>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={c.max}
+                        step="any"
+                        inputMode="decimal"
+                        disabled={locked?.has(c.id)}
+                        value={values[c.id] ?? ""}
+                        onChange={(event) => setValues({ ...values, [c.id]: event.target.value })}
+                      />
+                      <span className="recruit-sub">/ {fmtPoint(c.max)}</span>
+                    </label>
+                  ))}
+                </div>
+              ))}
+            </div>
           ))}
           <div className="recruit-score__total">
-            합계 {total} / {max}
+            합계 {fmtPoint(total)} / {fmtPoint(max)}
           </div>
           <Textarea placeholder="코멘트" value={comment} onChange={(event) => setComment(event.target.value)} />
           {stage === "면접" && (
@@ -841,10 +862,8 @@ function ScoreForm({
 
 // ---------- 설정 ----------
 
-const newId = () => Math.random().toString(36).slice(2, 10);
 
 // 숫자 칸은 글자로 들고 있는다(Number로 바로 바꾸면 지운 칸이 0이 돼 "60"을 치면 "060"이 된다).
-type CriterionDraft = { id: string; name: string; max: string; track: RecruitTrack | null };
 type Draft = {
   documentWeight: string;
   interviewCount: string;
@@ -859,8 +878,17 @@ const toDraft = (s: RecruitSetting): Draft => ({
   interviewCount: text(s.interviewCount),
   scorePassCount: text(s.scorePassCount),
   totalSelect: text(s.totalSelect),
-  documentCriteria: s.documentCriteria.map((c) => ({ ...c, max: String(c.max), track: c.track ?? null })),
-  interviewCriteria: s.interviewCriteria.map((c) => ({ ...c, max: String(c.max), track: c.track ?? null })),
+  documentCriteria: s.documentCriteria.map(toCriterionDraft),
+  interviewCriteria: s.interviewCriteria.map(toCriterionDraft),
+});
+const toCriterionDraft = (c: RecruitCriterion): CriterionDraft => ({
+  id: c.id,
+  name: c.name,
+  max: String(c.max),
+  track: c.track ?? null,
+  category: c.category ?? "",
+  group: c.group ?? "",
+  rule: c.rule ?? "",
 });
 const count = (value: string) => (value.trim() === "" ? null : Math.round(Number(value)));
 const isInt = (value: string, min: number, max: number) => /^\d+$/.test(value.trim()) && Number(value) >= min && Number(value) <= max;
@@ -894,12 +922,20 @@ function SettingsPane({
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const weightOk = isInt(draft.documentWeight, 0, 100);
   const interviewWeight = weightOk ? 100 - Number(draft.documentWeight) : null;
-  const criteriaOk = [...draft.documentCriteria, ...draft.interviewCriteria].every((c) => c.name.trim() && isInt(c.max, 1, 1000));
+  const criteriaOk = [...draft.documentCriteria, ...draft.interviewCriteria].every((c) => c.name.trim() && Number(c.max) > 0 && Number(c.max) <= 1000);
 
   async function save() {
     setSaving(true);
     try {
-      const criteria = (list: CriterionDraft[]): RecruitCriterion[] => list.map((c) => ({ id: c.id, name: c.name.trim(), max: Number(c.max), track: c.track }));
+      const criteria = (list: CriterionDraft[]): RecruitCriterion[] => list.map((c) => ({
+          id: c.id,
+          name: c.name.trim(),
+          max: Number(c.max),
+          track: c.track,
+          category: c.category.trim(),
+          group: c.group.trim(),
+          rule: c.rule,
+        }));
       await saveRecruitSetting(
         {
           documentWeight: Number(draft.documentWeight),
@@ -919,48 +955,6 @@ function SettingsPane({
       setSaving(false);
     }
   }
-
-  const criteriaEditor = (key: "documentCriteria" | "interviewCriteria", label: string) => (
-    <fieldset className="recruit-settings__criteria" disabled={!canEdit}>
-      <legend>{label} 평가 항목</legend>
-      <p className="recruit-sub">
-        {(["DA", "DS"] as const)
-          .map((t) => `${t} 만점 ${criteriaFor(draft[key].map((c) => ({ ...c, max: Number(c.max) || 0 })), t).reduce((sum, c) => sum + c.max, 0)}점`)
-          .join(" · ")}{" "}
-        (공통 + 그 전형 항목. 점수는 100점으로 환산)
-      </p>
-      {draft[key].map((c, index) => {
-        const update = (patch: Partial<CriterionDraft>) => set({ [key]: draft[key].map((x, i) => (i === index ? { ...x, ...patch } : x)) });
-        return (
-          <div key={c.id} className="recruit-settings__criterion">
-            <select
-              className="recruit-settings__track"
-              aria-label="전형"
-              value={c.track ?? ""}
-              onChange={(event) => update({ track: (event.target.value || null) as RecruitTrack | null })}
-            >
-              <option value="">공통</option>
-              <option value="DA">DA</option>
-              <option value="DS">DS</option>
-            </select>
-            <Input placeholder="항목 이름" value={c.name} onChange={(event) => update({ name: event.target.value })} />
-            <Input type="text" inputMode="numeric" aria-label="만점" value={c.max} onChange={(event) => update({ max: event.target.value.replace(/[^0-9]/g, "") })} />
-            <span className="recruit-sub">점</span>
-            {canEdit && (
-              <Button type="text" aria-label="항목 지우기" onClick={() => set({ [key]: draft[key].filter((_, i) => i !== index) })}>
-                <Trash2Icon className="size-4" aria-hidden />
-              </Button>
-            )}
-          </div>
-        );
-      })}
-      {canEdit && (
-        <Button type="text" onClick={() => set({ [key]: [...draft[key], { id: newId(), name: "", max: "10", track: null }] })}>
-          <PlusIcon className="size-4" aria-hidden /> 항목 추가
-        </Button>
-      )}
-    </fieldset>
-  );
 
   return (
     <div className="recruit-settings">
@@ -993,8 +987,20 @@ function SettingsPane({
         서류 채점 탭은 서류 점수 상위 면접 인원까지, 면접 채점 탭은 최종 점수(서류 × 서류 비중 + 면접 × 면접 비중) 상위 점수 합격 인원까지 표시합니다.
         총 선발 인원에서 점수 합격 인원을 뺀 자리는 논의로 정합니다.
       </p>
-      {criteriaEditor("documentCriteria", "서류")}
-      {criteriaEditor("interviewCriteria", "면접")}
+      <CriteriaEditor
+        label="서류"
+        value={draft.documentCriteria}
+        onChange={(documentCriteria) => set({ documentCriteria })}
+        disabled={!canEdit}
+        ruleHint="채점 규칙 (예: 문제 의도대로 풀면 1점, 의도와 달라도 코드가 맞고 논리가 있으면 1점, 논리가 없으면 0.5점, 코드가 틀리면 0점)"
+      />
+      <CriteriaEditor
+        label="면접"
+        value={draft.interviewCriteria}
+        onChange={(interviewCriteria) => set({ interviewCriteria })}
+        disabled={!canEdit}
+        ruleHint={"채점 규칙 (예: 시간대별 트래픽으로 지역을 평가하면 3점까지\n논리적으로 설명하면 +3점\n재질문으로 보충하면 -1점)"}
+      />
     </div>
   );
 }

@@ -412,7 +412,17 @@ export async function getQuestFile(id: string, token: string): Promise<Blob> {
 export type RecruitStage = "서류" | "면접";
 export type RecruitTrack = "DA" | "DS";
 /** track이 없으면 공통 항목 */
-export type RecruitCriterion = { id: string; name: string; max: number; track?: RecruitTrack | null };
+export type RecruitCriterion = {
+  id: string;
+  name: string;
+  max: number;
+  track?: RecruitTrack | null;
+  /** 대분류(예: "Part 3 대기실 퀘스트")·중분류(예: "문제 1 헤드라이너"). 화면에서 묶기만 한다 */
+  category?: string;
+  group?: string;
+  /** 채점 규칙("~까지 말하면 2점, 재질문으로 보충하면 -1") */
+  rule?: string;
+};
 export interface RecruitSetting {
   /** 모집 기수(운영 기수 + 1) */
   cohort: number;

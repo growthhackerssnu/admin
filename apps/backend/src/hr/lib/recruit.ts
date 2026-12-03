@@ -22,7 +22,8 @@ export type Stage = (typeof STAGES)[number];
 export const TRACKS = ["DA", "DS"] as const;
 export type Track = (typeof TRACKS)[number];
 /** track이 없으면 공통 항목(DA·DS 모두 채점). */
-export type Criterion = { id: string; name: string; max: number; track?: Track | null };
+/** 평가 항목(채점하는 칸 하나). category·group은 화면에서 묶는 대분류·중분류, rule은 채점 규칙("~까지 말하면 2점"). */
+export type Criterion = { id: string; name: string; max: number; track?: Track | null; category?: string; group?: string; rule?: string };
 /** from: zip에서 푼 파일이면 그 zip 이름. name은 zip 안 경로(맨 위 폴더 하나는 뗀다). */
 export const VERDICTS = ["찬성", "보류", "반대"] as const;
 export const DECISIONS = ["서류 불합격", "면접 불합격", "최종 합격"] as const;
@@ -176,9 +177,13 @@ export type SettingView = {
 
 const CriterionInput = z.object({
   id: z.string().trim().min(1).max(40),
-  name: z.string().trim().min(1, "항목 이름을 입력하세요.").max(100),
-  max: z.number().int().min(1).max(1000),
+  name: z.string().trim().min(1, "항목 이름을 입력하세요.").max(200),
+  // 부분 점수(0.5점 등)도 된다
+  max: z.number().positive("만점은 0보다 커야 합니다.").max(1000),
   track: z.enum(TRACKS).nullable().default(null),
+  category: z.string().trim().max(100).default(""),
+  group: z.string().trim().max(100).default(""),
+  rule: z.string().max(3000).default(""),
 });
 const Count = z.number().int().min(0).max(1000).nullable();
 export const SettingInput = z.object({
