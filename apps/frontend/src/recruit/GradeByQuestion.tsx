@@ -19,6 +19,7 @@ import {
   type RecruitPerson,
 } from "../hr/lib/api";
 import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
+import { fmtPoint, pathOf } from "./criteria";
 
 // 서류 채점은 지원자별이 아니라 문제별로 한다: HR 팀장이 서류 항목마다 HR팀원 n명을 배정하고(AssignPane),
 // 각 팀원은 자기 문제를 골라 지원자 전원을 한 줄씩 빠르게 매긴다(MyQuestions). 점수는 항목마다 매긴 사람들의 평균.
@@ -92,18 +93,21 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
             className="grade__question"
             onClick={() => setCriterionId(c.id)}
           >
+            {pathOf(c) && <span className="recruit-sub">{pathOf(c)}</span>}
             <span className="grade__question-name">{c.name}</span>
             <span className="recruit-sub">
-              {c.track ?? "공통"} · {c.max}점 · {doneOf(c)}/{totalOf(c)}
+              {c.track ?? "공통"} · {fmtPoint(c.max)}점 · {doneOf(c)}/{totalOf(c)}
             </span>
           </button>
         ))}
       </div>
       <section className="grade__sheet">
         <header className="grade__head">
+          {pathOf(criterion) && <div className="recruit-sub">{pathOf(criterion)}</div>}
           <h3>{criterion.name}</h3>
+          {criterion.rule && <p className="score-rule">{criterion.rule}</p>}
           <span className="recruit-sub">
-            {criterion.max}점 만점 · Enter로 저장하고 다음 칸 · {doneOf(criterion)}/{totalOf(criterion)}명 채점
+            {fmtPoint(criterion.max)}점 만점 · Enter로 저장하고 다음 칸 · {doneOf(criterion)}/{totalOf(criterion)}명 채점
           </span>
         </header>
         {rows.length ? (
@@ -242,7 +246,7 @@ function ScoreCell({
           });
         }}
       />
-      <span className="recruit-sub">/ {criterion.max}</span>
+      <span className="recruit-sub">/ {fmtPoint(criterion.max)}</span>
       {state === "saving" && <Spinner className="size-3.5" />}
       {state === "saved" && <CheckIcon className="size-4 grade__ok" aria-label="저장됨" />}
     </span>
@@ -291,7 +295,9 @@ function FocusReview({
           initial={fileFor(criterion, files)}
           side={
             <div className="grade__focus">
+              {pathOf(criterion) && <div className="recruit-sub">{pathOf(criterion)}</div>}
               <h3>{criterion.name}</h3>
+              {criterion.rule && <p className="score-rule">{criterion.rule}</p>}
               <ScoreCell
                 token={token}
                 applicantId={row.id}
@@ -408,6 +414,7 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
             return (
               <tr key={c.id}>
                 <td>
+                  {pathOf(c) && <div className="recruit-sub">{pathOf(c)}</div>}
                   <div className="recruit-name">{c.name}</div>
                   <div className="recruit-sub">
                     {c.track ?? "공통"} · {c.max}점 · 지원자 {targets.length}명
