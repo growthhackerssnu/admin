@@ -1,14 +1,13 @@
 /* ChristmasDecor 배치. 전부 클릭을 통과시킨다. */
 .xmas { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
 
-/* 눈: 크기·속도가 다른 세 겹. 라이트 모드에선 흰 눈송이에 옅은 테두리를 둘러 흰 바탕에서도 보이게 한다. */
+/* 눈: 크기·속도가 다른 세 겹(듬성듬성). 라이트 모드에선 흰 눈송이에 옅은 테두리를 둘러 흰 바탕에서도 보이게 한다. */
 .xmas-snow { position: absolute; inset: 0; }
 .xmas-snow__layer {
   position: absolute;
-  inset: -100% 0 0 0;
+  inset: 0;
   --f: rgb(255 255 255 / 0.95);
   --e: rgb(160 176 194 / 0.4);
-  will-change: transform;
 }
 :root[data-theme="dark"] .xmas-snow__layer,
 .xmas--stage .xmas-snow__layer { --e: rgb(255 255 255 / 0.25); }
@@ -17,25 +16,28 @@
     radial-gradient(circle at 30px 40px, var(--f) 1.6px, var(--e) 2.4px, transparent 3px),
     radial-gradient(circle at 150px 120px, var(--f) 1.4px, var(--e) 2.2px, transparent 2.8px),
     radial-gradient(circle at 90px 200px, var(--f) 1.6px, var(--e) 2.4px, transparent 3px);
-  background-size: 190px 230px;
+  background-size: 360px 420px;
   opacity: 0.7;
-  animation: xmas-fall 38s linear infinite;
+  animation: xmas-fall-far 38s linear infinite;
 }
 .xmas-snow__layer--mid {
   background-image:
     radial-gradient(circle at 60px 30px, var(--f) 2.4px, var(--e) 3.4px, transparent 4px),
     radial-gradient(circle at 210px 160px, var(--f) 2.2px, var(--e) 3.2px, transparent 3.8px);
-  background-size: 280px 300px;
-  animation: xmas-fall 26s linear infinite, xmas-sway 7s ease-in-out infinite alternate;
+  background-size: 520px 540px;
+  animation: xmas-fall-mid 26s linear infinite, xmas-sway 7s ease-in-out infinite alternate;
 }
 .xmas-snow__layer--near {
   background-image:
     radial-gradient(circle at 120px 80px, var(--f) 3.2px, var(--e) 4.4px, transparent 5.2px),
     radial-gradient(circle at 340px 300px, var(--f) 2.8px, var(--e) 4px, transparent 4.8px);
-  background-size: 460px 420px;
-  animation: xmas-fall 17s linear infinite, xmas-sway 5s ease-in-out infinite alternate-reverse;
+  background-size: 760px 700px;
+  animation: xmas-fall-near 17s linear infinite, xmas-sway 5s ease-in-out infinite alternate-reverse;
 }
-@keyframes xmas-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 50%, 0); } }
+/* 무늬 높이의 정수배만큼 내려서 반복할 때 튀지 않는다. */
+@keyframes xmas-fall-far { to { background-position-y: 840px; } }
+@keyframes xmas-fall-mid { to { background-position-y: 1080px; } }
+@keyframes xmas-fall-near { to { background-position-y: 1400px; } }
 @keyframes xmas-sway { from { margin-left: -14px; } to { margin-left: 14px; } }
 
 /* 가랜드: 맨 위 26px. 앱 화면에선 본문 위쪽 빈 띠에 걸친다. */
