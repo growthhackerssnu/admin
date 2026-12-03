@@ -11,7 +11,10 @@ function loadBirthdays(): Promise<string[]> {
   birthdays ??= supabase.auth
     .getSession()
     .then(async ({ data }) => {
-      if (!data.session) return [];
+      if (!data.session) {
+        birthdays = null; // 로그인 전이면 다음에 다시 받는다
+        return [];
+      }
       const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/birthdays`, {
         headers: { Authorization: `Bearer ${data.session.access_token}` },
       });
