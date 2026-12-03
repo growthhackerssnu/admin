@@ -28,6 +28,7 @@ import {
   type RecruitStage,
   type RecruitTrack,
 } from "../hr/lib/api";
+import { AssignPane, MyQuestions } from "./GradeByQuestion";
 import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
 import "./recruit.css";
 
@@ -36,6 +37,8 @@ import "./recruit.css";
 // 채점·설정은 관리자와 HR팀만, 나머지 학회원은 읽기만 한다.
 
 type Tab = "applicants" | "document" | "interview" | "settings";
+// 서류 채점 탭 안의 보기: 내 문제(배정된 문제를 지원자 전원에게) / 지원자별 / 배정(팀장)
+type DocView = "mine" | "applicants" | "assign";
 const STAGE_OF: Partial<Record<Tab, RecruitStage>> = { document: "서류", interview: "면접" };
 
 /** 지원자 전형에 맞는 항목: 공통 + 그 전형(백엔드 criteriaFor와 같다). */
@@ -59,6 +62,7 @@ export default function Recruit() {
   const token = session?.access_token;
   const tab = (params.get("tab") as Tab) || "applicants";
   const selected = params.get("a");
+  const docView = (params.get("view") as DocView) || "mine";
 
   function load() {
     if (!token) return;
@@ -71,10 +75,11 @@ export default function Recruit() {
     else load();
   }, [session, cohort]);
 
-  const go = (next: { tab?: Tab; a?: string | null }) =>
+  const go = (next: { tab?: Tab; a?: string | null; view?: DocView }) =>
     setParams(
       (p) => {
         if (next.tab) p.set("tab", next.tab);
+        if (next.view) p.set("view", next.view);
         if (next.a === null) p.delete("a");
         else if (next.a) p.set("a", next.a);
         return p;
@@ -149,6 +154,26 @@ export default function Recruit() {
           </TabsList>
           {(["applicants", "document", "interview"] as const).map((t) => (
               <TabsContent key={t} value={t}>
+                {t === "document" && (
+                  <div className="recruit-views" role="tablist" aria-label="서류 채점 보기">
+                    {(
+                      [
+                        ["mine", "내 문제"],
+                        ["applicants", "지원자별"],
+                        ...(board.canEditSettings ? [["assign", "문제별 배정"]] : []),
+                      ] as [DocView, string][]
+                    ).map(([v, label]) => (
+                      <button key={v} type="button" role="tab" aria-selected={docView === v} className="recruit-review__tab" onClick={() => go({ view: v })}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {t === "document" && docView === "mine" ? (
+                  <MyQuestions board={board} token={token} onSaved={load} />
+                ) : t === "document" && docView === "assign" && board.canEditSettings ? (
+                  <AssignPane board={board} token={token} onSaved={load} />
+                ) : (
                 <ApplicantsPane
                   tab={t}
                   token={token}
@@ -158,6 +183,7 @@ export default function Recruit() {
                   onSelect={(a) => go({ a })}
                   onSaved={load}
                 />
+                )}
               </TabsContent>
             ))}
           <TabsContent value="settings">
@@ -256,7 +282,16 @@ function ApplicantsPane({
                 </div>
                 <div className="recruit-sub">{row.email}</div>
               </td>
-              {stage === "서류" && <td>{fmtScore(row.document.average)}<span className="recruit-sub"> ({row.document.graders})</span></td>}
+              {stage === "서류" && (
+                <td>
+                  {row.document.average === null ? (
+                    <span className="recruit-sub">{row.document.done}/{row.document.total}항목</span>
+                  ) : (
+                    fmtScore(row.document.average)
+                  )}
+                  <span className="recruit-sub"> ({row.document.graders}명)</span>
+                </td>
+              )}
               {stage === "면접" && (
                 <>
                   <td>{fmtScore(row.document.average)}</td>
@@ -279,6 +314,8 @@ function ApplicantsPane({
             stage={stage}
             setting={setting}
             canEdit={board.canEdit}
+            me={board.me}
+            lead={board.canEditSettings}
             onSaved={onSaved}
           />
         ) : (
@@ -296,6 +333,8 @@ function ApplicantDetail({
   stage,
   setting,
   canEdit,
+  me,
+  lead,
   onSaved,
 }: {
   id: string;
@@ -303,6 +342,9 @@ function ApplicantDetail({
   stage?: RecruitStage;
   setting: RecruitSetting;
   canEdit: boolean;
+  me: string;
+  /** HR 팀장·관리자: 배정과 상관없이 모든 항목을 매길 수 있다 */
+  lead: boolean;
   onSaved: () => void;
 }) {
   const [detail, setDetail] = useState<RecruitApplicantDetail>();
@@ -326,6 +368,12 @@ function ApplicantDetail({
       stage={which}
       criteria={criteriaFor(which === "서류" ? setting.documentCriteria : setting.interviewCriteria, detail.track)}
       canEdit={canEdit}
+      // 서류는 배정된 문제만 매긴다(배정 없는 문제는 누구나, 팀장은 전부)
+      locked={
+        which === "서류" && !lead
+          ? new Set(Object.entries(setting.documentAssignments).filter(([, ids]) => ids.length && !ids.includes(me)).map(([cid]) => cid))
+          : undefined
+      }
       token={token}
       compact={compact}
       onSaved={(next) => {
@@ -433,12 +481,15 @@ function ScoreForm({
   canEdit,
   token,
   compact = false,
+  locked,
   onSaved,
 }: {
   detail: RecruitApplicantDetail;
   stage: RecruitStage;
   criteria: RecruitCriterion[];
   canEdit: boolean;
+  /** 내가 매길 수 없는 항목(다른 사람에게 배정된 서류 문제) */
+  locked?: Set<string>;
   token: string;
   /** 채점 작업 화면(좁은 오른쪽 패널): 다른 채점자 표를 항목별 표 대신 합계·코멘트로 */
   compact?: boolean;
@@ -458,11 +509,14 @@ function ScoreForm({
   async function save() {
     setSaving(true);
     try {
-      const scores = Object.fromEntries(
-        Object.entries(values)
-          .filter(([, v]) => v !== "")
-          .map(([k, v]) => [k, Number(v)]),
-      );
+      // 내가 매길 수 있는 항목만 보낸다. 비운 칸은 원래 점수가 있었으면 지운다(null).
+      const scores: Record<string, number | null> = {};
+      for (const c of criteria) {
+        if (locked?.has(c.id)) continue;
+        const v = values[c.id] ?? "";
+        if (v !== "") scores[c.id] = Number(v);
+        else if (typeof mine?.scores[c.id] === "number") scores[c.id] = null;
+      }
       onSaved(await saveRecruitScore(detail.id, { stage, scores, comment }, token));
       toast.success(`${detail.name}님 ${stage} 점수를 저장했습니다.`);
     } catch (e) {
@@ -481,13 +535,17 @@ function ScoreForm({
           <h3>내 {stage} 점수</h3>
           {criteria.map((c) => (
             <label key={c.id} className="recruit-score__row">
-              <span>{c.name}</span>
+              <span>
+                {c.name}
+                {locked?.has(c.id) && <span className="recruit-sub"> · 다른 팀원 배정</span>}
+              </span>
               <Input
                 type="number"
                 min={0}
                 max={c.max}
                 step="any"
                 inputMode="decimal"
+                disabled={locked?.has(c.id)}
                 value={values[c.id] ?? ""}
                 onChange={(event) => setValues({ ...values, [c.id]: event.target.value })}
               />

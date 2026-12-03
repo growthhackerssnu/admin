@@ -2478,6 +2478,8 @@ model RecruitSetting {
   // [{ id, name, max, track? }] — track(DA | DS)이 없으면 공통 항목
   documentCriteria  Json     @default("[]") @map("document_criteria")
   interviewCriteria Json     @default("[]") @map("interview_criteria")
+  // 서류 항목별 채점자 { 항목 id: 회원 id[] } — 문제마다 HR팀원 n명을 배정한다. 비면 누구나
+  documentAssignments Json   @default("{}") @map("document_assignments")
   // 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원
   interviewCount    Int?     @map("interview_count")
   scorePassCount    Int?     @map("score_pass_count")
