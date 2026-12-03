@@ -23,6 +23,7 @@ export type AppKey =
   | "dhSettings"
   | "hr"
   | "quest"
+  | "recruit"
   | "projects"
   | "nut"
   | "nutBudget"
@@ -56,6 +57,7 @@ export const APP_PATH: Record<AppKey, string> = {
   dhSettings: "/dh/settings",
   hr: "/hr/directory",
   quest: "/hr/quests",
+  recruit: "/hr/recruit",
   projects: "/dh/projects",
   nut: "/nut/overview",
   nutBudget: "/nut/budget",
@@ -81,6 +83,7 @@ export const APP_LABEL: Record<AppKey, string> = {
   dhSettings: "대협 설정",
   hr: "그핵드인",
   quest: "리크루팅 퀘스트",
+  recruit: "지원자 검토",
   projects: "프로젝트",
   nut: "재무 현황",
   nutBudget: "예산·운영",
@@ -104,7 +107,7 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
   { key: "nut", label: "NUT", apps: ["nutHome", "nut", "nutBudget", "nutTax", "attendance"] },
   // 자동 제외된 기업은 대협 설정 안으로 옮겼다(사이드바에는 없다).
   { key: "partnership", label: "DH", apps: ["dhHome", "projects", "dhSales", "dh", "dhSettings"] },
-  { key: "hr", label: "HR", apps: ["hrHome", "hr", "quest"] },
+  { key: "hr", label: "HR", apps: ["hrHome", "hr", "quest", "recruit"] },
   { key: "pr", label: "PR", apps: ["prHome", "siteView", "site", "sitePublish"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
 ];
@@ -141,6 +144,7 @@ const ACTING_APPS: AppKey[] = [
   "hrHome",
   "hr",
   "quest",
+  "recruit",
   "prHome",
   "siteView",
   "site",
@@ -197,7 +201,7 @@ export function appAudience(app: AppKey): string {
 /**
  * 어느 팀 직책도 없는 acting은 에듀세션 준회원뿐이다. NUT에서는 출석체크만, HR에서는 그핵드인만 쓴다.
  */
-const NO_TEAM_HIDDEN: readonly AppKey[] = ["nut", "nutBudget", "quest"];
+const NO_TEAM_HIDDEN: readonly AppKey[] = ["nut", "nutBudget", "quest", "recruit"];
 
 export function reachableApps(
   role: Role,

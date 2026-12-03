@@ -1,0 +1,46 @@
+/* /hr/recruit 지원자 검토 */
+.recruit-page { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.recruit-actions { display: flex; gap: var(--ds-space-2); align-items: center; }
+.recruit-cohort { height: 2.25rem; border: 1px solid var(--ds-gray-300, #ddd); border-radius: 6px; padding: 0 8px; background: transparent; }
+.recruit-sub { color: var(--ds-gray-600, #777); font-size: 12px; }
+.recruit-error { color: var(--ds-red-700, #c00); }
+
+/* 왼쪽 지원자 표 + 오른쪽 상세. 좁은 화면에서는 위아래로. */
+.recruit-layout { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); gap: var(--ds-space-6); align-items: start; margin-top: var(--ds-space-4); }
+@media (max-width: 900px) { .recruit-layout { grid-template-columns: 1fr; } }
+
+.recruit-list, .recruit-grades { width: 100%; border-collapse: collapse; font-size: 14px; }
+.recruit-list th, .recruit-grades th { text-align: left; font-weight: 500; color: var(--ds-gray-600, #777); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--ds-gray-200, #eee); }
+.recruit-list td, .recruit-grades td { padding: 8px; border-bottom: 1px solid var(--ds-gray-100, #f3f3f3); vertical-align: top; }
+.recruit-list tbody tr { cursor: pointer; }
+.recruit-list tbody tr:hover { background: var(--ds-gray-100, #f5f5f5); }
+.recruit-list tr.is-selected { background: var(--ds-blue-100, #eaf2ff); }
+.recruit-name { font-weight: 500; }
+.recruit-final { font-weight: 600; }
+
+.recruit-detail { position: sticky; top: var(--ds-space-4); min-width: 0; }
+.recruit-detail__body { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.recruit-detail__body h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.recruit-detail__body h3 { font-size: 14px; font-weight: 600; margin: 0; }
+
+.recruit-mail { border: 1px solid var(--ds-gray-200, #eee); border-radius: 8px; padding: var(--ds-space-3, 12px); display: flex; flex-direction: column; gap: 8px; }
+.recruit-mail__head { display: flex; justify-content: space-between; gap: 8px; }
+.recruit-mail__body { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 13px; margin: 0; max-height: 400px; overflow: auto; }
+
+.recruit-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.recruit-files li { display: flex; align-items: center; gap: 6px; }
+.recruit-files a { text-decoration: underline; }
+
+.recruit-score { display: flex; flex-direction: column; gap: var(--ds-space-3, 12px); }
+.recruit-score__form { display: flex; flex-direction: column; gap: 8px; padding: var(--ds-space-3, 12px); border: 1px solid var(--ds-gray-200, #eee); border-radius: 8px; }
+.recruit-score__row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 48px; align-items: center; gap: 8px; }
+.recruit-score__total { font-weight: 600; text-align: right; }
+.recruit-grades__comment { white-space: pre-wrap; max-width: 280px; }
+
+.recruit-settings { display: flex; flex-direction: column; gap: var(--ds-space-4); max-width: 640px; margin-top: var(--ds-space-4); }
+.recruit-settings fieldset { border: 0; padding: 0; margin: 0; }
+.recruit-settings__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-3, 12px); }
+.recruit-settings__row label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.recruit-settings__criteria { display: flex; flex-direction: column; gap: 6px; }
+.recruit-settings__criteria legend { font-weight: 600; margin-bottom: 6px; }
+.recruit-settings__criterion { display: grid; grid-template-columns: minmax(0, 1fr) 88px auto auto; gap: 8px; align-items: center; }

@@ -211,8 +211,8 @@ Supabase Data API로 직접 노출하지 않는다. 현재 11개 테이블은 �
 
 ### hr — 소유자: hr
 
-그핵드인(알럼나이 디렉토리)이 소유하는 테이블 3개(`apps/backend`의 hr API로만 접근.
-`quest_drafts`는 퀘스트 보관함용). 나머지 hr 화면 데이터(`core.members`/`core.people_directory`)는
+그핵드인(알럼나이 디렉토리)이 소유하는 테이블(`apps/backend`의 hr API로만 접근.
+`quest_drafts`는 퀘스트 보관함용, `recruit_*`는 지원자 검토용). 나머지 hr 화면 데이터(`core.members`/`core.people_directory`)는
 portal 소유를 읽기만 한다. 상세 스펙은 `DB_SCHEMA_HR.md` 참고.
 
 | 테이블 | 내용 | 프론트 직접 조회 |
@@ -220,8 +220,12 @@ portal 소유를 읽기만 한다. 상세 스펙은 `DB_SCHEMA_HR.md` 참고.
 | `edit_requests` | 알럼나이 프로필 수정 승인 대기 큐(diff, 상태, 검토자) | 아니오 |
 | `people_cache` | Notion People DB 조회 결과 TTL 캐시(`"list"` 또는 개별 notionPageId 키) | 아니오 |
 | `quest_drafts` | 앱에서 작성한 새 기수 퀘스트(기수·단계·트랙·유형·제목·마크다운 본문·첨부 경로·작성 중/완료). 첨부는 비공개 Storage 버킷 `hr-quest-files`의 `drafts/` 아래. 2026-12-01 추가 | 아니오 |
+| `recruit_settings` | 지원자 검토(/hr/recruit) 기수별 설정: 서류·면접 비중, 단계별 평가 항목(JSON `[{id,name,max}]`). 가장 큰 기수가 지금 기수. 2026-12-03 추가 | 아니오 |
+| `recruit_applicants` | recruit@ghsnu.com으로 지원한 사람(기수·메일 주소·이름). 기수+주소가 유일 | 아니오 |
+| `recruit_mails` | 지원 메일 본문과 첨부 경로(Gmail 메시지 id 기준). 메일함을 지원 기간 뒤 지우므로 복사해 둔다. 첨부는 비공개 Storage 버킷 `hr-recruit-files` | 아니오 |
+| `recruit_scores` | 채점자(`core.members`)별 지원자·단계(서류/면접) 항목 점수 JSON과 코멘트 | 아니오 |
 
-세 테이블 모두 생성 마이그레이션에서 RLS를 활성화했고, 정책은 아직 없다(=`postgres`
+모든 테이블이 생성 마이그레이션에서 RLS를 활성화했고, 정책은 아직 없다(=`postgres`
 계정 외 전부 거부). 현재는 hr API(`apps/backend/src/hr`)만 접근한다.
 
 ### 4.1 `idempotency_keys`는 앱마다 따로 만든다

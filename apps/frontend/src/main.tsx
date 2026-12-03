@@ -84,6 +84,7 @@ const Slack = lazy(() => import("./slack"));
 const SiteEditor = lazy(() => import("./site"));
 const Publish = lazy(() => import("./site/Publish"));
 const Quests = lazy(() => import("./quest"));
+const Recruit = lazy(() => import("./recruit"));
 const TeamHome = lazy(() => import("./team-home/TeamHome"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
 
@@ -186,6 +187,14 @@ function Root() {
                 <Route path="/nut/home" element={<RequireApp app="nutHome"><TeamHome team="NUT" /></RequireApp>} />
                 {/* 옛 승인 큐 주소는 PR '승인 요청'으로 옮겼다. */}
                 <Route path="/hr/admin" element={<Navigate to="/pr/publish?tab=profiles" replace />} />
+                <Route
+                  path="/hr/recruit"
+                  element={
+                    <RequireApp app="recruit">
+                      <Recruit />
+                    </RequireApp>
+                  }
+                />
                 <Route
                   path="/hr/quests"
                   element={
