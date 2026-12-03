@@ -28,6 +28,16 @@ describe("matchesQuery (사람 고르기 검색)", () => {
     expect(filterOptions(options, "13", ["b"]).map((o) => o.value)).toEqual(["c"]);
   });
 
+  it("puts the exact name above names that only match before the last 받침", () => {
+    const options = [
+      { value: "jun", label: "김민준", hint: "18기" },
+      { value: "ju", label: "김민주", hint: "15기" },
+      { value: "juhee", label: "김민주희", hint: "17기" },
+    ];
+    expect(filterOptions(options, "김민주", []).map((o) => o.value)).toEqual(["ju", "juhee", "jun"]);
+    expect(filterOptions(options, "김민", []).map((o) => o.value)).toEqual(["jun", "ju", "juhee"]);
+  });
+
   it("puts the latest cohort first", () => {
     expect(sortPeople([{ name: "나", cohort: 11 }, { name: "다", cohort: 13 }, { name: "가", cohort: 13 }]).map((p) => p.name)).toEqual(["가", "다", "나"]);
   });
