@@ -53,6 +53,8 @@ const steps: { key: string; label: string }[] = [
   { key: "won", label: "확정" },
 ];
 const stepIndex: Record<SalesColumn, number> = { contacted: 0, meeting: 2, after: 3, won: 4, lost: -1 };
+// 단계 막대를 눌러 옮길 칸. "회신 받음"과 "미팅 후 회신 대기"는 같은 단계(논의 중)이고 지난 미팅이 있느냐로만 갈린다.
+const stepColumn: SalesColumn[] = ["contacted", "after", "meeting", "after", "won"];
 const day = (iso: string) => {
   const d = new Date(iso);
   return `${d.getMonth() + 1}/${d.getDate()}`;
@@ -75,6 +77,7 @@ export function SalesDeal() {
   const [error, setError] = useState("");
   const [editingActivity, setEditingActivity] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher" | "owner">(null);
+  const [moveTo, setMoveTo] = useState<SalesColumn | null>(null);
 
   const reload = useCallback(async () => {
     setError("");
@@ -123,7 +126,8 @@ export function SalesDeal() {
   const stepDates: (string | null)[] = engagement
     ? [engagement.startedAt, stageAt("discussing"), future, pastMeeting, stageAt("won")]
     : [];
-  const current = stepIndex[column];
+  // 논의 중인데 아직 미팅을 안 했으면 "회신 받음"에 있다.
+  const current = column === "after" && !pastMeeting ? 1 : stepIndex[column];
 
   const add = async (type: "note" | "call" | "email", body: string, occurredAt: string) => {
     await api.crm.addActivity(id, { type, body: body || null, occurredAt: new Date(occurredAt).toISOString(), location: null, ourAttendeeIds: [], theirAttendeeIds: [] });
@@ -209,6 +213,13 @@ export function SalesDeal() {
                   const state = i < current ? "done" : i === current ? "current" : "todo";
                   return (
                     <li key={s.key} data-state={state} aria-current={state === "current" ? "step" : undefined}>
+                      <button
+                        type="button"
+                        className="sales-step-button"
+                        disabled={state === "current"}
+                        aria-label={`${s.label}(으)로 옮기기`}
+                        onClick={() => setMoveTo(stepColumn[i]!)}
+                      />
                       <strong>{s.label}</strong>
                       <span>
                         {state === "todo" || !at
@@ -382,6 +393,19 @@ export function SalesDeal() {
             onClose={() => setDialog(null)}
             onSubmit={async (v) => {
               await api.complete(id, { nextAction: v.action, nextActionDueDate: v.dueDate, note: v.note || null });
+              await reload();
+            }}
+          />
+          <MoveDialog
+            open={moveTo !== null}
+            company={crm!.company.name}
+            column={moveTo}
+            initial={board?.moveDefaults[moveTo ?? "contacted"] ?? suggestion}
+            hasFutureMeeting={Boolean(future)}
+            onClose={() => setMoveTo(null)}
+            onSubmit={async (input) => {
+              await api.move(id, input);
+              toast.success("단계를 옮겼어요.");
               await reload();
             }}
           />

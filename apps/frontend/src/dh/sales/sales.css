@@ -248,6 +248,12 @@
 .sales-steps li { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); color: var(--ds-gray-600); font-size: var(--ds-type-caption); min-width: 0; }
 .sales-steps li strong { font-size: var(--ds-type-body-2); font-weight: 600; overflow-wrap: anywhere; }
 .sales-steps li[data-state="done"] { color: var(--ds-gray-800); }
+/* 단계 칸 전체가 버튼(눌러 그 단계로 옮긴다). 지금 단계는 누를 수 없다. */
+.sales-steps li { position: relative; }
+.sales-step-button { position: absolute; inset: 0; border-radius: inherit; background: none; border: 0; cursor: pointer; }
+.sales-step-button:disabled { cursor: default; }
+.sales-steps li:has(.sales-step-button:not(:disabled):hover) { border-color: var(--ds-gray-400); }
+.sales-step-button:focus-visible { outline: 2px solid var(--ds-action-primary); outline-offset: 2px; }
 .sales-steps li[data-state="done"] strong { color: var(--ds-text-strong); }
 .sales-steps li[data-state="current"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); }
 .sales-next { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-5); }

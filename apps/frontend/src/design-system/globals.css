@@ -314,6 +314,8 @@ a,
     0 0 0 0.5px rgb(0 0 0 / 0.04),
     0 2px 4px rgb(0 0 0 / 0.18);
   transform: translateX(0);
+  /* shadcn 스위치의 translate-x 클래스(CSS translate 속성)와 겹치면 켜짐에서 두 번 밀려 칸 밖으로 나간다. 위치는 여기 transform 하나로. */
+  translate: none !important;
   transition: transform 0.28s var(--ds-ease-spring);
 }
 [data-slot="switch"][data-size="sm"] [data-slot="switch-thumb"] {
