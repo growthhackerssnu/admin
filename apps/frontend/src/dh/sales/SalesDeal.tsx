@@ -52,9 +52,9 @@ const steps: { key: string; label: string }[] = [
   { key: "after", label: "미팅 후 회신 대기" },
   { key: "won", label: "확정" },
 ];
-const stepIndex: Record<SalesColumn, number> = { contacted: 0, meeting: 2, after: 3, won: 4, lost: -1 };
-// 단계 막대를 눌러 옮길 칸. "회신 받음"과 "미팅 후 회신 대기"는 같은 단계(논의 중)이고 지난 미팅이 있느냐로만 갈린다.
-const stepColumn: SalesColumn[] = ["contacted", "after", "meeting", "after", "won"];
+const stepIndex: Record<SalesColumn, number> = { contacted: 0, replied: 1, meeting: 2, after: 3, won: 4, lost: -1 };
+// 단계 막대를 눌러 옮길 칸.
+const stepColumn: SalesColumn[] = ["contacted", "replied", "meeting", "after", "won"];
 const day = (iso: string) => {
   const d = new Date(iso);
   return `${d.getMonth() + 1}/${d.getDate()}`;
@@ -115,7 +115,7 @@ export function SalesDeal() {
   const meetings = activities.filter((a) => a.type === "meeting").map((a) => a.occurredAt).sort();
   const future = meetings.find((m) => Date.parse(m) > now) ?? null;
   const pastMeeting = [...meetings].reverse().find((m) => Date.parse(m) <= now) ?? null;
-  const column = deal?.column ?? (engagement ? columnOf(engagement.stage, Boolean(future)) : "contacted");
+  const column = deal?.column ?? (engagement ? columnOf(engagement.stage, Boolean(future), Boolean(pastMeeting)) : "contacted");
   const today = board?.today ?? new Date().toISOString().slice(0, 10);
   const contact = crm?.contacts.find((c) => c.id === engagement?.counterpart?.id) ?? null;
   const lastTouch = deal?.lastTouchAt ?? engagement?.startedAt;
@@ -126,8 +126,7 @@ export function SalesDeal() {
   const stepDates: (string | null)[] = engagement
     ? [engagement.startedAt, stageAt("discussing"), future, pastMeeting, stageAt("won")]
     : [];
-  // 논의 중인데 아직 미팅을 안 했으면 "회신 받음"에 있다.
-  const current = column === "after" && !pastMeeting ? 1 : stepIndex[column];
+  const current = stepIndex[column];
 
   const add = async (type: "note" | "call" | "email", body: string, occurredAt: string) => {
     await api.crm.addActivity(id, { type, body: body || null, occurredAt: new Date(occurredAt).toISOString(), location: null, ourAttendeeIds: [], theirAttendeeIds: [] });

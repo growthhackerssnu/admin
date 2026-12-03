@@ -46,7 +46,7 @@ import {
 } from "./salesApi";
 import { useSales } from "./useSales";
 
-const OPEN_COLUMNS: SalesColumn[] = ["contacted", "meeting", "after", "won"];
+const OPEN_COLUMNS: SalesColumn[] = ["contacted", "replied", "meeting", "after", "won"];
 const SHOW = 8;
 // 이 보기에만 있는 빠른 필터. 검색·담당자·우선순위 1–2는 두 보기 공통(SalesToolbar, 주소의 q·owner·prio).
 type Filter = "active" | "inbound" | "repeat";
