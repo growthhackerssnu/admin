@@ -159,7 +159,7 @@ export type CandidateCommand =
   /** 메일 보내기 예약(at: ISO 시각). */
   | { type: "schedule"; at: string }
   | { type: "cancelSchedule" }
-  /** 미배정 큐로 돌려놓는다(검토를 끝내기 전, 메시지 업무가 없을 때). */
+  /** 미배정 큐로 돌려놓는다(보내기 전). 준비한 메시지는 남고 다음 배정 때 먼저 나간다. */
   | { type: "unassign" }
   /** 잘못 누른 발송 완료를 되돌린다. 회신을 기록하기 전, 열린 회차에서만 된다. */
   | { type: "cancelSend" }

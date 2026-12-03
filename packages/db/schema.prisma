@@ -1591,6 +1591,8 @@ model Candidate {
   researchStatus                CandidateResearchStatus? @map("research_status")
   reviewStatus                  CandidateReviewStatus?   @map("review_status")
   reviewOwnerId                 String?                  @map("review_owner_id")
+  // 검토·메시지 준비를 마친 뒤(보내기 전) 미배정으로 돌린 시각. 다음 배정 때 가장 먼저 나간다. 다시 배정하면 비운다.
+  returnedAt                    DateTime?                @map("returned_at")
   reviewOwner                   Member?                  @relation("CandidateReviewOwner", fields: [reviewOwnerId], references: [id])
   selectedContactId             String?                  @map("selected_contact_id")
   selectedContact               Contact?                 @relation("CandidateSelectedContact", fields: [selectedContactId], references: [id])

@@ -45,6 +45,7 @@ export function statusToStage(status: string | null | undefined): PipelineStage 
     case "연락 필요":
     case "회신 대기":
       return "contacted";
+    case "회신 받음":
     case "미팅 예정":
     case "미팅 후 회신 대기":
       return "discussing";
@@ -64,11 +65,12 @@ export function comparableStage(stage: PipelineStage | null): PipelineStage | nu
   return stage;
 }
 
-/** 단계 → 성사 여부. 논의 중은 앞으로의 미팅이 있으면 "미팅 예정", 없으면 "미팅 후 회신 대기". */
-export function stageToStatus(stage: PipelineStage, hasFutureMeeting: boolean): string {
+/** 단계 → 성사 여부. 논의 중은 앞으로의 미팅이 있으면 "미팅 예정", 지난 미팅만 있으면 "미팅 후 회신 대기", 미팅이 없으면 "회신 받음". */
+export function stageToStatus(stage: PipelineStage, hasFutureMeeting: boolean, hasMeeting = true): string {
   if (stage === "won" || stage === "completed") return "확정";
   if (stage === "closed") return "무산";
-  if (stage === "discussing" || hasFutureMeeting) return hasFutureMeeting ? "미팅 예정" : "미팅 후 회신 대기";
+  if (hasFutureMeeting) return "미팅 예정";
+  if (stage === "discussing") return hasMeeting ? "미팅 후 회신 대기" : "회신 받음";
   return "회신 대기";
 }
 
@@ -80,8 +82,7 @@ export const salesColumns = ["contacted", "replied", "meeting", "after", "won", 
 export type SalesColumn = (typeof salesColumns)[number];
 export const salesColumnStatus: Record<SalesColumn, string> = {
   contacted: "회신 대기",
-  // 노션 성사 여부엔 "회신 받음"이 없어 노션에는 "미팅 후 회신 대기"로 쓴다(stageToStatus).
-  replied: "미팅 후 회신 대기",
+  replied: "회신 받음",
   meeting: "미팅 예정",
   after: "미팅 후 회신 대기",
   won: "확정",
@@ -307,12 +308,12 @@ const text = (value: string | null) => (value ? [{ type: "text", text: { content
 
 export function toNotionProperties(
   fields: Partial<SyncFields>,
-  ctx: { hasFutureMeeting: boolean; currentSeasons?: string[]; title?: string; companyPageId?: string | null },
+  ctx: { hasFutureMeeting: boolean; hasMeeting?: boolean; currentSeasons?: string[]; title?: string; companyPageId?: string | null },
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (ctx.title !== undefined) out[PROPS.title] = { title: text(ctx.title) };
   if (ctx.companyPageId) out[PROPS.company] = { relation: [{ id: ctx.companyPageId }] };
-  if (fields.stage) out[PROPS.status] = { status: { name: stageToStatus(fields.stage, ctx.hasFutureMeeting) } };
+  if (fields.stage) out[PROPS.status] = { status: { name: stageToStatus(fields.stage, ctx.hasFutureMeeting, ctx.hasMeeting ?? true) } };
   if (fields.priority !== undefined) out[PROPS.priority] = { select: fields.priority ? { name: priorityLabels[fields.priority] } : null };
   if (fields.quarter) {
     // 시즌은 지난 기록이라 지우지 않고 더한다. 다만 더 늦은 시즌은 뺀다 — 앱은 가장 늦은 시즌을 읽으므로(latestSeason),

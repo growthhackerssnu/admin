@@ -127,10 +127,16 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
         <div className="uw-head-copy"><h1>{candidate.name}</h1><p>{candidate.summary}</p></div>
         {candidate.owner && !owned && <span className="uw-readonly"><PersonName name={candidate.owner.name} photo={candidate.owner.photo} /> · 조회 전용</span>}
         {unassignDialog}
-        {/* 검토를 끝내기 전·메시지 업무가 없을 때만 미배정 큐로 돌려놓을 수 있다. */}
-        {owned && !decided && !candidate.outreachId && !candidate.sent.length && (
+        {/* 보내기 전이면 미배정 큐로 돌려놓을 수 있다(제외로 끝낸 기업 빼고). 준비한 메시지는 그대로 다음 담당자에게 가고, 다음 배정 때 가장 먼저 나간다. */}
+        {owned && !candidate.sent.length && (!decided || candidate.reviewStatus === "approved") && (
           <Button variant="ghost" size="sm" disabled={pending}
-            onClick={async () => { if (await askUnassign("이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있습니다.", "미배정으로 돌리기", "돌려놓기")) void change(candidate, { type: "unassign" }); }}>
+            onClick={async () => {
+              const prepared = decided || Boolean(candidate.outreachId);
+              const text = prepared
+                ? "이 기업을 미배정으로 돌려놓을까요? 준비한 수신자·메시지는 그대로 남고, 다음 배정 때 가장 먼저 다른 팀원에게 넘어갑니다. 예약 발송이 있으면 취소됩니다."
+                : "이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있습니다.";
+              if (await askUnassign(text, "미배정으로 돌리기", "돌려놓기")) void change(candidate, { type: "unassign" });
+            }}>
             미배정으로 돌리기
           </Button>
         )}
