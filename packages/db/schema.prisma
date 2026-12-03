@@ -2500,6 +2500,7 @@ model RecruitApplicant {
   createdAt DateTime       @default(now()) @map("created_at")
   mails     RecruitMail[]
   scores    RecruitScore[]
+  interview RecruitInterview?
 
   @@unique([cohort, email])
   @@map("recruit_applicants")
@@ -2518,6 +2519,23 @@ model RecruitMail {
 
   @@index([applicantId])
   @@map("recruit_mails")
+  @@schema("hr")
+}
+
+// 면접 일정과 면접관(HR 팀장이 지원자마다 배정). 슬롯은 starts_at부터 90분(문제풀이 25 → 면접 50 → 정리 15).
+// 면접관 id는 core.members.id. 배정된 면접관(과 HR 팀장·관리자)만 그 지원자의 면접 점수를 매긴다.
+model RecruitInterview {
+  applicantId String           @id @map("applicant_id")
+  applicant   RecruitApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  startsAt    DateTime?        @map("starts_at")
+  leadId      String?          @map("lead_id")
+  daId        String?          @map("da_id")
+  dsId        String?          @map("ds_id")
+  staffId     String?          @map("staff_id")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  @@index([startsAt])
+  @@map("recruit_interviews")
   @@schema("hr")
 }
 
