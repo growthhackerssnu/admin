@@ -57,7 +57,7 @@ const filterLabels: Record<Filter, string> = {
 };
 
 // ② 파이프라인 — "이번 시즌"(이 화면)과 "전체 기업"(lens=companies, 예전 기업 관리 목록) 두 보기를 가진 한 탭.
-// 이번 시즌은 영업 단계별 컨택 보드다. 카드를 끌어 옮기면 다음 할 일·날짜(무산은 사유·재연락 시점)를 묻는다.
+// 이번 시즌은 영업 단계별 컨택 보드다. 카드를 끌어 옮기면 미팅 예정은 미팅 일시, 무산은 사유·재연락 시점을 묻는다.
 export function SalesPipeline() {
   const role = useAppRole();
   const navigate = useNavigate();
@@ -90,12 +90,11 @@ export function SalesPipeline() {
       (!filters.has("inbound") || d.source === "inbound" || d.source === "referral") &&
       (!filters.has("repeat") || d.repeat),
   );
-  // 칸 안 순서: 기한 지남 → 다음 할 일 없음 → 나머지, 같은 묶음에선 오래 멈춘 곳부터.
-  const rank = (d: Deal) => (d.nextActionDueDate && d.nextActionDueDate < board!.today ? 0 : !d.nextAction ? 1 : 2);
+  // 칸 안 순서: 오래 연락 안 한 곳부터(미팅 예정은 미팅 순).
   const columnDeals = (c: SalesColumn) =>
     visible
       .filter((d) => d.column === c)
-      .sort((a, b) => (c === "meeting" ? (a.nextMeetingAt ?? "").localeCompare(b.nextMeetingAt ?? "") : rank(a) - rank(b) || b.daysSinceTouch - a.daysSinceTouch));
+      .sort((a, b) => (c === "meeting" ? (a.nextMeetingAt ?? "").localeCompare(b.nextMeetingAt ?? "") : b.daysSinceTouch - a.daysSinceTouch));
 
   const startMove = (deal: Deal, column: SalesColumn) => {
     if (deal.column !== column) setMoving({ deal, column });
@@ -171,9 +170,7 @@ export function SalesPipeline() {
           <span className="sales-deal-line">{deal.lostReason ? lostReasonLabels[deal.lostReason] : "사유 미기록"}{deal.recontactOn ? ` · 재연락 ${deal.recontactOn}` : ""}</span>
         ) : deal.column === "meeting" && !deal.researcher ? (
           <span className="sales-deal-line" data-tone="danger">사전조사 담당자 없음</span>
-        ) : (
-          <NextLine deal={deal} today={board!.today} />
-        )}
+        ) : null}
         <span className="sales-deal-meta" title={`${ownersOf(deal).map((o) => o.name).join(", ")} 담당 · ${shortSource[deal.source]}`}>
           <RoundAvatar src={people?.members.find((m) => m.id === deal.owner.id)?.photo} name={deal.owner.name} size={16} />
           <span className="sales-deal-owner">{ownersLabel(deal)}</span>
@@ -226,7 +223,7 @@ export function SalesPipeline() {
           ))}
         </SalesToolbar>
         <p className="sales-muted sales-hint">
-          {board ? `${board.season} 컨택만 보여요(프로젝트가 끝난 건은 "진행 중만"을 끄면 보여요). ` : ""}카드를 끌어 단계를 옮기면 다음 할 일을 바로 물어봐요.
+          {board ? `${board.season} 컨택만 보여요(프로젝트가 끝난 건은 "진행 중만"을 끄면 보여요). ` : ""}카드를 끌어 단계를 옮길 수 있어요.
         </p>
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!board && !error && <Skeleton className="h-80 w-full" />}
@@ -317,20 +314,6 @@ export function SalesPipeline() {
         <ProjectDialog company={project?.company ?? null} quarter={board.season} onClose={() => setProject(null)} onCreated={() => void reload()} />
       )}
     </AppShell>
-  );
-}
-
-/** 카드의 다음 할 일: 두 줄까지 보이고 넘치면 말줄임, 전체는 마우스를 올리면 보인다. */
-function NextLine({ deal, today }: { deal: Deal; today: string }) {
-  // 다음 할 일이 없으면 위 칩("다음 할 일 없음")이 알려 준다.
-  if (!deal.nextAction) return null;
-  return (
-    <span className="sales-deal-next" title={deal.nextAction}>
-      <span className="sales-deal-line sales-clamp">{deal.nextAction}</span>
-      {deal.nextActionDueDate && (
-        <span className="sales-when" data-tone={deal.nextActionDueDate < today ? "danger" : "muted"}>{dueLabel(deal.nextActionDueDate, today)}</span>
-      )}
-    </span>
   );
 }
 

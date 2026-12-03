@@ -41,19 +41,17 @@ describe("사이드바 알림", () => {
   });
 
   it("admin은 전체를 센다", async () => {
-    expect(await getNotificationCounts(member("admin"))).toEqual({ nut: 2, sitePublish: 4, dh: 4, dhSales: 5 });
+    expect(await getNotificationCounts(member("admin"))).toEqual({ nut: 2, sitePublish: 4, dh: 4 });
     expect(db.nutClaim.count.mock.lastCall![0].where).toEqual({ periodId: "2026-2", status: { in: ["review", "approved"] } });
     expect(db.candidate.count.mock.lastCall![0].where.reviewOwnerId).toEqual({ not: null });
-    expect(dueTodayCount.mock.lastCall![0]).toBeUndefined();
     // 본인이 낸 수정 요청은 스스로 승인할 수 없어 빠진다.
     expect(db.editRequest.count.mock.lastCall![0].where).toEqual({ status: "pending", requesterMemberId: { not: "me" } });
   });
 
   it("대외협력 팀원은 내게 배정된 것만, 청구서는 내가 낸 검토 대기만 센다", async () => {
-    expect(await getNotificationCounts(member("acting", "external_member"))).toEqual({ nut: 2, dh: 4, dhSales: 5 });
+    expect(await getNotificationCounts(member("acting", "external_member"))).toEqual({ nut: 2, dh: 4 });
     expect(db.nutClaim.count.mock.lastCall![0].where).toEqual({ periodId: "2026-2", status: "review", memberId: "me" });
     expect(db.candidate.count.mock.lastCall![0].where.reviewOwnerId).toBe("me");
-    expect(dueTodayCount.mock.lastCall![0]).toBe("me");
   });
 
   it("알럼나이는 아무것도 세지 않는다", async () => {

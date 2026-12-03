@@ -25,7 +25,8 @@ const host = (url: string) => {
   }
 };
 
-export function PreResearchCard({
+/** "사전조사" 카드(CompanyProfile)의 "상세 보기" 안: 사전조사봇 결과와 돌리기 버튼. */
+export function PreResearchDetail({
   api,
   engagementId,
   value,
@@ -53,17 +54,17 @@ export function PreResearchCard({
   };
   const r = value;
   return (
-    <section className="sales-card sales-pre" aria-label="사전조사">
-      <div className="sales-next-head">
-        <h2>사전조사</h2>
-        {at && <span className="sales-muted">{new Date(at).toLocaleDateString("ko-KR")} · 자동</span>}
+    <div className="sales-pre" aria-label="상세 사전조사">
+      <div className="sales-pre-head">
+        <strong>상세 사전조사</strong>
+        {at && <span className="sales-muted">사전조사봇 · {new Date(at).toLocaleDateString("ko-KR")}</span>}
         <Button variant="outline" size="sm" disabled={running} onClick={() => void run()}>
           {running ? "조사하는 중…" : r ? "다시 조사" : "사전조사 돌리기"}
         </Button>
       </div>
       {!r ? (
         <p className="sales-muted">
-          미팅 전에 필요한 것만 웹에서 찾아 정리해요(회사·서비스·수익 모델·KPI·프로젝트 아이디어·미팅 질문). 사전조사 담당자를 배정하면 자동으로 한 번 돌아요.
+          미팅 전에 필요한 것만 웹에서 찾아 정리해요(회사·서비스·수익 모델·KPI·프로젝트 아이디어·미팅 질문). 노션 수주 현황 행의 사전조사 템플릿에도 채워요. 한 번에 약 30원.
         </p>
       ) : (
         <div className="sales-pre-body">
@@ -102,6 +103,6 @@ export function PreResearchCard({
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }

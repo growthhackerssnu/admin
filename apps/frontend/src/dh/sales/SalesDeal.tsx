@@ -20,8 +20,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PersonName } from "@/components/ui/person-avatar";
 import { activityLabels, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
-import { AssignDialog, MoveDialog, NextActionDialog, copyText } from "./SalesDialogs";
-import { PreResearchCard } from "./PreResearchCard";
+import { AssignDialog, MoveDialog, copyText } from "./SalesDialogs";
+import { PreResearchDetail } from "./PreResearchCard";
 import { PrioritySelect } from "./SalesParts";
 import { CompanyProfile } from "./CompanyProfile";
 import { CompanyInfoCard, CounterpartPicker, EngagementsCard } from "./CompanyCards";
@@ -62,7 +62,7 @@ const day = (iso: string) => {
 };
 const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 
-// ③ 컨택 상세 — 한 컨택의 단계·다음 할 일·타임라인·담당자·상대 담당자·기업 이력.
+// ③ 컨택 상세 — 한 컨택의 단계·사전조사·타임라인·담당자·상대 담당자·기업 이력.
 // 기업 정보·다른 컨택·활동 기록 고치기·기업 합치기는 수주 관리 기업 탭의 기업 상세에서 한다(링크로 연다).
 export function SalesDeal() {
   const role = useAppRole();
@@ -237,48 +237,13 @@ export function SalesDeal() {
             <div className="sales-columns">
               <div className="sales-main">
                 <div className="sales-card">
-                  <CompanyProfile profile={profile} loading={profile === undefined} />
+                  <CompanyProfile
+                    profile={profile}
+                    loading={profile === undefined}
+                    detail={<PreResearchDetail api={api} engagementId={id} value={engagement.preResearch ?? null} at={engagement.preResearchAt ?? null} onDone={() => void reload()} />}
+                    hasDetail={Boolean(engagement.preResearch)}
+                  />
                 </div>
-                <section className="sales-card sales-next" data-empty={!engagement.nextAction || undefined} aria-label="다음 할 일">
-                  <div className="sales-next-head">
-                    <h2>다음 할 일</h2>
-                    {engagement.nextActionDueDate && (
-                      <span className="sales-when" data-tone={engagement.nextActionDueDate < today ? "danger" : "info"}>
-                        {future && column === "meeting" ? `${meetingLabel(future)} 미팅 · ` : ""}{dueLabel(engagement.nextActionDueDate, today)}
-                      </span>
-                    )}
-                  </div>
-                  {engagement.nextAction ? (
-                    <p className="sales-next-text">{engagement.nextAction}</p>
-                  ) : (
-                    <p className="sales-next-text" data-tone="warning">다음 할 일이 없어요 — 날짜를 정하거나 무산 처리해 주세요.</p>
-                  )}
-                  <div className="sales-actions">
-                    {engagement.nextAction ? (
-                      <>
-                        <Button onClick={() => setDialog("done")}>완료하고 다음 할 일 정하기</Button>
-                        <Button
-                          variant="outline"
-                          onClick={async () => {
-                            const base = engagement.nextActionDueDate && engagement.nextActionDueDate > today ? engagement.nextActionDueDate : today;
-                            await api.patch(id, { nextActionDueDate: addDays(base, 3) }).catch((e) => toast.error(e instanceof Error ? e.message : "미루지 못했습니다."));
-                            await reload();
-                          }}
-                        >
-                          날짜 미루기
-                        </Button>
-                      </>
-                    ) : (
-                      <Button onClick={() => setDialog("plan")}>다음 할 일 정하기</Button>
-                    )}
-                  </div>
-                  <div className="sales-guide-box">
-                    <strong>이 단계에서 할 일</strong>
-                    {stageGuides[column].map((g) => <span key={g}>· {g}</span>)}
-                  </div>
-                </section>
-
-                <PreResearchCard api={api} engagementId={id} value={engagement.preResearch ?? null} at={engagement.preResearchAt ?? null} onDone={() => void reload()} />
                 <section className="sales-card sales-timeline" aria-label="타임라인">
                   <h2>타임라인</h2>
                   {engagement.latestStatus && <TimelineItem tone="muted" title="메모 · 최근 상태" body={engagement.latestStatus} />}
@@ -385,18 +350,6 @@ export function SalesDeal() {
 
       {engagement && (
         <>
-          <NextActionDialog
-            open={dialog === "done" || dialog === "plan"}
-            title={dialog === "done" ? "완료하고 다음 할 일 정하기" : "다음 할 일 정하기"}
-            description={dialog === "done" ? `"${engagement.nextAction}"을(를) 기록으로 남겨요.` : undefined}
-            initial={suggestion}
-            withNote={dialog === "done"}
-            onClose={() => setDialog(null)}
-            onSubmit={async (v) => {
-              await api.complete(id, { nextAction: v.action, nextActionDueDate: v.dueDate, note: v.note || null });
-              await reload();
-            }}
-          />
           <MoveDialog
             open={moveTo !== null}
             company={crm!.company.name}

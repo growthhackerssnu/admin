@@ -121,7 +121,7 @@ export function MoveDialog({
   if (!column) return null;
   const lost = column === "lost";
   const needsMeeting = column === "meeting" && !hasFutureMeeting;
-  const valid = lost ? Boolean(form.lostReason) : (!needsMeeting || form.meetingAt) && form.action.trim() && form.dueDate;
+  const valid = lost ? Boolean(form.lostReason) : !needsMeeting || Boolean(form.meetingAt);
   const submit = async () => {
     if (pending || !valid) return;
     setPending(true);
@@ -129,12 +129,7 @@ export function MoveDialog({
       await onSubmit(
         lost
           ? { column, lostReason: form.lostReason as LostReason, recontactOn: form.recontactOn || null }
-          : {
-              column,
-              nextAction: form.action.trim(),
-              nextActionDueDate: form.dueDate,
-              ...(form.meetingAt ? { meetingAt: new Date(form.meetingAt).toISOString() } : {}),
-            },
+          : { column, ...(form.meetingAt ? { meetingAt: new Date(form.meetingAt).toISOString() } : {}) },
       );
       onClose();
     } catch (e) {
@@ -153,7 +148,9 @@ export function MoveDialog({
               ? "사유와 재연락 시점을 남기면 다음 기수의 재연락 목록으로 넘어가요. 노션 최근 상태에도 사유가 붙어요."
               : column === "after" && hasFutureMeeting
                 ? "남아 있던 미팅은 지금 끝난 것으로 기록해요."
-                : "옮긴 뒤 할 일과 날짜를 정해 주세요."}
+                : column === "meeting"
+                  ? "미팅 일시를 적어 주세요."
+                  : "이 단계로 옮겨요."}
           </DialogDescription>
         </DialogHeader>
         <form className="crm-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
@@ -184,14 +181,6 @@ export function MoveDialog({
                   <Input id="sales-meeting" type="datetime-local" min={localDateTime()} value={form.meetingAt} onChange={(e) => setForm({ ...form, meetingAt: e.target.value })} />
                 </Field>
               )}
-              <Field>
-                <FieldLabel htmlFor="sales-move-next" required>다음 할 일</FieldLabel>
-                <Input id="sales-move-next" maxLength={500} value={form.action} onChange={(e) => setForm({ ...form, action: e.target.value })} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="sales-move-due" required>날짜</FieldLabel>
-                <Input id="sales-move-due" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
-              </Field>
             </>
           )}
           <DialogFooter>

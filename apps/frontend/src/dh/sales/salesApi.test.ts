@@ -20,14 +20,14 @@ describe("수주 관리 표시", () => {
     expect(whenOf(deal(), "2026-11-30")).toEqual({ text: "어제까지 · 마지막 연락 9일 전", tone: "danger" });
     expect(whenOf(deal({ nextActionDueDate: "2026-11-30" }), "2026-11-30").tone).toBe("warning");
   });
-  it("chips: 기한 지남 red, 다음 할 일 없음 yellow", () => {
-    expect(cardChip(deal(), "2026-11-30")).toEqual({ text: "기한 지남", tone: "danger" });
-    expect(cardChip(deal({ nextAction: null, nextActionDueDate: null }), "2026-11-30")).toEqual({ text: "다음 할 일 없음", tone: "warning" });
+  it("chips: 할 일 칩은 없고 미팅 예정만", () => {
+    expect(cardChip(deal(), "2026-11-30")).toBeNull();
     expect(cardChip(deal({ column: "won" }), "2026-11-30")).toBeNull();
   });
   it("uses the same column rule as the server (Notion 성사 여부)", () => {
     expect(columnOf("discussing", true)).toBe("meeting");
     expect(columnOf("discussing", false)).toBe("after");
+    expect(columnOf("discussing", false, false)).toBe("replied");
     expect(columnOf("contacted", true)).toBe("meeting");
     expect(columnOf("completed", false)).toBe("won");
     expect(columnOf("closed", true)).toBe("lost");

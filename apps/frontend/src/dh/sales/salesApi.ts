@@ -189,14 +189,9 @@ export function actionOf(deal: Deal) {
   if (deal.section === "stale" || !deal.nextAction) return "다음 할 일이 없어요 — 날짜를 정하거나 무산 처리";
   return deal.nextAction;
 }
-/** 카드 칩: 기한 지남(빨강) · 다음 할 일 없음(노랑) · 날짜. */
-export function cardChip(deal: Deal, today: string): { text: string; tone: "danger" | "warning" | "info" | "neutral" } | null {
-  if (deal.column === "lost" || deal.column === "won") return null;
+/** 카드 칩: 미팅 예정이면 미팅 일시. */
+export function cardChip(deal: Deal, _today: string): { text: string; tone: "danger" | "warning" | "info" | "neutral" } | null {
   if (deal.column === "meeting" && deal.nextMeetingAt) return { text: meetingLabel(deal.nextMeetingAt).replace(/ \(.\)/, ""), tone: "info" };
-  if (deal.nextActionDueDate && deal.nextActionDueDate < today) return { text: "기한 지남", tone: "danger" };
-  if (deal.column === "after" && deal.section === "after") return { text: "후속 메일 안 감", tone: "warning" };
-  if (!deal.nextAction) return { text: "다음 할 일 없음", tone: "warning" };
-  if (deal.nextActionDueDate) return { text: `${shortDay(deal.nextActionDueDate).replace(/ \(.\)/, "")} 할 일`, tone: "neutral" };
   return null;
 }
 /** 서버 salesColumn과 같은 규칙(노션 성사 여부와 맞춘 칸). */

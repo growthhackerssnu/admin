@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import type { CompanyProfileData } from "./salesApi";
@@ -28,15 +28,27 @@ const dayOf = (iso: string) => {
 };
 
 /**
- * 기업 상세 맨 위 "이 기업은": 대협봇이 채운 한 줄 소개·홈페이지·산업과 가장 최근 사전조사(무엇을 파나·누구에게 …)를
+ * 기업 상세 맨 위 "사전조사"(예전 이름 "이 기업은"): 대협봇이 채운 한 줄 소개·홈페이지·산업과 가장 최근 사전조사(무엇을 파나·누구에게 …)를
  * 출처 링크와 함께 보여 준다. 읽기 전용. 서버: GET /companies/{id}/history의 profile.
  */
-export function CompanyProfile({ profile, loading = false }: { profile: CompanyProfileData | null | undefined; loading?: boolean }) {
+export function CompanyProfile({
+  profile,
+  loading = false,
+  detail,
+  hasDetail = false,
+}: {
+  profile: CompanyProfileData | null | undefined;
+  loading?: boolean;
+  /** "상세 보기"로 펼치는 상세 사전조사(컨택 상세만). */
+  detail?: ReactNode;
+  hasDetail?: boolean;
+}) {
   const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(false);
   if (loading && !profile)
     return (
-      <section className="cp" aria-label="이 기업은" aria-busy>
-        <h2 className="cp-title">이 기업은</h2>
+      <section className="cp" aria-label="사전조사" aria-busy>
+        <h2 className="cp-title">사전조사</h2>
         <p className="sales-muted">불러오는 중…</p>
       </section>
     );
@@ -49,9 +61,9 @@ export function CompanyProfile({ profile, loading = false }: { profile: CompanyP
   const shown = all ? claims : claims.slice(0, SHOW);
   const others = (p?.sources ?? []).filter((s) => !s.cited);
   return (
-    <section className="cp" aria-label="이 기업은">
+    <section className="cp" aria-label="사전조사">
       <header className="cp-head">
-        <h2 className="cp-title">이 기업은</h2>
+        <h2 className="cp-title">사전조사</h2>
         {p?.researchedAt && <span className="sales-muted">대협봇 사전조사 · {dayOf(p.researchedAt)}</span>}
         {p?.website && (
           <a className="cp-site" href={p.website} target="_blank" rel="noreferrer" title={p.website}>
@@ -63,7 +75,7 @@ export function CompanyProfile({ profile, loading = false }: { profile: CompanyP
       {empty ? (
         <p className="cp-empty">
           아직 이 기업을 설명하는 정보가 없어요. 신규 기업 발굴에서 대협봇이 조사하면 여기에 무엇을 하는 회사인지 채워져요.
-          미팅 전이라면 사전조사 담당자를 배정해 주세요.
+          미팅 전이라면 아래 상세 보기에서 사전조사봇을 돌려 보세요.
         </p>
       ) : (
         <>
@@ -113,6 +125,14 @@ export function CompanyProfile({ profile, loading = false }: { profile: CompanyP
               {p!.missing.length > 0 && <span>조사에서 못 찾은 것: {p!.missing.join(" · ")}</span>}
             </div>
           )}
+        </>
+      )}
+      {detail && (
+        <>
+          <button type="button" className="cp-more cp-detail-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "상세 접기" : hasDetail ? "상세 보기" : "상세 사전조사 보기"}
+          </button>
+          {open && <div className="cp-detail">{detail}</div>}
         </>
       )}
     </section>
