@@ -180,3 +180,9 @@ img[data-external-link] { cursor: pointer; }
 }
 .ghs-mention span { text-decoration: underline; text-decoration-color: rgba(0, 0, 0, 0.35); text-underline-offset: 3px; }
 .ghs-mention:hover span { text-decoration-color: currentColor; }
+
+/* 알럼나이의 한마디 등: 편집기가 사진을 왼쪽 띄움(fr-fil)으로 넣는다. 예전 글은 빈 줄을 잔뜩 넣어 이름을 사진 아래로
+   밀었는데, 빈 줄이 적은 글은 이름·직함이 사진 옆으로 끼어들어 깨진다. 사진 줄이 띄운 사진을 감싸게 해 늘 아래에서 시작한다. */
+.head_title > div:has(> img.fr-fil) { display: flow-root; }
+/* 그 빈 줄 밀어내기는 이제 필요 없다 — 빈 줄은 두 줄까지만 보인다(사진과 이름 사이 간격이 사람마다 같게). */
+.head_title > div:has(> br:only-child) + div:has(> br:only-child) + div:has(> br:only-child) { display: none; }
