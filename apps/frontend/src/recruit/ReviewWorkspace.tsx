@@ -46,7 +46,7 @@ function TextView({ url, name }: { url: string; name: string }) {
           {name} — 앞 {MAX_TEXT_LINES}줄만 보여 줍니다(전체 {lines.length.toLocaleString()}줄).
         </p>
       )}
-      <pre className="nb-src recruit-review__text">{lines.slice(0, MAX_TEXT_LINES).join("\n")}</pre>
+      <pre className="quest-cell-code recruit-review__text">{lines.slice(0, MAX_TEXT_LINES).join("\n")}</pre>
     </>
   );
 }

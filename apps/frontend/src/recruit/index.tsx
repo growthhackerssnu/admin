@@ -17,21 +17,26 @@ import {
   ApiClientError,
   getRecruitApplicant,
   getRecruitBoard,
+  purgeRecruit,
+  saveRecruitDecision,
   saveRecruitScore,
   saveRecruitSetting,
   syncRecruitMail,
   type RecruitApplicantDetail,
   type RecruitApplicantRow,
+  type RecruitDecision,
   type RecruitBoard,
   type RecruitCriterion,
   type RecruitSetting,
   type RecruitSchedule,
   type RecruitStage,
   type RecruitTrack,
+  type RecruitVerdict,
 } from "../hr/lib/api";
 import { AssignPane, MyQuestions } from "./GradeByQuestion";
 import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
 import { Timetable } from "./Timetable";
+import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import "./recruit.css";
 
 // /hr/recruit — 지원자 검토. recruit@ghsnu.com으로 온 지원 메일을 서버가 지원자별로 묶어 둔다(apps/backend/src/hr/lib/recruit.ts).
@@ -44,6 +49,9 @@ type DocView = "mine" | "applicants" | "assign";
 // 면접 채점 탭 안의 보기: 타임테이블(일시·면접관) / 지원자별 채점
 type InterviewView = "timetable" | "applicants";
 const STAGE_OF: Partial<Record<Tab, RecruitStage>> = { document: "서류", interview: "면접" };
+
+export const VERDICTS: RecruitVerdict[] = ["찬성", "보류", "반대"];
+export const VERDICT_KEY: Record<RecruitVerdict, string> = { 찬성: "yes", 보류: "hold", 반대: "no" };
 
 /** 지원자 전형에 맞는 항목: 공통 + 그 전형(백엔드 criteriaFor와 같다). */
 const criteriaFor = (criteria: RecruitCriterion[], track: RecruitTrack | null) => criteria.filter((c) => !c.track || c.track === track);
@@ -68,6 +76,10 @@ export default function Recruit() {
   const selected = params.get("a");
   const docView = (params.get("view") as DocView) || "mine";
   const interviewView = (params.get("iview") as InterviewView) || "timetable";
+  // DA·DS는 따로 뽑으므로 따로 본다(전체/DA/DS). 모든 탭에 같이 걸린다.
+  const trackFilter = params.get("track") as RecruitTrack | null;
+  const { confirm, dialog } = useConfirmation();
+  const [purging, setPurging] = useState(false);
 
   function load() {
     if (!token) return;
@@ -80,9 +92,11 @@ export default function Recruit() {
     else load();
   }, [session, cohort]);
 
-  const go = (next: { tab?: Tab; a?: string | null; view?: DocView; iview?: InterviewView }) =>
+  const go = (next: { tab?: Tab; a?: string | null; view?: DocView; iview?: InterviewView; track?: RecruitTrack | "all" }) =>
     setParams(
       (p) => {
+        if (next.track === "all") p.delete("track");
+        else if (next.track) p.set("track", next.track);
         if (next.tab) p.set("tab", next.tab);
         if (next.view) p.set("view", next.view);
         if (next.iview) p.set("iview", next.iview);
@@ -119,6 +133,31 @@ export default function Recruit() {
     );
   if (!board || !token) return <LoadingScreen />;
   const setting = board.setting;
+  const allBoard = board;
+  const count = (t: RecruitTrack) => allBoard.applicants.filter((a) => a.track === t).length;
+  const view: RecruitBoard = trackFilter ? { ...board, applicants: board.applicants.filter((a) => a.track === trackFilter) } : board;
+
+  async function purge() {
+    if (!token) return;
+    const ok = await confirm({
+      title: `${setting.cohort}기 리크루팅 기록을 모두 삭제할까요?`,
+      description: `지원자 ${allBoard.applicants.length}명의 지원 메일, 첨부 파일, 서류·면접 점수, 면접 일정, 최종 결정을 모두 지웁니다. 되돌릴 수 없습니다. 평가 항목·비중 설정은 남깁니다.`,
+      okText: "모두 삭제",
+      danger: true,
+    });
+    if (!ok) return;
+    setPurging(true);
+    try {
+      const result = await purgeRecruit(setting.cohort, token);
+      toast.success(`지원자 ${result.applicants}명, 파일 ${result.files}개를 삭제했습니다.`);
+      go({ a: null });
+      load();
+    } catch (e) {
+      toast.error(errorText(e, "삭제하지 못했습니다."));
+    } finally {
+      setPurging(false);
+    }
+  }
 
   return (
     <AppShell role={role} current="recruit">
@@ -126,9 +165,16 @@ export default function Recruit() {
         <PageHeader
           eyebrow="HR"
           title="지원자 검토"
-          subtitle={`${setting.cohort}기 모집 · 지원자 ${board.applicants.length}명`}
+          subtitle={`${setting.cohort}기 모집 · 지원자 ${board.applicants.length}명 (DA ${count("DA")} · DS ${count("DS")})`}
           actions={
             <div className="recruit-actions">
+              <div className="recruit-track" role="tablist" aria-label="전형">
+                {(["all", "DA", "DS"] as const).map((t) => (
+                  <button key={t} type="button" role="tab" aria-selected={(trackFilter ?? "all") === t} className="recruit-review__tab" onClick={() => go({ track: t, a: null })}>
+                    {t === "all" ? "전체" : `${t} ${count(t)}`}
+                  </button>
+                ))}
+              </div>
               {board.cohorts.length > 1 && (
                 <select
                   className="recruit-cohort"
@@ -190,16 +236,18 @@ export default function Recruit() {
                   </div>
                 )}
                 {t === "interview" && interviewView === "timetable" ? (
-                  <Timetable board={board} token={token} onSaved={load} />
+                  <Timetable board={view} token={token} onSaved={load} />
                 ) : t === "document" && docView === "mine" ? (
-                  <MyQuestions board={board} token={token} onSaved={load} />
+                  <MyQuestions board={view} token={token} onSaved={load} />
                 ) : t === "document" && docView === "assign" && board.canEditSettings ? (
-                  <AssignPane board={board} token={token} onSaved={load} />
+                  <AssignPane board={view} token={token} onSaved={load} />
+                ) : t === "applicants" ? (
+                  <Overview board={view} token={token} selected={selected} onSelect={(a) => go({ a })} onSaved={load} />
                 ) : (
                 <ApplicantsPane
                   tab={t}
                   token={token}
-                  board={board}
+                  board={view}
                   setting={setting}
                   selected={selected}
                   onSelect={(a) => go({ a })}
@@ -215,10 +263,153 @@ export default function Recruit() {
               canEdit={board.canEditSettings}
               onSaved={load}
             />
+            {board.canPurge && (
+              <section className="recruit-danger">
+                <h3>리크루팅 기록 삭제</h3>
+                <p className="recruit-sub">
+                  선발이 끝나면 지원자 개인정보를 폐기합니다. {setting.cohort}기 지원 메일·첨부 파일·점수·면접 일정·최종 결정을 한 번에 지웁니다.
+                  메일함의 지원 메일은 다시 가져오지 않습니다. HR 팀장만 할 수 있습니다.
+                </p>
+                <Button danger onClick={purge} disabled={purging || !board.applicants.length}>
+                  <Trash2Icon className="size-4" aria-hidden /> {purging ? "삭제 중…" : `${setting.cohort}기 기록 모두 삭제`}
+                </Button>
+              </section>
+            )}
           </TabsContent>
         </Tabs>
+        {dialog}
       </main>
     </AppShell>
+  );
+}
+
+// ---------- 지원자 탭: 한눈에 보기 ----------
+
+const DECISIONS: RecruitDecision[] = ["서류 불합격", "면접 불합격", "최종 합격"];
+const ROLE_LABEL = { lead: "Lead", da: "DA", ds: "DS", staff: "Staff" } as const;
+
+function Overview({
+  board,
+  token,
+  selected,
+  onSelect,
+  onSaved,
+}: {
+  board: RecruitBoard;
+  token: string;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  onSaved: () => void;
+}) {
+  const name = new Map([...board.interviewers, ...board.graders].map((m) => [m.id, m.displayName]));
+  // 최종 점수 높은 순, 없으면 받은 순
+  const rows = [...board.applicants].sort((a, b) => (b.final ?? -1) - (a.final ?? -1) || a.lastMailAt.localeCompare(b.lastMailAt));
+  const open = board.applicants.find((a) => a.id === selected);
+
+  async function decide(row: RecruitApplicantRow, decision: RecruitDecision | null) {
+    try {
+      await saveRecruitDecision(row.id, decision, token);
+      toast.success(`${row.name}: ${decision ?? "결정 지움"}`);
+      onSaved();
+    } catch (e) {
+      toast.error(errorText(e, "최종 의견을 저장하지 못했습니다."));
+    }
+  }
+
+  if (!rows.length)
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>아직 들어온 지원 메일이 없습니다. recruit@ghsnu.com 메일은 10분마다 들어옵니다.</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
+    );
+  return (
+    <>
+      <div className="overview__scroll">
+        <table className="recruit-list overview">
+          <thead>
+            <tr>
+              <th>이름</th>
+              <th>이메일</th>
+              <th>받은 때</th>
+              <th>서류 점수</th>
+              <th title="면접관마다 후한 정도를 맞춘 점수(같은 지원자를 본 다른 면접관과 비교)">면접 점수(보정)</th>
+              <th>면접관 의견</th>
+              <th>최종 의견</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id} className={row.id === selected ? "is-selected" : undefined} onClick={() => onSelect(row.id)}>
+                <td>
+                  <div className="recruit-name">
+                    {row.name}
+                    <span className="recruit-badge recruit-badge--track">{row.track ?? "전형?"}</span>
+                  </div>
+                </td>
+                <td className="recruit-sub">{row.email}</td>
+                <td className="recruit-sub">{fmtDate(row.lastMailAt)}</td>
+                <td>{row.document.average === null ? <span className="recruit-sub">{row.document.done}/{row.document.total}항목</span> : fmtScore(row.document.average)}</td>
+                <td title={row.interview.raw === null ? undefined : `원점수 ${fmtScore(row.interview.raw)}`}>{fmtScore(row.interview.average)}</td>
+                <td>
+                  <span className="verdict-dots">
+                    {(row.verdicts.length ? row.verdicts : Array.from({ length: 4 }, () => ({ role: null, graderId: null, verdict: null }))).map((v, i) => (
+                      <span
+                        key={i}
+                        className={`verdict-dot${v.verdict ? ` verdict--${VERDICT_KEY[v.verdict]}` : ""}`}
+                        title={`${v.role ? `${ROLE_LABEL[v.role]} ` : ""}${v.graderId ? (name.get(v.graderId) ?? "") : "미배정"}: ${v.verdict ?? "아직"}`}
+                      />
+                    ))}
+                  </span>
+                </td>
+                <td onClick={(e) => e.stopPropagation()}>
+                  {board.canEditSettings ? (
+                    <select
+                      className={`recruit-cohort overview__decision${row.decision ? ` decision--${DECISIONS.indexOf(row.decision)}` : ""}`}
+                      value={row.decision ?? ""}
+                      onChange={(e) => void decide(row, (e.target.value || null) as RecruitDecision | null)}
+                      aria-label={`${row.name} 최종 의견`}
+                    >
+                      <option value="">–</option>
+                      {DECISIONS.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className={row.decision ? `decision--${DECISIONS.indexOf(row.decision)}` : "recruit-sub"}>{row.decision ?? "–"}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Sheet open={!!open} onOpenChange={(next) => !next && onSelect(null)}>
+        <SheetContent side="right" className="overview-sheet" aria-describedby={undefined}>
+          <SheetHeader className="sr-only">
+            <SheetTitle>{open?.name}</SheetTitle>
+          </SheetHeader>
+          {open && (
+            <div className="overview-sheet__body">
+              <ApplicantDetail
+                key={open.id}
+                id={open.id}
+                token={token}
+                setting={board.setting}
+                canEdit={board.canEdit}
+                me={board.me}
+                lead={board.canEditSettings}
+                schedule={open.schedule}
+                onSaved={onSaved}
+              />
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
 
@@ -529,6 +720,9 @@ function ScoreForm({
     Object.fromEntries(criteria.map((c) => [c.id, mine?.scores[c.id]?.toString() ?? ""])),
   );
   const [comment, setComment] = useState(mine?.comment ?? "");
+  // 면접은 맨 끝에 최종 의견(찬성·보류·반대)을 꼭 고른다
+  const [verdict, setVerdict] = useState<RecruitVerdict | null>(mine?.verdict ?? null);
+  const needVerdict = stage === "면접" && !verdict;
   const [saving, setSaving] = useState(false);
   const total = criteria.reduce((sum, c) => sum + (Number(values[c.id]) || 0), 0);
   const max = criteria.reduce((sum, c) => sum + c.max, 0);
@@ -545,7 +739,7 @@ function ScoreForm({
         if (v !== "") scores[c.id] = Number(v);
         else if (typeof mine?.scores[c.id] === "number") scores[c.id] = null;
       }
-      onSaved(await saveRecruitScore(detail.id, { stage, scores, comment }, token));
+      onSaved(await saveRecruitScore(detail.id, { stage, scores, comment, ...(stage === "면접" ? { verdict } : {}) }, token));
       toast.success(`${detail.name}님 ${stage} 점수를 저장했습니다.`);
     } catch (e) {
       toast.error(errorText(e, "점수를 저장하지 못했습니다."));
@@ -584,7 +778,19 @@ function ScoreForm({
             합계 {total} / {max}
           </div>
           <Textarea placeholder="코멘트" value={comment} onChange={(event) => setComment(event.target.value)} />
-          <Button type="primary" onClick={save} disabled={saving || invalid}>
+          {stage === "면접" && (
+            <div className="verdict-pick" role="radiogroup" aria-label="최종 의견">
+              <span>최종 의견</span>
+              {VERDICTS.map((v) => (
+                <button key={v} type="button" role="radio" aria-checked={verdict === v} className={`verdict-pick__opt verdict--${VERDICT_KEY[v]}`} onClick={() => setVerdict(v)}>
+                  <span className="verdict-dot" aria-hidden />
+                  {v}
+                </button>
+              ))}
+            </div>
+          )}
+          {needVerdict && <p className="recruit-sub">최종 의견을 골라야 저장할 수 있습니다.</p>}
+          <Button type="primary" onClick={save} disabled={saving || invalid || needVerdict}>
             저장
           </Button>
         </div>
@@ -595,6 +801,7 @@ function ScoreForm({
           {others.map((s) => (
             <li key={s.graderId}>
               <strong>{s.graderName}</strong>{" "}
+              {s.verdict && <span className={`verdict-tag verdict--${VERDICT_KEY[s.verdict]}`}><span className="verdict-dot" aria-hidden />{s.verdict}</span>}{" "}
               <span className="recruit-sub">
                 {criteria.reduce((sum, c) => sum + (s.scores[c.id] ?? 0), 0)} / {max}
               </span>

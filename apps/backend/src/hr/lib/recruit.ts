@@ -6,6 +6,7 @@ import { loadOperatingCohort } from "@/pr/site";
 import { getAttachment, getMessage, listInboxSince, type GmailPart } from "@/dh/lib/mailTriage/gmail";
 import { emailOf, parseMessage } from "@/dh/lib/mailTriage/parse";
 import { ApiError } from "./errors";
+import { memberPeople } from "./memberPhotos";
 import { getStorageAdminClient } from "./profileImage";
 import { canEditQuests, parseInput } from "./questDrafts";
 import { requireQuestAccess } from "./quests";
@@ -23,6 +24,9 @@ export type Track = (typeof TRACKS)[number];
 /** track이 없으면 공통 항목(DA·DS 모두 채점). */
 export type Criterion = { id: string; name: string; max: number; track?: Track | null };
 /** from: zip에서 푼 파일이면 그 zip 이름. name은 zip 안 경로(맨 위 폴더 하나는 뗀다). */
+export const VERDICTS = ["찬성", "보류", "반대"] as const;
+export const DECISIONS = ["서류 불합격", "면접 불합격", "최종 합격"] as const;
+
 export type RecruitAttachment = { name: string; path: string; contentType: string; size: number; from?: string };
 
 const RECRUIT_ADDRESS = process.env.RECRUIT_ADDRESS?.trim() || "recruit@ghsnu.com";
@@ -42,6 +46,9 @@ export function requireRecruitSettingsEditor(member: MemberWithOpsRoles) {
   requireRecruitAccess(member);
   if (!canEditRecruitSettings(member)) throw new ApiError("FORBIDDEN", "모집 설정은 관리자와 HR 팀장만 바꿀 수 있습니다.");
 }
+// 기록 전체 삭제는 HR 팀장만(관리자 계정도 안 된다).
+export const canPurgeRecruit = (member: MemberWithOpsRoles) => hasOpsRole(member, "hr_lead");
+
 export function requireRecruitEditor(member: MemberWithOpsRoles) {
   requireRecruitAccess(member);
   if (!canEditRecruit(member)) throw new ApiError("FORBIDDEN", "채점과 설정은 관리자와 HR팀만 할 수 있습니다.");
@@ -83,6 +90,48 @@ export function stageScore(rows: ScoreRow[], criteria: Criterion[]) {
   return { average: criteria.length && done === criteria.length && max > 0 ? (sum / max) * 100 : null, graders, done, total: criteria.length };
 }
 
+// --- 면접 점수 보정 ---
+// 면접관마다 후한 정도가 다르고 모든 지원자를 보지 않는다. 그래서 "같은 지원자를 본 다른 면접관보다 몇 점 높게/낮게 주는가"
+// (같은 패널 안 차이)로 면접관의 치우침을 잰다 — 지원자 실력 차이가 섞이지 않는다. 몇 번 안 본 면접관은 치우침을 덜 믿도록
+// 0 쪽으로 당긴다(SHRINK명을 더 본 것처럼). 보정 점수 = 면접관별 (원점수 − 치우침)의 평균.
+export const SHRINK = 2;
+
+type GraderPercent = { applicantId: string; graderId: string; percent: number };
+
+/** 면접관별 치우침(점, 100점 기준). 같은 지원자를 둘 이상이 본 경우만 센다. */
+export function interviewerBias(rows: GraderPercent[]) {
+  const byApplicant = new Map<string, GraderPercent[]>();
+  for (const r of rows) byApplicant.set(r.applicantId, [...(byApplicant.get(r.applicantId) ?? []), r]);
+  const sum = new Map<string, number>();
+  const count = new Map<string, number>();
+  for (const panel of byApplicant.values()) {
+    if (panel.length < 2) continue;
+    const total = panel.reduce((a, r) => a + r.percent, 0);
+    for (const r of panel) {
+      const others = (total - r.percent) / (panel.length - 1);
+      sum.set(r.graderId, (sum.get(r.graderId) ?? 0) + (r.percent - others));
+      count.set(r.graderId, (count.get(r.graderId) ?? 0) + 1);
+    }
+  }
+  const bias = new Map<string, { bias: number; n: number }>();
+  for (const [id, s] of sum) bias.set(id, { bias: s / ((count.get(id) ?? 0) + SHRINK), n: count.get(id) ?? 0 });
+  return bias;
+}
+
+/** 지원자별 면접 원점수(면접관 평균)와 보정 점수. */
+export function calibrateInterviews(rows: GraderPercent[]) {
+  const bias = interviewerBias(rows);
+  const out = new Map<string, { raw: number; calibrated: number }>();
+  const byApplicant = new Map<string, GraderPercent[]>();
+  for (const r of rows) byApplicant.set(r.applicantId, [...(byApplicant.get(r.applicantId) ?? []), r]);
+  for (const [id, panel] of byApplicant) {
+    const raw = panel.reduce((a, r) => a + r.percent, 0) / panel.length;
+    const calibrated = panel.reduce((a, r) => a + (r.percent - (bias.get(r.graderId)?.bias ?? 0)), 0) / panel.length;
+    out.set(id, { raw, calibrated: Math.max(0, Math.min(100, calibrated)) });
+  }
+  return { scores: out, bias };
+}
+
 /** 단계별 점수와 비중을 곱한 최종 점수. 최종은 두 단계 점수가 다 있을 때만(비중이 0인 단계는 없어도 된다). */
 export function summarize(rows: ScoreRow[], setting: SettingView, track: string | null = null) {
   const stage = (name: Stage) =>
@@ -121,6 +170,8 @@ export type SettingView = {
   interviewCriteria: Criterion[];
   /** 서류 항목별 채점자 { 항목 id: 회원 id[] }. 비어 있으면 그 항목은 HR팀 누구나 채점한다. */
   documentAssignments: Record<string, string[]>;
+  /** 기록을 모두 지운 때 */
+  purgedAt: Date | null;
 };
 
 const CriterionInput = z.object({
@@ -149,6 +200,7 @@ type SettingRow = {
   documentCriteria: unknown;
   interviewCriteria: unknown;
   documentAssignments: unknown;
+  purgedAt?: Date | null;
 };
 const toView = (row: SettingRow, saved = true): SettingView => ({
   cohort: row.cohort,
@@ -161,6 +213,7 @@ const toView = (row: SettingRow, saved = true): SettingView => ({
   documentCriteria: (row.documentCriteria ?? []) as Criterion[],
   interviewCriteria: (row.interviewCriteria ?? []) as Criterion[],
   documentAssignments: (row.documentAssignments ?? {}) as Record<string, string[]>,
+  purgedAt: row.purgedAt ?? null,
 });
 
 /** 그 기수(기본: 모집 기수) 설정. 저장한 적이 없으면 기본값. */
@@ -192,11 +245,19 @@ export async function saveSetting(body: unknown): Promise<SettingView> {
 
 /** 채점할 수 있는 사람(배정 후보): HR 팀장·팀원. */
 export async function graderCandidates() {
-  return prisma.member.findMany({
-    where: { active: true, opsRoles: { some: { opsRole: { in: ["hr_lead", "hr_member"] } } } },
-    select: { id: true, displayName: true },
-    orderBy: { displayName: "asc" },
-  });
+  return withPhotos(
+    await prisma.member.findMany({
+      where: { active: true, opsRoles: { some: { opsRole: { in: ["hr_lead", "hr_member"] } } } },
+      select: { id: true, displayName: true },
+      orderBy: { displayName: "asc" },
+    }),
+  );
+}
+
+/** 이름 옆 동그란 사진(그핵드인 프로필). 못 찾으면 null — 화면은 이름 첫 글자. */
+async function withPhotos(members: { id: string; displayName: string }[]) {
+  const people = await memberPeople(members.map((m) => m.id)).catch(() => new Map());
+  return members.map((m) => ({ ...m, photo: people.get(m.id)?.photo ?? null }));
 }
 
 export const AssignmentsInput = z.object({ assignments: z.record(z.string().max(40), z.array(z.string().max(40)).max(50)) });
@@ -214,7 +275,7 @@ export async function saveAssignments(body: unknown) {
     if (unique.some((m) => !people.has(m))) throw new ApiError("VALIDATION_ERROR", "HR 팀장·팀원만 배정할 수 있습니다.");
     if (unique.length) clean[id] = unique;
   }
-  const { cohort, saved: _saved, ...rest } = setting;
+  const { cohort, saved: _saved, purgedAt: _purged, ...rest } = setting;
   const row = await prisma.recruitSetting.upsert({
     where: { cohort },
     create: { cohort, ...rest, documentAssignments: clean },
@@ -237,7 +298,19 @@ const ROLE_FIELD = { lead: "leadId", da: "daId", ds: "dsId", staff: "staffId" } 
 
 /** 면접관 후보: 지금 활동 중인 학회원(acting). */
 export async function interviewerCandidates() {
-  return prisma.member.findMany({ where: { active: true, role: "acting" }, select: { id: true, displayName: true }, orderBy: { displayName: "asc" } });
+  return withPhotos(
+    await prisma.member.findMany({ where: { active: true, role: "acting" }, select: { id: true, displayName: true }, orderBy: { displayName: "asc" } }),
+  );
+}
+
+export const DecisionInput = z.object({ decision: z.enum(DECISIONS).nullable() });
+/** 최종 결정(HR 팀장·관리자). */
+export async function saveDecision(applicantId: string, body: unknown) {
+  const { decision } = parseInput(DecisionInput, body);
+  const found = await prisma.recruitApplicant.findUnique({ where: { id: applicantId }, select: { id: true } });
+  if (!found) throw new ApiError("NOT_FOUND", "지원자를 찾을 수 없습니다.");
+  await prisma.recruitApplicant.update({ where: { id: applicantId }, data: { decision } });
+  return { decision };
 }
 
 export const InterviewInput = z.object({
@@ -296,19 +369,42 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
       name: true,
       email: true,
       track: true,
+      decision: true,
       createdAt: true,
       mails: { select: { receivedAt: true, attachments: true }, orderBy: { receivedAt: "desc" } },
-      scores: { select: { stage: true, scores: true, graderId: true } },
+      scores: { select: { stage: true, scores: true, graderId: true, verdict: true } },
       interview: { select: { startsAt: true, leadId: true, daId: true, dsId: true, staffId: true } },
     },
   });
+  // 면접 보정: 지원자마다 면접관별 100점 환산 점수를 모아 면접관 치우침을 잰다
+  const interviewPercents = rows.flatMap((row) =>
+    row.scores
+      .filter((s) => s.stage === "면접")
+      .map((s) => ({ applicantId: row.id, graderId: s.graderId, percent: percent(s.scores, criteriaFor(setting.interviewCriteria, row.track)) }))
+      .filter((r): r is GraderPercent => r.percent !== null),
+  );
+  const calibration = calibrateInterviews(interviewPercents);
   const applicants = rows.map((row) => {
     const document = row.scores.filter((s) => s.stage === "서류");
     const mine = (document.find((s) => s.graderId === member.id)?.scores ?? {}) as Record<string, number>;
-    // 항목별 채점자 수(누가 몇 명 매겼는지) — 문제별 진행 현황용
-    const counts: Record<string, number> = {};
+    // 항목별로 누가 매겼는지 — 문제별 진행·채점한 사람 사진용
+    const gradedBy: Record<string, string[]> = {};
     for (const s of document)
-      for (const [k, v] of Object.entries((s.scores ?? {}) as Record<string, unknown>)) if (typeof v === "number") counts[k] = (counts[k] ?? 0) + 1;
+      for (const [k, v] of Object.entries((s.scores ?? {}) as Record<string, unknown>)) if (typeof v === "number") (gradedBy[k] ??= []).push(s.graderId);
+    const counts = Object.fromEntries(Object.entries(gradedBy).map(([k, v]) => [k, v.length]));
+    const summary = summarize(row.scores, setting, row.track);
+    const cal = calibration.scores.get(row.id);
+    const interview = { ...summary.interview, raw: cal?.raw ?? null, average: cal ? cal.calibrated : null };
+    const dw = setting.documentWeight;
+    const iw = setting.interviewWeight;
+    const ready = (dw === 0 || summary.document.average !== null) && (iw === 0 || interview.average !== null) && dw + iw > 0;
+    const final = ready ? ((summary.document.average ?? 0) * dw + (interview.average ?? 0) * iw) / (dw + iw) : null;
+    // 면접관 의견: 면접관이 정해졌으면 Lead·DA·DS·Staff 순서로, 아니면 면접 점수를 낸 사람 순서로
+    const verdictOf = (id: string | null) => (id ? (row.scores.find((s) => s.stage === "면접" && s.graderId === id)?.verdict ?? null) : null);
+    const panel = row.interview ? INTERVIEW_ROLES.map((r) => ({ role: r, graderId: row.interview![ROLE_FIELD[r]] })) : [];
+    const verdicts = panel.some((p) => p.graderId)
+      ? panel.map((p) => ({ ...p, verdict: verdictOf(p.graderId) }))
+      : row.scores.filter((s) => s.stage === "면접").map((s) => ({ role: null, graderId: s.graderId, verdict: s.verdict }));
     return {
     id: row.id,
     name: row.name,
@@ -321,12 +417,18 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
     myDocumentScores: mine,
     schedule: row.interview,
     documentCounts: counts,
-    ...summarize(row.scores, setting, row.track),
+    documentGraders: gradedBy,
+    decision: row.decision,
+    verdicts,
+    document: summary.document,
+    interview,
+    final,
     };
   });
   const all = [...new Set([await recruitCohort(), ...cohorts.map((c) => c.cohort)])].sort((a, b) => b - a);
   const [graders, interviewers] = await Promise.all([canEdit ? graderCandidates() : [], interviewerCandidates()]);
-  return { setting, cohorts: all, applicants, canEdit, canEditSettings, graders, interviewers, me: member.id };
+  const bias = [...calibration.bias].map(([id, b]) => ({ id, bias: b.bias, n: b.n }));
+  return { setting, cohorts: all, applicants, canEdit, canEditSettings, canPurge: canPurgeRecruit(member), graders, interviewers, interviewerBias: bias, me: member.id };
 }
 
 export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
@@ -366,6 +468,7 @@ export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
       graderName: s.grader.displayName,
       scores: s.scores as Record<string, number>,
       comment: s.comment,
+      verdict: s.verdict,
       updatedAt: s.updatedAt,
       mine: s.grader.id === member.id,
     })),
@@ -378,6 +481,8 @@ export const ScoreInput = z.object({
   stage: z.enum(STAGES),
   scores: z.record(z.string().max(40), z.number().min(0).max(1000).nullable()),
   comment: z.string().max(5000).optional(),
+  /** 면접 최종 의견. 안 보내면 그대로, null이면 지운다 */
+  verdict: z.enum(VERDICTS).nullable().optional(),
 });
 
 export async function saveScore(member: MemberWithOpsRoles, applicantId: string, body: unknown) {
@@ -396,7 +501,7 @@ export async function saveScore(member: MemberWithOpsRoles, applicantId: string,
       if (known.has(id) && !canScoreCriterion(member, setting, id))
         throw new ApiError("FORBIDDEN", `${criteria.find((c) => c.id === id)?.name ?? id}은(는) 배정된 채점자만 매길 수 있습니다.`);
   const where = { applicantId_stage_graderId: { applicantId, stage: input.stage, graderId: member.id } };
-  const existing = await prisma.recruitScore.findUnique({ where, select: { scores: true, comment: true } });
+  const existing = await prisma.recruitScore.findUnique({ where, select: { scores: true, comment: true, verdict: true } });
   const scores = { ...((existing?.scores ?? {}) as Record<string, number>) };
   for (const [key, value] of Object.entries(input.scores)) {
     if (!known.has(key)) continue;
@@ -404,12 +509,41 @@ export async function saveScore(member: MemberWithOpsRoles, applicantId: string,
     else scores[key] = value;
   }
   const comment = input.comment ?? existing?.comment ?? "";
+  const verdict = input.stage === "면접" ? (input.verdict === undefined ? (existing?.verdict ?? null) : input.verdict) : null;
   await prisma.recruitScore.upsert({
     where,
-    create: { applicantId, stage: input.stage, graderId: member.id, scores, comment },
-    update: { scores, comment },
+    create: { applicantId, stage: input.stage, graderId: member.id, scores, comment, verdict },
+    update: { scores, comment, verdict },
   });
   return applicantDetail(member, applicantId);
+}
+
+// --- 기록 전체 삭제 ---
+
+export const PurgeInput = z.object({ cohort: z.number().int().min(1).max(999) });
+
+/** 그 기수의 지원자·메일·첨부(버킷 파일)·점수·면접 일정·결정을 모두 지운다. 평가 항목·비중 설정은 남기고 삭제 시각을 적는다. */
+export async function purgeCohort(body: unknown) {
+  const { cohort } = parseInput(PurgeInput, body);
+  const mails = await prisma.recruitMail.findMany({ where: { applicant: { cohort } }, select: { attachments: true } });
+  const paths = mails.flatMap((m) => ((m.attachments ?? []) as RecruitAttachment[]).map((a) => a.path));
+  const storage = getStorageAdminClient();
+  if (paths.length && !storage) throw new ApiError("INTERNAL_ERROR", "파일 저장소에 연결하지 못해 지우지 않았습니다. 잠시 후 다시 시도하세요.");
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await storage!.storage.from(RECRUIT_BUCKET).remove(paths.slice(i, i + 100));
+    if (error) throw new Error(`첨부 파일 삭제 실패: ${error.message}`);
+  }
+  const now = new Date();
+  const [{ count }] = await prisma.$transaction([
+    // 메일·점수·면접 일정은 지원자에 딸려(onDelete: Cascade) 같이 지워진다
+    prisma.recruitApplicant.deleteMany({ where: { cohort } }),
+    prisma.recruitSetting.upsert({
+      where: { cohort },
+      create: { cohort, purgedAt: now },
+      update: { purgedAt: now },
+    }),
+  ]);
+  return { applicants: count, files: paths.length };
 }
 
 // --- 메일 모으기 ---
@@ -539,7 +673,11 @@ export async function syncRecruitMail() {
   await expandStoredZips(storage, setting.cohort);
 
   const last = await prisma.recruitMail.findFirst({ orderBy: { receivedAt: "desc" }, select: { receivedAt: true } });
-  const since = last ? last.receivedAt.getTime() - OVERLAP_MS : Date.now() - FIRST_LOOKBACK_MS;
+  const since = Math.max(
+    last ? last.receivedAt.getTime() - OVERLAP_MS : Date.now() - FIRST_LOOKBACK_MS,
+    // 기록을 지웠으면 그 뒤에 온 메일만 본다
+    setting.purgedAt?.getTime() ?? 0,
+  );
   const to = RECRUIT_ADDRESS;
   const ids = await listInboxSince(user, Math.floor(since / 1000), 100, "anywhere", `{to:${to} cc:${to} deliveredto:${to}}`);
   const seen = new Set((await prisma.recruitMail.findMany({ where: { messageId: { in: ids } }, select: { messageId: true } })).map((m) => m.messageId));
@@ -547,6 +685,8 @@ export async function syncRecruitMail() {
   for (const id of ids.filter((id) => !seen.has(id))) {
     const message = await getMessage(user, id);
     const mail = parseMessage(message);
+    // 기록을 지운 뒤에는 그 전에 받은 지원 메일을 다시 가져오지 않는다
+    if (setting.purgedAt && mail.receivedAt <= setting.purgedAt) continue;
     const email = emailOf(mail.from);
     // 우리가 보낸 안내·회신은 지원자가 아니다.
     if (!email || email.endsWith("@ghsnu.com")) continue;

@@ -4,7 +4,9 @@ import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon } from "luci
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import { Spinner } from "@/components/ui/spinner";
+import { ChipPicker, type ChipOption } from "@/projects/components/ChipPicker";
 import {
   ApiClientError,
   getRecruitApplicant,
@@ -14,6 +16,7 @@ import {
   type RecruitApplicantRow,
   type RecruitBoard,
   type RecruitCriterion,
+  type RecruitPerson,
 } from "../hr/lib/api";
 import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
 
@@ -23,6 +26,25 @@ import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.message : fallback);
 const appliesTo = (c: RecruitCriterion, row: RecruitApplicantRow) => !c.track || c.track === row.track;
 const assignedTo = (board: RecruitBoard, c: RecruitCriterion) => board.setting.documentAssignments[c.id] ?? [];
+
+/** 사람 사진 줄. 아직 안 한 사람(pending)은 흐리게. */
+export function Faces({ people, done, pending = [] }: { people: RecruitPerson[]; done: string[]; pending?: string[] }) {
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const list = [...done.map((id) => ({ id, on: true })), ...pending.filter((id) => !done.includes(id)).map((id) => ({ id, on: false }))];
+  if (!list.length) return <span className="recruit-sub">–</span>;
+  return (
+    <span className="faces">
+      {list.map(({ id, on }) => {
+        const p = byId.get(id);
+        return (
+          <span key={id} className={on ? "faces__one" : "faces__one faces__one--pending"} title={`${p?.displayName ?? "?"}${on ? "" : " (아직)"}`}>
+            <RoundAvatar src={p?.photo} name={p?.displayName ?? "?"} size={22} />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
 
 /** 내가 채점할 문제: 나에게 배정된 것 + 아무도 배정 안 된 것. */
 export function myCriteria(board: RecruitBoard) {
@@ -114,8 +136,8 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
                       tabIndex={index}
                     />
                   </td>
-                  <td className="recruit-sub">
-                    {row.documentCounts[criterion.id] ?? 0} / {assignedTo(board, criterion).length || "–"}
+                  <td>
+                    <Faces people={board.graders} done={row.documentGraders[criterion.id] ?? []} pending={assignedTo(board, criterion)} />
                   </td>
                   <td>
                     <Button type="text" onClick={() => setOpen(index)}>
@@ -314,10 +336,10 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
     return { questions: mine.length, work };
   };
 
-  const toggle = (cid: string, mid: string) => {
-    const now = draft[cid] ?? [];
-    setDraft({ ...draft, [cid]: now.includes(mid) ? now.filter((x) => x !== mid) : [...now, mid] });
-  };
+  const options = useMemo<ChipOption[]>(
+    () => board.graders.map((g) => ({ value: g.id, label: g.displayName, avatar: <RoundAvatar src={g.photo} name={g.displayName} size={20} /> })),
+    [board.graders],
+  );
 
   // 문제마다 n명: 배점이 큰 문제부터, 지금까지 맡은 배점 합이 가장 적은 사람에게 준다.
   function autoAssign() {
@@ -365,6 +387,7 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
           const l = load(g.id);
           return (
             <li key={g.id}>
+              <RoundAvatar src={g.photo} name={g.displayName} size={22} />
               <strong>{g.displayName}</strong> <span className="recruit-sub">{l.questions}문제 · {l.work}칸</span>
             </li>
           );
@@ -390,18 +413,14 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
                     {c.track ?? "공통"} · {c.max}점 · 지원자 {targets.length}명
                   </div>
                 </td>
-                <td>
-                  <div className="assign__chips">
-                    {board.graders.map((g) => {
-                      const on = (draft[c.id] ?? []).includes(g.id);
-                      return (
-                        <button key={g.id} type="button" className="assign__chip" aria-pressed={on} onClick={() => toggle(c.id, g.id)}>
-                          {g.displayName}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {!(draft[c.id] ?? []).length && <div className="recruit-sub">배정 없음 — HR팀 누구나 채점</div>}
+                <td className="assign__pick">
+                  <ChipPicker
+                    options={options}
+                    value={draft[c.id] ?? []}
+                    onChange={(ids) => setDraft({ ...draft, [c.id]: ids })}
+                    placeholder={(draft[c.id] ?? []).length ? "추가" : "배정 없음 — HR팀 누구나 채점"}
+                    emptyText="HR 팀장·팀원 중에서 고르세요"
+                  />
                 </td>
                 <td className="recruit-sub">
                   {done}/{targets.length}
