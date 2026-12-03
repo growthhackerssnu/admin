@@ -41,7 +41,7 @@ async function memberNames() {
   return rows;
 }
 
-/** 팀원 명단(노션 팀 페이지 MEMBERS처럼): 직책 순(팀장 먼저), 그다음 기수·이름 순. 사진·학과는 그핵드인 프로필. */
+/** 팀원 명단(노션 팀 페이지 MEMBERS처럼): 기수 순, 기수 안에선 팀장 먼저, 그다음 이름 순. 사진·학과는 그핵드인 프로필. */
 async function teamMembers(team: HomeTeam) {
   const roles = TEAM_ROLES[team];
   const order = new Map(roles.map(([role], i) => [role, i]));
@@ -78,10 +78,10 @@ async function teamMembers(team: HomeTeam) {
       photo: prof?.profileImageUrl ?? null,
     });
   }
-  // 팀장·임원(이름표가 있는 직책 중 "에듀" 같은 소속 표시는 빼고) 먼저, 나머지는 기수·이름 순.
+  // 기수 순(19기 먼저), 같은 기수 안에선 팀장·임원(직책 순, "에듀" 같은 소속 표시는 팀원과 같다) 먼저, 그다음 이름 순.
   const isHead = (m: { title: string | null }) => !!m.title && m.title !== "에듀";
   return [...byMember.values()]
-    .sort((a, b) => Number(isHead(b)) - Number(isHead(a)) || (isHead(a) ? a.rank - b.rank : 0) || (a.cohort ?? 99) - (b.cohort ?? 99) || a.name.localeCompare(b.name, "ko"))
+    .sort((a, b) => (a.cohort ?? 99) - (b.cohort ?? 99) || Number(isHead(b)) - Number(isHead(a)) || (isHead(a) ? a.rank - b.rank : 0) || a.name.localeCompare(b.name, "ko"))
     .map(({ rank: _rank, ...m }) => m);
 }
 

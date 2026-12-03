@@ -20,7 +20,7 @@ export const TEAM_ROLES: Record<HomeTeam, [string, string | null][]> = {
   DH: [["external_lead", "팀장"], ["external_member", null]],
   HR: [["hr_lead", "팀장"], ["edu_lead", "에듀 팀장"], ["hr_member", null], ["edu_member", "에듀"]],
   PR: [["pr_lead", "팀장"], ["pr_member", null]],
-  NUT: [["president", "회장"], ["vice_president", "부회장"], ["treasurer", "총무"]],
+  NUT: [["treasurer", "총무"], ["president", "회장"], ["vice_president", "부회장"]], // 총무 = NUT 팀장
 };
 
 /** 노션 Guides "책임자" → 팀 홈. */
