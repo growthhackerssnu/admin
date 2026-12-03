@@ -412,9 +412,17 @@ export async function getQuestFile(id: string, token: string): Promise<Blob> {
 export type RecruitStage = "서류" | "면접";
 export type RecruitCriterion = { id: string; name: string; max: number };
 export interface RecruitSetting {
+  /** 모집 기수(운영 기수 + 1) */
   cohort: number;
+  /** 저장한 적이 있는지(없으면 기본값) */
+  saved: boolean;
+  /** 서류 비중(%). 면접은 100 - 서류. */
   documentWeight: number;
   interviewWeight: number;
+  /** 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원 */
+  interviewCount: number | null;
+  scorePassCount: number | null;
+  totalSelect: number | null;
   documentCriteria: RecruitCriterion[];
   interviewCriteria: RecruitCriterion[];
 }
@@ -433,10 +441,13 @@ export interface RecruitApplicantRow {
   final: number | null;
 }
 export interface RecruitBoard {
-  setting: RecruitSetting | null;
+  setting: RecruitSetting;
   cohorts: number[];
   applicants: RecruitApplicantRow[];
+  /** 채점(관리자·HR팀) */
   canEdit: boolean;
+  /** 설정(관리자·HR 팀장) */
+  canEditSettings: boolean;
 }
 export interface RecruitApplicantDetail {
   id: string;
@@ -481,7 +492,12 @@ export function saveRecruitScore(
   });
 }
 
-export function saveRecruitSetting(input: RecruitSetting, token: string) {
+export type RecruitSettingInput = Pick<
+  RecruitSetting,
+  "documentWeight" | "interviewCount" | "scorePassCount" | "totalSelect" | "documentCriteria" | "interviewCriteria"
+>;
+
+export function saveRecruitSetting(input: RecruitSettingInput, token: string) {
   return request<RecruitSetting>("/api/v1/recruit/settings", { method: "PUT", body: JSON.stringify(input), token });
 }
 

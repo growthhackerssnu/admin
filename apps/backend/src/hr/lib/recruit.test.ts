@@ -3,6 +3,10 @@ import { percent, senderName, summarize, type SettingView } from "./recruit";
 
 const setting: SettingView = {
   cohort: 21,
+  saved: true,
+  interviewCount: null,
+  scorePassCount: null,
+  totalSelect: null,
   documentWeight: 40,
   interviewWeight: 60,
   documentCriteria: [{ id: "a", name: "논리", max: 10 }, { id: "b", name: "코드", max: 10 }],

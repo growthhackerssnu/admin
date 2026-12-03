@@ -109,13 +109,13 @@ export default function Recruit() {
         <PageHeader
           eyebrow="HR"
           title="지원자 검토"
-          subtitle={setting ? `${setting.cohort}기 · 지원자 ${board.applicants.length}명` : undefined}
+          subtitle={`${setting.cohort}기 모집 · 지원자 ${board.applicants.length}명`}
           actions={
             <div className="recruit-actions">
               {board.cohorts.length > 1 && (
                 <select
                   className="recruit-cohort"
-                  value={setting?.cohort}
+                  value={setting.cohort}
                   onChange={(event) => setCohort(Number(event.target.value))}
                   aria-label="기수"
                 >
@@ -126,7 +126,7 @@ export default function Recruit() {
                   ))}
                 </select>
               )}
-              {board.canEdit && setting && (
+              {board.canEdit && (
                 <Button onClick={sync} disabled={syncing}>
                   <RefreshCwIcon className="size-4" aria-hidden /> 메일 가져오기
                 </Button>
@@ -134,15 +134,14 @@ export default function Recruit() {
             </div>
           }
         />
-        <Tabs value={setting ? tab : "settings"} onValueChange={(next) => go({ tab: next as Tab })}>
+        <Tabs value={tab} onValueChange={(next) => go({ tab: next as Tab })}>
           <TabsList>
-            <TabsTrigger value="applicants" disabled={!setting}>지원자</TabsTrigger>
-            <TabsTrigger value="document" disabled={!setting}>서류 채점</TabsTrigger>
-            <TabsTrigger value="interview" disabled={!setting}>면접 채점</TabsTrigger>
+            <TabsTrigger value="applicants">지원자</TabsTrigger>
+            <TabsTrigger value="document">서류 채점</TabsTrigger>
+            <TabsTrigger value="interview">면접 채점</TabsTrigger>
             <TabsTrigger value="settings">설정</TabsTrigger>
           </TabsList>
-          {setting &&
-            (["applicants", "document", "interview"] as const).map((t) => (
+          {(["applicants", "document", "interview"] as const).map((t) => (
               <TabsContent key={t} value={t}>
                 <ApplicantsPane
                   tab={t}
@@ -159,11 +158,8 @@ export default function Recruit() {
             <SettingsPane
               token={token}
               setting={setting}
-              canEdit={board.canEdit}
-              onSaved={(saved) => {
-                setCohort(saved.cohort);
-                load();
-              }}
+              canEdit={board.canEditSettings}
+              onSaved={load}
             />
           </TabsContent>
         </Tabs>
@@ -198,6 +194,12 @@ function ApplicantsPane({
     const key = (row: RecruitApplicantRow) => (stage === "서류" ? row.document.average : (row.final ?? row.interview.average));
     return [...board.applicants].sort((a, b) => (key(b) ?? -1) - (key(a) ?? -1));
   }, [board.applicants, stage]);
+  // 설정한 인원까지 표시: 서류 탭은 서류 점수 상위 '면접 인원', 면접 탭은 최종 점수 상위 '점수 합격 인원'.
+  const cutoff = (row: RecruitApplicantRow, index: number) => {
+    if (stage === "서류" && setting.interviewCount !== null && row.document.average !== null && index < setting.interviewCount) return "면접";
+    if (stage === "면접" && setting.scorePassCount !== null && row.final !== null && index < setting.scorePassCount) return "점수 합격";
+    return null;
+  };
 
   if (!rows.length)
     return (
@@ -209,6 +211,16 @@ function ApplicantsPane({
     );
 
   return (
+    <>
+      {stage && (
+        <p className="recruit-sub recruit-counts">
+          {stage === "서류"
+            ? `면접 ${setting.interviewCount ?? "–"}명 · 서류 ${setting.documentWeight}% 반영`
+            : `총 선발 ${setting.totalSelect ?? "–"}명 중 점수 합격 ${setting.scorePassCount ?? "–"}명${
+                setting.totalSelect !== null && setting.scorePassCount !== null ? ` · 논의 ${setting.totalSelect - setting.scorePassCount}명` : ""
+              } · 서류 ${setting.documentWeight}% + 면접 ${setting.interviewWeight}%`}
+        </p>
+      )}
     <div className="recruit-layout">
       <table className="recruit-list">
         <thead>
@@ -227,10 +239,14 @@ function ApplicantsPane({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <tr key={row.id} className={row.id === selected ? "is-selected" : undefined} onClick={() => onSelect(row.id)}>
               <td>
-                <div className="recruit-name">{row.name}</div>
+                <div className="recruit-name">
+                  {stage && <span className="recruit-rank">{index + 1}</span>}
+                  {row.name}
+                  {cutoff(row, index) && <span className="recruit-badge">{cutoff(row, index)}</span>}
+                </div>
                 <div className="recruit-sub">{row.email}</div>
               </td>
               {stage === "서류" && <td>{fmtScore(row.document.average)}<span className="recruit-sub"> ({row.document.graders})</span></td>}
@@ -263,6 +279,7 @@ function ApplicantsPane({
         )}
       </section>
     </div>
+    </>
   );
 }
 
@@ -460,6 +477,40 @@ function ScoreForm({
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
+// 숫자 칸은 글자로 들고 있는다(Number로 바로 바꾸면 지운 칸이 0이 돼 "60"을 치면 "060"이 된다).
+type CriterionDraft = { id: string; name: string; max: string };
+type Draft = {
+  documentWeight: string;
+  interviewCount: string;
+  scorePassCount: string;
+  totalSelect: string;
+  documentCriteria: CriterionDraft[];
+  interviewCriteria: CriterionDraft[];
+};
+const text = (value: number | null) => (value === null ? "" : String(value));
+const toDraft = (s: RecruitSetting): Draft => ({
+  documentWeight: String(s.documentWeight),
+  interviewCount: text(s.interviewCount),
+  scorePassCount: text(s.scorePassCount),
+  totalSelect: text(s.totalSelect),
+  documentCriteria: s.documentCriteria.map((c) => ({ ...c, max: String(c.max) })),
+  interviewCriteria: s.interviewCriteria.map((c) => ({ ...c, max: String(c.max) })),
+});
+const count = (value: string) => (value.trim() === "" ? null : Math.round(Number(value)));
+const isInt = (value: string, min: number, max: number) => /^\d+$/.test(value.trim()) && Number(value) >= min && Number(value) <= max;
+
+function NumberField({ label, value, onChange, suffix }: { label: string; value: string; onChange: (v: string) => void; suffix?: string }) {
+  return (
+    <label>
+      {label}
+      <span className="recruit-settings__number">
+        <Input type="text" inputMode="numeric" value={value} onChange={(event) => onChange(event.target.value.replace(/[^0-9]/g, ""))} />
+        {suffix && <span className="recruit-sub">{suffix}</span>}
+      </span>
+    </label>
+  );
+}
+
 function SettingsPane({
   token,
   setting,
@@ -467,23 +518,35 @@ function SettingsPane({
   onSaved,
 }: {
   token: string;
-  setting: RecruitSetting | null;
+  setting: RecruitSetting;
   canEdit: boolean;
-  onSaved: (saved: RecruitSetting) => void;
+  onSaved: () => void;
 }) {
-  const [draft, setDraft] = useState<RecruitSetting>(
-    setting ?? { cohort: 1, documentWeight: 50, interviewWeight: 50, documentCriteria: [], interviewCriteria: [] },
-  );
+  const [draft, setDraft] = useState<Draft>(() => toDraft(setting));
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    if (setting) setDraft(setting);
-  }, [setting]);
+  useEffect(() => setDraft(toDraft(setting)), [setting]);
+  const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
+  const weightOk = isInt(draft.documentWeight, 0, 100);
+  const interviewWeight = weightOk ? 100 - Number(draft.documentWeight) : null;
+  const criteriaOk = [...draft.documentCriteria, ...draft.interviewCriteria].every((c) => c.name.trim() && isInt(c.max, 1, 1000));
 
   async function save() {
     setSaving(true);
     try {
-      onSaved(await saveRecruitSetting(draft, token));
-      toast.success(`${draft.cohort}기 설정을 저장했습니다.`);
+      const criteria = (list: CriterionDraft[]): RecruitCriterion[] => list.map((c) => ({ id: c.id, name: c.name.trim(), max: Number(c.max) }));
+      await saveRecruitSetting(
+        {
+          documentWeight: Number(draft.documentWeight),
+          interviewCount: count(draft.interviewCount),
+          scorePassCount: count(draft.scorePassCount),
+          totalSelect: count(draft.totalSelect),
+          documentCriteria: criteria(draft.documentCriteria),
+          interviewCriteria: criteria(draft.interviewCriteria),
+        },
+        token,
+      );
+      toast.success(`${setting.cohort}기 모집 설정을 저장했습니다.`);
+      onSaved();
     } catch (e) {
       toast.error(errorText(e, "설정을 저장하지 못했습니다."));
     } finally {
@@ -494,34 +557,23 @@ function SettingsPane({
   const criteriaEditor = (key: "documentCriteria" | "interviewCriteria", label: string) => (
     <fieldset className="recruit-settings__criteria" disabled={!canEdit}>
       <legend>{label} 평가 항목</legend>
-      {draft[key].map((c, index) => (
-        <div key={c.id} className="recruit-settings__criterion">
-          <Input
-            placeholder="항목 이름"
-            value={c.name}
-            onChange={(event) =>
-              setDraft({ ...draft, [key]: draft[key].map((x, i) => (i === index ? { ...x, name: event.target.value } : x)) })
-            }
-          />
-          <Input
-            type="number"
-            min={1}
-            aria-label="만점"
-            value={c.max}
-            onChange={(event) =>
-              setDraft({ ...draft, [key]: draft[key].map((x, i) => (i === index ? { ...x, max: Number(event.target.value) } : x)) })
-            }
-          />
-          <span className="recruit-sub">점</span>
-          {canEdit && (
-            <Button type="text" aria-label="항목 지우기" onClick={() => setDraft({ ...draft, [key]: draft[key].filter((_, i) => i !== index) })}>
-              <Trash2Icon className="size-4" aria-hidden />
-            </Button>
-          )}
-        </div>
-      ))}
+      {draft[key].map((c, index) => {
+        const update = (patch: Partial<CriterionDraft>) => set({ [key]: draft[key].map((x, i) => (i === index ? { ...x, ...patch } : x)) });
+        return (
+          <div key={c.id} className="recruit-settings__criterion">
+            <Input placeholder="항목 이름" value={c.name} onChange={(event) => update({ name: event.target.value })} />
+            <Input type="text" inputMode="numeric" aria-label="만점" value={c.max} onChange={(event) => update({ max: event.target.value.replace(/[^0-9]/g, "") })} />
+            <span className="recruit-sub">점</span>
+            {canEdit && (
+              <Button type="text" aria-label="항목 지우기" onClick={() => set({ [key]: draft[key].filter((_, i) => i !== index) })}>
+                <Trash2Icon className="size-4" aria-hidden />
+              </Button>
+            )}
+          </div>
+        );
+      })}
       {canEdit && (
-        <Button type="text" onClick={() => setDraft({ ...draft, [key]: [...draft[key], { id: newId(), name: "", max: 10 }] })}>
+        <Button type="text" onClick={() => set({ [key]: [...draft[key], { id: newId(), name: "", max: "10" }] })}>
           <PlusIcon className="size-4" aria-hidden /> 항목 추가
         </Button>
       )}
@@ -530,49 +582,34 @@ function SettingsPane({
 
   return (
     <div className="recruit-settings">
-      {!setting && <p className="recruit-sub">먼저 기수와 평가 항목을 정하면 그 기수로 지원 메일을 모으기 시작합니다.</p>}
+      <p className="recruit-sub">
+        {setting.cohort}기 모집(운영 기수 + 1). {setting.saved ? "" : "아직 저장하지 않은 기본값입니다. "}
+        recruit@ghsnu.com 지원 메일은 이 기수로 모입니다.
+      </p>
       <fieldset disabled={!canEdit} className="recruit-settings__row">
-        <label>
-          기수
-          <Input type="number" min={1} value={draft.cohort} onChange={(event) => setDraft({ ...draft, cohort: Number(event.target.value) })} />
-        </label>
-        <label>
-          서류 비중
-          <Input
-            type="number"
-            min={0}
-            max={100}
-            value={draft.documentWeight}
-            onChange={(event) => setDraft({ ...draft, documentWeight: Number(event.target.value) })}
-          />
-        </label>
+        <NumberField label="서류 비중" value={draft.documentWeight} onChange={(v) => set({ documentWeight: v })} suffix="%" />
         <label>
           면접 비중
-          <Input
-            type="number"
-            min={0}
-            max={100}
-            value={draft.interviewWeight}
-            onChange={(event) => setDraft({ ...draft, interviewWeight: Number(event.target.value) })}
-          />
+          <span className="recruit-settings__number recruit-settings__auto">{interviewWeight === null ? "–" : `${interviewWeight}%`}</span>
         </label>
       </fieldset>
+      <fieldset disabled={!canEdit} className="recruit-settings__row recruit-settings__row--3">
+        <NumberField label="면접 볼 인원" value={draft.interviewCount} onChange={(v) => set({ interviewCount: v })} suffix="명" />
+        <NumberField label="점수만으로 합격" value={draft.scorePassCount} onChange={(v) => set({ scorePassCount: v })} suffix="명" />
+        <NumberField label="총 선발 인원" value={draft.totalSelect} onChange={(v) => set({ totalSelect: v })} suffix="명" />
+      </fieldset>
       <p className="recruit-sub">
-        최종 점수 = 서류 평균 × {draft.documentWeight} + 면접 평균 × {draft.interviewWeight}를 비중 합으로 나눈 값(각 단계는 100점 만점으로 바꿔 채점자 평균).
-        기수 번호를 바꿔 저장하면 새 기수가 만들어지고, 가장 큰 기수로 메일을 모읍니다.
+        서류 채점 탭은 서류 점수 상위 면접 인원까지, 면접 채점 탭은 최종 점수(서류 × 서류 비중 + 면접 × 면접 비중) 상위 점수 합격 인원까지 표시합니다.
+        총 선발 인원에서 점수 합격 인원을 뺀 자리는 논의로 정합니다.
       </p>
       {criteriaEditor("documentCriteria", "서류")}
       {criteriaEditor("interviewCriteria", "면접")}
       {canEdit ? (
-        <Button
-          type="primary"
-          onClick={save}
-          disabled={saving || [...draft.documentCriteria, ...draft.interviewCriteria].some((c) => !c.name.trim() || !(c.max > 0))}
-        >
+        <Button type="primary" onClick={save} disabled={saving || !weightOk || !criteriaOk}>
           저장
         </Button>
       ) : (
-        <p className="recruit-sub">설정은 관리자와 HR팀만 바꿀 수 있습니다.</p>
+        <p className="recruit-sub">모집 설정은 관리자와 HR 팀장만 바꿀 수 있습니다.</p>
       )}
     </div>
   );
