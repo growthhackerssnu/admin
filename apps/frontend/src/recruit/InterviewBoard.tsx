@@ -112,7 +112,8 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
       {editable && <PlanEditor days={days} token={token} onSaved={onSaved} />}
       <div className="ib__bar">
         <span className="recruit-sub">
-          카드 = 90분(문제풀이 25 → 면접 50 → 정리 15). {editable ? "끌어서 옮기고, 눌러서 면접관을 고릅니다. " : ""}빨간 카드는 겹침·불가 시간·지인이 있는 곳입니다.
+          블록 = 90분(옅은 칸 문제풀이 25 → 진한 칸 면접 50 → 옅은 칸 정리 15). {editable ? "끌어서 옮기고, 눌러서 면접관을 고릅니다. " : ""}
+          면접실·면접관이 겹치는 일정은 저장되지 않고, ⚠는 불가 시간·지인·지원자 시간 밖입니다.
         </span>
         <span className="ib__bar-actions">
           <label className="tt__mine">
@@ -306,7 +307,7 @@ function Card({
   return (
     <button
       type="button"
-      className={`ib-card${issues.length ? " has-issue" : ""}${dim ? " is-dim" : ""}${mine ? " is-mine" : ""}${compact ? " is-compact" : ""}`}
+      className={`ib-card is-${(row.track ?? "na").toLowerCase()}${dim ? " is-dim" : ""}${mine ? " is-mine" : ""}${compact ? " is-compact" : ""}`}
       draggable={draggable}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
@@ -331,7 +332,12 @@ function Card({
           ))}
         </span>
       )}
-      {!compact && issues.length > 0 && <span className="ib-card__issue">{issues[0]}{issues.length > 1 ? ` 외 ${issues.length - 1}` : ""}</span>}
+      {!compact && issues.length > 0 && (
+        <span className="ib-card__issue">
+          ⚠ {issues[0]}
+          {issues.length > 1 ? ` 외 ${issues.length - 1}` : ""}
+        </span>
+      )}
     </button>
   );
 }
@@ -371,6 +377,8 @@ function CardDetail({
   const options = (role: RecruitRole): PersonOption[] =>
     board.interviewers
       .map((m) => ({ id: m.id, name: m.displayName, photo: m.photo, hint: hintFor(m.id, role) || undefined }))
+      // 같은 시간에 다른 면접에 들어간 사람은 고를 수 없게 뺀다
+      .filter((p) => !p.hint?.includes("겹침") || p.id === row.schedule?.[ROLES.find((r) => r.key === role)!.field])
       .sort((a, b) => Number(!!a.hint) - Number(!!b.hint));
 
   async function setPanel(role: RecruitRole, id: string | null) {

@@ -7,13 +7,14 @@ import { loadProjectRequests } from "@/pr/projectRequests";
 import { pagesAwaitingPublish } from "@/pr/sitePublish";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { dueSoonCounts } from "@/opsTasks/tasks";
+import { recruitTodo } from "@/hr/lib/recruit";
 
 // 사이드바 알림 배지. "이 사람이 지금 처리해야 할 일"을 사이드바 화면(AppKey)별 개수로 센다.
 // 화면 키는 packages/ui-shell의 AppKey와 같다(nut·sitePublish·dh·dhSales·팀 홈 dhHome 등).
 // admin은 모든 계정의 알림을 본다 — "내게 배정된 것" 대신 전체 개수.
 // 누가 무엇을 보는지는 notificationPlan 한 곳에서 정하고, 실제 세기는 getNotificationCounts가 한다.
 
-export type NotificationKey = "nut" | "sitePublish" | "dh" | "dhSales" | "dhHome" | "hrHome" | "prHome" | "nutHome";
+export type NotificationKey = "nut" | "sitePublish" | "dh" | "dhSales" | "dhHome" | "hrHome" | "prHome" | "nutHome" | "recruit";
 export type NotificationCounts = Partial<Record<NotificationKey, number>>;
 
 type Scope = "all" | "mine" | null;
@@ -99,6 +100,16 @@ export async function getNotificationCounts(member: MemberWithOpsRoles): Promise
     );
     // 수주 관리 배지는 "할 일"을 없애면서 뺐다(2026-12-03).
   }
+
+  // 지원자 검토: 내게 배정된 서류 문제를 아직 다 안 매긴 지원자 + 오늘 내 면접인데 점수를 안 낸 지원자
+  // (리크루팅 기간이 아니면 늘 0이라 0이면 키를 넣지 않는다)
+  if (member.role === "acting")
+    jobs.push(
+      safe("지원자 검토", async () => {
+        const t = await recruitTodo(member);
+        return t.document + t.interviewToday;
+      }).then((n) => void (n && (counts.recruit = n))),
+    );
 
   // 팀 홈: 1주일 안에 해야 하는(지난 것 포함) 내 업무. 관리자 계정은 담당자가 될 수 없어 보통 0이다.
   jobs.push(

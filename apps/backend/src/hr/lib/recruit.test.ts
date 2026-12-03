@@ -18,6 +18,7 @@ const setting: SettingView = {
   interviewerPool: {},
   interviewScript: "",
   interviewMaterials: [],
+  driveLinks: {},
 };
 
 describe("지원자 점수", () => {
