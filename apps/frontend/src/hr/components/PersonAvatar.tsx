@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { UserIcon } from "lucide-react";
+import { BirthdayHat } from "@/components/ui/birthday-hat";
 import "./PersonAvatar.css";
 
 // 프로필 사진(정사각). 두 가지를 한다:
@@ -22,14 +23,16 @@ export function PersonAvatar({ src, size }: { src: string | null; size: number }
   }
 
   return (
-    <img
-      className="person-avatar"
-      style={style}
-      src={src}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      onError={() => setFailed(true)}
-    />
+    <BirthdayHat src={src} size={size}>
+      <img
+        className="person-avatar"
+        style={style}
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
+    </BirthdayHat>
   );
 }
