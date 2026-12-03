@@ -146,3 +146,10 @@ describe("reply → deal", () => {
     expect(phoneIn("> 010-9999-9999")).toBeNull();
   });
 });
+
+import { addressesIn } from "./replyToDeal";
+describe("sent mail", () => {
+  it("reads every recipient address", () => {
+    expect(addressesIn('"이은지" <Lee@plock.co.kr>, ceo@x.com; "A, B" <a@b.io>')).toEqual(["lee@plock.co.kr", "ceo@x.com", "a@b.io"]);
+  });
+});

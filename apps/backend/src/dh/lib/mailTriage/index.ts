@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { loadOperatingCohort } from "@/pr/site";
 import { asForward, getMessage, getRaw, listInboxSince, smtpSend } from "./gmail";
 import { parseMessage, type ParsedMail } from "./parse";
-import { applyReplyToDeal } from "./replyToDeal";
+import { applyReplyToDeal, applySentToDeal } from "./replyToDeal";
 import { FREE_MAIL, isAutomatedSender, ruleVerdict, threadVerdict, type TriageContext } from "./rules";
 
 // admin@ghsnu.com 받은편지함 → 대외협력 수주와 관련 있는 메일만 #대외협력-수주-메일함에 원문 그대로 올린다.
@@ -63,12 +63,33 @@ export async function forwardMail(mail: ParsedMail, user: string, target: { emai
   return "forwarded";
 }
 
+const SENT_REASON = "보낸 메일(컨택 기록)";
+
+/** 보낸편지함: 우리가 보낸 회신·후속 메일을 수주 관리 컨택 활동으로 남긴다. 채널에는 올리지 않는다(relevant=false). */
+async function logSentMail(user: string) {
+  const last = await prisma.dhMailTriage.findFirst({ where: { reason: SENT_REASON }, orderBy: { receivedAt: "desc" }, select: { receivedAt: true } });
+  const since = last ? last.receivedAt.getTime() - OVERLAP_MS : Date.now() - FIRST_LOOKBACK_MS;
+  const ids = await listInboxSince(user, Math.floor(since / 1000), 30, "sent");
+  const seen = new Set(
+    (await prisma.dhMailTriage.findMany({ where: { messageId: { in: ids } }, select: { messageId: true } })).map((r) => r.messageId),
+  );
+  let logged = 0;
+  for (const id of ids.filter((id) => !seen.has(id))) {
+    const mail = parseMessage(await getMessage(user, id));
+    await prisma.dhMailTriage.create({
+      data: { messageId: mail.id, threadId: mail.threadId, receivedAt: mail.receivedAt, sender: mail.from.slice(0, 500), subject: mail.subject.slice(0, 500), relevant: false, reason: SENT_REASON },
+    });
+    if (await applySentToDeal(mail).catch((error) => (console.error("[mail-triage] sent → deal failed", mail.id, error), null))) logged += 1;
+  }
+  return logged;
+}
+
 /** 한 번 실행: 새 메일을 판단하고, 관련 있는 것만 채널에 올린다. 올리기에 실패한 것은 다음 실행에 다시 올린다. */
 export async function triageInbox() {
   const user = process.env.MAIL_TRIAGE_USER?.trim();
   if (!user) return { skipped: "MAIL_TRIAGE_USER not set" };
 
-  const last = await prisma.dhMailTriage.findFirst({ orderBy: { receivedAt: "desc" }, select: { receivedAt: true } });
+  const last = await prisma.dhMailTriage.findFirst({ where: { NOT: { reason: SENT_REASON } }, orderBy: { receivedAt: "desc" }, select: { receivedAt: true } });
   const since = last ? last.receivedAt.getTime() - OVERLAP_MS : Date.now() - FIRST_LOOKBACK_MS;
   const ids = await listInboxSince(user, Math.floor(since / 1000));
   const seen = new Set(
@@ -123,5 +144,6 @@ export async function triageInbox() {
     await prisma.dhMailTriage.update({ where: { messageId: row.messageId }, data: { slackTs: ts } });
     posted += 1;
   }
-  return { judged, posted };
+  const sentLogged = await logSentMail(user).catch((error) => (console.error("[mail-triage] sent scan failed", error), 0));
+  return { judged, posted, sentLogged };
 }
