@@ -69,7 +69,7 @@ describe("zip 풀기", () => {
     const zip = new JSZip();
     zip.file("홍길동.pdf", "pdf");
     const cp949 = Buffer.from([0xc8, 0xab, 0xb1, 0xe6, 0xb5, 0xbf, 0x2e, 0x70, 0x64, 0x66]); // "홍길동.pdf"
-    const buf = await zip.generateAsync({ type: "nodebuffer", encodeFileName: () => cp949 });
+    const buf = await zip.generateAsync({ type: "nodebuffer", encodeFileName: (() => cp949) as unknown as (name: string) => string });
     expect((await unzipFiles(buf)).map((f) => f.name)).toEqual(["홍길동.pdf"]);
   });
 });
