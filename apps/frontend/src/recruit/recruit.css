@@ -102,3 +102,39 @@
 /* 설정 머리: 설명 + 저장(오른쪽 위, 스크롤해도 따라온다) */
 .recruit-settings__head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; background: var(--ds-surface-canvas); }
 .recruit-settings__head > p { margin: 0; }
+/* 서류 채점: 문제별 */
+.recruit-views { display: flex; gap: 4px; margin-top: var(--ds-space-4); }
+.grade { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--ds-space-6); align-items: start; margin-top: var(--ds-space-4); }
+.grade__questions { display: flex; flex-direction: column; gap: 4px; position: sticky; top: var(--ds-space-4); }
+.grade__question { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; background: none; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
+.grade__question:hover { background: var(--ds-gray-100); }
+.grade__question[aria-selected="true"] { background: var(--ds-surface-selected); border-color: var(--ds-surface-selected-border); }
+.grade__question-name { font-weight: 500; }
+.grade__sheet { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.grade__head h3 { font-size: 16px; font-weight: 600; margin: 0 0 2px; }
+.grade__table td { vertical-align: middle; }
+.grade__table tbody tr { cursor: default; }
+.grade__cell { display: inline-flex; align-items: center; gap: 6px; }
+.grade__cell { white-space: nowrap; }
+.grade__cell input { width: 84px !important; flex: none; }
+.grade__ok { color: var(--ds-success-foreground); }
+.grade__focus { display: flex; flex-direction: column; gap: 10px; }
+.grade__focus h3 { font-size: 15px; font-weight: 600; margin: 0; }
+.grade__nav { display: flex; gap: 8px; }
+.assign { display: flex; flex-direction: column; gap: var(--ds-space-4); margin-top: var(--ds-space-4); }
+.assign__head { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; background: var(--ds-surface-canvas); }
+.assign__auto { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.assign__auto input { width: 56px !important; flex: none; }
+.assign__load { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.assign__table td { vertical-align: middle; }
+.assign__table tbody tr { cursor: default; }
+.assign__table tbody tr:hover { background: none; }
+.assign__chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.assign__chip { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--ds-gray-300); background: none; font: inherit; font-size: 12px; color: var(--ds-gray-700); cursor: pointer; }
+.assign__chip[aria-pressed="true"] { background: var(--ds-surface-selected); border-color: var(--ds-surface-selected-border); color: inherit; font-weight: 600; }
+@media (max-width: 900px) {
+  .grade { grid-template-columns: minmax(0, 1fr); }
+  .grade__questions { position: static; flex-direction: row; overflow-x: auto; }
+  .grade__question { min-width: 180px; }
+  .assign__table th:nth-child(3), .assign__table td:nth-child(3) { display: none; }
+}

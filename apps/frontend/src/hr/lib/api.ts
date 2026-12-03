@@ -427,8 +427,11 @@ export interface RecruitSetting {
   totalSelect: number | null;
   documentCriteria: RecruitCriterion[];
   interviewCriteria: RecruitCriterion[];
+  /** 서류 항목별 채점자 { 항목 id: 회원 id[] }. 없는 항목은 HR팀 누구나 */
+  documentAssignments: Record<string, string[]>;
 }
-export type RecruitStageSummary = { average: number | null; graders: number };
+/** 단계 점수: 항목별 채점자 평균의 합(100점 환산). 모든 항목이 채점돼야 average가 나온다. */
+export type RecruitStageSummary = { average: number | null; graders: number; done: number; total: number };
 export interface RecruitApplicantRow {
   id: string;
   name: string;
@@ -440,6 +443,10 @@ export interface RecruitApplicantRow {
   fileCount: number;
   /** 내가 이미 채점한 단계 */
   myStages: RecruitStage[];
+  /** 내가 매긴 서류 항목 점수 */
+  myDocumentScores: Record<string, number>;
+  /** 서류 항목별 채점한 사람 수 */
+  documentCounts: Record<string, number>;
   document: RecruitStageSummary;
   interview: RecruitStageSummary;
   final: number | null;
@@ -452,6 +459,10 @@ export interface RecruitBoard {
   canEdit: boolean;
   /** 설정(관리자·HR 팀장) */
   canEditSettings: boolean;
+  /** 배정 후보(HR 팀장·팀원). 채점 권한이 없으면 빈 목록 */
+  graders: { id: string; displayName: string }[];
+  /** 내 회원 id */
+  me: string;
 }
 export interface RecruitApplicantDetail {
   id: string;
@@ -488,7 +499,8 @@ export function getRecruitApplicant(id: string, token: string) {
 
 export function saveRecruitScore(
   id: string,
-  input: { stage: RecruitStage; scores: Record<string, number>; comment: string },
+  /** scores는 보낸 항목만 바뀐다(null이면 지움). comment를 빼면 그대로 둔다. */
+  input: { stage: RecruitStage; scores: Record<string, number | null>; comment?: string },
   token: string,
 ) {
   return request<RecruitApplicantDetail>(`/api/v1/recruit/applicants/${encodeURIComponent(id)}`, {
@@ -509,4 +521,8 @@ export function saveRecruitSetting(input: RecruitSettingInput, token: string) {
 
 export function syncRecruitMail(token: string) {
   return request<{ checked?: number; added?: number; skipped?: string }>("/api/v1/recruit/sync", { method: "POST", token });
+}
+
+export function saveRecruitAssignments(assignments: Record<string, string[]>, token: string) {
+  return request<RecruitSetting>("/api/v1/recruit/assignments", { method: "PUT", body: JSON.stringify({ assignments }), token });
 }

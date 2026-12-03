@@ -63,13 +63,33 @@ export function percent(scores: unknown, criteria: Criterion[]): number | null {
   return (rated.reduce((sum, c) => sum + Math.min(values[c.id] as number, c.max), 0) / max) * 100;
 }
 
-/** 단계별 채점자 평균과 비중을 곱한 최종 점수. 최종은 두 단계 점수가 다 있을 때만(비중이 0인 단계는 없어도 된다). */
+/** 한 단계 점수: 항목마다 그 항목을 매긴 채점자들의 평균을 내고 더해 100점 만점으로.
+ * 문제별로 채점자를 나눠 배정하므로(한 사람이 일부 항목만 매긴다) 채점자별 합계가 아니라 항목별 평균을 쓴다.
+ * 모든 항목이 한 번 이상 채점돼야 점수가 나온다(그 전엔 null, done/total로 진행만 보인다). */
+export function stageScore(rows: ScoreRow[], criteria: Criterion[]) {
+  const max = criteria.reduce((sum, c) => sum + c.max, 0);
+  let sum = 0;
+  let done = 0;
+  for (const c of criteria) {
+    const values = rows
+      .map((r) => ((r.scores ?? {}) as Record<string, unknown>)[c.id])
+      .filter((v): v is number => typeof v === "number")
+      .map((v) => Math.min(v, c.max));
+    if (!values.length) continue;
+    done += 1;
+    sum += values.reduce((a, b) => a + b, 0) / values.length;
+  }
+  const graders = rows.filter((r) => criteria.some((c) => typeof ((r.scores ?? {}) as Record<string, unknown>)[c.id] === "number")).length;
+  return { average: criteria.length && done === criteria.length && max > 0 ? (sum / max) * 100 : null, graders, done, total: criteria.length };
+}
+
+/** 단계별 점수와 비중을 곱한 최종 점수. 최종은 두 단계 점수가 다 있을 때만(비중이 0인 단계는 없어도 된다). */
 export function summarize(rows: ScoreRow[], setting: SettingView, track: string | null = null) {
-  const stage = (name: Stage) => {
-    const criteria = criteriaFor(name === "서류" ? setting.documentCriteria : setting.interviewCriteria, track);
-    const values = rows.filter((r) => r.stage === name).map((r) => percent(r.scores, criteria)).filter((v): v is number => v !== null);
-    return { average: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null, graders: values.length };
-  };
+  const stage = (name: Stage) =>
+    stageScore(
+      rows.filter((r) => r.stage === name),
+      criteriaFor(name === "서류" ? setting.documentCriteria : setting.interviewCriteria, track),
+    );
   const document = stage("서류");
   const interview = stage("면접");
   const dw = setting.documentWeight;
@@ -99,6 +119,8 @@ export type SettingView = {
   totalSelect: number | null;
   documentCriteria: Criterion[];
   interviewCriteria: Criterion[];
+  /** 서류 항목별 채점자 { 항목 id: 회원 id[] }. 비어 있으면 그 항목은 HR팀 누구나 채점한다. */
+  documentAssignments: Record<string, string[]>;
 };
 
 const CriterionInput = z.object({
@@ -126,6 +148,7 @@ type SettingRow = {
   totalSelect: number | null;
   documentCriteria: unknown;
   interviewCriteria: unknown;
+  documentAssignments: unknown;
 };
 const toView = (row: SettingRow, saved = true): SettingView => ({
   cohort: row.cohort,
@@ -137,6 +160,7 @@ const toView = (row: SettingRow, saved = true): SettingView => ({
   totalSelect: row.totalSelect,
   documentCriteria: (row.documentCriteria ?? []) as Criterion[],
   interviewCriteria: (row.interviewCriteria ?? []) as Criterion[],
+  documentAssignments: (row.documentAssignments ?? {}) as Record<string, string[]>,
 });
 
 /** 그 기수(기본: 모집 기수) 설정. 저장한 적이 없으면 기본값. */
@@ -146,7 +170,7 @@ export async function currentSetting(cohort?: number): Promise<SettingView> {
   return row
     ? toView(row)
     : toView(
-        { cohort: target, documentWeight: 50, interviewWeight: 50, interviewCount: null, scorePassCount: null, totalSelect: null, documentCriteria: [], interviewCriteria: [] },
+        { cohort: target, documentWeight: 50, interviewWeight: 50, interviewCount: null, scorePassCount: null, totalSelect: null, documentCriteria: [], interviewCriteria: [], documentAssignments: {} },
         false,
       );
 }
@@ -162,6 +186,47 @@ export async function saveSetting(body: unknown): Promise<SettingView> {
   const cohort = await recruitCohort();
   const data = { ...input, interviewWeight: 100 - input.documentWeight };
   return toView(await prisma.recruitSetting.upsert({ where: { cohort }, create: { cohort, ...data }, update: data }));
+}
+
+// --- 문제별 채점자 배정 ---
+
+/** 채점할 수 있는 사람(배정 후보): HR 팀장·팀원. */
+export async function graderCandidates() {
+  return prisma.member.findMany({
+    where: { active: true, opsRoles: { some: { opsRole: { in: ["hr_lead", "hr_member"] } } } },
+    select: { id: true, displayName: true },
+    orderBy: { displayName: "asc" },
+  });
+}
+
+export const AssignmentsInput = z.object({ assignments: z.record(z.string().max(40), z.array(z.string().max(40)).max(50)) });
+
+/** 모집 기수의 서류 항목별 채점자를 저장한다. HR 팀장·관리자만. 없는 항목·HR팀이 아닌 사람은 받지 않는다. */
+export async function saveAssignments(body: unknown) {
+  const { assignments } = parseInput(AssignmentsInput, body);
+  const setting = await currentSetting();
+  const known = new Set(setting.documentCriteria.map((c) => c.id));
+  const people = new Set((await graderCandidates()).map((m) => m.id));
+  const clean: Record<string, string[]> = {};
+  for (const [id, members] of Object.entries(assignments)) {
+    if (!known.has(id)) throw new ApiError("VALIDATION_ERROR", "설정에 없는 평가 항목입니다. 새로고침 후 다시 배정하세요.");
+    const unique = [...new Set(members)];
+    if (unique.some((m) => !people.has(m))) throw new ApiError("VALIDATION_ERROR", "HR 팀장·팀원만 배정할 수 있습니다.");
+    if (unique.length) clean[id] = unique;
+  }
+  const { cohort, saved: _saved, ...rest } = setting;
+  const row = await prisma.recruitSetting.upsert({
+    where: { cohort },
+    create: { cohort, ...rest, documentAssignments: clean },
+    update: { documentAssignments: clean },
+  });
+  return toView(row);
+}
+
+/** 이 사람이 이 서류 항목을 채점해도 되는지: 배정이 없으면 누구나, 있으면 배정된 사람과 관리자·HR 팀장. */
+export function canScoreCriterion(member: MemberWithOpsRoles, setting: SettingView, criterionId: string) {
+  const assigned = setting.documentAssignments[criterionId];
+  return !assigned?.length || assigned.includes(member.id) || canEditRecruitSettings(member);
 }
 
 // --- 목록·상세 ---
@@ -186,7 +251,14 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
       scores: { select: { stage: true, scores: true, graderId: true } },
     },
   });
-  const applicants = rows.map((row) => ({
+  const applicants = rows.map((row) => {
+    const document = row.scores.filter((s) => s.stage === "서류");
+    const mine = (document.find((s) => s.graderId === member.id)?.scores ?? {}) as Record<string, number>;
+    // 항목별 채점자 수(누가 몇 명 매겼는지) — 문제별 진행 현황용
+    const counts: Record<string, number> = {};
+    for (const s of document)
+      for (const [k, v] of Object.entries((s.scores ?? {}) as Record<string, unknown>)) if (typeof v === "number") counts[k] = (counts[k] ?? 0) + 1;
+    return {
     id: row.id,
     name: row.name,
     email: row.email,
@@ -195,10 +267,14 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
     mailCount: row.mails.length,
     fileCount: row.mails.reduce((sum, m) => sum + ((m.attachments as RecruitAttachment[]) ?? []).length, 0),
     myStages: STAGES.filter((stage) => row.scores.some((s) => s.stage === stage && s.graderId === member.id)),
+    myDocumentScores: mine,
+    documentCounts: counts,
     ...summarize(row.scores, setting, row.track),
-  }));
+    };
+  });
   const all = [...new Set([await recruitCohort(), ...cohorts.map((c) => c.cohort)])].sort((a, b) => b - a);
-  return { setting, cohorts: all, applicants, canEdit, canEditSettings };
+  const graders = canEdit ? await graderCandidates() : [];
+  return { setting, cohorts: all, applicants, canEdit, canEditSettings, graders, me: member.id };
 }
 
 export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
@@ -244,10 +320,12 @@ export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
   };
 }
 
+// scores는 보낸 항목만 바꾼다(null이면 지운다). 문제별로 나눠 채점하므로 한 번에 한 항목만 보내기도 한다.
+// comment를 안 보내면 원래 코멘트를 둔다.
 export const ScoreInput = z.object({
   stage: z.enum(STAGES),
-  scores: z.record(z.string().max(40), z.number().min(0).max(1000)),
-  comment: z.string().max(5000).default(""),
+  scores: z.record(z.string().max(40), z.number().min(0).max(1000).nullable()),
+  comment: z.string().max(5000).optional(),
 });
 
 export async function saveScore(member: MemberWithOpsRoles, applicantId: string, body: unknown) {
@@ -259,12 +337,23 @@ export async function saveScore(member: MemberWithOpsRoles, applicantId: string,
   for (const c of criteria)
     if ((input.scores[c.id] ?? 0) > c.max) throw new ApiError("VALIDATION_ERROR", `${c.name}은(는) ${c.max}점까지입니다.`);
   const known = new Set(criteria.map((c) => c.id));
-  const scores = Object.fromEntries(Object.entries(input.scores).filter(([key]) => known.has(key)));
+  if (input.stage === "서류")
+    for (const id of Object.keys(input.scores))
+      if (known.has(id) && !canScoreCriterion(member, setting, id))
+        throw new ApiError("FORBIDDEN", `${criteria.find((c) => c.id === id)?.name ?? id}은(는) 배정된 채점자만 매길 수 있습니다.`);
   const where = { applicantId_stage_graderId: { applicantId, stage: input.stage, graderId: member.id } };
+  const existing = await prisma.recruitScore.findUnique({ where, select: { scores: true, comment: true } });
+  const scores = { ...((existing?.scores ?? {}) as Record<string, number>) };
+  for (const [key, value] of Object.entries(input.scores)) {
+    if (!known.has(key)) continue;
+    if (value === null) delete scores[key];
+    else scores[key] = value;
+  }
+  const comment = input.comment ?? existing?.comment ?? "";
   await prisma.recruitScore.upsert({
     where,
-    create: { applicantId, stage: input.stage, graderId: member.id, scores, comment: input.comment },
-    update: { scores, comment: input.comment },
+    create: { applicantId, stage: input.stage, graderId: member.id, scores, comment },
+    update: { scores, comment },
   });
   return applicantDetail(member, applicantId);
 }

@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { criteriaFor, percent, senderName, summarize, trackOf, unzipFiles, type SettingView } from "./recruit";
+import { criteriaFor, percent, stageScore, senderName, summarize, trackOf, unzipFiles, type SettingView } from "./recruit";
 
 const setting: SettingView = {
   cohort: 21,
@@ -12,6 +12,7 @@ const setting: SettingView = {
   interviewWeight: 60,
   documentCriteria: [{ id: "a", name: "논리", max: 10 }, { id: "b", name: "코드", max: 10 }],
   interviewCriteria: [{ id: "c", name: "태도", max: 5 }],
+  documentAssignments: {},
 };
 
 describe("지원자 점수", () => {
@@ -29,6 +30,16 @@ describe("지원자 점수", () => {
     const all = [...rows, { stage: "면접", scores: { c: 5 } }];
     expect(summarize(all, setting).final).toBe(75 * 0.4 + 100 * 0.6);
     expect(summarize(rows, { ...setting, interviewWeight: 0 }).final).toBe(75);
+  });
+  it("문제별로 나눠 채점: 항목마다 매긴 사람들의 평균을 더한다, 다 매겨야 점수", () => {
+    const c = setting.documentCriteria; // a 10점, b 10점
+    const rows = [
+      { stage: "서류", scores: { a: 8 } }, // 1번 채점자는 a만
+      { stage: "서류", scores: { a: 6 } }, // 2번도 a만
+    ];
+    expect(stageScore(rows, c)).toMatchObject({ average: null, done: 1, total: 2, graders: 2 });
+    const all = [...rows, { stage: "서류", scores: { b: 10 } }]; // 3번은 b만
+    expect(stageScore(all, c).average).toBe(((7 + 10) / 20) * 100);
   });
   it("보낸 사람 이름", () => {
     expect(senderName('"홍길동" <hong@snu.ac.kr>')).toBe("홍길동");
