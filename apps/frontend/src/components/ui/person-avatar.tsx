@@ -1,5 +1,6 @@
 import { UserIcon } from "lucide-react";
 import { useState } from "react";
+import { BirthdayHat } from "./birthday-hat";
 import "./person-avatar.css";
 
 // 노션 people 속성처럼 동그란 사진. 사진이 없거나 못 불러오면 실루엣.
@@ -10,9 +11,11 @@ export function RoundAvatar({ src, size = AVATAR_SIZE, name }: { src?: string | 
   const [failed, setFailed] = useState<string | null>(null);
   const style = { width: size, height: size };
   return src && failed !== src ? (
-    <span className="person-avatar" style={style}>
-      <img className="person-avatar__img" src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
-    </span>
+    <BirthdayHat src={src} size={size}>
+      <span className="person-avatar" style={style}>
+        <img className="person-avatar__img" src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
+      </span>
+    </BirthdayHat>
   ) : (
     <span className={`person-avatar person-avatar--${name ? "initial" : "blank"}`} style={style} aria-hidden>
       {name ? (
