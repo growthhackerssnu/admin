@@ -760,6 +760,8 @@ model Engagement {
   outreach             Outreach?        @relation(fields: [outreachId], references: [id])
   ownerId              String           @map("owner_id")
   owner                Member           @relation("EngagementOwner", fields: [ownerId], references: [id])
+  // 함께 맡는 담당자(노션 "참석자"의 두 번째 사람부터). ownerId가 대표 담당자다. 필터·내 담당은 둘 다 본다.
+  coOwnerIds           String[]         @default([]) @map("co_owner_ids")
   counterpartContactId String?          @map("counterpart_contact_id")
   counterpartContact   Contact?         @relation(fields: [counterpartContactId], references: [id])
   stage                PipelineStage?

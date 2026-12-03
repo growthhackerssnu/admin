@@ -2,6 +2,8 @@ import { formatStamp } from "@/lib/date";
 import { NoAccess } from "@/components/ui/no-access";
 import { ArrowDownIcon, ArrowUpIcon, Check, ChevronsUpDown, CircleAlertIcon, Trash2, TriangleAlertIcon, XIcon } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
+import { PersonName } from "@/components/ui/person-avatar";
+import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -709,13 +711,18 @@ export function AdminMembers() {
         <TableCell>
           <div>
             <div>
-              <PersonLink
-                avatar
-                name={m.displayName}
-                cohort={m.cohort}
-                personId={m.personId}
-                photo={m.photo}
-              />
+              {/* 관리자(공용 계정)는 사이드바 계정 줄처럼 GH 앱 아이콘 */}
+              {m.role === "admin" ? (
+                <PersonName name={m.displayName} photo={appIcon} size={24} />
+              ) : (
+                <PersonLink
+                  avatar
+                  name={m.displayName}
+                  cohort={m.cohort}
+                  personId={m.personId}
+                  photo={m.photo}
+                />
+              )}
             </div>
             <div className="meta">{m.email}</div>
           </div>

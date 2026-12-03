@@ -85,6 +85,8 @@ export const updateEngagementInput = z
     stage: z.enum(engagementStages).optional(),
     source: z.enum(manualSources).optional(),
     ownerId: id.optional(),
+    // 담당자 여러 명(첫 사람이 대표). 주면 ownerId 대신 이것으로 바꾼다.
+    ownerIds: z.array(id).min(1).max(10).optional(),
     counterpartContactId: id.nullable().optional(),
     targetQuarterId: id.nullable().optional(),
     startedAt: dateOnly.optional(),
@@ -193,6 +195,14 @@ export const visibleEngagementWhere: Prisma.EngagementWhereInput = {
   OR: [{ outreachId: null }, { outreach: { sentMessages: { some: {} } } }],
 };
 
+/** 대표 담당자 + 함께 맡는 담당자(중복 없이, 대표가 먼저). */
+export const ownerIdsOf = (row: { ownerId: string; coOwnerIds: string[] }) => [...new Set([row.ownerId, ...row.coOwnerIds])];
+
+/** 이 사람이 맡은 컨택(대표든 함께든). */
+export const ownedBy = (memberId: string): Prisma.EngagementWhereInput => ({
+  OR: [{ ownerId: memberId }, { coOwnerIds: { has: memberId } }],
+});
+
 export function serializeEngagement(row: EngagementRow, names: Map<string, string>) {
   return {
     id: row.id,
@@ -201,6 +211,7 @@ export function serializeEngagement(row: EngagementRow, names: Map<string, strin
     outreachId: row.outreachId,
     stage: engagementStage(stageInputOf(row)),
     owner: { id: row.ownerId, name: names.get(row.ownerId) ?? "담당자 미확인" },
+    owners: ownerIdsOf(row).map((id) => ({ id, name: names.get(id) ?? "담당자 미확인" })),
     counterpart: row.counterpartContact,
     targetQuarter: row.targetQuarter ? `${row.targetQuarter.year}-Q${row.targetQuarter.quarter}` : null,
     targetQuarterId: row.targetQuarterId,

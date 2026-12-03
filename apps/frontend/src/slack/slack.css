@@ -81,8 +81,8 @@
 }
 .slk-sidebar {
   overflow-y: auto;
-  /* 그핵 블루(--ds-brand-300 라이트 값). 다크 모드에서 브랜드 단계가 뒤집혀도 그대로 둔다. */
-  background: #01397c;
+  /* 테마의 브랜드 색(라이트 값 그대로 — 다크 모드에서 브랜드 단계가 뒤집혀도 짙게 둔다). 크리스마스면 초록(christmas.css). */
+  background: var(--slk-sidebar, #01397c);
   color: #dbe7f6;
   padding: 8px 0 16px;
 }
@@ -139,7 +139,7 @@
   width: 14px;
   height: 14px;
   border-radius: 4px;
-  box-shadow: 0 0 0 1.5px #01397c;
+  box-shadow: 0 0 0 1.5px var(--slk-sidebar, #01397c);
 }
 .slk-dm-pair > :first-child {
   top: 0;

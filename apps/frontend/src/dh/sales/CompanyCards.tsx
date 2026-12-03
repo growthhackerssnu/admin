@@ -11,7 +11,7 @@ import { CompanyForm } from "../listup/review/CompanyCrmPanel";
 import { EngagementDialog, MergeDialog } from "../listup/review/CrmDialogs";
 import type { CompanyCrm, Engagement } from "../listup/review/crm";
 import { pipelineStageLabel } from "../listup/review/historyContracts";
-import { seasonOfQuarter } from "./salesApi";
+import { ownersLabel, seasonOfQuarter } from "./salesApi";
 import type { Actor } from "../listup/review/contracts";
 import { salesPath, type SalesApi } from "./salesApi";
 
@@ -106,7 +106,7 @@ export function EngagementsCard({
           </span>
         ) : (
           <Link key={e.id} to={salesPath.deal(crm.company.id, e.id)}>
-            {engagementTitle(e)} <span className="sales-muted">· {e.owner.name}</span>
+            {engagementTitle(e)} <span className="sales-muted">· {ownersLabel(e)}</span>
           </Link>
         ),
       )}

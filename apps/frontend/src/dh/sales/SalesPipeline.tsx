@@ -41,6 +41,8 @@ import {
   shortSource,
   type Deal,
   type SalesColumn,
+  ownersOf,
+  ownersLabel,
 } from "./salesApi";
 import { useSales } from "./useSales";
 
@@ -82,7 +84,7 @@ export function SalesPipeline() {
   const visible = (board?.deals ?? []).filter(
     (d) =>
       (!needle || d.company.name.toLocaleLowerCase().includes(needle)) &&
-      (shared.owner === "all" || d.owner.id === shared.owner) &&
+      (shared.owner === "all" || ownersOf(d).some((o) => o.id === shared.owner)) &&
       (!shared.top || d.priority === "1" || d.priority === "2") &&
       (!filters.has("active") || d.stage !== "completed") &&
       (!filters.has("inbound") || d.source === "inbound" || d.source === "referral") &&
@@ -172,9 +174,9 @@ export function SalesPipeline() {
         ) : (
           <NextLine deal={deal} today={board!.today} />
         )}
-        <span className="sales-deal-meta" title={`${deal.owner.name} 담당 · ${shortSource[deal.source]}`}>
+        <span className="sales-deal-meta" title={`${ownersOf(deal).map((o) => o.name).join(", ")} 담당 · ${shortSource[deal.source]}`}>
           <RoundAvatar src={people?.members.find((m) => m.id === deal.owner.id)?.photo} name={deal.owner.name} size={16} />
-          <span className="sales-deal-owner">{deal.owner.name}</span>
+          <span className="sales-deal-owner">{ownersLabel(deal)}</span>
           <span className="sales-deal-meta-rest">
             {shortSource[deal.source]}
             {deal.column === "after" && deal.lastMeetingAt ? ` · 미팅 ${deal.daysInStage}일 지남` : deal.column !== "won" && deal.column !== "meeting" ? ` · ${deal.daysInStage}일째` : ""}
@@ -291,10 +293,10 @@ export function SalesPipeline() {
           kind="owner"
           company={assigning.company.name}
           members={people.members}
-          current={assigning.owner}
+          current={ownersOf(assigning)}
           onClose={() => setAssigning(null)}
-          onSubmit={async (id) => {
-            await api.patch(assigning.id, { ownerId: id });
+          onSubmit={async (ids) => {
+            await api.patch(assigning.id, { ownerIds: ids });
             toast.success("담당자를 바꿨어요.");
             await reload();
           }}

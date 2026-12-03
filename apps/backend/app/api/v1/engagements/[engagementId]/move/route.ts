@@ -6,6 +6,7 @@ import {
   changeEngagementStage,
   engagementInclude,
   memberNames,
+  ownerIdsOf,
   parseDate,
   parseInput,
   serializeEngagement,
@@ -84,5 +85,5 @@ export const POST = withListupApiHandler<{ engagementId: string }>(async (req, {
     return tx.engagement.findUniqueOrThrow({ where: { id: current.id }, include: engagementInclude });
   });
   await queueNotionPush(engagement.id);
-  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, [engagement.ownerId]))) };
+  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, ownerIdsOf(engagement)))) };
 });
