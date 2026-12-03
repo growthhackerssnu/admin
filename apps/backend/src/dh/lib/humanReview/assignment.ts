@@ -58,12 +58,14 @@ export async function assignmentPreview(
     select: {
       id: true,
       createdAt: true,
+      returnedAt: true,
       company: { select: { name: true, industryCodes: true, product: true } },
       originCollectedCompany: { select: { summary: true, item: { select: { source: { select: { name: true } } } } } },
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
-  const ranked = await rankForAssignment(
+  // 보내기 전 미배정으로 돌린 후보가 맨 앞(돌린 순), 그다음 추천 순.
+  const ranked0 = await rankForAssignment(
     pool.map((c) => ({
       ...c,
       facts: {
@@ -73,6 +75,10 @@ export async function assignmentPreview(
       },
     })),
   );
+  const ranked = [
+    ...ranked0.filter((c) => c.returnedAt).sort((a, b) => +a.returnedAt! - +b.returnedAt!),
+    ...ranked0.filter((c) => !c.returnedAt),
+  ];
   const eligibleCount = pool.length;
   const rows = ranked.slice(0, selectedCount);
   if (rows.length < selectedCount)

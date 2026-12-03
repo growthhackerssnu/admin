@@ -378,7 +378,7 @@ async function syncPlan(db: PrismaClient, plan: Extract<RowPlan, { kind: "sync" 
 async function writeNotion(row: PipelineRow, fields: Partial<SyncFields>, synced: SyncFields, now: Date) {
   if (!Object.keys(fields).length) return;
   const hasFutureMeeting = Boolean(synced.meetingAt && new Date(synced.meetingAt) > now);
-  const properties = toNotionProperties(fields, { hasFutureMeeting, currentSeasons: row.seasons });
+  const properties = toNotionProperties(fields, { hasFutureMeeting, hasMeeting: Boolean(synced.meetingAt), currentSeasons: row.seasons });
   await notion((c) => c.pages.update({ page_id: row.pageId, properties: properties as never }));
 }
 
@@ -544,7 +544,7 @@ export async function pushEngagement(db: PrismaClient, engagementId: string): Pr
           return null;
         });
         const props = (companyPageId: string | null) =>
-          toNotionProperties(filled, { hasFutureMeeting, title: company.name, companyPageId }) as never;
+          toNotionProperties(filled, { hasFutureMeeting, hasMeeting: Boolean(app.meetingAt), title: company.name, companyPageId }) as never;
         const created = await notion((c) => c.pages.create({ parent: { database_id: pipelineDatabaseId() }, properties: props(companyPage?.pageId ?? null) })).catch(
           (err) => {
             // 이 연동이 Companies DB를 못 보면 기업 relation만 빼고 다시 만든다.
