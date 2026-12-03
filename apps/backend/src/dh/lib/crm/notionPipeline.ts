@@ -384,7 +384,7 @@ async function writeNotion(row: PipelineRow, fields: Partial<SyncFields>, synced
 
 // --- 노션 → 앱 전체 ---
 // 노션에 사람이 없을 때 담당자: 운영 기수(acting 중 가장 오래된 기수)의 대외협력 팀장. 관리자 서비스 계정은 마지막 수단.
-async function defaultActorId(db: Db): Promise<string> {
+export async function defaultActorId(db: Db): Promise<string> {
   const leads = await db.member.findMany({
     where: { active: true, role: "acting", opsRoles: { some: { opsRole: "external_lead" } } },
     select: { id: true, opsRoles: { where: { opsRole: "external_lead" }, select: { cohort: true } } },
