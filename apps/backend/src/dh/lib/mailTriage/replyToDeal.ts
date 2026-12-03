@@ -1,0 +1,98 @@
+// 우리가 연락한 기업 담당자에게서 메일이 오면(수주 메일함 판단과 같은 근거) 그 기업의 열린 컨택을
+// '연락함 → 회신 받음(논의 중)'으로 옮기고, 받은 메일을 활동 기록으로 남기고, 상대 담당자를 채운다.
+// 이미 회신 뒤 단계(논의·확정·무산)면 단계는 그대로 두고 기록만 남긴다. 사람이 고친 값(이름·전화)은 덮지 않는다.
+import { prisma } from "@/lib/prisma";
+import { changeEngagementStage, engagementInclude, engagementStage, stageInputOf, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
+import { defaultActorId, queueNotionPush } from "@/dh/lib/crm/notionPipeline";
+import { emailOf, type ParsedMail } from "./parse";
+import { FREE_MAIL } from "./rules";
+
+/** "이은지 <ceo@plock.co>" → "이은지". 따옴표·주소뿐이면 null. */
+export function senderName(from: string): string | null {
+  const name = from.replace(/<[^>]*>/, "").replace(/["']/g, "").trim();
+  return name && !name.includes("@") ? name.slice(0, 100) : null;
+}
+
+/** 서명의 첫 전화번호(휴대폰·지역번호). 인용된 이전 메일(> 로 시작하는 줄·"On … wrote:" 아래)은 보지 않는다. */
+export function phoneIn(text: string): string | null {
+  const own = text.split(/(?:^|\n)(?:On .+wrote:|20\d\d[.년].+작성:|-{2,} ?Original Message|> )/)[0] ?? "";
+  const m = /(?<!\d)(01[016789]|0\d{1,2})[-. )]\s?(\d{3,4})[-. ](\d{4})(?!\d)/.exec(own);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+}
+
+export async function applyReplyToDeal(mail: ParsedMail): Promise<{ engagementId: string; moved: boolean } | null> {
+  const address = emailOf(mail.from);
+  const domain = address.split("@")[1] ?? "";
+  // 이 주소로 연락했던 담당자 → 그 기업. 없으면 같은 회사 도메인의 기업(새 담당자가 처음 보낸 경우).
+  const endpoint = await prisma.contactEndpoint.findFirst({
+    where: { channel: "email", address: { equals: address, mode: "insensitive" } },
+    select: { contactId: true, companyId: true },
+  });
+  // 같은 회사 도메인: 기업 도메인이나, 그 기업에 우리가 연락한 다른 주소(contact@ → lee@)의 도메인.
+  const sameDomain = domain && !FREE_MAIL.has(domain);
+  const companyId =
+    endpoint?.companyId ??
+    (sameDomain
+      ? ((await prisma.company.findFirst({ where: { OR: [{ canonicalDomain: domain }, { domain }] }, select: { id: true } }))?.id ??
+        (await prisma.contactEndpoint.findFirst({
+          where: { channel: "email", address: { endsWith: `@${domain}`, mode: "insensitive" } },
+          select: { companyId: true },
+        }))?.companyId)
+      : undefined);
+  if (!companyId) return null;
+
+  const engagement = await prisma.engagement.findFirst({
+    where: { AND: [visibleEngagementWhere, { companyId }] },
+    include: engagementInclude,
+    orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+  });
+  if (!engagement) return null;
+  const stage = engagementStage(stageInputOf(engagement));
+  if (stage === "closed") return null; // 무산된 컨택은 사람이 다시 열게 둔다
+
+  const actorId = await defaultActorId(prisma);
+  const name = senderName(mail.from);
+  const phone = phoneIn(mail.text);
+  const moved = await prisma.$transaction(async (tx) => {
+    // 상대 담당자: 연락했던 사람이면 그 사람, 아니면 새로 만든다. 이름이 비었거나 자리표시("담당자")일 때만 채운다.
+    // 주소가 처음이어도 사람이 이미 상대 담당자로 같은 이름을 적어 뒀으면 그 사람에 주소를 붙인다(중복 관계자 방지).
+    const sameNamed =
+      !endpoint && name && engagement.counterpartContact?.name.trim() === name ? engagement.counterpartContact.id : null;
+    if (sameNamed)
+      await tx.contactEndpoint.create({
+        data: { companyId, contactId: sameNamed, channel: "email", address, discoveryMethod: "user_provided", ownershipStatus: "supported" },
+      });
+    let contactId = endpoint?.contactId ?? sameNamed;
+    if (contactId) {
+      const contact = await tx.contact.findUnique({ where: { id: contactId }, select: { name: true, phone: true } });
+      await tx.contact.update({
+        where: { id: contactId },
+        data: {
+          ...(name && (!contact?.name.trim() || contact.name === "담당자") ? { name } : {}),
+          ...(phone && !contact?.phone ? { phone } : {}),
+        },
+      });
+    } else {
+      contactId = (await tx.contact.create({ data: { companyId, name: name ?? "담당자", phone }, select: { id: true } })).id;
+      await tx.contactEndpoint.create({
+        data: { companyId, contactId, channel: "email", address, discoveryMethod: "user_provided", ownershipStatus: "supported" },
+      });
+    }
+    if (!engagement.counterpartContactId)
+      await tx.engagement.update({ where: { id: engagement.id }, data: { counterpartContactId: contactId } });
+    await tx.engagementActivity.create({
+      data: {
+        engagementId: engagement.id,
+        type: "email",
+        body: `받은 메일: ${mail.subject}${name ? ` (${name})` : ""}`.slice(0, 2000),
+        occurredAt: mail.receivedAt,
+        authorId: actorId,
+      },
+    });
+    if (stage !== "contacted") return false;
+    await changeEngagementStage(tx, { id: engagement.id, ...stageInputOf(engagement) }, "discussing", actorId, mail.receivedAt);
+    return true;
+  });
+  await queueNotionPush(engagement.id).catch((error) => console.error("[mail-triage] notion push", engagement.id, error));
+  return { engagementId: engagement.id, moved };
+}

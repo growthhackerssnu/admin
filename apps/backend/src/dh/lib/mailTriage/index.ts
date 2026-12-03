@@ -1,18 +1,16 @@
 import { prisma } from "@/lib/prisma";
-import { slackApi } from "@/hr/lib/slack";
 import { loadOperatingCohort } from "@/pr/site";
 import { asForward, getMessage, getRaw, listInboxSince, smtpSend } from "./gmail";
 import { parseMessage, type ParsedMail } from "./parse";
+import { applyReplyToDeal } from "./replyToDeal";
 import { FREE_MAIL, isAutomatedSender, ruleVerdict, threadVerdict, type TriageContext } from "./rules";
 
-// admin@ghsnu.com 받은편지함 → 대외협력 수주와 관련 있는 메일만 #대외협력-수주-메일함에 원문 그대로 올리고 @dhm을 부른다.
+// admin@ghsnu.com 받은편지함 → 대외협력 수주와 관련 있는 메일만 #대외협력-수주-메일함에 원문 그대로 올린다.
 // 판단은 규칙(rules.ts, LLM 없음). 근거(지금 대외협력팀 이름, 우리가 연락한 기업 주소·도메인)는 DB에서 그때그때 읽어서
 // 팀장이 바뀌어도 고칠 일이 없다. MAIL_TRIAGE_USER(읽을 계정, 예: admin@ghsnu.com)가 없으면 아무것도 하지 않는다.
 
-const CHANNEL = process.env.MAIL_TRIAGE_CHANNEL_ID ?? "C0BMU2J809J"; // #대외협력-수주-메일함
 // 그 채널의 이메일 주소(슬랙 채널 설정 > 이메일 보내기). 예전 Gmail 필터도 이 주소로 전달했다.
 const FORWARD_TO = process.env.MAIL_TRIAGE_FORWARD_TO ?? "x-aaaavlpk4gkujpgzx4uuyfb43e@growthhackerssnu.slack.com";
-const MENTION = "<!subteam^S0BDAEGF5L6>"; // @dhm(대외협력팀)
 const FIRST_LOOKBACK_MS = 6 * 60 * 60 * 1000; // 처음 켤 때는 최근 6시간만 본다(지난 메일이 한꺼번에 올라가지 않게).
 const OVERLAP_MS = 60 * 60 * 1000; // 늦게 색인되는 메일을 놓치지 않게 마지막 메일 1시간 전부터 다시 본다(이미 본 건 건너뛴다).
 
@@ -53,25 +51,16 @@ async function context(user: string): Promise<TriageContext> {
   };
 }
 
-const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** 메일 제목 한 줄(@dhm 알림용). */
-export function mentionText(mail: ParsedMail) {
-  return `${MENTION} 수주 메일: ${escape(mail.subject)}`;
-}
 
 /**
- * 원문을 채널 이메일 주소로 전달하고(슬랙이 예전 Gmail 필터 때와 같은 이메일 카드로 보여 준다 — 이력·첨부 포함),
- * 봇이 @dhm 한 줄을 붙인다. 이메일 카드에는 멘션이 안 걸려서다. 봇 메시지 ts를 돌려준다(못 보내면 null).
+ * 원문을 채널 이메일 주소로 전달한다(슬랙이 예전 Gmail 필터 때와 같은 이메일 카드로 보여 준다 — 이력·첨부 포함).
+ * 예전엔 봇이 @dhm 한 줄을 따로 붙였는데 메시지가 둘로 나뉘어 뺐다(2026-12-03). 올린 표시로 "forwarded"를 돌려준다.
  */
-export async function forwardMail(mail: ParsedMail, user: string, target: { email: string; slackChannel: string; name?: string }) {
+export async function forwardMail(mail: ParsedMail, user: string, target: { email: string }) {
   // 원래 To·Cc를 그대로 보여 주고 실제로는 채널 주소에만(SMTP). 원래 Cc에 있던 사람에게는 가지 않는다.
   await smtpSend(user, target.email, asForward(await getRaw(user, mail.id), { user, to: target.email, keepRecipients: true }));
-  const res = (await slackApi("chat.postMessage", { channel: target.slackChannel, text: mentionText(mail), unfurl_links: false, unfurl_media: false })) as {
-    ok: boolean;
-    ts?: string;
-  };
-  return res.ok ? (res.ts ?? null) : null;
+  return "forwarded";
 }
 
 /** 한 번 실행: 새 메일을 판단하고, 관련 있는 것만 채널에 올린다. 올리기에 실패한 것은 다음 실행에 다시 올린다. */
@@ -112,6 +101,9 @@ export async function triageInbox() {
       },
     });
     judged += 1;
+    // 연락한 기업에서 온 회신이면 수주 관리 컨택을 '회신 받음'으로 옮기고 상대 담당자를 채운다(replyToDeal.ts).
+    if (verdict.relevant && !isAutomatedSender(mail.from))
+      await applyReplyToDeal(mail).catch((error) => console.error("[mail-triage] reply → deal failed", mail.id, error));
   }
 
   // 관련 있는데 아직 못 올린 메일(이번에 판단한 것 + 지난번 실패한 것)을 받은 순서대로 올린다.
@@ -123,7 +115,7 @@ export async function triageInbox() {
   let posted = 0;
   for (const row of pending) {
     const mail = parseMessage(await getMessage(user, row.messageId));
-    const ts = await forwardMail(mail, user, { email: FORWARD_TO, slackChannel: CHANNEL, name: "Official Growth Hackers" }).catch((error) => {
+    const ts = await forwardMail(mail, user, { email: FORWARD_TO }).catch((error) => {
       console.error("[mail-triage] forward failed", row.messageId, error);
       return null;
     });
