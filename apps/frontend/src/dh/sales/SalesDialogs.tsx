@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PersonSelect } from "@/components/ui/person-select";
+import { RoundAvatar } from "@/components/ui/person-avatar";
+import { ChipPicker } from "../../projects/components/ChipPicker";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { ProjectCreateForm } from "../../projects/components/ProjectCreateForm";
 import { createProject } from "../../projects/api";
@@ -218,29 +220,44 @@ export function AssignDialog({
   kind: "owner" | "researcher";
   company: string;
   members: Actor[];
-  current: Actor | null;
+  /** 지금 배정된 사람(담당자는 여러 명, 첫 사람이 대표). */
+  current: Actor[];
   onClose: () => void;
-  onSubmit: (memberId: string) => Promise<void>;
+  onSubmit: (memberIds: string[]) => Promise<void>;
 }) {
-  const [value, setValue] = useState<string | null>(current?.id ?? null);
+  const currentIds = current.map((c) => c.id).join();
+  const [ids, setIds] = useState<string[]>(current.map((c) => c.id));
   const [pending, setPending] = useState(false);
-  useEffect(() => { if (open) setValue(current?.id ?? null); }, [open, current?.id]);
+  useEffect(() => { if (open) setIds(currentIds ? currentIds.split(",") : []); }, [open, currentIds]);
   const label = kind === "owner" ? "담당자" : "사전조사 담당자";
   // 예전 팀원이 맡고 있으면 이름은 보이게 둔다(다시 고를 수는 없다).
-  const people = current && !members.some((m) => m.id === current.id) ? [current, ...members] : members;
-  const changed = Boolean(value) && value !== current?.id;
+  const people = [...current.filter((c) => !members.some((m) => m.id === c.id)), ...members];
+  const value = ids[0] ?? null;
+  const changed = ids.length > 0 && ids.join() !== currentIds;
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !pending && onClose()}>
       <DialogContent className="ds-workspace crm-dialog">
         <DialogHeader>
           <DialogTitle>{company} {label}</DialogTitle>
           <DialogDescription>
-            {kind === "owner" ? "이 컨택을 끝까지 챙길 사람이에요." : "미팅 전에 사전조사 템플릿을 채울 사람이에요."} 지금 대외협력 팀원(팀장 포함) 중에서 골라요.
+            {kind === "owner" ? "이 컨택을 끝까지 챙길 사람들이에요. 여러 명이면 첫 사람이 대표예요." : "미팅 전에 사전조사 템플릿을 채울 사람이에요."} 지금 대외협력 팀원(팀장 포함) 중에서 골라요.
           </DialogDescription>
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="sales-assignee" required>{label}</FieldLabel>
-          <PersonSelect id="sales-assignee" value={value} onChange={setValue} people={people} emptyText="고를 수 있는 대외협력 팀원이 없어요" />
+          {kind === "owner" ? (
+            <ChipPicker
+              id="sales-assignee"
+              options={people.map((p) => ({ value: p.id, label: p.name, avatar: <RoundAvatar src={p.photo} name={p.name} size={20} /> }))}
+              value={ids}
+              onChange={setIds}
+              max={10}
+              placeholder="이름으로 검색"
+              emptyText="고를 수 있는 대외협력 팀원이 없어요"
+            />
+          ) : (
+            <PersonSelect id="sales-assignee" value={value} onChange={(v) => setIds(v ? [v] : [])} people={people} emptyText="고를 수 있는 대외협력 팀원이 없어요" />
+          )}
         </Field>
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={onClose}>취소</Button>
@@ -249,7 +266,7 @@ export function AssignDialog({
             onClick={async () => {
               setPending(true);
               try {
-                await onSubmit(value!);
+                await onSubmit(ids);
                 onClose();
               } catch (e) {
                 toast.error(message(e, "배정하지 못했습니다."));

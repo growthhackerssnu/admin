@@ -7,9 +7,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Progress as ProgressBar } from "@/components/ui/progress";
 import {
   canUseFolders,
+  canReadNow,
   ensurePermission,
   fsFolder,
   pickFolder,
+  recallFolder,
+  rememberFolder,
   type Folder,
 } from "./folder";
 import { runExport, type Progress } from "./exporter";
@@ -41,6 +44,18 @@ export default function SlackPage() {
     target && setData(await loadExport(target));
   useEffect(() => () => abort.current?.abort(), []);
 
+  // 지난번 폴더를 기억해 두었으면 바로 연다(권한이 살아 있으면 클릭 없이, 아니면 "다시 열기" 버튼 한 번).
+  const [remembered, setRemembered] = useState<FileSystemDirectoryHandle>();
+  useEffect(() => {
+    if (!canUseFolders()) return;
+    void recallFolder().then(async (saved) => {
+      if (!saved) return;
+      if (await canReadNow(saved)) await openHandle(saved);
+      else setRemembered(saved);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   if (!canUseFolders())
     return (
       <div className="slk-page">
@@ -69,9 +84,28 @@ export default function SlackPage() {
     }
   }
 
+  async function openHandle(next: FileSystemDirectoryHandle) {
+    const nextFolder = fsFolder(next);
+    setHandle(next);
+    setFolder(nextFolder);
+    setRemembered(undefined);
+    setError(undefined);
+    const loaded = await loadExport(nextFolder);
+    setData(loaded);
+    setFileOptions(loaded?.manifest.fileOptions ?? DEFAULT_FILE_OPTIONS);
+    void rememberFolder(next);
+  }
+
+  async function reopen() {
+    if (!remembered) return;
+    if (await ensurePermission(remembered)) await openHandle(remembered).catch(() => setError("폴더를 열지 못했습니다."));
+    else setError("폴더 권한이 없습니다. 폴더를 다시 골라 주세요.");
+  }
+
   async function openFolder() {
     try {
       const next = await pickFolder();
+      void rememberFolder(next);
       const nextFolder = fsFolder(next);
       setHandle(next);
       setFolder(nextFolder);
@@ -198,8 +232,13 @@ export default function SlackPage() {
         <div className="slk-step">
           <span className="slk-muted">폴더</span>
           {handle && <b>{handle.name}</b>}
+          {!handle && remembered && (
+            <Button type="primary" onClick={reopen}>
+              {remembered.name} 다시 열기
+            </Button>
+          )}
           <Button disabled={running} onClick={openFolder}>
-            {handle ? "다른 폴더" : "폴더 열기"}
+            {handle || remembered ? "다른 폴더" : "폴더 열기"}
           </Button>
         </div>
         {folder && <div className="slk-step">{exportButtons}</div>}
@@ -300,11 +339,11 @@ export default function SlackPage() {
         <div className="slk-empty">
           <h2>시작하기</h2>
           <ol>
-            <li>슬랙으로 로그인</li>
             <li>
-              새 백업이면 빈 폴더를, 이어서 하거나 보려면 예전 백업 폴더를
-              엽니다
+              예전 백업을 보기만 하려면 그 폴더를 엽니다 — 슬랙 로그인은 필요 없고,
+              다음부터는 이 브라우저가 폴더를 기억합니다
             </li>
+            <li>새로 받거나 새 메시지를 받으려면 슬랙으로 로그인</li>
             <li>
               백업 시작 — 다시 열면 끊긴 곳부터 이어서 하거나 새 메시지만
               받습니다

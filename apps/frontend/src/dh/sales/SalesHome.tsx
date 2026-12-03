@@ -24,6 +24,8 @@ import {
   templates,
   whenOf,
   type Deal,
+  ownersOf,
+  ownersLabel,
 } from "./salesApi";
 import { useSales } from "./useSales";
 
@@ -115,7 +117,7 @@ export function SalesHome() {
                             <div className="sales-row-body">
                               <div className="sales-row-title">
                                 <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-company" title={deal.company.name}>{deal.company.name}</Link>
-                                <span className="sales-muted sales-row-owner"><PersonName name={deal.owner.name} photo={photoOf(deal.owner.id)} size={16} /></span>
+                                <span className="sales-muted sales-row-owner"><PersonName name={ownersLabel(deal)} photo={photoOf(deal.owner.id)} size={16} /></span>
                               </div>
                               <span className="sales-row-action sales-clamp" title={actionOf(deal)}>{actionOf(deal)}</span>
                               <span className="sales-when" data-tone={when.tone}>{when.text}</span>
@@ -183,10 +185,10 @@ export function SalesHome() {
           kind="researcher"
           company={assign.company.name}
           members={people.members}
-          current={assign.researcher}
+          current={assign.researcher ? [assign.researcher] : []}
           onClose={() => setAssign(null)}
-          onSubmit={async (id) => {
-            await api.patch(assign.id, { researcherId: id });
+          onSubmit={async (ids) => {
+            await api.patch(assign.id, { researcherId: ids[0] });
             toast.success("사전조사 담당자를 배정했어요.");
             await reload();
           }}

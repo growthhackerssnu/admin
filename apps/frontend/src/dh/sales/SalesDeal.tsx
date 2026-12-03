@@ -40,6 +40,8 @@ import {
   type SalesBoard,
   type SalesColumn,
   type CompanyProfileData,
+  ownersOf,
+  ownersLabel,
 } from "./salesApi";
 
 type Project = Awaited<ReturnType<SalesApi["projects"]>>[number];
@@ -308,7 +310,9 @@ export function SalesDeal() {
                 <CompanyInfoCard api={api} crm={crm} onChanged={reload} />
                 <section className="sales-card sales-side-card" aria-label="담당자">
                   <h2>담당자</h2>
-                  <PersonName name={engagement.owner.name} photo={photoOf(engagement.owner.id)} />
+                  {ownersOf(engagement).map((o) => (
+                    <PersonName key={o.id} name={o.name} photo={photoOf(o.id)} />
+                  ))}
                   <Button variant="outline" size="sm" disabled={!people} onClick={() => setDialog("owner")}>바꾸기</Button>
                 </section>
                 <section className="sales-card sales-side-card" aria-label="상대 담당자">
@@ -401,10 +405,10 @@ export function SalesDeal() {
               kind={dialog === "owner" ? "owner" : "researcher"}
               company={crm!.company.name}
               members={people.members}
-              current={dialog === "owner" ? engagement.owner : (engagement.researcher ?? null)}
+              current={dialog === "owner" ? ownersOf(engagement) : engagement.researcher ? [engagement.researcher] : []}
               onClose={() => setDialog(null)}
-              onSubmit={async (memberId) => {
-                await api.patch(id, dialog === "owner" ? { ownerId: memberId } : { researcherId: memberId });
+              onSubmit={async (memberIds) => {
+                await api.patch(id, dialog === "owner" ? { ownerIds: memberIds } : { researcherId: memberIds[0] });
                 toast.success(dialog === "owner" ? "담당자를 바꿨어요." : "사전조사 담당자를 배정했어요.");
                 await reload();
               }}

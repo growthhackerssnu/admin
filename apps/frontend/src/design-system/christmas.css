@@ -74,3 +74,6 @@
     radial-gradient(48% 48% at 8% 92%, rgb(242 182 50 / 0.12), transparent 72%),
     linear-gradient(155deg, var(--ds-brand-100) 0%, var(--ds-brand-200) 55%, var(--ds-brand-300) 100%);
 }
+
+/* 슬랙 백업 사이드바도 테마 색을 따른다(라이트 값 그대로 짙게). */
+:root[data-season="christmas"] .slk-viewer { --slk-sidebar: #12452b; }

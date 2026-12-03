@@ -1,6 +1,6 @@
 // 수주 관리 한 줄(컨택)을 읽고 사실(DealFacts)로 바꾼다. 수주 관리 화면(GET /engagements/sales)과
 // 사이드바 알림(portal/lib/notifications.ts)이 같은 규칙으로 '기한 지남 · 오늘' 칸을 세도록 한곳에 둔다.
-import { engagementInclude, engagementStage, formatDate, stageInputOf, todayKst, visibleEngagementWhere } from "./engagement";
+import { engagementInclude, engagementStage, formatDate, ownedBy, stageInputOf, todayKst, visibleEngagementWhere } from "./engagement";
 import { parseSeason, salesColumn } from "./notionPipelineMap";
 import { currentSeason, queueSection, salesSettingsOf, type DealFacts } from "./sales";
 import type { Prisma } from "@/generated/prisma";
@@ -53,7 +53,7 @@ export async function dueTodayCount(ownerId?: string, now = new Date()) {
   const settings = salesSettingsOf(await prisma.salesSetting.findUnique({ where: { id: "default" } }));
   const season = currentSeason(today, settings);
   const rows = await prisma.engagement.findMany({
-    where: { ...visibleEngagementWhere, ...quarterWhere(season), ...(ownerId ? { ownerId } : {}) },
+    where: { AND: [visibleEngagementWhere, quarterWhere(season), ...(ownerId ? [ownedBy(ownerId)] : [])] },
     include: salesInclude,
   });
   return rows.filter((row) => queueSection(facts(row, now), now, today, settings) === "today").length;

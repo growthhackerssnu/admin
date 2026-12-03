@@ -53,6 +53,8 @@ export interface Engagement {
   outreachId: string | null;
   stage: EngagementStage | "candidate";
   owner: Actor;
+  /** 담당자 모두(대표가 먼저). 예전 서버 응답엔 없을 수 있다. */
+  owners?: Actor[];
   counterpart: { id: string; name: string; title: string | null } | null;
   targetQuarter: string | null;
   targetQuarterId: string | null;
@@ -155,6 +157,8 @@ export type EngagementPatch = Partial<{
   stage: EngagementStage;
   source: ManualSource;
   ownerId: string;
+  /** 담당자 여러 명(첫 사람이 대표). */
+  ownerIds: string[];
   counterpartContactId: string | null;
   targetQuarterId: string | null;
   startedAt: string;

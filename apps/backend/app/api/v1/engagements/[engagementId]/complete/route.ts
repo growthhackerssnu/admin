@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { successBody } from "@/dh/lib/listup/errors";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
-import { engagementInclude, memberNames, parseDate, parseInput, serializeEngagement } from "@/dh/lib/crm/engagement";
+import { engagementInclude, memberNames, ownerIdsOf, parseDate, parseInput, serializeEngagement } from "@/dh/lib/crm/engagement";
 import { completedActivityType } from "@/dh/lib/crm/sales";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -46,5 +46,5 @@ export const POST = withListupApiHandler<{ engagementId: string }>(async (req, {
     });
   });
   await queueNotionPush(engagement.id);
-  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, [engagement.ownerId]))) };
+  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, ownerIdsOf(engagement)))) };
 });

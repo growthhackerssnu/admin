@@ -1,7 +1,7 @@
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { successBody } from "@/dh/lib/listup/errors";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
-import { engagementStage, formatDate, memberNames, stageInputOf, todayKst, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
+import { engagementStage, formatDate, memberNames, ownerIdsOf, stageInputOf, todayKst, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
 import { parseSeason, salesColumns, seasonLabel, type SalesColumn } from "@/dh/lib/crm/notionPipelineMap";
 import {
   currentSeason,
@@ -75,7 +75,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const pastCounts = await prisma.pastProject.groupBy({ by: ["companyId"], where: { companyId: { in: companyIds } }, _count: true });
   const hasPast = new Set(pastCounts.map((p) => p.companyId));
   const names = await memberNames(prisma, [
-    ...rows.map((r) => r.ownerId),
+    ...rows.flatMap(ownerIdsOf),
     ...weekMeetings.flatMap((m) => [m.engagement.ownerId, ...m.ourAttendeeIds]),
   ]);
 
@@ -99,6 +99,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       column: f.column,
       priority: row.priority,
       owner: { id: row.ownerId, name: names.get(row.ownerId) ?? "담당자 미확인" },
+      owners: ownerIdsOf(row).map((id) => ({ id, name: names.get(id) ?? "담당자 미확인" })),
       researcher: row.researcher ? { id: row.researcher.id, name: row.researcher.displayName } : null,
       counterpart: row.counterpartContact ? { name: row.counterpartContact.name, phone: row.counterpartContact.phone } : null,
       nextAction: row.nextAction,

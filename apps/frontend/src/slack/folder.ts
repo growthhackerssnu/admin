@@ -54,6 +54,33 @@ export async function ensurePermission(handle: FileSystemDirectoryHandle) {
   return (await h.requestPermission?.({ mode: "readwrite" })) === "granted";
 }
 
+// 마지막으로 연 백업 폴더를 이 브라우저(IndexedDB)에 기억한다 — 다음에 들어오면 로그인·폴더 고르기 없이 바로 본다.
+// 폴더 핸들은 IndexedDB에만 넣을 수 있다(localStorage 불가). 실패해도 그냥 매번 고르면 된다.
+const DB = "gh-slack-backup";
+function idb<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    try {
+      const open = indexedDB.open(DB, 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("handles");
+      open.onerror = () => resolve(undefined);
+      open.onsuccess = () => {
+        const req = run(open.result.transaction("handles", mode).objectStore("handles"));
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(undefined);
+      };
+    } catch {
+      resolve(undefined);
+    }
+  });
+}
+export const rememberFolder = (handle: FileSystemDirectoryHandle) => idb("readwrite", (s) => s.put(handle, "last"));
+export const recallFolder = () => idb<FileSystemDirectoryHandle>("readonly", (s) => s.get("last"));
+/** 다시 묻지 않고 읽을 수 있는지(버튼 클릭 없이 부를 수 있다). */
+export async function canReadNow(handle: FileSystemDirectoryHandle) {
+  const h = handle as FileSystemDirectoryHandle & { queryPermission?: (d: { mode: string }) => Promise<PermissionState> };
+  return (await h.queryPermission?.({ mode: "read" })) === "granted";
+}
+
 export function fsFolder(root: FileSystemDirectoryHandle): Folder {
   async function dir(parts: string[], create: boolean) {
     let current = root;

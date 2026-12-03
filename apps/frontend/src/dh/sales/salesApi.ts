@@ -22,6 +22,7 @@ export interface Deal {
   column: SalesColumn;
   priority: string | null;
   owner: Actor;
+  owners?: Actor[];
   researcher: Actor | null;
   counterpart: { name: string; phone: string | null } | null;
   nextAction: string | null;
@@ -297,4 +298,12 @@ export const salesPath = {
   company: (companyId: string) => `/dh/sales/deal?company=${encodeURIComponent(companyId)}`,
   /** 파이프라인의 기업 목록(예전 기업 탭·기업 관리). companyId를 주면 그 기업 상세가 열린다. */
   companies: (companyId?: string) => `/dh/sales/pipeline?lens=companies${companyId ? `&historyCompany=${encodeURIComponent(companyId)}` : ""}`,
+};
+
+/** 담당자 모두(대표가 먼저). 예전 응답이면 대표 한 명. */
+export const ownersOf = (d: { owner: Actor; owners?: Actor[] }): Actor[] => (d.owners?.length ? d.owners : [d.owner]);
+/** "여재욱", "여재욱 외 2명" */
+export const ownersLabel = (d: { owner: Actor; owners?: Actor[] }) => {
+  const all = ownersOf(d);
+  return all.length > 1 ? `${all[0]!.name} 외 ${all.length - 1}명` : all[0]!.name;
 };

@@ -7,6 +7,7 @@ import {
   changeEngagementStage,
   engagementInclude,
   memberNames,
+  ownerIdsOf,
   parseDate,
   parseInput,
   serializeEngagement,
@@ -30,13 +31,15 @@ export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, 
     if (!current) throw new ApiError("NOT_FOUND", "컨택을 찾을 수 없습니다.");
     if (input.source && current.source === "outbound_bot")
       throw new ApiError("STATE_CONFLICT", "대협봇 컨택의 출처는 바꿀 수 없습니다.");
+    if (input.ownerIds) input.ownerId = input.ownerIds[0];
+    const nextOwners = input.ownerIds ? [...new Set(input.ownerIds)] : null;
     await assertPeople(tx, current.companyId, {
-      memberIds: [input.ownerId, input.researcherId].filter((v): v is string => Boolean(v)),
+      memberIds: [...(nextOwners ?? []), input.ownerId, input.researcherId].filter((v): v is string => Boolean(v)),
       contactIds: input.counterpartContactId ? [input.counterpartContactId] : [],
     });
     // 담당자·사전조사 담당자를 바꿀 때만 지금 대외협력 팀원인지 본다(이미 정해진 예전 팀원은 그대로 둘 수 있다).
     await assertExternalTeam(tx, [
-      ...(input.ownerId && input.ownerId !== current.ownerId ? [input.ownerId] : []),
+      ...(nextOwners ?? (input.ownerId ? [input.ownerId] : [])).filter((id) => !ownerIdsOf(current).includes(id)),
       ...(input.researcherId && input.researcherId !== current.researcherId ? [input.researcherId] : []),
     ]);
     if (input.targetQuarterId && !(await tx.targetQuarter.findUnique({ where: { id: input.targetQuarterId } })))
@@ -52,7 +55,11 @@ export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, 
       where: { id: current.id },
       data: {
         ...(input.source ? { source: input.source } : {}),
-        ...(input.ownerId ? { ownerId: input.ownerId } : {}),
+        ...(nextOwners
+          ? { ownerId: nextOwners[0], coOwnerIds: nextOwners.slice(1) }
+          : input.ownerId
+            ? { ownerId: input.ownerId, coOwnerIds: current.coOwnerIds.filter((id) => id !== input.ownerId) }
+            : {}),
         ...(input.counterpartContactId !== undefined ? { counterpartContactId: input.counterpartContactId } : {}),
         ...(input.targetQuarterId !== undefined ? { targetQuarterId: input.targetQuarterId } : {}),
         ...(input.startedAt ? { startedAt: parseDate(input.startedAt) } : {}),
@@ -74,5 +81,5 @@ export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, 
   });
   // 저장한 뒤 노션 수주 현황에 맞춘다(비동기, 실패는 컨택의 "노션 동기화 실패"로 보인다).
   await queueNotionPush(engagement.id);
-  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, [engagement.ownerId]))) };
+  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, ownerIdsOf(engagement)))) };
 });

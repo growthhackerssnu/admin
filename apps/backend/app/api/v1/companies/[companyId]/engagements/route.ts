@@ -4,6 +4,7 @@ import { requireExternalReader } from "@/dh/lib/humanReview/access";
 import {
   engagementInclude,
   memberNames,
+  ownerIdsOf,
   serializeActivity,
   serializeEngagement,
   visibleEngagementWhere,
@@ -50,7 +51,7 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (_req, { me
   ]);
   if (!company) throw new ApiError("NOT_FOUND", "기업을 찾을 수 없습니다.");
   const names = await memberNames(prisma, [
-    ...engagements.map((e) => e.ownerId),
+    ...engagements.flatMap(ownerIdsOf),
     ...activities.flatMap((a) => [a.authorId, ...a.ourAttendeeIds]),
   ]);
   const contactNames = new Map(company.contacts.map((c) => [c.id, c.name]));

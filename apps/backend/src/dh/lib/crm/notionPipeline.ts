@@ -164,8 +164,12 @@ export type RowPlan =
       merge: MergeResult;
       meeting: MeetingPlan;
       attendeeIds: string[];
-      ownerId: string;
+      /** 담당자들(첫 사람이 대표). 노션 참석자 → 없으면 사전조사 담당자 → 없으면 기본 담당자. */
+      ownerIds: string[];
       ownerMatched: boolean;
+      /** 노션 참석자가 지난번과 달라졌으면 담당자를 노션에 맞춘다. */
+      ownersChanged: boolean;
+      attendeeNotionIds: string[];
       startedAt: Date | null;
       /** 노션 사전조사 담당자 → 컨택 researcher_id. undefined면 그대로 둔다(노션 → 앱 한 방향). */
       researcherId: string | undefined;
@@ -207,7 +211,13 @@ export async function planRow(ctx: SyncContext, row: PipelineRow): Promise<RowPl
   const merge = mergeFields(base, app, notionFields(row), row.lastEditedAt, engagement ? appEditedAt(engagement) : new Date(0));
   const meeting = merge.toApp.meetingAt ? planMeeting(engagement?.activities ?? [], merge.toApp.meetingAt, ctx.now) : { kind: "none" as const };
   const attendeeIds = [...new Set(row.attendees.map((u) => matchMember(u, ctx.members)).filter((id): id is string => Boolean(id)))];
-  const ownerUser = [...row.researchers, ...row.attendees].map((u) => matchMember(u, ctx.members)).find(Boolean);
+  // 담당자 = 미팅 참석자 모두(사전조사 담당자와는 다른 역할). 참석자가 없을 때만 사전조사 담당자.
+  const researcherUser = row.researchers.map((u) => matchMember(u, ctx.members)).find(Boolean);
+  const ownerIds = attendeeIds.length ? attendeeIds : researcherUser ? [researcherUser] : [];
+  const attendeeNotionIds = row.attendees.map((u) => u.id).sort();
+  const prevAttendees = (linked?.notionSyncedValues as { attendees?: string[] } | null)?.attendees;
+  const ownersChanged =
+    attendeeIds.length > 0 && (!prevAttendees || [...prevAttendees].sort().join() !== attendeeNotionIds.join());
   // 사전조사 담당자: 노션 사람 → 회원. 노션 쪽이 지난번과 달라졌을 때만 옮긴다(앱에서 바꾼 값을 매번 덮지 않게).
   // 노션 사람 칸은 노션 사용자 id가 있어야 써서 앱 → 노션으로는 쓰지 않는다. 노션에서 지운 값은 앱에 남긴다.
   const researcherNotionIds = row.researchers.map((u) => u.id).sort();
@@ -226,8 +236,10 @@ export async function planRow(ctx: SyncContext, row: PipelineRow): Promise<RowPl
     merge,
     meeting,
     attendeeIds,
-    ownerId: ownerUser ?? ctx.actorId,
-    ownerMatched: Boolean(ownerUser),
+    ownerIds: ownerIds.length ? ownerIds : [ctx.actorId],
+    ownerMatched: ownerIds.length > 0,
+    ownersChanged,
+    attendeeNotionIds,
     startedAt,
     researcherId,
     researcherNotionIds,
@@ -286,7 +298,8 @@ export async function applyPlan(
           companyId,
           // 노션만으로는 인바운드·소개를 가를 수 없어 기타로 둔다. 같은 시즌 대협봇 컨택이 있으면 위에서 그 컨택을 이었다.
           source: "other",
-          ownerId: plan.ownerId,
+          ownerId: plan.ownerIds[0]!,
+          coOwnerIds: plan.ownerIds.slice(1),
           stage: toApp.stage ?? "contacted",
           stageSetAt: ctx.now,
           stageSetById: ctx.actorId,
@@ -302,8 +315,16 @@ export async function applyPlan(
     engagementId = plan.engagement.id;
     if (plan.link) await tx.engagement.update({ where: { id: engagementId }, data: { notionPageId: row.pageId } });
     // 처음엔 노션에 사람이 없어 기본 담당자로 들어갔다가 나중에 노션에 담당자가 채워지면 따라간다.
-    if (plan.ownerMatched && plan.engagement.ownerId === ctx.actorId && plan.ownerId !== ctx.actorId)
-      await tx.engagement.update({ where: { id: engagementId }, data: { ownerId: plan.ownerId } });
+    // 노션 참석자가 바뀌면(처음 동기화 포함) 담당자를 참석자로 맞춘다. 앱에서 바꾼 담당자는 참석자가 다시 바뀔 때까지 둔다.
+    // 처음엔 노션에 사람이 없어 기본 담당자로 들어갔다가 나중에 사전조사 담당자가 채워져도 따라간다.
+    if (
+      plan.ownersChanged ||
+      (plan.ownerMatched && plan.engagement.ownerId === ctx.actorId && plan.ownerIds[0] !== ctx.actorId)
+    )
+      await tx.engagement.update({
+        where: { id: engagementId },
+        data: { ownerId: plan.ownerIds[0]!, coOwnerIds: plan.ownerIds.slice(1) },
+      });
     if (toApp.stage) await changeEngagementStage(tx, { id: engagementId, ...stageInputOf(plan.engagement) }, toApp.stage, ctx.actorId, ctx.now);
   }
   await applyContact(tx, engagementId, companyId, plan.engagement?.counterpartContact ?? null, toApp.phone, toApp.linkedin);
@@ -333,7 +354,7 @@ export async function applyPlan(
       ...(toApp.quarter ? { targetQuarterId: await quarterId(tx, toApp.quarter) } : {}),
       ...(plan.startedAt && plan.engagement ? { startedAt: plan.startedAt } : {}),
       ...(plan.researcherId && plan.engagement ? { researcherId: plan.researcherId } : {}),
-      notionSyncedValues: { ...merge.synced, researchers: plan.researcherNotionIds } as unknown as Prisma.InputJsonValue,
+      notionSyncedValues: { ...merge.synced, researchers: plan.researcherNotionIds, attendees: plan.attendeeNotionIds } as unknown as Prisma.InputJsonValue,
       notionSyncedAt: ctx.now,
       notionSyncError: syncError,
     },
