@@ -762,6 +762,9 @@ model Engagement {
   owner                Member           @relation("EngagementOwner", fields: [ownerId], references: [id])
   // 함께 맡는 담당자(노션 "참석자"의 두 번째 사람부터). ownerId가 대표 담당자다. 필터·내 담당은 둘 다 본다.
   coOwnerIds           String[]         @default([]) @map("co_owner_ids")
+  // 미팅 전 사전조사봇 결과(preResearch.ts의 PreResearch JSON)와 만든 시각. 노션 행 본문에도 같은 내용을 쓴다.
+  preResearch          Json?            @map("pre_research")
+  preResearchAt        DateTime?        @map("pre_research_at")
   counterpartContactId String?          @map("counterpart_contact_id")
   counterpartContact   Contact?         @relation(fields: [counterpartContactId], references: [id])
   stage                PipelineStage?

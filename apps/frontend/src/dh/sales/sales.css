@@ -322,3 +322,14 @@
   .sales-recontact-row { grid-template-columns: minmax(0, 1fr) auto; }
   .sales-recontact-row > span { grid-column: 1; }
 }
+
+/* 사전조사봇 카드 */
+.sales-pre-body { display: flex; flex-direction: column; gap: 6px; font-size: var(--ds-type-body-2); line-height: 1.6; }
+.sales-pre-body h3 { margin: var(--ds-space-3) 0 0; font-size: var(--ds-type-body-2); font-weight: 600; color: var(--ds-text-strong); }
+.sales-pre-body ul, .sales-pre-body ol { margin: 0; padding-left: 1.2em; }
+.sales-pre-body ul { list-style: disc; }
+.sales-pre-body ol { list-style: decimal; }
+.sales-pre-body p { margin: 0; }
+.sales-pre-idea { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--ds-gray-50, var(--ds-gray-100)); }
+.sales-pre .sales-next-head { gap: var(--ds-space-2); }
+.sales-pre .sales-next-head > button { margin-left: auto; }

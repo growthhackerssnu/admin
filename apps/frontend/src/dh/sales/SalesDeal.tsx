@@ -21,6 +21,7 @@ import { PersonName } from "@/components/ui/person-avatar";
 import { activityLabels, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
 import { AssignDialog, MoveDialog, NextActionDialog, copyText } from "./SalesDialogs";
+import { PreResearchCard } from "./PreResearchCard";
 import { PrioritySelect } from "./SalesParts";
 import { CompanyProfile } from "./CompanyProfile";
 import { CompanyInfoCard, CounterpartPicker, EngagementsCard } from "./CompanyCards";
@@ -277,6 +278,7 @@ export function SalesDeal() {
                   </div>
                 </section>
 
+                <PreResearchCard api={api} engagementId={id} value={engagement.preResearch ?? null} at={engagement.preResearchAt ?? null} onDone={() => void reload()} />
                 <section className="sales-card sales-timeline" aria-label="타임라인">
                   <h2>타임라인</h2>
                   {engagement.latestStatus && <TimelineItem tone="muted" title="메모 · 최근 상태" body={engagement.latestStatus} />}
