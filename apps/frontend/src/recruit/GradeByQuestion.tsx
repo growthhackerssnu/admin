@@ -488,7 +488,6 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
 const AI_MODELS = [
   { value: "", label: "대협봇과 같은 모델" },
   { value: "gemini-3.5-flash", label: "gemini-3.5-flash" },
-  { value: "gemini-3.5-pro", label: "gemini-3.5-pro" },
 ];
 
 /** 서류 AI 가채점 시작·현황(HR 팀장·관리자). 결과는 채점자 화면에 "AI 점수 + 근거"로 뜨고 승인해야 점수가 된다. */
