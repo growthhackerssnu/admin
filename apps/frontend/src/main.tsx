@@ -84,6 +84,7 @@ const Slack = lazy(() => import("./slack"));
 const SiteEditor = lazy(() => import("./site"));
 const Publish = lazy(() => import("./site/Publish"));
 const Quests = lazy(() => import("./quest"));
+const TeamHome = lazy(() => import("./team-home/TeamHome"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
 
 // 화면 코드를 불러오는 짧은 동안 보이는 자리표시. 로그인·index는 공통 배경 화면이라 같은 색
@@ -176,6 +177,11 @@ function Root() {
                   element={<HrProfileDetail />}
                 />
                 <Route path="/hr/requests" element={<HrMyRequests />} />
+                {/* 팀 홈: 그 팀 사람과 회장·부회장만(roleNav.ts TEAM_APPS). */}
+                <Route path="/dh/home" element={<RequireApp app="dhHome"><TeamHome team="DH" /></RequireApp>} />
+                <Route path="/hr/home" element={<RequireApp app="hrHome"><TeamHome team="HR" /></RequireApp>} />
+                <Route path="/pr/home" element={<RequireApp app="prHome"><TeamHome team="PR" /></RequireApp>} />
+                <Route path="/nut/home" element={<RequireApp app="nutHome"><TeamHome team="NUT" /></RequireApp>} />
                 {/* 옛 승인 큐 주소는 PR '승인 요청'으로 옮겼다. */}
                 <Route path="/hr/admin" element={<Navigate to="/pr/publish?tab=profiles" replace />} />
                 <Route

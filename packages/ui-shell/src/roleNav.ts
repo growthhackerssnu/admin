@@ -12,6 +12,10 @@ export type Role = "admin" | "acting" | "alumni";
 /** admin.ghsnu.com 아래에서 role별로 오갈 수 있는 화면. */
 export type AppKey =
   | "mypage"
+  | "dhHome"
+  | "hrHome"
+  | "prHome"
+  | "nutHome"
   | "admin"
   | "dh"
   | "dhSales"
@@ -40,6 +44,11 @@ export const isExternalPath = (path: string) => /^https?:\/\//.test(path);
 export const APP_PATH: Record<AppKey, string> = {
   mypage: "/mypage",
   admin: "/admin/members",
+  // 팀 홈: 그 팀의 내 일정·할 일(apps/frontend/src/team-home).
+  dhHome: "/dh/home",
+  hrHome: "/hr/home",
+  prHome: "/pr/home",
+  nutHome: "/nut/home",
   // 대외협력은 /dh 아래(apps/frontend/src/dh/dhRoutes.ts).
   dh: "/dh/discovery",
   dhSales: "/dh/sales",
@@ -62,6 +71,10 @@ export const APP_PATH: Record<AppKey, string> = {
 export const APP_LABEL: Record<AppKey, string> = {
   mypage: "마이페이지",
   admin: "관리자",
+  dhHome: "홈",
+  hrHome: "홈",
+  prHome: "홈",
+  nutHome: "홈",
   dh: "신규 기업 발굴",
   dhSales: "수주 관리",
   dhExcluded: "자동 제외된 기업",
@@ -88,11 +101,11 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
   // 맨 위는 "내 자리": 관리자에겐 관리자 화면, 다른 사람에겐 마이페이지(reachableApps가 하나만 넣는다).
   { key: "mypage", label: "마이페이지", apps: ["mypage"] },
   { key: "admin", label: "관리자", apps: ["admin"] },
-  { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
+  { key: "nut", label: "NUT", apps: ["nutHome", "nut", "nutBudget", "nutTax", "attendance"] },
   // 자동 제외된 기업은 대협 설정 안으로 옮겼다(사이드바에는 없다).
-  { key: "partnership", label: "DH", apps: ["projects", "dhSales", "dh", "dhSettings"] },
-  { key: "hr", label: "HR", apps: ["hr", "quest"] },
-  { key: "pr", label: "PR", apps: ["siteView", "site", "sitePublish"] },
+  { key: "partnership", label: "DH", apps: ["dhHome", "projects", "dhSales", "dh", "dhSettings"] },
+  { key: "hr", label: "HR", apps: ["hrHome", "hr", "quest"] },
+  { key: "pr", label: "PR", apps: ["prHome", "siteView", "site", "sitePublish"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
 ];
 
@@ -114,17 +127,21 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
  * 안 만듦), "혹시 빠뜨린 role이 있나" 걱정할 필요가 없게 했다.
  */
 const ACTING_APPS: AppKey[] = [
+  "nutHome",
   "nut",
   "nutBudget",
   "nutTax",
   "attendance",
+  "dhHome",
   "projects",
   "dhSales",
   "dh",
   "dhExcluded",
   "dhSettings",
+  "hrHome",
   "hr",
   "quest",
+  "prHome",
   "siteView",
   "site",
   "sitePublish",
@@ -151,6 +168,12 @@ export type OpsRole =
  * (대협: dh/lib/humanReview/access.ts requireExternalReader, PR: pr/site.ts siteEditAccess·hr/lib/auth.ts requireReviewer).
  */
 export const TEAM_APPS: Partial<Record<AppKey, readonly OpsRole[]>> = {
+  // 팀 홈은 그 팀 사람과 회장·부회장만. 에듀팀은 HR 홈을 같이 쓴다.
+  dhHome: ["external_lead", "external_member", "president", "vice_president"],
+  hrHome: ["hr_lead", "hr_member", "edu_lead", "edu_member", "president", "vice_president"],
+  prHome: ["pr_lead", "pr_member", "president", "vice_president"],
+  // NUT 홈은 회장단(회장·부회장)과 총무.
+  nutHome: ["president", "vice_president", "treasurer"],
   dhSales: ["external_lead", "external_member"],
   dh: ["external_lead", "external_member"],
   dhExcluded: ["external_lead", "external_member"],

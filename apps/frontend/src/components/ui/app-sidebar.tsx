@@ -1,4 +1,5 @@
 import {
+  House,
   Archive,
   UserRound,
   Eye,
@@ -52,6 +53,10 @@ import { useNavAccess } from "./use-nav-access";
 
 const icons: Record<AppKey, typeof Wallet> = {
   mypage: UserRound,
+  dhHome: House,
+  hrHome: House,
+  prHome: House,
+  nutHome: House,
   admin: ShieldCheck,
   dh: Handshake,
   dhSales: ListChecks,
