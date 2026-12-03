@@ -8,7 +8,7 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Spinner } from "@/components/ui/spinner";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadingScreen } from "../lib/LoadingScreen";
@@ -28,7 +28,7 @@ import {
   type RecruitStage,
   type RecruitTrack,
 } from "../hr/lib/api";
-import { NotebookView } from "./NotebookView";
+import { ReviewWorkspace, type RecruitFile } from "./ReviewWorkspace";
 import "./recruit.css";
 
 // /hr/recruit — 지원자 검토. recruit@ghsnu.com으로 온 지원 메일을 서버가 지원자별로 묶어 둔다(apps/backend/src/hr/lib/recruit.ts).
@@ -307,6 +307,9 @@ function ApplicantDetail({
 }) {
   const [detail, setDetail] = useState<RecruitApplicantDetail>();
   const [error, setError] = useState<string>();
+  // 채점 작업 화면: 열린 파일(undefined면 닫힘, null이면 첫 파일부터)
+  const [viewing, setViewing] = useState<RecruitFile | null>();
+  const [scoreStage, setScoreStage] = useState<RecruitStage>(stage ?? "서류");
   useEffect(() => {
     getRecruitApplicant(id, token)
       .then(setDetail)
@@ -316,6 +319,21 @@ function ApplicantDetail({
   if (error) return <p className="recruit-error">{error}</p>;
   if (!detail) return <Spinner />;
   const files = detail.mails.flatMap((mail) => mail.attachments);
+  const scoreForm = (which: RecruitStage, compact = false) => (
+    <ScoreForm
+      key={which}
+      detail={detail}
+      stage={which}
+      criteria={criteriaFor(which === "서류" ? setting.documentCriteria : setting.interviewCriteria, detail.track)}
+      canEdit={canEdit}
+      token={token}
+      compact={compact}
+      onSaved={(next) => {
+        setDetail(next);
+        onSaved();
+      }}
+    />
+  );
 
   return (
     <div className="recruit-detail__body">
@@ -324,22 +342,16 @@ function ApplicantDetail({
           {detail.name} <span className="recruit-badge recruit-badge--track">{detail.track ?? "전형 모름"}</span>
         </h2>
         <a className="recruit-sub" href={`mailto:${detail.email}`}>{detail.email}</a>
+        {files.length > 0 && (
+          <Button type="primary" className="recruit-open-review" onClick={() => setViewing(null)}>
+            {canEdit ? "열어서 채점" : "파일 열어 보기"}
+          </Button>
+        )}
       </header>
       {stage ? (
         <>
-          <FileList files={files} />
-          <ScoreForm
-            key={stage}
-            detail={detail}
-            stage={stage}
-            criteria={criteriaFor(stage === "서류" ? setting.documentCriteria : setting.interviewCriteria, detail.track)}
-            canEdit={canEdit}
-            token={token}
-            onSaved={(next) => {
-              setDetail(next);
-              onSaved();
-            }}
-          />
+          <FileList files={files} onOpen={setViewing} />
+          {scoreForm(stage)}
         </>
       ) : (
         detail.mails.map((mail) => (
@@ -348,61 +360,69 @@ function ApplicantDetail({
               <strong>{mail.subject || "(제목 없음)"}</strong>
               <span className="recruit-sub">{fmtDate(mail.receivedAt)}</span>
             </div>
-            <FileList files={mail.attachments} />
+            <FileList files={mail.attachments} onOpen={setViewing} />
             {mail.body && <pre className="recruit-mail__body">{mail.body}</pre>}
           </article>
         ))
       )}
+      <Sheet open={viewing !== undefined} onOpenChange={(open) => !open && setViewing(undefined)}>
+        <SheetContent side="right" className="recruit-review-sheet" aria-describedby={undefined}>
+          <SheetHeader className="recruit-review-sheet__head">
+            <SheetTitle>
+              {detail.name} <span className="recruit-badge recruit-badge--track">{detail.track ?? "전형 모름"}</span>
+            </SheetTitle>
+          </SheetHeader>
+          {viewing !== undefined && (
+            <ReviewWorkspace
+              files={files}
+              initial={viewing ?? undefined}
+              side={
+                <>
+                  <div className="recruit-review__stages" role="tablist">
+                    {(["서류", "면접"] as const).map((s) => (
+                      <button key={s} type="button" role="tab" aria-selected={scoreStage === s} className="recruit-review__tab" onClick={() => setScoreStage(s)}>
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                  {scoreForm(scoreStage, true)}
+                </>
+              }
+            />
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
 
-type RecruitFile = RecruitApplicantDetail["mails"][number]["attachments"][number];
-const isNotebook = (file: RecruitFile) => file.name.toLowerCase().endsWith(".ipynb");
-
-// zip은 서버가 풀어 둔다(from = zip 이름). zip 밑에 푼 파일을 들여 쓰고, 노트북은 이 화면에서 바로 연다.
-function FileList({ files }: { files: RecruitFile[] }) {
-  const [open, setOpen] = useState<RecruitFile>();
+// zip은 서버가 풀어 둔다(from = zip 이름). zip 밑에 푼 파일을 들여 쓰고, 누르면 채점 작업 화면에서 연다.
+function FileList({ files, onOpen }: { files: RecruitFile[]; onOpen: (file: RecruitFile) => void }) {
   if (!files.length) return <p className="recruit-sub">첨부 파일 없음</p>;
   const top = files.filter((f) => !f.from);
   const inside = (zip: RecruitFile) => files.filter((f) => f.from === zip.name);
+  const unpacked = (file: RecruitFile) => inside(file).length > 0;
   const row = (file: RecruitFile, nested: boolean, index: number) => (
     <li key={`${file.name}-${index}`} className={nested ? "recruit-files__nested" : undefined}>
       <PaperclipIcon className="size-3.5" aria-hidden />
-      {file.url && isNotebook(file) ? (
-        <button type="button" className="recruit-files__open" onClick={() => setOpen(file)}>
+      {file.url && !unpacked(file) ? (
+        <button type="button" className="recruit-files__open" onClick={() => onOpen(file)}>
           {file.name}
         </button>
       ) : file.url ? (
-        <a href={file.url} target="_blank" rel="noreferrer">
+        <a href={file.url} download={file.name}>
           {file.name}
         </a>
       ) : (
         <span>{file.name}</span>
       )}
       <span className="recruit-sub">{fmtSize(file.size)}</span>
-      {file.url && isNotebook(file) && (
-        <a className="recruit-sub" href={file.url} download={file.name}>
-          받기
-        </a>
-      )}
     </li>
   );
   return (
-    <>
-      <ul className="recruit-files">
-        {top.flatMap((file, index) => [row(file, false, index), ...inside(file).map((child, j) => row(child, true, index * 100 + j + 1))])}
-      </ul>
-      <Sheet open={!!open} onOpenChange={(next) => !next && setOpen(undefined)}>
-        <SheetContent side="right" className="recruit-nb-sheet">
-          <SheetHeader>
-            <SheetTitle>{open?.name}</SheetTitle>
-            <SheetDescription>{open?.from ?? ""}</SheetDescription>
-          </SheetHeader>
-          <div className="recruit-nb-sheet__body">{open?.url && <NotebookView url={open.url} />}</div>
-        </SheetContent>
-      </Sheet>
-    </>
+    <ul className="recruit-files">
+      {top.flatMap((file, index) => [row(file, false, index), ...inside(file).map((child, j) => row(child, true, index * 100 + j + 1))])}
+    </ul>
   );
 }
 
@@ -412,6 +432,7 @@ function ScoreForm({
   criteria,
   canEdit,
   token,
+  compact = false,
   onSaved,
 }: {
   detail: RecruitApplicantDetail;
@@ -419,6 +440,8 @@ function ScoreForm({
   criteria: RecruitCriterion[];
   canEdit: boolean;
   token: string;
+  /** 채점 작업 화면(좁은 오른쪽 패널): 다른 채점자 표를 항목별 표 대신 합계·코멘트로 */
+  compact?: boolean;
   onSaved: (next: RecruitApplicantDetail) => void;
 }) {
   const others = detail.scores.filter((s) => s.stage === stage);
@@ -481,7 +504,19 @@ function ScoreForm({
         </div>
       )}
       <h3>채점 현황</h3>
-      {others.length ? (
+      {others.length && compact ? (
+        <ul className="recruit-grades-compact">
+          {others.map((s) => (
+            <li key={s.graderId}>
+              <strong>{s.graderName}</strong>{" "}
+              <span className="recruit-sub">
+                {criteria.reduce((sum, c) => sum + (s.scores[c.id] ?? 0), 0)} / {max}
+              </span>
+              {s.comment && <p className="recruit-grades__comment">{s.comment}</p>}
+            </li>
+          ))}
+        </ul>
+      ) : others.length ? (
         <table className="recruit-grades">
           <thead>
             <tr>
@@ -636,10 +671,19 @@ function SettingsPane({
 
   return (
     <div className="recruit-settings">
-      <p className="recruit-sub">
-        {setting.cohort}기 모집(운영 기수 + 1). {setting.saved ? "" : "아직 저장하지 않은 기본값입니다. "}
-        recruit@ghsnu.com 지원 메일은 이 기수로 모입니다.
-      </p>
+      <div className="recruit-settings__head">
+        <p className="recruit-sub">
+          {setting.cohort}기 모집(운영 기수 + 1). {setting.saved ? "" : "아직 저장하지 않은 기본값입니다. "}
+          recruit@ghsnu.com 지원 메일은 이 기수로 모입니다.
+        </p>
+        {canEdit ? (
+          <Button type="primary" onClick={save} disabled={saving || !weightOk || !criteriaOk}>
+            저장
+          </Button>
+        ) : (
+          <p className="recruit-sub">모집 설정은 관리자와 HR 팀장만 바꿀 수 있습니다.</p>
+        )}
+      </div>
       <fieldset disabled={!canEdit} className="recruit-settings__row">
         <NumberField label="서류 비중" value={draft.documentWeight} onChange={(v) => set({ documentWeight: v })} suffix="%" />
         <label>
@@ -658,13 +702,6 @@ function SettingsPane({
       </p>
       {criteriaEditor("documentCriteria", "서류")}
       {criteriaEditor("interviewCriteria", "면접")}
-      {canEdit ? (
-        <Button type="primary" onClick={save} disabled={saving || !weightOk || !criteriaOk}>
-          저장
-        </Button>
-      ) : (
-        <p className="recruit-sub">모집 설정은 관리자와 HR 팀장만 바꿀 수 있습니다.</p>
-      )}
     </div>
   );
 }

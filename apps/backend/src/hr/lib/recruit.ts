@@ -220,7 +220,7 @@ export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
       attachments: await Promise.all(
         ((mail.attachments ?? []) as RecruitAttachment[]).map(async (file) => {
           const signed = storage ? await storage.storage.from(RECRUIT_BUCKET).createSignedUrl(file.path, SIGNED_URL_SECONDS) : null;
-          return { name: file.name, contentType: file.contentType, size: file.size, url: signed?.data?.signedUrl ?? null };
+          return { name: file.name, contentType: file.contentType, size: file.size, url: signed?.data?.signedUrl ?? null, from: file.from };
         }),
       ),
     })),

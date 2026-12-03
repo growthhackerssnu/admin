@@ -3,7 +3,7 @@
 .recruit-actions { display: flex; gap: var(--ds-space-2); align-items: center; }
 .recruit-cohort { height: 2.25rem; border: 1px solid var(--ds-gray-300, #ddd); border-radius: 6px; padding: 0 8px; background: transparent; }
 .recruit-sub { color: var(--ds-gray-600, #777); font-size: 12px; }
-.recruit-error { color: var(--ds-red-700, #c00); }
+.recruit-error { color: var(--ds-danger); }
 
 /* 왼쪽 지원자 표 + 오른쪽 상세. 좁은 화면에서는 위아래로. */
 .recruit-layout { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); gap: var(--ds-space-6); align-items: start; margin-top: var(--ds-space-4); }
@@ -14,7 +14,7 @@
 .recruit-list td, .recruit-grades td { padding: 8px; border-bottom: 1px solid var(--ds-gray-100, #f3f3f3); vertical-align: top; }
 .recruit-list tbody tr { cursor: pointer; }
 .recruit-list tbody tr:hover { background: var(--ds-gray-100, #f5f5f5); }
-.recruit-list tr.is-selected { background: var(--ds-blue-100, #eaf2ff); }
+.recruit-list tr.is-selected, .recruit-list tr.is-selected:hover { background: var(--ds-surface-selected); }
 .recruit-name { font-weight: 500; }
 .recruit-final { font-weight: 600; }
 
@@ -51,13 +51,11 @@
 
 .recruit-counts { margin: var(--ds-space-3) 0 0; }
 .recruit-rank { display: inline-block; min-width: 1.5em; color: var(--ds-gray-600, #777); font-weight: 400; }
-.recruit-badge { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--ds-green-100, #e6f4ea); color: var(--ds-green-800, #1e6b3a); font-size: 11px; font-weight: 500; }
+.recruit-badge { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--ds-success) 14%, transparent); color: var(--ds-success-foreground); font-size: 11px; font-weight: 500; }
 .recruit-badge--track { background: var(--ds-gray-100, #f1f1f1); color: var(--ds-gray-800, #333); }
 .recruit-settings__track { height: 36px; border: 1px solid var(--ds-gray-300, #ccc); border-radius: 6px; padding: 0 6px; background: transparent; font: inherit; }
 .recruit-files__nested { padding-left: 20px; }
 .recruit-files__open { text-decoration: underline; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
-.recruit-nb-sheet { width: min(960px, 100vw) !important; max-width: 100vw !important; }
-.recruit-nb-sheet__body { overflow-y: auto; padding: 0 16px 24px; min-height: 0; flex: 1; }
 .nb { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
 .nb-md { line-height: 1.6; }
 .nb-md h1 { font-size: 18px; font-weight: 600; margin: 8px 0; }
@@ -71,7 +69,36 @@
 .nb-body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .nb-src { background: var(--ds-gray-100, #f5f5f5); border-radius: 6px; padding: 8px; overflow-x: auto; font-family: ui-monospace, monospace; font-size: 12px; white-space: pre; }
 .nb-out { overflow-x: auto; font-family: ui-monospace, monospace; font-size: 12px; white-space: pre; margin: 0; }
-.nb-out--error { color: var(--ds-red-700, #c00); }
+.nb-out--error { color: var(--ds-danger); }
 .nb-html { overflow-x: auto; }
 .nb-img { max-width: 100%; height: auto; }
 @media (max-width: 640px) { .nb-code { grid-template-columns: minmax(0, 1fr); } .nb-prompt { display: none; } }
+/* 채점 작업 화면: 화면 거의 전체 시트, 왼쪽 파일 보기 + 오른쪽 채점표. 좁으면 위아래로. */
+.recruit-detail__body > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.recruit-detail__body > header h2 { flex-basis: 100%; }
+.recruit-open-review { margin-left: auto; }
+.recruit-review-sheet { width: 100vw !important; max-width: min(1600px, 100vw) !important; gap: 0 !important; }
+.recruit-review-sheet__head { padding-right: 48px; border-bottom: 1px solid var(--ds-gray-200, #eee); }
+.recruit-review { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+.recruit-review__viewer { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--ds-gray-200, #eee); }
+.recruit-review__tabs { display: flex; gap: 4px; align-items: center; padding: 8px 12px; overflow-x: auto; border-bottom: 1px solid var(--ds-gray-200, #eee); flex-shrink: 0; }
+.recruit-review__tab { white-space: nowrap; padding: 4px 10px; border-radius: 6px; border: 1px solid transparent; background: none; font: inherit; font-size: 13px; color: var(--ds-gray-700, #555); cursor: pointer; }
+.recruit-review__tab[aria-selected="true"] { border-color: var(--ds-gray-300, #ddd); background: var(--ds-gray-100, #f5f5f5); color: inherit; font-weight: 600; }
+.recruit-review__download { margin-left: auto; padding: 4px; color: var(--ds-gray-700, #555); }
+.recruit-review__file { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; }
+.recruit-review__pdf { width: 100%; height: 100%; min-height: 70vh; border: 0; }
+.recruit-review__text { white-space: pre; }
+.recruit-review__side { min-height: 0; overflow-y: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.recruit-review__stages { display: flex; gap: 4px; }
+.recruit-review__side .recruit-score__form { position: static; }
+.recruit-grades-compact { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+@media (max-width: 900px) {
+  .recruit-review { display: block; overflow-y: auto; }
+  .recruit-review__viewer { display: block; border-right: 0; border-bottom: 1px solid var(--ds-gray-200, #eee); }
+  .recruit-review__file { overflow: visible; }
+  .recruit-review__pdf { height: 75vh; }
+  .recruit-review__side { overflow: visible; }
+}
+/* 설정 머리: 설명 + 저장(오른쪽 위, 스크롤해도 따라온다) */
+.recruit-settings__head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; background: var(--ds-surface-canvas); }
+.recruit-settings__head > p { margin: 0; }
