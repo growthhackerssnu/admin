@@ -1,7 +1,7 @@
 // 팀 홈 할 일의 규칙(순수 함수, 테스트 대상). DB 읽기·쓰기는 tasks.ts.
 
-/** 팀 홈마다 보는 노션 "담당부서" 값. EDU는 HR 홈에, 회장단·운영진은 NUT 홈에 합쳤다. */
-export const HOME_TEAMS = { DH: ["DH"], HR: ["HR", "EDU"], PR: ["PR"], NUT: ["NUT", "회장단", "운영진"] } as const;
+/** 팀 홈마다 보는 노션 "담당부서" 값. EDU는 HR 홈에, 회장단은 NUT 홈에 합쳤다(운영진 회의는 회의록에 넣지 않고 앞으로 2주에만). */
+export const HOME_TEAMS = { DH: ["DH"], HR: ["HR", "EDU"], PR: ["PR"], NUT: ["NUT", "회장단"] } as const;
 export type HomeTeam = keyof typeof HOME_TEAMS;
 export const isHomeTeam = (v: unknown): v is HomeTeam => typeof v === "string" && v in HOME_TEAMS;
 
@@ -22,6 +22,21 @@ export const TEAM_ROLES: Record<HomeTeam, [string, string | null][]> = {
   PR: [["pr_lead", "팀장"], ["pr_member", null]],
   NUT: [["treasurer", "총무"], ["president", "회장"], ["vice_president", "부회장"]], // 총무 = NUT 팀장
 };
+
+/** 담당자 고르기에서 "@gh"처럼 치면 한 번에 넣는 묶음. gh는 지금 액팅 전체. */
+export const ASSIGN_GROUPS: Record<string, { label: string; roles: readonly string[] | "acting" }> = {
+  gh: { label: "액팅 전체", roles: "acting" },
+  dh: { label: "대외협력팀", roles: ["external_lead", "external_member"] },
+  hr: { label: "HR팀(에듀 포함)", roles: ["hr_lead", "hr_member", "edu_lead", "edu_member"] },
+  edu: { label: "에듀팀", roles: ["edu_lead", "edu_member"] },
+  pr: { label: "PR팀", roles: ["pr_lead", "pr_member"] },
+  nut: { label: "회장단·총무", roles: ["president", "vice_president", "treasurer"] },
+};
+export function groupsOf(role: string, opsRoles: readonly string[]) {
+  return Object.entries(ASSIGN_GROUPS)
+    .filter(([, g]) => (g.roles === "acting" ? role === "acting" : opsRoles.some((r) => g.roles.includes(r))))
+    .map(([key]) => key);
+}
 
 /** 노션 Guides "책임자" → 팀 홈. */
 export const GUIDE_OWNER_TEAM: Record<string, HomeTeam> = {

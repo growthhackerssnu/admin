@@ -30,7 +30,6 @@ export interface TeamMember {
   title: string | null;
   profileId: string | null;
   cohort: number | null;
-  department: string | null;
   photo: string | null;
 }
 
@@ -46,7 +45,9 @@ export interface TeamHomeData {
   previous: { cohort: number | null; tasks: { id: string; title: string; kind: TaskKind; startsAt: string; originalDate: string }[] };
   links: { id: string; title: string; url: string; kind: string | null; common: boolean }[];
   members: TeamMember[];
-  people: { id: string; name: string; hint?: string }[];
+  /** 담당자 고르기 명단(관리자 계정 제외). groups는 "@gh" 같은 묶음 키. */
+  people: { id: string; name: string; hint?: string; groups: string[] }[];
+  groups: { key: string; label: string }[];
 }
 
 export interface TaskInput {

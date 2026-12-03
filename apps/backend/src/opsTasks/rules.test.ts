@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, canUseHome, carryOver, fromNotionDate, inSeason, kstDate, kstMidnight } from "./rules";
+import { addDays, canUseHome, groupsOf, carryOver, fromNotionDate, inSeason, kstDate, kstMidnight } from "./rules";
 
 describe("ops task rules", () => {
   it("stores all-day Notion dates at KST midnight and timed ones as given", () => {
@@ -39,5 +39,11 @@ describe("ops task rules", () => {
     expect(canUseHome("acting", ["treasurer"], "DH")).toBe(false);
     expect(canUseHome("acting", ["hr_member"], "DH")).toBe(false);
     expect(canUseHome("admin", [], "PR")).toBe(true);
+  });
+
+  it("puts people in @ groups by role", () => {
+    expect(groupsOf("acting", ["edu_member"])).toEqual(["gh", "hr", "edu"]);
+    expect(groupsOf("acting", ["treasurer", "external_member"])).toEqual(["gh", "dh", "nut"]);
+    expect(groupsOf("alumni", [])).toEqual([]);
   });
 });

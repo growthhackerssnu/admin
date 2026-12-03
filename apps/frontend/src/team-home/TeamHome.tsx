@@ -84,6 +84,7 @@ export default function TeamHome({ team }: { team: HomeTeam }) {
         <TaskDialog
           draft={draft}
           people={data.people}
+          groups={data.groups}
           me={data.me}
           onClose={() => setDraft(null)}
           onSave={async (input) => {
@@ -201,7 +202,7 @@ function Members({ data }: { data: TeamHomeData }) {
     <Card title="팀원" count={data.members.length}>
       <ul className="team-home__members">
         {data.members.map((m) => {
-          const meta = [m.cohort ? `${m.cohort}기` : null, m.department].filter(Boolean).join(" · ");
+          const meta = m.cohort ? `${m.cohort}기` : "";
           const body = (
             <>
               <RoundAvatar src={m.photo} size={36} name={m.name} />

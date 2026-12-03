@@ -2,7 +2,7 @@ import type { OpsRole, OpsTask, OpsTaskKind, OpsTaskStatus, Prisma } from "@/gen
 import { prisma } from "@/lib/prisma";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError } from "@/portal/lib/errors";
-import { ALL_TEAMS_TAG, TEAM_ROLES, canUseHome, HOME_TEAMS, type HomeTeam, addDays, carryOver, inSeason, kstDate, kstMidnight } from "./rules";
+import { ALL_TEAMS_TAG, ASSIGN_GROUPS, groupsOf, TEAM_ROLES, canUseHome, HOME_TEAMS, type HomeTeam, addDays, carryOver, inSeason, kstDate, kstMidnight } from "./rules";
 
 // 팀 홈. 내 할 일·앞으로 2주는 담당자인 것만(운영진 회의는 모두), 타임라인·회의록은 팀 전체(노션 팀 페이지처럼).
 
@@ -35,13 +35,25 @@ export function serialize(t: OpsTask, names: Map<string, string>) {
 async function memberNames() {
   const rows = await prisma.member.findMany({
     where: { active: true },
-    select: { id: true, displayName: true, role: true, claimedPersonEntry: { select: { cohort: true } } },
+    select: { id: true, displayName: true, role: true, opsRoles: { select: { opsRole: true } }, claimedPersonEntry: { select: { cohort: true } } },
     orderBy: { displayName: "asc" },
   });
   return rows;
 }
 
-/** 팀원 명단(노션 팀 페이지 MEMBERS처럼): 기수 순, 기수 안에선 팀장 먼저, 그다음 이름 순. 사진·학과는 그핵드인 프로필. */
+/** 담당자: 관리자 계정(공용)은 안 된다. 비어 있으면 만든 사람(관리자면 고르라고 한다). */
+async function checkAssignees(member: MemberWithOpsRoles, ids: string[]) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) {
+    if (member.role === "admin") throw new ApiError("VALIDATION_ERROR", "담당자를 골라 주세요. 관리자 계정은 담당자가 될 수 없어요.");
+    return [member.id];
+  }
+  const admins = await prisma.member.count({ where: { id: { in: unique }, role: "admin" } });
+  if (admins) throw new ApiError("VALIDATION_ERROR", "관리자 계정은 담당자로 지정할 수 없어요.");
+  return unique;
+}
+
+/** 팀원 명단(노션 팀 페이지 MEMBERS처럼): 기수 순, 기수 안에선 팀장 먼저, 그다음 이름 순. 사진은 그핵드인 프로필. */
 async function teamMembers(team: HomeTeam) {
   const roles = TEAM_ROLES[team];
   const order = new Map(roles.map(([role], i) => [role, i]));
@@ -56,11 +68,11 @@ async function teamMembers(team: HomeTeam) {
     (
       await prisma.profile.findMany({
         where: { notionPageId: { in: [...pageIds, ...pageIds.map(key)] } },
-        select: { notionPageId: true, cohort: true, department: true, profileImageUrl: true },
+        select: { notionPageId: true, cohort: true, profileImageUrl: true },
       })
     ).map((p) => [key(p.notionPageId), p]),
   );
-  const byMember = new Map<string, { id: string; name: string; title: string | null; rank: number; profileId: string | null; cohort: number | null; department: string | null; photo: string | null }>();
+  const byMember = new Map<string, { id: string; name: string; title: string | null; rank: number; profileId: string | null; cohort: number | null; photo: string | null }>();
   for (const r of rows) {
     const rank = order.get(r.opsRole)!;
     const prev = byMember.get(r.member.id);
@@ -74,7 +86,6 @@ async function teamMembers(team: HomeTeam) {
       rank,
       profileId: pageId,
       cohort: prof?.cohort ?? null,
-      department: prof?.department[0] ?? null,
       photo: prof?.profileImageUrl ?? null,
     });
   }
@@ -168,7 +179,11 @@ export async function teamHome(member: MemberWithOpsRoles, team: HomeTeam, now =
     previous: { cohort: lastCohort, tasks: previous },
     links: links.map((l) => ({ id: l.id, title: l.title, url: l.url, kind: l.kind, common: l.team === "ALL" })),
     members,
-    people: people.map((p) => ({ id: p.id, name: p.displayName, hint: p.claimedPersonEntry ? `${p.claimedPersonEntry.cohort}기` : undefined })),
+    // 담당자 고르기 명단: 지금 액팅만(관리자 계정·알럼나이는 뺀다). groups는 "@gh"·"@dh" 같은 묶음 키.
+    people: people
+      .filter((p) => p.role === "acting")
+      .map((p) => ({ id: p.id, name: p.displayName, hint: p.claimedPersonEntry ? `${p.claimedPersonEntry.cohort}기` : undefined, groups: groupsOf(p.role, p.opsRoles.map((r) => r.opsRole)) })),
+    groups: Object.entries(ASSIGN_GROUPS).map(([key, g]) => ({ key, label: g.label })),
   };
 }
 
@@ -208,7 +223,7 @@ function assertHome(member: MemberWithOpsRoles, team: HomeTeam) {
 
 export async function createTask(member: MemberWithOpsRoles, input: TaskInput) {
   assertHome(member, input.team);
-  const assigneeIds = input.assigneeIds.length ? [...new Set(input.assigneeIds)] : [member.id];
+  const assigneeIds = await checkAssignees(member, input.assigneeIds);
   return prisma.opsTask.create({
     data: { title: input.title, kind: input.kind, teams: [input.team], ...when(input), assigneeIds, createdById: member.id },
   });
@@ -232,7 +247,7 @@ export async function updateTask(member: MemberWithOpsRoles, id: string, patch: 
       ...(patch.kind ? { kind: patch.kind } : {}),
       ...(patch.status ? { status: patch.status } : {}),
       ...(patch.date !== undefined ? when({ date: patch.date, time: patch.time ?? null, endDate: patch.endDate ?? null }) : {}),
-      ...(patch.assigneeIds ? { assigneeIds: patch.assigneeIds.length ? [...new Set(patch.assigneeIds)] : [member.id], otherAssignees: [] } : {}),
+      ...(patch.assigneeIds ? { assigneeIds: await checkAssignees(member, patch.assigneeIds), otherAssignees: [] } : {}),
     },
   });
 }
