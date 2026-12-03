@@ -39,6 +39,7 @@ enum Role {
   admin
   acting
   alumni
+
   @@schema("core")
 }
 
@@ -53,23 +54,25 @@ enum Role {
 //
 // enum 값은 추가만 한다(§8).
 enum OpsRole {
-  president       // 회장
-  vice_president  // 부회장
-  treasurer       // 총무
-  external_lead   // 대외협력 팀장
+  president // 회장
+  vice_president // 부회장
+  treasurer // 총무
+  external_lead // 대외협력 팀장
   external_member // 대외협력 팀원
-  hr_lead         // HR 팀장
-  hr_member       // HR 팀원
-  pr_lead         // PR 팀장
-  pr_member       // PR 팀원
-  edu_lead        // 에듀 팀장
-  edu_member      // 에듀 팀원
+  hr_lead // HR 팀장
+  hr_member // HR 팀원
+  pr_lead // PR 팀장
+  pr_member // PR 팀원
+  edu_lead // 에듀 팀장
+  edu_member // 에듀 팀원
+
   @@schema("core")
 }
 
 enum Channel {
   email
   linkedin
+
   @@schema("dh")
 }
 
@@ -78,6 +81,7 @@ enum MessageTemplateKind {
   new
   recontact
   repeat_collaboration
+
   @@schema("dh")
 }
 
@@ -86,6 +90,7 @@ enum Route {
   alternate_contact
   recontact
   repeat_collaboration
+
   @@schema("dh")
 }
 
@@ -95,6 +100,7 @@ enum WorkStage {
   draft_review
   ready_to_send
   response_check
+
   @@schema("dh")
 }
 
@@ -105,6 +111,7 @@ enum InternalDecision {
   skipped_for_cycle
   excluded_permanently
   skipped_for_quarter
+
   @@schema("dh")
 }
 
@@ -115,6 +122,7 @@ enum ResponseResult {
   deferred
   referred
   closed
+
   @@schema("dh")
 }
 
@@ -123,6 +131,7 @@ enum ResponseCategory {
   not_interested
   no_problem_demand
   other
+
   @@schema("dh")
 }
 
@@ -132,12 +141,14 @@ enum SendStatus {
   sent
   failed
   unknown
+
   @@schema("dh")
 }
 
 enum OutreachSendStatus {
   before_send
   sent
+
   @@schema("dh")
 }
 
@@ -148,6 +159,7 @@ enum OutcomeStatus {
   won
   rejected
   unresolved
+
   @@schema("dh")
 }
 
@@ -155,6 +167,7 @@ enum ProjectStatus {
   won
   in_progress
   completed
+
   @@schema("dh")
 }
 
@@ -167,16 +180,18 @@ enum PipelineStage {
   won
   completed
   closed
+
   @@schema("dh")
 }
 
 // 컨택(기업과의 한 건의 논의) 출처. enum 값은 추가만 한다(conventions §8).
 enum EngagementSource {
   outbound_bot // 대협봇 아웃바운드 — outreaches 한 건과 이어진다
-  inbound      // 기업이 먼저 연락
-  referral     // 소개
-  repeat       // 재수주
+  inbound // 기업이 먼저 연락
+  referral // 소개
+  repeat // 재수주
   other
+
   @@schema("dh")
 }
 
@@ -187,6 +202,7 @@ enum EngagementActivityType {
   call
   email
   stage_change
+
   @@schema("dh")
 }
 
@@ -197,6 +213,7 @@ enum OutcomeEventSource {
   // 잘못 누른 발송 완료를 되돌림. 결과 값은 발송 전(NULL)으로 돌아가지만 to_status가 NOT NULL이라
   // 취소 직전 값(pending)을 그대로 적는다. 화면과 집계는 이 source로 취소를 구분한다.
   send_cancel
+
   @@schema("dh")
 }
 
@@ -204,6 +221,7 @@ enum JobType {
   cycle_search
   contact_search
   draft_generate
+
   @@schema("dh")
 }
 
@@ -212,12 +230,14 @@ enum JobStatus {
   running
   succeeded
   failed
+
   @@schema("dh")
 }
 
 enum DraftOrigin {
   ai
   admin_edit
+
   @@schema("dh")
 }
 
@@ -227,54 +247,54 @@ enum DraftOrigin {
 // 완성된다(Google 인증 + 도메인 통과만으로는 접근이 열리지 않는다). 미리 만들
 // 때는 supabaseUserId를 모르므로 nullable — 첫 로그인 때 연결한다.
 model Member {
-  id             String   @id @default(cuid())
-  supabaseUserId String?  @unique @map("supabase_user_id")
-  email          String   @unique
-  displayName    String   @map("display_name")
-  role           Role     @default(acting)
+  id             String    @id @default(cuid())
+  supabaseUserId String?   @unique @map("supabase_user_id")
+  email          String    @unique
+  displayName    String    @map("display_name")
+  role           Role      @default(acting)
   // 예전의 1인 1직책 컬럼. 이제 아무도 읽거나 쓰지 않는다 — 직책은 opsRoles(core.member_ops_roles)에 있다.
   // expand-contract(conventions.md §9.2)의 축소 단계에서 지운다. alumni로 내릴 때만 NULL로 비운다
   // (CHECK 제약 members_ops_role_acting_only 때문에).
-  legacyOpsRole  OpsRole? @map("ops_role")
-  active         Boolean  @default(true)
-  createdAt      DateTime @default(now()) @map("created_at")
+  legacyOpsRole  OpsRole?  @map("ops_role")
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now()) @map("created_at")
   lastLoginAt    DateTime? @map("last_login_at")
 
-  opsRoles            MemberOpsRole[]
+  opsRoles MemberOpsRole[]
 
-  quarterChanges      OutreachTargetQuarterChange[] @relation("QuarterChangedBy")
-  confirmedContacts   ContactOptionAssessment[]     @relation("ContactConfirmedBy")
-  assignedSearchRuns  SearchRun[]          @relation("SearchRunAssignee")
-  ownedOutreaches     Outreach[]           @relation("OutreachOwner")
-  decidedOutreaches   Outreach[]           @relation("OutreachDecidedBy")
-  checkedResponses    Response[]
-  createdSearchRuns   SearchRun[]          @relation("SearchRunCreatedBy")
-  fitDecisions        HumanFitDecision[]   @relation("FitDecisionDecidedBy")
-  dhIdempotencyKeys   DhIdempotencyKey[]   @relation("DhIdempotencyActor")
-  coreIdempotencyKeys CoreIdempotencyKey[] @relation("CoreIdempotencyActor")
-  reviewCandidates    Candidate[]           @relation("CandidateReviewOwner")
-  pipelineStageMoves  Company[]             @relation("CompanyPipelineStageSetBy")
-  reviewDecisions     CandidateReviewDecision[] @relation("CandidateReviewDecider")
-  recordedSends       SentMessage[] @relation("SentMessageRecordedBy")
-  createdReviewAssignmentBatches ReviewAssignmentBatch[] @relation("ReviewAssignmentBatchCreator")
-  reviewAssignmentItems ReviewAssignmentItem[] @relation("ReviewAssignmentItemMember")
-  changedCollectionIntake CollectionIntakeControl[] @relation("CollectionIntakeChangedBy")
-  claimedPersonEntry  PeopleDirectory?
-  messageTemplateVersions MessageTemplateVersion[] @relation("MessageTemplateVersionAuthor")
-  ghbotTokens         GhbotAccessToken[] @relation("GhbotTokenMember")
-  ghbotTokensIssued   GhbotAccessToken[] @relation("GhbotTokenIssuer")
-  createdAcquisitionRounds AcquisitionRound[] @relation("AcquisitionRoundCreator")
-  closedAcquisitionRounds  AcquisitionRound[] @relation("AcquisitionRoundCloser")
-  outcomeEvents       OutreachOutcomeEvent[] @relation("OutcomeEventActor")
-  ownedPastProjects   PastProject[] @relation("PastProjectOwner")
-  createdPastProjects PastProject[] @relation("PastProjectCreator")
-  updatedPastProjects PastProject[] @relation("PastProjectUpdater")
-  ownedEngagements    Engagement[] @relation("EngagementOwner")
-  createdEngagements  Engagement[] @relation("EngagementCreator")
-  engagementStageMoves Engagement[] @relation("EngagementStageSetBy")
-  researchedEngagements Engagement[] @relation("EngagementResearcher")
-  salesSettingChanges  SalesSetting[] @relation("SalesSettingChangedBy")
-  engagementActivities EngagementActivity[] @relation("EngagementActivityAuthor")
+  quarterChanges                 OutreachTargetQuarterChange[] @relation("QuarterChangedBy")
+  confirmedContacts              ContactOptionAssessment[]     @relation("ContactConfirmedBy")
+  assignedSearchRuns             SearchRun[]                   @relation("SearchRunAssignee")
+  ownedOutreaches                Outreach[]                    @relation("OutreachOwner")
+  decidedOutreaches              Outreach[]                    @relation("OutreachDecidedBy")
+  checkedResponses               Response[]
+  createdSearchRuns              SearchRun[]                   @relation("SearchRunCreatedBy")
+  fitDecisions                   HumanFitDecision[]            @relation("FitDecisionDecidedBy")
+  dhIdempotencyKeys              DhIdempotencyKey[]            @relation("DhIdempotencyActor")
+  coreIdempotencyKeys            CoreIdempotencyKey[]          @relation("CoreIdempotencyActor")
+  reviewCandidates               Candidate[]                   @relation("CandidateReviewOwner")
+  pipelineStageMoves             Company[]                     @relation("CompanyPipelineStageSetBy")
+  reviewDecisions                CandidateReviewDecision[]     @relation("CandidateReviewDecider")
+  recordedSends                  SentMessage[]                 @relation("SentMessageRecordedBy")
+  createdReviewAssignmentBatches ReviewAssignmentBatch[]       @relation("ReviewAssignmentBatchCreator")
+  reviewAssignmentItems          ReviewAssignmentItem[]        @relation("ReviewAssignmentItemMember")
+  changedCollectionIntake        CollectionIntakeControl[]     @relation("CollectionIntakeChangedBy")
+  claimedPersonEntry             PeopleDirectory?
+  messageTemplateVersions        MessageTemplateVersion[]      @relation("MessageTemplateVersionAuthor")
+  ghbotTokens                    GhbotAccessToken[]            @relation("GhbotTokenMember")
+  ghbotTokensIssued              GhbotAccessToken[]            @relation("GhbotTokenIssuer")
+  createdAcquisitionRounds       AcquisitionRound[]            @relation("AcquisitionRoundCreator")
+  closedAcquisitionRounds        AcquisitionRound[]            @relation("AcquisitionRoundCloser")
+  outcomeEvents                  OutreachOutcomeEvent[]        @relation("OutcomeEventActor")
+  ownedPastProjects              PastProject[]                 @relation("PastProjectOwner")
+  createdPastProjects            PastProject[]                 @relation("PastProjectCreator")
+  updatedPastProjects            PastProject[]                 @relation("PastProjectUpdater")
+  ownedEngagements               Engagement[]                  @relation("EngagementOwner")
+  createdEngagements             Engagement[]                  @relation("EngagementCreator")
+  engagementStageMoves           Engagement[]                  @relation("EngagementStageSetBy")
+  researchedEngagements          Engagement[]                  @relation("EngagementResearcher")
+  salesSettingChanges            SalesSetting[]                @relation("SalesSettingChangedBy")
+  engagementActivities           EngagementActivity[]          @relation("EngagementActivityAuthor")
 
   // hr(그핵드인) — 프로필 수정 승인 큐. 본인이 제출한 요청(alumni 포함 누구나)과
   // 자신이 검토한 요청(admin)은 서로 다른 관계다. DB_SCHEMA_HR.md §1 참고.
@@ -387,6 +407,7 @@ enum SignupRequestStatus {
   pending
   verified
   expired
+
   @@schema("core")
 }
 
@@ -424,11 +445,11 @@ model TargetQuarter {
   quarter   Int
   createdAt DateTime @default(now()) @map("created_at")
 
-  currentOutreaches  Outreach[]                   @relation("OutreachQuarter")
-  lastSentOutreaches Outreach[]                   @relation("OutreachLastSentQuarter")
-  skipOutreaches     Outreach[]                   @relation("OutreachSkipQuarter")
+  currentOutreaches  Outreach[]                    @relation("OutreachQuarter")
+  lastSentOutreaches Outreach[]                    @relation("OutreachLastSentQuarter")
+  skipOutreaches     Outreach[]                    @relation("OutreachSkipQuarter")
   sentMessages       SentMessage[]
-  draftRevisions    MessageDraftRevision[] @relation("DraftTargetQuarter")
+  draftRevisions     MessageDraftRevision[]        @relation("DraftTargetQuarter")
   searchRuns         SearchRun[]
   acquisitionRounds  AcquisitionRound[]
   changedFrom        OutreachTargetQuarterChange[] @relation("QuarterChangeFrom")
@@ -469,29 +490,29 @@ model OutreachTargetQuarterChange {
 // 서로 상대 영역의 컬럼을 쓰지 않는다. product/domain은 발견 단계에서 채울 수 없어서
 // nullable이다 — 발송 화면이 쓰던 값이라 비어 있을 수 있다는 뜻이다.
 model Company {
-  id                        String    @id @default(cuid())
+  id                        String         @id @default(cuid())
   name                      String
-  legalName                 String?   @map("legal_name")
-  aliases                   String[]  @default([])
-  websiteUrl                String?   @map("website_url")
-  canonicalDomain           String?   @map("canonical_domain")
+  legalName                 String?        @map("legal_name")
+  aliases                   String[]       @default([])
+  websiteUrl                String?        @map("website_url")
+  canonicalDomain           String?        @map("canonical_domain")
   product                   String?
   domain                    String?
-  version                   Int       @default(1)
-  permanentlyExcluded       Boolean   @default(false) @map("permanently_excluded")
-  permanentlyExcludedReason String?   @map("permanently_excluded_reason")
-  permanentlyExcludedAt     DateTime? @map("permanently_excluded_at")
-  isPrelaunchOnly           Boolean   @default(false) @map("is_prelaunch_only")
+  version                   Int            @default(1)
+  permanentlyExcluded       Boolean        @default(false) @map("permanently_excluded")
+  permanentlyExcludedReason String?        @map("permanently_excluded_reason")
+  permanentlyExcludedAt     DateTime?      @map("permanently_excluded_at")
+  isPrelaunchOnly           Boolean        @default(false) @map("is_prelaunch_only")
   // TIPS 공개 API의 산업분류 코드("i12:BIO", "std:BIO_MED" 형식). 도메인 자동 제외 판단에 쓴다.
-  industryCodes             String[]  @default([]) @map("industry_codes")
+  industryCodes             String[]       @default([]) @map("industry_codes")
   // 기업 관리 보드에서 사람이 옮긴 단계. 이 시각 뒤에 사람의 발송·결과 기록·프로젝트 등록이
   // 생기면 무시하고 자동 단계를 쓴다. NULL이면 자동 단계.
   pipelineStage             PipelineStage? @map("pipeline_stage")
-  pipelineStageSetAt        DateTime? @map("pipeline_stage_set_at")
-  pipelineStageSetById      String?   @map("pipeline_stage_set_by_id")
-  pipelineStageSetBy        Member?   @relation("CompanyPipelineStageSetBy", fields: [pipelineStageSetById], references: [id])
-  createdAt                 DateTime  @default(now()) @map("created_at")
-  updatedAt                 DateTime  @updatedAt @map("updated_at")
+  pipelineStageSetAt        DateTime?      @map("pipeline_stage_set_at")
+  pipelineStageSetById      String?        @map("pipeline_stage_set_by_id")
+  pipelineStageSetBy        Member?        @relation("CompanyPipelineStageSetBy", fields: [pipelineStageSetById], references: [id])
+  createdAt                 DateTime       @default(now()) @map("created_at")
+  updatedAt                 DateTime       @updatedAt @map("updated_at")
 
   contacts           Contact[]
   contactEndpoints   ContactEndpoint[]
@@ -533,13 +554,13 @@ model Contact {
   phone               String?
   createdAt           DateTime         @default(now()) @map("created_at")
 
-  endpoints             ContactEndpoint[]
-  recipientOnOutreaches Outreach[]        @relation("OutreachRecipientContact")
-  recipientOnSends      SentMessage[]     @relation("SentMessageRecipientContact")
-  selectedOnCandidates Candidate[]       @relation("CandidateSelectedContact")
+  endpoints                ContactEndpoint[]
+  recipientOnOutreaches    Outreach[]                @relation("OutreachRecipientContact")
+  recipientOnSends         SentMessage[]             @relation("SentMessageRecipientContact")
+  selectedOnCandidates     Candidate[]               @relation("CandidateSelectedContact")
   candidateReviewDecisions CandidateReviewDecision[] @relation("CandidateDecisionContact")
-  draftRecipients MessageDraftRevision[] @relation("DraftRecipientContact")
-  pastProjects    PastProject[]
+  draftRecipients          MessageDraftRevision[]    @relation("DraftRecipientContact")
+  pastProjects             PastProject[]
   counterpartOnEngagements Engagement[]
 
   @@index([companyId])
@@ -570,12 +591,12 @@ model ContactEndpoint {
   valid              Boolean            @default(true)
   createdAt          DateTime           @default(now()) @map("created_at")
 
-  optionAssessments     ContactOptionAssessment[]
-  recipientOnOutreaches Outreach[]                @relation("OutreachRecipientEndpoint")
-  recipientOnSends      SentMessage[]             @relation("SentMessageRecipientEndpoint")
-  selectedOnCandidates Candidate[]               @relation("CandidateSelectedEndpoint")
+  optionAssessments        ContactOptionAssessment[]
+  recipientOnOutreaches    Outreach[]                @relation("OutreachRecipientEndpoint")
+  recipientOnSends         SentMessage[]             @relation("SentMessageRecipientEndpoint")
+  selectedOnCandidates     Candidate[]               @relation("CandidateSelectedEndpoint")
   candidateReviewDecisions CandidateReviewDecision[] @relation("CandidateDecisionEndpoint")
-  draftRecipients MessageDraftRevision[] @relation("DraftRecipientEndpoint")
+  draftRecipients          MessageDraftRevision[]    @relation("DraftRecipientEndpoint")
 
   @@unique([companyId, channel, address])
   @@index([companyId])
@@ -586,13 +607,13 @@ model ContactEndpoint {
 // 배포 전 이력만 있는 수신자를 제외 목적으로만 기록하는 최소 레코드.
 // 정식 Contact 레코드가 없어도(엑셀 이관 등) 이름/이메일/링크드인으로 매칭해 후보에서 뺀다.
 model PrelaunchContact {
-  id           String  @id @default(cuid())
-  companyId    String  @map("company_id")
-  company      Company @relation(fields: [companyId], references: [id])
-  name         String
-  email        String?
-  linkedinUrl  String? @map("linkedin_url")
-  note         String?
+  id          String  @id @default(cuid())
+  companyId   String  @map("company_id")
+  company     Company @relation(fields: [companyId], references: [id])
+  name        String
+  email       String?
+  linkedinUrl String? @map("linkedin_url")
+  note        String?
 
   @@map("prelaunch_contacts")
   @@schema("dh")
@@ -621,18 +642,18 @@ model AcquisitionRound {
 
 // 수주 결과 변경 이력. append-only. 현재 값은 outreaches.outcome_status.
 model OutreachOutcomeEvent {
-  id         String             @id @default(cuid())
-  outreachId String             @map("outreach_id")
-  outreach   Outreach           @relation(fields: [outreachId], references: [id])
-  fromStatus OutcomeStatus?     @map("from_status")
-  toStatus   OutcomeStatus      @map("to_status")
-  note       String?
+  id               String             @id @default(cuid())
+  outreachId       String             @map("outreach_id")
+  outreach         Outreach           @relation(fields: [outreachId], references: [id])
+  fromStatus       OutcomeStatus?     @map("from_status")
+  toStatus         OutcomeStatus      @map("to_status")
+  note             String?
   // 기업이 다시 연락해 달라고 한 시기나 조건. 다음 회차의 과거 컨택 양식 선택과 빈칸 채우기에 쓴다.
-  revisitCondition String?      @map("revisit_condition")
-  source     OutcomeEventSource
-  actorId    String?            @map("actor_id")
-  actor      Member?            @relation("OutcomeEventActor", fields: [actorId], references: [id])
-  recordedAt DateTime           @default(now()) @map("recorded_at")
+  revisitCondition String?            @map("revisit_condition")
+  source           OutcomeEventSource
+  actorId          String?            @map("actor_id")
+  actor            Member?            @relation("OutcomeEventActor", fields: [actorId], references: [id])
+  recordedAt       DateTime           @default(now()) @map("recorded_at")
 
   @@index([outreachId, recordedAt, id])
   @@map("outreach_outcome_events")
@@ -645,70 +666,70 @@ model OutreachOutcomeEvent {
 // 첫 발송 한 번만 허용한다. 과거 SentMessage는 변경하지 않는다.
 
 model Outreach {
-  id                    String            @id @default(cuid())
-  companyId             String            @map("company_id")
-  company               Company           @relation(fields: [companyId], references: [id])
-  acquisitionRoundId    String?           @map("acquisition_round_id")
-  acquisitionRound      AcquisitionRound? @relation(fields: [acquisitionRoundId], references: [id])
-  previousOutreachId    String?           @map("previous_outreach_id")
-  previousOutreach      Outreach?         @relation("OutreachPrevious", fields: [previousOutreachId], references: [id])
-  nextOutreaches        Outreach[]        @relation("OutreachPrevious")
-  outcomeStatus         OutcomeStatus?    @map("outcome_status")
-  candidateId           String?           @map("candidate_id")
-  candidate             Candidate?        @relation(fields: [candidateId], references: [id])
-  contactPurpose        String?           @map("contact_purpose")
-  sendStatus            OutreachSendStatus? @map("send_status")
-  ownerId               String            @map("owner_id")
-  owner                 Member            @relation("OutreachOwner", fields: [ownerId], references: [id])
-  currentTargetQuarterId String           @map("current_target_quarter_id")
-  currentTargetQuarter  TargetQuarter     @relation("OutreachQuarter", fields: [currentTargetQuarterId], references: [id])
+  id                     String              @id @default(cuid())
+  companyId              String              @map("company_id")
+  company                Company             @relation(fields: [companyId], references: [id])
+  acquisitionRoundId     String?             @map("acquisition_round_id")
+  acquisitionRound       AcquisitionRound?   @relation(fields: [acquisitionRoundId], references: [id])
+  previousOutreachId     String?             @map("previous_outreach_id")
+  previousOutreach       Outreach?           @relation("OutreachPrevious", fields: [previousOutreachId], references: [id])
+  nextOutreaches         Outreach[]          @relation("OutreachPrevious")
+  outcomeStatus          OutcomeStatus?      @map("outcome_status")
+  candidateId            String?             @map("candidate_id")
+  candidate              Candidate?          @relation(fields: [candidateId], references: [id])
+  contactPurpose         String?             @map("contact_purpose")
+  sendStatus             OutreachSendStatus? @map("send_status")
+  ownerId                String              @map("owner_id")
+  owner                  Member              @relation("OutreachOwner", fields: [ownerId], references: [id])
+  currentTargetQuarterId String              @map("current_target_quarter_id")
+  currentTargetQuarter   TargetQuarter       @relation("OutreachQuarter", fields: [currentTargetQuarterId], references: [id])
 
-  route                 Route
-  workStage             WorkStage         @map("work_stage")
-  internalDecision      InternalDecision  @default(active) @map("internal_decision")
-  version               Int               @default(1)
+  route            Route
+  workStage        WorkStage        @map("work_stage")
+  internalDecision InternalDecision @default(active) @map("internal_decision")
+  version          Int              @default(1)
 
-  recipientContactId    String?           @map("recipient_contact_id")
-  recipientContact      Contact?          @relation("OutreachRecipientContact", fields: [recipientContactId], references: [id])
-  recipientEndpointId   String?           @map("recipient_endpoint_id")
-  recipientEndpoint     ContactEndpoint?  @relation("OutreachRecipientEndpoint", fields: [recipientEndpointId], references: [id])
+  recipientContactId  String?          @map("recipient_contact_id")
+  recipientContact    Contact?         @relation("OutreachRecipientContact", fields: [recipientContactId], references: [id])
+  recipientEndpointId String?          @map("recipient_endpoint_id")
+  recipientEndpoint   ContactEndpoint? @relation("OutreachRecipientEndpoint", fields: [recipientEndpointId], references: [id])
 
-  lastSentQuarterId     String?           @map("last_sent_quarter_id")
-  lastSentQuarter       TargetQuarter?          @relation("OutreachLastSentQuarter", fields: [lastSentQuarterId], references: [id])
+  lastSentQuarterId String?        @map("last_sent_quarter_id")
+  lastSentQuarter   TargetQuarter? @relation("OutreachLastSentQuarter", fields: [lastSentQuarterId], references: [id])
 
-  reviewNote            String?           @map("review_note")
-  conditionEvidence     String?           @map("condition_evidence")
-  reviewedAt            DateTime?         @map("reviewed_at")
-  decidedById           String?           @map("decided_by_id")
-  decidedBy             Member?           @relation("OutreachDecidedBy", fields: [decidedById], references: [id])
-  decidedAt             DateTime?         @map("decided_at")
+  reviewNote        String?   @map("review_note")
+  conditionEvidence String?   @map("condition_evidence")
+  reviewedAt        DateTime? @map("reviewed_at")
+  decidedById       String?   @map("decided_by_id")
+  decidedBy         Member?   @relation("OutreachDecidedBy", fields: [decidedById], references: [id])
+  decidedAt         DateTime? @map("decided_at")
 
-  skipNote              String?           @map("skip_note")
-  skipQuarterId         String?           @map("skip_quarter_id")
-  skipQuarter           TargetQuarter?          @relation("OutreachSkipQuarter", fields: [skipQuarterId], references: [id])
+  skipNote      String?        @map("skip_note")
+  skipQuarterId String?        @map("skip_quarter_id")
+  skipQuarter   TargetQuarter? @relation("OutreachSkipQuarter", fields: [skipQuarterId], references: [id])
 
-  currentRevision       Int?              @map("current_revision")
-  approvedRevision      Int?              @map("approved_revision")
+  currentRevision  Int? @map("current_revision")
+  approvedRevision Int? @map("approved_revision")
 
   // 원발견 배치는 불변이다. 목표 분기를 옮겨도 "언제 처음 찾았는지"는 바뀌지 않는다(P-16).
-  originSearchRunId     String?           @map("origin_search_run_id")
-  originSearchRun       SearchRun?        @relation(fields: [originSearchRunId], references: [id])
+  originSearchRunId    String?    @map("origin_search_run_id")
+  originSearchRun      SearchRun? @relation(fields: [originSearchRunId], references: [id])
   // 사람이 고른 채널. 사람이 수신자를 골랐다는 이유로 서버가 채널을 정하지 않는다(P-09).
-  selectedChannel       Channel?          @map("selected_channel")
+  selectedChannel      Channel?   @map("selected_channel")
   // 수신자·채널이 바뀌면 증가한다. 이메일 최종 확인 결과를 무효화하는 기준이다.
-  selectionVersion      Int               @default(0) @map("selection_version")
-  currentDraftRevision  Int?              @map("current_draft_revision")
+  selectionVersion     Int        @default(0) @map("selection_version")
+  currentDraftRevision Int?       @map("current_draft_revision")
 
-  createdAt             DateTime          @default(now()) @map("created_at")
-  updatedAt             DateTime          @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
-  draftRevisions        MessageDraftRevision[]
-  sentMessages          SentMessage[]
-  responses             Response[]
-  targetQuarterChanges  OutreachTargetQuarterChange[]
-  outcomeEvents         OutreachOutcomeEvent[]
-  sourcedProject        PastProject?
-  engagement            Engagement?
+  draftRevisions       MessageDraftRevision[]
+  sentMessages         SentMessage[]
+  responses            Response[]
+  targetQuarterChanges OutreachTargetQuarterChange[]
+  outcomeEvents        OutreachOutcomeEvent[]
+  sourcedProject       PastProject?
+  engagement           Engagement?
 
   @@unique([companyId, acquisitionRoundId])
   @@index([candidateId])
@@ -731,50 +752,50 @@ model Outreach {
 // stage·stage_set_at이 채워지고, 그 뒤 새 결과 기록이 생기면 다시 계산한 단계를 쓴다
 // (companies.pipeline_stage와 같은 방식, src/dh/lib/crm/engagement.ts).
 model Engagement {
-  id                   String            @id @default(cuid())
-  companyId            String            @map("company_id")
-  company              Company           @relation(fields: [companyId], references: [id])
+  id                   String           @id @default(cuid())
+  companyId            String           @map("company_id")
+  company              Company          @relation(fields: [companyId], references: [id])
   source               EngagementSource
-  outreachId           String?           @unique @map("outreach_id")
-  outreach             Outreach?         @relation(fields: [outreachId], references: [id])
-  ownerId              String            @map("owner_id")
-  owner                Member            @relation("EngagementOwner", fields: [ownerId], references: [id])
-  counterpartContactId String?           @map("counterpart_contact_id")
-  counterpartContact   Contact?          @relation(fields: [counterpartContactId], references: [id])
+  outreachId           String?          @unique @map("outreach_id")
+  outreach             Outreach?        @relation(fields: [outreachId], references: [id])
+  ownerId              String           @map("owner_id")
+  owner                Member           @relation("EngagementOwner", fields: [ownerId], references: [id])
+  counterpartContactId String?          @map("counterpart_contact_id")
+  counterpartContact   Contact?         @relation(fields: [counterpartContactId], references: [id])
   stage                PipelineStage?
-  stageSetAt           DateTime?         @map("stage_set_at")
-  stageSetById         String?           @map("stage_set_by_id")
-  stageSetBy           Member?           @relation("EngagementStageSetBy", fields: [stageSetById], references: [id])
-  targetQuarterId      String?           @map("target_quarter_id")
-  targetQuarter        TargetQuarter?    @relation(fields: [targetQuarterId], references: [id])
+  stageSetAt           DateTime?        @map("stage_set_at")
+  stageSetById         String?          @map("stage_set_by_id")
+  stageSetBy           Member?          @relation("EngagementStageSetBy", fields: [stageSetById], references: [id])
+  targetQuarterId      String?          @map("target_quarter_id")
+  targetQuarter        TargetQuarter?   @relation(fields: [targetQuarterId], references: [id])
   // 첫 연락일. 대협봇 컨택은 첫 발송 시각이다.
-  startedAt            DateTime          @map("started_at")
-  nextAction           String?           @map("next_action")
-  nextActionDueDate    DateTime?         @map("next_action_due_date") @db.Date
-  createdById          String            @map("created_by_id")
-  createdBy            Member            @relation("EngagementCreator", fields: [createdById], references: [id])
+  startedAt            DateTime         @map("started_at")
+  nextAction           String?          @map("next_action")
+  nextActionDueDate    DateTime?        @map("next_action_due_date") @db.Date
+  createdById          String           @map("created_by_id")
+  createdBy            Member           @relation("EngagementCreator", fields: [createdById], references: [id])
   // 노션 "프로젝트 수주 현황" DB와의 양방향 동기화(src/dh/lib/crm/notionPipeline*.ts).
   // notion_page_id: 연결된 노션 행. priority: 노션 우선순위의 앞 글자("1"~"5", "-").
   // project_kinds·notes·latest_status: 노션 프로젝트 종류·주제 및 특이사항·최근 상태.
   // notion_synced_values: 마지막으로 양쪽을 맞춘 값(필드별로 어느 쪽이 바뀌었는지 가르는 기준).
-  notionPageId         String?           @unique @map("notion_page_id")
+  notionPageId         String?          @unique @map("notion_page_id")
   priority             String?
-  projectKinds         String[]          @default([]) @map("project_kinds")
+  projectKinds         String[]         @default([]) @map("project_kinds")
   notes                String?
-  latestStatus         String?           @map("latest_status")
-  notionSyncedValues   Json?             @map("notion_synced_values")
-  notionSyncedAt       DateTime?         @map("notion_synced_at")
-  notionSyncError      String?           @map("notion_sync_error")
+  latestStatus         String?          @map("latest_status")
+  notionSyncedValues   Json?            @map("notion_synced_values")
+  notionSyncedAt       DateTime?        @map("notion_synced_at")
+  notionSyncError      String?          @map("notion_sync_error")
   // 수주 관리(src/dh/lib/crm/sales.ts). researcher: 노션 "사전조사 담당자"(노션 → 앱).
   // lost_reason·recontact_on: 무산 사유(비용·데이터 미적재·사측 사정·답 없음·기타)와 재연락 시점.
   // contract_signed_at: 확정 뒤 모두싸인 계약·NDA 서명일.
-  researcherId         String?           @map("researcher_id")
-  researcher           Member?           @relation("EngagementResearcher", fields: [researcherId], references: [id])
-  lostReason           String?           @map("lost_reason")
-  recontactOn          DateTime?         @map("recontact_on") @db.Date
-  contractSignedAt     DateTime?         @map("contract_signed_at") @db.Date
-  createdAt            DateTime          @default(now()) @map("created_at")
-  updatedAt            DateTime          @updatedAt @map("updated_at")
+  researcherId         String?          @map("researcher_id")
+  researcher           Member?          @relation("EngagementResearcher", fields: [researcherId], references: [id])
+  lostReason           String?          @map("lost_reason")
+  recontactOn          DateTime?        @map("recontact_on") @db.Date
+  contractSignedAt     DateTime?        @map("contract_signed_at") @db.Date
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
 
   activities EngagementActivity[]
 
@@ -876,35 +897,35 @@ model Template {
 // 초안은 수정할 때마다 새 리비전 행을 추가하는 append-only 이력이다.
 // outreaches.currentRevision/approvedRevision이 "지금 보여줄 값"을 가리킨다.
 model MessageDraftRevision {
-  id              String      @id @default(cuid())
-  outreachId      String      @map("outreach_id")
-  outreach        Outreach    @relation(fields: [outreachId], references: [id])
-  revision        Int
-  topic           String
-  subject         String
-  body            String
-  templateId      String?     @map("template_id")
-  template        Template?   @relation(fields: [templateId], references: [id])
-  templateVersion Int?        @map("template_version")
-  createdBy       DraftOrigin @map("created_by")
-  createdAt       DateTime    @default(now()) @map("created_at")
-  generationResearchId       String?    @map("generation_research_id")
-  generationResearch         CompanyResearch? @relation(fields: [generationResearchId], references: [id])
-  generationReviewDecisionId String?    @map("generation_review_decision_id")
+  id                         String                   @id @default(cuid())
+  outreachId                 String                   @map("outreach_id")
+  outreach                   Outreach                 @relation(fields: [outreachId], references: [id])
+  revision                   Int
+  topic                      String
+  subject                    String
+  body                       String
+  templateId                 String?                  @map("template_id")
+  template                   Template?                @relation(fields: [templateId], references: [id])
+  templateVersion            Int?                     @map("template_version")
+  createdBy                  DraftOrigin              @map("created_by")
+  createdAt                  DateTime                 @default(now()) @map("created_at")
+  generationResearchId       String?                  @map("generation_research_id")
+  generationResearch         CompanyResearch?         @relation(fields: [generationResearchId], references: [id])
+  generationReviewDecisionId String?                  @map("generation_review_decision_id")
   generationReviewDecision   CandidateReviewDecision? @relation(fields: [generationReviewDecisionId], references: [id])
-  recipientContactId         String?    @map("recipient_contact_id")
-  recipientContact           Contact?   @relation("DraftRecipientContact", fields: [recipientContactId], references: [id])
-  recipientEndpointId        String?    @map("recipient_endpoint_id")
-  recipientEndpoint          ContactEndpoint? @relation("DraftRecipientEndpoint", fields: [recipientEndpointId], references: [id])
-  recipientSnapshot          Json?      @map("recipient_snapshot")
-  targetQuarterId            String?    @map("target_quarter_id")
-  targetQuarter              TargetQuarter? @relation("DraftTargetQuarter", fields: [targetQuarterId], references: [id])
-  contactPurposeSnapshot     String?    @map("contact_purpose_snapshot")
+  recipientContactId         String?                  @map("recipient_contact_id")
+  recipientContact           Contact?                 @relation("DraftRecipientContact", fields: [recipientContactId], references: [id])
+  recipientEndpointId        String?                  @map("recipient_endpoint_id")
+  recipientEndpoint          ContactEndpoint?         @relation("DraftRecipientEndpoint", fields: [recipientEndpointId], references: [id])
+  recipientSnapshot          Json?                    @map("recipient_snapshot")
+  targetQuarterId            String?                  @map("target_quarter_id")
+  targetQuarter              TargetQuarter?           @relation("DraftTargetQuarter", fields: [targetQuarterId], references: [id])
+  contactPurposeSnapshot     String?                  @map("contact_purpose_snapshot")
   // 이 초안을 만든 메일 양식 버전(설정 > 메일 양식). 예전 초안과 사람이 직접 쓴 초안은 NULL.
-  messageTemplateVersionId   String?    @map("message_template_version_id")
-  messageTemplateVersion     MessageTemplateVersion? @relation(fields: [messageTemplateVersionId], references: [id])
-  historySourceIds           Json?      @map("history_source_ids")
-  generationHistory          Json?      @map("generation_history")
+  messageTemplateVersionId   String?                  @map("message_template_version_id")
+  messageTemplateVersion     MessageTemplateVersion?  @relation(fields: [messageTemplateVersionId], references: [id])
+  historySourceIds           Json?                    @map("history_source_ids")
+  generationHistory          Json?                    @map("generation_history")
 
   @@unique([outreachId, revision])
   @@map("message_draft_revisions")
@@ -914,29 +935,29 @@ model MessageDraftRevision {
 // ---------- 발송·응답 ----------
 
 model SentMessage {
-  id                     String      @id @default(cuid())
-  outreachId             String      @map("outreach_id")
-  outreach               Outreach    @relation(fields: [outreachId], references: [id])
-  targetQuarterId        String      @map("target_quarter_id")
-  targetQuarter          TargetQuarter @relation(fields: [targetQuarterId], references: [id])
-  channel                Channel
-  recipientContactId     String      @map("recipient_contact_id")
-  recipientContact       Contact     @relation("SentMessageRecipientContact", fields: [recipientContactId], references: [id])
-  recipientEndpointId    String      @map("recipient_endpoint_id")
-  recipientEndpoint      ContactEndpoint @relation("SentMessageRecipientEndpoint", fields: [recipientEndpointId], references: [id])
-  recipientNameSnapshot  String      @map("recipient_name_snapshot")
-  addressSnapshot        String      @map("address_snapshot")
-  subjectSnapshot        String      @map("subject_snapshot")
-  bodySnapshot           String      @map("body_snapshot")
-  templateId             String?     @map("template_id")
-  template               Template?   @relation(fields: [templateId], references: [id])
-  templateVersion        Int?        @map("template_version")
-  status                 SendStatus  @default(sent)
-  sentAt                 DateTime    @map("sent_at")
-  createdAt              DateTime    @default(now()) @map("created_at")
-  draftRevision          Int?        @map("draft_revision")
-  recordedById           String?     @map("recorded_by_id")
-  recordedBy             Member?     @relation("SentMessageRecordedBy", fields: [recordedById], references: [id])
+  id                    String          @id @default(cuid())
+  outreachId            String          @map("outreach_id")
+  outreach              Outreach        @relation(fields: [outreachId], references: [id])
+  targetQuarterId       String          @map("target_quarter_id")
+  targetQuarter         TargetQuarter   @relation(fields: [targetQuarterId], references: [id])
+  channel               Channel
+  recipientContactId    String          @map("recipient_contact_id")
+  recipientContact      Contact         @relation("SentMessageRecipientContact", fields: [recipientContactId], references: [id])
+  recipientEndpointId   String          @map("recipient_endpoint_id")
+  recipientEndpoint     ContactEndpoint @relation("SentMessageRecipientEndpoint", fields: [recipientEndpointId], references: [id])
+  recipientNameSnapshot String          @map("recipient_name_snapshot")
+  addressSnapshot       String          @map("address_snapshot")
+  subjectSnapshot       String          @map("subject_snapshot")
+  bodySnapshot          String          @map("body_snapshot")
+  templateId            String?         @map("template_id")
+  template              Template?       @relation(fields: [templateId], references: [id])
+  templateVersion       Int?            @map("template_version")
+  status                SendStatus      @default(sent)
+  sentAt                DateTime        @map("sent_at")
+  createdAt             DateTime        @default(now()) @map("created_at")
+  draftRevision         Int?            @map("draft_revision")
+  recordedById          String?         @map("recorded_by_id")
+  recordedBy            Member?         @relation("SentMessageRecordedBy", fields: [recordedById], references: [id])
 
   responses Response[]
 
@@ -948,18 +969,18 @@ model SentMessage {
 
 // 응답 확인 결과. append-only — 같은 outreach에 여러 행이 쌓이고 최신 행이 현재 값이다.
 model Response {
-  id                String            @id @default(cuid())
-  outreachId        String            @map("outreach_id")
-  outreach          Outreach          @relation(fields: [outreachId], references: [id])
-  sentMessageId     String?           @map("sent_message_id")
-  sentMessage       SentMessage?      @relation(fields: [sentMessageId], references: [id])
-  result            ResponseResult
-  category          ResponseCategory?
-  explanation       String?
-  revisitCondition  String?           @map("revisit_condition")
-  checkedById       String            @map("checked_by_id")
-  checkedBy         Member            @relation(fields: [checkedById], references: [id])
-  checkedAt         DateTime          @default(now()) @map("checked_at")
+  id               String            @id @default(cuid())
+  outreachId       String            @map("outreach_id")
+  outreach         Outreach          @relation(fields: [outreachId], references: [id])
+  sentMessageId    String?           @map("sent_message_id")
+  sentMessage      SentMessage?      @relation(fields: [sentMessageId], references: [id])
+  result           ResponseResult
+  category         ResponseCategory?
+  explanation      String?
+  revisitCondition String?           @map("revisit_condition")
+  checkedById      String            @map("checked_by_id")
+  checkedBy        Member            @relation(fields: [checkedById], references: [id])
+  checkedAt        DateTime          @default(now()) @map("checked_at")
 
   @@map("responses")
   @@schema("dh")
@@ -985,26 +1006,25 @@ model PastProject {
 
   // 팀장·관리자가 직접 등록·수정하는 협업 프로젝트 정보. 과거에 가져온 행은 상태·담당자가
   // 확인되지 않았으므로 null로 두며 완료로 간주하지 않는다.
-  status             ProjectStatus?
-  resultUrl          String?  @map("result_url")
-  ownerId            String?  @map("owner_id")
-  owner              Member?  @relation("PastProjectOwner", fields: [ownerId], references: [id])
-  contactId          String?  @map("contact_id")
-  contact            Contact? @relation(fields: [contactId], references: [id])
+  status           ProjectStatus?
+  resultUrl        String?        @map("result_url")
+  ownerId          String?        @map("owner_id")
+  owner            Member?        @relation("PastProjectOwner", fields: [ownerId], references: [id])
+  contactId        String?        @map("contact_id")
+  contact          Contact?       @relation(fields: [contactId], references: [id])
   // 수주 완료에서 이어진 프로젝트. 같은 수주 작업에서 두 번 등록하지 못하게 unique다.
-  sourceOutreachId   String?  @unique @map("source_outreach_id")
-  sourceOutreach     Outreach? @relation(fields: [sourceOutreachId], references: [id])
-  version            Int      @default(1)
-  createdById        String?  @map("created_by_id")
-  createdBy          Member?  @relation("PastProjectCreator", fields: [createdById], references: [id])
-  updatedById        String?  @map("updated_by_id")
-  updatedBy          Member?  @relation("PastProjectUpdater", fields: [updatedById], references: [id])
+  sourceOutreachId String?        @unique @map("source_outreach_id")
+  sourceOutreach   Outreach?      @relation(fields: [sourceOutreachId], references: [id])
+  version          Int            @default(1)
+  createdById      String?        @map("created_by_id")
+  createdBy        Member?        @relation("PastProjectCreator", fields: [createdById], references: [id])
+  updatedById      String?        @map("updated_by_id")
+  updatedBy        Member?        @relation("PastProjectUpdater", fields: [updatedById], references: [id])
   // 시스템이 기록한 시각이다. 과거 프로젝트가 진행된 시기가 아니다.
-  createdAt          DateTime @default(now()) @map("created_at")
-  updatedAt          DateTime @updatedAt @map("updated_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
 
   @@index([companyId, year, quarter])
-
   @@map("past_projects")
   @@schema("dh")
 }
@@ -1012,16 +1032,16 @@ model PastProject {
 // ---------- 비동기 작업 ----------
 
 model Job {
-  id          String    @id @default(cuid())
-  type        JobType
-  status      JobStatus @default(queued)
-  targetType  String?   @map("target_type")
-  targetId    String?   @map("target_id")
-  resultRef   Json?     @map("result_ref")
-  error       String?
-  startedAt   DateTime? @map("started_at")
-  finishedAt  DateTime? @map("finished_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
+  id         String    @id @default(cuid())
+  type       JobType
+  status     JobStatus @default(queued)
+  targetType String?   @map("target_type")
+  targetId   String?   @map("target_id")
+  resultRef  Json?     @map("result_ref")
+  error      String?
+  startedAt  DateTime? @map("started_at")
+  finishedAt DateTime? @map("finished_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
   @@map("jobs")
   @@schema("dh")
@@ -1042,28 +1062,28 @@ model Job {
 // 선언하므로, 앱 코드(src/lib/idempotency.ts)는 이 분리를 알 필요가 없다.
 
 model DhIdempotencyKey {
-  key             String   @id
-  actorMemberId   String   @map("actor_member_id")
-  actorMember     Member   @relation("DhIdempotencyActor", fields: [actorMemberId], references: [id])
-  route           String
-  requestHash     String   @map("request_hash")
-  responseStatus  Int      @map("response_status")
-  responseBody    Json     @map("response_body")
-  createdAt       DateTime @default(now()) @map("created_at")
+  key            String   @id
+  actorMemberId  String   @map("actor_member_id")
+  actorMember    Member   @relation("DhIdempotencyActor", fields: [actorMemberId], references: [id])
+  route          String
+  requestHash    String   @map("request_hash")
+  responseStatus Int      @map("response_status")
+  responseBody   Json     @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at")
 
   @@map("idempotency_keys")
   @@schema("dh")
 }
 
 model CoreIdempotencyKey {
-  key             String   @id
-  actorMemberId   String   @map("actor_member_id")
-  actorMember     Member   @relation("CoreIdempotencyActor", fields: [actorMemberId], references: [id])
-  route           String
-  requestHash     String   @map("request_hash")
-  responseStatus  Int      @map("response_status")
-  responseBody    Json     @map("response_body")
-  createdAt       DateTime @default(now()) @map("created_at")
+  key            String   @id
+  actorMemberId  String   @map("actor_member_id")
+  actorMember    Member   @relation("CoreIdempotencyActor", fields: [actorMemberId], references: [id])
+  route          String
+  requestHash    String   @map("request_hash")
+  responseStatus Int      @map("response_status")
+  responseBody   Json     @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at")
 
   @@map("idempotency_keys")
   @@schema("core")
@@ -1088,6 +1108,7 @@ enum SearchRunStatus {
   partially_completed
   failed
   cancelled
+
   @@schema("dh")
 }
 
@@ -1099,12 +1120,14 @@ enum ClaimCategory {
   operations
   recent_change
   public_challenge
+
   @@schema("dh")
 }
 
 enum ClaimBasis {
   reported_fact
   inference
+
   @@schema("dh")
 }
 
@@ -1112,6 +1135,7 @@ enum FitVerdict {
   fit
   unfit
   pending
+
   @@schema("dh")
 }
 
@@ -1121,6 +1145,7 @@ enum ContactStatus {
   available
   needs_verification
   not_found
+
   @@schema("dh")
 }
 
@@ -1128,6 +1153,7 @@ enum CriterionVerdict {
   supported
   unsupported
   unknown
+
   @@schema("dh")
 }
 
@@ -1138,6 +1164,7 @@ enum JobFunction {
   data
   other
   unknown
+
   @@schema("dh")
 }
 
@@ -1146,6 +1173,7 @@ enum Seniority {
   manager
   individual_contributor
   unknown
+
   @@schema("dh")
 }
 
@@ -1153,6 +1181,7 @@ enum EmploymentStatus {
   current
   former
   unknown
+
   @@schema("dh")
 }
 
@@ -1160,6 +1189,7 @@ enum ChannelOwnerType {
   person
   team
   company
+
   @@schema("dh")
 }
 
@@ -1167,6 +1197,7 @@ enum DiscoveryMethod {
   public_source
   user_provided
   inferred
+
   @@schema("dh")
 }
 
@@ -1174,6 +1205,7 @@ enum OwnershipStatus {
   supported
   uncertain
   contradicted
+
   @@schema("dh")
 }
 
@@ -1181,6 +1213,7 @@ enum ValidationStatus {
   not_checked
   valid_format
   invalid
+
   @@schema("dh")
 }
 
@@ -1188,6 +1221,7 @@ enum ReachabilityStatus {
   unknown
   confirmed
   unavailable
+
   @@schema("dh")
 }
 
@@ -1195,6 +1229,7 @@ enum LinkedinMethod {
   connection_request
   direct_message
   inmail
+
   @@schema("dh")
 }
 
@@ -1202,12 +1237,14 @@ enum CandidateContactStatus {
   usable
   needs_verification
   unusable
+
   @@schema("dh")
 }
 
 enum DecisionAuthority {
   supported
   unknown
+
   @@schema("dh")
 }
 
@@ -1217,6 +1254,7 @@ enum ResearchTaskType {
   fit_assessment
   contact_research
   contact_verification
+
   @@schema("dh")
 }
 
@@ -1231,12 +1269,14 @@ enum ResearchTaskTrigger {
   userRequest
   cron
   retry
+
   @@schema("dh")
 }
 
 enum FollowupPolicy {
   automatic
   none
+
   @@schema("dh")
 }
 
@@ -1246,6 +1286,7 @@ enum ResearchTaskStatus {
   succeeded
   failed
   cancelled
+
   @@schema("dh")
 }
 
@@ -1253,6 +1294,7 @@ enum ResearchTaskStatus {
 enum ResearchPipeline {
   legacy
   human_review
+
   @@schema("dh")
 }
 
@@ -1260,6 +1302,7 @@ enum CollectionSourceKind {
   web_archive
   gmail
   public_api
+
   @@schema("dh")
 }
 
@@ -1268,6 +1311,7 @@ enum CollectionItemStatus {
   processing
   completed
   failed
+
   @@schema("dh")
 }
 
@@ -1275,6 +1319,7 @@ enum CollectedCompanyResult {
   created
   duplicate
   error
+
   @@schema("dh")
 }
 
@@ -1283,6 +1328,7 @@ enum CandidateResearchStatus {
   running
   ready
   error
+
   @@schema("dh")
 }
 
@@ -1292,6 +1338,7 @@ enum CandidateReviewStatus {
   approved
   rejected_fit
   rejected_contact
+
   @@schema("dh")
 }
 
@@ -1300,12 +1347,14 @@ enum CandidateReviewAction {
   reject_fit
   reject_contact
   reopen
+
   @@schema("dh")
 }
 
 enum HumanReviewFit {
   fit
   unfit
+
   @@schema("dh")
 }
 
@@ -1313,6 +1362,7 @@ enum ContactCheckResult {
   confirmed
   not_found
   unchecked
+
   @@schema("dh")
 }
 
@@ -1336,18 +1386,18 @@ model CollectionSource {
 
 // 전체 수집 유입 스위치. id="dh" 한 행만 사용하며 개별 CollectionSource.enabled와 별개다.
 model CollectionIntakeControl {
-  id          String   @id
+  id                 String   @id
   // 대협봇 파이프라인 수도꼭지. paused = 수집(새 기업 유입) 보류.
-  paused      Boolean  @default(false)
+  paused             Boolean  @default(false)
   // 수집 뒤 도메인 자동 제외 보류.
-  exclusionPaused    Boolean @default(false) @map("exclusion_paused")
+  exclusionPaused    Boolean  @default(false) @map("exclusion_paused")
   // 조사 보류(매일 큐에서 꺼내지 않는다). 하루 한도가 NULL이면 서버 기본값.
-  researchPaused     Boolean @default(false) @map("research_paused")
-  researchDailyLimit Int?    @map("research_daily_limit")
-  version     Int      @default(1)
-  changedById String?  @map("changed_by_id")
-  changedBy   Member?  @relation("CollectionIntakeChangedBy", fields: [changedById], references: [id])
-  changedAt   DateTime @default(now()) @map("changed_at")
+  researchPaused     Boolean  @default(false) @map("research_paused")
+  researchDailyLimit Int?     @map("research_daily_limit")
+  version            Int      @default(1)
+  changedById        String?  @map("changed_by_id")
+  changedBy          Member?  @relation("CollectionIntakeChangedBy", fields: [changedById], references: [id])
+  changedAt          DateTime @default(now()) @map("changed_at")
 
   @@map("collection_intake_controls")
   @@schema("dh")
@@ -1438,29 +1488,29 @@ model CompanyNameKey {
 // 담당자(assignedMember)는 실행 책임자이고 AI 판단의 승인자가 아니다(P-02).
 // duplicateExcludedCount는 화면의 "중복 N개 제외" 표시용이다.
 model SearchRun {
-  id                     String             @id @default(cuid())
-  sourceId               String?            @map("source_id")
-  source                 CollectionSource?  @relation(fields: [sourceId], references: [id])
-  scheduledFor           DateTime?          @map("scheduled_for")
-  targetQuarterId        String?            @map("target_quarter_id")
-  targetQuarter          TargetQuarter?     @relation(fields: [targetQuarterId], references: [id])
-  conditionsSnapshot     Json               @map("conditions_snapshot")
-  status                 SearchRunStatus    @default(queued)
-  duplicateExcludedCount Int                @default(0) @map("duplicate_excluded_count")
-  finishReason           String?            @map("finish_reason")
-  assignedMemberId       String?            @map("assigned_member_id")
-  assignedMember         Member?            @relation("SearchRunAssignee", fields: [assignedMemberId], references: [id])
-  createdById            String?            @map("created_by_id")
-  createdBy              Member?            @relation("SearchRunCreatedBy", fields: [createdById], references: [id])
-  createdAt              DateTime           @default(now()) @map("created_at")
-  startedAt              DateTime?          @map("started_at")
-  finishedAt             DateTime?          @map("finished_at")
+  id                     String            @id @default(cuid())
+  sourceId               String?           @map("source_id")
+  source                 CollectionSource? @relation(fields: [sourceId], references: [id])
+  scheduledFor           DateTime?         @map("scheduled_for")
+  targetQuarterId        String?           @map("target_quarter_id")
+  targetQuarter          TargetQuarter?    @relation(fields: [targetQuarterId], references: [id])
+  conditionsSnapshot     Json              @map("conditions_snapshot")
+  status                 SearchRunStatus   @default(queued)
+  duplicateExcludedCount Int               @default(0) @map("duplicate_excluded_count")
+  finishReason           String?           @map("finish_reason")
+  assignedMemberId       String?           @map("assigned_member_id")
+  assignedMember         Member?           @relation("SearchRunAssignee", fields: [assignedMemberId], references: [id])
+  createdById            String?           @map("created_by_id")
+  createdBy              Member?           @relation("SearchRunCreatedBy", fields: [createdById], references: [id])
+  createdAt              DateTime          @default(now()) @map("created_at")
+  startedAt              DateTime?         @map("started_at")
+  finishedAt             DateTime?         @map("finished_at")
 
-  candidates Candidate[]
-  evidence   Evidence[]
-  researches CompanyResearch[]
-  tasks      ResearchTask[]
-  outreaches Outreach[]
+  candidates      Candidate[]
+  evidence        Evidence[]
+  researches      CompanyResearch[]
+  tasks           ResearchTask[]
+  outreaches      Outreach[]
   collectionItems CollectionItem[]
 
   @@unique([sourceId, scheduledFor])
@@ -1473,17 +1523,17 @@ model SearchRun {
 // 수집 근거. 수집 시점의 기록으로 보존하며 지우지 않는다. 같은 URL이라도 수집 시점과
 // 발췌가 다르면 다른 행이다.
 model Evidence {
-  id          String             @id @default(cuid())
-  companyId   String             @map("company_id")
-  company     Company            @relation(fields: [companyId], references: [id])
-  searchRunId String?            @map("search_run_id")
-  searchRun   SearchRun?         @relation(fields: [searchRunId], references: [id])
+  id          String     @id @default(cuid())
+  companyId   String     @map("company_id")
+  company     Company    @relation(fields: [companyId], references: [id])
+  searchRunId String?    @map("search_run_id")
+  searchRun   SearchRun? @relation(fields: [searchRunId], references: [id])
   url         String
-  sourceKey   String             @map("source_key")
+  sourceKey   String     @map("source_key")
   title       String?
   excerpt     String?
-  publishedAt DateTime?          @map("published_at")
-  retrievedAt DateTime           @default(now()) @map("retrieved_at")
+  publishedAt DateTime?  @map("published_at")
+  retrievedAt DateTime   @default(now()) @map("retrieved_at")
 
   @@index([companyId, retrievedAt(sort: Desc)])
   @@map("evidence")
@@ -1493,18 +1543,18 @@ model Evidence {
 // 기업 조사의 한 버전. 새 조사는 새 행으로 쌓이고, 과거 판단은 당시 쓰던 버전을
 // 계속 참조한다.
 model CompanyResearch {
-  id                 String    @id @default(cuid())
-  companyId          String    @map("company_id")
-  company            Company   @relation(fields: [companyId], references: [id])
-  originSearchRunId  String?   @map("origin_search_run_id")
+  id                 String     @id @default(cuid())
+  companyId          String     @map("company_id")
+  company            Company    @relation(fields: [companyId], references: [id])
+  originSearchRunId  String?    @map("origin_search_run_id")
   originSearchRun    SearchRun? @relation(fields: [originSearchRunId], references: [id])
-  taskId             String?   @map("task_id")
-  missingInformation String[]  @map("missing_information")
-  createdAt          DateTime  @default(now()) @map("created_at")
+  taskId             String?    @map("task_id")
+  missingInformation String[]   @map("missing_information")
+  createdAt          DateTime   @default(now()) @map("created_at")
 
   claims               ResearchClaim[]
   fitAssessments       FitAssessment[]
-  currentForCandidates Candidate[]     @relation("CandidateCurrentResearch")
+  currentForCandidates Candidate[]               @relation("CandidateCurrentResearch")
   reviewDecisions      CandidateReviewDecision[]
   draftRevisions       MessageDraftRevision[]
 
@@ -1533,53 +1583,53 @@ model ResearchClaim {
 // 동시에 필터하면서 커서 페이지네이션을 해야 해서 읽기 시점 계산으로는 안 된다.
 // null인 effective_fit은 wire에서 "not_assessed"로 나간다.
 model Candidate {
-  id                            String            @id @default(cuid())
-  originCollectedCompanyId      String?           @unique @map("origin_collected_company_id")
-  originCollectedCompany        CollectedCompany? @relation("CandidateOriginCollectedCompany", fields: [originCollectedCompanyId], references: [id])
+  id                            String                   @id @default(cuid())
+  originCollectedCompanyId      String?                  @unique @map("origin_collected_company_id")
+  originCollectedCompany        CollectedCompany?        @relation("CandidateOriginCollectedCompany", fields: [originCollectedCompanyId], references: [id])
   researchStatus                CandidateResearchStatus? @map("research_status")
-  reviewStatus                  CandidateReviewStatus? @map("review_status")
-  reviewOwnerId                 String?           @map("review_owner_id")
-  reviewOwner                   Member?           @relation("CandidateReviewOwner", fields: [reviewOwnerId], references: [id])
-  selectedContactId             String?           @map("selected_contact_id")
-  selectedContact               Contact?          @relation("CandidateSelectedContact", fields: [selectedContactId], references: [id])
-  selectedEndpointId            String?           @map("selected_endpoint_id")
-  selectedEndpoint              ContactEndpoint?  @relation("CandidateSelectedEndpoint", fields: [selectedEndpointId], references: [id])
-  activeReviewDecisionId        String?           @unique @map("active_review_decision_id")
+  reviewStatus                  CandidateReviewStatus?   @map("review_status")
+  reviewOwnerId                 String?                  @map("review_owner_id")
+  reviewOwner                   Member?                  @relation("CandidateReviewOwner", fields: [reviewOwnerId], references: [id])
+  selectedContactId             String?                  @map("selected_contact_id")
+  selectedContact               Contact?                 @relation("CandidateSelectedContact", fields: [selectedContactId], references: [id])
+  selectedEndpointId            String?                  @map("selected_endpoint_id")
+  selectedEndpoint              ContactEndpoint?         @relation("CandidateSelectedEndpoint", fields: [selectedEndpointId], references: [id])
+  activeReviewDecisionId        String?                  @unique @map("active_review_decision_id")
   activeReviewDecision          CandidateReviewDecision? @relation("CandidateActiveReviewDecision", fields: [activeReviewDecisionId], references: [id])
-  originSearchRunId             String?           @map("origin_search_run_id")
-  originSearchRun               SearchRun?        @relation(fields: [originSearchRunId], references: [id])
-  companyId                     String            @map("company_id")
-  company                       Company           @relation(fields: [companyId], references: [id])
-  discoveryEvidenceIds          String[]          @map("discovery_evidence_ids")
-  currentResearchId             String?           @map("current_research_id")
-  currentResearch               CompanyResearch?  @relation("CandidateCurrentResearch", fields: [currentResearchId], references: [id])
-  latestSystemAssessmentId      String?           @map("latest_system_assessment_id")
-  latestSystemAssessment        FitAssessment?    @relation("CandidateLatestAssessment", fields: [latestSystemAssessmentId], references: [id])
-  activeHumanDecisionId         String?           @map("active_human_decision_id")
-  activeHumanDecision           HumanFitDecision? @relation("CandidateActiveDecision", fields: [activeHumanDecisionId], references: [id])
-  effectiveFit                  FitVerdict?       @map("effective_fit")
-  contactResearchStatus         ContactStatus     @default(not_started) @map("contact_research_status")
-  usableContactCount            Int               @default(0) @map("usable_contact_count")
-  needsVerificationContactCount Int               @default(0) @map("needs_verification_contact_count")
-  unusableContactCount          Int               @default(0) @map("unusable_contact_count")
+  originSearchRunId             String?                  @map("origin_search_run_id")
+  originSearchRun               SearchRun?               @relation(fields: [originSearchRunId], references: [id])
+  companyId                     String                   @map("company_id")
+  company                       Company                  @relation(fields: [companyId], references: [id])
+  discoveryEvidenceIds          String[]                 @map("discovery_evidence_ids")
+  currentResearchId             String?                  @map("current_research_id")
+  currentResearch               CompanyResearch?         @relation("CandidateCurrentResearch", fields: [currentResearchId], references: [id])
+  latestSystemAssessmentId      String?                  @map("latest_system_assessment_id")
+  latestSystemAssessment        FitAssessment?           @relation("CandidateLatestAssessment", fields: [latestSystemAssessmentId], references: [id])
+  activeHumanDecisionId         String?                  @map("active_human_decision_id")
+  activeHumanDecision           HumanFitDecision?        @relation("CandidateActiveDecision", fields: [activeHumanDecisionId], references: [id])
+  effectiveFit                  FitVerdict?              @map("effective_fit")
+  contactResearchStatus         ContactStatus            @default(not_started) @map("contact_research_status")
+  usableContactCount            Int                      @default(0) @map("usable_contact_count")
+  needsVerificationContactCount Int                      @default(0) @map("needs_verification_contact_count")
+  unusableContactCount          Int                      @default(0) @map("unusable_contact_count")
   // 학회와 맞지 않는 도메인(신약·반도체 등)으로 자동 제외된 후보. 검토 목록·배정·조사에서 빠지고 따로 모아 본다.
-  autoExcludedAt                DateTime?         @map("auto_excluded_at")
-  autoExcludedCategory          String?           @map("auto_excluded_category")
-  autoExcludedReason            String?           @map("auto_excluded_reason")
+  autoExcludedAt                DateTime?                @map("auto_excluded_at")
+  autoExcludedCategory          String?                  @map("auto_excluded_category")
+  autoExcludedReason            String?                  @map("auto_excluded_reason")
   // 사람이 복원한 후보는 다시 자동 제외하지 않는다.
-  autoExclusionRestoredAt       DateTime?         @map("auto_exclusion_restored_at")
-  revision                      Int               @default(1)
-  createdAt                     DateTime          @default(now()) @map("created_at")
-  updatedAt                     DateTime          @updatedAt @map("updated_at")
+  autoExclusionRestoredAt       DateTime?                @map("auto_exclusion_restored_at")
+  revision                      Int                      @default(1)
+  createdAt                     DateTime                 @default(now()) @map("created_at")
+  updatedAt                     DateTime                 @updatedAt @map("updated_at")
 
-  fitAssessments    FitAssessment[]    @relation("CandidateAssessments")
-  humanFitDecisions HumanFitDecision[] @relation("CandidateDecisions")
-  contactOptions    ContactOptionAssessment[]
-  tasks             ResearchTask[]
-  matchedCollectedCompanies CollectedCompany[] @relation("CollectedCompanyCandidate")
-  reviewDecisions CandidateReviewDecision[] @relation("CandidateReviewHistory")
-  reviewAssignmentItem ReviewAssignmentItem?
-  outreaches Outreach[]
+  fitAssessments            FitAssessment[]           @relation("CandidateAssessments")
+  humanFitDecisions         HumanFitDecision[]        @relation("CandidateDecisions")
+  contactOptions            ContactOptionAssessment[]
+  tasks                     ResearchTask[]
+  matchedCollectedCompanies CollectedCompany[]        @relation("CollectedCompanyCandidate")
+  reviewDecisions           CandidateReviewDecision[] @relation("CandidateReviewHistory")
+  reviewAssignmentItem      ReviewAssignmentItem?
+  outreaches                Outreach[]
 
   @@unique([companyId])
   @@index([originSearchRunId, effectiveFit, contactResearchStatus, createdAt(sort: Desc), id(sort: Desc)])
@@ -1593,8 +1643,8 @@ model Candidate {
 // 팀장이 현재 배정 가능 큐에서 확정한 고정 회차. 날짜는 작업 계획이며 자동 상태 전이는 없다.
 model ReviewAssignmentBatch {
   id                      String   @id @default(cuid())
-  workStartsOn            DateTime @db.Date @map("work_starts_on")
-  workEndsOn              DateTime @db.Date @map("work_ends_on")
+  workStartsOn            DateTime @map("work_starts_on") @db.Date
+  workEndsOn              DateTime @map("work_ends_on") @db.Date
   snapshotAt              DateTime @map("snapshot_at")
   eligibleCountAtSnapshot Int      @map("eligible_count_at_snapshot")
   perMemberCount          Int      @map("per_member_count")
@@ -1612,14 +1662,14 @@ model ReviewAssignmentBatch {
 
 // 회차의 기업·담당자 스냅샷. 빠르게 완료해도 자동 보충하지 않는다.
 model ReviewAssignmentItem {
-  id         String   @id @default(cuid())
-  batchId    String   @map("batch_id")
-  batch      ReviewAssignmentBatch @relation(fields: [batchId], references: [id])
-  candidateId String  @unique @map("candidate_id")
-  candidate  Candidate @relation(fields: [candidateId], references: [id])
-  memberId   String   @map("member_id")
-  member     Member   @relation("ReviewAssignmentItemMember", fields: [memberId], references: [id])
-  assignedAt DateTime @default(now()) @map("assigned_at")
+  id          String                @id @default(cuid())
+  batchId     String                @map("batch_id")
+  batch       ReviewAssignmentBatch @relation(fields: [batchId], references: [id])
+  candidateId String                @unique @map("candidate_id")
+  candidate   Candidate             @relation(fields: [candidateId], references: [id])
+  memberId    String                @map("member_id")
+  member      Member                @relation("ReviewAssignmentItemMember", fields: [memberId], references: [id])
+  assignedAt  DateTime              @default(now()) @map("assigned_at")
 
   @@index([batchId, memberId])
   @@index([memberId, assignedAt(sort: Desc)])
@@ -1629,25 +1679,25 @@ model ReviewAssignmentItem {
 
 // 사람 판단은 이전 결정을 덮어쓰지 않고 이어서 남긴다.
 model CandidateReviewDecision {
-  id            String              @id @default(cuid())
-  candidateId   String              @map("candidate_id")
-  candidate     Candidate           @relation("CandidateReviewHistory", fields: [candidateId], references: [id])
+  id            String                @id @default(cuid())
+  candidateId   String                @map("candidate_id")
+  candidate     Candidate             @relation("CandidateReviewHistory", fields: [candidateId], references: [id])
   action        CandidateReviewAction
   fit           HumanReviewFit?
-  contactResult ContactCheckResult  @map("contact_result")
-  researchId    String              @map("research_id")
-  research      CompanyResearch     @relation(fields: [researchId], references: [id])
-  contactId     String?             @map("contact_id")
-  contact       Contact?            @relation("CandidateDecisionContact", fields: [contactId], references: [id])
-  endpointId    String?             @map("endpoint_id")
-  endpoint      ContactEndpoint?    @relation("CandidateDecisionEndpoint", fields: [endpointId], references: [id])
+  contactResult ContactCheckResult    @map("contact_result")
+  researchId    String                @map("research_id")
+  research      CompanyResearch       @relation(fields: [researchId], references: [id])
+  contactId     String?               @map("contact_id")
+  contact       Contact?              @relation("CandidateDecisionContact", fields: [contactId], references: [id])
+  endpointId    String?               @map("endpoint_id")
+  endpoint      ContactEndpoint?      @relation("CandidateDecisionEndpoint", fields: [endpointId], references: [id])
   note          String?
-  decidedById   String              @map("decided_by_id")
-  decidedBy     Member              @relation("CandidateReviewDecider", fields: [decidedById], references: [id])
-  createdAt     DateTime            @default(now()) @map("created_at")
+  decidedById   String                @map("decided_by_id")
+  decidedBy     Member                @relation("CandidateReviewDecider", fields: [decidedById], references: [id])
+  createdAt     DateTime              @default(now()) @map("created_at")
 
-  activeForCandidate Candidate? @relation("CandidateActiveReviewDecision")
-  draftRevisions MessageDraftRevision[]
+  activeForCandidate Candidate?             @relation("CandidateActiveReviewDecision")
+  draftRevisions     MessageDraftRevision[]
 
   @@index([candidateId, createdAt(sort: Desc), id(sort: Desc)])
   @@map("candidate_review_decisions")
@@ -1862,6 +1912,7 @@ enum NutBucketKind {
   income
   expense
   tax
+
   @@schema("nut")
 }
 
@@ -1871,6 +1922,7 @@ enum NutTaxClass {
   tax_deductible_expense
   non_tax_deductible_expense
   tax
+
   @@schema("nut")
 }
 
@@ -1878,24 +1930,28 @@ enum NutBucketLevel {
   major
   middle
   minor
+
   @@schema("nut")
 }
 
 enum NutLedgerType {
   income
   expense
+
   @@schema("nut")
 }
 
 enum NutAccountingScope {
   project
   team
+
   @@schema("nut")
 }
 
 enum NutAccountingCategory {
   support
   technical
+
   @@schema("nut")
 }
 
@@ -1904,39 +1960,40 @@ enum NutClaimStatus {
   approved
   paid
   rejected
+
   @@schema("nut")
 }
 
 model NutFinancePeriod {
-  id             String   @id
-  label          String
+  id              String   @id
+  label           String
   // 이 반기 운영팀의 기수(2026-2 = 19기). 설정 이름의 {senior}기·{junior}기가 이 값으로 바뀐다.
-  operatingCohort Int     @map("operating_cohort")
-  periodStart    DateTime @map("period_start") @db.Date
-  periodEnd      DateTime @map("period_end") @db.Date
-  asOf           DateTime @map("as_of") @db.Date
-  fiscalYearLabel String  @map("fiscal_year_label")
+  operatingCohort Int      @map("operating_cohort")
+  periodStart     DateTime @map("period_start") @db.Date
+  periodEnd       DateTime @map("period_end") @db.Date
+  asOf            DateTime @map("as_of") @db.Date
+  fiscalYearLabel String   @map("fiscal_year_label")
   fiscalYearStart DateTime @map("fiscal_year_start") @db.Date
-  fiscalYearEnd  DateTime @map("fiscal_year_end") @db.Date
-  openingCash    BigInt   @default(0) @map("opening_cash")
-  currentCash    BigInt   @default(0) @map("current_cash")
-  incomeBudget   BigInt   @default(0) @map("income_budget")
-  incomeActual   BigInt   @default(0) @map("income_actual")
-  expenseBudget  BigInt   @default(0) @map("expense_budget")
-  expenseActual  BigInt   @default(0) @map("expense_actual")
+  fiscalYearEnd   DateTime @map("fiscal_year_end") @db.Date
+  openingCash     BigInt   @default(0) @map("opening_cash")
+  currentCash     BigInt   @default(0) @map("current_cash")
+  incomeBudget    BigInt   @default(0) @map("income_budget")
+  incomeActual    BigInt   @default(0) @map("income_actual")
+  expenseBudget   BigInt   @default(0) @map("expense_budget")
+  expenseActual   BigInt   @default(0) @map("expense_actual")
 
   @@map("finance_periods")
   @@schema("nut")
 }
 
 model NutFinanceBucket {
-  id          String   @id
+  id          String        @id
   name        String
-  parentId    String?  @map("parent_id")
+  parentId    String?       @map("parent_id")
   kind        NutBucketKind
-  taxClass    NutTaxClass @map("tax_class")
-  budget      BigInt   @default(0)
-  spent       BigInt   @default(0)
+  taxClass    NutTaxClass   @map("tax_class")
+  budget      BigInt        @default(0)
+  spent       BigInt        @default(0)
   description String?
 
   @@map("finance_buckets")
@@ -1944,28 +2001,28 @@ model NutFinanceBucket {
 }
 
 model NutBudgetNode {
-  id         String         @id
-  periodId   String         @map("period_id")
-  name       String
-  parentId   String?        @map("parent_id")
-  level      NutBucketLevel
-  kind       NutBucketKind
-  taxClass   NutTaxClass    @map("tax_class")
-  budget     BigInt         @default(0)
-  spent      BigInt         @default(0)
-  sortOrder  Int            @map("sort_order")
-  formula    String?
-  formulaKey String?        @map("formula_key")
-  formulaExpression String? @map("formula_expression")
-  note       String?
-  active     Boolean        @default(true)
+  id                String         @id
+  periodId          String         @map("period_id")
+  name              String
+  parentId          String?        @map("parent_id")
+  level             NutBucketLevel
+  kind              NutBucketKind
+  taxClass          NutTaxClass    @map("tax_class")
+  budget            BigInt         @default(0)
+  spent             BigInt         @default(0)
+  sortOrder         Int            @map("sort_order")
+  formula           String?
+  formulaKey        String?        @map("formula_key")
+  formulaExpression String?        @map("formula_expression")
+  note              String?
+  active            Boolean        @default(true)
   // 언제 내는 돈인지: every(매 반기), spring(봄·여름 반기만), fall(가을·겨울 반기만), once(이번 반기만 — 새 반기로 복사하지 않는다).
-  billing    String         @default("every")
+  billing           String         @default("every")
   // 이번 반기에 이 항목으로 더 나갈 돈이 없음(종료). 예상 잔액에서 남은 예산을 '나갈 돈'으로 세지 않는다.
-  closed     Boolean        @default(false)
+  closed            Boolean        @default(false)
   // 정기 지출(G-Suite·Slack 등): 회당 금액 × 이번 반기 총 횟수. 남은 횟수 = 총 횟수 − 이 항목 지출 건수.
-  recurringAmount BigInt?   @map("recurring_amount")
-  recurringCount  Int?      @map("recurring_count")
+  recurringAmount   BigInt?        @map("recurring_amount")
+  recurringCount    Int?           @map("recurring_count")
 
   @@index([periodId, parentId, sortOrder])
   @@map("budget_nodes")
@@ -1974,7 +2031,7 @@ model NutBudgetNode {
 
 // id는 산출식의 변수명이라 반기마다 같은 이름(cohort-19 등)을 다시 쓴다 → (반기, id) 복합키.
 model NutBudgetParameter {
-  periodId    String   @map("period_id")
+  periodId    String @map("period_id")
   id          String
   label       String
   // 달러 단가($8.75)·개월 수(4.5)가 있어서 실수다.
@@ -1982,8 +2039,8 @@ model NutBudgetParameter {
   unit        String
   description String
   // 설정 화면의 묶음(인원·프로젝트·지원 단가·구독·환율)과 그 안의 순서.
-  category    String   @default("기타")
-  sortOrder   Int      @default(0) @map("sort_order")
+  category    String @default("기타")
+  sortOrder   Int    @default(0) @map("sort_order")
 
   @@id([periodId, id])
   @@map("budget_parameters")
@@ -2027,13 +2084,13 @@ model NutIncomePlaceholder {
 }
 
 model NutMonthlyFlow {
-  id       String   @id
-  periodId String   @map("period_id")
+  id       String @id
+  periodId String @map("period_id")
   month    String
   label    String
-  budget   BigInt  @default(0)
-  actual   BigInt  @default(0)
-  income   BigInt  @default(0)
+  budget   BigInt @default(0)
+  actual   BigInt @default(0)
+  income   BigInt @default(0)
 
   @@index([periodId, month])
   @@map("monthly_flows")
@@ -2041,30 +2098,30 @@ model NutMonthlyFlow {
 }
 
 model NutLedgerEntry {
-  id            String       @id
-  periodId      String       @map("period_id")
-  transactionDate DateTime   @map("transaction_date") @db.Date
-  month         Int
-  type          NutLedgerType
-  bucket        String
-  detail        String
-  income        BigInt       @default(0)
-  expense       BigInt       @default(0)
-  balance       BigInt       @default(0)
-  amount        BigInt       @default(0)
-  claimant      String?
-  note          String?
-  source        String
-  taxClass      NutTaxClass  @map("tax_class")
+  id              String        @id
+  periodId        String        @map("period_id")
+  transactionDate DateTime      @map("transaction_date") @db.Date
+  month           Int
+  type            NutLedgerType
+  bucket          String
+  detail          String
+  income          BigInt        @default(0)
+  expense         BigInt        @default(0)
+  balance         BigInt        @default(0)
+  amount          BigInt        @default(0)
+  claimant        String?
+  note            String?
+  source          String
+  taxClass        NutTaxClass   @map("tax_class")
   // 팀지원비·기술지원비·운영팀 지원비로 나간 돈이면 어느 팀 돈인지. 팀별 지원비 화면은 이 값으로 모은다.
-  teamId        String?      @map("team_id")
+  teamId          String?       @map("team_id")
   // 기록한 시각. 같은 날 거래는 이 순서로 보인다.
-  createdAt     DateTime     @default(now()) @map("created_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
   // 프로젝트 계약으로 들어온 돈(선입금·잔금, 수입) 또는 그 계약으로 나간 돈(용역비·원천세·부가세, 지출).
-  contractId    String?      @map("contract_id")
+  contractId      String?       @map("contract_id")
   // 예산 항목(budget_nodes.id). 이름(bucket)을 바꿔도 지출 집계가 이어진다. 없으면 같은 반기의 같은 이름으로 집계한다.
   // 같은 반기 항목만 잇는다(앱이 확인). 항목 행이 지워지면 SET NULL.
-  budgetNodeId  String?      @map("budget_node_id")
+  budgetNodeId    String?       @map("budget_node_id")
 
   @@index([periodId, transactionDate, createdAt])
   @@index([contractId])
@@ -2076,16 +2133,16 @@ model NutLedgerEntry {
 }
 
 model NutAccountingDetail {
-  id        String                 @id
-  periodId  String                 @map("period_id")
-  scope     NutAccountingScope
-  owner     String
-  category  NutAccountingCategory
-  date      DateTime               @db.Date
-  detail    String
-  amount    BigInt
-  balance   BigInt
-  claimant  String?
+  id       String                @id
+  periodId String                @map("period_id")
+  scope    NutAccountingScope
+  owner    String
+  category NutAccountingCategory
+  date     DateTime              @db.Date
+  detail   String
+  amount   BigInt
+  balance  BigInt
+  claimant String?
 
   @@index([periodId, scope, owner, date])
   @@map("accounting_details")
@@ -2093,24 +2150,24 @@ model NutAccountingDetail {
 }
 
 model NutAccountingSummary {
-  id             String             @id
-  periodId       String             @map("period_id")
-  scope          NutAccountingScope
+  id              String             @id
+  periodId        String             @map("period_id")
+  scope           NutAccountingScope
   // 프로젝트 팀의 학기 구분: summer(방학)·regular(정규). 운영팀은 "".
-  term           String             @default("")
-  name           String
-  supportBudget  BigInt             @map("support_budget")
-  supportSpent   BigInt             @map("support_spent")
-  technicalBudget BigInt            @map("technical_budget")
-  technicalSpent BigInt             @map("technical_spent")
-  entryCount     Int                @map("entry_count")
-  note           String?
+  term            String             @default("")
+  name            String
+  supportBudget   BigInt             @map("support_budget")
+  supportSpent    BigInt             @map("support_spent")
+  technicalBudget BigInt             @map("technical_budget")
+  technicalSpent  BigInt             @map("technical_spent")
+  entryCount      Int                @map("entry_count")
+  note            String?
   // 이 팀 지원비의 프로젝트(dh.past_projects.id). 프로젝트 팀만 잇는다 — 운영팀은 null.
   // 프로젝트 하나에 팀 지원비 하나. 예전에 이름으로만 만든 프로젝트 팀은 null로 남아 화면에서 연결한다.
-  pastProjectId  String?            @unique @map("past_project_id")
+  pastProjectId   String?            @unique @map("past_project_id")
   // 프로젝트 팀: 예산을 예산안 설정(1인당 팀지원비 × 인원, 팀당 한 달 기술지원비 × 개월 수)으로 계산한다(사이드는 0원).
   // 저장된 금액은 쓰지 않는다. 금액을 손으로 고치면 false.
-  budgetAuto     Boolean            @default(true) @map("budget_auto")
+  budgetAuto      Boolean            @default(true) @map("budget_auto")
 
   @@unique([periodId, scope, term, name])
   @@map("accounting_summaries")
@@ -2157,39 +2214,39 @@ model NutClaim {
 // 프로젝트 계약(발생 기준). 회계(ledger_entries)는 현금 기준이라 '받을 돈'을 모른다 — 계약이 그걸 채운다.
 // 부가세(공급시기별 매출세액)·원천세(용역비 지급 달)·예상 잔액이 이 표에서 나온다. 계산은 src/nut/lib/contracts.ts.
 model NutProjectContract {
-  id           String    @id
-  periodId     String    @map("period_id")
-  name         String
+  id              String    @id
+  periodId        String    @map("period_id")
+  name            String
   // regular(정규 학기) | vacation(방학) | side(사이드). 학회 몫 비율이 다르다(tax_inputs의 rule:share:<type>).
-  type         String
+  type            String
   // planned(예정) | signed(계약) | active(진행) | done(완료) | cancelled(취소). 취소는 계산에서 뺀다.
-  status       String    @default("planned")
+  status          String    @default("planned")
   // 공급가액(부가세 제외). 부가세는 10%로 계산하고 저장하지 않는다.
-  supplyAmount BigInt    @map("supply_amount")
+  supplyAmount    BigInt    @map("supply_amount")
   // 개인 계약(법인화 전, 26-3Q까지): 인당 금액 × 인원으로 기업이 팀원 개인과 계약하고 3.3%를 떼서 줬다.
   // 부가세·원천세가 없고 학회 몫은 (금액 − 3.3%)의 절반. supplyAmount에 계약 금액 합계를 적는다.
-  personal     Boolean   @default(false)
-  contractDate DateTime? @map("contract_date") @db.Date
+  personal        Boolean   @default(false)
+  contractDate    DateTime? @map("contract_date") @db.Date
   // 청구(세금계산서) 일정: [{ "date": "YYYY-MM-DD", "supply": 공급가액 }].
   // 비우면 계약 금액 전부를 계약일(없으면 반기 말)에 청구한다고 본다.
-  schedule     Json      @default("[]")
+  schedule        Json      @default("[]")
   // 팀원 용역비를 줄 달(YYYY-MM). 원천세는 지급한 달 기준이다. 비우면 반기 말 달.
-  payoutMonth  String?   @map("payout_month")
-  memberCount  Int?      @map("member_count")
+  payoutMonth     String?   @map("payout_month")
+  memberCount     Int?      @map("member_count")
   // 쓰지 않는다(예전: 계약이 채우는 수입 계획 줄). 지금은 수입 계획의 프로젝트 줄을 계약에서 계산한다(contracts.ts incomeGroupName).
-  incomeLineId String?   @map("income_line_id")
+  incomeLineId    String?   @map("income_line_id")
   // 이 계약의 DH 프로젝트(dh.past_projects.id). 프로젝트 하나에 계약 하나 — 계약은 프로젝트의 '재무' 면이다.
   // 새 행은 API가 필수로 받는다. nullable은 예전에 이름으로만 만든 행 때문이다(화면 '프로젝트 연결 필요').
-  pastProjectId String?  @unique @map("past_project_id")
+  pastProjectId   String?   @unique @map("past_project_id")
   // 입금 반기(nut.finance_periods.id). 비우면 규칙: 방학은 같은 반기, 정규·사이드는 다음 반기에 들어온다.
   // '이번 반기에 미리 입금됨'이면 계약의 반기를 적는다. 이은 입금 거래가 있으면 그 거래의 반기가 이긴다.
-  receiptPeriodId String? @map("receipt_period_id")
+  receiptPeriodId String?   @map("receipt_period_id")
   // 실제 입금일(미리 입금됨). 청구 일정이 없으면 이 날이 공급시기라 부가세 과세기간이 여기서 정해진다.
-  receivedOn   DateTime? @map("received_on") @db.Date
+  receivedOn      DateTime? @map("received_on") @db.Date
   // 내부 프로젝트(학회 자체 프로젝트): 받는 돈이 없다. 수입·부가세·원천세 계산에서 빠지고 화면은 '내부 프로젝트 · 받는 돈 없음'.
-  internal     Boolean   @default(false)
-  note         String?
-  createdAt    DateTime  @default(now()) @map("created_at")
+  internal        Boolean   @default(false)
+  note            String?
+  createdAt       DateTime  @default(now()) @map("created_at")
 
   @@index([periodId])
   @@map("project_contracts")
@@ -2231,10 +2288,10 @@ model NutAttendanceRecord {
   name        String
   email       String?
   project     String?
-  type        String   // late | absent | quest
-  excuse      String   // excused | partial | unexcused
+  type        String // late | absent | quest
+  excuse      String // excused | partial | unexcused
   minutesLate Int?     @map("minutes_late")
-  tier        String?  // 지각 구간 직접 지정(규칙 id). 없으면 지각 분 ÷ 세션 길이로 자동
+  tier        String? // 지각 구간 직접 지정(규칙 id). 없으면 지각 분 ÷ 세션 길이로 자동
   note        String?
   source      String
   createdAt   DateTime @default(now()) @map("created_at")
@@ -2269,17 +2326,17 @@ model NutAttendanceSetting {
 }
 
 model NutTaxSummary {
-  id                   String @id
-  periodId             String @map("period_id")
-  taxableGains         BigInt @map("taxable_gains")
-  nonTaxableGains      BigInt @map("non_taxable_gains")
-  deductibleExpenses   BigInt @map("deductible_expenses")
+  id                    String @id
+  periodId              String @map("period_id")
+  taxableGains          BigInt @map("taxable_gains")
+  nonTaxableGains       BigInt @map("non_taxable_gains")
+  deductibleExpenses    BigInt @map("deductible_expenses")
   nonDeductibleExpenses BigInt @map("non_deductible_expenses")
   freelanceContractCost BigInt @map("freelance_contract_cost")
-  corporateTax         BigInt @map("corporate_tax")
-  withholdingTax       BigInt @map("withholding_tax")
-  vat                  BigInt
-  totalTax             BigInt @map("total_tax")
+  corporateTax          BigInt @map("corporate_tax")
+  withholdingTax        BigInt @map("withholding_tax")
+  vat                   BigInt
+  totalTax              BigInt @map("total_tax")
 
   @@unique([periodId])
   @@map("tax_summaries")
@@ -2296,6 +2353,7 @@ enum EditRequestStatus {
   pending
   approved
   rejected
+
   @@schema("hr")
 }
 
@@ -2452,4 +2510,49 @@ model PrSiteContent {
 
   @@map("site_content")
   @@schema("pr")
+}
+
+// 운영팀 할 일·일정·회의(팀 홈). 노션 Tasks DB를 한 번 옮겨 왔고(notionPageId), 그 뒤로는 사이트가 원본이다.
+// 보이는 사람: 담당자(assigneeIds)와, 운영진 회의(kind=meeting, teams에 "운영진")는 모두.
+// teams는 노션 "담당부서" 값 그대로(회장단·NUT·DH·HR·PR·EDU·운영진·기타). 팀 홈 HR은 HR+EDU를 같이 본다.
+model OpsTask {
+  id             String        @id @default(cuid())
+  notionPageId   String?       @unique @map("notion_page_id")
+  title          String
+  kind           OpsTaskKind
+  status         OpsTaskStatus @default(todo)
+  teams          String[]      @default([])
+  cohort         Int?
+  // 하루 종일이면 KST 자정. endsAt은 기간 일정의 끝(포함).
+  startsAt       DateTime?     @map("starts_at")
+  endsAt         DateTime?     @map("ends_at")
+  allDay         Boolean       @default(true) @map("all_day")
+  // 팀별 분류(노션 (DH) 업무 분류·(HR) 세부 구분·(PR) 업무 분류).
+  category       String?
+  assigneeIds    String[]      @default([]) @map("assignee_ids")
+  // 회원과 이어지지 않은 노션 담당자 이름(보여주기만).
+  otherAssignees String[]      @default([]) @map("other_assignees")
+  createdById    String?       @map("created_by_id")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  @@index([startsAt])
+  @@map("ops_tasks")
+  @@schema("core")
+}
+
+enum OpsTaskKind {
+  schedule // 일정
+  work // 업무
+  meeting // 회의
+
+  @@schema("core")
+}
+
+enum OpsTaskStatus {
+  todo
+  doing
+  done
+
+  @@schema("core")
 }

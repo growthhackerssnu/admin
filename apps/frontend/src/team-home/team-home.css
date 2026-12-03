@@ -1,0 +1,39 @@
+/* 팀 홈. 수주 관리 오늘 할 일과 같은 카드·날짜 칩 모양. */
+.team-home__columns { display: flex; flex-wrap: wrap; gap: var(--layout-field-gap); align-items: flex-start; }
+.team-home__main { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: var(--layout-field-gap); }
+.team-home__side { flex: 1 1 300px; min-width: 0; }
+.team-home__card {
+  display: flex; flex-direction: column; gap: var(--ds-space-2);
+  padding: var(--ds-space-4) var(--ds-space-5);
+  border: 1px solid var(--ds-gray-200); border-radius: var(--radius); background: var(--background);
+}
+.team-home__card h2 { margin: 0; font-size: var(--ds-type-headline-6); font-weight: 600; color: var(--ds-text-strong); display: flex; align-items: center; gap: 6px; }
+.team-home__count { font-size: var(--ds-type-caption); font-weight: 600; color: var(--ds-gray-600); }
+.team-home__muted { margin: 0; font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
+.team-home__note { font-size: var(--ds-type-caption); color: var(--ds-link); text-decoration: none; }
+.team-home__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.team-home__task, .team-home__row {
+  display: flex; align-items: center; gap: var(--ds-space-3);
+  padding: 10px 0; border-top: 1px solid var(--ds-gray-200);
+}
+.team-home__list > li:first-child { border-top: 0; }
+.team-home__task-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.team-home__title { color: var(--ds-text-strong); overflow-wrap: anywhere; }
+.team-home__row .team-home__title { flex: 1; min-width: 0; }
+.team-home__task[data-done] .team-home__title { color: var(--ds-gray-600); text-decoration: line-through; }
+.team-home__due { flex: none; font-size: var(--ds-type-caption); color: var(--ds-gray-700); font-variant-numeric: tabular-nums; }
+.team-home__due[data-tone="danger"] { color: var(--ds-danger-foreground); }
+.team-home__due[data-tone="warning"] { color: var(--ds-warning-foreground); }
+.team-home__card--quiet { background: transparent; }
+.team-home__disclosure { display: flex; align-items: center; justify-content: space-between; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-align: left; }
+.team-home__day { display: flex; gap: var(--ds-space-3); align-items: flex-start; padding-top: var(--ds-space-2); }
+.team-home__day-chip { width: 44px; flex: none; padding: 4px 0; border: 1px solid var(--ds-gray-200); border-radius: var(--ds-radius-md); background: var(--ds-surface-canvas); text-align: center; }
+.team-home__day-chip span { display: block; font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
+.team-home__day-chip strong { display: block; font-size: var(--ds-type-subtitle-1); color: var(--ds-text-strong); }
+.team-home__day-chip[data-today] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); }
+.team-home__day-list { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.team-home__event { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
+.team-home__event strong { font-weight: 600; color: var(--ds-text-strong); overflow-wrap: anywhere; }
+.team-home-form { display: flex; flex-direction: column; gap: var(--layout-field-gap); }
+.team-home-form__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--ds-space-3); }
+.team-home-form__footer { display: flex; align-items: center; gap: var(--ds-space-2); }
