@@ -445,12 +445,16 @@ export interface RecruitSetting {
   interviewerPool: Record<string, { roles?: RecruitRole[]; unavailable?: string[] }>;
   /** 면접 대본(마크다운) */
   interviewScript: string;
+  /** 서류 가채점 모델(빈 값 = 대협봇과 같은 모델) */
+  aiModel: string;
   /** 드라이브 연결 */
   driveLinks: Partial<Record<RecruitDriveKey, { id: string; name: string; syncedAt?: string }>>;
 }
 export type RecruitDriveKey = "script" | "memberUnavailable" | "acquaintance" | "applicantAvailability";
 export type RecruitRole = "lead" | "da" | "ds" | "staff";
 export type RecruitDay = { date: string; from: string; to: string };
+export type RecruitAiItem = { score: number; reason: string; evidence: string };
+export type RecruitAiDraft = { model: string; at: string; status: "queued" | "done" | "failed"; error?: string; flags: string[]; items: Record<string, RecruitAiItem> };
 export type RecruitVerdict = "찬성" | "보류" | "반대";
 export type RecruitDecision = "서류 불합격" | "면접 불합격" | "최종 합격";
 export type RecruitPerson = { id: string; displayName: string; photo: string | null };
@@ -480,6 +484,8 @@ export interface RecruitApplicantRow {
   documentGraders: Record<string, string[]>;
   /** 최종 결정(HR 팀장) */
   decision: RecruitDecision | null;
+  /** 서류 AI 가채점(채점자가 승인해야 점수가 된다) */
+  ai: RecruitAiDraft | null;
   /** 면접 가능 시간(30분 블록). null이면 모름 */
   availability: string[] | null;
   /** 아는 사이라 빼야 하는 면접관 */
@@ -652,4 +658,11 @@ export async function uploadRecruitQuestData(file: File, track: RecruitTrack | n
 }
 export function removeRecruitQuestData(path: string, token: string) {
   return request<{ removed: string }>("/api/v1/recruit/quest-data", { method: "DELETE", body: JSON.stringify({ path }), token });
+}
+
+export function startRecruitAiGrading(input: { force?: boolean; applicantIds?: string[] }, token: string) {
+  return request<{ queued: number }>("/api/v1/recruit/ai-grade", { method: "POST", body: JSON.stringify(input), token });
+}
+export function saveRecruitAiModel(model: string, token: string) {
+  return request<{ model: string }>("/api/v1/recruit/ai-grade", { method: "PUT", body: JSON.stringify({ model }), token });
 }

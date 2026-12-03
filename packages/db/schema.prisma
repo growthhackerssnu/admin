@@ -2493,6 +2493,8 @@ model RecruitSetting {
   driveLinks        Json      @default("{}") @map("drive_links")
   // 퀘스트 데이터(지원자 노트북을 화면에서 돌려 볼 때 쓰는 CSV 등) [{ name, path, contentType, size, track }] — 버킷 <기수>/quest-data/
   questData         Json      @default("[]") @map("quest_data")
+  // 서류 가채점에 쓸 Gemini 모델(빈 값이면 대협봇과 같은 모델)
+  aiModel           String    @default("") @map("ai_model")
   // 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원
   interviewCount    Int?     @map("interview_count")
   scorePassCount    Int?     @map("score_pass_count")
@@ -2516,6 +2518,8 @@ model RecruitApplicant {
   availability Json?
   // 아는 사이라 면접관에서 빼야 하는 회원 id
   excludedInterviewers Json   @default("[]") @map("excluded_interviewers")
+  // AI 가채점 { model, at, status, error?, flags[], items: { 항목 id: { score, reason, evidence } } } — 채점자가 승인해야 점수가 된다
+  aiDraft   Json?          @map("ai_draft")
   createdAt DateTime       @default(now()) @map("created_at")
   mails     RecruitMail[]
   scores    RecruitScore[]
