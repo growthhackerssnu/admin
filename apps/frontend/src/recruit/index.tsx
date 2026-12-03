@@ -596,6 +596,7 @@ function ScoreSheet({
           <tr>
             <th className="ss__item">문항</th>
             <th className="ss__who">채점</th>
+            <th title="AI 가채점(참고, 점수에 안 들어감)">AI</th>
             <th>평균</th>
             <th>만점</th>
           </tr>
@@ -605,7 +606,7 @@ function ScoreSheet({
             <Fragment key={cat.category || "_"}>
               {cat.category && (
                 <tr className="ss__cat">
-                  <td colSpan={4}>{cat.category}</td>
+                  <td colSpan={5}>{cat.category}</td>
                 </tr>
               )}
               {cat.groups.flatMap((g) =>
@@ -630,6 +631,9 @@ function ScoreSheet({
                           <span className="ss__none">아직</span>
                         )}
                       </td>
+                      <td className="recruit-sub" title={row.ai?.items[c.id]?.reason}>
+                        {row.ai?.status === "done" && row.ai.items[c.id] ? fmtPoint(row.ai.items[c.id]!.score) : "–"}
+                      </td>
                       <td className="ss__avg">{a === undefined ? "–" : fmtPoint(Math.round(a * 100) / 100)}</td>
                       <td className="recruit-sub">{fmtPoint(c.max)}</td>
                     </tr>
@@ -641,6 +645,9 @@ function ScoreSheet({
           <tr className="ss__total">
             <td>합계</td>
             <td />
+            <td className="recruit-sub">
+              {row.ai?.status === "done" ? fmtPoint(doc.reduce((t, c) => t + (row.ai!.items[c.id]?.score ?? 0), 0)) : "–"}
+            </td>
             <td className="ss__avg">
               {fmtPoint(Math.round(doc.reduce((t, c) => t + (avg(docRows.map((r) => r.scores[c.id])) ?? 0), 0) * 100) / 100)}
             </td>

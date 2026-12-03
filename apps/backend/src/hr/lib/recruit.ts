@@ -186,6 +186,8 @@ export type SettingView = {
   interviewScript: string;
   /** 면접 자료(면접문제 PDF 등) */
   interviewMaterials: RecruitAttachment[];
+  /** 서류 가채점 모델(빈 값 = 대협봇과 같은 모델) */
+  aiModel: string;
   /** 퀘스트 데이터(노트북 실행용) */
   questData: (RecruitAttachment & { track: Track | null })[];
   /** 드라이브 연결 */
@@ -229,6 +231,7 @@ type SettingRow = {
   interviewMaterials?: unknown;
   driveLinks?: unknown;
   questData?: unknown;
+  aiModel?: string;
 };
 const toView = (row: SettingRow, saved = true): SettingView => ({
   cohort: row.cohort,
@@ -248,6 +251,7 @@ const toView = (row: SettingRow, saved = true): SettingView => ({
   interviewMaterials: (row.interviewMaterials ?? []) as RecruitAttachment[],
   driveLinks: (row.driveLinks ?? {}) as SettingView["driveLinks"],
   questData: (row.questData ?? []) as SettingView["questData"],
+  aiModel: row.aiModel ?? "",
 });
 
 /** 그 기수(기본: 모집 기수) 설정. 저장한 적이 없으면 기본값. */
@@ -309,7 +313,7 @@ export async function saveAssignments(body: unknown) {
     if (unique.some((m) => !people.has(m))) throw new ApiError("VALIDATION_ERROR", "HR 팀장·팀원만 배정할 수 있습니다.");
     if (unique.length) clean[id] = unique;
   }
-  const { cohort, saved: _saved, purgedAt: _purged, interviewDays: _days, interviewerPool: _pool, interviewScript: _script, interviewMaterials: _mat, driveLinks: _links, questData: _qd, ...rest } = setting;
+  const { cohort, saved: _saved, purgedAt: _purged, interviewDays: _days, interviewerPool: _pool, interviewScript: _script, interviewMaterials: _mat, driveLinks: _links, questData: _qd, aiModel: _ai, ...rest } = setting;
   const row = await prisma.recruitSetting.upsert({
     where: { cohort },
     create: { cohort, ...rest, documentAssignments: clean },
@@ -419,7 +423,7 @@ export const PlanInput = z.object({
 async function ensureSetting(cohort: number) {
   const s = await currentSetting(cohort);
   if (!s.saved) {
-    const { cohort: _c, saved: _s, purgedAt: _p, interviewDays: _d, interviewerPool: _pl, interviewScript: _sc, interviewMaterials: _m, driveLinks: _dl, questData: _q, ...rest } = s;
+    const { cohort: _c, saved: _s, purgedAt: _p, interviewDays: _d, interviewerPool: _pl, interviewScript: _sc, interviewMaterials: _m, driveLinks: _dl, questData: _q, aiModel: _am, ...rest } = s;
     await prisma.recruitSetting.create({ data: { cohort, ...rest } });
   }
 }
@@ -778,6 +782,15 @@ export async function recruitTodo(member: MemberWithOpsRoles) {
   return { document, interviewToday };
 }
 
+/** 가채점 모델(HR 팀장·관리자). Vertex AI Gemini 모델 이름만. */
+export async function saveAiModel(body: unknown) {
+  const { model } = parseInput(z.object({ model: z.string().trim().max(60).regex(/^(gemini-[\w.-]+)?$/, "Gemini 모델 이름이 아닙니다.") }), body);
+  const cohort = await recruitCohort();
+  await ensureSetting(cohort);
+  await prisma.recruitSetting.update({ where: { cohort }, data: { aiModel: model } });
+  return { model };
+}
+
 // --- 목록·상세 ---
 
 export async function board(member: MemberWithOpsRoles, cohort?: number) {
@@ -798,6 +811,7 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
       decision: true,
       availability: true,
       excludedInterviewers: true,
+      aiDraft: true,
       createdAt: true,
       mails: { select: { receivedAt: true, attachments: true }, orderBy: { receivedAt: "desc" } },
       scores: { select: { stage: true, scores: true, graderId: true, verdict: true } },
@@ -849,6 +863,7 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
     decision: row.decision,
     availability: (row.availability ?? null) as string[] | null,
     excluded: (row.excludedInterviewers ?? []) as string[],
+    ai: row.aiDraft ?? null,
     verdicts,
     document: summary.document,
     interview,

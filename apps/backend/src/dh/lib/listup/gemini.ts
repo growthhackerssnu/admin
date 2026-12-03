@@ -150,14 +150,16 @@ async function groundedSearch(
 export async function runStructuredOutput<T>(
   input: string,
   schema: Record<string, unknown>,
-  options: CallOptions = {},
+  options: CallOptions & { model?: string; operation?: string } = {},
 ) {
   await assertLlmWithinLimit();
-  const onComplete = tracked("structured_output", options);
+  // 다른 화면(HR 서류 가채점 등)이 모델·작업 이름을 바꿔 쓸 수 있다. 사용량·한도는 대협봇과 같이 센다.
+  const model = options.model || LISTUP_GEMINI_MODEL;
+  const onComplete = tracked(options.operation ?? "structured_output", options);
   const startedMs = performance.now();
   try {
     const response = await client().models.generateContent({
-      model: LISTUP_GEMINI_MODEL,
+      model,
       contents: input,
       config: {
         responseMimeType: "application/json",
@@ -171,7 +173,7 @@ export async function runStructuredOutput<T>(
     };
     onComplete({
       status: "succeeded",
-      model: LISTUP_GEMINI_MODEL,
+      model,
       durationMs: Math.round(performance.now() - startedMs),
       ...usage,
       webSearchCallCount: 0,
@@ -180,7 +182,7 @@ export async function runStructuredOutput<T>(
   } catch (error) {
     onComplete({
       status: "failed",
-      model: LISTUP_GEMINI_MODEL,
+      model,
       durationMs: Math.round(performance.now() - startedMs),
       error: error instanceof Error ? error.message : "Unknown error",
     });

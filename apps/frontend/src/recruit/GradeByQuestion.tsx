@@ -16,7 +16,10 @@ import {
   type RecruitApplicantRow,
   type RecruitBoard,
   type RecruitCriterion,
+  type RecruitAiItem,
   type RecruitPerson,
+  saveRecruitAiModel,
+  startRecruitAiGrading,
 } from "../hr/lib/api";
 import { ReviewWorkspace, runFilesFor, type RecruitFile } from "./ReviewWorkspace";
 import { fmtPoint, pathOf } from "./criteria";
@@ -107,7 +110,7 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
           <h3>{criterion.name}</h3>
           {criterion.rule && <p className="score-rule">{criterion.rule}</p>}
           <span className="recruit-sub">
-            {fmtPoint(criterion.max)}점 만점 · Enter로 저장하고 다음 칸 · {doneOf(criterion)}/{totalOf(criterion)}명 채점
+            {fmtPoint(criterion.max)}점 만점 · Enter로 저장하고 다음 칸(빈 칸이면 AI 점수 승인) · {doneOf(criterion)}/{totalOf(criterion)}명 채점
           </span>
         </header>
         {rows.length ? (
@@ -138,7 +141,14 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
                       value={row.myDocumentScores[criterion.id]}
                       onSaved={onSaved}
                       tabIndex={index}
+                      ai={row.ai?.status === "done" ? row.ai.items[criterion.id] : undefined}
                     />
+                    {row.ai?.status === "done" && row.ai.items[criterion.id] && (
+                      <div className="ai-reason" title={row.ai.items[criterion.id]!.evidence}>
+                        {row.ai.flags.length > 0 && <span className="ai-flag" title={row.ai.flags.join("\n")}>⚠ </span>}
+                        {row.ai.items[criterion.id]!.reason}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <Faces people={board.graders} done={row.documentGraders[criterion.id] ?? []} pending={assignedTo(board, criterion)} />
@@ -187,11 +197,14 @@ function ScoreCell({
   tabIndex,
   autoFocus,
   onEnter,
+  ai,
 }: {
   token: string;
   applicantId: string;
   criterion: RecruitCriterion;
   value: number | undefined;
+  /** AI 가채점 — 칸이 비어 있을 때 Enter(또는 칩)면 이 점수로 승인 */
+  ai?: RecruitAiItem;
   onSaved: () => void;
   tabIndex?: number;
   autoFocus?: boolean;
@@ -203,12 +216,14 @@ function ScoreCell({
   const last = useRef(saved);
   const invalid = text !== "" && (!Number.isFinite(Number(text)) || Number(text) < 0 || Number(text) > criterion.max);
 
-  async function commit() {
-    if (text === last.current || invalid) return;
+  async function commit(override?: string) {
+    const next = override ?? text;
+    if (next === last.current || (override === undefined && invalid)) return;
     setState("saving");
     try {
-      await saveRecruitScore(applicantId, { stage: "서류", scores: { [criterion.id]: text === "" ? null : Number(text) } }, token);
-      last.current = text;
+      await saveRecruitScore(applicantId, { stage: "서류", scores: { [criterion.id]: next === "" ? null : Number(next) } }, token);
+      if (override !== undefined) setText(override);
+      last.current = next;
       setState("saved");
       onSaved();
     } catch (e) {
@@ -238,7 +253,9 @@ function ScoreCell({
         onKeyDown={(event) => {
           if (event.key !== "Enter") return;
           event.preventDefault();
-          void commit().then(() => {
+          // 빈 칸에서 Enter = AI 점수 승인
+          const accept = text === "" && ai ? String(ai.score) : undefined;
+          void commit(accept).then(() => {
             if (onEnter) return onEnter();
             // 다음 줄 점수 칸으로
             const next = document.querySelector<HTMLInputElement>(`[data-grade-row="${(tabIndex ?? 0) + 1}"]`);
@@ -248,6 +265,16 @@ function ScoreCell({
         }}
       />
       <span className="recruit-sub">/ {fmtPoint(criterion.max)}</span>
+      {ai && (
+        <button
+          type="button"
+          className={`ai-chip${text === String(ai.score) ? " is-same" : ""}`}
+          title={`AI 근거: ${ai.reason}${ai.evidence ? `\n인용: ${ai.evidence}` : ""}\n(빈 칸에서 Enter 또는 눌러서 승인)`}
+          onClick={() => void commit(String(ai.score))}
+        >
+          AI {fmtPoint(ai.score)}
+        </button>
+      )}
       {state === "saving" && <Spinner className="size-3.5" />}
       {state === "saved" && <CheckIcon className="size-4 grade__ok" aria-label="저장됨" />}
     </span>
@@ -310,7 +337,19 @@ function FocusReview({
                 onSaved={onSaved}
                 autoFocus
                 onEnter={onNext}
+                ai={row.ai?.status === "done" ? row.ai.items[criterion.id] : undefined}
               />
+              {row.ai?.status === "done" && row.ai.items[criterion.id] && (
+                <div className="ai-box">
+                  <strong>AI 가채점 {fmtPoint(row.ai.items[criterion.id]!.score)}점</strong>
+                  <p>{row.ai.items[criterion.id]!.reason}</p>
+                  {row.ai.items[criterion.id]!.evidence && <blockquote>{row.ai.items[criterion.id]!.evidence}</blockquote>}
+                  {row.ai.flags.map((f) => (
+                    <p key={f} className="ai-flag">⚠ {f}</p>
+                  ))}
+                  <span className="recruit-sub">빈 칸에서 Enter = AI 점수로 승인, 숫자를 넣으면 그 점수로 저장</span>
+                </div>
+              )}
               <p className="recruit-sub">Enter: 저장하고 다음 지원자</p>
               <div className="grade__nav">
                 <Button onClick={onPrev} disabled={!onPrev}>
@@ -381,6 +420,7 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
   if (!board.graders.length) return <p className="recruit-sub">배정할 HR 팀장·팀원이 없습니다. 어드민에서 직책을 먼저 지정하세요.</p>;
   return (
     <div className="assign">
+      <AiPanel board={board} token={token} onSaved={onSaved} />
       <div className="assign__head">
         <label className="assign__auto">
           문제당
@@ -442,5 +482,87 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
         </tbody>
       </table>
     </div>
+  );
+}
+
+const AI_MODELS = [
+  { value: "", label: "대협봇과 같은 모델" },
+  { value: "gemini-3.5-flash", label: "gemini-3.5-flash" },
+  { value: "gemini-3.5-pro", label: "gemini-3.5-pro" },
+];
+
+/** 서류 AI 가채점 시작·현황(HR 팀장·관리자). 결과는 채점자 화면에 "AI 점수 + 근거"로 뜨고 승인해야 점수가 된다. */
+function AiPanel({ board, token, onSaved }: { board: RecruitBoard; token: string; onSaved: () => void }) {
+  const rows = board.applicants.filter((a) => a.decision !== "서류 불합격");
+  const count = (s: string | null) => rows.filter((r) => (r.ai?.status ?? null) === s).length;
+  const [busy, setBusy] = useState(false);
+  const queued = count("queued");
+  // 도는 중이면 10초마다 새로 읽는다
+  useEffect(() => {
+    if (!queued) return;
+    const t = setInterval(onSaved, 10_000);
+    return () => clearInterval(t);
+  }, [queued, onSaved]);
+  async function start(force: boolean) {
+    setBusy(true);
+    try {
+      const r = await startRecruitAiGrading({ force }, token);
+      toast.success(r.queued ? `${r.queued}명 가채점을 시작했습니다.` : "새로 가채점할 지원자가 없습니다.");
+      onSaved();
+    } catch (e) {
+      toast.error(errorText(e, "가채점을 시작하지 못했습니다."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const failed = rows.filter((r) => r.ai?.status === "failed");
+  return (
+    <section className="ai-panel">
+      <div className="ai-panel__head">
+        <strong>AI 가채점</strong>
+        <span className="recruit-sub">
+          완료 {count("done")} · 진행 중 {queued} · 실패 {failed.length} · 안 함 {count(null)} / {rows.length}명
+        </span>
+        <span className="ai-panel__actions">
+          <select
+            className="recruit-select"
+            aria-label="가채점 모델"
+            value={board.setting.aiModel}
+            onChange={async (e) => {
+              try {
+                await saveRecruitAiModel(e.target.value, token);
+                onSaved();
+              } catch (err) {
+                toast.error(errorText(err, "모델을 바꾸지 못했습니다."));
+              }
+            }}
+          >
+            {AI_MODELS.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+          <Button type="primary" onClick={() => void start(false)} disabled={busy}>
+            새로 가채점
+          </Button>
+          <Button onClick={() => void start(true)} disabled={busy}>
+            모두 다시
+          </Button>
+        </span>
+      </div>
+      <p className="recruit-sub">
+        퀘스트 노트북·답안 PDF만 보냅니다(지원서 인적사항은 안 보냄). AI 점수는 채점자 화면에 근거와 함께 뜨고, 배정된 채점자가 승인해야 점수가 됩니다.
+      </p>
+      {failed.length > 0 && (
+        <ul className="ai-panel__fails">
+          {failed.map((r) => (
+            <li key={r.id}>
+              {r.name}: {r.ai?.error}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

@@ -20,6 +20,7 @@ const setting: SettingView = {
   interviewMaterials: [],
   driveLinks: {},
   questData: [],
+  aiModel: "",
 };
 
 describe("지원자 점수", () => {

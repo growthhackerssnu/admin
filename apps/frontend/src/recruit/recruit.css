@@ -380,3 +380,15 @@
 .nb-edit__code { width: 100%; resize: vertical; font-family: ui-monospace, monospace; border: 1px solid var(--ds-gray-200); color: inherit; tab-size: 4; white-space: pre; overflow-x: auto; }
 .nb-live { border-left: 3px solid var(--ds-action-primary); padding-left: 8px; }
 .nb-out--warn { color: var(--ds-warning-foreground); }
+/* AI 가채점 */
+.ai-chip { padding: 1px 8px; border-radius: 999px; border: 1px dashed var(--ds-action-primary); background: color-mix(in srgb, var(--ds-action-primary) 8%, transparent); color: var(--ds-action-primary); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ai-chip.is-same { border-style: solid; opacity: 0.6; }
+.ai-reason { margin-top: 2px; font-size: 11px; color: var(--ds-gray-600); max-width: 420px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-flag { color: var(--ds-warning-foreground); }
+.ai-box { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 8px; background: color-mix(in srgb, var(--ds-action-primary) 6%, transparent); font-size: 13px; }
+.ai-box p { margin: 0; }
+.ai-box blockquote { margin: 0; padding-left: 8px; border-left: 3px solid var(--ds-gray-300); font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; }
+.ai-panel { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--ds-gray-200); border-radius: 10px; }
+.ai-panel__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ai-panel__actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.ai-panel__fails { margin: 0; padding-left: 18px; font-size: 12px; color: var(--ds-danger-foreground); list-style: disc; }
