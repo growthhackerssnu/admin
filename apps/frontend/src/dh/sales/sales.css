@@ -74,7 +74,7 @@
 .sales-bar { display: flex; height: 8px; overflow: hidden; border-radius: var(--ds-radius-xs); background: var(--ds-gray-200); }
 .sales-bar-won { background: var(--ds-action-primary); }
 .sales-bar-likely { background: color-mix(in srgb, var(--ds-action-primary) 35%, var(--ds-gray-200)); }
-.sales-funnel { flex: 1 1 480px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ds-space-4); margin: 0; }
+.sales-funnel { flex: 1 1 480px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ds-space-4); margin: 0; }
 .sales-funnel > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sales-funnel dt { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .sales-funnel dd { margin: 0; color: var(--ds-text-strong); font-size: var(--ds-type-headline-6); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -127,7 +127,7 @@
 .sales-filter { height: 30px; padding: 0 10px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); color: var(--ds-gray-700); font: inherit; font-size: var(--ds-type-caption); cursor: pointer; }
 .sales-filter[aria-pressed="true"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); font-weight: 600; }
 .sales-pipeline-page > .sales-muted { margin: 0; }
-.sales-board { display: grid; grid-template-columns: repeat(4, minmax(232px, 1fr)) minmax(176px, 196px); gap: var(--ds-space-3); overflow-x: auto; padding-bottom: var(--ds-space-1); align-items: start; }
+.sales-board { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)) minmax(176px, 196px); gap: var(--ds-space-3); overflow-x: auto; padding-bottom: var(--ds-space-1); align-items: start; }
 .sales-column { display: flex; flex-direction: column; gap: var(--layout-label-gap); min-width: 0; padding: var(--ds-space-3); border-radius: var(--radius); background: var(--ds-surface-canvas); border: 1px solid var(--ds-gray-200); outline: 2px dashed transparent; outline-offset: -2px; transition: outline-color 120ms ease, background 120ms ease; }
 .sales-column[data-drop] { outline-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); }
 /* 칸 머리는 한 줄: 이름·개수 · (i) 할 일 설명(툴팁) · 평균 날수. 설명 문단이 카드를 밀어내지 않는다. */
@@ -278,7 +278,7 @@
   .sales-goal { padding: var(--ds-space-4); gap: var(--ds-space-4); }
   .sales-row, .sales-queue-head { padding-inline: var(--ds-space-4); }
   .sales-steps { grid-template-columns: repeat(5, minmax(96px, 1fr)); overflow-x: auto; }
-  .sales-board { grid-template-columns: repeat(5, minmax(240px, 82vw)); scroll-snap-type: x mandatory; }
+  .sales-board { grid-template-columns: repeat(6, minmax(240px, 82vw)); scroll-snap-type: x mandatory; }
   .sales-column { scroll-snap-align: start; }
 }
 

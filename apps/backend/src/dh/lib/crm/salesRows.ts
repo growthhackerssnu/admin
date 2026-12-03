@@ -33,7 +33,7 @@ export function facts(row: SalesRow, now: Date): DealFacts {
   return {
     id: row.id,
     stage,
-    column: salesColumn(stage, meetings.some((m) => m > now)),
+    column: salesColumn(stage, meetings.some((m) => m > now), meetings.some((m) => m <= now)),
     nextAction: row.nextAction,
     nextActionDueDate: formatDate(row.nextActionDueDate),
     researcherId: row.researcherId,

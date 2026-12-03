@@ -139,6 +139,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const silent = deals.filter((d) => d.column === "contacted" && d.daysSinceTouch > staleDays(settings)).length;
   const funnel = [
     { column: "contacted", label: "연락함·회신 대기", count: count("contacted"), hint: ended ? "시즌 종료" : `${staleDays(settings)}일 넘게 답 없음 ${silent}`, warn: !ended && silent > 0 },
+    { column: "replied", label: "회신 받음", count: count("replied"), hint: ended ? "시즌 종료" : "미팅 일정 잡기", warn: false },
     { column: "meeting", label: "미팅 예정", count: count("meeting"), hint: ended ? "시즌 종료" : `이번 주 ${thisWeek}`, warn: false },
     { column: "after", label: "미팅 후 회신 대기", count: count("after"), hint: ended ? "시즌 종료" : `후속 메일 안 감 ${sectionCount("after")}`, warn: !ended && sectionCount("after") > 0 },
     { column: "won", label: "확정", count: won.size, hint: wonNames.length ? wonNames.slice(0, 3).join("·") + (wonNames.length > 3 ? ` 외 ${wonNames.length - 3}` : "") : "아직 없음", warn: false },

@@ -139,6 +139,8 @@ export function suggestNext(
       const step = Math.min(followUpLadder.length - 1, followUpsDone(f) + (opts.done ?? 0));
       return { action: followUpLadder[step]!, dueDate: addDays(today, settings.followUpDays) };
     }
+    case "replied":
+      return { action: "미팅 일정 잡기", dueDate: addDays(today, 2) };
     case "meeting": {
       const at = nextMeeting(f, now);
       const before = at ? addDays(new Date(+at + 9 * 3600_000).toISOString().slice(0, 10), -1) : addDays(today, 1);
