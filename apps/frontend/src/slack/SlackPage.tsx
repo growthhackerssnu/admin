@@ -16,42 +16,53 @@ import {
   rememberFolder,
   type Folder,
 } from "./folder";
-import { runExport, type Progress } from "./exporter";
+import type { Progress } from "./exporter";
 import { DEFAULT_FILE_OPTIONS, type FileKind, type FileOptions } from "./files";
-import { AUTH_ERRORS, createSlackClient, SlackError } from "./slackClient";
-import { downloadSlackFile, type SlackSession } from "./api";
+import { backup, useBackup } from "./backupStore";
 import { signInWithSlack } from "./oauth";
 import { conversationLabel, loadExport, type ExportData } from "./viewer/data";
 import { Viewer } from "./viewer/Viewer";
 import "./slack.css";
 
 // /slack — 내 슬랙 메시지를 내 컴퓨터 폴더에 백업하고 읽기 전용으로 본다.
-// 슬랙 토큰은 이 화면 메모리에만 있다(새로고침하면 다시 로그인).
+// 슬랙 토큰은 이 기기에 저장한다(backupStore). 백업은 화면 밖에서 돌아 다른 화면으로 가도 이어진다.
 export default function SlackPage() {
-  const [session, setSession] = useState<SlackSession>();
+  const { session, running, progress, waiting, startedAt, doneAtStart, error: backupError, finished, notice } = useBackup();
   const [handle, setHandle] = useState<FileSystemDirectoryHandle>();
   const [folder, setFolder] = useState<Folder>();
   const [data, setData] = useState<ExportData | null>();
-  const [progress, setProgress] = useState<Progress>();
-  const [waiting, setWaiting] = useState(0);
-  const [error, setError] = useState<string>();
+  const [pageError, setError] = useState<string>();
+  const error = pageError ?? backupError;
   const [signingIn, setSigningIn] = useState(false);
-  const [running, setRunning] = useState(false);
   const [fileOptions, setFileOptions] =
     useState<FileOptions>(DEFAULT_FILE_OPTIONS);
-  // 백업 시작 시각·그때 이미 끝나 있던 대화 수 — 경과·남은 시간 추정용.
-  const [startedAt, setStartedAt] = useState<number>();
-  const doneAtStart = useRef<number>();
-  const abort = useRef<AbortController>();
-
   const reload = async (target = folder) =>
     target && setData(await loadExport(target));
-  useEffect(() => () => abort.current?.abort(), []);
+  // 백업이 끝나면(이 화면을 떠나 있다 돌아와도) 폴더를 다시 읽고 한 번 알린다.
+  const seenFinished = useRef(finished);
+  useEffect(() => {
+    if (finished === seenFinished.current) return;
+    seenFinished.current = finished;
+    void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
+  useEffect(() => {
+    if (!notice) return;
+    if (notice === "done") toast.success("백업을 마쳤습니다.");
+    else toast.info("백업을 멈췄습니다. 다음에 이어서 할 수 있습니다.");
+    backup.clearNotice();
+  }, [notice]);
 
   // 지난번 폴더를 기억해 두었으면 바로 연다(권한이 살아 있으면 클릭 없이, 아니면 "다시 열기" 버튼 한 번).
   const [remembered, setRemembered] = useState<FileSystemDirectoryHandle>();
   useEffect(() => {
     if (!canUseFolders()) return;
+    // 백업이 돌고 있으면(다른 화면에 다녀온 경우) 그 폴더를 그대로 연다.
+    const current = backup.get().handle;
+    if (current) {
+      void openHandle(current);
+      return;
+    }
     void recallFolder().then(async (saved) => {
       if (!saved) return;
       if (await canReadNow(saved)) await openHandle(saved);
@@ -80,7 +91,7 @@ export default function SlackPage() {
     setSigningIn(true);
     setError(undefined);
     try {
-      setSession(await signInWithSlack());
+      backup.setSession(await signInWithSlack());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -128,50 +139,8 @@ export default function SlackPage() {
     if (!session || !folder || !handle) return;
     if (!(await ensurePermission(handle)))
       return setError("폴더에 쓸 권한이 없습니다. 폴더를 다시 열어 주세요.");
-    const controller = new AbortController();
-    abort.current = controller;
-    setRunning(true);
-    setStartedAt(Date.now());
-    doneAtStart.current = undefined;
     setError(undefined);
-    try {
-      await runExport({
-        client: createSlackClient(session.token, { onWait: setWaiting }),
-        folder,
-        download: (url) => downloadSlackFile(url, session.token),
-        full,
-        fileOptions,
-        signal: controller.signal,
-        // 백업 중에는 폴더를 열 때 읽은 내용을 그대로 보여주고, 끝나면 다시 읽는다.
-        onProgress: (p) => {
-          if (doneAtStart.current === undefined && p.done !== undefined) doneAtStart.current = p.done;
-          setProgress(p);
-        },
-      });
-      toast.success("백업을 마쳤습니다.");
-    } catch (e) {
-      if (e instanceof SlackError && AUTH_ERRORS.has(e.code)) {
-        setSession(undefined);
-        setError(
-          "슬랙 로그인이 만료되었습니다. 다시 로그인한 뒤 이어서 백업하세요. 받은 데이터는 저장되어 있습니다.",
-        );
-      } else if ((e as DOMException).name === "AbortError") {
-        toast.info("백업을 멈췄습니다. 다음에 이어서 할 수 있습니다.");
-      } else if ((e as DOMException).name === "NotAllowedError") {
-        setError("폴더 권한이 풀렸습니다. 폴더를 다시 열어 주세요.");
-      } else {
-        setError(
-          `백업 중 오류: ${e instanceof Error ? e.message : String(e)}. 다시 누르면 이어서 합니다.`,
-        );
-      }
-    } finally {
-      abort.current = undefined;
-      setRunning(false);
-      setProgress(undefined);
-      setStartedAt(undefined);
-      setWaiting(0);
-      await reload();
-    }
+    void backup.start({ handle, folder, full, fileOptions });
   }
 
   const toggle = (key: FileKind | "compressPhotos", value: boolean) =>
@@ -238,7 +207,7 @@ export default function SlackPage() {
               <span className="slk-step-num">2</span>
               <div>
                 <b>슬랙 로그인</b>
-                <p>새로 받거나 새 메시지를 받을 때만 필요해요. 토큰은 이 화면에만 있고 저장하지 않아요.</p>
+                <p>새로 받거나 새 메시지를 받을 때만 필요해요. 한 번 로그인하면 이 기기에 기억해 둬요.</p>
               </div>
               {session ? (
                 <span className="slk-done"><CheckIcon size={16} /> {session.teamName}</span>
@@ -299,6 +268,11 @@ export default function SlackPage() {
                   사진 압축 <small>(WebP, 최대 2048px)</small>
                 </label>
                 <small>바꾼 설정은 이후에 받는 메시지부터 적용돼요.</small>
+                {session && (
+                  <Button size="small" disabled={running} onClick={() => backup.setSession(undefined)}>
+                    슬랙 연결 끊기({session.teamName})
+                  </Button>
+                )}
               </PopoverContent>
             </Popover>
             <Button disabled={running} onClick={openFolder}>다른 폴더</Button>
@@ -314,14 +288,17 @@ export default function SlackPage() {
             type="button"
             className="absolute top-3 right-3 text-muted-foreground hover:text-foreground"
             aria-label="닫기"
-            onClick={() => setError(undefined)}
+            onClick={() => {
+              setError(undefined);
+              backup.clearError();
+            }}
           >
             <XIcon className="size-4" />
           </button>
         </Alert>
       )}
 
-      {running && <BackupProgress progress={progress} waiting={waiting} startedAt={startedAt} doneAtStart={doneAtStart.current} onStop={() => abort.current?.abort()} />}
+      {running && <BackupProgress progress={progress} waiting={waiting} startedAt={startedAt} doneAtStart={doneAtStart} onStop={backup.stop} />}
 
       {!!failed.length && !running && (
         <Alert variant="warning">
@@ -389,7 +366,7 @@ export function BackupProgress({ progress, waiting, startedAt, doneAtStart, onSt
         <div><dt>남은 시간</dt><dd>{remaining ? `약 ${minutes(remaining)}` : "계산 중"}</dd></div>
       </dl>
       {waiting > 0 && <p className="slk-progress-wait">슬랙 요청 한도로 {waiting}초 기다리는 중이에요. 멈춘 게 아니에요.</p>}
-      <p className="slk-progress-note">창을 닫거나 멈춰도 받은 데까지는 저장돼요. 다음에 이어서 받을 수 있어요.</p>
+      <p className="slk-progress-note">다른 화면으로 가도 계속 받아요. 창을 닫거나 멈춰도 받은 데까지는 저장돼서 다음에 이어서 받을 수 있어요.</p>
     </section>
   );
 }

@@ -152,6 +152,13 @@
   max-width: 280px;
   line-height: 1.45;
 }
+/* 사람 멘션 호버: 슬랙 프로필 카드처럼 큰 사진 + 이름. */
+.slk-profile-tip { padding: 12px 14px; }
+.slk-profile { display: flex; align-items: center; gap: 12px; }
+.slk-avatar.slk-avatar-large { width: 64px; height: 64px; border-radius: 12px; font-size: 24px; }
+.slk-profile-names { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.slk-profile-names b { font-size: 15px; font-weight: 600; }
+.slk-profile-names small { opacity: 0.75; font-size: 12px; }
 .slk-dm-dot {
   width: 8px;
   height: 8px;
