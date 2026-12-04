@@ -15,6 +15,7 @@ import { RequireApp } from "./portal/components/RequireApp";
 import { dhHref, viewOfPath } from "./dh/dhRoutes";
 import { ViewAsBar } from "./components/ui/view-as";
 import { installViewAsHeader } from "./lib/viewAs";
+import { ScreenBoundary, reloadForNewVersion } from "./components/ui/screen-boundary";
 import "@dhbot/ui-shell/src/app.css";
 import "./design-system/globals.css";
 import "./lib/brand.css";
@@ -143,6 +144,16 @@ function PrefixRedirect({ from, to }: { from: string; to: string }) {
 
 installViewAsHeader();
 
+// 새로 배포되면 열어 둔 화면이 요청하는 옛 코드 파일이 없다 — 한 번 새로고침해서 새 버전을 받는다(screen-boundary.tsx).
+window.addEventListener("vite:preloadError", (event) => {
+  if (reloadForNewVersion()) event.preventDefault();
+});
+
+function RoutesBoundary({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  return <ScreenBoundary resetKey={pathname}>{children}</ScreenBoundary>;
+}
+
 function SeasonDecor() {
   return useChristmas().on ? <ChristmasDecor /> : null;
 }
@@ -156,6 +167,7 @@ function Root() {
         <BrowserRouter future={{ v7_startTransition: true }}>
           <ViewAsBar />
           <SeasonDecor />
+          <RoutesBoundary>
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               {/* portal: "/"는 Google OAuth redirectTo(origin) 착지점이기도 하다 */}
@@ -287,6 +299,7 @@ function Root() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
+          </RoutesBoundary>
         </BrowserRouter>
     </>
   );
