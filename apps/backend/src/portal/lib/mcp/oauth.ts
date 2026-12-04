@@ -142,4 +142,4 @@ export function authServerMetadata(base: string) {
   };
 }
 
-export const resourceMetadata = (base: string) => ({ resource: `${base}/api/mcp`, authorization_servers: [base], bearer_methods_supported: ["header"] });
+export const resourceMetadata = (base: string, path = "/api/mcp") => ({ resource: `${base}${path}`, authorization_servers: [base], bearer_methods_supported: ["header"] });
