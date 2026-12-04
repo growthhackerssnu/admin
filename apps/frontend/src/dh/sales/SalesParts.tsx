@@ -34,7 +34,7 @@ export function SalesTabs({ current, season, count }: { current: "home" | "pipel
       {tabs.map((t) => (
         <Link key={t.key} to={t.to} className="sales-tab" aria-current={t.key === current ? "page" : undefined}>
           {t.label}
-          {t.key === "home" && count ? <span className="sales-tab-badge">{count}</span> : null}
+          {t.key === "home" && count ? <span className="ds-count-badge">{count}</span> : null}
         </Link>
       ))}
     </nav>

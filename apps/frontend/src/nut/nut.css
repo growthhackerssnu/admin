@@ -111,17 +111,6 @@
   height: 2px;
   background: var(--ds-action-primary);
 }
-.nut-tab__badge {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-action-primary);
-  color: var(--primary-foreground);
-  font-size: var(--ds-type-caption);
-  line-height: 20px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
 
 /* ---------- 공통 패널·목록 ---------- */
 .nut-body > div {

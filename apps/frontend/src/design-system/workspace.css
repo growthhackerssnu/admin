@@ -38,3 +38,18 @@
 .dw-select-content { font: var(--ds-type-body-2)/1.5 var(--ds-font-family); border-color: var(--border); }
 .dw-field-error { font-size: var(--ds-type-caption); color: var(--destructive); }
 .ds-nav-avatar { width: 18px; height: 18px; flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ds-brand-100) 15%, transparent); }
+
+/* 처리할 일 개수 배지(탭·목록 옆 숫자). 모든 화면이 이 하나를 쓴다 — 색은 사이드바 배지와 같은 파랑. */
+.ds-count-badge {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-action-primary);
+  color: var(--primary-foreground);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
