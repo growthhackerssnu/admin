@@ -76,4 +76,3 @@
 }
 
 /* 슬랙 백업 사이드바도 테마 색을 따른다(라이트 값 그대로 짙게). */
-:root[data-season="christmas"] .slk-viewer { --slk-sidebar: #12452b; }

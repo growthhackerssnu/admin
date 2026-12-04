@@ -42,6 +42,12 @@ export type Progress = {
   total: number;
   name: string;
   messages: number;
+  /** 끝난 대화 수(지난 실행에서 끝낸 것 포함) — 전체 진행률은 done/total */
+  done?: number;
+  /** 이번 실행에서 저장한 첨부 파일 수 */
+  files?: number;
+  /** 지금 하는 일: "메시지" | "스레드 답글" | "파일" */
+  step?: string;
 };
 
 export type ExportOptions = {
@@ -129,6 +135,7 @@ export async function runExport({
   const saveManifest = () => writeJson(folder, "manifest.json", run);
   await saveManifest();
 
+  let fileCount = 0;
   // ponytail: 파일은 하나씩 받는다. 느리면 동시 4개 정도로.
   async function saveFile(path: string, url: string | undefined) {
     if (!url || (await folder.exists(path))) return;
@@ -152,6 +159,7 @@ export async function runExport({
       const target = options.compressPhotos ? compressedPath(file) : null;
       const smaller = target ? await compress(blob) : null;
       await folder.write(smaller ? target! : filePath(file), smaller ?? blob);
+      fileCount += 1;
     } catch {
       // 지워졌거나 권한이 없는 파일. 뷰어가 "파일을 불러올 수 없음"으로 보여준다.
     }
@@ -217,6 +225,8 @@ export async function runExport({
 
   let messageCount = 0;
   const touchedFiles: string[] = [];
+  // 끝난 대화 수(이어 하기면 지난번에 끝낸 대화부터 센다) — 진행률은 대화 단위 + 지금 대화 안의 진척.
+  let doneCount = conversations.filter((c) => run.conversations[c.id]?.done).length;
   for (const [index, conversation] of conversations.entries()) {
     signal?.throwIfAborted();
     const state = (run.conversations[conversation.id] ??= {
@@ -224,13 +234,16 @@ export async function runExport({
       months: [],
     });
     if (state.done) continue;
-    const progress = (messages: number) =>
+    const progress = (messages: number, step = "메시지") =>
       onProgress?.({
         phase: "messages",
         index: index + 1,
         total: conversations.length,
         name: conversationName(conversation),
         messages,
+        done: doneCount,
+        files: fileCount,
+        step,
       });
     progress(messageCount);
     try {
@@ -260,6 +273,7 @@ export async function runExport({
         { channel: conversation.id, oldest },
         "messages",
         signal,
+        (count) => progress(messageCount + count),
       );
       for (const message of fetched) {
         const before = savedByTs.get(message.ts);
@@ -281,15 +295,17 @@ export async function runExport({
           message.replies = thread.filter((reply) => reply.ts !== message.ts);
         }
         messageCount += 1 + (message.replies?.length ?? 0);
-        if (messageCount % 200 === 0) progress(messageCount);
+        if (message.reply_count) progress(messageCount, "스레드 답글");
       }
 
       for (const message of fetched) {
         for (const file of [message, ...(message.replies ?? [])].flatMap(
           (m) => m.files ?? [],
         )) {
-          if (file.mode !== "tombstone" && file.mode !== "hidden_by_limit")
+          if (file.mode !== "tombstone" && file.mode !== "hidden_by_limit") {
             await saveMessageFile(file);
+            progress(messageCount, "파일");
+          }
         }
       }
 
@@ -327,6 +343,7 @@ export async function runExport({
       state.error = error.code;
     }
     state.done = true;
+    doneCount += 1;
     await saveManifest();
   }
 
