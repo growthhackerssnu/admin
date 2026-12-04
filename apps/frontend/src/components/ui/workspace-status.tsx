@@ -4,7 +4,8 @@ export type WorkspaceTone =
   | "info"
   | "success"
   | "warning"
-  | "danger";
+  | "danger"
+  | "strong";
 export function WorkspaceStatus({
   children,
   tone = "neutral",

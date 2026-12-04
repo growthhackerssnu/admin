@@ -33,6 +33,14 @@
 .dw-status[data-tone="success"] { background: color-mix(in srgb, var(--ds-success) 16%, transparent); color: var(--ds-success-foreground); }
 .dw-status[data-tone="warning"] { background: color-mix(in srgb, var(--ds-warning) 18%, transparent); color: var(--ds-warning-foreground); }
 .dw-status[data-tone="danger"] { background: color-mix(in srgb, var(--ds-danger) 12%, transparent); color: var(--ds-danger-foreground); }
+/* 다크 모드: 어두운 바탕에서 옅은 색이 묻혀 칩이 안 보였다 — 바탕을 더 진하게. */
+[data-theme="dark"] .dw-status { background: color-mix(in srgb, var(--ds-gray-800) 16%, transparent); color: var(--ds-gray-800); }
+[data-theme="dark"] .dw-status[data-tone="info"] { background: color-mix(in srgb, var(--ds-info-foreground) 22%, transparent); color: var(--ds-info-foreground); }
+[data-theme="dark"] .dw-status[data-tone="success"] { background: color-mix(in srgb, var(--ds-success) 22%, transparent); color: var(--ds-success-foreground); }
+[data-theme="dark"] .dw-status[data-tone="warning"] { background: color-mix(in srgb, var(--ds-warning) 22%, transparent); color: var(--ds-warning-foreground); }
+[data-theme="dark"] .dw-status[data-tone="danger"] { background: color-mix(in srgb, var(--ds-danger) 24%, transparent); color: var(--ds-danger-foreground); }
+/* 진하게: 같은 색 계열 안에서 한 단계 더 눈에 띄게(예: 회장단). 새 색을 늘리지 않고 주 색을 채운다. */
+.dw-status[data-tone="strong"], [data-theme="dark"] .dw-status[data-tone="strong"] { background: var(--ds-action-primary); color: var(--primary-foreground); }
 .dw-notice { margin: 0; padding: var(--layout-control-gap) var(--layout-inset); background: var(--background); color: var(--ds-gray-700); font-size: var(--ds-type-caption); border-bottom: 1px solid var(--border); }
 .dw-notice[role="alert"] { color: var(--ds-action-reject); }
 .dw-select-content { font: var(--ds-type-body-2)/1.5 var(--ds-font-family); border-color: var(--border); }

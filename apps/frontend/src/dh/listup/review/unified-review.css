@@ -34,7 +34,8 @@
 .uw-item { display: flex; flex-direction: column; gap: var(--layout-list-row-gap); width: 100%; margin-bottom: var(--layout-list-row-gap); padding: var(--layout-list-row-inset); text-align: left; border: 1px solid transparent; border-radius: var(--radius); background: transparent; }
 .uw-item:hover { background: var(--background); border-color: var(--ds-gray-200); }
 .uw-item[aria-current="true"] { background: var(--ds-surface-selected); border-color: var(--ds-surface-selected-border); box-shadow: 0 1px 2px color-mix(in srgb, var(--ds-text-strong) 4%, transparent); }
-.uw-item-head { display: flex; justify-content: space-between; align-items: center; gap: var(--layout-label-gap); min-width: 0; }
+/* 상태 칩은 기업명 바로 옆에(오른쪽 끝으로 떨어져 떠 보이지 않게). */
+.uw-item-head { display: flex; justify-content: flex-start; align-items: center; gap: 8px; min-width: 0; }
 .uw-item-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ds-text-strong); font-size: var(--ds-type-body-2); font-weight: 600; }
 .uw-item-meta { display: flex; align-items: baseline; gap: var(--layout-control-gap); width: 100%; min-width: 0; }
 .uw-item-summary { display: block; flex: 1 1 auto; max-width: var(--layout-summary-max); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ds-type-caption); line-height: 1.5; color: var(--ds-gray-700); }
