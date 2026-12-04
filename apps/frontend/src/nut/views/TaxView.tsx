@@ -1,3 +1,4 @@
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { createPortal } from "react-dom";
 import { LiveNumber } from "@/components/ui/live-number";
 import { CircleAlert, Trash2, TriangleAlert } from "lucide-react";
@@ -590,13 +591,13 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                     {entry.deferred === "in" && (
                       <>
                         {" "}
-                        <span className="nut-status">지난 회계연도 선수금</span>
+                        <WorkspaceStatus>지난 회계연도 선수금</WorkspaceStatus>
                       </>
                     )}
                     {entry.deferred === "out" && (
                       <>
                         {" "}
-                        <span className="nut-status">다음 회계연도로 넘김</span>
+                        <WorkspaceStatus>다음 회계연도로 넘김</WorkspaceStatus>
                       </>
                     )}
                   </strong>
@@ -638,9 +639,9 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                       onChange={(taxClass) => void reclassify(entry.id, taxClass)}
                     />
                   ) : (
-                    <span className="nut-status">
+                    <WorkspaceStatus>
                       {taxClassLabel[entry.taxClass]}
-                    </span>
+                    </WorkspaceStatus>
                   )}
                 </div>
               </li>
@@ -1278,13 +1279,10 @@ function EvidenceTools({
   const tab = row.claimId ? "claims" : "ledger";
   return (
     <span className="nut-evidence">
-      <span
-        className={
-          "nut-status" + (needsEvidence(row) ? " nut-status--rejected" : "")
-        }
-      >
+      {/* 증빙이 빠진 건 고쳐야 할 경고라 주황(반려 빨강과 구분). */}
+      <WorkspaceStatus tone={needsEvidence(row) ? "warning" : "neutral"}>
         {evidenceLabel[kind]}
-      </span>
+      </WorkspaceStatus>
       {row.claimId && row.payMethod !== "biz_card" && canEdit && (
         <CheckLabel
           checked={!!row.taxInvoice}

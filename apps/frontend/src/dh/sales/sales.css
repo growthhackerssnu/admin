@@ -45,7 +45,7 @@
 .sales-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: var(--layout-field-gap); }
 .sales-side-card { display: flex; flex-direction: column; gap: var(--layout-label-gap); padding: var(--ds-space-4) var(--ds-space-5); }
 /* 앱 셸의 h2·h1 크기(layout.css)보다 이 화면의 크기가 이기도록 셸 선택자를 앞에 붙인다. */
-.app-shell-layout .app-shell-content .sales-page h2 { margin: 0; font-size: var(--ds-type-subtitle-1); font-weight: 700; line-height: 1.4; color: var(--ds-text-strong); }
+.app-shell-layout .app-shell-content .sales-page h2 { margin: 0; font-size: var(--ds-type-subtitle-1); font-weight: 600; line-height: 1.4; color: var(--ds-text-strong); }
 .app-shell-layout .app-shell-content .sales-page .sales-column h2 { font-size: var(--ds-type-body-2); font-weight: 600; }
 .sales-side-card > .sales-muted { margin: 0; }
 .sales-side-card .sales-muted, .sales-side-card a { overflow-wrap: anywhere; }

@@ -1,3 +1,4 @@
+import { TrackTag } from "@/components/ui/track-tag";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { FileTextIcon, Trash2Icon, UploadIcon } from "lucide-react";
@@ -161,7 +162,7 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
         {board.questData.map((d) => (
           <li key={d.path}>
             <FileTextIcon className="size-4" aria-hidden />
-            <span className="recruit-badge recruit-badge--track">{d.track ?? "공통"}</span>
+            <TrackTag className="ml-1.5">{d.track ?? "공통"}</TrackTag>
             {d.name}
             <span className="recruit-sub">{d.size > 1024 * 1024 ? `${(d.size / 1024 / 1024).toFixed(1)}MB` : `${Math.ceil(d.size / 1024)}KB`}</span>
             {canEdit && (

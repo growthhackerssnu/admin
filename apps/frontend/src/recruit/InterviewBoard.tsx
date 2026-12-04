@@ -1,3 +1,4 @@
+import { TrackTag } from "@/components/ui/track-tag";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CalendarPlusIcon, PlusIcon, SparklesIcon, Trash2Icon, XIcon } from "lucide-react";
@@ -250,7 +251,7 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
                   const r = rows.find((x) => x.id === a.id);
                   return (
                     <li key={a.id}>
-                      <strong>{r?.name}</strong> <span className="recruit-badge recruit-badge--track">{r?.track}</span>{" "}
+                      <strong>{r?.name}</strong> <TrackTag className="ml-1.5">{r?.track}</TrackTag>{" "}
                       <span className="recruit-sub">
                         {dayLabel(a.start.slice(0, 10))} {hmOf(a.start)}
                       </span>{" "}
@@ -319,7 +320,7 @@ function Card({
     >
       <span className="ib-card__head">
         <strong>{row.name}</strong>
-        <span className="recruit-badge recruit-badge--track">{row.track ?? "?"}</span>
+        <TrackTag className="ml-1.5">{row.track ?? "?"}</TrackTag>
         {start && <span className="recruit-sub" title={`${hmOf(start)}~${hmOf(addMin(start, SLOT_MIN))}`}>{hmOf(start)}</span>}
       </span>
       {!compact && (
@@ -409,7 +410,7 @@ function CardDetail({
     <>
       <SheetHeader>
         <SheetTitle>
-          {row.name} <span className="recruit-badge recruit-badge--track">{row.track ?? "?"}</span>
+          {row.name} <TrackTag className="ml-1.5">{row.track ?? "?"}</TrackTag>
         </SheetTitle>
       </SheetHeader>
       <div className="ib-sheet__body">

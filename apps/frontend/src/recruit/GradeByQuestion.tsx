@@ -1,3 +1,4 @@
+import { TrackTag } from "@/components/ui/track-tag";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon } from "lucide-react";
@@ -129,7 +130,7 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
                   <td>
                     <div className="recruit-name">
                       {row.name}
-                      <span className="recruit-badge recruit-badge--track">{row.track ?? "전형?"}</span>
+                      <TrackTag className="ml-1.5">{row.track ?? "전형?"}</TrackTag>
                     </div>
                   </td>
                   <td>
@@ -313,7 +314,7 @@ function FocusReview({
     <>
       <SheetHeader className="recruit-review-sheet__head">
         <SheetTitle>
-          {row.name} <span className="recruit-badge recruit-badge--track">{row.track ?? "전형 모름"}</span>
+          {row.name} <TrackTag className="ml-1.5">{row.track ?? "전형 모름"}</TrackTag>
           <span className="recruit-sub"> · {position}</span>
         </SheetTitle>
       </SheetHeader>

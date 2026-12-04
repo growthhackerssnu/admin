@@ -1,3 +1,5 @@
+import { TrackTag } from "@/components/ui/track-tag";
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -440,9 +442,9 @@ function Overview({
                 <td>
                   <div className="recruit-name">
                     {row.name}
-                    <span className="recruit-badge recruit-badge--track">{row.track ?? "전형?"}</span>
+                    <TrackTag className="ml-1.5">{row.track ?? "전형?"}</TrackTag>
                     {sort === "final" && board.setting.scorePassCount !== null && row.final !== null && index < board.setting.scorePassCount && (
-                      <span className="recruit-badge">점수 합격</span>
+                      <WorkspaceStatus tone="success" className="ml-1.5">점수 합격</WorkspaceStatus>
                     )}
                   </div>
                 </td>
@@ -662,7 +664,7 @@ function ScoreSheet({
     <>
       <SheetHeader className="ss__head">
         <SheetTitle>
-          {row.name} <span className="recruit-badge recruit-badge--track">{row.track ?? "?"}</span>
+          {row.name} <TrackTag className="ml-1.5">{row.track ?? "?"}</TrackTag>
         </SheetTitle>
         <div className="ss__summary">
           <span>
@@ -839,8 +841,8 @@ function ApplicantsPane({
                 <div className="recruit-name">
                   {stage && <span className="recruit-rank">{rankInTrack(row) + 1}</span>}
                   {row.name}
-                  <span className="recruit-badge recruit-badge--track">{row.track ?? "전형?"}</span>
-                  {cutoff(row, index) && <span className="recruit-badge">{cutoff(row, index)}</span>}
+                  <TrackTag className="ml-1.5">{row.track ?? "전형?"}</TrackTag>
+                  {cutoff(row, index) && <WorkspaceStatus tone="success" className="ml-1.5">{cutoff(row, index)}</WorkspaceStatus>}
                 </div>
                 <div className="recruit-sub">{row.email}</div>
               </td>
@@ -962,7 +964,7 @@ function ApplicantDetail({
     <div className="recruit-detail__body">
       <header>
         <h2>
-          {detail.name} <span className="recruit-badge recruit-badge--track">{detail.track ?? "전형 모름"}</span>
+          {detail.name} <TrackTag className="ml-1.5">{detail.track ?? "전형 모름"}</TrackTag>
         </h2>
         <a className="recruit-sub" href={`mailto:${detail.email}`}>{detail.email}</a>
         {files.length > 0 && (
@@ -992,7 +994,7 @@ function ApplicantDetail({
         <SheetContent side="right" className="recruit-review-sheet" aria-describedby={undefined}>
           <SheetHeader className="recruit-review-sheet__head">
             <SheetTitle>
-              {detail.name} <span className="recruit-badge recruit-badge--track">{detail.track ?? "전형 모름"}</span>
+              {detail.name} <TrackTag className="ml-1.5">{detail.track ?? "전형 모름"}</TrackTag>
             </SheetTitle>
           </SheetHeader>
           {viewing !== undefined && (
@@ -1135,7 +1137,7 @@ function ScoreForm({
                     <label key={c.id} className="recruit-score__row">
                       <span>
                         {c.name}
-                        {c.track && <span className="recruit-badge recruit-badge--track">{c.track}</span>}
+                        {c.track && <TrackTag className="ml-1.5">{c.track}</TrackTag>}
                         {locked?.has(c.id) && <span className="recruit-sub"> · 다른 팀원 배정</span>}
                         {c.rule && <span className="score-rule">{c.rule}</span>}
                       </span>

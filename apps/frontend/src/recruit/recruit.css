@@ -51,8 +51,6 @@
 
 .recruit-counts { margin: var(--ds-space-3) 0 0; }
 .recruit-rank { display: inline-block; min-width: 1.5em; color: var(--ds-gray-600, #777); font-weight: 400; }
-.recruit-badge { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--ds-success) 14%, transparent); color: var(--ds-success-foreground); font-size: 11px; font-weight: 500; }
-.recruit-badge--track { background: var(--ds-gray-100, #f1f1f1); color: var(--ds-gray-800, #333); }
 .recruit-settings__track { height: 36px; border: 1px solid var(--ds-gray-300, #ccc); border-radius: 6px; padding: 0 6px; background: transparent; font: inherit; }
 .recruit-files__nested { padding-left: 20px; }
 .recruit-files__open { text-decoration: underline; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
@@ -84,6 +82,12 @@
 .recruit-review__tabs { display: flex; gap: 4px; align-items: center; padding: 8px 12px; overflow-x: auto; border-bottom: 1px solid var(--ds-gray-200, #eee); flex-shrink: 0; }
 .recruit-review__tab { white-space: nowrap; padding: 4px 10px; border-radius: 6px; border: 1px solid transparent; background: none; font: inherit; font-size: 13px; color: var(--ds-gray-700, #555); cursor: pointer; }
 .recruit-review__tab[aria-selected="true"] { border-color: var(--ds-gray-300, #ddd); background: var(--ds-gray-100, #f5f5f5); color: inherit; font-weight: 600; }
+/* 보기 전환(전체·DA·DS, 문항별·사람별 등)은 다른 화면의 세그먼트 컨트롤(globals.css의 ToggleGroup)과 같은 모양:
+   회색 트랙 위에 고른 칸만 흰 알약. 지원서 파일 탭 줄(.recruit-review__tabs)은 탭 줄이라 그대로 둔다. */
+:not(.recruit-review__tabs):has(> .recruit-review__tab) { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--ds-radius-md); background: var(--ds-gray-100); width: fit-content; }
+:not(.recruit-review__tabs) > .recruit-review__tab { border: 0; border-radius: var(--ds-radius-sm); color: var(--ds-gray-700); font-weight: 500; }
+:not(.recruit-review__tabs) > .recruit-review__tab[aria-selected="true"] { background: var(--background); color: var(--ds-text-strong); font-weight: 600; box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ds-brand-100) 8%, transparent), 0 1px 3px color-mix(in srgb, var(--ds-brand-100) 12%, transparent); }
+[data-theme="dark"] :not(.recruit-review__tabs) > .recruit-review__tab[aria-selected="true"] { background: var(--ds-gray-300); }
 .recruit-review__download { margin-left: auto; padding: 4px; color: var(--ds-gray-700, #555); }
 .recruit-review__file { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; }
 .recruit-review__pdf { width: 100%; height: 100%; min-height: 70vh; border: 0; }
@@ -130,7 +134,7 @@
 .assign__table tbody tr { cursor: default; }
 .assign__table tbody tr:hover { background: none; }
 .assign__chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.assign__chip { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--ds-gray-300); background: none; font: inherit; font-size: 12px; color: var(--ds-gray-700); cursor: pointer; }
+.assign__chip { padding: 2px 10px; border-radius: var(--radius-md); border: 1px solid var(--ds-gray-300); background: none; font: inherit; font-size: 12px; color: var(--ds-gray-700); cursor: pointer; }
 .assign__chip[aria-pressed="true"] { background: var(--ds-surface-selected); border-color: var(--ds-surface-selected-border); color: inherit; font-weight: 600; }
 @media (max-width: 900px) {
   .grade { grid-template-columns: minmax(0, 1fr); }
@@ -160,9 +164,9 @@
 .assign__load li { display: inline-flex; align-items: center; gap: 6px; }
 .assign__pick { min-width: 320px; }
 /* 면접 최종 의견: 찬성 초록 · 보류 노랑 · 반대 빨강 */
-.verdict--yes { --verdict: #22a55b; }
-.verdict--hold { --verdict: #e0a800; }
-.verdict--no { --verdict: #e5484d; }
+.verdict--yes { --verdict: var(--ds-success); }
+.verdict--hold { --verdict: var(--ds-warning); }
+.verdict--no { --verdict: var(--ds-danger); }
 .verdict-dot { display: inline-block; width: 10px; height: 10px; border-radius: 999px; background: var(--verdict, transparent); border: 1.5px solid var(--verdict, var(--ds-gray-400)); flex: none; }
 .verdict-pick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
 .verdict-pick__opt { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--ds-gray-300); background: none; font: inherit; font-weight: 500; color: inherit; cursor: pointer; }
@@ -258,7 +262,7 @@
 .ib-card.is-mine { border-color: var(--ds-action-primary); box-shadow: 0 0 0 1px var(--ds-action-primary); }
 .ib-card.is-dim { opacity: 0.35; }
 .ib-card__head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.ib-card__head .recruit-badge { margin-left: 0; }
+.ib-card__head [data-slot="badge"] { margin-left: 0; }
 .ib-card__panel { display: flex; gap: 6px; }
 .ib-card__who { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
 .ib-card__who small { font-size: 9px; color: var(--ds-gray-600); }
@@ -351,9 +355,9 @@
 .overview__section td { font-weight: 700; font-size: 13px; padding-top: 16px; background: none; cursor: default; }
 .overview tbody tr.overview__section:hover { background: none; }
 /* 타임블록: 전형 색, 문제풀이 25 · 면접 50 · 정리 15를 옅은·진한·옅은 띠로 */
-.ib-card.is-da { --blk: #3b82f6; }
-.ib-card.is-ds { --blk: #10b981; }
-.ib-card.is-na { --blk: #9ca3af; }
+.ib-card.is-da { --blk: var(--ds-info); } /* 전형 색은 퀘스트(DA 파랑·DS 초록)와 같게 */
+.ib-card.is-ds { --blk: var(--ds-success); }
+.ib-card.is-na { --blk: var(--ds-gray-400); }
 .ib__placed .ib-card {
   border: 0; border-left: 4px solid var(--blk); border-radius: 6px; box-shadow: none;
   background: linear-gradient(to bottom,

@@ -1,3 +1,4 @@
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { BucketName, Meter, money, shortDate, useNut } from "../shared";
 import { LiveNumber } from "@/components/ui/live-number";
@@ -108,11 +109,9 @@ export default function OverviewView({
                     </div>
                     <div className="nut-list__end">
                       <span className="nut-amount">{money(claim.amount)}</span>
-                      <span
-                        className={"nut-status nut-status--" + claim.status}
-                      >
+                      <WorkspaceStatus tone={statusTone[claim.status]}>
                         {statusLabel[claim.status]}
-                      </span>
+                      </WorkspaceStatus>
                     </div>
                   </button>
                 </li>
@@ -173,3 +172,5 @@ export const statusLabel = {
   paid: "지급 완료",
   rejected: "반려",
 } as const;
+// 청구 상태 색: 다른 화면(그핵드인 승인 등)과 같은 뜻은 같은 색 — 검토 중 주황, 승인 초록, 반려 빨강, 지급 완료 회색.
+export const statusTone = { review: "warning", approved: "success", paid: "neutral", rejected: "danger" } as const;

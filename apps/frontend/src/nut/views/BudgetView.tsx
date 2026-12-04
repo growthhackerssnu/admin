@@ -1,3 +1,4 @@
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Lock, LockOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, useState, type ReactNode, type CSSProperties } from "react";
@@ -469,9 +470,9 @@ function TreeRow({
           <span>
             <strong>
               {node.name}
-              {node.closed && <span className="nut-tag">잠금</span>}
+              {node.closed && <WorkspaceStatus>잠금</WorkspaceStatus>}
               {node.closedByParent && (
-                <span className="nut-tag nut-tag--muted">상위 잠금</span>
+                <WorkspaceStatus>상위 잠금</WorkspaceStatus>
               )}
             </strong>
             {node.billing !== "every" && (
@@ -1361,7 +1362,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
       name: (
         <>
           {line.name}
-          {line.closed && <span className="nut-tag">잠금</span>}
+          {line.closed && <WorkspaceStatus>잠금</WorkspaceStatus>}
         </>
       ),
       sub: line.carryAuto ? "지난 반기 예상 잔액 연동" : line.note,
@@ -1449,7 +1450,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                         name: (
                           <>
                             {group.label}
-                            {group.line?.closed && <span className="nut-tag">잠금</span>}
+                            {group.line?.closed && <WorkspaceStatus>잠금</WorkspaceStatus>}
                           </>
                         ),
                         label: group.label,
@@ -1513,7 +1514,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                                   name: (
                                     <>
                                       {dummy.name}
-                                      <span className="nut-tag nut-tag--muted">더미</span>
+                                      <WorkspaceStatus>더미</WorkspaceStatus>
                                     </>
                                   ),
                                   budget: dummy.amount,

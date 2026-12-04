@@ -1,3 +1,4 @@
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLinkIcon, PlusIcon, XIcon } from "lucide-react";
@@ -207,7 +208,7 @@ function Members({ data }: { data: TeamHomeData }) {
               <span className="team-home__member-text">
                 <strong>
                   {m.name}
-                  {m.title && <span className="team-home__badge" data-soft={m.title === "에듀" || undefined}>{m.title}</span>}
+                  {m.title && <WorkspaceStatus tone={m.title === "에듀" ? "neutral" : "info"}>{m.title}</WorkspaceStatus>}
                 </strong>
                 {meta && <span className="team-home__muted">{meta}</span>}
               </span>
@@ -307,7 +308,7 @@ function Timeline({ data, onOpen, onToggle }: { data: TeamHomeData; onOpen: (t: 
         <div key={month} className="team-home__month">
           <h3>
             {month === "none" ? "날짜 없음" : `${Number(month.slice(5, 7))}월`}
-            {month === thisMonth && <span className="team-home__badge">이번 달</span>}
+            {month === thisMonth && <WorkspaceStatus tone="info">이번 달</WorkspaceStatus>}
           </h3>
           <ul className="team-home__list">
             {tasks.map((t) => (
