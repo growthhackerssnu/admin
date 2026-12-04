@@ -33,7 +33,7 @@ type View =
 
 // 사이드바의 NUT 세 항목: 재무 현황(요약·거래 내역·청구서) / 예산·운영(예산·프로젝트(팀 지원비 포함)·설정·환급 계좌) / 세금.
 export type NutSection = "status" | "budget" | "tax";
-const SECTION_TITLE: Record<NutSection, string> = { status: "재무 현황", budget: "예산·운영", tax: "세금" };
+const SECTION_TITLE: Record<NutSection, string> = { status: "학회비 사용 내역", budget: "예산", tax: "세금" };
 const SECTION_VIEWS: Record<NutSection, View[]> = {
   status: ["overview", "ledger", "claims"],
   budget: ["budget", "contracts", "settings", "accounts"],

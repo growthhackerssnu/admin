@@ -562,3 +562,5 @@
   max-height: calc(100vh - 6rem);
   object-fit: contain;
 }
+.slk-file-spot { display: block; width: 240px; height: 160px; border-radius: 8px; background: var(--ds-gray-100); }
+.slk-file-spot[data-kind="files"] { width: 260px; height: 48px; }

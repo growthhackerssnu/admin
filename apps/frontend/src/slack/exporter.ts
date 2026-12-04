@@ -11,13 +11,14 @@ import {
   SlackError,
   type SlackClient,
 } from "./slackClient";
-import { readJson, safeName, writeJson, type Folder } from "./folder";
+import { gzip, readJson, safeName, writeJson, type Folder } from "./folder";
 import {
   compressedPath,
   compressImage,
   DEFAULT_FILE_OPTIONS,
   fileKind,
   filePath,
+  gzipPath,
   savedFilePaths,
   type FileOptions,
 } from "./files";
@@ -158,12 +159,18 @@ export async function runExport({
       const blob = await download(url);
       const target = options.compressPhotos ? compressedPath(file) : null;
       const smaller = target ? await compress(blob) : null;
-      await folder.write(smaller ? target! : filePath(file), smaller ?? blob);
+      const gz = smaller ? null : gzipPath(file);
+      if (gz) await folder.write(gz, await gzip(blob));
+      else await folder.write(smaller ? target! : filePath(file), smaller ?? blob);
       fileCount += 1;
     } catch {
       // 지워졌거나 권한이 없는 파일. 뷰어가 "파일을 불러올 수 없음"으로 보여준다.
     }
   }
+
+  // 예전 백업(평문 메시지·글 첨부)을 무손실 압축(.gz)으로 바꿔 둔다. 이미 바꾼 것은 건너뛴다.
+  onProgress?.({ phase: "meta", index: 0, total: 0, name: "예전 백업 압축", messages: 0 });
+  await compactFolder(folder, run, signal);
 
   onProgress?.({
     phase: "meta",
@@ -406,4 +413,24 @@ export async function runExport({
     messages: messageCount,
   });
   return run;
+}
+
+/** 평문으로 저장된 메시지 달 파일과 글 첨부를 .gz로 바꾼다(무손실). 이미 .gz면 아무것도 안 한다. */
+export async function compactFolder(folder: Folder, manifest: Manifest, signal?: AbortSignal) {
+  for (const [id, state] of Object.entries(manifest.conversations))
+    for (const month of state.months) {
+      signal?.throwIfAborted();
+      const path = `messages/${id}/${month}.json`;
+      if (!(await folder.exists(path))) continue;
+      const list = (await readJson<SlackMessage[]>(folder, path)) ?? [];
+      await writeJson(folder, path, list); // .gz로 쓰고 평문은 지운다
+      for (const m of list)
+        for (const file of [...(m.files ?? []), ...(m.replies ?? []).flatMap((r) => r.files ?? [])]) {
+          const gz = gzipPath(file);
+          const plain = folder.remove && gz ? await folder.readBlob(filePath(file)) : null;
+          if (!gz || !plain) continue;
+          await folder.write(gz, await gzip(plain));
+          await folder.remove!(filePath(file));
+        }
+    }
 }

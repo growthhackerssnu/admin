@@ -1,6 +1,6 @@
 // 뷰어가 백업 폴더에서 읽는 것들과 표시용 도우미.
 import { useEffect, useState } from "react";
-import { readJson, type Folder } from "../folder";
+import { gunzip, isGzipped, readJson, type Folder } from "../folder";
 import type {
   BotInfo,
   Manifest,
@@ -142,7 +142,7 @@ export function fileUrl(folder: Folder, path: string) {
   if (!url) {
     url = folder
       .readBlob(path)
-      .then((blob) => (blob ? URL.createObjectURL(blob) : null));
+      .then(async (blob) => (blob ? URL.createObjectURL(isGzipped(path) ? await gunzip(blob) : blob) : null));
     cache.set(path, url);
   }
   return url;

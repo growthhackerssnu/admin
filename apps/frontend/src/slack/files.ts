@@ -37,12 +37,18 @@ export function compressedPath(file: SlackFile) {
   return filePath(file).replace(/(\.[^./]*)?$/, ".webp");
 }
 
+// 글로 된 첨부는 gzip으로(무손실). 이미 압축된 형식(pptx·docx·zip·pdf·사진·동영상)은 줄지 않아 그대로 둔다.
+const TEXT_EXT = /\.(csv|tsv|txt|md|json|ipynb|html?|xml|log|sql|py|js|ts|svg|yaml|yml)$/i;
+export function gzipPath(file: SlackFile) {
+  const path = filePath(file);
+  return TEXT_EXT.test(path) || (file.mimetype ?? "").startsWith("text/") ? `${path}.gz` : null;
+}
+
 /** 저장됐을 수 있는 경로들. 압축본을 먼저 본다. */
 export function savedFilePaths(file: SlackFile) {
-  const compressed = compressedPath(file);
-  return compressed && compressed !== filePath(file)
-    ? [compressed, filePath(file)]
-    : [filePath(file)];
+  return [compressedPath(file), gzipPath(file), filePath(file)].filter(
+    (p, i, all): p is string => !!p && all.indexOf(p) === i,
+  );
 }
 
 const MAX_SIDE = 2048;

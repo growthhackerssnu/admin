@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   Tooltip,
@@ -187,7 +187,22 @@ function RepliesBar({
   );
 }
 
+// 첨부는 화면 가까이 올 때만 읽는다 — 한 달 치 사진을 한꺼번에 폴더에서 읽으면 대화를 여는 게 느려진다.
 function FileView({ data, file }: { data: ExportData; file: SlackFile }) {
+  const [seen, setSeen] = useState(false);
+  const spot = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = spot.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: "600px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  if (!seen) return <span ref={spot} className="slk-file-spot" data-kind={fileKind(file)} />;
+  return <LoadedFileView data={data} file={file} />;
+}
+
+function LoadedFileView({ data, file }: { data: ExportData; file: SlackFile }) {
   const missing = file.mode === "tombstone" || file.mode === "hidden_by_limit";
   const url = useFileUrl(
     data.folder,
@@ -205,7 +220,7 @@ function FileView({ data, file }: { data: ExportData; file: SlackFile }) {
           className="slk-image-wrap"
           onClick={() => setPreview(true)}
         >
-          <img className="slk-image" src={url} alt={name} />
+          <img className="slk-image" src={url} alt={name} decoding="async" />
         </button>
         <Dialog open={preview} onOpenChange={setPreview}>
           <DialogContent
