@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, List, Pencil, Plus, Settings, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Pencil, Plus, Settings, Trash2 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -26,13 +26,32 @@ import type {
 } from "../nut/types";
 import { PageHeader } from "@/components/ui/page-header";
 import { LiveNumber } from "@/components/ui/live-number";
+import { useSearchParams } from "react-router-dom";
+import { useTabIndicator } from "@/lib/useTabIndicator";
+
+const TABS = [
+  { id: "summary", label: "벌점·벌금" },
+  { id: "calendar", label: "캘린더" },
+  { id: "list", label: "목록" },
+] as const;
+type AttendanceTab = (typeof TABS)[number]["id"];
 
 // /attendance — Slack '출석핑' 워크플로가 쌓은 기록과 사람별 벌점·벌금(예전 시트의 출석체크·벌점벌금 탭).
 // 벌점·벌금이 쿼터마다 새로 시작해서 쿼터(그핵 분기, "26-4Q")별로 본다. 지난 쿼터는 그때 활동하던 기수가 명단이다.
 // 보기는 전원, 고치기는 회장단·총무·관리자만(서버가 canEdit으로 알려준다).
 export default function AttendancePage() {
-  // 기록을 목록 또는 달력으로 본다.
-  const [recordView, setRecordView] = useState<"list" | "calendar">("calendar");
+  // 탭: 벌점·벌금 · 캘린더 · 목록(주소 ?tab=에 남겨 새로 고쳐도 그대로).
+  const [params, setParams] = useSearchParams();
+  const tab: AttendanceTab = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as AttendanceTab) : "summary";
+  const recordView = tab === "list" ? "list" : "calendar";
+  const tabsRef = useTabIndicator("attendance");
+  const pickTab = (next: AttendanceTab) =>
+    setParams((p) => {
+      const q = new URLSearchParams(p);
+      if (next === "summary") q.delete("tab");
+      else q.set("tab", next);
+      return q;
+    }, { replace: true });
   // 달력에서 날짜를 우클릭(또는 두 번 클릭)해 연 기록 추가 창의 날짜.
   const [addingOn, setAddingOn] = useState<string | null>(null);
   const [openRecord, setOpenRecord] = useState<AttendanceRecord | null>(null);
@@ -174,19 +193,23 @@ export default function AttendancePage() {
           title={`지각 시간이 없는 기록이 ${missing}건 있습니다. 시간을 넣기 전까지 벌점이 매겨지지 않습니다.`}
         />
       )}
-      <Summary data={data} />
+      <nav ref={tabsRef} className="nut-tabs" aria-label="출석체크 화면">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={"nut-tab" + (tab === t.id ? " nut-tab--active" : "")}
+            aria-current={tab === t.id ? "page" : undefined}
+            onClick={() => pickTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {tab === "summary" && <Summary data={data} />}
+      {tab !== "summary" && (
       <section className="nut-panel" aria-label="출석 기록">
         <header className="nut-panel__head">
-          <Choice<"list" | "calendar">
-            size="small"
-            aria-label="보기"
-            value={recordView}
-            options={[
-              { value: "calendar", icon: <CalendarDays size={15} aria-hidden />, title: "캘린더" },
-              { value: "list", icon: <List size={15} aria-hidden />, title: "목록" },
-            ]}
-            onChange={setRecordView}
-          />
           {canEdit && recordView === "calendar" && (
             <span className="nut-hint att-calendar__hint">날짜를 우클릭하거나 두 번 눌러 기록 추가</span>
           )}
@@ -337,6 +360,7 @@ export default function AttendancePage() {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }
