@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTabIndicator } from "@/lib/useTabIndicator";
 import type { Me } from "../lib/api";
@@ -26,8 +25,7 @@ export function HrNav({ me }: { me: Pick<Me, "role" | "canReview"> }) {
     ...(me.role === "admin" && pathname !== MY_REQUESTS_ITEM.to ? [] : [MY_REQUESTS_ITEM]),
     ...(me.canReview ? [ADMIN_ITEM] : []),
   ];
-  const ref = useRef<HTMLElement>(null);
-  useTabIndicator(ref, "hr");
+  const ref = useTabIndicator("hr");
   return (
     <nav ref={ref} className="hr-nav">
       {items.map((item) => (

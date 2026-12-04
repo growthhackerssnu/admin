@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { LiveNumber } from "@/components/ui/live-number";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTabIndicator } from "@/lib/useTabIndicator";
 import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -51,8 +51,7 @@ function initialView(section: NutSection): View {
 const NEW_PERIOD = "__new-period";
 
 export default function App({ section = "status" }: { section?: NutSection }) {
-  const tabsRef = useRef<HTMLElement>(null);
-  useTabIndicator(tabsRef, `nut-${section}`);
+  const tabsRef = useTabIndicator(`nut-${section}`);
   const navigate = useNavigate();
   const [data, setData] = useState<FinanceOverview | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -182,12 +182,6 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   text-align: left;
 }
 
-/* 탭(화면)을 옮기면 본문이 부드럽게 나타난다. */
-@keyframes ds-page-in { from { opacity: 0; } }
-.app-shell-content { animation: ds-page-in 0.2s ease-in-out; }
-@media (prefers-reduced-motion: reduce) {
-  .app-shell-content { animation: none; }
-}
 
 /* 미끄러지는 탭 밑줄(lib/useTabIndicator.ts). 탭 줄마다 --tab-indicator(색)·--tab-indicator-h(두께)로 맞춘다. */
 .ds-tab-slide { position: relative; }
@@ -208,7 +202,5 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
 /* 미끄러지는 밑줄이 있으면 탭마다 그리던 밑줄은 숨긴다. */
 .ds-tab-slide > [aria-current="page"]::after,
 .ds-tab-slide > [data-state="active"]::after { display: none !important; }
-.ds-tab-slide > [aria-current="page"] { border-bottom-color: transparent !important; }
-/* 그핵드인·관리자 탭은 포인트색 3px 밑줄. */
-.admin-nav, .hr-nav { --tab-indicator: var(--hr-accent, var(--ds-brand-700)); --tab-indicator-h: 3px; }
+.ds-tab-slide > :is([aria-current="page"], [data-state="active"], [aria-pressed="true"]) { border-bottom-color: transparent !important; }
 .ds-tab-slide.admin-nav > [aria-current="page"], .ds-tab-slide.hr-nav > [aria-current="page"] { border-bottom-color: transparent !important; }

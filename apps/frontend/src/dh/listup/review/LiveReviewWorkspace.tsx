@@ -1,3 +1,4 @@
+import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { dhHref, useDhParams } from "@/dh/dhRoutes";
 import { useMemo } from "react";
 import { Navigate } from "react-router-dom";
@@ -15,6 +16,7 @@ import { companyListKind, legacySalesRedirect, lensOf } from "../../sales/salesR
 import { salesPath } from "../../sales/salesApi";
 
 export default function LiveReviewWorkspace() {
+  const role = useAppRole();
   const [params] = useDhParams();
   const repository = useMemo(() => {
     try { return new LiveReviewRepository(); }
@@ -45,9 +47,12 @@ export default function LiveReviewWorkspace() {
   if (legacy) return <Navigate to={dhHref(legacy)} replace />;
   // 수주 관리(사이드바 대외협력 첫 항목): 오늘 할 일 · 파이프라인(시즌 보드 / 기업 목록) · 컨택 상세.
   // 기업 목록은 예전 기업 관리 화면이라 ReviewWorkspace가 그린다.
-  if (params.get("view") === "sales") return <SalesHome />;
-  if (params.get("view") === "sales-pipeline" && lensOf(params) === "board") return <SalesPipeline />;
+  // 수주 관리 탭(이번 주·파이프라인·재컨택)은 바깥 틀 하나를 같이 써서 탭을 옮겨도 사이드바가 다시 그려지지 않는다.
+  const salesTab =
+    params.get("view") === "sales" ? <SalesHome /> :
+    params.get("view") === "sales-pipeline" && lensOf(params) === "board" ? <SalesPipeline /> :
+    params.get("view") === "sales-recontact" ? <SalesRecontact /> : null;
+  if (salesTab) return <AppShell role={role} current="dhSales">{salesTab}</AppShell>;
   if (params.get("view") === "sales-deal") return <SalesDeal />;
-  if (params.get("view") === "sales-recontact") return <SalesRecontact />;
   return <ReviewWorkspace repository={repository} liveHistoryRepository={historyRepository} />;
 }

@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTabIndicator } from "@/lib/useTabIndicator";
 import "./AdminNav.css";
@@ -14,8 +13,7 @@ const ITEMS = [
 
 export function AdminNav() {
   const { pathname } = useLocation();
-  const ref = useRef<HTMLElement>(null);
-  useTabIndicator(ref, "admin");
+  const ref = useTabIndicator("admin");
   return (
     <nav ref={ref} className="admin-nav" aria-label="관리자 메뉴">
       {ITEMS.map((item) => (
