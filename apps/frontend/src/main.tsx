@@ -35,11 +35,6 @@ const AdminCosts = lazy(() =>
     default: m.AdminCosts,
   })),
 );
-const AdminGhbotTokens = lazy(() =>
-  import("./portal/pages/AdminGhbotTokens").then((m) => ({
-    default: m.AdminGhbotTokens,
-  })),
-);
 // 로그인·index는 공통 디자인 시스템와 함께 지연 로딩되는 portal 레이아웃 안에서 보인다.
 // /admin(회원 관리)은 아래 hr 레이아웃(밝은 앱 화면) 쪽이다.
 const PortalLayout = lazy(() => import("./portal/PortalLayout"));
@@ -219,7 +214,8 @@ function Root() {
                 {/* 관리자 탭 셋은 틀(사이드바) 하나를 같이 써서 탭을 옮겨도 다시 그려지지 않는다(portal/AdminLayout). */}
                 <Route element={<RequireApp app="admin"><AdminLayout /></RequireApp>}>
                   <Route path="/admin/members" element={<AdminMembers />} />
-                  <Route path="/admin/ghbot" element={<AdminGhbotTokens />} />
+                  {/* API 키 탭은 없앴다(MCP는 로그인으로 연결). 예전 주소는 회원 관리로. */}
+                  <Route path="/admin/ghbot" element={<Navigate to="/admin/members" replace />} />
                   <Route path="/admin/costs" element={<AdminCosts />} />
                 </Route>
                 {/* 대협·NUT도 그핵드인·관리자와 같은 밝은 앱 화면(테마·폰트)으로 보인다. */}
