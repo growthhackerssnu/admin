@@ -1,3 +1,4 @@
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { toast } from "sonner";
@@ -28,7 +29,6 @@ import type {
 import { PageHeader } from "@/components/ui/page-header";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useSearchParams } from "react-router-dom";
-import { useTabIndicator } from "@/lib/useTabIndicator";
 
 const TABS = [
   { id: "summary", label: "벌점·벌금" },
@@ -48,7 +48,6 @@ export default function AttendancePage() {
   const [params, setParams] = useSearchParams();
   const tab: AttendanceTab = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as AttendanceTab) : "summary";
   const recordView = tab === "list" ? "list" : "calendar";
-  const tabsRef = useTabIndicator("attendance");
   const pickTab = (next: AttendanceTab) =>
     setParams((p) => {
       const q = new URLSearchParams(p);
@@ -202,19 +201,13 @@ export default function AttendancePage() {
           title={`지각 시간이 없는 기록이 ${missing}건 있습니다. 시간을 넣기 전까지 벌점이 매겨지지 않습니다.`}
         />
       )}
-      <nav ref={tabsRef} className="nut-tabs" aria-label="출석체크 화면">
+      <TabBar indicator="attendance" label="출석체크 화면">
         {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={"nut-tab" + (tab === t.id ? " nut-tab--active" : "")}
-            aria-current={tab === t.id ? "page" : undefined}
-            onClick={() => pickTab(t.id)}
-          >
+          <TabBarItem key={t.id} active={tab === t.id} onClick={() => pickTab(t.id)}>
             {t.label}
-          </button>
+          </TabBarItem>
         ))}
-      </nav>
+      </TabBar>
       {tab === "summary" && <Summary data={data} />}
       {tab !== "summary" && (
       <section className="nut-panel" aria-labelledby="attendance-records">

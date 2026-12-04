@@ -1,4 +1,4 @@
-import { useTabIndicator } from "@/lib/useTabIndicator";
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { formatStamp } from "@/lib/date";
 import { useDhParams } from "@/dh/dhRoutes";
 import { PersonName } from "@/components/ui/person-avatar";
@@ -49,7 +49,6 @@ export default function ReviewWorkspace({
   historyMode?: "mock" | "unavailable";
   liveHistoryRepository?: HistoryRepository;
 }) {
-  const filterTabsRef = useTabIndicator("dh-review-filters");
   const [params, setParams] = useDhParams();
   const { confirm, dialog } = useConfirmation();
   const [data, setData] = useState<ReviewData>();
@@ -553,7 +552,7 @@ export default function ReviewWorkspace({
           ) : (
             <section className="rv-list">
               {tab === "review" && (
-                <div ref={filterTabsRef} className="rv-filters">
+                <TabBar indicator="dh-review-filters" label="검토 목록 필터">
                   {[
                     ["ready", "검토할 기업"],
                     ["mine", "내가 검토 중"],
@@ -561,9 +560,9 @@ export default function ReviewWorkspace({
                     ["rejected", "거절"],
                     ["all", "전체"],
                   ].map(([value, label]) => (
-                    <Button variant="outline"
+                    <TabBarItem
                       key={value}
-                      aria-pressed={filter === value}
+                      active={filter === value}
                       onClick={() => navigate({ filter: value, page: null })}
                     >
                       {label}{" "}
@@ -584,9 +583,9 @@ export default function ReviewWorkspace({
                                   ).length
                                 : candidates.length}
                       </span>
-                    </Button>
+                    </TabBarItem>
                   ))}
-                </div>
+                </TabBar>
               )}
               <div className="rv-toolbar">
                 <form

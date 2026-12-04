@@ -240,24 +240,6 @@
   border-radius: 0;
   overflow: hidden;
 }
-.rv-filters {
-  display: flex;
-  gap: 8px;
-  padding: 0;
-  flex-wrap: wrap;
-}
-.rv-filters button {
-  border: 0;
-  padding: 8px 12px;
-  background: var(--ds-gray-100);
-  font-size: var(--ds-type-body-2);
-  color: var(--ds-gray-700);
-}
-.rv-filters button[aria-pressed="true"] {
-  background: var(--ds-gray-100);
-  color: var(--ds-gray-700);
-  font-weight: 600;
-}
 .rv-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -770,21 +752,6 @@
 .rv-list {
   border: 0;
 }
-.rv-filters {
-  border-bottom: 1px solid var(--rv-line);
-  gap: 22px;
-}
-.rv-app .rv-filters button {
-  padding: 11px 0;
-  border-radius: 0;
-  background: none;
-  border-bottom: 2px solid transparent;
-}
-.rv-app .rv-filters button[aria-pressed="true"] {
-  color: var(--ds-text-strong);
-  border-bottom-color: var(--ds-text-strong);
-  background: none;
-}
 .rv-tab-count {
   font-size: var(--ds-type-caption);
   color: var(--ds-gray-700);
@@ -898,9 +865,6 @@
   .rv-health {
     flex-wrap: wrap;
     gap: 10px;
-  }
-  .rv-filters {
-    gap: 16px;
   }
   .rv-facts article {
     grid-template-columns: 1fr;

@@ -136,19 +136,6 @@ body {
   color: var(--sidebar-accent-foreground);
   box-shadow: none;
 }
-.app-shell-content :is(.hr-nav, .admin-nav) {
-  gap: var(--layout-group-gap);
-  margin-bottom: var(--layout-group-gap);
-}
-.app-shell-content :is(.hr-nav-item, .admin-nav-item) {
-  font-size: var(--ds-type-body-2);
-  font-weight: 500;
-}
-.app-shell-content :is(.hr-nav-item-current, .admin-nav-item-current) {
-  color: var(--ds-text-strong);
-  border-bottom-color: var(--ds-action-primary);
-  font-weight: 600;
-}
 .app-shell-content :is(.directory-toolbar, .filter-drawer-footer) {
   gap: var(--layout-control-gap);
 }
@@ -203,7 +190,6 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
 .ds-tab-slide > [aria-current="page"]::after,
 .ds-tab-slide > [data-state="active"]::after { display: none !important; }
 .ds-tab-slide > :is([aria-current="page"], [data-state="active"], [aria-pressed="true"]) { border-bottom-color: transparent !important; }
-.ds-tab-slide.admin-nav > [aria-current="page"], .ds-tab-slide.hr-nav > [aria-current="page"] { border-bottom-color: transparent !important; }
 
 /* 사이드바: 고른 메뉴 배경이 미끄러져 옮겨 간다(app-sidebar.tsx useSideIndicator). 메뉴 칸 자체의 고른 배경은 끄고 막대가 대신 그린다. */
 .ds-side-slide { position: relative; }
@@ -224,3 +210,50 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
 }
 .ds-side-slide [data-slot="sidebar-menu-button"][data-active="true"] { background: transparent !important; }
 .ds-side-slide [data-slot="sidebar-menu-item"] { position: relative; z-index: 1; }
+
+/* 공용 탭 줄(components/ui/tab-bar.tsx). 공용 Tabs(TabsList·TabsTrigger, components/ui/tabs.tsx)와 같은 모양:
+   글자 14px, 탭 사이 24px, 위아래 12px, 아래 1px 선. 고른 탭은 진한 글자·굵게, 밑줄은 .ds-tab-indicator가 그린다. */
+.ds-tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  margin-bottom: var(--layout-group-gap);
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+.ds-tab-bar::-webkit-scrollbar { display: none; }
+.ds-tab-bar__item {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font: 500 14px/20px var(--ds-font-family);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.ds-tab-bar__item:hover { color: var(--foreground); }
+.ds-tab-bar__item[aria-current="page"] { color: var(--foreground); font-weight: 600; }
+.ds-tab-bar__item:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--ds-radius-xs); }
+
+/* 화면 오류 안내(components/ui/screen-boundary.tsx) */
+.ds-screen-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--layout-control-gap);
+  min-height: 60vh;
+  padding: var(--layout-inset);
+  color: var(--ds-gray-700);
+  text-align: center;
+}
+.ds-screen-error h2 { margin: 0; color: var(--ds-text-strong); font-size: var(--ds-type-subtitle-1); font-weight: 600; }
+.ds-screen-error p { margin: 0; }
