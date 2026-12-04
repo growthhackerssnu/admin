@@ -75,6 +75,8 @@ export async function paginate<T>(
   params: Params,
   key: string,
   signal?: AbortSignal,
+  /** 페이지마다 지금까지 받은 개수(진행 표시용) */
+  onPage?: (count: number) => void,
 ) {
   const items: T[] = [];
   let cursor: string | undefined;
@@ -82,6 +84,7 @@ export async function paginate<T>(
     signal?.throwIfAborted();
     const page = await client.call(method, { ...params, cursor, limit: 200 });
     items.push(...((page[key] ?? []) as T[]));
+    onPage?.(items.length);
     cursor = page.response_metadata?.next_cursor || undefined;
   } while (cursor);
   return items;

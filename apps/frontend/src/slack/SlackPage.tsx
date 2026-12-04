@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { CircleAlertIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon, FolderOpenIcon, PauseIcon, SettingsIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress as ProgressBar } from "@/components/ui/progress";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   canUseFolders,
   canReadNow,
@@ -38,6 +39,9 @@ export default function SlackPage() {
   const [running, setRunning] = useState(false);
   const [fileOptions, setFileOptions] =
     useState<FileOptions>(DEFAULT_FILE_OPTIONS);
+  // 백업 시작 시각·그때 이미 끝나 있던 대화 수 — 경과·남은 시간 추정용.
+  const [startedAt, setStartedAt] = useState<number>();
+  const doneAtStart = useRef<number>();
   const abort = useRef<AbortController>();
 
   const reload = async (target = folder) =>
@@ -127,6 +131,8 @@ export default function SlackPage() {
     const controller = new AbortController();
     abort.current = controller;
     setRunning(true);
+    setStartedAt(Date.now());
+    doneAtStart.current = undefined;
     setError(undefined);
     try {
       await runExport({
@@ -137,7 +143,10 @@ export default function SlackPage() {
         fileOptions,
         signal: controller.signal,
         // 백업 중에는 폴더를 열 때 읽은 내용을 그대로 보여주고, 끝나면 다시 읽는다.
-        onProgress: setProgress,
+        onProgress: (p) => {
+          if (doneAtStart.current === undefined && p.done !== undefined) doneAtStart.current = p.done;
+          setProgress(p);
+        },
       });
       toast.success("백업을 마쳤습니다.");
     } catch (e) {
@@ -159,6 +168,7 @@ export default function SlackPage() {
       abort.current = undefined;
       setRunning(false);
       setProgress(undefined);
+      setStartedAt(undefined);
       setWaiting(0);
       await reload();
     }
@@ -167,10 +177,9 @@ export default function SlackPage() {
   const toggle = (key: FileKind | "compressPhotos", value: boolean) =>
     setFileOptions((current) => ({ ...current, [key]: value }));
 
-  const percent = progress?.total
-    ? Math.round((progress.index / progress.total) * 100)
-    : 0;
   const manifest = data?.manifest;
+  const convIds = manifest ? Object.keys(manifest.conversations) : [];
+  const convDone = manifest ? convIds.filter((id) => manifest.conversations[id].done).length : 0;
   // 탈퇴한 계정·지운 앱과의 DM은 슬랙이 channel_not_found로 막는다. 받을 방법도 없고
   // 중요한 대화도 아니라 알리지 않는다. 그 밖의 실패만 이름으로 보여준다.
   const failed = manifest
@@ -181,111 +190,120 @@ export default function SlackPage() {
         );
       })
     : [];
-  const exportButtons = !manifest ? (
-    <Button
-      type="primary"
-      disabled={!session || running}
-      onClick={() => start(false)}
-    >
-      백업 시작
-    </Button>
-  ) : manifest.finishedAt === null ? (
-    <Button
-      type="primary"
-      disabled={!session || running}
-      onClick={() => start(false)}
-    >
-      이어서 백업
-    </Button>
-  ) : (
-    <>
-      <Button
-        type="primary"
-        disabled={!session || running}
-        onClick={() => start(false)}
-      >
-        새 메시지 받기
-      </Button>
-      <Button
-        disabled={!session || running}
-        onClick={() => start(true)}
-        title="30일 넘은 스레드의 새 답글까지 받으려면 전체를 다시 받습니다."
-      >
-        전체 다시 받기
-      </Button>
-    </>
-  );
+
+  // 백업 상태 한 줄: 처음 / 중간에 멈춤(몇 개까지) / 마지막 백업 시각.
+  const status = !folder
+    ? null
+    : !manifest
+      ? { tone: "muted", text: "이 폴더에는 아직 백업이 없어요." }
+      : manifest.finishedAt === null
+        ? {
+            tone: "warning",
+            text: `지난 백업이 대화 ${convDone.toLocaleString()}/${convIds.length.toLocaleString()}개까지 받고 멈췄어요. ${session ? "이어서 받을 수 있어요." : "슬랙으로 로그인하면 이어서 받아요."}`,
+          }
+        : { tone: "ok", text: `마지막 백업 ${new Date(manifest.finishedAt).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}` };
+
+  const primary = !manifest
+    ? { label: "백업 시작", full: false }
+    : manifest.finishedAt === null
+      ? { label: "이어서 백업", full: false }
+      : { label: "새 메시지 받기", full: false };
 
   return (
     <div className="slk-page">
-      <div className="slk-toolbar">
-        <div className="slk-step">
-          <span className="slk-muted">슬랙</span>
-          {session ? (
-            <b>{session.teamName} 로그인됨</b>
-          ) : (
-            <Button loading={signingIn} onClick={signIn}>
-              슬랙으로 로그인
-            </Button>
-          )}
-        </div>
-        <div className="slk-step">
-          <span className="slk-muted">폴더</span>
-          {handle && <b>{handle.name}</b>}
-          {!handle && remembered && (
-            <Button type="primary" onClick={reopen}>
-              {remembered.name} 다시 열기
-            </Button>
-          )}
-          <Button disabled={running} onClick={openFolder}>
-            {handle || remembered ? "다른 폴더" : "폴더 열기"}
-          </Button>
-        </div>
-        {folder && <div className="slk-step">{exportButtons}</div>}
-        {manifest && (
-          <span className="slk-muted">
-            {manifest.finishedAt
-              ? `마지막 백업 ${new Date(manifest.finishedAt).toLocaleString("ko-KR")}`
-              : "백업이 끝나지 않았습니다"}
-          </span>
-        )}
-      </div>
-
-      {folder && (
-        <div className="slk-toolbar slk-options">
-          <span className="slk-muted">받을 파일</span>
-          {(
-            [
-              ["photos", "사진"],
-              ["videos", "동영상"],
-              ["files", "파일"],
-            ] as const
-          ).map(([key, label]) => (
-            <label key={key} className="flex items-center gap-2">
-              <Checkbox
-                checked={fileOptions[key]}
-                disabled={running}
-                onCheckedChange={(checked) => toggle(key, checked === true)}
-              />
-              {label}
-            </label>
-          ))}
-          <label className="flex items-center gap-2">
-            <Checkbox
-              checked={fileOptions.photos && fileOptions.compressPhotos}
-              disabled={running || !fileOptions.photos}
-              onCheckedChange={(checked) =>
-                toggle("compressPhotos", checked === true)
-              }
-            />
-            <span>
-              사진 압축 <span className="slk-muted">(WebP, 최대 2048px)</span>
-            </span>
-          </label>
-          <span className="slk-muted">
-            빼거나 다시 넣은 파일 종류는 이후에 받는 메시지부터 적용됩니다.
-          </span>
-        </div>
+      {!folder ? (
+        <section className="slk-card slk-setup" aria-label="시작하기">
+          <h2>시작하기</h2>
+          <ol className="slk-steps">
+            <li>
+              <span className="slk-step-num">1</span>
+              <div>
+                <b>백업 폴더</b>
+                <p>내 컴퓨터에 백업을 저장할 폴더예요. 예전 백업을 보기만 할 때는 이것만 있으면 돼요.</p>
+              </div>
+              {remembered ? (
+                <div className="slk-step-actions">
+                  <Button type="primary" onClick={reopen}>
+                    {remembered.name} 다시 열기
+                  </Button>
+                  <Button onClick={openFolder}>다른 폴더</Button>
+                </div>
+              ) : (
+                <Button type="primary" icon={<FolderOpenIcon size={16} />} onClick={openFolder}>
+                  폴더 열기
+                </Button>
+              )}
+            </li>
+            <li>
+              <span className="slk-step-num">2</span>
+              <div>
+                <b>슬랙 로그인</b>
+                <p>새로 받거나 새 메시지를 받을 때만 필요해요. 토큰은 이 화면에만 있고 저장하지 않아요.</p>
+              </div>
+              {session ? (
+                <span className="slk-done"><CheckIcon size={16} /> {session.teamName}</span>
+              ) : (
+                <Button loading={signingIn} onClick={signIn}>슬랙으로 로그인</Button>
+              )}
+            </li>
+          </ol>
+        </section>
+      ) : (
+        <section className="slk-card slk-bar" aria-label="백업 상태">
+          <div className="slk-bar-info">
+            <span className="slk-folder"><FolderOpenIcon size={16} /> {handle?.name}</span>
+            {manifest && <span className="slk-team-name">{manifest.team.name}</span>}
+            {status && <span className={`slk-status slk-status--${status.tone}`}>{status.text}</span>}
+          </div>
+          <div className="slk-bar-actions">
+            {!session ? (
+              <Button type={manifest?.finishedAt === null || !manifest ? "primary" : "default"} loading={signingIn} onClick={signIn}>
+                슬랙으로 로그인
+              </Button>
+            ) : (
+              <>
+                <Button type="primary" disabled={running} onClick={() => start(primary.full)}>
+                  {primary.label}
+                </Button>
+                {manifest?.finishedAt && (
+                  <Button disabled={running} onClick={() => start(true)} title="30일 넘은 스레드의 새 답글까지 받으려면 전체를 다시 받아요.">
+                    전체 다시 받기
+                  </Button>
+                )}
+              </>
+            )}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button icon={<SettingsIcon size={16} />} aria-label="받을 파일 설정">받을 파일</Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="slk-file-options">
+                <b>받을 파일</b>
+                {(
+                  [
+                    ["photos", "사진"],
+                    ["videos", "동영상"],
+                    ["files", "그 밖의 파일"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key}>
+                    <Checkbox checked={fileOptions[key]} disabled={running} onCheckedChange={(checked) => toggle(key, checked === true)} />
+                    {label}
+                  </label>
+                ))}
+                <label>
+                  <Checkbox
+                    checked={fileOptions.photos && fileOptions.compressPhotos}
+                    disabled={running || !fileOptions.photos}
+                    onCheckedChange={(checked) => toggle("compressPhotos", checked === true)}
+                  />
+                  사진 압축 <small>(WebP, 최대 2048px)</small>
+                </label>
+                <small>바꾼 설정은 이후에 받는 메시지부터 적용돼요.</small>
+              </PopoverContent>
+            </Popover>
+            <Button disabled={running} onClick={openFolder}>다른 폴더</Button>
+          </div>
+        </section>
       )}
 
       {error && (
@@ -303,22 +321,7 @@ export default function SlackPage() {
         </Alert>
       )}
 
-      {running && progress && (
-        <div className="slk-progress">
-          <span className="slk-progress-bar">
-            <ProgressBar value={percent} aria-label="백업 진행률" />
-            <span>{percent}%</span>
-          </span>
-          <span>
-            {progress.phase === "meta"
-              ? progress.name
-              : `${progress.index}/${progress.total} ${progress.name}`}{" "}
-            · 메시지 {progress.messages.toLocaleString()}개
-            {waiting > 0 && ` · 슬랙 요청 한도로 ${waiting}초 기다리는 중`}
-          </span>
-          <Button onClick={() => abort.current?.abort()}>멈추기</Button>
-        </div>
-      )}
+      {running && <BackupProgress progress={progress} waiting={waiting} startedAt={startedAt} doneAtStart={doneAtStart.current} onStop={() => abort.current?.abort()} />}
 
       {!!failed.length && !running && (
         <Alert variant="warning">
@@ -335,31 +338,58 @@ export default function SlackPage() {
         </Alert>
       )}
 
-      {!folder ? (
-        <div className="slk-empty">
-          <h2>시작하기</h2>
-          <ol>
-            <li>
-              예전 백업을 보기만 하려면 그 폴더를 엽니다 — 슬랙 로그인은 필요 없고,
-              다음부터는 이 브라우저가 폴더를 기억합니다
-            </li>
-            <li>새로 받거나 새 메시지를 받으려면 슬랙으로 로그인</li>
-            <li>
-              백업 시작 — 다시 열면 끊긴 곳부터 이어서 하거나 새 메시지만
-              받습니다
-            </li>
-          </ol>
+      {folder && (data ? <Viewer data={data} /> : !running && (
+        <div className="slk-card slk-empty">
+          <p>이 폴더에는 백업이 없어요. 슬랙으로 로그인한 뒤 백업 시작을 누르세요.</p>
         </div>
-      ) : data ? (
-        <Viewer data={data} />
-      ) : (
-        <div className="slk-empty">
-          <p>
-            이 폴더에는 백업이 없어요. 슬랙으로 로그인한 뒤 백업 시작을
-            누르세요.
-          </p>
-        </div>
-      )}
+      ))}
     </div>
+  );
+}
+
+const minutes = (ms: number) => {
+  const m = Math.round(ms / 60000);
+  return m < 1 ? "1분 안" : m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간 ${m % 60}분`;
+};
+
+// 백업 진행: 전체 %(끝난 대화 ÷ 전체), 지금 받는 대화와 하는 일, 받은 메시지·파일 수, 경과·남은 시간.
+// 남은 시간은 이번에 끝낸 대화 속도로 어림한다(대화마다 크기가 달라 대략이다).
+export function BackupProgress({ progress, waiting, startedAt, doneAtStart, onStop }: { progress?: Progress; waiting: number; startedAt?: number; doneAtStart?: number; onStop: () => void }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const total = progress?.total ?? 0;
+  const done = progress?.done ?? 0;
+  const percent = progress?.phase === "done" ? 100 : total ? Math.min(99, Math.floor((done / total) * 100)) : 0;
+  const elapsed = startedAt ? now - startedAt : 0;
+  const finishedNow = done - (doneAtStart ?? done);
+  const remaining = finishedNow >= 3 && elapsed > 20_000 ? ((total - done) * elapsed) / finishedNow : undefined;
+  const what =
+    !progress || progress.phase === "meta"
+      ? progress?.name ? `${progress.name} 정리하는 중` : "준비하는 중"
+      : progress.phase === "done"
+        ? "마무리하는 중"
+        : `${progress.name} — ${progress.step ?? "메시지"} 받는 중`;
+  return (
+    <section className="slk-card slk-progress" aria-label="백업 진행" aria-live="polite">
+      <div className="slk-progress-head">
+        <b>백업하는 중</b>
+        <span className="slk-progress-percent">{percent}%</span>
+        <Button icon={<PauseIcon size={16} />} onClick={onStop}>멈추기</Button>
+      </div>
+      <ProgressBar value={percent} aria-label="백업 진행률" />
+      <p className="slk-progress-what">{what}</p>
+      <dl className="slk-progress-stats">
+        <div><dt>대화</dt><dd>{total ? `${done.toLocaleString()} / ${total.toLocaleString()}` : "—"}</dd></div>
+        <div><dt>메시지</dt><dd>{(progress?.messages ?? 0).toLocaleString()}</dd></div>
+        <div><dt>파일</dt><dd>{(progress?.files ?? 0).toLocaleString()}</dd></div>
+        <div><dt>경과</dt><dd>{minutes(elapsed)}</dd></div>
+        <div><dt>남은 시간</dt><dd>{remaining ? `약 ${minutes(remaining)}` : "계산 중"}</dd></div>
+      </dl>
+      {waiting > 0 && <p className="slk-progress-wait">슬랙 요청 한도로 {waiting}초 기다리는 중이에요. 멈춘 게 아니에요.</p>}
+      <p className="slk-progress-note">창을 닫거나 멈춰도 받은 데까지는 저장돼요. 다음에 이어서 받을 수 있어요.</p>
+    </section>
   );
 }

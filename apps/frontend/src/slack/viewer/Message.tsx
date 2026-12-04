@@ -132,10 +132,14 @@ export function Avatar({
 }) {
   const url = useFileUrl(data.folder, avatarPaths(data, message));
   const className = `slk-avatar${small ? " slk-avatar-small" : ""}`;
+  // 사진이 없으면 이름 첫 글자(다른 화면의 동그란 아바타와 같게).
+  const name = message.user ? userName(data, message.user) : (message.bot_id && data.bots.get(message.bot_id)?.name) || "";
   return url ? (
     <img className={className} src={url} alt="" />
   ) : (
-    <span className={`${className} slk-avatar-empty`} />
+    <span className={`${className} slk-avatar-empty`} aria-hidden>
+      {name.slice(0, 1).toUpperCase()}
+    </span>
   );
 }
 
