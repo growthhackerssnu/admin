@@ -162,7 +162,7 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
         {board.questData.map((d) => (
           <li key={d.path}>
             <FileTextIcon className="size-4" aria-hidden />
-            <TrackTag className="ml-1.5">{d.track ?? "공통"}</TrackTag>
+            <TrackTag className="ml-2">{d.track ?? "공통"}</TrackTag>
             {d.name}
             <span className="recruit-sub">{d.size > 1024 * 1024 ? `${(d.size / 1024 / 1024).toFixed(1)}MB` : `${Math.ceil(d.size / 1024)}KB`}</span>
             {canEdit && (

@@ -1,3 +1,4 @@
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -80,7 +81,7 @@ export function AvailabilityPane({ board, token, onSaved }: { board: RecruitBoar
   return (
     <div className="av">
       {lead && (
-        <div className="recruit-views" role="tablist">
+        <SegmentedTabs indicator="recruit-availability-who" className="recruit-views">
           {(
             [
               ["interviewer", "면접관"],
@@ -91,7 +92,7 @@ export function AvailabilityPane({ board, token, onSaved }: { board: RecruitBoar
               {label}
             </button>
           ))}
-        </div>
+        </SegmentedTabs>
       )}
       {who === "interviewer" ? <InterviewerAvailability board={board} token={token} onSaved={onSaved} /> : <ApplicantAvailability board={board} token={token} onSaved={onSaved} />}
     </div>

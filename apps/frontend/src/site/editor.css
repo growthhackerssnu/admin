@@ -168,3 +168,6 @@
 }
 /* 페이지 변경 탭 미리보기: 화면 높이를 채운다(크기를 JS로 정하는 편집기 미리보기와 달리 고정). */
 .pr-publish__frame { width: 100%; height: calc(100dvh - 240px); min-height: 420px; border-radius: var(--ds-radius-lg); }
+/* 프로젝트 변경 요청 줄: 기업 로고 + 이름 + 요청자 */
+.pr-request-head { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pr-request-logo { width: 56px; height: 32px; flex: none; border: 1px solid var(--ds-gray-200); border-radius: var(--ds-radius-sm); background: #fff; object-fit: contain; }

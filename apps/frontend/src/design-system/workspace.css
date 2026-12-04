@@ -27,29 +27,31 @@
 .dw-sidebar-group-count { margin-left: auto; padding: 0 6px; border-radius: var(--ds-radius-md); background: var(--ds-action-primary); color: var(--primary-foreground); font-size: 11px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .dw-sidebar-dot { display: none; position: absolute; top: 5px; left: 21px; width: 8px; height: 8px; border-radius: 50%; background: var(--ds-action-primary); box-shadow: 0 0 0 2px var(--sidebar); pointer-events: none; }
 [data-collapsible="icon"] .dw-sidebar-dot, .dw-sidebar-dot--always { display: block; }
-.dw-status { min-height: 23px; gap: 6px; padding: 2px 8px; border-color: var(--ds-gray-300); background: var(--background); color: var(--ds-text-strong); font: 500 var(--ds-type-caption)/1.4 var(--ds-font-family); }
-.dw-status::before { content: ""; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--ds-gray-500); }
-.dw-status[data-tone="info"]::before { background: var(--ds-info); }
-.dw-status[data-tone="success"]::before { background: color-mix(in srgb, var(--ds-success) 70%, #285e16); }
-.dw-status[data-tone="warning"]::before { background: color-mix(in srgb, var(--ds-warning) 65%, #8a6200); }
-.dw-status[data-tone="danger"]::before { background: var(--ds-danger); }
+/* 상태·분류 칩(WorkspaceStatus·AppTag): 테두리·점 없이 뜻 색을 옅게 깐 작은 라벨. 회색 기본, 파랑 정보, 초록 완료·승인, 주황 대기·주의, 빨강 반려·문제. */
+.dw-status { height: 20px; min-height: 0; gap: 4px; padding: 0 7px; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--ds-gray-500) 13%, transparent); color: var(--ds-gray-800); font: 500 12px/20px var(--ds-font-family); }
+.dw-status[data-tone="info"] { background: color-mix(in srgb, var(--ds-info) 14%, transparent); color: var(--ds-info-foreground); }
+.dw-status[data-tone="success"] { background: color-mix(in srgb, var(--ds-success) 16%, transparent); color: var(--ds-success-foreground); }
+.dw-status[data-tone="warning"] { background: color-mix(in srgb, var(--ds-warning) 18%, transparent); color: var(--ds-warning-foreground); }
+.dw-status[data-tone="danger"] { background: color-mix(in srgb, var(--ds-danger) 12%, transparent); color: var(--ds-danger-foreground); }
 .dw-notice { margin: 0; padding: var(--layout-control-gap) var(--layout-inset); background: var(--background); color: var(--ds-gray-700); font-size: var(--ds-type-caption); border-bottom: 1px solid var(--border); }
 .dw-notice[role="alert"] { color: var(--ds-action-reject); }
 .dw-select-content { font: var(--ds-type-body-2)/1.5 var(--ds-font-family); border-color: var(--border); }
 .dw-field-error { font-size: var(--ds-type-caption); color: var(--destructive); }
 .ds-nav-avatar { width: 18px; height: 18px; flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ds-brand-100) 15%, transparent); }
 
-/* 처리할 일 개수 배지(탭·목록 옆 숫자). 모든 화면이 이 하나를 쓴다 — 색은 사이드바 배지와 같은 파랑. */
+/* 처리할 일 개수 배지(탭·목록 옆 숫자). 모든 화면이 이 하나를 쓴다 — 사이드바 배지와 같은 색·크기의 작은 알약(18px, 11px 글자). */
 .ds-count-badge {
-  display: inline-block;
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: var(--ds-radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
   background: var(--ds-action-primary);
   color: var(--primary-foreground);
-  font-size: var(--ds-type-caption);
+  font-size: 11px;
   font-weight: 600;
-  line-height: 20px;
-  text-align: center;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
