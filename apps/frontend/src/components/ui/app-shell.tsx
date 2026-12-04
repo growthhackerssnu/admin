@@ -1,6 +1,9 @@
 import {
   createContext,
+  useCallback,
   useContext,
+  useLayoutEffect,
+  useState,
   type ReactNode,
 } from "react";
 import type { AppKey, Role } from "@dhbot/ui-shell";
@@ -13,6 +16,32 @@ export const AppRoleContext = createContext<Role>("acting");
 // 이미 바깥에서 AppShell이 그려져 있으면(탭끼리 오가는 화면 묶음: 수주 관리·관리자) 안쪽 AppShell은 내용만 그린다.
 // 그러면 탭을 옮겨도 사이드바·틀이 그대로 남고 본문만 바뀐다(지원자 검토 탭처럼 깜빡이지 않게).
 const InsideShell = createContext(false);
+// 앱 화면 전체가 같이 쓰는 틀(ShellHost, HrLayout). 화면 안의 AppShell은 내용만 그리고 사이드바에 필요한 값(role·current)만 여기에 알린다.
+// 그래서 앱 사이(예: NUT → 수주 관리)를 옮겨도 사이드바·틀이 그대로 남고 본문만 바뀐다.
+type ShellState = { role: Role; current: AppKey };
+const ShellHostContext = createContext<((next: ShellState) => void) | null>(null);
+
+export function ShellHost({ children }: { children: ReactNode }) {
+  const [shell, setShell] = useState<ShellState | null>(null);
+  const report = useCallback(
+    (next: ShellState) => setShell((prev) => (prev && prev.role === next.role && prev.current === next.current ? prev : next)),
+    [],
+  );
+  return (
+    <ShellHostContext.Provider value={report}>
+      <InsideShell.Provider value>
+        <SidebarProvider className="ds-workspace app-shell-layout">
+          {/* 처음 화면이 알리기 전(로딩·권한 안내)에는 사이드바 없이. 한 번 그린 뒤로는 다음 화면이 알릴 때까지 그대로 둔다. */}
+          {shell && <AppSidebar role={shell.role} current={shell.current} />}
+          <div className="app-shell-content">
+            <ShellToolbar />
+            {children}
+          </div>
+        </SidebarProvider>
+      </InsideShell.Provider>
+    </ShellHostContext.Provider>
+  );
+}
 export function useAppRole() {
   return useContext(AppRoleContext);
 }
@@ -47,6 +76,11 @@ export function AppShell({
   children: ReactNode;
 }) {
   const nested = useContext(InsideShell);
+  const report = useContext(ShellHostContext);
+  // 그리기 전에 알려서(레이아웃 이펙트) 사이드바가 같은 프레임에 바뀐다.
+  useLayoutEffect(() => {
+    report?.({ role, current });
+  }, [report, role, current]);
   if (nested) return <>{children}</>;
   return (
     <InsideShell.Provider value>

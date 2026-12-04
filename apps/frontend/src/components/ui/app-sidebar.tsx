@@ -44,7 +44,7 @@ import {
   SidebarFooter,
   SidebarRail,
 } from "./sidebar";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { SidebarAccount, useAccount } from "./sidebar-account";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
@@ -236,6 +236,47 @@ function readClosedGroups(): string[] {
   }
 }
 
+// 고른 메뉴의 배경이 다음 메뉴로 미끄러져 간다(탭 밑줄과 같은 곡선). 사이드바는 화면을 옮겨도 그대로 남으므로(ShellHost)
+// data-active가 바뀌는 것만 보고 옮긴다. 메뉴 칸 자체의 고른 배경은 .ds-side-slide가 끈다(layout.css).
+function useSideIndicator() {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const box = anchor?.parentElement;
+    if (!box) return;
+    box.classList.add("ds-side-slide");
+    const bar = document.createElement("span");
+    bar.className = "ds-side-indicator";
+    bar.setAttribute("aria-hidden", "true");
+    box.prepend(bar);
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let shown = false;
+    const place = (animate: boolean) => {
+      const active = box.querySelector<HTMLElement>('[data-slot="sidebar-menu-button"][data-active="true"]');
+      if (!active) return void (bar.style.opacity = "0");
+      const a = active.getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      bar.style.transition = animate && shown && !reduce ? "" : "none";
+      bar.style.opacity = "1";
+      bar.style.width = `${a.width}px`;
+      bar.style.height = `${a.height}px`;
+      bar.style.transform = `translate(${a.left - b.left + box.scrollLeft}px, ${a.top - b.top + box.scrollTop}px)`;
+      shown = true;
+    };
+    place(false);
+    const mo = new MutationObserver(() => place(true));
+    mo.observe(box, { subtree: true, attributes: true, attributeFilter: ["data-active"], childList: true });
+    const ro = new ResizeObserver(() => place(false));
+    ro.observe(box);
+    return () => {
+      mo.disconnect();
+      ro.disconnect();
+      bar.remove();
+      box.classList.remove("ds-side-slide");
+    };
+  }, [anchor]);
+  return setAnchor;
+}
+
 export function AppSidebar({
   role = "acting",
   current,
@@ -252,6 +293,7 @@ export function AppSidebar({
 }) {
   // 슬랙 백업(19기 이후 알럼나이)·운영팀 직책(대협·PR 팀 화면)은 /me에서 읽는다.
   const { slackBackup, opsRoles } = useNavAccess(role);
+  const setSlideAnchor = useSideIndicator();
   // 갈 화면이 하나뿐인 알럼나이도 사이드바를 그린다 — 계정·테마·로그아웃이 모든 화면에서 같은 자리에 있게.
   const content = (
     <>
@@ -265,6 +307,7 @@ export function AppSidebar({
         <SidebarBrand />
       )}
       <SidebarContent>
+        <span ref={setSlideAnchor} hidden />
         {appearance === "rail" ? (
           <SidebarGroup>
             <SidebarGroupLabel>워크스페이스</SidebarGroupLabel>

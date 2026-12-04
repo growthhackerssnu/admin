@@ -49,13 +49,22 @@ function initialView(section: NutSection): View {
 }
 
 const NEW_PERIOD = "__new-period";
+// 마지막으로 받은 NUT 데이터. 다른 앱에 갔다 와도 뼈대(스켈레톤) 대신 이걸 먼저 그리고 뒤에서 새로 받는다.
+let cached: FinanceOverview | null = null;
+const cachedFor = () => {
+  const asked = new URLSearchParams(window.location.search).get("period");
+  return cached && (!asked || asked === cached.period.id) ? cached : null;
+};
 
 export default function App({ section = "status" }: { section?: NutSection }) {
   const tabsRef = useTabIndicator(`nut-${section}`);
   const navigate = useNavigate();
-  const [data, setData] = useState<FinanceOverview | null>(null);
+  const [data, setData] = useState<FinanceOverview | null>(cachedFor);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<View | null>(() => (cachedFor() ? initialView(section) : null));
+  useEffect(() => {
+    if (data) cached = data;
+  }, [data]);
   const [creatingPeriod, setCreatingPeriod] = useState(false);
 
   const load = useCallback(async (periodId?: string) => {
