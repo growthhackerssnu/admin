@@ -850,7 +850,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                 − 매입세액
                 <span className="nut-hint">
                   {period.inputTaxManual
-                    ? <>직접 입력 (자동 계산 <LiveNumber>{money(period.inputTaxAuto)}</LiveNumber>)</>
+                    ? <>직접 입력</>
                     : <>자동: 공제 가능 지출 <LiveNumber>{money(period.inputTaxSpend)}</LiveNumber> (<LiveNumber value={period.inputTaxCount} unit="건" />: 법인카드 + 세금계산서 받은 건) × 10/110</>}
                 </span>
               </dt>

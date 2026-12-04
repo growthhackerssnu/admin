@@ -370,6 +370,8 @@ export interface FinanceOverview {
     closedSaved: number;
     overrun: number;
     closing: number;
+    // 예산안 기준 잔액 → 지금 기준 예상 잔액: 무엇 때문에 얼마(+ 늘림, − 줄임). 합치면 두 잔액의 차이와 같다.
+    bridge?: { key: string; label: string; amount: number }[];
     // 프로젝트 계약: + toReceive − toPay(= vat + payout − paidOut).
     // vatInBudget: 예산에 '부가세' 줄이 있어 부가세는 그 줄(남은 예산)로 빠진다 — 여기 vat는 0.
     contracts: { toReceive: number; vat: number; vatInBudget?: boolean; payout: number; payoutInBudget?: boolean; paidOut: number; toPay: number };

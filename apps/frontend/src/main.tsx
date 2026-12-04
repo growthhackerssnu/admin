@@ -215,7 +215,7 @@ function Root() {
                 <Route path="/projects/*" element={<PrefixRedirect from="/projects" to="/dh/projects" />} />
                 <Route path="/admin" element={<PrefixRedirect from="/admin" to="/admin/members" />} />
                 {/* 관리자 탭 셋은 틀(사이드바) 하나를 같이 써서 탭을 옮겨도 다시 그려지지 않는다(portal/AdminLayout). */}
-                <Route element={<AdminLayout />}>
+                <Route element={<RequireApp app="admin"><AdminLayout /></RequireApp>}>
                   <Route path="/admin/members" element={<AdminMembers />} />
                   <Route path="/admin/ghbot" element={<AdminGhbotTokens />} />
                   <Route path="/admin/costs" element={<AdminCosts />} />

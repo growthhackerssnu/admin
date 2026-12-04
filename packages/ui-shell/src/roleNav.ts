@@ -193,7 +193,7 @@ export const TEAM_APPS: Partial<Record<AppKey, readonly OpsRole[]>> = {
 /** 팀 화면을 누가 쓰는지(권한 없음 안내 문구). */
 export function appAudience(app: AppKey): string {
   const roles = TEAM_APPS[app];
-  if (!roles) return app === "admin" ? "관리자" : "활동 중인 학회원";
+  if (!roles) return app === "admin" ? "관리자·회장단" : "활동 중인 학회원";
   if (roles.includes("treasurer")) return "회장단·총무";
   return roles[0]!.startsWith("external") ? "대외협력팀" : roles[0]!.startsWith("pr") ? "PR팀" : "HR팀";
 }
@@ -213,6 +213,8 @@ export function reachableApps(
       : role === "acting"
         ? [
             "mypage",
+            // 회장·부회장은 마이페이지 아래 관리자 화면(회원 관리·API 키·비용)도 쓴다.
+            ...(opsRoles.some((r) => r === "president" || r === "vice_president") ? (["admin"] as AppKey[]) : []),
             ...ACTING_APPS.filter(
               (app) =>
                 (!TEAM_APPS[app] || TEAM_APPS[app]!.some((r) => opsRoles.includes(r))) &&
