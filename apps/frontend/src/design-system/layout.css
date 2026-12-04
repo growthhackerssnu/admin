@@ -211,7 +211,7 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
 .ds-side-slide [data-slot="sidebar-menu-button"][data-active="true"] { background: transparent !important; }
 .ds-side-slide [data-slot="sidebar-menu-item"] { position: relative; z-index: 1; }
 
-/* 공용 탭 줄(components/ui/tab-bar.tsx). 공용 Tabs(TabsList·TabsTrigger, components/ui/tabs.tsx)와 같은 모양:
+/* 공용 탭 줄(components/ui/tab-bar.tsx). 링크 탭이 화면별 링크 색(.sales-page a 등)에 물들지 않게 선택자를 한 단계 높였다. 공용 Tabs(TabsList·TabsTrigger, components/ui/tabs.tsx)와 같은 모양:
    글자 14px, 탭 사이 24px, 위아래 12px, 아래 1px 선. 고른 탭은 진한 글자·굵게, 밑줄은 .ds-tab-indicator가 그린다. */
 .ds-tab-bar {
   display: flex;
@@ -224,7 +224,7 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   box-shadow: inset 0 -1px 0 var(--border);
 }
 .ds-tab-bar::-webkit-scrollbar { display: none; }
-.ds-tab-bar__item {
+.ds-tab-bar > .ds-tab-bar__item {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -239,9 +239,9 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   cursor: pointer;
   transition: color 0.15s;
 }
-.ds-tab-bar__item:hover { color: var(--foreground); }
-.ds-tab-bar__item[aria-current="page"] { color: var(--foreground); font-weight: 600; }
-.ds-tab-bar__item:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--ds-radius-xs); }
+.ds-tab-bar > .ds-tab-bar__item:hover { color: var(--foreground); }
+.ds-tab-bar > .ds-tab-bar__item[aria-current="page"] { color: var(--foreground); font-weight: 600; }
+.ds-tab-bar > .ds-tab-bar__item:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--ds-radius-xs); }
 
 /* 화면 오류 안내(components/ui/screen-boundary.tsx) */
 .ds-screen-error {

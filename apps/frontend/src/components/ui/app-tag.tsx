@@ -10,6 +10,7 @@ const tones: Record<string, WorkspaceTone> = {
   warning: "warning",
   blue: "info",
   processing: "info",
+  strong: "strong",
 };
 export type AppTagProps = {
   color?: string;
