@@ -256,7 +256,7 @@ export default function Publish() {
                   새 창
                 </Button>
               </div>
-              <iframe key={url} className="pr-editor__preview" title="홈페이지 미리보기" src={url} />
+              <iframe key={url} className="pr-editor__preview pr-publish__frame" title="홈페이지 미리보기" src={url} />
             </section>
           </div>
         )}

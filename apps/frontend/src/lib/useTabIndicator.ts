@@ -5,16 +5,20 @@ import { useLayoutEffect, useState } from "react";
 // 탭을 누르면 화면이 통째로 바뀌어 탭 줄도 새로 그려지므로, 탭 줄 이름(key)마다 마지막 위치를 기억해 두고
 // 새로 그려지면 그 자리에서 출발한다. 각 탭의 원래 밑줄은 .ds-tab-slide가 숨긴다(design-system/layout.css).
 const last = new Map<string, { x: number; w: number }>();
-const ACTIVE = '[aria-current="page"], [data-state="active"], [aria-pressed="true"]';
+const ACTIVE = '[aria-current="page"], [data-state="active"], [data-state="on"], [aria-pressed="true"]';
 
-/** 탭 줄 요소에 ref={돌려준 함수}로 붙인다. 탭 줄이 나중에 그려져도(조건부) 그때 붙는다. */
-export function useTabIndicator(key: string) {
+/**
+ * 탭 줄 요소에 ref={돌려준 함수}로 붙인다. 탭 줄이 나중에 그려져도(조건부) 그때 붙는다.
+ * pill: 밑줄 대신 고른 칸 전체를 덮는 알약(세그먼트 컨트롤, ToggleGroup type="single").
+ */
+export function useTabIndicator(key: string, { pill = false }: { pill?: boolean } = {}) {
   const [nav, setNav] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!nav) return;
-    nav.classList.add("ds-tab-slide");
+    const slide = pill ? "ds-seg-slide" : "ds-tab-slide";
+    nav.classList.add(slide);
     const bar = document.createElement("span");
-    bar.className = "ds-tab-indicator";
+    bar.className = pill ? "ds-seg-indicator" : "ds-tab-indicator";
     bar.setAttribute("aria-hidden", "true");
     nav.appendChild(bar);
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -27,6 +31,10 @@ export function useTabIndicator(key: string) {
       bar.style.opacity = "1";
       bar.style.width = `${pos.w}px`;
       bar.style.transform = `translateX(${pos.x}px)`;
+      if (pill) {
+        bar.style.top = `${active.offsetTop}px`;
+        bar.style.height = `${active.offsetHeight}px`;
+      }
       last.set(key, pos);
     };
 
@@ -55,7 +63,8 @@ export function useTabIndicator(key: string) {
       mo.disconnect();
       ro.disconnect();
       bar.remove();
+      nav.classList.remove(slide);
     };
-  }, [nav, key]);
+  }, [nav, key, pill]);
   return setNav;
 }

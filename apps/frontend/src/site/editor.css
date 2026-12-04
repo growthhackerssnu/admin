@@ -178,3 +178,5 @@
   .pr-doc-dialog__side .pr-image-preview { max-height: 72px; }
   .pr-doc-dialog__bar { padding-left: 16px; }
 }
+/* 페이지 변경 탭 미리보기: 화면 높이를 채운다(크기를 JS로 정하는 편집기 미리보기와 달리 고정). */
+.pr-publish__frame { width: 100%; height: calc(100dvh - 240px); min-height: 420px; border-radius: var(--ds-radius-lg); }
