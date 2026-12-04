@@ -5,12 +5,12 @@ set -e
 cd "$(dirname "$0")"
 VERSION=$(node -p 'require("./package.json").version')
 APP="dist/GH Admin.app"
-rm -rf dist && mkdir -p dist
+rm -rf "$APP" && mkdir -p dist
 cp -R node_modules/electron/dist/Electron.app "$APP"
 
 # 앱 파일
 mkdir -p "$APP/Contents/Resources/app"
-cp main.js package.json "$APP/Contents/Resources/app/"
+cp main.js package.json build/icon.png "$APP/Contents/Resources/app/"
 rm -f "$APP/Contents/Resources/default_app.asar"
 
 # 이름·아이콘(파일 이름은 영어, 보이는 이름은 한글)

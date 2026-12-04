@@ -1,4 +1,4 @@
-// GH 어드민 데스크톱(맥). admin.ghsnu.com을 앱 창으로 연다 — Notion 데스크톱처럼 앱스토어 없이 .dmg로 나눠 준다.
+// GH 어드민 데스크톱(맥·윈도우). admin.ghsnu.com을 앱 창으로 연다 — Notion 데스크톱처럼 앱스토어 없이 .dmg로 나눠 준다.
 // 화면은 웹과 같다(배포하면 앱도 바로 바뀐다). 앱이 하는 일: 독 아이콘·별도 창, 로그인 유지, 창 크기 기억,
 // 바깥 링크는 기본 브라우저로, 맥 단축키(⌘C/⌘V, ⌘[ ⌘], ⌘R).
 const { app, BrowserWindow, Menu, shell, session } = require("electron");
@@ -30,6 +30,8 @@ function createWindow() {
     minHeight: 500,
     title: "GH 어드민",
     backgroundColor: "#0f1115",
+    // 윈도우: 작업 표시줄·창 아이콘(맥은 앱 번들 아이콘을 쓴다). 메뉴 줄은 Alt를 누를 때만.
+    ...(process.platform === "darwin" ? {} : { icon: path.join(__dirname, "icon.png"), autoHideMenuBar: true }),
     webPreferences: { partition: "persist:gh", contextIsolation: true, sandbox: true },
   });
   win.webContents.setUserAgent(userAgent());
@@ -59,7 +61,7 @@ function menu() {
   const current = () => BrowserWindow.getFocusedWindow();
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { role: "appMenu" },
+      ...(process.platform === "darwin" ? [{ role: "appMenu" }] : [{ label: "파일", submenu: [{ role: "quit", label: "끝내기" }] }]),
       { role: "editMenu" },
       {
         label: "보기",
