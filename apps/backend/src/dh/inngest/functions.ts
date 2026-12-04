@@ -27,6 +27,7 @@ import {
   progressableSearchRunIds,
 } from "./searchRunOrchestrator";
 import { prisma } from "@/lib/prisma";
+import { sendRecontactDigest } from "@/dh/lib/crm/recontactReminder";
 import { collectStartupRecipe } from "./collectStartupRecipe";
 import { collectTips } from "./collectTips";
 import { pushEngagementToNotion, syncNotionPipelineCron } from "./notionPipeline";
@@ -198,7 +199,15 @@ export const queueHumanReviewResearch = inngest.createFunction(
   },
 );
 
+// 00:00 UTC = 09:00 KST: 오늘 재연락하기로 한 기업을 대외협력팀장에게 슬랙 DM(recontactReminder.ts).
+export const recontactDigestDaily = inngest.createFunction(
+  { id: "recontact-digest-daily", retries: 2 },
+  { cron: "0 0 * * *" },
+  async ({ step }) => step.run("send-recontact-digest", () => sendRecontactDigest()),
+);
+
 export const inngestFunctions = [
+  recontactDigestDaily,
   collectStartupRecipeDaily,
   collectTipsDaily,
   queueHumanReviewResearch,
