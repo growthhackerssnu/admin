@@ -16,7 +16,7 @@ import {
   SidebarMenuItem,
 } from "./sidebar";
 import { RoundAvatar } from "./person-avatar";
-import { ViewAsHover } from "./view-as";
+import { MemberPicker, ViewAsSubMenu } from "./view-as";
 import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
 import "./sidebar-account.css";
 
@@ -126,6 +126,7 @@ async function switchToOtherAccount() {
 /** 사이드바 맨 아래 한 줄: 로그인한 계정 · 화면 테마 · 로그아웃. 모든 앱 화면이 같은 자리에서 쓴다. */
 export function SidebarAccount({ role }: { role: Role }) {
   const account = useAccount();
+  const [pickingMember, setPickingMember] = useState(false);
   const others = useOtherAccounts(account?.email);
   // 누를 때마다 지금 보이는 것의 반대로(라이트 ↔ 다크). 예전엔 라이트 → 다크 → 시스템을 돌아서,
   // OS가 다크면 다크 → 시스템이 화면상 그대로라 두 번 눌러야 바뀌었다. 처음(아무것도 안 고름)은 시스템을 따른다.
@@ -136,8 +137,8 @@ export function SidebarAccount({ role }: { role: Role }) {
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>
-        {/* 진짜 admin만: 계정 줄 위에 "다른 권한으로 보기"(다른 권한으로 보는 중이면 role이 바뀌어 안 보이고, 화면 아래 막대로 돌아간다). */}
-        {role === "admin" && <ViewAsHover />}
+        {/* 진짜 admin만: 계정 메뉴 안의 "다른 권한으로 보기"에서 고른 회원 찾기 창(다른 권한으로 보는 중이면 role이 바뀌어 안 보이고, 화면 아래 막대로 돌아간다). */}
+        {role === "admin" && <MemberPicker open={pickingMember} onOpenChange={setPickingMember} />}
         <div className="ds-account">
           {/* 계정(아바타·이름)을 누르면 메뉴: 지금 이메일 · 다른 계정으로 로그인 · 로그아웃. */}
           <DropdownMenu>
@@ -178,6 +179,13 @@ export function SidebarAccount({ role }: { role: Role }) {
                 <UserRoundCog aria-hidden />
                 {others.length ? "다른 계정 추가" : "다른 계정으로 로그인"}
               </DropdownMenuItem>
+              {role === "admin" && (
+                <>
+                  <DropdownMenuSeparator />
+                  <ViewAsSubMenu onPickMember={() => setPickingMember(true)} />
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuItem onSelect={() => void logout()}>
                 <LogOut aria-hidden />
                 로그아웃
