@@ -386,12 +386,11 @@ function ProjectedBalance() {
 // 남은 돈 칸 아래: 이 항목을 어떻게 예상했는지와 초과 예상.
 function ProjectionNote({ node }: { node: BudgetNode }) {
   const p = node.projection;
-  if (!p || (p.basis === "budget" && p.overrun <= 0)) return null;
+  // 잠긴 항목은 이름 옆 '잠금' 칩으로 충분하다(더 나갈 돈이 없으니 초과 예상도 없다).
+  if (!p || p.basis === "closed" || node.closed || node.closedByParent || (p.basis === "budget" && p.overrun <= 0)) return null;
   return (
     <small className="nut-tree__projection">
-      {p.basis === "closed" ? (
-        "잠금"
-      ) : p.basis === "recurring" ? (
+      {p.basis === "recurring" ? (
         <>
           정기 {money(node.recurringAmount ?? 0)} × <LiveNumber value={p.remainingCount} unit="회" /> 남음
         </>
