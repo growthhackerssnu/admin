@@ -28,6 +28,7 @@ import {
 } from "./searchRunOrchestrator";
 import { prisma } from "@/lib/prisma";
 import { sendRecontactDigest } from "@/dh/lib/crm/recontactReminder";
+import { sendMeetingBriefs } from "@/dh/lib/crm/meetingBrief";
 import { collectStartupRecipe } from "./collectStartupRecipe";
 import { collectTips } from "./collectTips";
 import { pushEngagementToNotion, syncNotionPipelineCron } from "./notionPipeline";
@@ -206,8 +207,16 @@ export const recontactDigestDaily = inngest.createFunction(
   async ({ step }) => step.run("send-recontact-digest", () => sendRecontactDigest()),
 );
 
+// 00:00 UTC = 09:00 KST: 오늘 미팅이 있는 대협 팀원에게 시각·기업·사전조사 페이지를 슬랙 DM(meetingBrief.ts).
+export const meetingBriefDaily = inngest.createFunction(
+  { id: "dh-meeting-brief-daily", retries: 1 },
+  { cron: "0 0 * * *" },
+  async ({ step }) => step.run("send-meeting-briefs", () => sendMeetingBriefs()),
+);
+
 export const inngestFunctions = [
   recontactDigestDaily,
+  meetingBriefDaily,
   collectStartupRecipeDaily,
   collectTipsDaily,
   queueHumanReviewResearch,

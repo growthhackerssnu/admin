@@ -3,6 +3,7 @@ import { syncNotionMembers } from "@/portal/lib/notionMemberSync";
 import { triageInbox } from "@/dh/lib/mailTriage";
 import { sendDueScheduled } from "@/dh/lib/humanReview/emailSend";
 import { syncRecruitMail } from "@/hr/lib/recruit";
+import { sendInterviewBriefs } from "@/hr/lib/interviewBrief";
 
 // 10분마다 노션 People DB와 회원·운영팀 직책을 맞춘다(notionMemberSync.ts). 노션에는 바뀐 걸
 // 알려주는 쪽이 없어서 주기적으로 읽는다 — 300여 명이라 노션 호출은 한 번에 서너 번이다.
@@ -31,4 +32,11 @@ export const recruitMailCron = inngest.createFunction(
   { id: "hr-recruit-mail", retries: 1, concurrency: { limit: 1 } },
   { cron: "*/10 * * * *" },
   async ({ step }) => step.run("sync-recruit-mail", () => syncRecruitMail()),
+);
+
+// 00:00 UTC = 09:00 KST: 오늘 면접이 있는 면접관에게 내 면접 시각·지원자 링크를 슬랙 DM(hr/lib/interviewBrief.ts).
+export const interviewBriefCron = inngest.createFunction(
+  { id: "hr-interview-brief-daily", retries: 1 },
+  { cron: "0 0 * * *" },
+  async ({ step }) => step.run("send-interview-briefs", () => sendInterviewBriefs()),
 );

@@ -183,3 +183,10 @@ export async function notifyEditRequest(editRequestId: string) {
     console.error("[slack:ghedin] edit request notify failed", error),
   );
 }
+
+/** 회원 메일로 슬랙 DM을 보낸다. 슬랙 계정을 못 찾거나 보내지 못하면 false. */
+export async function dmByEmail(email: string, text: string): Promise<boolean> {
+  const found = (await slackApi("users.lookupByEmail", { email }).catch(() => null)) as { user?: { id?: string } } | null;
+  if (!found?.user?.id) return false;
+  return (await slackApi("chat.postMessage", { channel: found.user.id, text, unfurl_links: false }).catch(() => ({ ok: false }))).ok;
+}
