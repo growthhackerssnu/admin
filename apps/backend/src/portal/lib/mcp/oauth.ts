@@ -125,7 +125,8 @@ export async function memberFromBearer(header: string | null): Promise<MemberWit
 export function baseUrl(req: Request) {
   const headers = req.headers;
   const host = headers.get("x-forwarded-host") ?? headers.get("host") ?? "localhost:3000";
-  const proto = headers.get("x-forwarded-proto")?.split(",")[0] ?? (host.startsWith("localhost") ? "http" : "https");
+  // 로컬이 아니면 항상 https(api.ghsnu.com은 프록시를 한 번 더 거쳐 x-forwarded-proto가 http로 올 수 있다).
+  const proto = /^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https";
   return `${proto}://${host}`;
 }
 
