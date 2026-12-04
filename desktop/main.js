@@ -40,6 +40,9 @@ function createWindow() {
 
   // 새 창(target=_blank)·바깥 이동은 기본 브라우저로.
   win.webContents.setWindowOpenHandler(({ url }) => {
+    // 슬랙 백업 로그인: 앱 안 작은 창으로 연다. 같은 저장소(partition)여야 /slack/callback이 BroadcastChannel로 코드를 돌려준다.
+    if (/^https:\/\/([a-z0-9-]+\.)?slack\.com\/oauth\//.test(url))
+      return { action: "allow", overrideBrowserWindowOptions: { width: 600, height: 780, parent: win, webPreferences: { partition: "persist:gh", contextIsolation: true, sandbox: true } } };
     if (inside(url)) win.loadURL(url);
     else shell.openExternal(url);
     return { action: "deny" };
