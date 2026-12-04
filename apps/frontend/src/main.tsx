@@ -155,7 +155,8 @@ function Root() {
   return (
     <>
         <Toaster theme={resolved} position="top-center" richColors closeButton />
-        <BrowserRouter>
+        {/* v7_startTransition: 탭을 옮길 때 새 화면 코드를 받는 동안 빈 로딩 화면 대신 지금 화면을 그대로 둔다(깜빡임 방지). */}
+        <BrowserRouter future={{ v7_startTransition: true }}>
           <ViewAsBar />
           <SeasonDecor />
           <Suspense fallback={<RouteFallback />}>

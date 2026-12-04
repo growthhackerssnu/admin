@@ -247,6 +247,10 @@ export class SalesApi {
   move(id: string, body: MoveInput) {
     return this.send(`/engagements/${encodeURIComponent(id)}/move`, "POST", body);
   }
+  /** 재연락 알림: 그날 담당자에게 대협 팀 홈 업무로 뜬다. */
+  recontact(id: string, date: string) {
+    return this.send(`/engagements/${encodeURIComponent(id)}/recontact`, "POST", { date });
+  }
   /** 사전조사봇을 지금 돌린다(20~40초). */
   preResearch(id: string) {
     return this.send(`/engagements/${encodeURIComponent(id)}/pre-research`, "POST");

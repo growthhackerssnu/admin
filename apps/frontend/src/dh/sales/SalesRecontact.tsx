@@ -38,7 +38,7 @@ export function SalesRecontact() {
     setBusy(r.company.id);
     try {
       // 지난 담당자를 이번 컨택 상대로 그대로 잇는다(현직자 메일로 바로 연락).
-      await api.crm.createEngagement({
+      const created = await api.crm.createEngagement({
         company: { id: r.company.id },
         source: repeat ? "repeat" : "other",
         ownerId,
@@ -47,7 +47,17 @@ export function SalesRecontact() {
         stage: "contacted",
         targetQuarterId: board.quarterIds[board.season] ?? null,
       });
-      toast.success(`${r.company.name} 컨택을 만들었어요${repeat && lead ? ` (담당 ${lead.name})` : ""}.`);
+      // 잘못 눌렀으면 바로 되돌린다(아무 기록 없는 새 컨택이라 지워도 된다).
+      toast.success(`${r.company.name} 컨택을 만들었어요${repeat && lead ? ` (담당 ${lead.name})` : ""}.`, {
+        action: {
+          label: "되돌리기",
+          onClick: () =>
+            void api.crm.deleteEngagement(created.id).then(
+              () => { toast.success("되돌렸어요."); return reload(); },
+              (e) => toast.error(e instanceof Error ? e.message : "되돌리지 못했습니다."),
+            ),
+        },
+      });
       await reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "컨택을 만들지 못했습니다.");

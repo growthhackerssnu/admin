@@ -16,13 +16,13 @@ import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
 import {
   ApiClientError,
-  getMe,
   getGhbotTokenSecret,
   issueGhbotToken,
   listGhbotTokenMembers,
   revokeGhbotToken,
   type GhbotTokenMember,
 } from "../lib/api";
+import { useIsAdmin } from "../lib/useIsAdmin";
 import { useSession } from "../../lib/useSession";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { PageHeader } from "@/components/ui/page-header";
@@ -35,20 +35,23 @@ function formatDate(value: string | null) {
   return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+let membersCache: GhbotTokenMember[] | undefined;
+
 export function AdminGhbotTokens() {
   const preview =
     import.meta.env.DEV &&
     new URLSearchParams(window.location.search).has("preview");
   const session = useSession();
   const { confirm, dialog } = useConfirmation();
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [checking, setChecking] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!membersCache);
   const [busyMemberId, setBusyMemberId] = useState<string>();
-  const [members, setMembers] = useState<GhbotTokenMember[]>([]);
+  const [members, setMembers] = useState<GhbotTokenMember[]>(membersCache ?? []);
   const [error, setError] = useState<string>();
   const [newToken, setNewToken] = useState<{ name: string; value: string }>();
   const accessToken = session?.access_token;
+  const checked = useIsAdmin(preview ? undefined : accessToken);
+  const isAdmin = preview || checked === true;
+  const checking = !preview && checked === undefined;
 
   const previewMembers: GhbotTokenMember[] = [
     {
@@ -80,10 +83,11 @@ export function AdminGhbotTokens() {
       return;
     }
     if (!accessToken) return;
-    setLoading(true);
+    if (!membersCache) setLoading(true);
     setError(undefined);
     try {
-      setMembers((await listGhbotTokenMembers(accessToken)).items);
+      membersCache = (await listGhbotTokenMembers(accessToken)).items;
+      setMembers(membersCache);
     } catch (e) {
       setError(
         e instanceof ApiClientError
@@ -93,19 +97,6 @@ export function AdminGhbotTokens() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, preview]);
-
-  useEffect(() => {
-    if (preview) {
-      setIsAdmin(true);
-      setChecking(false);
-      return;
-    }
-    if (!accessToken) return;
-    void getMe(accessToken)
-      .then((me) => setIsAdmin(me.role === "admin"))
-      .catch(() => setIsAdmin(false))
-      .finally(() => setChecking(false));
   }, [accessToken, preview]);
 
   useEffect(() => {

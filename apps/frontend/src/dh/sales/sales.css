@@ -31,7 +31,7 @@
 }
 .sales-tab:hover, .sales-tab[aria-current="page"] { color: var(--ds-text-strong) !important; }
 .sales-tab[aria-current="page"] { font-weight: 600; }
-.sales-tab[aria-current="page"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--ds-action-primary); }
+.sales-tab[aria-current="page"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--ds-action-primary); animation: ds-tab-line-in 0.25s ease-in-out; }
 .sales-tab:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; border-radius: var(--ds-radius-xs); }
 .sales-tab-badge {
   min-width: 20px; padding: 0 6px; border-radius: var(--ds-radius-md); background: var(--ds-action-primary); color: var(--primary-foreground);
@@ -335,3 +335,4 @@
 .sales-pre-body ol { list-style: decimal; }
 .sales-pre-body p { margin: 0; }
 .sales-pre-idea { display: flex; flex-direction: column; gap: 4px; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--radius-md); background: var(--ds-gray-100); }
+.sales-recontact-presets { display: flex; gap: 6px; margin-bottom: 6px; }
