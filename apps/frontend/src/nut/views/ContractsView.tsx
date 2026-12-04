@@ -380,12 +380,6 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
         <p className="nut-empty">이 반기 분기에 등록된 프로젝트가 없어요. 프로젝트 탭에서 만드세요.</p>
       ) : (
         <>
-          {canDrag && (
-            <p className="nut-hint nut-proj-dnd-hint">
-              <GripVertical size={14} aria-hidden />
-              줄을 끌어 다른 묶음에 놓으면 입금 반기가 바뀝니다. 입금 칸을 눌러 바꿔도 됩니다.
-            </p>
-          )}
           <ProjectGroup
             title="이번 반기 입금"
             caption={data.period.label}

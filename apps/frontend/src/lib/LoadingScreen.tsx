@@ -8,9 +8,10 @@ import "./loadingScreen.css";
 // (2026-10-02) 한때 여기에 "첫 로딩은 오래 걸릴 수 있어요"·기능 팁을 띄우는 기능을 넣었다가
 // 롤백했다 — 실제 배포 환경의 로딩이 충분히 빨랐고, 팁 내용 대부분이 이미 각 화면의 안내 문구
 // (예: 직무 계열·학과 입력칸 아래 설명)에 있어서 중복이었기 때문이다.
-export function LoadingScreen() {
+/** inline: 화면 안 한 구역(사이드바·제목은 그대로, 내용 자리만)에 같은 점 세 개. */
+export function LoadingScreen({ inline = false }: { inline?: boolean }) {
   return (
-    <div className="app-loading" role="status" aria-label="불러오는 중">
+    <div className={inline ? "app-loading app-loading--inline" : "app-loading"} role="status" aria-label="불러오는 중">
       <div className="app-loading-dots" aria-hidden="true">
         <span />
         <span />

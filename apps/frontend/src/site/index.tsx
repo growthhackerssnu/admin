@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { CircleAlertIcon, InfoIcon, Monitor, PanelLeftClose, PanelLeftOpen, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -8,7 +9,6 @@ import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
@@ -261,7 +261,7 @@ export default function SiteEditor() {
         )}
         {dialog}
         {!lists ? (
-          !error && <Skeleton className="h-64" />
+          !error && <LoadingScreen inline />
         ) : (
           <div className={`pr-editor__body${panelOpen ? "" : " is-wide"}`}>
             <Accordion type="multiple" className="pr-editor__form" hidden={!panelOpen}>

@@ -27,7 +27,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { ApiClientError, getMe, peekCached, type Me } from "../../hr/lib/api";
@@ -296,12 +295,7 @@ export function ProjectDetail() {
           </>
         ) : (
           // 개요는 목록에서 받아 둔 것으로 먼저 그리고, 공개 소개·백서 자리는 받을 때까지 뼈대.
-          <div className="section-gap flex flex-col gap-3" aria-busy="true">
-            <Skeleton className="h-6 w-1/3" />
-            {Array.from({ length: 10 }, (_, i) => (
-              <Skeleton key={i} className="h-4 w-full" />
-            ))}
-          </div>
+          <LoadingScreen inline />
         )}
       </main>
     </AppShell>

@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { useDhParams } from "@/dh/dhRoutes";
 import { useCallback, useEffect, useState } from "react";
 
@@ -79,7 +79,7 @@ export function SettingsPage({
   const templateFallback = templateError ? (
     <WorkspaceError message={templateError} onRetry={loadTemplates} />
   ) : (
-    <Skeleton className="h-40 w-full" aria-label="불러오는 중" />
+    <LoadingScreen inline />
   );
   return (
     <AppShell role={role} current="dhSettings">
@@ -101,7 +101,7 @@ export function SettingsPage({
         )}
         {!operations ? (
           !error && (
-            <Skeleton className="h-40 w-full" aria-label="불러오는 중" />
+            <LoadingScreen inline />
           )
         ) : !canManage ? (
           // 팀원: 설정은 팀장·관리자 몫이라 자동 제외된 기업만 본다.

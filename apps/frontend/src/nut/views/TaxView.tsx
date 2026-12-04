@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { createPortal } from "react-dom";
 import { LiveNumber } from "@/components/ui/live-number";
@@ -11,7 +12,6 @@ import {
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { claimApi, fetchTax, ledgerApi, saveTaxInput } from "../api";
@@ -301,11 +301,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     );
   if (!tax)
     return (
-      <div className="flex flex-col gap-3" aria-busy="true">
-        {Array.from({ length: 8 }, (_, index) => (
-          <Skeleton key={index} className="h-4 w-full" />
-        ))}
-      </div>
+      <LoadingScreen inline />
     );
 
   const checked = new Set(tax.steps);

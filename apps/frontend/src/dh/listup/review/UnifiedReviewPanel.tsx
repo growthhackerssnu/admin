@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { PersonName } from "@/components/ui/person-avatar";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -18,7 +19,6 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { SidebarInset } from "@/components/ui/sidebar";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Spinner } from "@/components/ui/spinner";
-import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceIconButton } from "@/components/ui/workspace-icon-button";
 import {
   researchLabels, safeUrl, validRecipient,
@@ -307,11 +307,7 @@ export function UnifiedReviewLoading() {
   return <AppShell role={role} current="dh"><div className="ds-workspace uw-shell dw-section-workspace">
     <SidebarInset className="uw-inset">
       <ShellToolbar><div className="ds-section-heading"><span className="ds-section-eyebrow">DH</span><h1 className="ds-section-page-title">신규 기업 발굴</h1></div></ShellToolbar>
-      <div className="uw-loading" role="status" aria-label="연락 업무 불러오는 중">
-        <div className="uw-loading-list"><Skeleton className="h-8 w-28" />{Array.from({ length: 6 }, (_, i) => <Skeleton className="h-16 w-full" key={i} />)}</div>
-        <div className="uw-loading-main"><Skeleton className="h-9 w-48" /><Skeleton className="h-5 w-72" /><Skeleton className="mt-10 h-44 w-full" /></div>
-        <div className="uw-loading-details"><Skeleton className="h-8 w-28" />{Array.from({ length: 4 }, (_, i) => <Skeleton className="h-14 w-full" key={i} />)}</div>
-      </div>
+      <LoadingScreen inline />
     </SidebarInset>
   </div></AppShell>;
 }

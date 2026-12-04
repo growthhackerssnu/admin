@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { useCallback, useEffect, useState } from "react";
 import { CircleAlertIcon } from "lucide-react";
@@ -6,7 +7,6 @@ import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -156,7 +156,7 @@ export default function Publish() {
           </Alert>
         )}
         {!saved ? (
-          !error && <Skeleton className="h-64" />
+          !error && <LoadingScreen inline />
         ) : (
           <div className="pr-editor__body">
             <div className="pr-editor__form pr-group pr-publish">

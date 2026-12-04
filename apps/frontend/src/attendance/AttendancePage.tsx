@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
@@ -14,7 +15,6 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
 import { PersonLink } from "../lib/PersonLink";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { PersonSelect } from "@/components/ui/person-select";
@@ -123,7 +123,7 @@ export default function AttendancePage() {
         description={error}
       />
     );
-  if (!data) return <Skeleton className="h-64 w-full" />;
+  if (!data) return <LoadingScreen inline />;
   const canEdit = data.canEdit;
   const personOf = new Map(data.roster.map((person) => [person.email, person]));
 
@@ -893,7 +893,7 @@ function RecordRow({
         />
       </td>
       <td title={penalty.label}>
-        {TYPE_LABEL[record.type]}
+        <WorkspaceStatus tone={TYPE_TONE[record.type]}>{TYPE_LABEL[record.type]}</WorkspaceStatus>
         {record.minutesLate != null && (
           <span className="nut-attendance__minutes">
             {record.minutesLate}분
@@ -901,8 +901,8 @@ function RecordRow({
         )}
       </td>
       <td title={penalty.label}>
-        {EXCUSE_LABEL[record.excuse]}
-        {penalty.manual ? " · 구간 지정" : ""}
+        <WorkspaceStatus tone={EXCUSE_TONE[record.excuse]}>{EXCUSE_LABEL[record.excuse]}</WorkspaceStatus>
+        {penalty.manual ? <span className="nut-attendance__minutes">구간 지정</span> : null}
       </td>
       {penalty.needsMinutes ? (
         <td colSpan={2} className="nut-attendance__num">
@@ -973,6 +973,9 @@ const TYPE_LABEL: Record<AttendanceType, string> = {
   absent: "결석",
   quest: "퀘스트 미제출",
 };
+// 상태 칩 색: 색은 적게. 결석만 파랑, 무단만 주황(벌점 대상), 나머지는 회색.
+const TYPE_TONE = { late: "neutral", absent: "info", quest: "neutral" } as const satisfies Record<AttendanceType, string>;
+const EXCUSE_TONE = { unexcused: "warning", partial: "neutral", excused: "neutral" } as const satisfies Record<Excuse, string>;
 const EXCUSE_LABEL: Record<Excuse, string> = {
   unexcused: "무단",
   partial: "부분 사유",

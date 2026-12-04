@@ -57,7 +57,7 @@ export interface SalesBoard {
   meetings: { id: string; engagementId: string; company: { id: string; name: string }; occurredAt: string; attendees: string[]; owner: string | null; researcher: string | null }[];
   /** 재컨택할 곳: 프로젝트·미팅·답장이 있었던 지난 기업 중 이번 시즌 컨택이 없는 곳(지난 담당자와 함께). */
   rehire: {
-    company: { id: string; name: string };
+    company: { id: string; name: string; domain?: string | null };
     last: string | null;
     reason: "project" | "meeting" | "reply";
     counterpart: { contactId: string; name: string; email: string | null } | null;
