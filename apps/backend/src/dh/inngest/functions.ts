@@ -207,7 +207,7 @@ export const recontactDigestDaily = inngest.createFunction(
   async ({ step }) => step.run("send-recontact-digest", () => sendRecontactDigest()),
 );
 
-// 00:00 UTC = 09:00 KST: 오늘 미팅이 있는 대협 팀원에게 시각·기업·사전조사 페이지를 슬랙 DM(meetingBrief.ts).
+// 00:00 UTC = 09:00 KST: 오늘 미팅을 #대외협력-수주-메일함에 참석자 태그와 함께 올린다(meetingBrief.ts).
 export const meetingBriefDaily = inngest.createFunction(
   { id: "dh-meeting-brief-daily", retries: 1 },
   { cron: "0 0 * * *" },
