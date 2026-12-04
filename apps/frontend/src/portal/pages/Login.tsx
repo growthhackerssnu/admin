@@ -14,7 +14,7 @@ import {
   verifySignupRequest,
 } from "../lib/api";
 import { AuthLoading, AuthStage } from "../components/AuthStage";
-import { signInWithGoogle, signOut } from "../../lib/supabase";
+import { signInWithGoogle, signOut, supabase } from "../../lib/supabase";
 import { useSession } from "../../lib/useSession";
 
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -76,7 +76,13 @@ export function Login() {
             : "계정 정보를 확인하지 못했습니다. 관리자에게 문의하세요.",
         );
         // 명단에 없거나 인증이 안 될 때만 로그아웃한다. 서버 재시작·네트워크 끊김 같은 일시 오류로 세션을 버리지 않는다.
-        if (e instanceof ApiClientError && (e.code === "FORBIDDEN" || e.code === "UNAUTHENTICATED")) await signOut();
+        if (e instanceof ApiClientError && e.code === "FORBIDDEN") await signOut();
+        // 인증 실패는 대개 오래 켜 둔 창의 만료된 토큰이다 — 먼저 세션을 새로 받아 보고(성공하면 세션이 바뀌어 다시 확인한다),
+        // Supabase가 세션 자체를 거절할 때만 로그아웃한다. 네트워크 오류로는 로그아웃하지 않는다.
+        if (e instanceof ApiClientError && e.code === "UNAUTHENTICATED") {
+          const { error } = await supabase.auth.refreshSession();
+          if (error && error.name !== "AuthRetryableFetchError") await signOut();
+        }
       }
     })();
   }, [session]);
