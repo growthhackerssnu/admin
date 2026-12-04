@@ -75,7 +75,30 @@
 .recruit-detail__body > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .recruit-detail__body > header h2 { flex-basis: 100%; }
 .recruit-open-review { margin-left: auto; }
-.recruit-review-sheet { width: 100vw !important; max-width: min(1600px, 100vw) !important; gap: 0 !important; }
+/* 채점·지원서 보기 창: 오른쪽에서 밀려 나오는 서랍 대신 가운데 큰 창(모달)으로 — 둘레에 여백, 둥근 모서리, 살짝 커지며 나타남. */
+.recruit-review-sheet {
+  inset: 3vh auto auto 50% !important;
+  width: min(1600px, 96vw) !important;
+  max-width: none !important;
+  height: 94vh !important;
+  gap: 0 !important;
+  border: 1px solid var(--ds-gray-200) !important;
+  border-radius: var(--ds-radius-xl) !important;
+  overflow: hidden;
+  transform: translateX(-50%);
+}
+.recruit-review-sheet[data-state="open"] { animation: recruit-modal-in 0.32s cubic-bezier(0.32, 0.72, 0, 1) both !important; }
+.recruit-review-sheet[data-state="closed"] { animation: recruit-modal-out 0.18s ease-in both !important; }
+@keyframes recruit-modal-in { from { opacity: 0; transform: translateX(-50%) scale(0.97); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+@keyframes recruit-modal-out { from { opacity: 1; transform: translateX(-50%) scale(1); } to { opacity: 0; transform: translateX(-50%) scale(0.98); } }
+@media (max-width: 700px) {
+  /* 휴대폰은 화면 전체 */
+  .recruit-review-sheet { inset: 0 !important; width: 100vw !important; height: 100dvh !important; border-radius: 0 !important; border: 0 !important; transform: none; }
+  .recruit-review-sheet[data-state="open"] { animation-name: recruit-fade-in !important; }
+  .recruit-review-sheet[data-state="closed"] { animation-name: recruit-fade-out !important; }
+}
+@keyframes recruit-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes recruit-fade-out { from { opacity: 1; } to { opacity: 0; } }
 .recruit-review-sheet__head { padding-right: 48px; border-bottom: 1px solid var(--ds-gray-200, #eee); }
 .recruit-review { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
 .recruit-review__viewer { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--ds-gray-200, #eee); }
