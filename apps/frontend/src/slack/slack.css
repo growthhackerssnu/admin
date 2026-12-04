@@ -15,7 +15,9 @@
 .slk-muted { color: var(--ds-gray-700); font-size: var(--ds-type-body-2); }
 
 /* 시작하기: 번호 단계 */
-.slk-setup { max-width: 720px; padding: var(--layout-inset); }
+/* 폴더를 열기 전에는 화면 가운데 한 장의 카드(왼쪽에 붙어 오른쪽이 비지 않게). */
+.slk-setup { width: 100%; max-width: 640px; margin: 6vh auto 0; padding: 28px 32px; }
+.slk-setup-lead { margin: 0 0 18px; color: var(--ds-gray-700); font-size: var(--ds-type-body-2); line-height: 1.6; }
 .slk-setup h2 { margin: 0 0 var(--ds-space-3); color: var(--ds-text-strong); font-size: var(--ds-type-subtitle-1); font-weight: 600; }
 .slk-steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .slk-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--ds-gray-200); }
@@ -53,7 +55,7 @@
 .slk-progress-note { margin: 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 @media (max-width: 760px) { .slk-progress-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-.slk-empty { max-width: 640px; padding: var(--layout-inset); color: var(--ds-gray-700); font-size: var(--ds-type-body-2); line-height: 1.7; }
+.slk-empty { width: 100%; max-width: 640px; margin: 6vh auto 0; padding: var(--layout-inset); color: var(--ds-gray-700); font-size: var(--ds-type-body-2); line-height: 1.7; }
 .slk-empty p { margin: 0; }
 
 .slk-viewer {

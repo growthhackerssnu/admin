@@ -279,10 +279,10 @@ export function PrioritySelect({
       >
         <SelectValue>{compact ? `우선 ${known ?? "–"}` : known ? priorityLabels[known] : "우선순위 미정"}</SelectValue>
       </SelectTrigger>
-      <SelectContent className="dw-select-content">
-        <SelectItem value="none">미정</SelectItem>
+      <SelectContent position="popper" align="start" className="dw-select-content sales-priority-menu">
+        <SelectItem value="none"><span className="sales-priority-pill" data-level="none">미정</span></SelectItem>
         {priorities.map((p) => (
-          <SelectItem key={p} value={p}>{priorityLabels[p]}</SelectItem>
+          <SelectItem key={p} value={p}><span className="sales-priority-pill" data-level={p}>{priorityLabels[p]}</span></SelectItem>
         ))}
       </SelectContent>
     </Select>

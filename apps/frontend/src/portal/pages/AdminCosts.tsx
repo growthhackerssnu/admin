@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { WorkspaceTable } from "@/components/ui/workspace-table";
 import { AppShell } from "@/components/ui/app-shell";
@@ -169,7 +168,7 @@ export function AdminCosts() {
         )}
         <div className="surface">
           {loading || !summary ? (
-            <Skeleton className="h-48" />
+            <LoadingScreen inline />
           ) : (
             <>
               <dl className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">

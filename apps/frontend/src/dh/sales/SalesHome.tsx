@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import "@/design-system/workspace.css";
 import "@/design-system/globals.css";
 import "../listup/review/crm.css";
@@ -9,7 +10,6 @@ import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
 import { SeasonPicker, GoalCard, SalesTabs } from "./SalesParts";
@@ -38,7 +38,7 @@ export function SalesHome() {
         />
         <SalesTabs current="home" season={season} />
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
-        {!board && !error && <Skeleton className="h-40 w-full" />}
+        {!board && !error && <LoadingScreen inline />}
         {board && (
           <>
             <GoalCard

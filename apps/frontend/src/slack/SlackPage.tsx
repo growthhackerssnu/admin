@@ -213,7 +213,7 @@ export default function SlackPage() {
     <div className="slk-page">
       {!folder ? (
         <section className="slk-card slk-setup" aria-label="시작하기">
-          <h2>시작하기</h2>
+          <p className="slk-setup-lead">슬랙 대화를 내 컴퓨터 폴더에 받아 두고, 여기서 언제든 다시 볼 수 있어요.</p>
           <ol className="slk-steps">
             <li>
               <span className="slk-step-num">1</span>

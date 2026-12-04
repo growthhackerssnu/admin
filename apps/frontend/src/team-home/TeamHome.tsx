@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,7 +11,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoundAvatar } from "@/components/ui/person-avatar";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { useNotifications } from "@/components/ui/use-notifications";
@@ -66,7 +66,7 @@ export default function TeamHome({ team }: { team: HomeTeam }) {
           }
         />
         {error && <WorkspaceError message={error} onRetry={reload} />}
-        {!data && !error && <Skeleton className="h-64 w-full" />}
+        {!data && !error && <LoadingScreen inline />}
         {data && (
           <div className="team-home__grid">
             <MyTasks data={data} team={team} salesCount={team === "DH" ? (counts.dhSales ?? 0) : 0} onOpen={(t) => setDraft({ task: t })} onToggle={setStatus} />

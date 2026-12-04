@@ -1,0 +1,7 @@
+.company-logo {
+  display: inline-grid; flex: none; place-items: center; overflow: hidden;
+  border: 1px solid var(--ds-gray-200); border-radius: 8px; background: var(--background);
+  color: var(--ds-action-primary); font-size: 13px; font-weight: 600;
+}
+.company-logo img { width: 62%; height: 62%; object-fit: contain; }
+.company-logo > span { display: grid; place-items: center; width: 100%; height: 100%; background: color-mix(in srgb, var(--ds-action-primary) 12%, var(--background)); }

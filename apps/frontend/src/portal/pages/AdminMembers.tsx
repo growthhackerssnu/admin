@@ -16,7 +16,6 @@ import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { WorkspaceTable } from "@/components/ui/workspace-table";
@@ -905,7 +904,7 @@ export function AdminMembers() {
           {/* 처음 불러올 때만 스켈레톤. 저장 후 다시 불러올 땐 표를 그대로 두고 로딩만 표시한다 —
               표를 빼면 정렬·스크롤이 처음으로 돌아간다. */}
           {!members ? (
-            <Skeleton className="h-48" />
+            <LoadingScreen inline />
           ) : (
             <div aria-busy={loading || undefined} className={loading ? "pointer-events-none opacity-60" : undefined}>
               {/* 좁은 화면에선 표를 가로로 밀어서 본다(승인 큐와 같은 방식). */}

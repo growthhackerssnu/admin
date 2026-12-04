@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { useDhParams } from "@/dh/dhRoutes";
 import { LiveNumber } from "@/components/ui/live-number";
 import { PersonName } from "@/components/ui/person-avatar";
@@ -24,7 +25,6 @@ import {
   type WorkspaceTone,
 } from "@/components/ui/workspace-status";
 import { WorkspaceIconButton } from "@/components/ui/workspace-icon-button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { PrioritySelect, SalesTabs, SalesToolbar } from "../../sales/SalesParts";
@@ -1082,8 +1082,7 @@ export function HistoryWorkspace({
               role="status"
               aria-label="기업 이력 불러오는 중"
             >
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="mt-6 h-40 w-full" />
+              <LoadingScreen inline />
             </div>
           )}
           {mode === "project" &&

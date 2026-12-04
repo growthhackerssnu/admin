@@ -470,9 +470,9 @@ function TreeRow({
           <span>
             <strong>
               {node.name}
-              {node.closed && <WorkspaceStatus>잠금</WorkspaceStatus>}
+              {node.closed && <WorkspaceStatus className="ml-2">잠금</WorkspaceStatus>}
               {node.closedByParent && (
-                <WorkspaceStatus>상위 잠금</WorkspaceStatus>
+                <WorkspaceStatus className="ml-2">상위 잠금</WorkspaceStatus>
               )}
             </strong>
             {node.billing !== "every" && (
@@ -1362,7 +1362,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
       name: (
         <>
           {line.name}
-          {line.closed && <WorkspaceStatus>잠금</WorkspaceStatus>}
+          {line.closed && <WorkspaceStatus className="ml-2">잠금</WorkspaceStatus>}
         </>
       ),
       sub: line.carryAuto ? "지난 반기 예상 잔액 연동" : line.note,
@@ -1450,7 +1450,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                         name: (
                           <>
                             {group.label}
-                            {group.line?.closed && <WorkspaceStatus>잠금</WorkspaceStatus>}
+                            {group.line?.closed && <WorkspaceStatus className="ml-2">잠금</WorkspaceStatus>}
                           </>
                         ),
                         label: group.label,

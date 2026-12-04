@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { useDhParams } from "@/dh/dhRoutes";
 import "@/design-system/workspace.css";
 import "@/design-system/globals.css";
@@ -13,7 +14,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PageHeader } from "@/components/ui/page-header";
@@ -140,7 +140,7 @@ export function SalesDeal() {
     <AppShell role={role} current="dhSales">
       <main className="sales-page sales-deal-page">
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
-        {!crm && !error && <Skeleton className="h-60 w-full" />}
+        {!crm && !error && <LoadingScreen inline />}
         {crm && id && !engagement && <WorkspaceError message="이 컨택을 찾지 못했어요. 합쳐졌거나 지워졌을 수 있어요." />}
         {crm && !id && !crm.engagements.length && (
           <>

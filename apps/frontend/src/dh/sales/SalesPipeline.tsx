@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { useDhParams } from "@/dh/dhRoutes";
 import "@/design-system/workspace.css";
 import "@/design-system/globals.css";
@@ -11,7 +12,6 @@ import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -222,11 +222,8 @@ export function SalesPipeline() {
             <button key={f} type="button" className="sales-filter" aria-pressed={filters.has(f)} onClick={() => toggle(f)}>{filterLabels[f]}</button>
           ))}
         </SalesToolbar>
-        <p className="sales-muted sales-hint">
-          {board ? `${board.season} 컨택만 보여요(프로젝트가 끝난 건은 "진행 중만"을 끄면 보여요). ` : ""}카드를 끌어 단계를 옮길 수 있어요.
-        </p>
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
-        {!board && !error && <Skeleton className="h-80 w-full" />}
+        {!board && !error && <LoadingScreen inline />}
         {board && (
           <div className="sales-board">
             {OPEN_COLUMNS.map((column) => {

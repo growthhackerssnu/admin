@@ -8,7 +8,6 @@ import {
   useLocation,
 } from "react-router-dom";
 import { useTheme } from "./lib/theme";
-import { Skeleton } from "./components/ui/skeleton";
 import { Toaster } from "./components/ui/sonner";
 import { LoadingScreen } from "./lib/LoadingScreen";
 import { RequireApp } from "./portal/components/RequireApp";
@@ -109,11 +108,7 @@ function RouteFallback() {
   // hr·회원 관리는 데이터 로딩 단계와 같은 로딩 화면(파란 점)을 이어서 보여준다.
   if (isAppScreenPath(pathname)) return <LoadingScreen />;
   return (
-    <div className="flex flex-col gap-3 p-6">
-      <Skeleton className="h-6 w-1/3" />
-      <Skeleton className="h-4 w-2/3" />
-      <Skeleton className="h-4 w-1/2" />
-    </div>
+    <LoadingScreen />
   );
 }
 

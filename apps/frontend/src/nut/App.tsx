@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { toast } from "sonner";
 import { LiveNumber } from "@/components/ui/live-number";
@@ -7,7 +8,6 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { fetchOverview } from "./api";
 import { NutContext, Notice, PlainSelect, today } from "./shared";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { FinanceOverview } from "./types";
 import OverviewView from "./views/OverviewView";
 import LedgerView from "./views/LedgerView";
@@ -148,10 +148,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
 
   if (!data || !context || !view)
     return (
-      <div className="nut" aria-busy="true">
-        <Skeleton className="mb-6 h-8 w-1/3" />
-        <Skeleton className="h-64 w-full" />
-      </div>
+      <div className="nut"><LoadingScreen inline /></div>
     );
 
   const waiting = data.claims.filter((claim) =>

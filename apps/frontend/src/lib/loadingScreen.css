@@ -46,3 +46,6 @@
   }
 }
 
+
+/* 화면 안 내용 자리 로딩: 바탕은 그대로, 높이만 넉넉히. */
+.app-loading.app-loading--inline { min-height: 40vh; background: transparent; }

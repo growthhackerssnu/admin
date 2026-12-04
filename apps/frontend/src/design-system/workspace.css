@@ -30,13 +30,14 @@
 /* 상태·분류 칩(WorkspaceStatus·AppTag): 테두리·점 없이 뜻 색을 옅게 깐 작은 라벨. 회색 기본, 파랑 정보, 초록 완료·승인, 주황 대기·주의, 빨강 반려·문제. */
 .dw-status { height: 20px; min-height: 0; gap: 4px; padding: 0 7px; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--ds-gray-500) 13%, transparent); color: var(--ds-gray-800); font: 500 12px/20px var(--ds-font-family); }
 .dw-status[data-tone="info"] { background: color-mix(in srgb, var(--ds-info) 14%, transparent); color: var(--ds-info-foreground); }
-.dw-status[data-tone="success"] { background: color-mix(in srgb, var(--ds-success) 16%, transparent); color: var(--ds-success-foreground); }
+/* 초록은 쨍하지 않게: 회색 글자 쪽으로 섞은 차분한 초록. */
+.dw-status[data-tone="success"] { background: color-mix(in srgb, var(--ds-success) 10%, transparent); color: color-mix(in srgb, var(--ds-success-foreground) 70%, var(--ds-gray-800)); }
 .dw-status[data-tone="warning"] { background: color-mix(in srgb, var(--ds-warning) 18%, transparent); color: var(--ds-warning-foreground); }
 .dw-status[data-tone="danger"] { background: color-mix(in srgb, var(--ds-danger) 12%, transparent); color: var(--ds-danger-foreground); }
 /* 다크 모드: 어두운 바탕에서 옅은 색이 묻혀 칩이 안 보였다 — 바탕을 더 진하게. */
 [data-theme="dark"] .dw-status { background: color-mix(in srgb, var(--ds-gray-800) 16%, transparent); color: var(--ds-gray-800); }
 [data-theme="dark"] .dw-status[data-tone="info"] { background: color-mix(in srgb, var(--ds-info-foreground) 22%, transparent); color: var(--ds-info-foreground); }
-[data-theme="dark"] .dw-status[data-tone="success"] { background: color-mix(in srgb, var(--ds-success) 22%, transparent); color: var(--ds-success-foreground); }
+[data-theme="dark"] .dw-status[data-tone="success"] { background: color-mix(in srgb, var(--ds-success) 13%, transparent); color: color-mix(in srgb, var(--ds-success-foreground) 55%, var(--ds-gray-800)); }
 [data-theme="dark"] .dw-status[data-tone="warning"] { background: color-mix(in srgb, var(--ds-warning) 22%, transparent); color: var(--ds-warning-foreground); }
 [data-theme="dark"] .dw-status[data-tone="danger"] { background: color-mix(in srgb, var(--ds-danger) 24%, transparent); color: var(--ds-danger-foreground); }
 /* 진하게: 같은 색 계열 안에서 한 단계 더 눈에 띄게(예: 회장단). 새 색을 늘리지 않고 주 색을 채운다. */

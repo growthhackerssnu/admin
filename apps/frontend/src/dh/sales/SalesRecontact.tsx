@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import "@/design-system/workspace.css";
 import "@/design-system/globals.css";
 import "../listup/review/crm.css";
@@ -8,7 +9,7 @@ import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CompanyLogo } from "@/components/ui/company-logo";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
 import { localDate } from "../listup/review/crm";
@@ -20,6 +21,16 @@ import { useSales } from "./useSales";
 // 프로젝트·미팅·답장이 있었던 기업 중 이번 시즌 컨택이 없는 곳. 한 줄에 기업·접점·지난 담당자, 버튼 하나.
 const REASON = { project: "프로젝트", meeting: "미팅", reply: "답장" } as const;
 type Item = SalesBoard["rehire"][number];
+
+/** 마지막 접점 시즌(예: 26-3Q)별로 묶어 최근 시즌부터. 시즌을 모르면 맨 뒤. */
+function groupByQuarter(items: Item[]): [string, Item[]][] {
+  const groups = new Map<string, Item[]>();
+  for (const r of items) {
+    const key = r.last ?? "시즌 미기록";
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return [...groups].sort(([a], [b]) => (a === "시즌 미기록" ? 1 : b === "시즌 미기록" ? -1 : b.localeCompare(a)));
+}
 
 export function SalesRecontact() {
   const role = useAppRole();
@@ -81,19 +92,31 @@ export function SalesRecontact() {
         />
         <SalesTabs current="recontact" season={season} />
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
-        {!board && !error && <Skeleton className="h-40 w-full" />}
+        {!board && !error && <LoadingScreen inline />}
         {board && (
           <section className="sales-card sales-recontact" aria-label="재컨택할 곳">
             <p className="sales-muted">프로젝트·미팅·답장이 있었던 기업 중 이번 시즌 컨택이 없는 곳이에요. 지난 담당자에게 바로 연락해요.</p>
             {!board.rehire.length && <p className="sales-empty">모두 이번 시즌 컨택이 있어요.</p>}
-            {board.rehire.map((r) => (
-              <div key={r.company.id} className="sales-recontact-row">
-                <strong className="sales-ellipsis" title={r.company.name}>{r.company.name}</strong>
-                <span className="sales-muted">{REASON[r.reason]}{r.last ? ` · ${r.last}` : ""}</span>
-                <span className="sales-muted sales-ellipsis">{r.counterpart ? `지난 담당자 ${r.counterpart.name}` : ""}</span>
-                <Button variant="outline" size="sm" disabled={!people || busy === r.company.id} onClick={() => void start(r)}>
-                  컨택 시작
-                </Button>
+            {groupByQuarter(board.rehire).map(([quarter, items]) => (
+              <div key={quarter} className="sales-recontact-group">
+                <h3>{quarter} <span>{items.length}</span></h3>
+                <div className="sales-recontact-grid">
+                  {items.map((r) => (
+                    <article key={r.company.id} className="sales-recontact-card">
+                      <CompanyLogo name={r.company.name} domain={r.company.domain} size={36} />
+                      <div className="sales-recontact-body">
+                        <strong className="sales-ellipsis" title={r.company.name}>{r.company.name}</strong>
+                        <span className="sales-recontact-meta">
+                          <span className="sales-recontact-reason" data-reason={r.reason}>{REASON[r.reason]}</span>
+                          {r.counterpart && <span className="sales-ellipsis">지난 담당자 {r.counterpart.name}</span>}
+                        </span>
+                      </div>
+                      <Button variant="outline" size="sm" disabled={!people || busy === r.company.id} onClick={() => void start(r)}>
+                        컨택 시작
+                      </Button>
+                    </article>
+                  ))}
+                </div>
               </div>
             ))}
           </section>
