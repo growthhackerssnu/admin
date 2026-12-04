@@ -324,7 +324,8 @@ export function SuggestedCategories({
   // 추천 중 하나를 골랐으면(미리 골라 둔 것 포함) 칩을 감춘다. 다른 걸 고르려면 목록에서(추천이 맨 위).
   if (!options.length || options.some((option) => option.value === current)) return null;
   return (
-    <div className="nut-suggest" role="group" aria-label={label}>
+    // 칩이 <label> 안에 있어서, 막지 않으면 칩 클릭이 라벨을 타고 옆 드롭다운까지 연다.
+    <div className="nut-suggest" role="group" aria-label={label} onClick={(event) => event.preventDefault()}>
       <span>추천</span>
       {options.map((option) => (
         <Toggle

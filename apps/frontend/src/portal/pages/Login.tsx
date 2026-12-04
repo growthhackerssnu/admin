@@ -66,7 +66,8 @@ export function Login() {
             ? e.message
             : "계정 정보를 확인하지 못했습니다. 관리자에게 문의하세요.",
         );
-        await signOut();
+        // 명단에 없거나 인증이 안 될 때만 로그아웃한다. 서버 재시작·네트워크 끊김 같은 일시 오류로 세션을 버리지 않는다.
+        if (e instanceof ApiClientError && (e.code === "FORBIDDEN" || e.code === "UNAUTHENTICATED")) await signOut();
       }
     })();
   }, [session]);
