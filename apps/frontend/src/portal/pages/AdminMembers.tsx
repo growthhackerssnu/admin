@@ -773,7 +773,7 @@ export function AdminMembers() {
     );
   }
 
-  // 운영팀 칸에 보이는 태그들 — 권한만 보여준다. 한 색 계열 안에서 진하기로: 회장단(회장·부회장·총무) 주 색 채움, 팀장 옅은 주 색, 팀원 회색.
+  // 운영팀 칸에 보이는 태그들 — 권한만 보여준다. 직책(회장·부회장·총무·팀장)은 옅은 주 색, 팀원은 회색.
   // 같은 팀 팀장이면 팀원 칩은 숨긴다(팀장 권한이 팀원 권한을 포함한다 — 다음 기수 팀장이 지금은 팀원으로도 잡혀 있는 경우).
   function opsRolesView(opsRoles: AdminMember["opsRoles"], m: AdminMember) {
     // acting인데 직책이 비어 있으면 아직 직책을 지정하지 않은 회원이다.
@@ -781,7 +781,7 @@ export function AdminMembers() {
       return m.role === "acting" ? <Tag color="orange">미지정</Tag> : "—";
     const leadTeams = new Set(opsRoles.filter((r) => r.opsRole.endsWith("_lead")).map((r) => r.opsRole.replace("_lead", "")));
     const shown = opsRoles.filter((r) => !(r.opsRole.endsWith("_member") && leadTeams.has(r.opsRole.replace("_member", ""))));
-    const color = (role: OpsRole) => (OFFICE_ROLES.has(role) && !role.endsWith("_lead") ? "strong" : role.endsWith("_lead") ? "blue" : "default");
+    const color = (role: OpsRole) => (OFFICE_ROLES.has(role) ? "blue" : "default");
     return (
       <div className="flex flex-wrap gap-1.5">
         {shown.map((r) =>
