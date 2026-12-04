@@ -87,6 +87,18 @@ export async function listInboxSince(user: string, afterSeconds: number, limit =
   return ids.reverse().slice(0, limit);
 }
 
+/** 한 대화(스레드)의 메일들 — 보낸 사람·받는 사람 머리만. */
+export async function getThreadHeaders(user: string, threadId: string) {
+  const t = await gmail<{ messages?: Array<{ id: string; labelIds?: string[]; payload: GmailPart }> }>(
+    user,
+    `threads/${threadId}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc`,
+  );
+  return (t.messages ?? []).map((m) => {
+    const h = (name: string) => m.payload.headers?.find((x) => x.name.toLowerCase() === name.toLowerCase())?.value ?? "";
+    return { id: m.id, sent: (m.labelIds ?? []).includes("SENT"), from: h("From"), to: [h("To"), h("Cc")].filter(Boolean).join(", ") };
+  });
+}
+
 export function getMessage(user: string, id: string) {
   return gmail<GmailMessage>(user, `messages/${id}?format=full`);
 }
