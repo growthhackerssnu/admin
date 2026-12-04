@@ -4,6 +4,7 @@ import { cn } from "cn"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
 import { toggleVariants } from "@/components/ui/toggle"
+import { useTabIndicator } from "@/lib/useTabIndicator"
 
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
@@ -26,8 +27,12 @@ function ToggleGroup({
   VariantProps<typeof toggleVariants> & {
     spacing?: number
   }) {
+  // 하나만 고르는 묶음(세그먼트 컨트롤)은 고른 칸의 흰 알약이 미끄러져 옮겨 간다.
+  const id = React.useId()
+  const slideRef = useTabIndicator(`seg${id}`, { pill: true })
   return (
     <ToggleGroupPrimitive.Root
+      ref={props.type === "single" ? slideRef : undefined}
       data-slot="toggle-group"
       data-variant={variant}
       data-size={size}

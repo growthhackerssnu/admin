@@ -323,3 +323,29 @@ a,
 [data-theme="dark"] [data-slot="switch-thumb"] {
   background: #fff;
 }
+
+/* 세그먼트 컨트롤의 미끄러지는 알약(useTabIndicator pill, ToggleGroup type="single"). 알약이 붙으면 칸 자체 배경은 끈다. */
+.ds-seg-slide { position: relative; }
+.ds-seg-slide > [role="radio"] { position: relative; z-index: 1; }
+[data-slot="toggle-group"].ds-seg-slide > [role="radio"][data-state="on"],
+[data-theme="dark"] [data-slot="toggle-group"].ds-seg-slide > [role="radio"][data-state="on"] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.ds-seg-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: var(--ds-radius-sm);
+  background: var(--background);
+  box-shadow:
+    0 0 0 0.5px color-mix(in srgb, var(--ds-brand-100) 8%, transparent),
+    0 1px 3px color-mix(in srgb, var(--ds-brand-100) 12%, transparent);
+  transition:
+    transform 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    width 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+[data-theme="dark"] .ds-seg-indicator { background: var(--ds-gray-300); }
