@@ -348,3 +348,6 @@ a,
     width 0.42s cubic-bezier(0.32, 0.72, 0, 1);
 }
 [data-theme="dark"] .ds-seg-indicator { background: var(--ds-gray-300); }
+/* 보기 전환 탭(SegmentedTabs)도 같은 알약을 쓴다: 칸은 알약 위에, 고른 칸 자체 배경은 끈다. */
+.ds-seg-slide > [role="tab"] { position: relative; z-index: 1; }
+.ds-seg-slide > [role="tab"][aria-selected="true"] { background: transparent !important; box-shadow: none !important; }

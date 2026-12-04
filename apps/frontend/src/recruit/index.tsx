@@ -1,3 +1,4 @@
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { TrackTag } from "@/components/ui/track-tag";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -199,13 +200,13 @@ export default function Recruit() {
           }
           actions={
             <div className="recruit-actions">
-              <div className="recruit-track" role="tablist" aria-label="전형">
+              <SegmentedTabs indicator="recruit-track" className="recruit-track" label="전형">
                 {(["all", "DA", "DS"] as const).map((t) => (
                   <button key={t} type="button" role="tab" aria-selected={(trackFilter ?? "all") === t} className="recruit-review__tab" onClick={() => go({ track: t, a: null })}>
                     {t === "all" ? "전체" : <>{t} <LiveNumber value={count(t)} /></>}
                   </button>
                 ))}
-              </div>
+              </SegmentedTabs>
               {board.cohorts.length > 1 && (
                 <select
                   className="recruit-cohort"
@@ -242,7 +243,7 @@ export default function Recruit() {
           {(["applicants", "document", "interview"] as const).map((t) => (
               <TabsContent key={t} value={t}>
                 {t === "document" && (
-                  <div className="recruit-views" role="tablist" aria-label="서류 채점 보기">
+                  <SegmentedTabs indicator="recruit-doc-view" className="recruit-views" label="서류 채점 보기">
                     {(
                       [
                         ["mine", board.todo.document > 0 ? `내 문제 · ${board.todo.document}` : "내 문제"],
@@ -254,10 +255,10 @@ export default function Recruit() {
                         {label}
                       </button>
                     ))}
-                  </div>
+                  </SegmentedTabs>
                 )}
                 {t === "interview" && (
-                  <div className="recruit-views" role="tablist" aria-label="면접 보기">
+                  <SegmentedTabs indicator="recruit-interview-view" className="recruit-views" label="면접 보기">
                     {(
                       [
                         ["timetable", "일정"],
@@ -269,7 +270,7 @@ export default function Recruit() {
                         {label}
                       </button>
                     ))}
-                  </div>
+                  </SegmentedTabs>
                 )}
                 {t === "interview" && interviewView === "timetable" ? (
                   <InterviewBoard board={view} token={token} onSaved={load} />
@@ -442,9 +443,9 @@ function Overview({
                 <td>
                   <div className="recruit-name">
                     {row.name}
-                    <TrackTag className="ml-1.5">{row.track ?? "전형?"}</TrackTag>
+                    <TrackTag className="ml-2">{row.track ?? "전형?"}</TrackTag>
                     {sort === "final" && board.setting.scorePassCount !== null && row.final !== null && index < board.setting.scorePassCount && (
-                      <WorkspaceStatus tone="success" className="ml-1.5">점수 합격</WorkspaceStatus>
+                      <WorkspaceStatus tone="success" className="ml-2">점수 합격</WorkspaceStatus>
                     )}
                   </div>
                 </td>
@@ -664,7 +665,7 @@ function ScoreSheet({
     <>
       <SheetHeader className="ss__head">
         <SheetTitle>
-          {row.name} <TrackTag className="ml-1.5">{row.track ?? "?"}</TrackTag>
+          {row.name} <TrackTag className="ml-2">{row.track ?? "?"}</TrackTag>
         </SheetTitle>
         <div className="ss__summary">
           <span>
@@ -841,8 +842,8 @@ function ApplicantsPane({
                 <div className="recruit-name">
                   {stage && <span className="recruit-rank">{rankInTrack(row) + 1}</span>}
                   {row.name}
-                  <TrackTag className="ml-1.5">{row.track ?? "전형?"}</TrackTag>
-                  {cutoff(row, index) && <WorkspaceStatus tone="success" className="ml-1.5">{cutoff(row, index)}</WorkspaceStatus>}
+                  <TrackTag className="ml-2">{row.track ?? "전형?"}</TrackTag>
+                  {cutoff(row, index) && <WorkspaceStatus tone="success" className="ml-2">{cutoff(row, index)}</WorkspaceStatus>}
                 </div>
                 <div className="recruit-sub">{row.email}</div>
               </td>
@@ -964,7 +965,7 @@ function ApplicantDetail({
     <div className="recruit-detail__body">
       <header>
         <h2>
-          {detail.name} <TrackTag className="ml-1.5">{detail.track ?? "전형 모름"}</TrackTag>
+          {detail.name} <TrackTag className="ml-2">{detail.track ?? "전형 모름"}</TrackTag>
         </h2>
         <a className="recruit-sub" href={`mailto:${detail.email}`}>{detail.email}</a>
         {files.length > 0 && (
@@ -994,7 +995,7 @@ function ApplicantDetail({
         <SheetContent side="right" className="recruit-review-sheet" aria-describedby={undefined}>
           <SheetHeader className="recruit-review-sheet__head">
             <SheetTitle>
-              {detail.name} <TrackTag className="ml-1.5">{detail.track ?? "전형 모름"}</TrackTag>
+              {detail.name} <TrackTag className="ml-2">{detail.track ?? "전형 모름"}</TrackTag>
             </SheetTitle>
           </SheetHeader>
           {viewing !== undefined && (
@@ -1010,13 +1011,13 @@ function ApplicantDetail({
               initial={viewing ?? undefined}
               side={
                 <>
-                  <div className="recruit-review__stages" role="tablist">
+                  <SegmentedTabs indicator="recruit-score-stage" className="recruit-review__stages">
                     {(["서류", "면접"] as const).map((s) => (
                       <button key={s} type="button" role="tab" aria-selected={scoreStage === s} className="recruit-review__tab" onClick={() => setScoreStage(s)}>
                         {s}
                       </button>
                     ))}
-                  </div>
+                  </SegmentedTabs>
                   {scoreForm(scoreStage, true)}
                 </>
               }
@@ -1137,7 +1138,7 @@ function ScoreForm({
                     <label key={c.id} className="recruit-score__row">
                       <span>
                         {c.name}
-                        {c.track && <TrackTag className="ml-1.5">{c.track}</TrackTag>}
+                        {c.track && <TrackTag className="ml-2">{c.track}</TrackTag>}
                         {locked?.has(c.id) && <span className="recruit-sub"> · 다른 팀원 배정</span>}
                         {c.rule && <span className="score-rule">{c.rule}</span>}
                       </span>

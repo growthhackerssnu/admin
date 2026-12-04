@@ -251,7 +251,7 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
                   const r = rows.find((x) => x.id === a.id);
                   return (
                     <li key={a.id}>
-                      <strong>{r?.name}</strong> <TrackTag className="ml-1.5">{r?.track}</TrackTag>{" "}
+                      <strong>{r?.name}</strong> <TrackTag className="ml-2">{r?.track}</TrackTag>{" "}
                       <span className="recruit-sub">
                         {dayLabel(a.start.slice(0, 10))} {hmOf(a.start)}
                       </span>{" "}
@@ -320,7 +320,7 @@ function Card({
     >
       <span className="ib-card__head">
         <strong>{row.name}</strong>
-        <TrackTag className="ml-1.5">{row.track ?? "?"}</TrackTag>
+        <TrackTag className="ml-2">{row.track ?? "?"}</TrackTag>
         {start && <span className="recruit-sub" title={`${hmOf(start)}~${hmOf(addMin(start, SLOT_MIN))}`}>{hmOf(start)}</span>}
       </span>
       {!compact && (
@@ -410,7 +410,7 @@ function CardDetail({
     <>
       <SheetHeader>
         <SheetTitle>
-          {row.name} <TrackTag className="ml-1.5">{row.track ?? "?"}</TrackTag>
+          {row.name} <TrackTag className="ml-2">{row.track ?? "?"}</TrackTag>
         </SheetTitle>
       </SheetHeader>
       <div className="ib-sheet__body">

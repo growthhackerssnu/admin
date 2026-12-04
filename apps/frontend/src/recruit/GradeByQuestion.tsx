@@ -130,7 +130,7 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
                   <td>
                     <div className="recruit-name">
                       {row.name}
-                      <TrackTag className="ml-1.5">{row.track ?? "전형?"}</TrackTag>
+                      <TrackTag className="ml-2">{row.track ?? "전형?"}</TrackTag>
                     </div>
                   </td>
                   <td>
@@ -314,7 +314,7 @@ function FocusReview({
     <>
       <SheetHeader className="recruit-review-sheet__head">
         <SheetTitle>
-          {row.name} <TrackTag className="ml-1.5">{row.track ?? "전형 모름"}</TrackTag>
+          {row.name} <TrackTag className="ml-2">{row.track ?? "전형 모름"}</TrackTag>
           <span className="recruit-sub"> · {position}</span>
         </SheetTitle>
       </SheetHeader>

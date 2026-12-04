@@ -262,7 +262,10 @@
 .ib-card.is-mine { border-color: var(--ds-action-primary); box-shadow: 0 0 0 1px var(--ds-action-primary); }
 .ib-card.is-dim { opacity: 0.35; }
 .ib-card__head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.ib-card__head [data-slot="badge"] { margin-left: 0; }
+/* 좁은 시간표 칸: 시각은 꼭 보이고(줄이지 않음), 이름이 먼저 줄어든다(…). 전형 칩은 작게. */
+.ib-card__head [data-slot="badge"] { margin-left: 0; flex: none; height: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; }
+.ib-card__head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ib-card__head > .recruit-sub { flex: none; margin-left: auto; }
 .ib-card__panel { display: flex; gap: 6px; }
 .ib-card__who { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
 .ib-card__who small { font-size: 9px; color: var(--ds-gray-600); }
