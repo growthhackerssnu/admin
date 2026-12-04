@@ -208,11 +208,11 @@ export default function AttendancePage() {
       </nav>
       {tab === "summary" && <Summary data={data} />}
       {tab !== "summary" && (
-      <section className="nut-panel" aria-label="출석 기록">
+      <section className="nut-panel" aria-labelledby="attendance-records">
         <header className="nut-panel__head">
-          {canEdit && recordView === "calendar" && (
-            <span className="nut-hint att-calendar__hint">날짜를 우클릭하거나 두 번 눌러 기록 추가</span>
-          )}
+          <div>
+            <h2 id="attendance-records">{recordView === "calendar" ? "캘린더" : "출석 목록"}</h2>
+          </div>
           <span className="nut-spacer" />
           {canEdit && (
             <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>기록</Button>

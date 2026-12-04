@@ -708,6 +708,7 @@
   font-weight: 400;
 }
 .nut-tree__name {
+  padding-left: calc(var(--depth, 0) * 20px);
   display: flex;
   min-width: 0;
   align-items: flex-start;
@@ -985,13 +986,31 @@ button.nut-tree__toggle:hover {
   .nut-overview__grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* 좁은 화면의 예산 표: 한 줄을 카드처럼 — 이름은 한 줄 전체, 아래에 예산·쓴 돈·남은 돈을 이름표와 함께, 그 아래 편집 버튼.
+     (네 칸을 한 줄에 밀어 넣으면 이름이 한 글자씩 세로로 늘어졌다.) */
   .nut-tree__row {
-    grid-template-columns: minmax(160px, 1fr) repeat(2, minmax(90px, auto));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: "name name name" "budget spent rest" "actions actions actions";
+    row-gap: var(--ds-space-1);
   }
-  .nut-tree__row > :nth-child(3),
+  .nut-tree__row--head { display: none; }
+  .nut-tree__row { align-items: start; }
+  .nut-tree__row > .nut-tree__name { grid-area: name; padding-left: calc(var(--depth, 0) * 12px); }
+  .nut-tree__row > :nth-child(2) { grid-area: budget; }
+  .nut-tree__row > :nth-child(3) { grid-area: spent; }
+  .nut-tree__row > :nth-child(4) { grid-area: rest; }
+  .nut-tree__num { text-align: left; font-size: var(--ds-type-body-2); }
+  .nut-tree__num::before {
+    content: attr(data-label);
+    color: var(--nut-muted);
+    font-size: var(--ds-type-caption);
+  }
   .nut-tree__actions {
-    display: none;
+    grid-area: actions;
+    justify-content: flex-end;
+    opacity: 1 !important;
   }
+  .nut-tree__actions:empty { display: none; }
   .nut-entry-editor__fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1079,10 +1098,6 @@ button.nut-tree__toggle:hover {
     flex-wrap: wrap;
     justify-content: flex-end;
     margin-left: auto;
-  }
-  .nut-tree__row {
-    grid-template-columns: minmax(0, 1fr) repeat(2, auto);
-    gap: var(--ds-space-2);
   }
   .nut-tax__lines > div {
     flex-wrap: wrap;
@@ -2273,3 +2288,6 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+.nut-positive { color: var(--ds-action-primary); }
+.nut-projection__how { margin-top: var(--ds-space-3); }
+.nut-projection__how > summary { cursor: pointer; color: var(--ds-text-muted, var(--ds-gray-600)); font-size: var(--ds-type-body-2); }
