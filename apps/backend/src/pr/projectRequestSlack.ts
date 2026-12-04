@@ -1,7 +1,6 @@
-// 프로젝트 공개 소개 요청을 그핵드인 Slack 앱으로 PR 팀장에게 알리고, 알림의 승인·반려 버튼을 처리한다.
+// 프로젝트 공개 소개 요청을 그핵드인 Slack 앱으로 PR 팀(@prm 그룹)에 알리고, 알림의 승인·반려 버튼을 처리한다.
 // 그핵드인 프로필 수정 요청(hr/lib/slack.ts)과 같은 채널·같은 모양이다. 버튼은 /pr/publish의
 // "프로젝트 변경" 탭과 같은 reviewProjectRequest를 부른다 — 어디서 처리하든 결과가 같다.
-import { prisma } from "@/lib/prisma";
 import { EDIT_REQUEST_CHANNEL_ID, PR_TEAM_MENTION, slackApi } from "@/hr/lib/slack";
 import { loadProjectRequests, type ProjectRequest } from "./projectRequests";
 
@@ -9,23 +8,6 @@ export const PROJECT_APPROVE_ACTION = "project_request_approve";
 export const PROJECT_REJECT_ACTION = "project_request_reject";
 export const PROJECT_REJECT_VIEW = "project_request_reject";
 const QUEUE_URL = "https://admin.ghsnu.com/pr/publish?tab=projects";
-
-// PR 팀장(현직) Slack 멘션. 이메일로 Slack 계정을 못 찾으면 PR 팀 그룹을 부른다.
-async function prLeadMentions(): Promise<string> {
-  const leads = await prisma.member.findMany({
-    where: { active: true, opsRoles: { some: { opsRole: "pr_lead" } } },
-    select: { email: true },
-  });
-  const ids = await Promise.all(
-    leads.map(async ({ email }) => {
-      if (!email) return null;
-      const found = (await slackApi("users.lookupByEmail", { email }).catch(() => null)) as { user?: { id?: string } } | null;
-      return found?.user?.id ?? null;
-    }),
-  );
-  const mentions = ids.filter(Boolean).map((id) => `<@${id}>`);
-  return mentions.length ? mentions.join(" ") : PR_TEAM_MENTION;
-}
 
 function summaryBlocks(request: ProjectRequest, mention: string) {
   return [
@@ -126,7 +108,7 @@ export async function notifyProjectRequest(request: ProjectRequest) {
   try {
     await slackApi("chat.postMessage", {
       channel: EDIT_REQUEST_CHANNEL_ID,
-      ...projectPendingMessage(request, await prLeadMentions()),
+      ...projectPendingMessage(request, PR_TEAM_MENTION),
     });
   } catch (error) {
     console.error("[slack:ghedin] project request notify failed", error);

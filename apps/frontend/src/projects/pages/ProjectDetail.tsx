@@ -428,7 +428,7 @@ function PublicIntroRequest({
     try {
       onChange({ publicRequest: await submitPublicIntro(project.notionPageId, userId, draft), publicDraft: null });
       setDraft(null);
-      toast.success("요청했습니다. PR 팀장에게 Slack으로 알렸고, 승인되면 공개됩니다.");
+      toast.success("요청했습니다. PR팀(@prm)에 Slack으로 알렸고, 승인되면 공개됩니다.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "요청하지 못했습니다.");
     } finally {
@@ -485,7 +485,7 @@ function PublicIntroRequest({
           </DialogHeader>
           <p className="text-muted-foreground">
             홈페이지(그로스해커스 PROJECT)와 프로젝트 앱에 누구나 보는 소개입니다. 백서 내부 내용은 빼고 써 주세요.
-            한 번에 다 못 쓰면 임시저장해 두고 이어 쓰세요. 요청하면 PR 팀장에게 Slack 알림이 가고, 승인되면 공개됩니다.
+            한 번에 다 못 쓰면 임시저장해 두고 이어 쓰세요. 요청하면 PR팀(@prm)에 Slack 알림이 가고, 승인되면 공개됩니다.
             {pending && !pending.mine && ` 지금 ${pending.requestedBy} 님의 요청이 대기 중이고, 새로 올리면 그 요청을 대신합니다.`}
           </p>
           {draft && (
