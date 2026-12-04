@@ -17,11 +17,11 @@ import { AdminNav } from "../components/AdminNav";
 import {
   ApiClientError,
   getCostSummary,
-  getMe,
   setLlmLimit,
   type CostLine,
   type CostSummary,
 } from "../lib/api";
+import { useIsAdmin } from "../lib/useIsAdmin";
 import { useSession } from "../../lib/useSession";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { PageHeader } from "@/components/ui/page-header";
@@ -47,12 +47,12 @@ const CATEGORY_LABEL: Record<CostLine["category"], string> = {
   llm: "LLM",
 };
 
+const costCache = new Map<string, CostSummary>();
+
 export function AdminCosts() {
   const session = useSession();
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [checking, setChecking] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [summary, setSummary] = useState<CostSummary>();
+  const [loading, setLoading] = useState(!costCache.has(""));
+  const [summary, setSummary] = useState<CostSummary | undefined>(costCache.get(""));
   // 보고 있는 달(YYYY-MM). undefined면 이번 달.
   const [month, setMonth] = useState<string>();
   const [error, setError] = useState<string>();
@@ -60,13 +60,20 @@ export function AdminCosts() {
   const [limitInput, setLimitInput] = useState<number | null>(null);
   const [savingLimit, setSavingLimit] = useState(false);
   const accessToken = session?.access_token;
+  const checked = useIsAdmin(accessToken);
+  const isAdmin = checked === true;
+  const checking = checked === undefined;
 
   const load = useCallback(async () => {
     if (!accessToken) return;
-    setLoading(true);
+    // 본 적 있는 달은 지난 값을 그대로 보여주고 뒤에서 새로 받는다(탭을 오갈 때 깜빡이지 않게).
+    const seen = costCache.get(month ?? "");
+    if (seen) setSummary(seen);
+    else setLoading(true);
     setError(undefined);
     try {
       const next = await getCostSummary(accessToken, month);
+      costCache.set(month ?? "", next);
       setSummary(next);
       setLimitInput(next.llmLimit.limitUsd);
     } catch (e) {
@@ -79,14 +86,6 @@ export function AdminCosts() {
       setLoading(false);
     }
   }, [accessToken, month]);
-
-  useEffect(() => {
-    if (!accessToken) return;
-    void getMe(accessToken)
-      .then((me) => setIsAdmin(me.role === "admin"))
-      .catch(() => setIsAdmin(false))
-      .finally(() => setChecking(false));
-  }, [accessToken]);
 
   useEffect(() => {
     if (isAdmin) void load();

@@ -194,6 +194,7 @@ export interface CrmApi {
   updateEngagement(id: string, patch: EngagementPatch): Promise<Engagement>;
   addActivity(engagementId: string, input: ActivityInput): Promise<Activity>;
   updateActivity(id: string, input: ActivityInput): Promise<Activity>;
+  deleteEngagement(id: string): Promise<void>;
   deleteActivity(id: string): Promise<void>;
   retryNotionSync(engagementId: string): Promise<Engagement>;
   notionStatus(fresh?: boolean): Promise<NotionPipelineStatus>;
@@ -238,6 +239,9 @@ export class LiveCrmApi implements CrmApi {
   }
   updateActivity(id: string, input: ActivityInput) {
     return this.send<Activity>(`/engagement-activities/${enc(id)}`, "PATCH", input);
+  }
+  async deleteEngagement(id: string) {
+    await this.send(`/engagements/${enc(id)}`, "DELETE");
   }
   async deleteActivity(id: string) {
     await this.send(`/engagement-activities/${enc(id)}`, "DELETE");

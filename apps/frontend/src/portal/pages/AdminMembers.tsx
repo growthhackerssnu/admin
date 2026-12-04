@@ -30,13 +30,13 @@ import {
   changeMemberRole,
   cohortToAlumni,
   deactivateMembers,
-  getMe,
   listAdminMembers,
   type AdminMember,
   type OpsRole,
   type OpsRoleAssignment,
   OPS_ROLE_LABEL,
 } from "../lib/api";
+import { useIsAdmin } from "../lib/useIsAdmin";
 import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft } from "../lib/opsRoles";
 import { useSession } from "../../lib/useSession";
 import { LoadingScreen } from "../../lib/LoadingScreen";
@@ -271,14 +271,17 @@ function MultiFilter({
   );
 }
 
+let membersCache: AdminMember[] | undefined;
+
 export function AdminMembers() {
   const session = useSession();
   const { confirm, dialog } = useConfirmation();
 
-  const [checking, setChecking] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [members, setMembers] = useState<AdminMember[]>();
+  const [loading, setLoading] = useState(!membersCache);
+  const [members, setMembersState] = useState<AdminMember[] | undefined>(membersCache);
+  // 탭을 오갈 때 지난 명단을 먼저 보여준다(깜빡임 방지). 바꾼 값도 같이 기억한다.
+  const setMembers: typeof setMembersState = (next) =>
+    setMembersState((prev) => (membersCache = typeof next === "function" ? next(prev) : next));
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -312,10 +315,13 @@ export function AdminMembers() {
   const opsSaveQueue = useRef<Promise<void>>(Promise.resolve());
 
   const token = session?.access_token;
+  const checked = useIsAdmin(token);
+  const isAdmin = checked === true;
+  const checking = checked === undefined;
 
   const load = useCallback(async () => {
     if (!token) return;
-    setLoading(true);
+    if (!membersCache) setLoading(true);
     setError(undefined);
     try {
       const result = await listAdminMembers(token);
@@ -328,21 +334,6 @@ export function AdminMembers() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
-
-  useEffect(() => {
-    if (!token) return;
-    (async () => {
-      setChecking(true);
-      try {
-        const me = await getMe(token);
-        setIsAdmin(me.role === "admin");
-      } catch {
-        setIsAdmin(false);
-      } finally {
-        setChecking(false);
-      }
-    })();
   }, [token]);
 
   useEffect(() => {

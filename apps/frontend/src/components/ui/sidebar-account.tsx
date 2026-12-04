@@ -45,9 +45,12 @@ type Profile = Pick<Account, "photo" | "titles"> & { name?: string | null };
 
 // 그핵드인 이름·사진·직책은 사람마다 한 번만 읽는다(사이드바는 화면마다 다시 그려진다).
 let profileCache: { userId: string; value: Promise<Profile> } | undefined;
+// 마지막으로 그린 계정 줄. 탭을 옮기면 사이드바가 새로 그려지는데, 빈 칸("내 계정")에서 시작하면 깜빡인다.
+let lastAccount: Account | undefined;
 
 export function useAccount() {
-  const [account, setAccount] = useState<Account>();
+  const [account, setAccountState] = useState<Account | undefined>(lastAccount);
+  const setAccount = (next: Account) => setAccountState((lastAccount = next));
   useEffect(() => {
     let alive = true;
     loadSupabase()
@@ -59,7 +62,7 @@ export function useAccount() {
         const meta = user.user_metadata as { full_name?: string; name?: string };
         const email = user.email ?? "";
         const googleName = shortName(meta.full_name ?? meta.name ?? email);
-        setAccount({ name: googleName, email });
+        if (lastAccount?.email !== email) setAccount({ name: googleName, email });
         if (profileCache?.userId !== user.id)
           profileCache = {
             userId: user.id,

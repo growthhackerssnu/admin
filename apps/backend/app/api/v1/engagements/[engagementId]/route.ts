@@ -83,3 +83,19 @@ export const PATCH = withListupApiHandler<{ engagementId: string }>(async (req, 
   await queueNotionPush(engagement.id);
   return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, ownerIdsOf(engagement)))) };
 });
+
+// DELETE /engagements/{id} — 잘못 만든 컨택 지우기(재컨택 버튼을 실수로 누른 경우 등). 대외협력 팀원 누구나.
+// 아무 기록도 없을 때만: 활동(단계 자동 기록 말고), 노션 수주 현황 행, 대협봇 발송이 있으면 지우지 않고 무산 처리로 보낸다.
+export const DELETE = withListupApiHandler<{ engagementId: string }>(async (_req, { member, params }) => {
+  requireExternalReader(member);
+  await prisma.$transaction(async (tx) => {
+    const current = await tx.engagement.findUnique({ where: { id: params.engagementId }, select: { notionPageId: true, source: true } });
+    if (!current) throw new ApiError("NOT_FOUND", "컨택을 찾을 수 없습니다.");
+    const logged = await tx.engagementActivity.count({ where: { engagementId: params.engagementId, type: { not: "stage_change" } } });
+    if (current.notionPageId || current.source === "outbound_bot" || logged)
+      throw new ApiError("STATE_CONFLICT", "기록이 있는 컨택은 지울 수 없어요. 무산 처리하세요.");
+    await tx.engagementActivity.deleteMany({ where: { engagementId: params.engagementId } });
+    await tx.engagement.delete({ where: { id: params.engagementId } });
+  });
+  return { body: successBody({ deleted: true }) };
+});

@@ -181,3 +181,11 @@ input[type="date"]::-webkit-date-and-time-value,
 input[type="datetime-local"]::-webkit-date-and-time-value {
   text-align: left;
 }
+
+/* 탭(화면)을 옮기면 본문이 부드럽게 나타나고, 고른 탭 밑줄이 가운데서 펴진다(ease-in-out). */
+@keyframes ds-page-in { from { opacity: 0; } }
+@keyframes ds-tab-line-in { from { transform: scaleX(0); } }
+.app-shell-content { animation: ds-page-in 0.2s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .app-shell-content { animation: none; }
+}

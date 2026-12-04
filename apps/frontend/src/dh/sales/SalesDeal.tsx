@@ -5,7 +5,7 @@ import "../listup/review/crm.css";
 import "./sales.css";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pencil, Trash2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Button } from "@/components/ui/button";
@@ -18,9 +18,9 @@ import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonName } from "@/components/ui/person-avatar";
-import { activityLabels, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
+import { activityLabels, localDate, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
-import { AssignDialog, MoveDialog } from "./SalesDialogs";
+import { AssignDialog, MoveDialog, RecontactDialog } from "./SalesDialogs";
 import { PreResearchDetail } from "./PreResearchCard";
 import { PrioritySelect } from "./SalesParts";
 import { CompanyProfile } from "./CompanyProfile";
@@ -42,6 +42,7 @@ import {
   type CompanyProfileData,
   ownersOf,
   ownersLabel,
+  shortDay,
 } from "./salesApi";
 
 type Project = Awaited<ReturnType<SalesApi["projects"]>>[number];
@@ -64,6 +65,7 @@ const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse
 // ③ 컨택 상세 — 한 컨택의 단계·사전조사·타임라인·담당자·상대 담당자·기업 이력.
 // 기업 정보·다른 컨택·활동 기록 고치기·기업 합치기는 수주 관리 기업 탭의 기업 상세에서 한다(링크로 연다).
 export function SalesDeal() {
+  const navigate = useNavigate();
   const role = useAppRole();
   const [params, setParams] = useDhParams();
   const companyId = params.get("company") ?? "";
@@ -76,7 +78,7 @@ export function SalesDeal() {
   const [people, setPeople] = useState<{ me: Actor; members: Actor[] } | null>(null);
   const [error, setError] = useState("");
   const [editingActivity, setEditingActivity] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher" | "owner">(null);
+  const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher" | "owner" | "recontact">(null);
   const [moveTo, setMoveTo] = useState<SalesColumn | null>(null);
 
   const reload = useCallback(async () => {
@@ -194,7 +196,29 @@ export function SalesDeal() {
                 <>
                   <Button variant="outline" onClick={() => setDialog("note")}>메모</Button>
                   <Button variant="outline" onClick={() => setDialog("log")}>통화·메일 기록</Button>
+                  <Button variant="outline" onClick={() => setDialog("recontact")}>
+                    {engagement.recontactOn && engagement.recontactOn >= localDate() ? `재연락 ${shortDay(engagement.recontactOn)}` : "재연락 알림"}
+                  </Button>
                   {column !== "lost" && <Button variant="outline" className="sales-danger-button" onClick={() => setDialog("lost")}>무산 처리</Button>}
+                  {/* 실수로 만든 컨택(기록·노션 행 없음)은 무산 대신 지운다. */}
+                  {!engagement.notionUrl && engagement.source !== "outbound_bot" && activities.every((a) => a.type === "stage_change") && (
+                    <Button
+                      variant="outline"
+                      className="sales-danger-button"
+                      onClick={async () => {
+                        if (!window.confirm(`${crm.company.name} 컨택을 지울까요? 실수로 만든 컨택일 때만 쓰세요.`)) return;
+                        try {
+                          await api.crm.deleteEngagement(engagement.id);
+                          toast.success("컨택을 지웠어요.");
+                          navigate(salesPath.home(seasonOfQuarter(engagement.targetQuarter ?? null)));
+                        } catch (e) {
+                          toast.error(e instanceof Error ? e.message : "지우지 못했습니다.");
+                        }
+                      }}
+                    >
+                      컨택 지우기
+                    </Button>
+                  )}
                 </>
               }
             />
@@ -370,6 +394,17 @@ export function SalesDeal() {
               await api.move(id, input);
               toast.success("무산 처리했어요.");
               await reload();
+            }}
+          />
+          <RecontactDialog
+            open={dialog === "recontact"}
+            company={crm?.company.name ?? ""}
+            initial={engagement.recontactOn ?? null}
+            onClose={() => setDialog(null)}
+            onSubmit={async (date) => {
+              await api.recontact(engagement.id, date);
+              setCrm((c) => c && { ...c, engagements: c.engagements.map((x) => (x.id === engagement.id ? { ...x, recontactOn: date } : x)) });
+              toast.success(`${shortDay(date)}에 재연락 알림을 걸었어요.`);
             }}
           />
           <ActivityDialog open={dialog === "note" || dialog === "log"} kind={dialog === "note" ? "note" : "log"} onClose={() => setDialog(null)} onSubmit={add} />
