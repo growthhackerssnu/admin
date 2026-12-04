@@ -80,13 +80,13 @@ export function useMrkdwnContext(data: ExportData): MrkdwnContext {
           <EmojiChar data={data} name={name} />
         ) : null,
       mention: (kind, id, node) => {
-        const title = kind === "user" ? userTitle(data, id) : groupTitle(data, id);
+        const title = kind === "user" ? userCard(data, id) : groupTitle(data, id);
         if (!title) return node;
         // Viewer가 TooltipProvider 하나로 감싼다.
         return (
           <Tooltip>
             <TooltipTrigger asChild>{node}</TooltipTrigger>
-            <TooltipContent className="slk-mention-tip">{title}</TooltipContent>
+            <TooltipContent className={kind === "user" ? "slk-mention-tip slk-profile-tip" : "slk-mention-tip"}>{title}</TooltipContent>
           </Tooltip>
         );
       },
@@ -95,13 +95,21 @@ export function useMrkdwnContext(data: ExportData): MrkdwnContext {
   );
 }
 
-// 사람 멘션: 실명(표시 이름과 다를 때 같이).
-function userTitle(data: ExportData, id: string): string | null {
+// 사람 멘션: 슬랙처럼 프로필 사진과 이름(실명이 표시 이름과 다르면 아래에 같이).
+function userCard(data: ExportData, id: string): ReactNode {
   const user = data.users.get(id);
   if (!user) return null;
   const real = user.profile?.real_name || user.real_name;
   const shown = userName(data, id);
-  return real && real !== shown ? `${real} (@${shown})` : real || shown;
+  return (
+    <span className="slk-profile">
+      <Avatar data={data} message={{ user: id }} large />
+      <span className="slk-profile-names">
+        <b>{shown}</b>
+        {real && real !== shown && <small>{real}</small>}
+      </span>
+    </span>
+  );
 }
 
 // 그룹 멘션: 그룹 이름과 사람들. 예전 백업(사람 목록 없음)은 이름만.
@@ -125,13 +133,15 @@ export function Avatar({
   data,
   message,
   small,
+  large,
 }: {
   data: ExportData;
   message: Pick<SlackMessage, "user" | "bot_id">;
   small?: boolean;
+  large?: boolean;
 }) {
   const url = useFileUrl(data.folder, avatarPaths(data, message));
-  const className = `slk-avatar${small ? " slk-avatar-small" : ""}`;
+  const className = `slk-avatar${small ? " slk-avatar-small" : ""}${large ? " slk-avatar-large" : ""}`;
   // 사진이 없으면 이름 첫 글자(다른 화면의 동그란 아바타와 같게).
   const name = message.user ? userName(data, message.user) : (message.bot_id && data.bots.get(message.bot_id)?.name) || "";
   return url ? (
