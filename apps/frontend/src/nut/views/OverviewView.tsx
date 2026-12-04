@@ -88,8 +88,8 @@ export default function OverviewView({
           {pending.length === 0 ? (
             <p className="nut-empty">
               {manage
-                ? "처리할 청구서가 없습니다."
-                : "진행 중인 청구서가 없습니다. 청구는 Slack 청구서 워크플로로 올립니다."}
+                ? "처리할 청구서가 없어요."
+                : "진행 중인 청구서가 없어요. 청구는 Slack 청구서 워크플로로 올려요."}
             </p>
           ) : (
             <ul className="nut-list">

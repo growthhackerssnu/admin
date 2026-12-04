@@ -168,7 +168,7 @@ export function CompanyCrmPanel({
         </div>
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!crm.engagements.length && (
-          <p className="hw-muted">아직 컨택이 없습니다. 기업이 먼저 연락했거나 소개받았다면 컨택을 추가하세요.</p>
+          <p className="hw-muted">아직 컨택이 없어요. 기업이 먼저 연락했거나 소개받았다면 컨택을 추가하세요.</p>
         )}
         <ol className="crm-engagements">
           {crm.engagements.map((e) => (
@@ -727,7 +727,7 @@ export function ActivityForm({
                 ))}
               </div>
             ) : (
-              <p className="hw-muted">저장된 상대 담당자가 없습니다. 컨택 추가에서 새로 등록할 수 있습니다.</p>
+              <p className="hw-muted">저장된 상대 담당자가 없어요. 컨택 추가에서 새로 등록할 수 있어요.</p>
             )}
           </Field>
         </>

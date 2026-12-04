@@ -265,12 +265,12 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
                 {owner === "all" && <small className="uw-item-owner">{candidate.owner ? <PersonName name={candidate.owner.name} photo={candidate.owner.photo} size={16} /> : "미배정"}</small>}</span></button>)}
               {loadingRest && owner === "all" && <p className="uw-empty" role="status">다른 담당자의 기업을 불러오는 중…</p>}
               {!visible.length && !(loadingRest && owner === "all") && <p className="uw-empty">{candidates.length === 0 && !loadingRest
-                ? "아직 수집된 기업이 없습니다. 수집·조사가 완료되면 이 목록에 표시됩니다."
+                ? "아직 수집된 기업이 없어요. 수집·조사가 완료되면 이 목록에 표시돼요."
                 : owner === "mine" && !candidates.some((candidate) => candidate.owner?.id === actor.id)
-                  ? "내게 배정된 기업이 없습니다. 전체 담당 필터에서 다른 기업을 볼 수 있습니다."
+                  ? "내게 배정된 기업이 없어요. 전체 담당 필터에서 다른 기업을 볼 수 있어요."
                   : status === "in_review"
-                    ? "검토 중인 기업이 없습니다. 상태 필터를 '전체 단계'로 바꾸면 판단을 마친 기업도 볼 수 있습니다."
-                    : "조건에 맞는 기업이 없습니다."}</p>}</div>
+                    ? "검토 중인 기업이 없어요. 상태 필터를 '전체 단계'로 바꾸면 판단을 마친 기업도 볼 수 있어요."
+                    : "조건에 맞는 기업이 없어요."}</p>}</div>
           </aside>
   );
   return <SidebarProvider defaultOpen data-queue-open={queueOpen} className="ds-workspace uw-shell dw-section-workspace">

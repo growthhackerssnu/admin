@@ -111,7 +111,7 @@ export function DataPreview() {
           loading={state === "loading"}
           empty={state === "empty" || state === "error" || !rows.length}
           emptyTitle={
-            state === "error" ? "조회 결과 없음" : "아직 이력이 없습니다."
+            state === "error" ? "조회 결과 없음" : "아직 이력이 없어요."
           }
         >
           {rows.map((company) => (

@@ -270,7 +270,7 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
                     <strong>{rows.find((x) => x.id === f.id)?.name}</strong> <span>{f.reason}</span>
                   </li>
                 ))}
-                {!auto.assigned.length && !auto.failed.length && <li className="recruit-sub">채울 빈 곳이 없습니다.</li>}
+                {!auto.assigned.length && !auto.failed.length && <li className="recruit-sub">채울 빈 곳이 없어요.</li>}
               </ul>
               <Button type="primary" onClick={() => void runAuto(true)} disabled={busy || !auto.assigned.length}>
                 {auto.assigned.length}명 배정하기
@@ -425,7 +425,7 @@ function CardDetail({
               </span>
             </>
           ) : (
-            <span className="recruit-sub">아직 일정이 없습니다. 미배정 카드를 시간표로 끌어 놓으세요.</span>
+            <span className="recruit-sub">아직 일정이 없어요. 미배정 카드를 시간표로 끌어 놓으세요.</span>
           )}
         </p>
         {issues.length > 0 && (

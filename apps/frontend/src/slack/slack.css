@@ -42,7 +42,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--background);
-  color: var(--ds-gray-800);
+  color: var(--ds-gray-700);
   font-size: var(--ds-type-body-2);
   line-height: 1.7;
 }

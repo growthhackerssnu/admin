@@ -110,7 +110,7 @@ export default function RefundAccountsView() {
       </div>
       {visible.length === 0 ? (
         <p className="nut-empty">
-          {query ? "찾는 사람이 없습니다." : "등록된 환급 계좌가 없습니다."}
+          {query ? "찾는 사람이 없어요." : "등록된 환급 계좌가 없어요."}
         </p>
       ) : (
         // 기수별로 접고 편다(출석체크 표와 같은 모양).

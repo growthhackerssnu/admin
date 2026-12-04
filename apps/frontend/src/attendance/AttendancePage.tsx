@@ -305,7 +305,7 @@ export default function AttendancePage() {
             onOpen={setOpenRecord}
           />
         ) : data.records.length === 0 ? (
-          <p className="nut-empty">이 쿼터의 출석 기록이 없습니다.</p>
+          <p className="nut-empty">이 쿼터의 출석 기록이 없어요.</p>
         ) : (
           // 줄마다 열 너비가 같도록 표로 그린다. 좁은 화면에서는 표만 옆으로 넘긴다.
           <div className="nut-attendance__records-wrap">

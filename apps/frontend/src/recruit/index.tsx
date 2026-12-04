@@ -406,7 +406,7 @@ function Overview({
     return (
       <Empty>
         <EmptyHeader>
-          <EmptyTitle>아직 들어온 지원 메일이 없습니다. recruit@ghsnu.com 메일은 10분마다 들어옵니다.</EmptyTitle>
+          <EmptyTitle>아직 들어온 지원 메일이 없어요. recruit@ghsnu.com 메일은 10분마다 들어와요.</EmptyTitle>
         </EmptyHeader>
       </Empty>
     );
@@ -690,7 +690,7 @@ function ScoreSheet({
         ) : (
           <>
             <h3>서류</h3>
-            {docCols.length ? docTable() : <p className="recruit-sub">아직 서류 점수가 없습니다.</p>}
+            {docCols.length ? docTable() : <p className="recruit-sub">아직 서류 점수가 없어요.</p>}
             <h3>면접</h3>
             {ivCols.length
               ? table(
@@ -726,7 +726,7 @@ function ScoreSheet({
                     </tr>
                   </>,
                 )
-              : <p className="recruit-sub">아직 면접 점수가 없습니다.</p>}
+              : <p className="recruit-sub">아직 면접 점수가 없어요.</p>}
             <h3>파일</h3>
             <ul className="recruit-files">
               {reviewFilesFlat(files).map((f) => (
@@ -801,7 +801,7 @@ function ApplicantsPane({
     return (
       <Empty>
         <EmptyHeader>
-          <EmptyTitle>아직 들어온 지원 메일이 없습니다. recruit@ghsnu.com 메일은 10분마다 들어옵니다.</EmptyTitle>
+          <EmptyTitle>아직 들어온 지원 메일이 없어요. recruit@ghsnu.com 메일은 10분마다 들어와요.</EmptyTitle>
         </EmptyHeader>
       </Empty>
     );

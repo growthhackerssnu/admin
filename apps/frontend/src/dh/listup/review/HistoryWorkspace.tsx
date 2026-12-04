@@ -781,8 +781,8 @@ export function HistoryWorkspace({
                 !data && error
                   ? "조회 결과 없음"
                   : all.length
-                    ? "조건에 맞는 기업이 없습니다."
-                    : "아직 이력이 없습니다."
+                    ? "조건에 맞는 기업이 없어요."
+                    : "아직 이력이 없어요."
               }
               emptyAction={
                 all.length > 0 ? (
@@ -1237,7 +1237,7 @@ export function HistoryWorkspace({
                             </div>
                           ))
                         ) : (
-                          <span className="hw-muted">저장된 상대 담당자가 없습니다.</span>
+                          <span className="hw-muted">저장된 상대 담당자가 없어요.</span>
                         )}
                       </dd>
                     </dl>
@@ -1305,7 +1305,7 @@ export function HistoryWorkspace({
                       )}
                     </div>
                     {!selected.sends.length && !selected.projects.length && !selected.wonQuarter && (
-                      <p className="hw-muted">아직 연락·프로젝트 기록이 없습니다.</p>
+                      <p className="hw-muted">아직 연락·프로젝트 기록이 없어요.</p>
                     )}
                     <ol className="hw-timeline">
                       {timeline(selected).map((item) =>

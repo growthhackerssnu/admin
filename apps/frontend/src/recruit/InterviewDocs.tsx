@@ -183,7 +183,7 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
             )}
           </li>
         ))}
-        {!board.questData.length && <li className="recruit-sub">아직 없습니다.</li>}
+        {!board.questData.length && <li className="recruit-sub">아직 없어요.</li>}
       </ul>
     </section>
   );

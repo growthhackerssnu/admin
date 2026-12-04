@@ -298,7 +298,7 @@ export function MessageTemplateSettings({
             <section key={kind} aria-labelledby={`tpl-kind-${kind}`}>
               <h3 id={`tpl-kind-${kind}`}>{templateKindLabels[kind]}</h3>
               {!items.length && (
-                <p className="uw-tpl-muted">등록된 양식이 없습니다.</p>
+                <p className="uw-tpl-muted">등록된 양식이 없어요.</p>
               )}
               <ul>
                 {items.map((item) => (
@@ -401,7 +401,7 @@ export function MessageTemplateSettings({
               <p>
                 {templateKindLabels[selected.kind]} ·{" "}
                 {selected.version === 0
-                  ? "아직 내용이 없습니다"
+                  ? "아직 내용이 없어요"
                   : `버전 ${selected.version}`}
               </p>
             </div>
@@ -637,7 +637,7 @@ export function MessageTemplateSettings({
                   ]}
                   loading={versions === null}
                   empty={versions?.length === 0}
-                  emptyTitle="아직 저장한 버전이 없습니다."
+                  emptyTitle="아직 저장한 버전이 없어요."
                 >
                   {versions?.map((item) => (
                     <TableRow

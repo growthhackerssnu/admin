@@ -81,7 +81,7 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
 
   if (!board.canEdit) return <p className="recruit-sub">채점은 관리자와 HR팀만 할 수 있습니다.</p>;
   if (!board.setting.documentCriteria.length) return <p className="recruit-sub">설정 탭에서 서류 평가 항목을 먼저 정하세요.</p>;
-  if (!criterion) return <p className="recruit-sub">나에게 배정된 서류 문제가 없습니다. HR 팀장에게 배정을 요청하세요.</p>;
+  if (!criterion) return <p className="recruit-sub">나에게 배정된 서류 문제가 없어요. HR 팀장에게 배정을 요청하세요.</p>;
   const doneOf = (c: RecruitCriterion) => board.applicants.filter((r) => appliesTo(c, r) && typeof r.myDocumentScores[c.id] === "number").length;
   const totalOf = (c: RecruitCriterion) => board.applicants.filter((r) => appliesTo(c, r)).length;
 
@@ -164,7 +164,7 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
             </tbody>
           </table>
         ) : (
-          <p className="recruit-sub">이 문제를 채점할 지원자가 없습니다.</p>
+          <p className="recruit-sub">이 문제를 채점할 지원자가 없어요.</p>
         )}
       </section>
       <Sheet open={open !== undefined} onOpenChange={(next) => !next && setOpen(undefined)}>
@@ -418,7 +418,7 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
   }
 
   if (!criteria.length) return <p className="recruit-sub">설정 탭에서 서류 평가 항목을 먼저 정하세요.</p>;
-  if (!board.graders.length) return <p className="recruit-sub">배정할 HR 팀장·팀원이 없습니다. 어드민에서 직책을 먼저 지정하세요.</p>;
+  if (!board.graders.length) return <p className="recruit-sub">배정할 HR 팀장·팀원이 없어요. 어드민에서 직책을 먼저 지정하세요.</p>;
   return (
     <div className="assign">
       <AiPanel board={board} token={token} onSaved={onSaved} />

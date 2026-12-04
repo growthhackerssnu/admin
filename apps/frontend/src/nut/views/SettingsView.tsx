@@ -252,7 +252,7 @@ function SettingRow({
           </span>
         ) : (
           <span className="nut-setting__uses">
-            아직 이 값을 쓰는 예산이 없습니다.
+            아직 이 값을 쓰는 예산이 없어요.
           </span>
         )}
       </div>

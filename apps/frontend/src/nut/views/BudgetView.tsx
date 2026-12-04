@@ -495,7 +495,7 @@ function TreeRow({
                         {line.name} <LiveNumber>{money(line.vat)}</LiveNumber>
                       </Fragment>
                     ))
-                  : "이 반기에 들어올 프로젝트 돈이 없습니다"}
+                  : "이 반기에 들어올 프로젝트 돈이 없어요"}
               </small>
             ) : node.payrollLines ? (
               // 인건비 줄도 프로젝트 탭에서 계산한다: 공급가액 − 학회 몫(정규 100%·방학 50%·사이드 25%).
@@ -508,7 +508,7 @@ function TreeRow({
                         {line.name} <LiveNumber>{money(line.payout)}</LiveNumber>
                       </Fragment>
                     ))
-                  : "이 반기에 팀원에게 줄 프로젝트 용역비가 없습니다"}
+                  : "이 반기에 팀원에게 줄 프로젝트 용역비가 없어요"}
               </small>
             ) : (
               node.note && <small>{node.note}</small>

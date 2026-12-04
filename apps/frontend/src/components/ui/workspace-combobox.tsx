@@ -66,7 +66,7 @@ export function WorkspaceCombobox({
           />
           <CommandList>
             <CommandEmpty>
-              {loading ? "검색 중…" : "검색 결과가 없습니다."}
+              {loading ? "검색 중…" : "검색 결과가 없어요."}
             </CommandEmpty>
             <CommandGroup>
               {options.map((option) => (

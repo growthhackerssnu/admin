@@ -378,7 +378,7 @@
 .rv-empty {
   text-align: center;
   padding: 70px 22px;
-  color: var(--rv-muted);
+  color: var(--ds-gray-700);
 }
 .rv-empty h2,
 .rv-empty h3 {
@@ -584,7 +584,6 @@
   border-radius: var(--radius);
   padding: var(--layout-inset);
   margin-bottom: var(--layout-group-gap);
-  box-shadow: 0 2px 8px var(--ds-shadow);
 }
 .rv-card h2 {
   margin-bottom: 18px;

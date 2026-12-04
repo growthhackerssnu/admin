@@ -168,7 +168,7 @@ export function AnnouncementsEditor({ content, onChange }: { content: SiteConten
           </li>
         ))}
       </ul>
-      {!boards.announcements.length && <p className="pr-hint">공지가 없습니다.</p>}
+      {!boards.announcements.length && <p className="pr-hint">공지가 없어요.</p>}
       <DocDialog
         open={!!editing}
         title={editing && boards.announcements.some((a) => a.id === editing.id) ? "공지 고치기" : "새 공지"}

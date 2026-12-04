@@ -38,7 +38,7 @@ export function BrochureSettings({ api }: { api: AcquisitionQuarterApi }) {
             {brochure.name}
           </a>
         ) : (
-          <span className="hw-muted">{brochure ? "아직 없습니다." : "불러오는 중…"}</span>
+          <span className="hw-muted">{brochure ? "아직 없어요." : "불러오는 중…"}</span>
         )}
         <Button size="sm" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
           <Upload size={14} aria-hidden />
