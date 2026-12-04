@@ -465,14 +465,14 @@ export function AdminMembers() {
     const sign = sort.order === "ascend" ? 1 : -1;
     visibleMembers.sort((a, b) => sign * compare(a, b));
   }
+  // 날짜 칸(가입일·최근 접속일)은 최신순부터, 나머지는 오름차순부터. 세 번째 누르면 정렬을 푼다.
   const toggleSort = (key: SortKey) =>
-    setSort((current) =>
-      current.key !== key || !current.order
-        ? { key, order: "ascend" }
-        : current.order === "ascend"
-          ? { key, order: "descend" }
-          : {},
-    );
+    setSort((current) => {
+      const first = key === "createdAt" || key === "lastLoginAt" ? "descend" : "ascend";
+      if (current.key !== key || !current.order) return { key, order: first };
+      if (current.order === first) return { key, order: first === "ascend" ? "descend" : "ascend" };
+      return {};
+    });
   const sortHeader = (key: SortKey, label: string) => {
     const order = sort.key === key ? sort.order : undefined;
     return (

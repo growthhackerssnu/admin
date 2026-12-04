@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { LiveNumber } from "@/components/ui/live-number";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTabIndicator } from "@/lib/useTabIndicator";
 import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { fetchOverview } from "./api";
@@ -50,6 +51,8 @@ function initialView(section: NutSection): View {
 const NEW_PERIOD = "__new-period";
 
 export default function App({ section = "status" }: { section?: NutSection }) {
+  const tabsRef = useRef<HTMLElement>(null);
+  useTabIndicator(tabsRef, `nut-${section}`);
   const navigate = useNavigate();
   const [data, setData] = useState<FinanceOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -234,7 +237,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
           />
         )}
 
-        {tabs.length > 1 && <nav className="nut-tabs" aria-label="NUT 화면">
+        {tabs.length > 1 && <nav ref={tabsRef} className="nut-tabs" aria-label="NUT 화면">
           {tabs.map((tab) => (
             <button
               key={tab.id}

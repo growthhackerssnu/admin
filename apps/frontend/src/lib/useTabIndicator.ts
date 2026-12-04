@@ -1,0 +1,59 @@
+import { useLayoutEffect, type RefObject } from "react";
+
+// 탭 밑줄이 고른 탭으로 미끄러져 간다(애플 세그먼트 컨트롤처럼). 탭 줄 하나에 밑줄 막대 하나를 두고
+// 고른 탭([aria-current="page"] 또는 Radix [data-state="active"])의 위치·너비로 옮긴다.
+// 탭을 누르면 화면이 통째로 바뀌어 탭 줄도 새로 그려지므로, 탭 줄 이름(key)마다 마지막 위치를 기억해 두고
+// 새로 그려지면 그 자리에서 출발한다. 각 탭의 원래 밑줄은 .ds-tab-slide가 숨긴다(design-system/layout.css).
+const last = new Map<string, { x: number; w: number }>();
+const ACTIVE = '[aria-current="page"], [data-state="active"]';
+
+export function useTabIndicator(ref: RefObject<HTMLElement | null>, key: string) {
+  useLayoutEffect(() => {
+    const nav = ref.current;
+    if (!nav) return;
+    nav.classList.add("ds-tab-slide");
+    const bar = document.createElement("span");
+    bar.className = "ds-tab-indicator";
+    bar.setAttribute("aria-hidden", "true");
+    nav.appendChild(bar);
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    const place = (animate: boolean) => {
+      const active = [...nav.children].find((el): el is HTMLElement => el instanceof HTMLElement && el.matches(ACTIVE));
+      if (!active) return void (bar.style.opacity = "0");
+      const pos = { x: active.offsetLeft, w: active.offsetWidth };
+      bar.style.transition = animate && !reduce ? "" : "none";
+      bar.style.opacity = "1";
+      bar.style.width = `${pos.w}px`;
+      bar.style.transform = `translateX(${pos.x}px)`;
+      last.set(key, pos);
+    };
+
+    // 지난 자리에서 시작 → 다음 프레임에 새 자리로(미끄러짐).
+    const from = last.get(key);
+    if (from) {
+      bar.style.transition = "none";
+      bar.style.width = `${from.w}px`;
+      bar.style.transform = `translateX(${from.x}px)`;
+      void bar.offsetWidth;
+    }
+    const frame = requestAnimationFrame(() => place(Boolean(from)));
+
+    // 같은 화면 안에서 탭이 바뀌면(속성 변경) 미끄러지고, 크기가 바뀌면(글꼴·창 크기) 바로 맞춘다.
+    const mo = new MutationObserver(() => place(true));
+    mo.observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-current", "data-state"] });
+    // ResizeObserver는 observe하자마자 한 번 부른다 — 그때 바로 맞추면 막 시작한 미끄러짐이 끊기므로 첫 번은 건너뛴다.
+    let first = true;
+    const ro = new ResizeObserver(() => {
+      if (first) return void (first = false);
+      place(false);
+    });
+    ro.observe(nav);
+    return () => {
+      cancelAnimationFrame(frame);
+      mo.disconnect();
+      ro.disconnect();
+      bar.remove();
+    };
+  }, [ref, key]);
+}
