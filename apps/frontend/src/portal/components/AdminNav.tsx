@@ -1,6 +1,5 @@
-import { Link, useLocation } from "react-router-dom";
-import { useTabIndicator } from "@/lib/useTabIndicator";
-import "./AdminNav.css";
+import { useLocation } from "react-router-dom";
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 
 // 관리자 영역 안에서 회원 관리·비용을 오가는 탭.
 // 그핵드인의 HrNav와 같은 상호작용·레이아웃을 사용하되, 메뉴의 소유권은
@@ -12,23 +11,13 @@ const ITEMS = [
 
 export function AdminNav() {
   const { pathname } = useLocation();
-  const ref = useTabIndicator("admin");
   return (
-    <nav ref={ref} className="admin-nav" aria-label="관리자 메뉴">
+    <TabBar indicator="admin" label="관리자 메뉴">
       {ITEMS.map((item) => (
-        <Link
-          key={item.to}
-          to={item.to}
-          aria-current={pathname === item.to ? "page" : undefined}
-          className={
-            pathname === item.to
-              ? "admin-nav-item admin-nav-item-current"
-              : "admin-nav-item"
-          }
-        >
+        <TabBarItem key={item.to} to={item.to} active={pathname === item.to}>
           {item.label}
-        </Link>
+        </TabBarItem>
       ))}
-    </nav>
+    </TabBar>
   );
 }

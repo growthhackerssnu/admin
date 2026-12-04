@@ -1,7 +1,7 @@
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { toast } from "sonner";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useTabIndicator } from "@/lib/useTabIndicator";
 import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { fetchOverview } from "./api";
@@ -57,7 +57,6 @@ const cachedFor = () => {
 };
 
 export default function App({ section = "status" }: { section?: NutSection }) {
-  const tabsRef = useTabIndicator(`nut-${section}`);
   const navigate = useNavigate();
   const [data, setData] = useState<FinanceOverview | null>(cachedFor);
   const [error, setError] = useState<string | null>(null);
@@ -245,24 +244,15 @@ export default function App({ section = "status" }: { section?: NutSection }) {
           />
         )}
 
-        {tabs.length > 1 && <nav ref={tabsRef} className="nut-tabs" aria-label="NUT 화면">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className={
-                "nut-tab" + (current === tab.id ? " nut-tab--active" : "")
-              }
-              aria-current={current === tab.id ? "page" : undefined}
-              onClick={() => setView(tab.id)}
-            >
-              {tab.label}
-              {tab.badge ? (
-                <span className="ds-count-badge">{tab.badge}</span>
-              ) : null}
-            </button>
-          ))}
-        </nav>}
+        {tabs.length > 1 && (
+          <TabBar indicator={`nut-${section}`} label="NUT 화면">
+            {tabs.map((tab) => (
+              <TabBarItem key={tab.id} active={current === tab.id} count={tab.badge || undefined} onClick={() => setView(tab.id)}>
+                {tab.label}
+              </TabBarItem>
+            ))}
+          </TabBar>
+        )}
 
         <section className="nut-body">
           {current === "overview" && (

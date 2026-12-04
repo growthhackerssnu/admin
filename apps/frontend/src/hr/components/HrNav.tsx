@@ -1,7 +1,6 @@
-import { Link, useLocation } from "react-router-dom";
-import { useTabIndicator } from "@/lib/useTabIndicator";
+import { useLocation } from "react-router-dom";
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import type { Me } from "../lib/api";
-import "./HrNav.css";
 
 // hr 내부 화면(디렉토리 ↔ 내 수정 요청 ↔ 승인 큐)을 오가는 작은 탭. dh·hr·admin을
 // 오가는 공유 SidePane(@dhbot/ui-shell)과는 완전히 별개다 — 그 컴포넌트는
@@ -25,19 +24,13 @@ export function HrNav({ me }: { me: Pick<Me, "role" | "canReview"> }) {
     ...(me.role === "admin" && pathname !== MY_REQUESTS_ITEM.to ? [] : [MY_REQUESTS_ITEM]),
     ...(me.canReview ? [ADMIN_ITEM] : []),
   ];
-  const ref = useTabIndicator("hr");
   return (
-    <nav ref={ref} className="hr-nav">
+    <TabBar indicator="hr" label="그핵드인 메뉴">
       {items.map((item) => (
-        <Link
-          key={item.to}
-          to={item.to}
-          aria-current={pathname === item.to ? "page" : undefined}
-          className={pathname === item.to ? "hr-nav-item hr-nav-item-current" : "hr-nav-item"}
-        >
+        <TabBarItem key={item.to} to={item.to} active={pathname === item.to}>
           {item.label}
-        </Link>
+        </TabBarItem>
       ))}
-    </nav>
+    </TabBar>
   );
 }
