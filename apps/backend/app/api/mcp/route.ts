@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   if (!member) {
     return NextResponse.json(fail(null, -32001, "로그인이 필요합니다."), {
       status: 401,
-      headers: { "WWW-Authenticate": `Bearer resource_metadata="${baseUrl(req)}/.well-known/oauth-protected-resource/api/mcp"` },
+      headers: { "WWW-Authenticate": `Bearer resource_metadata="${baseUrl(req)}/.well-known/oauth-protected-resource${req.nextUrl.pathname}"` },
     });
   }
   const body = (await req.json().catch(() => null)) as Rpc | Rpc[] | null;
