@@ -101,9 +101,25 @@ const usable = { active: true, role: { in: ["acting", "admin"] as ("acting" | "a
  * Bearer 토큰 → 회원. OAuth 액세스 토큰(mcpat_) 또는 admin이 발급한 ghbot 토큰(Claude Code 등에 직접 넣는 용도).
  * 매번 회원 상태를 다시 본다(비활성·알럼나이로 바뀌면 바로 막힌다).
  */
+// 같은 토큰으로 연달아 부르면(한 질문에 도구 여러 번) 회원 확인을 1분 동안 다시 하지 않는다.
+// ponytail: 인스턴스별 메모리 캐시라 폐기·비활성화가 최대 1분 늦게 반영된다. 바로 막아야 하면 서버를 다시 띄운다.
+const seen = new Map<string, { member: MemberWithOpsRoles; until: number }>();
+const SEEN_MS = 60 * 1000;
+
 export async function memberFromBearer(header: string | null): Promise<MemberWithOpsRoles | null> {
   const token = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!token) return null;
+  const hit = seen.get(token);
+  if (hit && hit.until > Date.now()) return hit.member;
+  const member = await lookupBearer(token);
+  if (member) {
+    if (seen.size > 500) seen.clear();
+    seen.set(token, { member, until: Date.now() + SEEN_MS });
+  }
+  return member;
+}
+
+async function lookupBearer(token: string): Promise<MemberWithOpsRoles | null> {
   if (token.startsWith("mcpat_")) {
     const row = await get<{ memberId: string }>(key("access", token));
     if (!row) return null;

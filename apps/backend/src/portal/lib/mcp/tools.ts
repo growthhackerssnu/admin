@@ -3,8 +3,10 @@ import { callNotionRateLimited, getNotionClient } from "@/hr/lib/notion";
 import { DRIVE, driveToken } from "@/hr/lib/quests";
 import { pdfToMarkdown } from "@/hr/lib/questMarkdown";
 import { getFinanceOverview, resolvePeriodId } from "@/nut/lib/financeRepository";
+import { engagementInclude, engagementStage, stageInputOf, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
+import { getAttendance } from "@/nut/lib/attendance";
 import { canUseHome } from "@/opsTasks/rules";
-import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { OPS_ROLE_LABEL, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // admin MCP 도구(읽기 전용). ghbot을 대신한다: admin DB(사람·기업·컨택·프로젝트·할 일·예산)와 노션·드라이브.
 // 일부러 내보내지 않는 것: 리크루팅(지원자·점수), 기업 담당자 연락처(이메일·전화), 환급 계좌, AI 사용량.
@@ -300,6 +302,162 @@ export const TOOLS: Tool[] = [
         return { name, mimeType, url: webViewLink, text: null, message: "글자로 읽을 수 없는 형식입니다. 링크로 여세요." };
       }
       return { name, mimeType, url: webViewLink, text: body.slice(0, MAX_TEXT) };
+    },
+  },
+  {
+    name: "list_deals",
+    description:
+      "수주(대외협력 컨택) 목록과 단계별 개수. 분기('27-1Q'처럼)·단계·담당자로 거른다. 예: '27-1Q 수주 예정 기업', '논의 중인 곳', '김지원이 맡은 컨택'. 단계: contacted(연락함, 답 기다림) discussing(논의 중) won(수주 확정) completed(완료) closed(무산). '수주 예정'은 보통 discussing·won이다 — countByStage로 전체 규모를 함께 말한다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        quarter: str("목표 분기, 예: 27-1Q(선택)"),
+        stage: { type: "string", enum: ["candidate", "contacted", "discussing", "won", "completed", "closed"], description: "단계(선택). 없으면 완료·무산을 뺀 진행 중 전부" },
+        owner: str("담당자 이름(선택)"),
+      },
+    },
+    async run(args) {
+      const q = text(args.quarter).match(/(\d{2,4})\D*([1-4])\s*Q/i);
+      const year = q ? (q[1]!.length === 2 ? 2000 + Number(q[1]) : Number(q[1])) : null;
+      const stage = text(args.stage);
+      const owner = text(args.owner);
+      const rows = await prisma.engagement.findMany({
+        where: {
+          // 수주 관리 화면과 같은 범위(발송 취소한 대협봇 컨택은 숨김).
+          AND: [visibleEngagementWhere],
+          ...(q ? { targetQuarter: { year: year!, quarter: Number(q[2]) } } : {}),
+          ...(owner ? { owner: { displayName: { contains: owner } } } : {}),
+        },
+        include: { ...engagementInclude, owner: { select: { displayName: true } } },
+        orderBy: { startedAt: "desc" },
+        take: 1000,
+      });
+      // 단계는 화면과 같은 규칙으로(대협봇 컨택은 수주 결과에서 계산).
+      const ORDER = ["won", "discussing", "contacted", "candidate", "completed", "closed"];
+      const all = rows
+        .map((e) => ({ e, stage: engagementStage(stageInputOf(e)) }))
+        .sort((a, b) => ORDER.indexOf(a.stage) - ORDER.indexOf(b.stage));
+      const byStage = all.reduce<Record<string, number>>((acc, d) => ((acc[d.stage] = (acc[d.stage] ?? 0) + 1), acc), {});
+      const picked = all.filter((d) => (stage ? d.stage === stage : d.stage !== "completed" && d.stage !== "closed"));
+      return {
+        countByStage: byStage,
+        shown: Math.min(picked.length, 150),
+        total: picked.length,
+        deals: picked.slice(0, 150).map(({ e, stage: st }) => ({
+          company: e.company.name,
+          quarter: e.targetQuarter ? `${String(e.targetQuarter.year).slice(2)}-${e.targetQuarter.quarter}Q` : null,
+          stage: st,
+          source: e.source,
+          owner: e.owner.displayName,
+          startedAt: day(e.startedAt),
+          nextAction: e.nextAction,
+          nextActionDue: day(e.nextActionDueDate),
+          latestStatus: e.latestStatus,
+          url: `${APP}/dh/sales/deal?company=${encodeURIComponent(e.company.id)}&id=${encodeURIComponent(e.id)}`,
+        })),
+      };
+    },
+  },
+  {
+    name: "upcoming_schedule",
+    description: "앞으로 며칠(기본 7일) 동안의 기업 미팅(참석자·장소·사전조사 한 줄)과 운영 일정·회의. 예: '이번 주 미팅', '내일 일정'.",
+    inputSchema: { type: "object", properties: { days: { type: "number", description: "며칠 앞까지(기본 7, 최대 60)" } } },
+    async run(args) {
+      const days = Math.min(60, Math.max(1, typeof args.days === "number" ? args.days : 7));
+      const from = new Date(Date.now() - 2 * 60 * 60 * 1000);
+      const to = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+      const [meetings, tasks] = await Promise.all([
+        prisma.engagementActivity.findMany({
+          where: { type: "meeting", occurredAt: { gte: from, lte: to } },
+          include: { engagement: { include: { company: { select: { id: true, name: true } } } } },
+          orderBy: { occurredAt: "asc" },
+        }),
+        prisma.opsTask.findMany({
+          where: { kind: { in: ["meeting", "schedule"] }, startsAt: { gte: from, lte: to } },
+          orderBy: { startsAt: "asc" },
+          take: 60,
+        }),
+      ]);
+      const ids = [...new Set([...meetings.flatMap((m) => m.ourAttendeeIds), ...tasks.flatMap((t) => t.assigneeIds)])];
+      const names = new Map((await prisma.member.findMany({ where: { id: { in: ids } }, select: { id: true, displayName: true } })).map((m) => [m.id, m.displayName]));
+      return {
+        companyMeetings: meetings.map((m) => ({
+          at: m.occurredAt.toISOString(),
+          company: m.engagement.company.name,
+          location: m.location,
+          attendees: m.ourAttendeeIds.map((id) => names.get(id) ?? id),
+          note: cut(m.body, 300),
+          preResearch: (m.engagement.preResearch as { oneLiner?: string } | null)?.oneLiner ?? null,
+          url: `${APP}/dh/sales/deal?company=${encodeURIComponent(m.engagement.company.id)}&id=${encodeURIComponent(m.engagementId)}`,
+        })),
+        opsSchedule: tasks.map((t) => ({
+          title: t.title,
+          kind: t.kind,
+          starts: t.startsAt?.toISOString() ?? null,
+          ends: t.endsAt?.toISOString() ?? null,
+          allDay: t.allDay,
+          teams: t.teams,
+          assignees: [...t.assigneeIds.map((id) => names.get(id) ?? id), ...t.otherAssignees],
+        })),
+      };
+    },
+  },
+  {
+    name: "attendance",
+    description: "출석체크 기록(지각·결석·퀘스트 미제출)과 사람별 벌점·벌금 합계. 최근 것이 먼저. 예: '가장 최근에 지각한 사람', '이번 쿼터 벌금 많은 사람', '김주형 출석 기록'.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        quarter: str("쿼터, 예: 26-4Q(선택, 없으면 지금 쿼터)"),
+        name: str("사람 이름(선택)"),
+        type: { type: "string", enum: ["late", "absent", "quest"], description: "late 지각 · absent 결석 · quest 퀘스트 미제출(선택)" },
+      },
+    },
+    async run(args) {
+      const data = await getAttendance(text(args.quarter) || null, false);
+      const name = text(args.name);
+      const type = text(args.type);
+      const records = data.records
+        .filter((r) => (!name || r.name.includes(name)) && (!type || r.type === type))
+        .sort((a, b) => b.date.localeCompare(a.date));
+      const totals = new Map<string, { points: number; fine: number; count: number }>();
+      for (const r of data.records) {
+        if (r.cleared) continue;
+        const t = totals.get(r.name) ?? { points: 0, fine: 0, count: 0 };
+        t.points += r.penalty.points ?? 0;
+        t.fine += r.penalty.fine ?? 0;
+        t.count += 1;
+        totals.set(r.name, t);
+      }
+      return {
+        quarter: data.quarter,
+        clearedThrough: data.clearedThrough,
+        records: records.slice(0, 60).map((r) => ({ date: r.date, name: r.name, type: r.type, excuse: r.excuse, minutesLate: r.minutesLate, rule: r.penalty.label, points: r.penalty.points, fine: r.penalty.fine, project: r.project, note: r.note, cleared: r.cleared })),
+        totals: [...totals.entries()].map(([who, t]) => ({ name: who, ...t })).sort((a, b) => b.points - a.points || b.fine - a.fine),
+        url: `${APP}/nut/attendance?quarter=${encodeURIComponent(data.quarter.key)}`,
+      };
+    },
+  },
+  {
+    name: "list_members",
+    description: "지금 운영진(액팅) 명단과 직책·팀. 예: 'HR팀 누구야', '대외협력 팀장', '회장단'. 연락처는 주지 않는다.",
+    inputSchema: { type: "object", properties: { query: str("이름·직책·팀(선택), 예: HR, 팀장, 김") } },
+    async run(args) {
+      const q = text(args.query).toLowerCase();
+      const rows = await prisma.member.findMany({
+        where: { active: true, role: { in: ["acting", "admin"] } },
+        select: { id: true, displayName: true, role: true, opsRoles: true, claimedPersonEntry: { select: { cohort: true } } },
+        orderBy: { displayName: "asc" },
+      });
+      const out = rows
+        .filter((m) => m.role === "acting")
+        .map((m) => ({
+          name: m.displayName,
+          cohort: m.claimedPersonEntry?.cohort ?? null,
+          roles: m.opsRoles.map((r) => OPS_ROLE_LABEL[r.opsRole]),
+        }))
+        .filter((m) => !q || `${m.name} ${m.roles.join(" ")}`.toLowerCase().includes(q));
+      return { count: out.length, members: out };
     },
   },
 ];
