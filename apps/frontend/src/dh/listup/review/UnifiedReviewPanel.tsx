@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, Plus, UserRound, Pencil } from "lucide-react";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ShellToolbar } from "@/components/ui/app-shell";
-import { DhWorkspaceNavigation } from "./DhWorkspaceNavigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAlignedScroll } from "@/design-system/use-aligned-scroll";
@@ -16,7 +15,8 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ListFilter } from "@/components/ui/list-filter";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarInset } from "@/components/ui/sidebar";
+import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Spinner } from "@/components/ui/spinner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceIconButton } from "@/components/ui/workspace-icon-button";
@@ -273,9 +273,11 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
                     : "조건에 맞는 기업이 없어요."}</p>}</div>
           </aside>
   );
-  return <SidebarProvider defaultOpen data-queue-open={queueOpen} className="ds-workspace uw-shell dw-section-workspace">
+  const role = useAppRole();
+  // 사이드바는 앱 공용 틀(ShellHost)이 그린다 — 여기서 따로 SidebarProvider·사이드바를 그리면 두 겹이 되어
+  // 왼쪽에 유령 사이드바가 비치고 본문이 그 폭만큼 오른쪽으로 밀렸다. AppShell은 틀 안에서 현재 메뉴만 알린다.
+  return <AppShell role={role} current="dh"><div data-queue-open={queueOpen} className="ds-workspace uw-shell dw-section-workspace">
     {dialog}
-    <DhWorkspaceNavigation value="review" onChange={onTabChange} />
     <SidebarInset className="uw-inset">
       <ShellToolbar><div className="ds-section-heading"><span className="ds-section-eyebrow">DH</span><h1 className="ds-section-page-title">신규 기업 발굴</h1></div></ShellToolbar>
       {error && <div className={`uw-error${reload ? " uw-refresh-notice" : ""}`} role={reload ? "status" : "alert"}><span>{error}</span>{reload && <Button variant="outline" size="sm" disabled={reloading} onClick={reload}>다시 불러오기</Button>}</div>}
@@ -295,14 +297,14 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
       {compact && queueOpen && <div className="uw-mobile-queue">{queueContent}</div>}
       {compact && detailsOpen && !queueOpen && focused && <div className="uw-mobile-details"><Details candidate={focused} onClose={() => setDetailsOpen(false)} /></div>}
     </SidebarInset>
-  </SidebarProvider>;
+  </div></AppShell>;
 }
 
 // 불러오는 동안에도 진짜 화면과 같은 틀(앱 사이드바·위 줄·세 칸)을 그린다. 예전엔 사이드바 대신 가짜 아이콘 줄을 그려서
 // 불러온 뒤 사이드바가 새로 나타나며 화면이 덜컹거렸다.
 export function UnifiedReviewLoading() {
-  return <SidebarProvider defaultOpen className="ds-workspace uw-shell dw-section-workspace">
-    <DhWorkspaceNavigation value="review" onChange={() => undefined} />
+  const role = useAppRole();
+  return <AppShell role={role} current="dh"><div className="ds-workspace uw-shell dw-section-workspace">
     <SidebarInset className="uw-inset">
       <ShellToolbar><div className="ds-section-heading"><span className="ds-section-eyebrow">DH</span><h1 className="ds-section-page-title">신규 기업 발굴</h1></div></ShellToolbar>
       <div className="uw-loading" role="status" aria-label="연락 업무 불러오는 중">
@@ -311,5 +313,5 @@ export function UnifiedReviewLoading() {
         <div className="uw-loading-details"><Skeleton className="h-8 w-28" />{Array.from({ length: 4 }, (_, i) => <Skeleton className="h-14 w-full" key={i} />)}</div>
       </div>
     </SidebarInset>
-  </SidebarProvider>;
+  </div></AppShell>;
 }

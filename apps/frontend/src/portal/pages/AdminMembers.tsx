@@ -773,17 +773,14 @@ export function AdminMembers() {
     );
   }
 
-  // 운영팀 칸에 보이는 태그들. 직책 종류마다 색이 다르다 — 한 색 계열 안에서 진하기로 — 회장단(회장·부회장·총무) 주 색 채움, 팀장 옅은 주 색, 팀원 회색.
-  // 지금 운영 기수(acting이 남은 가장 오래된 기수)보다 뒤 기수의 직책은 "차기"로 표시한다
-  // (예: 19기가 운영 중일 때 20기 HR 팀장은 지금은 HR 팀원, 다음 기수의 팀장). 지금 기수 팀장이 같은 팀 팀원으로도 잡혀 있으면 팀원은 숨긴다.
+  // 운영팀 칸에 보이는 태그들 — 권한만 보여준다. 한 색 계열 안에서 진하기로: 회장단(회장·부회장·총무) 주 색 채움, 팀장 옅은 주 색, 팀원 회색.
+  // 같은 팀 팀장이면 팀원 칩은 숨긴다(팀장 권한이 팀원 권한을 포함한다 — 다음 기수 팀장이 지금은 팀원으로도 잡혀 있는 경우).
   function opsRolesView(opsRoles: AdminMember["opsRoles"], m: AdminMember) {
     // acting인데 직책이 비어 있으면 아직 직책을 지정하지 않은 회원이다.
     if (opsRoles.length === 0)
       return m.role === "acting" ? <Tag color="orange">미지정</Tag> : "—";
-    const operating = actingCohorts[0];
-    const isNext = (r: (typeof opsRoles)[number]) => !!operating && !!r.cohort && r.cohort > operating;
-    const currentLeadTeams = new Set(opsRoles.filter((r) => r.opsRole.endsWith("_lead") && !isNext(r)).map((r) => r.opsRole.replace("_lead", "")));
-    const shown = opsRoles.filter((r) => !(r.opsRole.endsWith("_member") && currentLeadTeams.has(r.opsRole.replace("_member", ""))));
+    const leadTeams = new Set(opsRoles.filter((r) => r.opsRole.endsWith("_lead")).map((r) => r.opsRole.replace("_lead", "")));
+    const shown = opsRoles.filter((r) => !(r.opsRole.endsWith("_member") && leadTeams.has(r.opsRole.replace("_member", ""))));
     const color = (role: OpsRole) => (OFFICE_ROLES.has(role) && !role.endsWith("_lead") ? "strong" : role.endsWith("_lead") ? "blue" : "default");
     return (
       <div className="flex flex-wrap gap-1.5">
@@ -796,7 +793,6 @@ export function AdminMembers() {
           ) : (
             <Tag key={r.opsRole} color={color(r.opsRole)}>
               {opsRoleTitle(r)}
-              {isNext(r) && " · 차기"}
             </Tag>
           ),
         )}
