@@ -37,19 +37,19 @@ export const TOOLS: Tool[] = [
       const q = text(args.query);
       if (!q) throw new ToolError("query를 적으세요.");
       const like = { contains: q, mode: "insensitive" as const };
+      // "DS"·"HR"처럼 짧은 말은 긴 글(경력·활동) 안의 아무 글자와도 겹친다 — 이름·팀·직무에서만 찾는다.
+      const short = q.length <= 3;
       const rows = await prisma.profile.findMany({
         where: {
           ...(typeof args.cohort === "number" ? { cohort: args.cohort } : {}),
           OR: [
             { name: like },
-            { position: like },
-            { currentCareerOneLine: like },
-            { careersText: like },
-            { activitiesText: like },
-            { projectsText: like },
-            { department: { has: q } },
-            { team: { has: q } },
+            { team: { has: q.toUpperCase() } },
             { jobField: { has: q } },
+            { department: { has: q } },
+            ...(short
+              ? []
+              : [{ position: like }, { currentCareerOneLine: like }, { careersText: like }, { activitiesText: like }, { projectsText: like }]),
           ],
         },
         orderBy: [{ cohort: "desc" }, { name: "asc" }],
