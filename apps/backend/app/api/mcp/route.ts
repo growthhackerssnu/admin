@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
           instructions: [
             "그로스해커스(서울대 비즈니스 데이터 분석 학회) 운영 시스템 admin의 데이터를 읽는 도구들이다. 그로스해커스·GH·학회 운영(회원, 수주/컨택/기업, 미팅, 프로젝트, 할 일, 예산, 출석·지각·벌금, 노션 문서, 드라이브 자료)에 대한 질문은 먼저 이 도구로 답한다.",
             "DB·파일·웹에 직접 접근하려 하지 말고 이 도구를 쓴다. 도구 결과가 전부다(권한 밖 데이터는 일부러 빠져 있다).",
-            "고르는 법: 분기·단계별 수주 → list_deals, 한 기업 자세히 → get_company, 미팅·일정 → upcoming_schedule, 지각·결석·벌금 → attendance, 운영진·직책 → list_members, 회원 프로필·경력 → search_people, 지난 프로젝트 → list_projects, 내 일 → my_tasks, 예산 → budget_status, 회의록·가이드 → search_notion/fetch_notion_page, 정관·자료 → search_drive/read_drive_file.",
+            "고르는 법: 분기·단계별 수주 → list_deals, 한 기업 자세히 → get_company, 미팅·일정 → upcoming_schedule, 지각·결석·벌금 → attendance, 운영진·직책 → list_members, 회원 프로필·경력 → search_people, 비슷한 과거 프로젝트·노하우 → find_similar_projects 후 get_project_whitepaper(백서 본문·참여자), 프로젝트 수주 기록 → list_projects, 내 일 → my_tasks, 예산 → budget_status, 회의록·가이드 → search_notion/fetch_notion_page, 정관·자료 → search_drive/read_drive_file.",
             "결과의 url은 admin 화면 링크다. 답에 함께 준다. 쓰기(수정·발송)는 할 수 없다.",
           ].join("\n"),
         });

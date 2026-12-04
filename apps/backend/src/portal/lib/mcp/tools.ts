@@ -5,6 +5,7 @@ import { pdfToMarkdown } from "@/hr/lib/questMarkdown";
 import { getFinanceOverview, resolvePeriodId } from "@/nut/lib/financeRepository";
 import { engagementInclude, engagementStage, stageInputOf, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
 import { getAttendance } from "@/nut/lib/attendance";
+import { findSimilarProjects, getProjectWhitepaper } from "./projects";
 import { canUseHome } from "@/opsTasks/rules";
 import { OPS_ROLE_LABEL, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
@@ -146,7 +147,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "list_projects",
-    description: "그로스해커스가 기업과 한 프로젝트 목록(최근 순). 기업명·프로젝트 제목·분야로 거르거나 연도로 거른다.",
+    description: "기업과 한 프로젝트의 수주 기록(기업·분기·담당·상태) 목록. 연도·기업명으로 거른다. 프로젝트 내용(무엇을 어떻게 했는지)은 find_similar_projects·get_project_whitepaper를 쓴다.",
     inputSchema: { type: "object", properties: { query: str("기업·제목·분야(선택)"), year: { type: "number", description: "연도(선택)" } } },
     async run(args) {
       const q = text(args.query);
@@ -458,6 +459,27 @@ export const TOOLS: Tool[] = [
         }))
         .filter((m) => !q || `${m.name} ${m.roles.join(" ")}`.toLowerCase().includes(q));
       return { count: out.length, members: out };
+    },
+  },
+  {
+    name: "find_similar_projects",
+    description:
+      "비슷한 과거 프로젝트(백서) 찾기. 주제·업종·데이터·기법을 적으면 백서 제목·분류·본문에서 찾아 관련 높은 순으로 주고(matches), 전체 프로젝트 목록(allProjects)도 함께 준다 — 단어가 안 겹쳐도 allProjects에서 뜻이 비슷한 것을 골라라. 고른 것은 get_project_whitepaper로 자세히 읽는다. 예: '이커머스 이탈 예측', 'LLM 챗봇', '추천 시스템', '광고 성과 분석'.",
+    inputSchema: { type: "object", properties: { topic: str("주제·업종·데이터·기법") }, required: ["topic"] },
+    async run(args) {
+      const topic = text(args.topic);
+      if (!topic) throw new ToolError("topic을 적으세요.");
+      return findSimilarProjects(topic);
+    },
+  },
+  {
+    name: "get_project_whitepaper",
+    description: "과거 프로젝트 백서 전체(배경·문제·데이터·분석 방법·결과·배운 점)와 PM·참여자(물어볼 사람). id(find_similar_projects 결과) 또는 제목.",
+    inputSchema: { type: "object", properties: { project: str("프로젝트 id 또는 제목") }, required: ["project"] },
+    async run(args) {
+      const project = text(args.project);
+      if (!project) throw new ToolError("project를 적으세요.");
+      return getProjectWhitepaper(project);
     },
   },
 ];
