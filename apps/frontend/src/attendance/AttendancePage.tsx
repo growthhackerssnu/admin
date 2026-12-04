@@ -39,6 +39,9 @@ type AttendanceTab = (typeof TABS)[number]["id"];
 // /attendance — Slack '출석핑' 워크플로가 쌓은 기록과 사람별 벌점·벌금(예전 시트의 출석체크·벌점벌금 탭).
 // 벌점·벌금이 쿼터마다 새로 시작해서 쿼터(그핵 분기, "26-4Q")별로 본다. 지난 쿼터는 그때 활동하던 기수가 명단이다.
 // 보기는 전원, 고치기는 회장단·총무·관리자만(서버가 canEdit으로 알려준다).
+// 쿼터("" = 기본)별 마지막 출석 데이터.
+const attendanceCache = new Map<string, AttendanceData>();
+
 export default function AttendancePage() {
   // 탭: 벌점·벌금 · 캘린더 · 목록(주소 ?tab=에 남겨 새로 고쳐도 그대로).
   const [params, setParams] = useSearchParams();
@@ -59,13 +62,18 @@ export default function AttendancePage() {
   const [quarter, setQuarter] = useState(
     () => new URLSearchParams(window.location.search).get("quarter") ?? "",
   );
-  const [data, setData] = useState<AttendanceData | null>(null);
+  const [data, setData] = useState<AttendanceData | null>(() => attendanceCache.get(quarter) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
 
   useEffect(() => {
-    setData(null);
+    if (data) attendanceCache.set(quarter, data);
+  }, [data, quarter]);
+
+  useEffect(() => {
+    // 전에 본 쿼터면 그 데이터를 먼저 보여주고 뒤에서 새로 받는다(다른 앱에 갔다 와도 뼈대가 번쩍이지 않게).
+    setData(attendanceCache.get(quarter) ?? null);
     setError(null);
     attendanceApi
       .fetch(quarter)

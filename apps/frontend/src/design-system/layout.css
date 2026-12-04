@@ -204,3 +204,23 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
 .ds-tab-slide > [data-state="active"]::after { display: none !important; }
 .ds-tab-slide > :is([aria-current="page"], [data-state="active"], [aria-pressed="true"]) { border-bottom-color: transparent !important; }
 .ds-tab-slide.admin-nav > [aria-current="page"], .ds-tab-slide.hr-nav > [aria-current="page"] { border-bottom-color: transparent !important; }
+
+/* 사이드바: 고른 메뉴 배경이 미끄러져 옮겨 간다(app-sidebar.tsx useSideIndicator). 메뉴 칸 자체의 고른 배경은 끄고 막대가 대신 그린다. */
+.ds-side-slide { position: relative; }
+.ds-side-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: var(--radius-md, 8px);
+  background: var(--sidebar-accent);
+  transition:
+    transform 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    width 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.ds-side-slide [data-slot="sidebar-menu-button"][data-active="true"] { background: transparent !important; }
+.ds-side-slide [data-slot="sidebar-menu-item"] { position: relative; z-index: 1; }
