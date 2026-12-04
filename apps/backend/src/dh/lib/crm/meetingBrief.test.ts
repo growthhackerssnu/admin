@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { meetingChannelText } from "./meetingBrief";
+import { meetingChannelText, personRank } from "./meetingBrief";
 import { interviewDmText } from "@/hr/lib/interviewBrief";
 
 describe("아침 슬랙 알림", () => {
@@ -11,8 +11,18 @@ describe("아침 슬랙 알림", () => {
     expect(text.indexOf("A사")).toBeLessThan(text.indexOf("B사"));
     expect(text).toContain("*10:30* <https://admin.ghsnu.com/dh/sales/deal?company=a&id=ea|A사> · <https://www.notion.so/x|노션> · <@U1> <@U2>");
     expect(text).toContain("B사> · 홍길동");
+    expect(text.trim().endsWith("CC. <!subteam^S0BDAEGF5L6>")).toBe(true);
     expect(text).toContain("사전조사: 핀테크");
     expect(text).toContain("사전조사 아직 없음");
+  });
+  it("태그 순서: 팀장 → 기수 오름차순 → 이름", () => {
+    const people = [
+      { lead: false, cohort: "20", name: "가" },
+      { lead: false, cohort: "19", name: "나" },
+      { lead: true, cohort: "20", name: "다" },
+      { lead: false, cohort: null, name: "라" },
+    ];
+    expect([...people].sort((a, b) => personRank(a).localeCompare(personRank(b), "ko")).map((p) => p.name)).toEqual(["다", "나", "가", "라"]);
   });
   it("면접: 시각·역할·지원자 링크", () => {
     const text = interviewDmText([{ at: new Date("2026-12-05T05:00:00Z"), applicantId: "x1", name: "김주형", track: "DA", role: "Lead" }]);
