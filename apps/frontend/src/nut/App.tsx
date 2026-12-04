@@ -258,7 +258,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
             >
               {tab.label}
               {tab.badge ? (
-                <span className="nut-tab__badge">{tab.badge}</span>
+                <span className="ds-count-badge">{tab.badge}</span>
               ) : null}
             </button>
           ))}

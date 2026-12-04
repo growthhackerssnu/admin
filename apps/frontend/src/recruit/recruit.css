@@ -369,7 +369,6 @@
 .ib__lane + .ib__lane { border-left: 1px solid var(--ds-gray-200); }
 .ib__cell { border-top: 1px solid color-mix(in srgb, var(--ds-gray-200) 60%, transparent); }
 .ib__cell:nth-child(2n) { border-top-style: dashed; }
-.todo-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--ds-danger); color: #fff; font-size: 11px; font-weight: 700; }
 .ss > * { flex-shrink: 0; }
 .overview__rank { width: 36px; white-space: nowrap; }
 .ss__table td.ss__who, .ss__table th.ss__who { text-align: left; white-space: normal; }

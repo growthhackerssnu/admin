@@ -230,10 +230,10 @@ export default function Recruit() {
           <TabsList>
             <TabsTrigger value="applicants">지원자</TabsTrigger>
             <TabsTrigger value="document">
-              서류 채점{board.todo.document > 0 && <span className="todo-badge" title="내게 배정된 문제를 아직 다 안 매긴 지원자">{board.todo.document}</span>}
+              서류 채점{board.todo.document > 0 && <span className="ds-count-badge" title="내게 배정된 문제를 아직 다 안 매긴 지원자">{board.todo.document}</span>}
             </TabsTrigger>
             <TabsTrigger value="interview">
-              면접 채점{board.todo.interviewToday > 0 && <span className="todo-badge" title="오늘 내 면접인데 아직 점수를 안 낸 지원자">{board.todo.interviewToday}</span>}
+              면접 채점{board.todo.interviewToday > 0 && <span className="ds-count-badge" title="오늘 내 면접인데 아직 점수를 안 낸 지원자">{board.todo.interviewToday}</span>}
             </TabsTrigger>
             <TabsTrigger value="settings">설정</TabsTrigger>
           </TabsList>

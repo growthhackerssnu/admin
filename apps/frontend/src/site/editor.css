@@ -122,18 +122,6 @@
 .pr-publish__bar .pr-editor__page { flex: 1 1 240px; }
 
 /* 미리보기·공개 탭 이름 옆 대기 수 */
-.pr-tab-badge {
-  display: inline-block;
-  min-width: 18px;
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-danger, #e5484d);
-  color: #fff;
-  font-size: 11px;
-  line-height: 18px;
-  text-align: center;
-}
 
 /* 공지·FAQ 목록(BoardsEditor) */
 .pr-board-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

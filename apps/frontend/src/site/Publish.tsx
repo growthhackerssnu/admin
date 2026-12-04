@@ -275,10 +275,10 @@ export default function Publish() {
 
 function TabLabel({ text, count }: { text: string; count: number }) {
   return (
-    <span>
+    <>
       {text}
-      {count > 0 && <span className="pr-tab-badge">{count}</span>}
-    </span>
+      {count > 0 && <span className="ds-count-badge">{count}</span>}
+    </>
   );
 }
 
