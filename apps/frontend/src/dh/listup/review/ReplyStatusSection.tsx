@@ -149,7 +149,7 @@ export function ReplyStatusSection({
         </dl>
       ) : (
         showStatus && (
-          <p className="rs-empty">아직 기록한 내용이 없습니다.</p>
+          <p className="rs-empty">아직 기록한 내용이 없어요.</p>
         )
       )}
       {!canRecord && (

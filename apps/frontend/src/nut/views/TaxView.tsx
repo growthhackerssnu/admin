@@ -655,7 +655,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
   // ── 부가세 ──
   function vatPage(taxAll: TaxOverview) {
     if (!taxAll.vat.length)
-      return <p className="nut-hint">이 회계연도에 걸친 부가세 과세기간이 없습니다.</p>;
+      return <p className="nut-hint">이 회계연도에 걸친 부가세 과세기간이 없어요.</p>;
     // 지금 운영팀(고른 반기)이 볼 일이 있는 기만: 과세기간이 반기와 겹치거나(그 기간 매출·매입을 챙긴다)
     // 예정·확정 신고 기한이 반기 안에 드는 기(신고·납부를 한다). 없으면 전부.
     const { start: periodStart, end: periodEnd } = data.period;
@@ -1163,7 +1163,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                     />
                   </>
                 ) : (
-                  <p className="nut-hint">지급이 없으면 신고할 것이 없습니다.</p>
+                  <p className="nut-hint">지급이 없으면 신고할 것이 없어요.</p>
                 )}
               </section>
             );

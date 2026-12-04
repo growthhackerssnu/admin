@@ -243,7 +243,7 @@ export function QueueAssignmentSettings({
               { key: "member", label: "담당 팀원" },
             ]}
             empty={!preview.items.length}
-            emptyTitle="배정할 기업이 없습니다."
+            emptyTitle="배정할 기업이 없어요."
           >
             {preview.items.map((item) => (
               <TableRow key={item.candidateId}>

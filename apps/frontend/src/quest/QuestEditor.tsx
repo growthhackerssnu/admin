@@ -526,7 +526,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
                   urlTransform={urlTransform}
                   components={{ a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" /> }}
                 >
-                  {body || (canEdit ? "_왼쪽에 쓰면 여기에 보입니다._" : "_아직 내용이 없습니다._")}
+                  {body || (canEdit ? "_왼쪽에 쓰면 여기에 보여요._" : "_아직 내용이 없어요._")}
                 </ReactMarkdown>
               </div>
               {uploading > 0 && <Spinner className="quest-editor-uploading" />}
@@ -539,7 +539,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
                   <WorkspaceCombobox
                     value={refItem?.id ?? ""}
                     onChange={setRefId}
-                    placeholder="이전 기수 자료가 없습니다"
+                    placeholder="이전 기수 자료가 없어요"
                     options={refList.map((c) => ({ value: c.id, label: `${c.cohort}기 · ${c.track} · ${c.type} · ${c.title}` }))}
                   />
                 </div>
@@ -548,7 +548,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
                 {!refSame.length && refAll.length > 0 && (
                   <p className="quest-ref-hint">같은 트랙·유형 자료가 없어 같은 단계의 이전 기수 자료를 보여 줍니다.</p>
                 )}
-                {refItem ? <QuestMarkdownView item={refItem} token={token} /> : <p className="quest-ref-hint">{draft.stage} 단계의 이전 기수 최종본이 없습니다.</p>}
+                {refItem ? <QuestMarkdownView item={refItem} token={token} /> : <p className="quest-ref-hint">{draft.stage} 단계의 이전 기수 최종본이 없어요.</p>}
               </div>
             </section>
           )}

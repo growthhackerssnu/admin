@@ -239,7 +239,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
               <DialogTitle>{`${cohort}기를 삭제할까요?`}</DialogTitle>
             </DialogHeader>
             {cohortDrafts.length === 0 ? (
-              <p className="quest-new-cohort-hint">이 기수에는 아직 퀘스트가 없습니다. 기수 목록에서만 뺍니다.</p>
+              <p className="quest-new-cohort-hint">이 기수에는 아직 퀘스트가 없어요. 기수 목록에서만 빼요.</p>
             ) : (
               <>
                 <p className="quest-new-cohort-hint">앱에서 작성한 퀘스트 {cohortDrafts.length}개와 첨부 파일을 모두 지웁니다. 되돌릴 수 없습니다.</p>
@@ -295,7 +295,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
         {!editable && current.every((g) => shown(g).length === 0) && (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>이 기수에는 보여 줄 자료가 없습니다.</EmptyTitle>
+              <EmptyTitle>이 기수에는 보여 줄 자료가 없어요.</EmptyTitle>
             </EmptyHeader>
           </Empty>
         )}

@@ -162,7 +162,7 @@ export function MessageList({
         </button>
       ) : (
         <div className="slk-start">
-          {months.length ? "대화의 처음입니다." : "백업된 메시지가 없습니다."}
+          {months.length ? "대화의 처음이에요." : "백업된 메시지가 없어요."}
         </div>
       )}
       {messages.map((message, i) => {

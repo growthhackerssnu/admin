@@ -30,7 +30,7 @@
 .nut-empty {
   margin: 0;
   padding: var(--ds-space-6) 0;
-  color: var(--nut-muted);
+  color: var(--ds-gray-700);
   text-align: center;
 }
 .nut-visually-hidden {

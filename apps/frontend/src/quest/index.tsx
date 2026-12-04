@@ -233,7 +233,7 @@ export default function Quests() {
         ) : !hasFiles ? (
           <Empty style={{ marginTop: 48 }}>
             <EmptyHeader>
-              <EmptyTitle>드라이브에서 찾은 퀘스트가 없습니다.</EmptyTitle>
+              <EmptyTitle>드라이브에서 찾은 퀘스트가 없어요.</EmptyTitle>
             </EmptyHeader>
           </Empty>
         ) : (

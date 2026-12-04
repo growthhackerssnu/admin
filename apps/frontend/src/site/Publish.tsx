@@ -162,7 +162,7 @@ export default function Publish() {
             <div className="pr-editor__form pr-group pr-publish">
               <section className="pr-list">
                 <h3>공개 대기 중인 변경</h3>
-                {!pending && <p className="pr-hint">공개할 변경이 없습니다. ghsnu.com이 최신입니다.</p>}
+                {!pending && <p className="pr-hint">공개할 변경이 없어요. ghsnu.com이 최신이에요.</p>}
                 {commits.length > 0 && (
                   <>
                     <p className="pr-hint">디자인·기능 (개발)</p>
@@ -201,7 +201,7 @@ export default function Publish() {
               <section className="pr-list">
                 <h3>글·사진 공개 기록</h3>
                 {history.length === 0 ? (
-                  <p className="pr-hint">아직 이 화면에서 공개한 적이 없습니다.</p>
+                  <p className="pr-hint">아직 이 화면에서 공개한 적이 없어요.</p>
                 ) : (
                   <ul className="divide-y divide-border">
                     {history.map((record, index) => (

@@ -47,7 +47,7 @@ export function TeamColumn({
       {intro && <p className="nut-claims__intro">{intro}</p>}
       {adding && <TeamForm scope="team" term="" onDone={() => setAdding(false)} />}
       {teams.length === 0 && !adding ? (
-        <p className="nut-empty">등록된 팀이 없습니다.</p>
+        <p className="nut-empty">등록된 팀이 없어요.</p>
       ) : (
         <div className="nut-team-list">
           {teams.map((team) => (
@@ -191,7 +191,7 @@ export function TeamSection({
       {/* 쓴 내역은 거래 내역 탭과 같은 줄(같은 컴포넌트)로 보여준다 — 사진·항목·금액·잔액까지 같다. */}
       {open && (
         <div className="nut-team__body">
-          <LedgerDays entries={entries} empty="아직 이 팀으로 지정된 거래가 없습니다." />
+          <LedgerDays entries={entries} empty="아직 이 팀으로 지정된 거래가 없어요." />
         </div>
       )}
     </section>

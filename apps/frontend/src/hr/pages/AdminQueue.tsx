@@ -279,7 +279,7 @@ export function AdminQueue({
         {filtered.length === 0 ? (
           <Empty style={{ marginTop: 48 }}>
             <EmptyHeader>
-              <EmptyTitle>조건에 맞는 요청이 없습니다</EmptyTitle>
+              <EmptyTitle>조건에 맞는 요청이 없어요</EmptyTitle>
             </EmptyHeader>
           </Empty>
         ) : (

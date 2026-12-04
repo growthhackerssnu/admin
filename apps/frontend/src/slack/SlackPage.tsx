@@ -355,7 +355,7 @@ export default function SlackPage() {
       ) : (
         <div className="slk-empty">
           <p>
-            이 폴더에는 백업이 없습니다. 슬랙으로 로그인한 뒤 백업 시작을
+            이 폴더에는 백업이 없어요. 슬랙으로 로그인한 뒤 백업 시작을
             누르세요.
           </p>
         </div>

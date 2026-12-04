@@ -90,7 +90,7 @@ export function QuestMarkdownView({ item, token, onShowOriginal }: Props) {
       </div>
       <div className="quest-markdown">
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" /> }}>
-          {markdown || "_내용이 없습니다._"}
+          {markdown || "_내용이 없어요._"}
         </ReactMarkdown>
       </div>
     </div>

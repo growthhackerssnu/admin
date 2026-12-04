@@ -498,7 +498,7 @@ export function MergeDialog({
                   ))}
                 </ul>
               ) : (
-                <p className="hw-muted">옮길 기록이 없습니다.</p>
+                <p className="hw-muted">옮길 기록이 없어요.</p>
               )}
               <p className="hw-muted">합친 뒤 별칭: {preview.aliases.length ? preview.aliases.join(", ") : "없음"}</p>
               {preview.blockers.map((b) => (

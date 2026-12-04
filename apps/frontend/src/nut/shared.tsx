@@ -429,7 +429,7 @@ export function LabelSelect<V extends string | number>(props: LabelSelectProps<V
           <Command shouldFilter={false}>
             <CommandInput aria-label="검색" placeholder="검색" value={query} onValueChange={setQuery} />
             <CommandList>
-              <CommandEmpty>맞는 항목이 없습니다</CommandEmpty>
+              <CommandEmpty>맞는 항목이 없어요</CommandEmpty>
               {shown.map((group, index) => (
                 <CommandGroup key={`${index}:${group.label}`} heading={group.label || undefined}>
                   {group.options.map((option) => (

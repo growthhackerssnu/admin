@@ -83,7 +83,7 @@ export function WorkspaceTable({
             <TableCell colSpan={columns.length} className="ds-table-empty-cell">
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>{emptyTitle ?? "결과가 없습니다."}</EmptyTitle>
+                  <EmptyTitle>{emptyTitle ?? "결과가 없어요."}</EmptyTitle>
                 </EmptyHeader>
                 {emptyAction}
               </Empty>

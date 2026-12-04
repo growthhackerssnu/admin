@@ -83,10 +83,10 @@ export default function ClaimsView() {
       {shown.length === 0 ? (
         <p className="nut-empty">
           {filter === "todo"
-            ? "처리할 청구서가 없습니다."
+            ? "처리할 청구서가 없어요."
             : filter === "mine"
-              ? "아직 올린 청구서가 없습니다. Slack 워크플로로 올린 청구서가 여기 보입니다."
-              : "해당하는 청구서가 없습니다."}
+              ? "아직 올린 청구서가 없어요. Slack 워크플로로 올린 청구서가 여기 보여요."
+              : "해당하는 청구서가 없어요."}
         </p>
       ) : (
         <ul className="nut-list nut-claim-list">

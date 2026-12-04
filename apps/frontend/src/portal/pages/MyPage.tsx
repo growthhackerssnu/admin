@@ -52,7 +52,7 @@ function MyAside() {
       <section className="section-gap mypage-section">
         <h5 className="ds-headline-6">내가 할 일</h5>
         {todos.length === 0 && !pendingEdit ? (
-          <span className="text-muted-foreground">지금 처리할 일이 없습니다.</span>
+          <span className="text-muted-foreground">지금 처리할 일이 없어요.</span>
         ) : (
           <ul className="mypage-todos">
             {todos.map((t) => (
@@ -84,7 +84,7 @@ function MyAside() {
         ) : projects.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>참여한 프로젝트가 없습니다</EmptyTitle>
+              <EmptyTitle>참여한 프로젝트가 없어요</EmptyTitle>
             </EmptyHeader>
           </Empty>
         ) : (

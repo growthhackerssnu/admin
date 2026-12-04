@@ -107,7 +107,7 @@
 .quest-track-empty {
   margin: 0;
   font-size: var(--ds-type-caption);
-  color: var(--ds-gray-600);
+  color: var(--ds-gray-700);
 }
 .quest-type + .quest-type {
   margin-top: var(--ds-space-3);

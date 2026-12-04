@@ -353,7 +353,7 @@ export default function LedgerView() {
 
       <LedgerDays
         entries={filtered}
-        empty={filtering ? "조건에 맞는 거래가 없습니다." : "이 반기에는 아직 거래가 없습니다."}
+        empty={filtering ? "조건에 맞는 거래가 없어요." : "이 반기에는 아직 거래가 없어요."}
       />
     </div>
   );

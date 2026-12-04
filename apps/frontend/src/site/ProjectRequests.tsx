@@ -38,7 +38,7 @@ export function ProjectRequests({
     }
   }
 
-  if (pending.length === 0) return <p className="pr-hint">대기 중인 요청이 없습니다.</p>;
+  if (pending.length === 0) return <p className="pr-hint">대기 중인 요청이 없어요.</p>;
   return (
     <Accordion type="multiple" className="pr-projects">
       {pending.map((request) => (

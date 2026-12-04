@@ -666,7 +666,7 @@ export default function ReviewWorkspace({
                       </Button>
                     ))}
                     {!rows.length && (
-                      <p className="rv-help">이 조건의 기업이 없습니다.</p>
+                      <p className="rv-help">이 조건의 기업이 없어요.</p>
                     )}
                   </aside>
                   {focused ? (
@@ -797,7 +797,7 @@ export default function ReviewWorkspace({
                   <h3>
                     {tab === "messages"
                       ? "승인한 기업의 메시지를 여기서 준비합니다."
-                      : "이 조건의 기업이 없습니다."}
+                      : "이 조건의 기업이 없어요."}
                   </h3>
                   <p>필터를 바꾸거나 수집·조사 현황을 확인해주세요.</p>
                 </div>
