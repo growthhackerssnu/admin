@@ -6,6 +6,7 @@ import { changeEngagementStage, engagementInclude, engagementStage, stageInputOf
 import { defaultActorId, queueNotionPush } from "@/dh/lib/crm/notionPipeline";
 import { transitionOutcome } from "@/dh/lib/humanReview/outcome";
 import { emailOf, type ParsedMail } from "./parse";
+import { getThreadHeaders } from "./gmail";
 import { FREE_MAIL } from "./rules";
 
 /** "이은지 <ceo@plock.co>" → "이은지". 따옴표·주소뿐이면 null. */
@@ -43,9 +44,26 @@ async function companyOf(address: string) {
   return { endpoint, companyId };
 }
 
-export async function applyReplyToDeal(mail: ParsedMail): Promise<{ engagementId: string; moved: boolean } | null> {
+/**
+ * 주소로 기업을 못 찾으면 같은 대화(스레드)에서 우리가 보낸 메일의 받는 사람으로 찾는다.
+ * 예: 우리는 david@interviewbox.co.kr로 보냈는데 답장은 david@ablej.kr(같은 회사의 다른 도메인)에서 온 경우.
+ */
+async function companyFromThread(mail: ParsedMail, user: string | undefined) {
+  if (!user || !mail.threadId) return undefined;
+  const messages = await getThreadHeaders(user, mail.threadId).catch(() => []);
+  for (const m of messages.filter((x) => x.sent && x.id !== mail.id))
+    for (const to of addressesIn(m.to)) {
+      const { companyId } = await companyOf(to);
+      if (companyId) return companyId;
+    }
+  return undefined;
+}
+
+export async function applyReplyToDeal(mail: ParsedMail, user = process.env.MAIL_TRIAGE_USER?.trim()): Promise<{ engagementId: string; moved: boolean } | null> {
   const address = emailOf(mail.from);
-  const { endpoint, companyId } = await companyOf(address);
+  const found = await companyOf(address);
+  const endpoint = found.endpoint;
+  const companyId = found.companyId ?? (await companyFromThread(mail, user));
   if (!companyId) return null;
 
   const engagement = await prisma.engagement.findFirst({
