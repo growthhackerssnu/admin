@@ -54,6 +54,15 @@ export function Login() {
     (async () => {
       try {
         const me = await getMe(session.access_token);
+        // 로그인 전에 가던 곳(예: Claude 연결 허용 화면)이 있으면 그리로 돌아간다.
+        let back: string | null = null;
+        try {
+          back = sessionStorage.getItem("gh-after-login");
+          sessionStorage.removeItem("gh-after-login");
+        } catch {
+          /* 저장소를 못 쓰면 기본 경로 */
+        }
+        if (back?.startsWith("/mcp/connect")) return navigate(back, { replace: true });
         navigate(me.role === "alumni" ? me.redirectPath : "/index", {
           replace: true,
         });
