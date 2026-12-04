@@ -7,9 +7,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
-import { ArrowLeftRight, LogOut, Monitor, Moon, Snowflake, Sun, UserRoundCog } from "lucide-react";
+import { ArrowLeftRight, LogOut, Moon, Snowflake, Sun, UserRoundCog } from "lucide-react";
 import type { Role } from "@dhbot/ui-shell";
-import { useTheme, type ThemePreference } from "@/lib/theme";
+import { useTheme, type ResolvedTheme } from "@/lib/theme";
 import { useChristmas } from "@/lib/season";
 import {
   SidebarMenu,
@@ -26,10 +26,9 @@ const ROLE_LABEL: Record<Role, string> = {
   alumni: "알럼나이",
 };
 
-const THEMES: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
+const THEMES: { value: ResolvedTheme; label: string; Icon: typeof Sun }[] = [
   { value: "light", label: "라이트", Icon: Sun },
   { value: "dark", label: "다크", Icon: Moon },
-  { value: "system", label: "시스템", Icon: Monitor },
 ];
 
 // supabase는 여기서 불러오지 않고 쓸 때 불러온다 — 사이드바를 그리는 테스트·개발 화면이
@@ -125,10 +124,11 @@ async function switchToOtherAccount() {
 export function SidebarAccount({ role }: { role: Role }) {
   const account = useAccount();
   const others = useOtherAccounts(account?.email);
-  const { preference, setPreference } = useTheme();
-  const index = Math.max(0, THEMES.findIndex((t) => t.value === preference));
-  const current = THEMES[index]!;
-  const next = THEMES[(index + 1) % THEMES.length]!;
+  // 누를 때마다 지금 보이는 것의 반대로(라이트 ↔ 다크). 예전엔 라이트 → 다크 → 시스템을 돌아서,
+  // OS가 다크면 다크 → 시스템이 화면상 그대로라 두 번 눌러야 바뀌었다. 처음(아무것도 안 고름)은 시스템을 따른다.
+  const { resolved, setPreference } = useTheme();
+  const current = THEMES.find((t) => t.value === resolved)!;
+  const next = THEMES.find((t) => t.value !== resolved)!;
   const christmas = useChristmas();
   return (
     <SidebarMenu className="ds-sidebar-account">
@@ -181,7 +181,7 @@ export function SidebarAccount({ role }: { role: Role }) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* 사이드바 아래쪽 자리를 아끼려고 테마·로그아웃은 아이콘 버튼 두 개로 둔다. 테마는 누를 때마다 라이트 → 다크 → 시스템. */}
+          {/* 사이드바 아래쪽 자리를 아끼려고 테마·로그아웃은 아이콘 버튼 두 개로 둔다. 테마는 누를 때마다 라이트 ↔ 다크. */}
           <button
             type="button"
             className="ds-account__icon"
