@@ -88,6 +88,7 @@ const Quests = lazy(() => import("./quest"));
 const Recruit = lazy(() => import("./recruit"));
 const TeamHome = lazy(() => import("./team-home/TeamHome"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
+const McpConnect = lazy(() => import("./portal/pages/McpConnect"));
 
 // 화면 코드를 불러오는 짧은 동안 보이는 자리표시. 로그인·index는 공통 배경 화면이라 같은 색
 // 바탕만 깔아서(CSS 파일이 아직 안 왔으므로 인라인) 흰/회색 스켈레톤이 번쩍이지 않게 한다.
@@ -167,6 +168,7 @@ function Root() {
                 <Route path="/" element={<Login />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/index" element={<Index />} />
+                <Route path="/mcp/connect" element={<McpConnect />} />
               </Route>
 
               {/* dh·nut·출석체크는 role이 맞지 않으면(예: alumni) 화면 대신 안내를 보여준다.
