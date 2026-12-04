@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useTabIndicator } from "@/lib/useTabIndicator";
 import "./AdminNav.css";
 
 // 관리자 영역 안에서 회원 관리·GH Bot API 키 발급·비용을 오가는 탭.
@@ -12,12 +14,15 @@ const ITEMS = [
 
 export function AdminNav() {
   const { pathname } = useLocation();
+  const ref = useRef<HTMLElement>(null);
+  useTabIndicator(ref, "admin");
   return (
-    <nav className="admin-nav" aria-label="관리자 메뉴">
+    <nav ref={ref} className="admin-nav" aria-label="관리자 메뉴">
       {ITEMS.map((item) => (
         <Link
           key={item.to}
           to={item.to}
+          aria-current={pathname === item.to ? "page" : undefined}
           className={
             pathname === item.to
               ? "admin-nav-item admin-nav-item-current"

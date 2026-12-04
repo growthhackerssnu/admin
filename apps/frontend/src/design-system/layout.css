@@ -182,10 +182,33 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   text-align: left;
 }
 
-/* 탭(화면)을 옮기면 본문이 부드럽게 나타나고, 고른 탭 밑줄이 가운데서 펴진다(ease-in-out). */
+/* 탭(화면)을 옮기면 본문이 부드럽게 나타난다. */
 @keyframes ds-page-in { from { opacity: 0; } }
-@keyframes ds-tab-line-in { from { transform: scaleX(0); } }
 .app-shell-content { animation: ds-page-in 0.2s ease-in-out; }
 @media (prefers-reduced-motion: reduce) {
   .app-shell-content { animation: none; }
 }
+
+/* 미끄러지는 탭 밑줄(lib/useTabIndicator.ts). 탭 줄마다 --tab-indicator(색)·--tab-indicator-h(두께)로 맞춘다. */
+.ds-tab-slide { position: relative; }
+.ds-tab-indicator {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: var(--tab-indicator-h, 2px);
+  width: 0;
+  opacity: 0;
+  border-radius: 2px;
+  background: var(--tab-indicator, var(--ds-action-primary));
+  pointer-events: none;
+  /* 애플 iOS 시트·세그먼트와 비슷한 감속 곡선: 빠르게 출발해 부드럽게 멈춘다. */
+  transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), width 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform, width;
+}
+/* 미끄러지는 밑줄이 있으면 탭마다 그리던 밑줄은 숨긴다. */
+.ds-tab-slide > [aria-current="page"]::after,
+.ds-tab-slide > [data-state="active"]::after { display: none !important; }
+.ds-tab-slide > [aria-current="page"] { border-bottom-color: transparent !important; }
+/* 그핵드인·관리자 탭은 포인트색 3px 밑줄. */
+.admin-nav, .hr-nav { --tab-indicator: var(--hr-accent, var(--ds-brand-700)); --tab-indicator-h: 3px; }
+.ds-tab-slide.admin-nav > [aria-current="page"], .ds-tab-slide.hr-nav > [aria-current="page"] { border-bottom-color: transparent !important; }
