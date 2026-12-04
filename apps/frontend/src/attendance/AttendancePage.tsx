@@ -1,3 +1,4 @@
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { toast } from "sonner";
 import {
@@ -912,7 +913,7 @@ function RecordRow({
       </td>
       {penalty.needsMinutes ? (
         <td colSpan={2} className="nut-attendance__num">
-          <span className="nut-status nut-status--review">지각 시간 필요</span>
+          <WorkspaceStatus tone="warning">지각 시간 필요</WorkspaceStatus>
         </td>
       ) : (
         <>

@@ -1,3 +1,4 @@
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import {
   PlusIcon,
   Trash2,
@@ -25,7 +26,8 @@ import { STAGES, TYPE_ORDER, cohortsOf, isShownByDefault, nextCohort, pastCohort
 // 데이터만 받아 그리므로 개발 화면에서 가짜 목록으로도 띄울 수 있다.
 
 const TYPE_LABEL: Partial<Record<QuestType, string>> = { "서류 문제": "문제", "면접 문제": "문제" };
-export const TRACK_COLOR: Record<QuestTrack, string> = { DA: "blue", DS: "green", 공통: "default" };
+import { TRACK_COLOR } from "@/components/ui/track-tag";
+export { TRACK_COLOR };
 
 export function formatLabel(file: QuestFile) {
   if (file.mimeType === "text/markdown") return "앱 문서";
@@ -107,9 +109,9 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             <span className="quest-row-title">{item.title}</span>
             {showAll && item.path && <span className="quest-row-path">{item.path}</span>}
           </span>
-          {item.draft && <span className="quest-row-badge is-app">앱에서 작성</span>}
-          {item.draft && item.draft.status === "draft" && <span className="quest-row-badge is-wip">작성 중</span>}
-          {showAll && !item.final && !item.draft && <span className="quest-row-badge">작업본</span>}
+          {item.draft && <WorkspaceStatus tone="info">앱에서 작성</WorkspaceStatus>}
+          {item.draft && item.draft.status === "draft" && <WorkspaceStatus tone="warning">작성 중</WorkspaceStatus>}
+          {showAll && !item.final && !item.draft && <WorkspaceStatus>작업본</WorkspaceStatus>}
           <span className="quest-row-format">{formatLabel(item)}</span>
         </button>
       </li>
@@ -245,7 +247,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
                   {cohortDrafts.map((f) => (
                     <li key={f.id}>
                       {f.draft!.stage} · {f.track} · {f.title}
-                      {f.draft!.driveFileId && <span className="quest-row-badge">드라이브에 올림</span>}
+                      {f.draft!.driveFileId && <WorkspaceStatus>드라이브에 올림</WorkspaceStatus>}
                     </li>
                   ))}
                 </ul>

@@ -187,14 +187,6 @@
 .quest-row.is-extra .quest-row-title {
   color: var(--ds-gray-700);
 }
-.quest-row-badge {
-  flex-shrink: 0;
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  background: var(--ds-gray-100);
-  font-size: var(--ds-type-caption);
-  color: var(--ds-gray-700);
-}
 .quest-row-format {
   flex-shrink: 0;
   width: 44px;
@@ -277,14 +269,6 @@
 }
 
 /* 앱에서 작성한 퀘스트 */
-.quest-row-badge.is-app {
-  background: var(--ds-surface-selected);
-  color: var(--ds-text-strong);
-}
-.quest-row-badge.is-wip {
-  background: color-mix(in srgb, var(--ds-warning-foreground) 12%, var(--background));
-  color: var(--ds-warning-foreground);
-}
 .quest-cohort-new {
   margin-bottom: var(--ds-space-2);
   border: 1px dashed var(--ds-gray-200);
@@ -441,9 +425,6 @@
   overflow: auto;
   margin: 0 0 var(--ds-space-3);
   padding-left: 20px;
-}
-.quest-delete-list .quest-row-badge {
-  margin-left: var(--ds-space-2);
 }
 .quest-reader-actions {
   display: inline-flex;

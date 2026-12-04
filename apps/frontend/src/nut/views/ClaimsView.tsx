@@ -1,3 +1,4 @@
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PersonLink } from "../../lib/PersonLink";
 import { useMemo, useState } from "react";
 import { suggestCategories, suggestTeams, withSuggested } from "../suggest";
@@ -27,7 +28,7 @@ import {
   teamsFor,
   useNut, Choice, LabelSelect, PlainSelect, SuggestedCategories } from "../shared";
 import type { Claim, ClaimStatus, PayMethod } from "../types";
-import { statusLabel } from "./OverviewView";
+import { statusLabel, statusTone } from "./OverviewView";
 
 type Filter = "todo" | "mine" | ClaimStatus | "all";
 
@@ -116,9 +117,9 @@ function ClaimRow({ claim }: { claim: Claim }) {
       <div className="nut-claim__main">
         <div className="nut-claim__title">
           <strong>{claim.detail}</strong>
-          <span className={"nut-status nut-status--" + claim.status}>
+          <WorkspaceStatus tone={statusTone[claim.status]}>
             {statusLabel[claim.status]}
-          </span>
+          </WorkspaceStatus>
           <CardChip claim={claim} />
         </div>
         <span className="nut-claim__meta">

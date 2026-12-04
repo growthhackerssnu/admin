@@ -104,20 +104,6 @@
   white-space: nowrap;
 }
 
-.hr-count-badge {
-  display: inline-block;
-  min-width: 20px;
-  margin-left: var(--ds-space-2);
-  padding: 0 var(--ds-space-1);
-  border-radius: var(--radius);
-  background: var(--hr-chip, var(--ds-brand-900));
-  color: var(--hr-ink, var(--ds-text-strong));
-  font-size: var(--ds-type-caption);
-  font-weight: 600;
-  line-height: 20px;
-  text-align: center;
-}
-
 .directory-search {
   background: var(--color-surface);
   border-radius: var(--radius);
@@ -192,17 +178,6 @@
 .person-card.person-card-highlight {
   border-color: var(--hr-accent, var(--ds-brand-700));
   background: var(--hr-accent-soft);
-}
-.hr-badge {
-  display: inline-block;
-  margin-bottom: var(--ds-space-2);
-  padding: var(--ds-space-1) var(--ds-space-2);
-  border-radius: var(--radius);
-  background: var(--hr-chip, var(--ds-brand-900));
-  color: var(--hr-ink, var(--ds-text-strong));
-  font-size: var(--ds-type-caption);
-  font-weight: 600;
-  letter-spacing: 0.02em;
 }
 .person-card-name {
   font-size: var(--ds-type-body-2);

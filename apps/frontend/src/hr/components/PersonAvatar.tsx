@@ -16,7 +16,7 @@ export function PersonAvatar({ src, size }: { src: string | null; size: number }
 
   if (!src || failed) {
     return (
-      <span className="person-avatar person-avatar-default" style={style} aria-hidden="true">
+      <span className="hr-avatar hr-avatar-default" style={style} aria-hidden="true">
         <UserIcon size="1em" style={{ fontSize: Math.round(size * 0.5) }} />
       </span>
     );
@@ -25,7 +25,7 @@ export function PersonAvatar({ src, size }: { src: string | null; size: number }
   return (
     <BirthdayHat src={src} size={size}>
       <img
-        className="person-avatar"
+        className="hr-avatar"
         style={style}
         src={src}
         alt=""

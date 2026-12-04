@@ -48,7 +48,7 @@
 .uw-section-heading h2 { margin: 0; font-size: var(--workspace-section-size, var(--ds-type-subtitle-1)); color: var(--ds-text-strong); font-weight: 600; }
 .uw-section-heading a, .uw-contact-summary a { display: inline-flex; align-items: center; gap: 4px; color: var(--ds-link); font-size: var(--ds-type-caption); text-decoration: none; }
 .uw-contact-options { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 0 0; }
-.uw-contact-options button[aria-pressed="true"] { border-color: var(--ds-link); color: var(--ds-link); }
+.uw-contact-options button[aria-pressed="true"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); font-weight: 600; }
 .uw-contact-summary { display: flex; justify-content: space-between; gap: var(--layout-group-gap); padding: var(--layout-group-gap) 0; }
 .uw-contact-summary > div:first-child { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .uw-contact-summary strong { font-size: var(--workspace-section-size, var(--ds-type-subtitle-1)); }
@@ -109,4 +109,3 @@
 
 /* 재전송(지난번 답 없던 기업을 다른 담당자에게). */
 .uw-resend-note { margin: 0 0 var(--layout-control-gap); padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-md); background: var(--ds-gray-100); color: var(--ds-gray-800); font-size: var(--ds-type-caption); line-height: 1.5; }
-.uw-resend-tag { flex: 0 0 auto; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--ds-gray-100); color: var(--ds-gray-700); font-size: var(--ds-type-caption); font-weight: 500; }
