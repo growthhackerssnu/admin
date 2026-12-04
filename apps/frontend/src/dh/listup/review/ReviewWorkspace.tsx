@@ -1,3 +1,4 @@
+import { useTabIndicator } from "@/lib/useTabIndicator";
 import { formatStamp } from "@/lib/date";
 import { useDhParams } from "@/dh/dhRoutes";
 import { PersonName } from "@/components/ui/person-avatar";
@@ -48,6 +49,7 @@ export default function ReviewWorkspace({
   historyMode?: "mock" | "unavailable";
   liveHistoryRepository?: HistoryRepository;
 }) {
+  const filterTabsRef = useTabIndicator("dh-review-filters");
   const [params, setParams] = useDhParams();
   const { confirm, dialog } = useConfirmation();
   const [data, setData] = useState<ReviewData>();
@@ -551,7 +553,7 @@ export default function ReviewWorkspace({
           ) : (
             <section className="rv-list">
               {tab === "review" && (
-                <div className="rv-filters">
+                <div ref={filterTabsRef} className="rv-filters">
                   {[
                     ["ready", "검토할 기업"],
                     ["mine", "내가 검토 중"],

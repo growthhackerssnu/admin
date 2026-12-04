@@ -21,8 +21,7 @@ function TabsList({
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List>) {
   // 고른 탭 밑줄이 미끄러져 간다(lib/useTabIndicator.ts).
-  const ref = React.useRef<HTMLDivElement>(null)
-  useTabIndicator(ref, React.useId())
+  const ref = useTabIndicator(React.useId())
   return (
     <TabsPrimitive.List
       ref={ref}

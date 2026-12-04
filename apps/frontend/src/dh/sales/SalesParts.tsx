@@ -1,7 +1,7 @@
 import { useTabIndicator } from "@/lib/useTabIndicator";
 import { useDhParams } from "@/dh/dhRoutes";
 import { LiveNumber } from "@/components/ui/live-number";
-import { useEffect, useState, type ReactNode, useRef } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -28,8 +28,7 @@ export function SalesTabs({ current, season, count }: { current: "home" | "pipel
     { key: "pipeline", label: "파이프라인", to: salesPath.pipeline(season) },
     { key: "recontact", label: "재컨택할 곳", to: salesPath.recontact(season) },
   ] as const;
-  const ref = useRef<HTMLElement>(null);
-  useTabIndicator(ref, "sales");
+  const ref = useTabIndicator("sales");
   return (
     <nav ref={ref} className="sales-tabs" aria-label="수주 관리">
       {tabs.map((t) => (

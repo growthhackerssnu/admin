@@ -47,7 +47,8 @@ function Snow() {
   );
 }
 
-function Sleigh() {
+/** 산타 썰매(루돌프 둘). 장식은 화면 위를 가로지르고, 로딩 화면(lib/LoadingScreen)은 제자리에서 달린다. */
+export function Sleigh({ className = "xmas-sleigh" }: { className?: string }) {
   // 루돌프(빨간 코) 둘이 산타 썰매를 끌고 화면 위를 가로지른다.
   const deer = (x: number, lead: boolean) => (
     <g transform={`translate(${x} 0)`}>
@@ -61,7 +62,7 @@ function Sleigh() {
     </g>
   );
   return (
-    <svg className="xmas-sleigh" viewBox="0 0 230 60" aria-hidden>
+    <svg className={className} viewBox="0 0 230 60" aria-hidden>
       {deer(0, true)}
       {deer(44, false)}
       <path d="M34 25 C70 22 100 26 128 30 M78 25 C100 26 115 28 128 31" stroke="#c9a54a" strokeWidth="1.2" fill="none" />

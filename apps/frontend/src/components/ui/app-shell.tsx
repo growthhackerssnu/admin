@@ -10,6 +10,9 @@ import { WorkspaceIconButton } from "./workspace-icon-button";
 import "@/design-system/layout.css";
 
 export const AppRoleContext = createContext<Role>("acting");
+// 이미 바깥에서 AppShell이 그려져 있으면(탭끼리 오가는 화면 묶음: 수주 관리·관리자) 안쪽 AppShell은 내용만 그린다.
+// 그러면 탭을 옮겨도 사이드바·틀이 그대로 남고 본문만 바뀐다(지원자 검토 탭처럼 깜빡이지 않게).
+const InsideShell = createContext(false);
 export function useAppRole() {
   return useContext(AppRoleContext);
 }
@@ -43,7 +46,10 @@ export function AppShell({
   current: AppKey;
   children: ReactNode;
 }) {
+  const nested = useContext(InsideShell);
+  if (nested) return <>{children}</>;
   return (
+    <InsideShell.Provider value>
     <SidebarProvider className="ds-workspace app-shell-layout">
       <AppSidebar role={role} current={current} />
       <div className="app-shell-content">
@@ -51,5 +57,6 @@ export function AppShell({
         {children}
       </div>
     </SidebarProvider>
+    </InsideShell.Provider>
   );
 }

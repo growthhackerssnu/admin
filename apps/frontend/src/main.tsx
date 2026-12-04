@@ -43,6 +43,7 @@ const AdminGhbotTokens = lazy(() =>
 // 로그인·index는 공통 디자인 시스템와 함께 지연 로딩되는 portal 레이아웃 안에서 보인다.
 // /admin(회원 관리)은 아래 hr 레이아웃(밝은 앱 화면) 쪽이다.
 const PortalLayout = lazy(() => import("./portal/PortalLayout"));
+const AdminLayout = lazy(() => import("./portal/AdminLayout"));
 const Login = lazy(() =>
   import("./portal/pages/Login").then((m) => ({ default: m.Login })),
 );
@@ -213,9 +214,12 @@ function Root() {
                 {/* 예전 주소: /projects → /dh/projects */}
                 <Route path="/projects/*" element={<PrefixRedirect from="/projects" to="/dh/projects" />} />
                 <Route path="/admin" element={<PrefixRedirect from="/admin" to="/admin/members" />} />
-                <Route path="/admin/members" element={<AdminMembers />} />
-                <Route path="/admin/ghbot" element={<AdminGhbotTokens />} />
-                <Route path="/admin/costs" element={<AdminCosts />} />
+                {/* 관리자 탭 셋은 틀(사이드바) 하나를 같이 써서 탭을 옮겨도 다시 그려지지 않는다(portal/AdminLayout). */}
+                <Route element={<AdminLayout />}>
+                  <Route path="/admin/members" element={<AdminMembers />} />
+                  <Route path="/admin/ghbot" element={<AdminGhbotTokens />} />
+                  <Route path="/admin/costs" element={<AdminCosts />} />
+                </Route>
                 {/* 대협·NUT도 그핵드인·관리자와 같은 밝은 앱 화면(테마·폰트)으로 보인다. */}
                 {/* 대외협력: /dh/discovery·/dh/sales(…)·/dh/settings (dh/dhRoutes.ts). /dh?view=… 예전 주소는 DhEntry가 옮긴다. */}
                 <Route
