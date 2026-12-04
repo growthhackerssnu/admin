@@ -10,8 +10,9 @@ const HOME = "https://admin.ghsnu.com";
 const INSIDE = [/^https:\/\/admin\.ghsnu\.com(\/|$)/, /^https:\/\/accounts\.google\.com\//, /^https:\/\/[a-z0-9-]+\.supabase\.co\//];
 const inside = (url) => INSIDE.some((re) => re.test(url));
 
+// 앱 엔진(Electron)은 최신 크롬과 같은 판으로 둔다 — 오래되면 같은 화면도 다르게 그려진다(33 = 크롬 130에서 신규 기업 발굴 목록이 어긋남).
 // 구글은 내장 브라우저(Electron) 로그인을 막는다 — 사용자 에이전트에서 Electron 표시를 빼서 일반 크롬처럼 보인다.
-const userAgent = () => session.defaultSession.getUserAgent().replace(/\s*(Electron|gh-admin-desktop)\/\S+/g, "");
+const userAgent = () => session.defaultSession.getUserAgent().replace(/\s*(Electron|gh-admin-desktop|GHAdmin|GH ?Admin)\/\S+/g, "");
 
 const stateFile = () => path.join(app.getPath("userData"), "window.json");
 const loadState = () => {

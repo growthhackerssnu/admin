@@ -1,7 +1,7 @@
 {
   "name": "gh-admin-desktop",
   "productName": "GH Admin",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "admin.ghsnu.com 데스크톱 앱(맥·윈도우)",
   "main": "main.js",
@@ -11,6 +11,6 @@
     "dist:win": "sh build-win.sh"
   },
   "devDependencies": {
-    "electron": "33.2.1"
+    "electron": "45.4.1"
   }
 }
