@@ -112,10 +112,7 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
     <div className="ib">
       {editable && <PlanEditor days={days} token={token} onSaved={onSaved} />}
       <div className="ib__bar">
-        <span className="recruit-sub">
-          블록 = 90분(옅은 칸 문제풀이 25 → 진한 칸 면접 50 → 옅은 칸 정리 15). {editable ? "끌어서 옮기고, 눌러서 면접관을 고릅니다. " : ""}
-          면접실·면접관이 겹치는 일정은 저장되지 않고, ⚠는 불가 시간·지인·지원자 시간 밖입니다.
-        </span>
+        <span />
         <span className="ib__bar-actions">
           <label className="tt__mine">
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> 내 면접만
