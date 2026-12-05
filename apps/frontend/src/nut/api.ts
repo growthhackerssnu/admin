@@ -372,6 +372,13 @@ export const attendanceApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ quarter }),
     }),
+  // 새 쿼터 시작: 지금 쿼터를 start 전날로 끝내고 다음 쿼터를 연다.
+  startQuarter: (start: string) =>
+    request<AttendanceData>("/api/v1/attendance/quarters", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ start }),
+    }),
   // 쿼터 기간(벌금 기간). 끝을 바꾸면 다음 쿼터 시작이, 시작을 바꾸면 앞 쿼터 끝이 따라 바뀐다.
   saveQuarter: (quarter: string, change: { start: string } | { end: string }) =>
     request<AttendanceData>("/api/v1/attendance/quarters", {

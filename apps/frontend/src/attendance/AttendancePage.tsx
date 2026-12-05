@@ -19,7 +19,7 @@ import { PersonLink } from "../lib/PersonLink";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { PersonSelect } from "@/components/ui/person-select";
 import { attendanceApi, type AttendanceInput } from "../nut/api";
-import { Choice, Notice, NumberInput, PlainSelect, dateLabel, defaultDate, money } from "../nut/shared";
+import { Choice, Notice, NumberInput, PlainSelect, dateLabel, defaultDate, money, today } from "../nut/shared";
 import type {
   AttendanceData,
   AttendanceRecord,
@@ -149,6 +149,21 @@ export default function AttendancePage() {
               options={data.quarters.map((key) => ({ value: key, label: key }))}
               onChange={setQuarter}
             />
+            {data.canStartQuarter && data.quarter.current && data.quarters[0] === data.quarter.key && (
+              <NewQuarter
+                current={data.quarter}
+                onStart={async (start) => {
+                  let opened = "";
+                  const ok = await save(async () => {
+                    const next = await attendanceApi.startQuarter(start);
+                    opened = next.quarter.key;
+                    return next;
+                  }, "새 쿼터를 시작했습니다.");
+                  if (ok) setQuarter(opened);
+                  return ok;
+                }}
+              />
+            )}
             <Button
               icon={<Settings size={14} aria-hidden />}
               onClick={() => setRulesOpen(true)}
@@ -158,7 +173,14 @@ export default function AttendancePage() {
           </>
         }
       />
-      {!data.quarter.current && (
+      {data.quarter.start > today() && (
+        <Notice
+          className="nut-past-banner"
+          tone="info"
+          title={`${data.quarter.key}는 ${data.quarter.start.replaceAll("-", ".")}에 시작합니다. 그 전까지 기록은 지금 쿼터에 쌓입니다.`}
+        />
+      )}
+      {!data.quarter.current && data.quarter.start <= today() && (
         <Notice
           className="nut-past-banner"
           tone="info"
@@ -369,6 +391,52 @@ export default function AttendancePage() {
 
 // 쿼터 기간(벌금 기간). 방학 쿼터는 학기 초 에듀세션까지 이어져서 달력과 다르다(26-3Q는 10월 3일까지).
 // 쿼터 사이에 빈틈이 없도록 시작을 바꾸면 앞 쿼터 끝이, 끝을 바꾸면 다음 쿼터 시작이 서버에서 같이 바뀐다.
+// 새 쿼터 시작(총무·부회장): 고른 날부터 다음 쿼터가 시작하고 지금 쿼터는 그 전날 끝난다. 그날부터 벌점·벌금이 새로 쌓인다.
+function NewQuarter({
+  current,
+  onStart,
+}: {
+  current: AttendanceData["quarter"];
+  onStart: (start: string) => Promise<boolean>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState(today);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button icon={<Plus size={14} aria-hidden />}>새 쿼터</Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[300px]">
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <strong>새 쿼터 시작</strong>
+          <p className="nut-panel__sub" style={{ margin: 0 }}>
+            고른 날부터 새 쿼터가 시작하고, {current.key}는 그 전날 끝납니다. 앞날을 고르면 미리 열어 둡니다. 벌점·벌금은 새 쿼터부터 다시 쌓입니다.
+          </p>
+          <Input
+            type="date"
+            aria-label="새 쿼터 시작일"
+            value={start}
+            min={current.start}
+            onChange={(event) => setStart(event.target.value)}
+          />
+          <Button
+            type="primary"
+            disabled={!start || busy}
+            onClick={async () => {
+              setBusy(true);
+              if (await onStart(start)) setOpen(false);
+              setBusy(false);
+            }}
+          >
+            시작
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function QuarterDates({
   quarter,
   canEdit,

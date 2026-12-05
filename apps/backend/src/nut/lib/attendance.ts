@@ -9,6 +9,11 @@ export function canEditAttendance(member: MemberWithOpsRoles) {
 }
 
 // 출석체크 API 권한(withApiHandler의 access): GET은 전원, 쓰기는 위 사람들만.
+// 새 쿼터 시작(지금 쿼터를 끝내고 다음 쿼터를 연다)은 총무·부회장·admin만.
+export function canStartQuarter(member: MemberWithOpsRoles) {
+  return member.role === "admin" || hasOpsRole(member, "vice_president", "treasurer");
+}
+
 export const attendanceAccess = {
   allow: (member: MemberWithOpsRoles, method: string) => method === "GET" || canEditAttendance(member),
   message: "출석체크 수정은 회장단·총무·관리자만 할 수 있습니다.",
@@ -202,6 +207,22 @@ export async function saveQuarterDates(key: string, change: { start: string } | 
   return null;
 }
 
+// 새 쿼터 시작: 지금 쿼터를 start 전날로 끝내고, 다음 쿼터가 start부터 시작한다(앞날이면 미리 열어 둔다). 되면 열린 쿼터 키, 아니면 이유.
+export async function startNextQuarter(start: string): Promise<{ key: string } | { problem: string }> {
+  const ends = await getQuarterEnds();
+  const next = nextQuarter(quarterOfDate(todayKst(), ends), ends);
+  const problem = await saveQuarterDates(next.key, { start });
+  return problem ? { problem } : { key: next.key };
+}
+
+// 쿼터 목록의 끝: 지금 쿼터, 또는 끝 날짜를 정해 미리 연 다음 쿼터(저장된 끝 날짜 중 가장 늦은 날의 다음 날이 속한 쿼터).
+export function latestOpened(current: Quarter, ends: QuarterEnds): Quarter {
+  const last = Object.values(ends).sort().at(-1);
+  if (!last || last < current.start) return current;
+  const opened = quarterOfDate(addDays(last, 1), ends);
+  return opened.year * 4 + opened.quarter > current.year * 4 + current.quarter ? opened : current;
+}
+
 // 한국 시간 오늘.
 const todayKst = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
@@ -272,7 +293,8 @@ export async function periodForQuarter(quarterKey: string | null | undefined) {
 // 그 쿼터에 활동하던 사람(지금 쿼터는 acting)을 고른다.
 // former: 그 쿼터 명단에 없는 회원(지금 쿼터에서 acting이 아니게 된 회원)의 기록. 화면이 합계에서 뺀다.
 // 벌점·벌금 기준은 반기별 설정이라 쿼터가 속한 NUT 반기의 것을 쓴다.
-export async function getAttendance(quarterKey: string | null | undefined, canEdit: boolean) {
+export async function getAttendance(quarterKey: string | null | undefined, viewer: MemberWithOpsRoles | null) {
+  const canEdit = viewer ? canEditAttendance(viewer) : false;
   const ends = await getQuarterEnds();
   const current = quarterOfDate(todayKst(), ends);
   const quarter = quarterOrCurrent(quarterKey, ends);
@@ -322,11 +344,12 @@ export async function getAttendance(quarterKey: string | null | undefined, canEd
   return {
     quarter: { key: quarter.key, start: quarter.start, end: quarter.end, current: isCurrent },
     // 첫 기록의 쿼터부터 지금 쿼터까지(최근 것이 위로).
-    quarters: quarterRange(first._min.date ? quarterOfDate(dateOnly(first._min.date), ends) : current, current, ends).map((q) => q.key),
+    quarters: quarterRange(first._min.date ? quarterOfDate(dateOnly(first._min.date), ends) : current, latestOpened(current, ends), ends).map((q) => q.key),
     // 벌점·벌금 기준을 가져온 반기. 없으면 기본값이고 기준을 고칠 수 없다.
     period: period ? { id: period.id, label: period.label } : null,
     cohorts: cohorts.map((cohort) => `${cohort}기`),
     canEdit,
+    canStartQuarter: viewer ? canStartQuarter(viewer) : false,
     roster: roster
       .map((member) => ({
         email: member.email.toLowerCase(),

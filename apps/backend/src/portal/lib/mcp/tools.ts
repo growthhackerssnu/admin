@@ -404,7 +404,7 @@ export const TOOLS: Tool[] = [
       },
     },
     async run(args) {
-      const data = await getAttendance(text(args.quarter) || null, false);
+      const data = await getAttendance(text(args.quarter) || null, null);
       const name = text(args.name);
       const type = text(args.type);
       const records = data.records

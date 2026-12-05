@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { withApiHandler } from "@/nut/lib/apiHandler";
-import { attendanceAccess, canEditAttendance, clearPenalties, getAttendance, undoLastClear } from "@/nut/lib/attendance";
+import { attendanceAccess, clearPenalties, getAttendance, undoLastClear } from "@/nut/lib/attendance";
 import { successBody } from "@/nut/lib/errors";
 import { dateString, parseBody } from "@/nut/lib/respond";
 
@@ -9,11 +9,11 @@ import { dateString, parseBody } from "@/nut/lib/respond";
 export const POST = withApiHandler(async (req, { member, requestId }) => {
   const body = await parseBody(req, z.object({ quarter: z.string().optional(), through: dateString }));
   await clearPenalties(body.through);
-  return { body: successBody(await getAttendance(body.quarter, canEditAttendance(member)), requestId), status: 201 };
+  return { body: successBody(await getAttendance(body.quarter, member), requestId), status: 201 };
 }, attendanceAccess);
 
 export const DELETE = withApiHandler(async (req, { member, requestId }) => {
   const body = await parseBody(req, z.object({ quarter: z.string().optional() }));
   await undoLastClear(body.quarter);
-  return { body: successBody(await getAttendance(body.quarter, canEditAttendance(member)), requestId) };
+  return { body: successBody(await getAttendance(body.quarter, member), requestId) };
 }, attendanceAccess);

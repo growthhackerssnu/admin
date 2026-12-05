@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { withApiHandler } from "@/nut/lib/apiHandler";
-import { attendanceAccess as access, canEditAttendance, deleteAttendanceRecord, getAttendance, saveAttendanceRecord } from "@/nut/lib/attendance";
+import { attendanceAccess as access, deleteAttendanceRecord, getAttendance, saveAttendanceRecord } from "@/nut/lib/attendance";
 import { successBody } from "@/nut/lib/errors";
 import { dateString, parseBody } from "@/nut/lib/respond";
 
@@ -23,7 +23,7 @@ const record = z
   });
 
 const reply = async (quarter: string | null | undefined, member: MemberWithOpsRoles, requestId: string) =>
-  successBody(await getAttendance(quarter, canEditAttendance(member)), requestId);
+  successBody(await getAttendance(quarter, member), requestId);
 
 export const GET = withApiHandler(
   async (req, { member, requestId }) => ({
