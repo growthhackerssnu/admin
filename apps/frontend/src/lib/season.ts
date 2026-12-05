@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { loadBirthdayPeople, reloadBirthdayPeople, type BirthdayPerson } from "@/components/ui/birthday-hat";
+import { applyThemeFavicon } from "./favicon";
 
 // 화면 테마(장식): <html data-season="...">. 색은 design-system/season.css·christmas.css, 장식은 components/season.
 // 우선순위: 생일 > 명절 > 계절.
@@ -131,7 +132,11 @@ function markSeen(theme: ThemeId) {
 function compute() {
   const theme = resolveTheme(kstDate(), savedChoice(), people.length > 0);
   if (theme) markSeen(theme);
-  if (theme !== snapshot.theme || people !== snapshot.people) snapshot = { theme, people };
+  if (theme !== snapshot.theme || people !== snapshot.people) {
+    // 탭 아이콘도 테마 색으로(lib/favicon.ts). data-season을 바꾼 뒤 색을 읽어야 해서 다음 틱에.
+    if (theme !== snapshot.theme && typeof document !== "undefined") setTimeout(() => void applyThemeFavicon(theme), 0);
+    snapshot = { theme, people };
+  }
   if (typeof document !== "undefined") {
     if (theme) document.documentElement.dataset.season = theme;
     else delete document.documentElement.dataset.season;

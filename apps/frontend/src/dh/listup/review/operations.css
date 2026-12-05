@@ -34,7 +34,8 @@
 /* 설정 페이지: 구역 탭. 메일 양식만 넓은 폭을 쓴다. */
 .uw-settings-tabs { gap: var(--layout-group-gap); }
 .uw-settings-tabs [data-slot="tabs-content"][data-state="inactive"] { display: none; }
-.uw-settings-panel { max-width: 960px; }
+/* 설정 칸은 화면 폭을 다 쓴다(사이드바를 접어도 오른쪽이 비지 않게). */
+.uw-settings-panel { max-width: none; }
 .uw-settings-panel > .uw-ops-section:first-of-type { padding-top: 0; border-top: 0; }
 
 /* 메일 양식: 목록 · 편집기 · 쓸 수 있는 자리 */
