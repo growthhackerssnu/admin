@@ -1,7 +1,7 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { LiveNumber } from "@/components/ui/live-number";
 import { ChevronDown, Lock, Trash2, X } from "lucide-react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "cn";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
@@ -250,12 +250,25 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   const receiptControl = (contract: ProjectContract) => (
     <ReceiptControl contract={contract} periodId={periodId} onPick={(choice) => void setReceipt(contract, choice)} />
   );
+  const isOpen = (row: Row) =>
+    Boolean(editing && ("projectId" in editing ? editing.projectId === row.project?.id : editing.contractId === row.contract?.id && !row.project));
+  // 줄을 누르면 그 줄 바로 아래에 편집 칸이 펼쳐진다(다시 누르면 접힌다).
   const item = (row: Row) => (
-    <ProjectRow
-      key={row.key}
-      row={row}
-      status={row.contract && data.viewer.canEdit ? receiptControl(row.contract) : undefined}
-    />
+    <Fragment key={row.key}>
+      <ProjectRow row={row} status={row.contract && data.viewer.canEdit ? receiptControl(row.contract) : undefined} />
+      {isOpen(row) && (
+        <div className="nut-proj-inline">
+          <EditorBody
+            project={row.project}
+            contract={row.project ? undefined : row.contract}
+            unlinkedTeams={unlinkedTeams}
+            onClose={() => setEditing(null)}
+            shown={shown}
+            onReceipt={(contract, choice, date) => void setReceipt(contract, choice, date)}
+          />
+        </div>
+      )}
+    </Fragment>
   );
 
   const rows: Row[] = [
@@ -267,14 +280,14 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
       project,
       contract: shown(data.contracts.find((row) => row.pastProjectId === project.id)),
       team: data.accountingSummaries.find((row) => row.pastProjectId === project.id),
-      open: () => setEditing({ projectId: project.id }),
+      open: () => setEditing((current) => (current && "projectId" in current && current.projectId === project.id ? null : { projectId: project.id })),
     })),
     ...incoming.map((contract) => ({
       key: contract.id,
       company: companyOf(contract),
       quarter: quarterOf(contract),
       contract: shown(contract),
-      open: () => setEditing({ contractId: contract.id }),
+      open: () => setEditing((current) => (current && "contractId" in current && current.contractId === contract.id ? null : { contractId: contract.id })),
     })),
   ];
   const state = (row: Row) => receiptState(row.contract, periodId);
@@ -286,10 +299,6 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   const quarterKey = (row: Row) => row.quarter.replace(/ Side$/i, "");
   const quarters = [...new Set(rows.map(quarterKey))].sort();
   const nextLabel = data.periods.find((item) => item.id === nextId)?.label ?? shortPeriod(nextId);
-  const openProject =
-    editing && "projectId" in editing
-      ? projects.list?.find((project) => project.id === editing.projectId)
-      : undefined;
   const openContract =
     editing && "contractId" in editing
       ? [...data.contracts, ...incoming].find((row) => row.id === editing.contractId)
@@ -318,7 +327,6 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
               <ProjectGroup
                 key={quarter}
                 title={quarter}
-                caption={Number(/-(\d)Q/.exec(quarter)?.[1] ?? 2) % 2 === 1 ? "방학 분기" : "정규 학기 분기"}
                 total={sum(list, (c) => c.total)}
                 rows={list}
                 item={item}
@@ -354,11 +362,12 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
 
       <Rules />
 
+      {/* 줄이 없는(프로젝트에 안 이은) 금액만 옆 패널로 연다. 줄이 있으면 줄 아래에 펼친다. */}
       <Editor
-        project={openProject}
+        project={undefined}
         contract={shown(openContract)}
         unlinkedTeams={unlinkedTeams}
-        open={Boolean(openProject || openContract)}
+        open={Boolean(openContract && !incoming.some((row) => row.id === openContract.id))}
         onClose={() => setEditing(null)}
         shown={shown}
         onReceipt={(contract, choice, date) => void setReceipt(contract, choice, date)}
@@ -450,17 +459,19 @@ function ProjectGroup({
   rows: Row[];
   item?: (row: Row) => ReactNode;
 }) {
+  // 분기마다 접을 수 있다(처음엔 펼침).
   return (
-    <section className="nut-panel nut-proj-group" aria-label={title}>
-      <header className="nut-proj-group__head">
+    <details className="nut-panel nut-proj-group" aria-label={title} open>
+      <summary className="nut-proj-group__head">
         <h2>
+          <ChevronDown className="nut-proj-group__chevron" size={16} aria-hidden />
           {title}
           {caption && <small>{caption}</small>}
         </h2>
         {total !== undefined && <strong><LiveNumber>{money(total)}</LiveNumber></strong>}
-      </header>
+      </summary>
       <ProjectTable title={title} rows={rows} item={item} />
-    </section>
+    </details>
   );
 }
 
@@ -576,7 +587,7 @@ export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
   );
 }
 
-// 편집기. 모바일은 아래에서 올라오는 시트, 넓은 화면은 오른쪽 패널. 금액·입금 상태와 팀 지원비를 한곳에서 적는다.
+// 프로젝트에 안 이은 금액의 편집기(옆 패널, 모바일은 아래 시트). 프로젝트 줄은 줄 아래에 EditorBody를 펼친다.
 function Editor({
   project,
   contract,
@@ -594,10 +605,7 @@ function Editor({
   shown: (contract: ProjectContract | undefined) => ProjectContract | undefined;
   onReceipt: (contract: ProjectContract, choice: ReceiptChoice, date?: string) => void;
 }) {
-  const { data } = useNut();
   const mobile = useIsMobile();
-  const finance = project ? shown(data.contracts.find((row) => row.pastProjectId === project.id)) : contract;
-  const team = project && data.accountingSummaries.find((row) => row.pastProjectId === project.id);
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
@@ -608,7 +616,35 @@ function Editor({
         <SheetHeader>
           <SheetTitle>{project ? projectName(project) : contract && companyOf(contract)}</SheetTitle>
         </SheetHeader>
-        <div className="flex flex-col gap-4 px-4 pb-4">
+        <div className="px-4 pb-4">
+          <EditorBody project={project} contract={contract} unlinkedTeams={unlinkedTeams} onClose={onClose} shown={shown} onReceipt={onReceipt} />
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+// 편집 칸 내용: 금액·입금, 팀 지원비, 쓴 내역.
+function EditorBody({
+  project,
+  contract,
+  unlinkedTeams,
+  onClose,
+  shown,
+  onReceipt,
+}: {
+  project?: ProjectSuggestion;
+  contract?: ProjectContract;
+  unlinkedTeams: AccountingSummary[];
+  onClose: () => void;
+  shown: (contract: ProjectContract | undefined) => ProjectContract | undefined;
+  onReceipt: (contract: ProjectContract, choice: ReceiptChoice, date?: string) => void;
+}) {
+  const { data } = useNut();
+  const finance = project ? shown(data.contracts.find((row) => row.pastProjectId === project.id)) : contract;
+  const team = project && data.accountingSummaries.find((row) => row.pastProjectId === project.id);
+  return (
+        <div className="flex flex-col gap-4">
           {project && (
             <p className="nut-editor__meta">
               <ProjectMeta project={project} />
@@ -662,10 +698,9 @@ function Editor({
             </section>
           )}
         </div>
-      </SheetContent>
-    </Sheet>
   );
 }
+
 
 // 프로젝트에 이은 팀이 없을 때, 예전에 이름으로만 만든 팀이 있으면 새로 만들기 전에 그 팀을 잇게 한다
 // (볼라: 이름만 있던 '볼라' 팀을 두고 빈 팀을 새로 만들어 예산·사용이 따로 놀았다).
@@ -1031,27 +1066,8 @@ function FinanceForm({
       )}
 
       <details className="nut-inline-form__wide nut-editor__more">
-        <summary>자세히 — 유형 · 상태 · 이은 거래 · 메모</summary>
+        <summary>자세히 — 이은 거래 · 메모</summary>
         <div className="nut-inline-form">
-          {!internal && !personal && (
-            <label>
-              유형
-              <PlainSelect
-                value={value.type}
-                options={options(contractTypeLabel).map((option) => ({
-                  ...option,
-                  label: `${option.label} (학회 ${data.contractRules.share[option.value]}%)`,
-                }))}
-                onChange={(type) => set({ type })}
-              />
-              <small>분기로 정해집니다(2·4Q 정규, 1·3Q 방학, Side 사이드).</small>
-            </label>
-          )}
-          <label>
-            상태
-            <PlainSelect value={value.status} options={options(statusLabel)} onChange={(status) => set({ status })} />
-            {value.status === "cancelled" && <small>계산에서 뺍니다.</small>}
-          </label>
           <label className="nut-inline-form__wide">
             이은 거래 ({data.period.label})
             <LabelSelect

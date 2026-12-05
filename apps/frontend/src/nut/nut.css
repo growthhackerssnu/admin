@@ -2098,3 +2098,9 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .nut-proj-summary { margin: 0 0 12px; color: var(--nut-muted); font-size: var(--ds-type-body-2); }
 .nut-proj-summary b { color: var(--ds-gray-1000, inherit); font-variant-numeric: tabular-nums; }
 .nut-editor__sub { margin: 12px 0 4px; font-size: var(--ds-type-caption); font-weight: 600; color: var(--nut-muted); }
+/* 프로젝트 탭: 분기 묶음은 접을 수 있고(summary), 줄을 누르면 그 줄 아래에 편집 칸이 펼쳐진다. */
+.nut-proj-group > summary { list-style: none; cursor: pointer; }
+.nut-proj-group > summary::-webkit-details-marker { display: none; }
+.nut-proj-group__chevron { display: inline-block; margin-right: 4px; vertical-align: -2px; color: var(--nut-muted); transition: rotate 0.15s ease; }
+.nut-proj-group:not([open]) .nut-proj-group__chevron { rotate: -90deg; }
+.nut-proj-inline { padding: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); background: var(--ds-surface-subtle, color-mix(in srgb, var(--ds-gray-100) 50%, transparent)); }
