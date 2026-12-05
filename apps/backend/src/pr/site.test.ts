@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settingsFrom, siteEditAccess, siteStats, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
+import { publicTitle, settingsFrom, siteEditAccess, siteStats, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
 
 const person = (name: string, cohort: number, position: string | null = null) => ({
   notionPageId: name, name, cohort, department: [], studentId: null, jobField: [], team: [], position,
@@ -110,5 +110,14 @@ describe("홈페이지 저장 권한", () => {
 describe("siteStats", () => {
   it("25-2Q까지 64개에서 출발해 그 뒤 분기 프로젝트만 더한다", () => {
     expect(siteStats(284, ["25-2Q", "25-3Q", "26-4Q", null, "21-1Q"])).toEqual({ members: 284, projects: 66 });
+  });
+});
+
+describe("publicTitle", () => {
+  it("16기까지 총무는 내부운영팀장으로 보인다", () => {
+    expect(publicTitle(16, "총무 / 내부운영팀장")).toBe("내부운영팀장");
+    expect(publicTitle(17, "총무 / 내부운영팀장")).toBe("총무");
+    expect(publicTitle(12, "회장")).toBe("회장");
+    expect(publicTitle(12, null)).toBeNull();
   });
 });
