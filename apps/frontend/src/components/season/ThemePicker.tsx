@@ -6,6 +6,7 @@ import { BirthdayPicker } from "./BirthdayPicker";
 import "./theme-picker.css";
 
 // 사이드바 아래 장식 테마 버튼: 아이콘 하나를 누르면 위로 아이콘들이 도로록 올라온다(글자 없이, 마우스를 대면 이름).
+// 목록엔 이 브라우저에서 한 번이라도 켜진 테마만 보인다(lib/season.ts gh-deco-seen). 마스터는 전부.
 // 마스터 계정에는 맨 위에 '누구의 생일 테마 켜기'가 하나 더 있다.
 const ICON: Record<ThemeId, LucideIcon> = {
   birthday: Cake,
@@ -27,7 +28,7 @@ export function ThemePicker({ master, className }: { master: boolean; className:
     ...(master
       ? [{ key: "pick-birthday", label: "누구의 생일 테마 켜기", Icon: Cake, active: false, onPick: () => setPickingBirthday(true) }]
       : []),
-    ...season.options.map((id) => ({
+    ...(master ? season.allOptions : season.options).map((id) => ({
       key: id,
       label: THEME_LABEL[id],
       Icon: ICON[id],
@@ -36,6 +37,8 @@ export function ThemePicker({ master, className }: { master: boolean; className:
     })),
     { key: "off", label: "장식 끄기", Icon: Ban, active: !season.theme, onPick: () => season.choose("off") },
   ];
+  // 써 본 테마가 하나도 없고 켜진 것도 없으면 버튼을 두지 않는다(마스터는 늘).
+  if (!master && !season.theme && season.options.length === 0) return null;
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>

@@ -7,10 +7,20 @@ import "./birthday-hat.css";
 // 그핵드인 페이지 ID가 들어 있어서(hr-profile-photos/<id>.jpg) 주소로 알아본다.
 
 export type BirthdayPerson = { notionPageId: string; name: string; photo: string | null };
+
+// 받은 생일자 목록과 받은 시각. 10분이 지나면 다시 받는다(마스터가 생일 지정을 켜고 끈 게 다른 화면에도 반영되게).
+// 바뀌면 모자를 쓴 사진·생일 테마(lib/season.ts)가 함께 다시 그려진다.
+const TTL = 10 * 60 * 1000;
 let birthdays: Promise<BirthdayPerson[]> | null = null;
-/** 오늘 생일인 사람들(한 번만 받는다). 생일 테마(lib/season.ts)도 쓴다. */
+let fetchedAt = 0;
+let current: BirthdayPerson[] = [];
+const listeners = new Set<() => void>();
+
+/** 오늘 생일인 사람들. 받은 지 10분이 안 됐으면 받아 둔 걸 쓴다. 생일 테마(lib/season.ts)도 쓴다. */
 export function loadBirthdayPeople(): Promise<BirthdayPerson[]> {
-  birthdays ??= supabase.auth
+  if (birthdays && Date.now() - fetchedAt < TTL) return birthdays;
+  fetchedAt = Date.now();
+  birthdays = supabase.auth
     .getSession()
     .then(async ({ data }) => {
       if (!data.session) {
@@ -20,13 +30,19 @@ export function loadBirthdayPeople(): Promise<BirthdayPerson[]> {
       const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/birthdays`, {
         headers: { Authorization: `Bearer ${data.session.access_token}` },
       });
-      if (!res.ok) return [];
+      if (!res.ok) return current;
       const json = (await res.json()) as { data?: BirthdayPerson[] };
-      return json.data ?? [];
+      const next = json.data ?? [];
+      // 사람이 바뀌었을 때만 새 배열로 바꾸고 알린다(그대로면 다시 그리지 않는다).
+      if (next.map((p) => p.notionPageId).join() !== current.map((p) => p.notionPageId).join()) {
+        current = next;
+        listeners.forEach((listener) => listener());
+      }
+      return current;
     })
     .catch(() => {
       birthdays = null;
-      return [];
+      return current;
     });
   return birthdays;
 }
@@ -35,22 +51,24 @@ export function reloadBirthdayPeople() {
   birthdays = null;
   return loadBirthdayPeople();
 }
-const loadBirthdays = () => loadBirthdayPeople().then((people) => people.map((p) => p.notionPageId.replace(/-/g, "")));
 
-/** 사진 주소가 오늘 생일인 사람의 것인지. */
+/** 사진 주소가 오늘 생일인 사람의 것인지. 생일자가 바뀌면(지정 해제 등) 모자도 바로 따라 바뀐다. */
 export function useIsBirthday(src: string | null | undefined): boolean {
-  const [ids, setIds] = useState<string[]>([]);
+  const [people, setPeople] = useState<BirthdayPerson[]>(current);
   useEffect(() => {
     if (!src) return;
     let alive = true;
-    void loadBirthdays().then((list) => alive && setIds(list));
+    const update = () => alive && setPeople(current);
+    listeners.add(update);
+    void loadBirthdayPeople().then(update);
     return () => {
       alive = false;
+      listeners.delete(update);
     };
   }, [src]);
-  if (!src || !ids.length) return false;
+  if (!src || !people.length) return false;
   const flat = src.replace(/-/g, "");
-  return ids.some((id) => flat.includes(id));
+  return people.some((p) => flat.includes(p.notionPageId.replace(/-/g, "")));
 }
 
 const COLORS = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#c77dff", "#ff9f1c"];
