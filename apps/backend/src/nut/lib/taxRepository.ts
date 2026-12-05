@@ -48,7 +48,7 @@ export type Account = { code: string; name: string };
 const FOREIGN = /slack|슬랙|openai|claude|클로드|gemini|runpod|google|구글|g-suite|linkedin|링크드인|jev|notion|figma|aws|vercel/i;
 // 프로젝트 기술지원비는 대부분 해외 AI API다. 국내 서비스로 아는 것만 국내로 둔다.
 const DOMESTIC = /티로|tiro/i;
-export function accountOf(row: { type: string; taxClass: string; bucket: string; detail: string; contractId?: string | null }): Account | null {
+export function accountOf(row: { type: string; taxClass: string; bucket: string; detail: string; contractId?: string | null; overseas?: boolean | null }): Account | null {
   if (row.type === "income") {
     if (row.taxClass !== "taxable_gain") return null; // 비과세 수익(법인화 전 돈 등)은 손익에 안 넣는다
     if (/이자|캐시백/.test(row.detail)) return { code: "131", name: "이자수익" };
@@ -59,7 +59,8 @@ export function accountOf(row: { type: string; taxClass: string; bucket: string;
   if (/택시/.test(row.detail)) return { code: "080", name: "여비교통비" };
   if (/알럼나이/.test(row.bucket)) return { code: "085", name: "기업업무추진비" };
   if (/G-SUITE|Slack|기술 지원비|수주 진행/i.test(row.bucket)) {
-    const foreign = FOREIGN.test(row.detail) || FOREIGN.test(row.bucket) || (/기술 지원비/.test(row.bucket) && !DOMESTIC.test(row.detail));
+    // 청구서에서 국내·해외를 골랐으면 그걸 쓰고, 아니면 내용으로 추정한다.
+    const foreign = row.overseas ?? (FOREIGN.test(row.detail) || FOREIGN.test(row.bucket) || (/기술 지원비/.test(row.bucket) && !DOMESTIC.test(row.detail)));
     return foreign ? { code: "106", name: "해외지급수수료" } : { code: "105", name: "국내지급수수료" };
   }
   if (/팀 지원비$/.test(row.bucket) && /프로젝트/.test(row.bucket)) return { code: "124", name: "회의비" };
@@ -69,13 +70,13 @@ export function accountOf(row: { type: string; taxClass: string; bucket: string;
 // 매입세액 공제가 안 되는 지출: 택시(여객운송업, 부가가치세법 시행령 제88조⑤), 기업업무추진비(법 제39조①6),
 // 해외 서비스(세금계산서 없음).
 const NO_INPUT_TAX = new Set(["080", "085", "106"]);
-export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string }) =>
+export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string; overseas?: boolean }) =>
   row.taxClass === "tax_deductible_expense" &&
-  !NO_INPUT_TAX.has(accountOf({ type: "expense", taxClass: row.taxClass, bucket: row.bucket ?? "", detail: row.detail ?? "" })?.code ?? "") &&
+  !NO_INPUT_TAX.has(accountOf({ type: "expense", taxClass: row.taxClass, bucket: row.bucket ?? "", detail: row.detail ?? "", overseas: row.overseas })?.code ?? "") &&
   (row.payMethod === undefined || row.payMethod === "biz_card" || row.taxInvoice === true);
 
 export function autoInputTax(
-  rows: Array<{ expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string }>,
+  rows: Array<{ expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string; overseas?: boolean }>,
 ) {
   const eligible = rows.filter(inputTaxEligible);
   const spend = eligible.reduce((total, row) => total + row.expense, 0);
@@ -85,7 +86,7 @@ export function autoInputTax(
 // 법인세에서 뺄 부가세. 매출 부가세는 "입금액에 부가세 포함"인 기만 입금액의 1/11(공급가액과의 차이),
 // 매입세액은 직접 고친 값이 있으면 그것, 없으면 autoInputTax와 같은 규칙.
 export function vatToExclude(
-  rows: Array<{ income: number; expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string }>,
+  rows: Array<{ income: number; expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string; overseas?: boolean }>,
   included: boolean,
   manualInputTax?: number,
 ) {
@@ -285,7 +286,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
   // 청구서로 들어온 지출은 법인카드인지 개인 카드인지, 영수증 Slack 스레드가 어딘지 안다(직접 적은 행은 모른다).
   const claims = await prisma.nutClaim.findMany({
     where: { ledgerEntryId: { in: entries.map((entry) => entry.id) } },
-    select: { id: true, ledgerEntryId: true, payMethod: true, taxInvoice: true, slackLink: true },
+    select: { id: true, ledgerEntryId: true, payMethod: true, taxInvoice: true, slackLink: true, overseas: true },
   });
   const claimByLedger = new Map(claims.map((claim) => [claim.ledgerEntryId!, claim]));
   const deferredRows = await prisma.nutTaxInput.findMany({ where: { key: { startsWith: "deferred:" } }, select: { key: true } });
@@ -296,9 +297,15 @@ export async function getTaxOverview(requestedFy?: number | null) {
   // 이 회계연도에 들어왔지만 선수금으로 다음 회계연도에 넘긴 거래. 계산엔 안 넣고 목록에서 되돌릴 수 있게 보여준다.
   const deferredOut = entries.filter((entry) => deferred.has(entry.id) && counts(entry, fy, false));
   // 증빙 확인용: 청구서 id(세금계산서 받음 토글)와 반기(거래 내역으로 가는 링크)도 같이 내려준다.
-  const cardOf = (claim?: { id: string; payMethod: string; taxInvoice: boolean; slackLink: string | null }) =>
+  const cardOf = (claim?: { id: string; payMethod: string; taxInvoice: boolean; slackLink: string | null; overseas: boolean | null }) =>
     claim
-      ? { claimId: claim.id, payMethod: toPayMethod(claim.payMethod), taxInvoice: claim.taxInvoice, slackLink: claim.slackLink ?? undefined }
+      ? {
+          claimId: claim.id,
+          payMethod: toPayMethod(claim.payMethod),
+          taxInvoice: claim.taxInvoice,
+          slackLink: claim.slackLink ?? undefined,
+          overseas: claim.overseas ?? undefined,
+        }
       : {};
 
   const sum = (rows: typeof entries, taxClass: string, field: "income" | "expense") =>
@@ -343,6 +350,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
       taxInvoice: claim?.taxInvoice,
       detail: row.detail,
       bucket: row.bucket,
+      overseas: claim?.overseas ?? undefined,
     };
   };
   const inFyIds = new Set(inFy.map((entry) => entry.id));
@@ -507,7 +515,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
       amount: toNumber(entry.income) || toNumber(entry.expense),
       taxClass: entry.taxClass,
       // 표준손익계산서 계정과, 매입세액 공제 대상인지(부가세 기간 안의 거래만).
-      account: accountOf(entry),
+      account: accountOf({ ...entry, overseas: claimByLedger.get(entry.id)?.overseas }),
       vatEligible: dateOnly(entry.transactionDate) >= TAX_START && inputTaxEligible(inputTaxRow(entry)),
     })),
   };

@@ -149,6 +149,9 @@ describe("accountOf", () => {
     expect(exp("26-4Q 정규 프로젝트 기술 지원비", "NNT 티로")).toBe("105");
     expect(exp("수주 진행 비용", "대외협력팀 팀지원비(pwc)")).toBe("105");
     expect(exp("알럼나이 사업", "커피챗 선물")).toBe("085");
+    // 청구서에서 고른 국내·해외가 내용 추정보다 앞선다.
+    expect(accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket: "26-4Q 정규 프로젝트 기술 지원비", detail: "NNT 티로", overseas: true })?.code).toBe("106");
+    expect(accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket: "Slack", detail: "슬랙", overseas: false })?.code).toBe("105");
     expect(accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket: "프로젝트", detail: "팀원 용역비", contractId: "c1" })?.code).toBe("220");
   });
 });

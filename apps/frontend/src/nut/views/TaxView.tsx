@@ -290,8 +290,18 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     )
       await load(tax.fiscalYear);
   }
+  async function setOverseas(claimId: string, value: boolean) {
+    if (!tax) return;
+    if (
+      await run(
+        () => claimApi.setOverseas(claimId, value),
+        value ? "해외 서비스로 표시했습니다." : "국내 서비스로 표시했습니다.",
+      )
+    )
+      await load(tax.fiscalYear);
+  }
   const evidence = (row: TaxRow) => (
-    <EvidenceTools row={row} canEdit={canEdit} onInvoice={setInvoice} />
+    <EvidenceTools row={row} canEdit={canEdit} onInvoice={setInvoice} onOverseas={setOverseas} />
   );
 
   if (error)
@@ -1330,10 +1340,12 @@ function EvidenceTools({
   row,
   canEdit,
   onInvoice,
+  onOverseas,
 }: {
-  row: TaxRow;
+  row: TaxRow & { account?: { code: string } | null };
   canEdit: boolean;
   onInvoice: (claimId: string, value: boolean) => void;
+  onOverseas: (claimId: string, value: boolean) => void;
 }) {
   const kind = evidenceOf(row);
   const tab = row.claimId ? "claims" : "ledger";
@@ -1349,6 +1361,15 @@ function EvidenceTools({
           onChange={(on) => onInvoice(row.claimId!, on)}
         >
           세금계산서·지출증빙 받음
+        </CheckLabel>
+      )}
+      {/* 지급수수료(105 국내 / 106 해외)로 간 지출만. 해외는 매입세액 공제가 안 된다. */}
+      {row.claimId && canEdit && (row.account?.code === "105" || row.account?.code === "106") && (
+        <CheckLabel
+          checked={row.account.code === "106"}
+          onChange={(on) => onOverseas(row.claimId!, on)}
+        >
+          해외 서비스
         </CheckLabel>
       )}
       <a href={`/nut/overview?tab=${tab}&period=${row.periodId}`}>
