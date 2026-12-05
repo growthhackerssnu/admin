@@ -86,7 +86,7 @@ export const POST = withListupApiHandler<{ engagementId: string }>(async (req, {
     return tx.engagement.findUniqueOrThrow({ where: { id: current.id }, include: engagementInclude });
   });
   // 무산하며 재연락 날짜를 적었으면 그날 담당자에게 알림(대협 팀 홈 업무).
-  if (body.column === "lost" && body.recontactOn) await scheduleRecontact(engagement.id, body.recontactOn, member.id);
+  if (body.column === "lost" && body.recontactOn) await scheduleRecontact(engagement.id, body.recontactOn);
   await queueNotionPush(engagement.id);
   return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, ownerIdsOf(engagement)))) };
 });

@@ -247,7 +247,7 @@ export class SalesApi {
   move(id: string, body: MoveInput) {
     return this.send(`/engagements/${encodeURIComponent(id)}/move`, "POST", body);
   }
-  /** 재연락 알림: 그날 담당자에게 대협 팀 홈 업무로 뜬다. */
+  /** 재연락 알림: 그날 아침 대외협력팀장에게 슬랙 DM이 간다. */
   recontact(id: string, date: string) {
     return this.send(`/engagements/${encodeURIComponent(id)}/recontact`, "POST", { date });
   }
