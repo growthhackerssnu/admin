@@ -513,16 +513,6 @@
 }
 
 /* ---------- 청구서 ---------- */
-/* 안내 상자: 페이지 바탕(canvas) 위에서도 상자로 보이도록 선을 둔다(전엔 바탕과 같은 색이라 글만 안쪽으로 밀려 보였다). */
-.nut-claims__intro {
-  margin: 0;
-  padding: var(--ds-space-3) var(--ds-space-4);
-  border: 1px solid var(--nut-line);
-  border-radius: var(--radius);
-  background: var(--ds-surface-canvas);
-  color: var(--ds-gray-800);
-}
-
 .nut-claim {
   display: flex;
   justify-content: space-between;
@@ -547,10 +537,6 @@
 }
 .nut-claim__meta {
   color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-}
-.nut-claim__reason {
-  color: var(--nut-over);
   font-size: var(--ds-type-caption);
 }
 .nut-claim__side {

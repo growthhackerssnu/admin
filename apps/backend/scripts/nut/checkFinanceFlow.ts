@@ -38,8 +38,8 @@ const viewer = { memberId: "nobody", canEdit: true };
   o = await r.getFinanceOverview(p, viewer);
   assert.equal(o.claims.find(x => x.id === c.id)!.status, "approved"); assert.equal(o.currentCash, base);
   await assert.rejects(r.actOnClaim(c.id, { type: "approve" }, "rev"), /검토 중/);
-  await r.actOnClaim(c.id, { type: "reject", reason: "테스트" }, "rev");
-  await r.actOnClaim(c.id, { type: "reopen" }, "rev");
+  await r.actOnClaim(c.id, { type: "reject" }, "rev");
+  o = await r.getFinanceOverview(p, viewer); assert.equal(o.claims.find(x => x.id === c.id), undefined, "reject deletes the claim");
   // team tagging: 팀지원비 거래를 팀에 연결하면 팀별 지원비에 바로 잡힌다
   const theta = o.accountingSummaries.find((t) => t.name === "세타원")!;
   await r.createLedgerEntry(p, { date: "2026-10-03", type: "expense", bucket: "26-S 방학 프로젝트 팀 지원비", detail: "e2e 다과", amount: 1000, taxClass: "tax_deductible_expense", teamId: theta.id });

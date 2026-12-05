@@ -1587,14 +1587,13 @@ export async function createClaim(
   return id;
 }
 
-// 처리 흐름: 검토 중 → 승인 → 지급 완료, 검토 중·승인 → 반려, 반려 → 검토 중(다시 열기).
+// 처리 흐름: 검토 중 → 승인 → 지급 완료. 반려하면 청구서를 지운다(사유 없이).
 // 지급하면 같은 트랜잭션에서 회계에 지출로 기록한다.
 export async function actOnClaim(
   id: string,
   action:
     | { type: "approve"; bucket?: string; budgetNodeId?: string }
-    | { type: "reject"; reason: string }
-    | { type: "reopen" }
+    | { type: "reject" }
     | { type: "card"; payMethod: PayMethod }
     | { type: "taxInvoice"; value: boolean }
     | { type: "pay"; date: string; bucket?: string; budgetNodeId?: string; teamId?: string | null },
@@ -1625,10 +1624,7 @@ export async function actOnClaim(
       await tx.nutClaim.update({ where: { id }, data: { status: "approved", bucket, budgetNodeId, rejectReason: null, ...reviewed } });
     } else if (action.type === "reject") {
       if (claim.status === "paid") throw new ClaimStateError("이미 지급한 청구서는 반려할 수 없습니다. 먼저 지급을 취소하세요.");
-      await tx.nutClaim.update({ where: { id }, data: { status: "rejected", rejectReason: action.reason, ...reviewed } });
-    } else if (action.type === "reopen") {
-      if (claim.status !== "rejected") throw new ClaimStateError("반려된 청구서만 다시 열 수 있습니다.");
-      await tx.nutClaim.update({ where: { id }, data: { status: "review", rejectReason: null } });
+      await tx.nutClaim.delete({ where: { id } });
     } else {
       if (claim.status !== "review" && claim.status !== "approved")
         throw new ClaimStateError("검토 중이거나 승인된 청구서만 지급할 수 있습니다.");
