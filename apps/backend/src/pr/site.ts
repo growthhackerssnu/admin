@@ -45,6 +45,12 @@ export type SiteSettings = { hiddenProjects: string[]; hiddenPeople: string[]; t
 // 직책이 있는 사람을 이 순서로 맨 앞에(ghsnu.com MEMBERS와 같은 순서).
 // 값은 노션 "직책" 그대로(portal/lib/notionOpsRoles.ts의 NOTION_POSITION).
 const POSITION_ORDER = ["회장", "부회장", "총무/내부운영팀장", "대외협력팀장", "HR팀장", "교육팀장", "PR팀장"];
+// 홈페이지에 보이는 직책: 노션 "직책"의 앞부분. 16기까지는 총무를 "내부운영팀장"이라 불렀다.
+export function publicTitle(cohort: number, position: string | null): string | null {
+  const title = position?.split("/")[0]!.trim() || null;
+  return title === "총무" && cohort < 17 ? "내부운영팀장" : title;
+}
+
 const positionRank = (position: string | null) => {
   if (!position) return Number.MAX_SAFE_INTEGER;
   const index = POSITION_ORDER.indexOf(position.replace(/\s/g, ""));
@@ -103,7 +109,7 @@ export function toSitePeople(people: PersonSummary[], acting: Set<string>, setti
   // 운영 기수와 그 이전 기수(알럼나이 포함)는 직책을 보여 주고 같은 기수 안에서 직책 순으로 둔다.
   // 운영 기수보다 새 기수는 선출만 됐고 임기 전이라 직책을 보여 주지 않고 이름순으로만 둔다.
   const shownPosition = (person: PersonSummary) =>
-    (person.cohort <= operating && person.position?.split("/")[0]!.trim()) || null;
+    (person.cohort <= operating && publicTitle(person.cohort, person.position)) || null;
   const rank = (person: PersonSummary) => positionRank(shownPosition(person) && person.position);
   return [...people]
     // ghsnu.com MEMBERS와 같은 순서: acting(기수 오름차순) 다음 알럼나이(최근 기수부터). 같은 기수 안에서는 임원 → 이름순.
