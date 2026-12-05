@@ -5,7 +5,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { CircleAlertIcon, LockIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import {
   InputGroup,
@@ -29,7 +28,8 @@ import { groupByQuarter, matchesProject } from "../lib/filter";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import { MemberStack } from "../components/MemberAvatars";
 import { ProjectCreateModal } from "../components/ProjectForm";
-import { ChipPicker } from "../components/ChipPicker";
+import { FacetButton } from "@/components/ui/facet-filter";
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import "./ProjectList.css";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -88,17 +88,17 @@ export function ProjectList() {
   }, [session]);
 
   // 서버가 이미 최신 분기순으로 정렬해서 주므로 등장 순서가 곧 분기 순서다.
-  const quarterOptions = useMemo(
-    () => unique((projects ?? []).map((p) => p.quarter)),
-    [projects],
-  );
-  const technologyOptions = useMemo(
-    () =>
-      unique((projects ?? []).flatMap((p) => p.technology)).sort((a, b) =>
-        a.localeCompare(b, "ko"),
-      ),
-    [projects],
-  );
+  const count = (values: (string | null)[]) => (value: string) => values.filter((v) => v === value).length;
+  const quarterOptions = useMemo(() => {
+    const all = (projects ?? []).map((p) => p.quarter);
+    return unique(all).map((q) => ({ value: q, label: q, count: count(all)(q) }));
+  }, [projects]);
+  const technologyOptions = useMemo(() => {
+    const all = (projects ?? []).flatMap((p) => p.technology);
+    return unique(all)
+      .sort((a, b) => a.localeCompare(b, "ko"))
+      .map((t) => ({ value: t, label: t, count: count(all)(t) }));
+  }, [projects]);
   const hasMine = useMemo(
     () => (projects ?? []).some((p) => p.isMine),
     [projects],
@@ -159,6 +159,18 @@ export function ProjectList() {
           />
         )}
 
+        {/* 그핵드인처럼 제목 아래 탭 줄: 전체 · 내 프로젝트(참여한 게 있을 때). */}
+        <TabBar indicator="projects" label="프로젝트 보기">
+          <TabBarItem active={!mineOnly} onClick={() => setMineOnly(false)}>
+            전체
+          </TabBarItem>
+          {hasMine && (
+            <TabBarItem active={mineOnly} onClick={() => setMineOnly(true)}>
+              내 프로젝트
+            </TabBarItem>
+          )}
+        </TabBar>
+
         {hasLocked && (
           <p className="project-access-note text-muted-foreground">
             <LockIcon size="1em" /> 백서는 내부 문서라 내가 참여한 프로젝트만 볼 수
@@ -179,30 +191,18 @@ export function ProjectList() {
               <SearchIcon size="1em" style={{ color: "var(--ds-gray-600)" }} />
             </InputGroupAddon>
           </InputGroup>
-          <div className="project-filter">
-            <ChipPicker
-              placeholder="분기"
-              value={quarters}
-              onChange={setQuarters}
-              options={quarterOptions.map((q) => ({ value: q, label: q }))}
-            />
-          </div>
-          <div className="project-filter">
-            <ChipPicker
-              placeholder="기술분류"
-              value={technologies}
-              onChange={setTechnologies}
-              options={technologyOptions.map((t) => ({ value: t, label: t }))}
-            />
-          </div>
-          {hasMine && (
-            <label className="inline-flex items-center gap-2">
-              <Checkbox
-                checked={mineOnly}
-                onCheckedChange={(checked) => setMineOnly(checked === true)}
-              />
-              내 프로젝트만
-            </label>
+          <FacetButton label="분기" options={quarterOptions} selected={quarters} onChange={setQuarters} />
+          <FacetButton label="기술분류" options={technologyOptions} selected={technologies} onChange={setTechnologies} />
+          {quarters.length + technologies.length > 0 && (
+            <Button
+              type="link"
+              onClick={() => {
+                setQuarters([]);
+                setTechnologies([]);
+              }}
+            >
+              초기화
+            </Button>
           )}
         </div>
 
