@@ -66,6 +66,7 @@ describe("NUT tax", () => {
       { expense: 44_000, taxClass: "tax_deductible_expense", payMethod: "biz_transfer" },
       { expense: 77_000, taxClass: "tax_deductible_expense", payMethod: "personal_card", taxInvoice: true },
       { expense: 99_000, taxClass: "non_tax_deductible_expense", payMethod: "biz_card" },
+      { expense: 6_600, taxClass: "tax_deductible_expense", payMethod: "biz_card", detail: "중공 택시 (5)" },
     ]);
     expect(result).toEqual({ spend: 143_000, count: 4, tax: 13_000 });
   });

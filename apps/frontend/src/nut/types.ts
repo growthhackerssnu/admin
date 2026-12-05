@@ -430,6 +430,9 @@ export interface TaxOverview {
     newRates: boolean;
     local: number;
     total: number;
+    // 회계연도 말 통장 잔액(직접 입력, 없으면 null)과 그날 아직 안 낸 부가세(음수면 환급받을 돈).
+    cashEnd: number | null;
+    vatOwed: number;
   };
   vat: Array<{
     key: string;

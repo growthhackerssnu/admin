@@ -207,6 +207,41 @@ export function withholdingWorkbook(row: WhMonth, ratePercent: number, semiannua
   ];
 }
 
+// ── 표준재무상태표 (홈택스 법인세 신고 화면에 옮겨 적는 값) ──
+// 사업연도 종료일(11월 30일) 기준. 신고하는 날 기준이 아니다. 0인 칸은 비워 두면 된다.
+// code는 홈택스 화면에서 확인한 것만 적는다. 나머지는 같은 이름의 칸을 찾는다.
+export type BalanceLine = { group: string; label: string; code?: string; amount: number | null; note: string };
+export function balanceSheet(tax: TaxOverview) {
+  const c = tax.corporate;
+  // 원천세는 지급한 다음 달 10일에 내므로, 신고 기한이 회계연도 뒤인 달의 세금은 아직 안 냈다.
+  const withheldOwed = tax.withholding.months
+    .filter((row) => row.due > tax.range.end)
+    .reduce((total, row) => total + row.business.national + row.business.local + row.other.national + row.other.local, 0);
+  // 회계상 당기순이익: 과세 수익 − 모든 비용(손금불산입 포함), 부가세는 둘 다에서 뺀다. 법인세도 비용이다.
+  // 첫 사업연도라 이익잉여금 = 당기순이익. ponytail: 둘째 해부터는 지난해 이월이익잉여금을 더해야 한다.
+  const netIncome =
+    tax.totals.taxableGains - c.outputVat - (tax.totals.deductibleExpenses - c.inputVat) - tax.totals.nonDeductibleExpenses - c.total;
+  const lines: BalanceLine[] = [
+    { group: "유동자산", label: "현금 및 현금성자산", code: "003", amount: c.cashEnd, note: `${tax.range.end} 통장 잔액` },
+    { group: "유동자산", label: "미수금", amount: Math.max(0, -c.vatOwed), note: "환급받을 부가세" },
+    { group: "유동부채", label: "기타선수금", amount: c.deferredOut, note: "다음 회계연도로 넘긴 입금" },
+    { group: "유동부채", label: "예수금", amount: withheldOwed, note: "떼어 두고 아직 안 낸 원천세(소득세·지방소득세)" },
+    { group: "유동부채", label: "미지급세금", amount: Math.max(0, c.vatOwed), note: "아직 안 낸 부가세(이 회계연도분)" },
+    { group: "유동부채", label: "미지급법인세", amount: c.total, note: "이번에 낼 법인세 + 지방소득세" },
+  ];
+  const sum = (suffix: string) => lines.filter((line) => line.group.endsWith(suffix)).reduce((t, line) => t + (line.amount ?? 0), 0);
+  const assets = sum("자산");
+  const liabilities = sum("부채");
+  // 통장 잔액을 안 적었으면 자산·자본을 낼 수 없다.
+  const ready = c.cashEnd !== null;
+  const equity = ready ? assets - liabilities : null;
+  lines.push(
+    { group: "자본", label: "법인 전환 전 이월액", amount: equity === null ? null : equity - netIncome, note: "자본잉여금 직접기재 칸(없으면 보통주자본금 335)" },
+    { group: "자본", label: "미처분이익잉여금(미처리결손금)", code: "381", amount: netIncome, note: netIncome < 0 ? "결손이라 마이너스로 적습니다" : "당기순이익" },
+  );
+  return { lines, netIncome, assets: ready ? assets : null, liabilities, equity };
+}
+
 // ── 법인세 (세무사 전달용 패키지) ──
 export function corporateWorkbook(tax: TaxOverview): Sheet[] {
   const c = tax.corporate;
@@ -218,54 +253,41 @@ export function corporateWorkbook(tax: TaxOverview): Sheet[] {
       map.set(entry.bucket, (map.get(entry.bucket) ?? 0) + entry.amount);
     return [...map].map(([bucket, amount]): Cell[] => [`  ${bucket}`, amount]);
   };
-  const reserveLimit = Math.floor(c.businessIncome * 0.5);
+  const bs = balanceSheet(tax);
   return [
     {
-      name: "손익(수익사업)",
+      name: "손익",
       rows: [
-        [`${tax.fiscalYear} 사업연도 수익사업 손익 (${tax.range.start} ~ ${tax.range.end})`],
+        [`${tax.fiscalYear} 사업연도 손익 (${tax.range.start} ~ ${tax.range.end})`],
         ["과목", "금액", "비고"],
-        ["Ⅰ. 수익(과세 수익, 입금액)", tax.totals.taxableGains],
+        ["Ⅰ. 수익(입금액)", tax.totals.taxableGains],
         ...byBucket("taxable_gain"),
         ["  − 매출 부가세(수익 아님)", -c.outputVat],
         ["Ⅱ. 손금 비용(지출액)", tax.totals.deductibleExpenses],
         ...byBucket("tax_deductible_expense"),
         ["  − 공제받는 매입세액(비용 아님)", -c.inputVat],
-        ["Ⅲ. 수익사업 소득 (Ⅰ − Ⅱ, 부가세 제외)", c.businessIncome],
-        ["Ⅳ. 고유목적사업준비금 손금산입", c.reserve, `설정률 ${c.reserveRate}%`],
-        ["Ⅴ. 과세표준", c.taxBase],
+        ["Ⅲ. 손금불산입 비용", tax.totals.nonDeductibleExpenses, "회계상 비용이지만 세금 계산에서는 다시 더함"],
+        ["Ⅳ. 당기순이익 (회계, Ⅰ − Ⅱ − Ⅲ − 법인세)", bs.netIncome, bs.netIncome < 0 ? "당기순손실" : ""],
+        ["Ⅴ. 과세표준 (결손이면 0)", c.taxBase, c.taxBase === 0 && bs.netIncome < 0 ? `결손금 ${(-(bs.netIncome + tax.totals.nonDeductibleExpenses)).toLocaleString("ko-KR")}원은 다음 사업연도로 넘어감` : ""],
         ["Ⅵ. 법인세 산출세액", c.tax, c.lines.map((line) => `${line.from.toLocaleString("ko-KR")}~${line.to.toLocaleString("ko-KR")} × ${Math.round(line.rate * 100)}%`).join(", ")],
         ["Ⅶ. 지방소득세(법인분)", c.local, "위택스에서 따로 신고"],
         [],
-        ["비과세 수익(고유목적사업)", tax.totals.nonTaxableGains, "계산에서 뺌"],
-        ["손금불산입 비용", tax.totals.nonDeductibleExpenses, "계산에서 뺌"],
+        ["비과세 수익(이번 사업연도 아님)", tax.totals.nonTaxableGains, "계산에서 뺌"],
       ],
     },
     {
       name: "재무상태표(작성용)",
       rows: [
-        ["과목", "금액", "비고"],
-        ["현금및현금성자산", null, "회계연도 말 통장 잔액을 적으세요"],
-        ["선수금(부채)", c.deferredOut, "다음 회계연도로 넘긴 입금"],
-        ["예수금(부채)", null, "아직 안 낸 원천세·부가세"],
-        ["고유목적사업준비금(부채)", c.reserve],
-        ["순자산(자본)", null, "자산 − 부채"],
+        [`${tax.range.end} 기준 (사업연도 종료일)`],
+        ["구분", "과목", "홈택스 코드", "금액", "비고"],
+        ...bs.lines.map((line): Cell[] => [line.group, line.label, line.code ?? "", line.amount, line.note]),
+        ["합계", "자산 총계", "", bs.assets, bs.assets === null ? "통장 잔액을 적으면 계산됩니다" : ""],
+        ["합계", "부채 총계", "", bs.liabilities, ""],
+        ["합계", "자본 총계", "", bs.equity, "자산 − 부채"],
       ],
     },
     {
-      name: "고유목적사업준비금",
-      rows: [
-        ["항목", "금액", "비고"],
-        ["수익사업 소득금액", c.businessIncome],
-        ["이자·배당소득 등(100% 한도)", null, "있으면 적으세요"],
-        ["그 밖의 수익사업 소득 × 50%", reserveLimit, "법인세법 제29조"],
-        ["설정률(%)", c.reserveRate],
-        ["손금산입액", c.reserve, c.reserve > reserveLimit ? "50% 한도를 넘습니다 — 이자·배당 소득이 아니면 줄이세요" : ""],
-        ["사용 기한", `${tax.fiscalYear + 5} 사업연도 말`, "5년 안에 고유목적사업에 쓰지 않으면 익금"],
-      ],
-    },
-    {
-      name: "구분경리 분류",
+      name: "수익·비용 분류",
       rows: [
         ["날짜", "구분", "항목", "내용", "금액", "세금 분류", "결제 수단", "증빙", "선수금"],
         ...tax.entries.map((entry) => [

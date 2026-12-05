@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  balanceSheet,
   corporateWorkbook,
   crc32,
   evidenceOf,
@@ -150,10 +151,9 @@ describe("corporate workbook", () => {
     } as unknown as TaxOverview;
     const sheets = corporateWorkbook(tax);
     expect(sheets.map((s) => s.name)).toEqual([
-      "손익(수익사업)",
+      "손익",
       "재무상태표(작성용)",
-      "고유목적사업준비금",
-      "구분경리 분류",
+      "수익·비용 분류",
       "부가세 제외",
       "선수금",
       "원천세",
@@ -161,7 +161,33 @@ describe("corporate workbook", () => {
     const pl = sheets[0]!.rows;
     expect(pl.find((r) => r[0] === "  프로젝트")?.[1]).toBe(1_100_000);
     expect(pl.find((r) => String(r[0]).startsWith("Ⅴ"))?.[1]).toBe(400_000);
-    expect(sheets[5]!.rows).toHaveLength(2);
+    expect(sheets[4]!.rows).toHaveLength(2);
+  });
+
+  it("balances the FY-end sheet: unpaid withholding is a liability, loss goes to 381, the rest is carried-over equity", () => {
+    const wh = (national: number) => ({ paid: 0, national, local: national / 10 });
+    const tax = {
+      range: { start: "2026-10-11", end: "2026-11-30" },
+      totals: { taxableGains: 0, nonTaxableGains: 4_482, deductibleExpenses: 1_100_000, nonDeductibleExpenses: 0 },
+      corporate: { deferredOut: 500_000, total: 0, outputVat: 0, inputVat: 100_000, cashEnd: null, vatOwed: -100_000 },
+      withholding: {
+        months: [
+          { month: "2026-10", due: "2026-11-10", business: wh(30_000), other: wh(0) },
+          { month: "2026-11", due: "2026-12-10", business: wh(20_000), other: wh(0) },
+        ],
+      },
+    } as unknown as TaxOverview;
+    const line = (bs: ReturnType<typeof balanceSheet>, label: string) => bs.lines.find((l) => l.label === label)?.amount;
+    const empty = balanceSheet(tax);
+    expect(empty.assets).toBeNull(); // 통장 잔액 전엔 자본을 못 낸다
+    expect(line(empty, "예수금")).toBe(22_000); // 10월분은 이미 냄
+    expect(line(empty, "미처분이익잉여금(미처리결손금)")).toBe(-1_000_000);
+    const filled = balanceSheet({ ...tax, corporate: { ...tax.corporate, cashEnd: 2_000_000 } });
+    expect(line(filled, "미수금")).toBe(100_000);
+    expect(filled.liabilities).toBe(522_000);
+    expect(filled.equity).toBe(2_100_000 - 522_000);
+    // 자본 두 칸을 더하면 자본 총계 = 자산 − 부채
+    expect(line(filled, "법인 전환 전 이월액")! + line(filled, "미처분이익잉여금(미처리결손금)")!).toBe(filled.equity);
   });
 });
 

@@ -41,12 +41,15 @@ const paidByCorp = (claim?: { payMethod: string }) => !!claim && toPayMethod(cla
 // 법인카드는 카드 전표가 증빙이라 그대로 넣는다. 개인카드·법인계좌이체는 세금계산서·지출증빙을 받았다고
 // 체크한 것만 넣는다. 인건비·세금·사업소득 지급 등은 손금 분류가 아니거나 부가세가 없어 이미 걸러진다.
 // 직접 적은 거래는 결제 수단을 모르니 법인이 낸 것으로 본다.
-export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean }) =>
+// 택시(여객운송업)는 카드 전표를 받아도 매입세액 공제가 안 된다(부가가치세법 시행령 제88조⑤).
+// ponytail: 업종 정보가 없어 내용에 '택시'가 있는지로만 본다. 가맹점 업종을 받게 되면 그걸로 바꾼다.
+export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string }) =>
   row.taxClass === "tax_deductible_expense" &&
+  !row.detail?.includes("택시") &&
   (row.payMethod === undefined || row.payMethod === "biz_card" || row.taxInvoice === true);
 
 export function autoInputTax(
-  rows: Array<{ expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean }>,
+  rows: Array<{ expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string }>,
 ) {
   const eligible = rows.filter(inputTaxEligible);
   const spend = eligible.reduce((total, row) => total + row.expense, 0);
@@ -56,7 +59,7 @@ export function autoInputTax(
 // 법인세에서 뺄 부가세. 매출 부가세는 "입금액에 부가세 포함"인 기만 입금액의 1/11(공급가액과의 차이),
 // 매입세액은 직접 고친 값이 있으면 그것, 없으면 autoInputTax와 같은 규칙.
 export function vatToExclude(
-  rows: Array<{ income: number; expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean }>,
+  rows: Array<{ income: number; expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string }>,
   included: boolean,
   manualInputTax?: number,
 ) {
@@ -204,7 +207,7 @@ export function withholdingByMonth(stored: Map<string, number>, months: string[]
 // 세금 탭에서 저장할 수 있는 키. 체크리스트 단계는 기간별로: 법인세 fy:<FY>:corp:step:<id>,
 // 부가세 vat:<YYYY-기>:step:<id>, 원천세 wh:<YYYY-MM>:step:<id>.
 export const TAX_INPUT_KEY =
-  /^(fy:\d{4}:(reserve-rate|business-paid|other-paid|corp:step:[a-z0-9-]+)|vat:\d{4}-[12]:(input-tax|vat-included|step:[a-z0-9-]+)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid|step:[a-z0-9-]+)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
+  /^(fy:\d{4}:(reserve-rate|cash-end|business-paid|other-paid|corp:step:[a-z0-9-]+)|vat:\d{4}-[12]:(input-tax|vat-included|step:[a-z0-9-]+)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid|step:[a-z0-9-]+)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
 
 async function inputs(keys: string[]) {
   const rows = await prisma.nutTaxInput.findMany({ where: { key: { in: keys } } });
@@ -290,6 +293,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
   };
   const keys = [
     `fy:${fy}:reserve-rate`,
+    `fy:${fy}:cash-end`,
     `fy:${fy}:business-paid`,
     `fy:${fy}:other-paid`,
     ...vatPeriods.flatMap((period) => [period.key, previousPeriod(period.key).key]).flatMap((key) => [`vat:${key}:input-tax`, `vat:${key}:vat-included`]),
@@ -311,10 +315,13 @@ export async function getTaxOverview(requestedFy?: number | null) {
       taxClass: row.taxClass,
       payMethod: claim ? toPayMethod(claim.payMethod) : undefined,
       taxInvoice: claim?.taxInvoice,
+      detail: row.detail,
     };
   };
   const inFyIds = new Set(inFy.map((entry) => entry.id));
   const vatInFy = { output: 0, input: 0 };
+  // 재무상태표용: 회계연도 말에 아직 안 낸 부가세(신고 기한이 회계연도 뒤인 기의 이 회계연도분).
+  let vatOwed = 0;
   const periodRows = (period: { start: string; end: string }) =>
     entries.filter((entry) => {
       const date = dateOnly(entry.transactionDate);
@@ -368,6 +375,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
     );
     vatInFy.output += excluded.output;
     vatInFy.input += excluded.input;
+    if (schedule.due > range.end) vatOwed += excluded.output - excluded.input;
     return {
       ...period,
       due: schedule.due,
@@ -448,6 +456,9 @@ export async function getTaxOverview(requestedFy?: number | null) {
       newRates: range.start >= "2026-01-01",
       local: corporateLocal,
       total: corporate.tax + corporateLocal,
+      // 회계연도 말 통장 잔액(직접 입력, 없으면 null)과 그날 아직 안 낸 부가세. 표준재무상태표용.
+      cashEnd: stored.get(`fy:${fy}:cash-end`) ?? null,
+      vatOwed,
     },
     vat,
     withholding: {
