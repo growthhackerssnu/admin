@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { withApiHandler } from "@/nut/lib/apiHandler";
-import { createLedgerEntry, deleteLedgerEntry, updateLedgerEntry } from "@/nut/lib/financeRepository";
+import { createLedgerEntry, deleteLedgerEntry, setLedgerOverseas, updateLedgerEntry } from "@/nut/lib/financeRepository";
 import { dateString, overviewBody, parseBody, periodFrom } from "@/nut/lib/respond";
 
 const taxClass = z.enum(["non_taxable_gain", "taxable_gain", "tax_deductible_expense", "non_tax_deductible_expense", "tax"]);
@@ -28,7 +28,11 @@ export const POST = withApiHandler(async (req, { member, requestId }) => {
 });
 
 export const PATCH = withApiHandler(async (req, { member, requestId }) => {
-  const { id, ...input } = await parseBody(req, entry.partial().extend({ id: z.string().min(1) }));
+  const { id, overseas, ...input } = await parseBody(
+    req,
+    entry.partial().extend({ id: z.string().min(1), overseas: z.boolean().optional() }),
+  );
+  if (overseas !== undefined) await setLedgerOverseas(id, overseas);
   return { body: await overviewBody(await updateLedgerEntry(id, input), member, requestId) };
 });
 

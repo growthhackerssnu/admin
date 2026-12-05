@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { allContractNumbers, vatForecast, withholdingForecast } from "./contracts";
 import { toPayMethod, type PayMethod } from "./payMethod";
-import { guessOverseas, withCurrentBucket } from "./financeRepository";
+import { guessOverseas, SERVICE_BUCKET, withCurrentBucket } from "./financeRepository";
 
 // 세금 탭. 회계연도(사업연도)는 12월 1일 ~ 11월 30일이라 운영팀 반기와 다르다.
 // 회계연도 N = (N-1)년 12월 1일 ~ N년 11월 30일. 계산은 모든 반기의 회계 행을 날짜로 모아서 한다.
@@ -56,7 +56,7 @@ export function accountOf(row: { type: string; taxClass: string; bucket: string;
   if (row.contractId || /용역비/.test(row.detail)) return { code: "220", name: "인적용역비" };
   if (/택시/.test(row.detail)) return { code: "080", name: "여비교통비" };
   if (/알럼나이/.test(row.bucket)) return { code: "085", name: "기업업무추진비" };
-  if (/G-SUITE|Slack|기술 지원비|수주 진행/i.test(row.bucket)) {
+  if (SERVICE_BUCKET.test(row.bucket)) {
     // 청구서에서 국내·해외를 골랐으면 그걸 쓰고, 아니면 내용으로 추정한다.
     const foreign = row.overseas ?? guessOverseas(row.detail, row.bucket);
     return foreign ? { code: "106", name: "해외지급수수료" } : { code: "105", name: "국내지급수수료" };
@@ -371,7 +371,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
       taxInvoice: claim?.taxInvoice,
       detail: row.detail,
       bucket: row.bucket,
-      overseas: claim?.overseas ?? undefined,
+      overseas: claim?.overseas ?? row.overseas ?? undefined,
     };
   };
   const inFyIds = new Set(inFy.map((entry) => entry.id));
@@ -541,7 +541,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
       amount: toNumber(entry.income) || toNumber(entry.expense),
       taxClass: entry.taxClass,
       // 표준손익계산서 계정과, 매입세액 공제 대상인지(부가세 기간 안의 거래만).
-      account: accountOf({ ...entry, overseas: claimByLedger.get(entry.id)?.overseas }),
+      account: accountOf({ ...entry, overseas: claimByLedger.get(entry.id)?.overseas ?? entry.overseas }),
       vatEligible: dateOnly(entry.transactionDate) >= TAX_START && inputTaxEligible(inputTaxRow(entry)),
     })),
   };
