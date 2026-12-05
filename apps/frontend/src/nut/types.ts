@@ -298,6 +298,8 @@ export interface Claim {
   payMethod: PayMethod;
   // 세금계산서·지출증빙을 받았는지(개인카드·법인계좌이체는 이게 있어야 매입세액 공제).
   taxInvoice: boolean;
+  // 해외 서비스 결제인지(해외는 매입세액 공제 안 됨, 해외지급수수료). 없으면 내용으로 추정.
+  overseas?: boolean;
   slackLink?: string;
   mine: boolean;
   bankAccount?: string;
@@ -430,6 +432,9 @@ export interface TaxOverview {
     newRates: boolean;
     local: number;
     total: number;
+    // 회계연도 말 통장 잔액(직접 입력, 없으면 null)과 그날 아직 안 낸 부가세(음수면 환급받을 돈).
+    cashEnd: number | null;
+    vatOwed: number;
   };
   vat: Array<{
     key: string;
@@ -501,10 +506,14 @@ export interface TaxOverview {
     // 청구서로 들어온 행만: 법인카드 / 개인카드 / 법인계좌이체(영수증은 slackLink 스레드).
     payMethod?: PayMethod;
     taxInvoice?: boolean;
+    overseas?: boolean;
     slackLink?: string;
     claimId?: string;
     // 선수금: in = 지난 회계연도에 들어와 이번 수익, out = 이번에 들어와 다음 회계연도 수익(계산에서 빠짐).
     deferred?: "in" | "out";
+    // 표준손익계산서 계정(null이면 손익에 안 넣음)과 매입세액 공제 대상인지.
+    account: { code: string; name: string } | null;
+    vatEligible: boolean;
   }>;
 }
 
@@ -519,6 +528,7 @@ export type TaxRow = {
   amount: number;
   payMethod?: PayMethod;
   taxInvoice?: boolean;
+  overseas?: boolean;
   slackLink?: string;
   // 청구서로 들어온 행만. 세금계산서 받음 토글에 쓴다.
   claimId?: string;

@@ -103,6 +103,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
         {claim.payMethod !== "biz_card" && (
           <TaxInvoiceCheck claim={claim} />
         )}
+        {SERVICE_BUCKET.test(claim.bucket) && <OverseasCheck claim={claim} />}
         {claim.note && (
           <span className="nut-claim__meta">메모: {claim.note}</span>
         )}
@@ -174,6 +175,33 @@ function TaxInvoiceCheck({ claim }: { claim: Claim }) {
         }}
       />
       세금계산서·지출증빙 받음 (부가세 매입세액 공제)
+    </label>
+  );
+}
+
+// 기술지원비·구독료처럼 서비스를 사는 지출은 국내·해외를 나눈다. 해외 서비스는 세금계산서가 없어
+// 부가세 매입세액 공제가 안 되고, 법인세 신고에서 해외지급수수료로 적는다.
+const SERVICE_BUCKET = /기술 지원비|G-SUITE|Slack|구독/i;
+function OverseasCheck({ claim }: { claim: Claim }) {
+  const { data, run } = useNut();
+  if (!data.viewer.canEdit)
+    return claim.overseas === undefined ? null : (
+      <span className="nut-claim__meta">{claim.overseas ? "해외 서비스" : "국내 서비스"}</span>
+    );
+  return (
+    <label className="nut-check">
+      <Checkbox
+        checked={claim.overseas === true}
+        onCheckedChange={(value) => {
+          const checked = value === true;
+          void run(
+            () => claimApi.setOverseas(claim.id, checked),
+            checked ? "해외 서비스로 표시했습니다." : "국내 서비스로 표시했습니다.",
+          );
+        }}
+      />
+      해외 서비스 (Slack, OpenAI 등 — 부가세 공제 안 됨)
+      {claim.overseas === undefined && <span className="nut-hint"> · 안 고르면 내용으로 추정</span>}
     </label>
   );
 }

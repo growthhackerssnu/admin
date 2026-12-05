@@ -136,6 +136,8 @@ export const claimApi = {
   reject: (id: string) => send("claims", "PATCH", { id, type: "reject" }),
   setTaxInvoice: (id: string, value: boolean) =>
     send("claims", "PATCH", { id, type: "taxInvoice", value }),
+  setOverseas: (id: string, value: boolean) =>
+    send("claims", "PATCH", { id, type: "overseas", value }),
   setCard: (id: string, payMethod: PayMethod) =>
     send("claims", "PATCH", { id, type: "card", payMethod }),
   // budgetNodeId를 안 주면 청구서에 이미 정해진 항목으로 지급한다.

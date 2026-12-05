@@ -36,7 +36,9 @@ import {
   type TaxStep,
 } from "../taxWorkflow";
 import {
+  balanceSheet,
   corporateWorkbook,
+  incomeStatement,
   evidenceLabel,
   evidenceOf,
   needsEvidence,
@@ -288,8 +290,18 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     )
       await load(tax.fiscalYear);
   }
+  async function setOverseas(claimId: string, value: boolean) {
+    if (!tax) return;
+    if (
+      await run(
+        () => claimApi.setOverseas(claimId, value),
+        value ? "해외 서비스로 표시했습니다." : "국내 서비스로 표시했습니다.",
+      )
+    )
+      await load(tax.fiscalYear);
+  }
   const evidence = (row: TaxRow) => (
-    <EvidenceTools row={row} canEdit={canEdit} onInvoice={setInvoice} />
+    <EvidenceTools row={row} canEdit={canEdit} onInvoice={setInvoice} onOverseas={setOverseas} />
   );
 
   if (error)
@@ -323,6 +335,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
       (entry) => entry.type === "expense" && needsEvidence(entry),
     ).length;
     const corpPrefix = `fy:${tax.fiscalYear}:corp:step:`;
+    const bs = balanceSheet(tax);
+    const is = incomeStatement(tax);
     const packageButton = (stepId: string, label: string) => (
       <Button
         size="small"
@@ -359,7 +373,6 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           분류 확인으로 가기
         </Button>
       ),
-      reserve: packageButton("reserve", "준비금 조정명세서 입력값 (엑셀)"),
       statements: packageButton("statements", "손익계산서·재무상태표 초안 (엑셀)"),
       adjustment: packageButton("adjustment", "세무사 전달용 패키지 (엑셀)"),
       archive: missingEvidence ? showMissing : (
@@ -447,39 +460,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <dd><LiveNumber>{money(c.inputVat)}</LiveNumber></dd>
             </div>
             <div className="nut-tax__sub">
-              <dt>수익사업 소득</dt>
+              <dt>소득 (결손이면 0)</dt>
               <dd><LiveNumber>{money(c.businessIncome)}</LiveNumber></dd>
-            </div>
-            <div>
-              <dt>
-                − 고유목적사업준비금
-                {canEdit ? (
-                  <NumberInput
-                    size="small"
-                    min={0}
-                    max={100}
-                    value={c.reserveRate}
-                    suffix="%"
-                    className="nut-tax__rate"
-                    onCommit={(typed) => {
-                      const value = typed ?? 0;
-                      if (value !== c.reserveRate)
-                        void saveInput(
-                          `fy:${tax.fiscalYear}:reserve-rate`,
-                          value,
-                        );
-                    }}
-                  />
-                ) : (
-                  ` ${c.reserveRate}%`
-                )}
-                {c.reserveRate > 50 && (
-                  <small className="nut-negative">
-                    이자·배당 외 수익사업 소득은 50%까지만 손금입니다.
-                  </small>
-                )}
-              </dt>
-              <dd><LiveNumber>{money(c.reserve)}</LiveNumber></dd>
             </div>
             <div className="nut-tax__sub">
               <dt>과세표준</dt>
@@ -508,6 +490,98 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             매입세액은 비용에 그대로 둡니다. 비과세 수익{" "}
             <LiveNumber>{money(tax.totals.nonTaxableGains)}</LiveNumber>, 손금불산입 비용{" "}
             <LiveNumber>{money(tax.totals.nonDeductibleExpenses)}</LiveNumber>은 계산에서 뺐습니다.
+          </p>
+        </section>
+
+        <section className="nut-panel" aria-labelledby="income-statement">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="income-statement">표준손익계산서</h2>
+              <p className="nut-panel__sub">
+                홈택스 화면의 코드 칸에 옮겨 적으세요. 부가세를 뺀 금액입니다. 여기 없는
+                칸은 비워 둡니다. 계정은 예산 항목과 내용으로 나눈 것이라 이상하면 분류를
+                확인하세요.
+              </p>
+            </div>
+          </header>
+          <dl className="nut-tax__lines">
+            {is.lines.map((line) => (
+              <div key={line.code}>
+                <dt>
+                  {line.section} · {line.name} ({line.code})
+                </dt>
+                <dd><LiveNumber>{money(line.amount)}</LiveNumber></dd>
+              </div>
+            ))}
+            <div className="nut-tax__sub">
+              <dt>영업손익</dt>
+              <dd><LiveNumber>{money(is.operating)}</LiveNumber></dd>
+            </div>
+            <div>
+              <dt>법인세비용 (법인세 + 지방소득세)</dt>
+              <dd><LiveNumber>{money(is.corporateTax)}</LiveNumber></dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>당기순손익 (재무상태표 381, 결손금처리계산서와 같음)</dt>
+              <dd><LiveNumber>{money(is.netIncome)}</LiveNumber></dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="nut-panel" aria-labelledby="balance">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="balance">표준재무상태표 ({tax.range.end} 기준)</h2>
+              <p className="nut-panel__sub">
+                홈택스 법인세 신고의 표준재무상태표 화면에 같은 이름의 칸을 찾아
+                옮겨 적으세요. 여기 없는 칸은 비워 둡니다. 신고하는 날이 아니라
+                사업연도 종료일 기준입니다.
+              </p>
+            </div>
+          </header>
+          <dl className="nut-tax__lines">
+            {bs.lines.map((line) => (
+              <div key={line.label}>
+                <dt>
+                  {line.group} · {line.label}
+                  {line.code && ` (${line.code})`}
+                  {line.code === "003" && canEdit && (
+                    <NumberInput
+                      size="small"
+                      min={0}
+                      value={c.cashEnd ?? undefined}
+                      suffix="원"
+                      className="nut-tax__rate"
+                      onCommit={(typed) => {
+                        const value = typed ?? null;
+                        if (value !== c.cashEnd)
+                          void saveInput(`fy:${tax.fiscalYear}:cash-end`, value);
+                      }}
+                    />
+                  )}
+                  <small className="nut-hint"> {line.note}</small>
+                </dt>
+                <dd>
+                  {line.amount === null ? "통장 잔액을 적으세요" : <LiveNumber>{money(line.amount)}</LiveNumber>}
+                </dd>
+              </div>
+            ))}
+            <div className="nut-tax__sub">
+              <dt>자산 총계</dt>
+              <dd>{bs.assets === null ? "—" : <LiveNumber>{money(bs.assets)}</LiveNumber>}</dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>부채 총계</dt>
+              <dd><LiveNumber>{money(bs.liabilities)}</LiveNumber></dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>자본 총계 (자산 − 부채)</dt>
+              <dd>{bs.equity === null ? "—" : <LiveNumber>{money(bs.equity)}</LiveNumber>}</dd>
+            </div>
+          </dl>
+          <p className="nut-hint">
+            법인화 전 이월액은 주식이 아니므로 자본잉여금의 직접기재 칸에 이름을
+            적어 넣습니다(그런 칸이 없으면 보통주자본금 335). 결손금은 마이너스로 적습니다.
           </p>
         </section>
 
@@ -1266,10 +1340,12 @@ function EvidenceTools({
   row,
   canEdit,
   onInvoice,
+  onOverseas,
 }: {
-  row: TaxRow;
+  row: TaxRow & { account?: { code: string } | null };
   canEdit: boolean;
   onInvoice: (claimId: string, value: boolean) => void;
+  onOverseas: (claimId: string, value: boolean) => void;
 }) {
   const kind = evidenceOf(row);
   const tab = row.claimId ? "claims" : "ledger";
@@ -1285,6 +1361,15 @@ function EvidenceTools({
           onChange={(on) => onInvoice(row.claimId!, on)}
         >
           세금계산서·지출증빙 받음
+        </CheckLabel>
+      )}
+      {/* 지급수수료(105 국내 / 106 해외)로 간 지출만. 해외는 매입세액 공제가 안 된다. */}
+      {row.claimId && canEdit && (row.account?.code === "105" || row.account?.code === "106") && (
+        <CheckLabel
+          checked={row.account.code === "106"}
+          onChange={(on) => onOverseas(row.claimId!, on)}
+        >
+          해외 서비스
         </CheckLabel>
       )}
       <a href={`/nut/overview?tab=${tab}&period=${row.periodId}`}>
