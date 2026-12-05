@@ -160,7 +160,6 @@ export interface AdminMember {
   opsRoles: OpsRoleAssignment[];
   active: boolean;
   createdAt: string;
-  lastLoginAt: string | null;
 }
 
 // role과 운영팀 직책은 같이 바뀐다 — alumni가 되면 직책은 사라진다.
