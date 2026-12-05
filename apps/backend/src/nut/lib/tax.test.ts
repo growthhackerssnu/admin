@@ -129,10 +129,10 @@ describe("NUT tax", () => {
     expect(rows[1]).toMatchObject({ month: "2026-11", due: "2026-12-10", business: { national: 30_000, local: 3_000 }, other: { national: 40_000, local: 4_000 } });
   });
 
-  it("accepts only known tax input keys, including per-period checklist steps", () => {
-    for (const key of ["fy:2026:corp:step:filed", "vat:2026-2:step:prelim-paid", "wh:2026-11:step:paid", "wh:2026-11:business-paid", "wh:semiannual", "deferred:abc_1"])
+  it("accepts only known tax input keys", () => {
+    for (const key of ["fy:2026:business-paid", "vat:2026-2:input-tax", "wh:2026-11:business-paid", "wh:semiannual", "deferred:abc_1"])
       expect(TAX_INPUT_KEY.test(key), key).toBe(true);
-    for (const key of ["wh:2026-13:business-paid", "vat:2026-3:step:x", "fy:2026:corp:step:Bad Id", "wh:2026-11:step:", "other"])
+    for (const key of ["wh:2026-13:business-paid", "vat:2026-3:input-tax", "fy:2026:corp:step:filed", "wh:2026-11:step:paid", "other"])
       expect(TAX_INPUT_KEY.test(key), key).toBe(false);
   });
 });

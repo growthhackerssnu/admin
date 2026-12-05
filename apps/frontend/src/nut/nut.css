@@ -175,7 +175,6 @@
   color: var(--nut-income);
 }
 
-
 .nut-callout {
   margin: 0 0 var(--ds-space-3);
   padding: var(--ds-space-2) var(--ds-space-3);
@@ -1472,58 +1471,7 @@ button.nut-tree__toggle:hover {
 .nut-deadlines__next .nut-deadlines__dday {
   color: var(--ds-action-primary);
 }
-.nut-steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nut-steps p {
-  margin: 2px 0 0 24px;
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-}
-.nut-steps--compact {
-  gap: 0;
-  margin-top: var(--ds-space-2);
-}
-.nut-steps--compact strong {
-  font-weight: 400;
-}
-.nut-steps__progress {
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-}
-.nut-steps__links {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 4px 0 0 24px;
-  padding: 0;
-  list-style: none;
-  font-size: var(--ds-type-caption);
-}
-.nut-steps__links span {
-  color: var(--nut-muted);
-}
-.nut-steps__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-space-2);
-  margin: 6px 0 0 24px;
-}
-.nut-steps--compact .nut-steps__actions {
-  margin-left: 0;
-}
-.nut-steps__ready {
-  margin-left: var(--ds-space-2);
-  color: var(--ds-action-primary);
-  font-size: var(--ds-type-caption);
-  font-weight: 600;
-}
+
 .nut-evidence {
   display: flex;
   flex-wrap: wrap;
@@ -1743,7 +1691,6 @@ button.nut-tree__toggle:hover {
   max-width: 9rem;
   margin-top: 2px;
 }
-
 
 /* 내부 프로젝트: 받는 돈이 없어 조용하게. */
 .nut-receipt[hidden] {
