@@ -120,6 +120,8 @@ export type LedgerInput = {
   teamId?: string | null;
   // 프로젝트 금액(계약): 수입이면 받은 돈, 지출이면 팀원 용역비.
   contractId?: string | null;
+  // 서비스 지출의 국내(false)·해외(true). 고칠 때만 보낸다.
+  overseas?: boolean;
 };
 
 export const ledgerApi = {
