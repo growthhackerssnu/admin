@@ -5,15 +5,12 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
-import { ArrowLeftRight, LogOut, Moon, Snowflake, Sparkles, Sun, UserRoundCog } from "lucide-react";
+import { ArrowLeftRight, LogOut, Moon, Sun, UserRoundCog } from "lucide-react";
 import type { Role } from "@dhbot/ui-shell";
 import { useTheme, type ResolvedTheme } from "@/lib/theme";
-import { THEME_LABEL, useSeason } from "@/lib/season";
-import { BirthdayPicker } from "@/components/season/BirthdayPicker";
+import { ThemePicker } from "@/components/season/ThemePicker";
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -137,16 +134,13 @@ export function SidebarAccount({ role }: { role: Role }) {
   const { resolved, setPreference } = useTheme();
   const current = THEMES.find((t) => t.value === resolved)!;
   const next = THEMES.find((t) => t.value !== resolved)!;
-  const season = useSeason();
   // 마스터 계정은 아무나의 생일 테마를 오늘 하루 모두에게 켤 수 있다.
   const master = Boolean(account?.email.startsWith("master@"));
-  const [pickingBirthday, setPickingBirthday] = useState(false);
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>
         {/* 진짜 admin만: 계정 메뉴 안의 "다른 권한으로 보기"에서 고른 회원 찾기 창(다른 권한으로 보는 중이면 role이 바뀌어 안 보이고, 화면 아래 막대로 돌아간다). */}
         {role === "admin" && <MemberPicker open={pickingMember} onOpenChange={setPickingMember} />}
-        {master && <BirthdayPicker open={pickingBirthday} onOpenChange={setPickingBirthday} />}
         <div className="ds-account">
           {/* 계정(아바타·이름)을 누르면 메뉴: 지금 이메일 · 다른 계정으로 로그인 · 로그아웃. */}
           <DropdownMenu>
@@ -211,37 +205,8 @@ export function SidebarAccount({ role }: { role: Role }) {
           >
             <current.Icon aria-hidden />
           </button>
-          {/* 장식 테마(봄·여름·가을·크리스마스·명절·생일): 누르면 고르는 메뉴. 켜진 게 없어도 언제든 고를 수 있다. */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="ds-account__icon"
-                title={season.theme ? `장식 테마: ${THEME_LABEL[season.theme]}` : "장식 테마 고르기"}
-                aria-label="장식 테마 고르기"
-                aria-pressed={Boolean(season.theme)}
-              >
-                {season.theme === "christmas" ? <Snowflake aria-hidden /> : <Sparkles aria-hidden />}
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="end">
-              <DropdownMenuLabel>장식 테마</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={season.theme ?? "off"} onValueChange={(value) => season.choose(value as never)}>
-                {season.options.map((id) => (
-                  <DropdownMenuRadioItem key={id} value={id}>
-                    {THEME_LABEL[id]}
-                  </DropdownMenuRadioItem>
-                ))}
-                <DropdownMenuRadioItem value="off">끄기</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-              {master && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setPickingBirthday(true)}>누구의 생일 테마 켜기…</DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {/* 장식 테마: 아이콘을 누르면 위로 테마 아이콘들이 올라온다(components/season/ThemePicker). */}
+          <ThemePicker master={master} className="ds-account__icon" />
           <button
             type="button"
             className="ds-account__icon"

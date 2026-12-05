@@ -39,7 +39,7 @@
 }
 
 /* GH 앱 아이콘(파랑)도 초록으로. */
-:root[data-season="christmas"] img[src*="GH_APP_ICON"] { filter: hue-rotate(-78deg) saturate(0.85) brightness(0.92); }
+:root[data-season="christmas"] img[src*="GH_APP_ICON"]:not([src*="BLACK"]) { filter: hue-rotate(-78deg) saturate(0.85) brightness(0.92); }
 
 /* 사이드바 로고에 산타 모자. */
 :root[data-season="christmas"] .ds-sidebar-brand { position: relative; }

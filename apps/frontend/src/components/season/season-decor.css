@@ -1,4 +1,4 @@
-/* 테마 장식(SeasonDecor). 바탕은 클릭을 막지 않고 장식(가랜드 장식·모서리 그림·생일 띠)만 마우스를 받는다.
+/* 테마 장식(SeasonDecor). 바탕은 클릭을 막지 않고 장식(가랜드 장식·생일 띠)만 마우스를 받는다.
    움직임은 prefers-reduced-motion이면 멈춘다. */
 .ssn { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
 
@@ -49,81 +49,6 @@
 .ssn-glow { animation: ssn-glow 2.4s ease-in-out infinite alternate; }
 @keyframes ssn-glow { from { opacity: 0.25; } to { opacity: 0.8; } }
 
-/* 오른쪽 아래 그림(위쪽은 화면 제목·기간 고르기와 겹친다). 누르면 움직인다. */
-.ssn-corner {
-  position: absolute;
-  right: 16px;
-  bottom: 18px;
-  width: 72px;
-  padding: 0;
-  border: 0;
-  background: none;
-  pointer-events: auto;
-  cursor: pointer;
-  opacity: 0.95;
-}
-.ssn-corner > svg { display: block; width: 100%; height: auto; }
-.ssn--stage .ssn-corner { width: 150px; right: 28px; bottom: 40px; }
-.ssn-corner:focus-visible { outline: 2px solid var(--ds-focus, #4d96ff); outline-offset: 2px; border-radius: 8px; }
-
-.ssn-branch { right: 0; bottom: 0; width: 170px; }
-.ssn-branch > svg { transform: scaleX(-1) rotate(180deg); }
-.ssn--stage .ssn-branch { width: 280px; right: 0; bottom: 0; }
-.ssn-bloom { transform-box: fill-box; transform-origin: center; animation: ssn-breathe 3s ease-in-out infinite alternate; }
-@keyframes ssn-breathe { from { scale: 0.92; } to { scale: 1.08; } }
-
-.ssn-maple { width: 96px; }
-.ssn--stage .ssn-maple { width: 190px; }
-.ssn-flutter { transform-box: fill-box; transform-origin: 50% 0; animation: ssn-idle 2.2s ease-in-out infinite alternate; }
-
-.ssn-shake { animation: ssn-shake 0.7s ease-out; }
-@keyframes ssn-shake { 0%, 100% { rotate: 0deg; } 20% { rotate: -5deg; } 40% { rotate: 4deg; } 60% { rotate: -3deg; } 80% { rotate: 2deg; } }
-
-.ssn--summer .ssn-sun { bottom: 24px; }
-.ssn-sun__rays { transform-origin: 60px 60px; animation: ssn-spin 40s linear infinite; }
-.ssn-spin-fast .ssn-sun__rays { animation: ssn-spin 0.8s linear 3; }
-.ssn-spin-fast { animation: ssn-hop 0.8s ease-out; }
-@keyframes ssn-spin { to { transform: rotate(360deg); } }
-.ssn-waves { position: absolute; left: 0; bottom: 0; width: 200%; height: 24px; pointer-events: auto; cursor: pointer; animation: ssn-tide 14s linear infinite; }
-.ssn--stage .ssn-waves { height: 52px; }
-@keyframes ssn-tide { to { transform: translateX(-50%); } }
-
-.ssn-kite { width: 58px; bottom: 30px; animation: ssn-bob 3.2s ease-in-out infinite alternate; }
-.ssn--stage .ssn-kite { width: 110px; bottom: 60px; }
-.ssn-kite.ssn-fly { animation: ssn-fly 3.4s ease-in-out; }
-@keyframes ssn-bob { from { translate: 0 0; rotate: -6deg; } to { translate: -10px -14px; rotate: 6deg; } }
-@keyframes ssn-fly { 0% { translate: 0 0; rotate: 0deg; } 45% { translate: -38vw -62vh; rotate: -18deg; } 70% { translate: -20vw -40vh; rotate: 14deg; } 100% { translate: 0 0; rotate: 0deg; } }
-.ssn-kite__tail { animation: ssn-idle 1.2s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 0; }
-
-.ssn-moon { width: 96px; bottom: 26px; animation: ssn-moonglow 4s ease-in-out infinite alternate; }
-.ssn--stage .ssn-moon { width: 190px; }
-@keyframes ssn-moonglow { from { filter: drop-shadow(0 0 10px rgb(255 236 170 / 0.5)); } to { filter: drop-shadow(0 0 26px rgb(255 236 170 / 0.95)); } }
-
-/* 토끼: 달 왼쪽에 앉아 있다가, 누르면 화면 아래를 깡충깡충 가로질러 갔다 온다. */
-.ssn-rabbit {
-  position: absolute;
-  right: 118px;
-  bottom: 14px;
-  width: 52px;
-  padding: 0;
-  border: 0;
-  background: none;
-  pointer-events: auto;
-  cursor: pointer;
-}
-.ssn-rabbit > svg { display: block; width: 100%; height: auto; }
-.ssn--stage .ssn-rabbit { right: 220px; bottom: 36px; width: 84px; }
-.ssn-rabbit--run { animation: ssn-run 5s ease-in-out; }
-.ssn-rabbit--run > svg { animation: ssn-hop 0.42s ease-in-out infinite; }
-@keyframes ssn-run { 0% { translate: 0 0; scale: 1 1; } 48% { translate: -70vw 0; scale: 1 1; } 50% { translate: -70vw 0; scale: -1 1; } 98% { translate: 0 0; scale: -1 1; } 100% { translate: 0 0; scale: 1 1; } }
-@keyframes ssn-hop { 0%, 100% { translate: 0 0; } 50% { translate: 0 -22px; } }
-
-.ssn-flag { width: 76px; bottom: 16px; }
-.ssn--stage .ssn-flag { width: 150px; }
-.ssn-flag__cloth { transform-box: fill-box; transform-origin: 0 50%; animation: ssn-wave 2.4s ease-in-out infinite alternate; }
-.ssn-flap .ssn-flag__cloth { animation: ssn-wave 0.35s ease-in-out 6 alternate; }
-@keyframes ssn-wave { from { transform: skewY(-3deg) scaleX(1); } to { transform: skewY(3deg) scaleX(0.95); } }
-
 /* 생일 띠: 아래 가운데(위쪽은 화면 제목과 겹친다). 누르면 색종이. */
 .ssn-bday {
   position: absolute;
@@ -157,11 +82,6 @@
 .ssn--stage .ssn-bday__faces > * { width: 32px; height: 32px; }
 .ssn-bday__initial { display: inline-grid; place-items: center; font-weight: 700; font-size: 12px; }
 
-@media (max-width: 600px) {
-  .ssn-corner { width: 52px; }
-  .ssn-branch { width: 120px; }
-  .ssn-rabbit { right: 80px; width: 40px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .ssn *, .ssn-burst { animation: none !important; }
   .ssn-fall { display: none; }

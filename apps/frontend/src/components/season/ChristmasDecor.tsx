@@ -26,7 +26,12 @@ function Garland() {
       {Array.from({ length: count }, (_, i) => (
         <g key={i} transform={`translate(${i * 72 + 36} 12.5)`}>
           {/* 마우스를 대면 전구가 흔들린다(season-decor.css .ssn-item). */}
-          <g className="ssn-item" style={{ animationDelay: `${(i % 9) * 0.37}s` }} onMouseEnter={(event) => play(event.currentTarget, "ssn-swing")}>
+          <g
+            className="ssn-item"
+            style={{ animationDelay: `${(i % 9) * 0.37}s` }}
+            onMouseEnter={(event) => play(event.currentTarget, "ssn-swing")}
+            onClick={(event) => (play(event.currentTarget, "ssn-swing"), burst(event, [SNOWFLAKE], 16))}
+          >
           <rect x="-2.5" y="-2" width="5" height="4" rx="1" fill="#9aa5a0" />
           <ellipse
             className="xmas-bulb"
@@ -143,17 +148,6 @@ export function ChristmasDecor() {
     <div className={`xmas${stage ? " xmas--stage" : ""}`} aria-hidden>
       <Snow />
       <Garland />
-      {!stage && (
-        <button
-          type="button"
-          className="ssn-corner xmas-corner"
-          aria-label="눈사람"
-          title="눈사람"
-          onClick={(event) => (play(event.currentTarget, "ssn-shake"), burst(event, [SNOWFLAKE], 20))}
-        >
-          <Snowman />
-        </button>
-      )}
       {stage && (
         <>
           <Stocking />
