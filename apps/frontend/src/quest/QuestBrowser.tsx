@@ -270,7 +270,6 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        {canEdit && !editable && <p className="quest-past-hint">지난 기수라 퀘스트를 추가할 수 없습니다. 새 퀘스트는 「새 기수 추가」로 만든 기수에서 작성하세요.</p>}
 
         {STAGES.map((kind) => {
           const group = current.find((g) => g.kind === kind);

@@ -37,6 +37,8 @@
 .app-shell-layout .app-shell-content .project-quarter-title {
   font-size: var(--ds-type-subtitle-1);
   font-weight: 700;
+  /* 공용 제목 여백 초기화(margin: 0)에 밀리지 않게 여기서 아래 간격을 준다. */
+  margin-bottom: var(--ds-space-4);
 }
 .project-quarter-count {
   color: var(--ds-gray-700);

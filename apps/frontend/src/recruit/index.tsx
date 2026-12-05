@@ -192,18 +192,12 @@ export default function Recruit() {
         <PageHeader
           eyebrow="HR"
           title="지원자 검토"
-          subtitle={
-            <>
-              {setting.cohort}기 모집 · 지원자 <LiveNumber value={allBoard.applicants.length} unit="명" /> (DA <LiveNumber value={count("DA")} /> · DS{" "}
-              <LiveNumber value={count("DS")} />)
-            </>
-          }
           actions={
             <div className="recruit-actions">
               <SegmentedTabs indicator="recruit-track" className="recruit-track" label="전형">
                 {(["all", "DA", "DS"] as const).map((t) => (
                   <button key={t} type="button" role="tab" aria-selected={(trackFilter ?? "all") === t} className="recruit-review__tab" onClick={() => go({ track: t, a: null })}>
-                    {t === "all" ? "전체" : <>{t} <LiveNumber value={count(t)} /></>}
+                    {t === "all" ? <>전체 <LiveNumber value={allBoard.applicants.length} /></> : <>{t} <LiveNumber value={count(t)} /></>}
                   </button>
                 ))}
               </SegmentedTabs>
@@ -1272,7 +1266,7 @@ function SettingsPane({
         },
         token,
       );
-      toast.success(`${setting.cohort}기 모집 설정을 저장했습니다.`);
+      toast.success("모집 설정을 저장했습니다.");
       onSaved();
     } catch (e) {
       toast.error(errorText(e, "설정을 저장하지 못했습니다."));
@@ -1284,7 +1278,7 @@ function SettingsPane({
   return (
     <div className="recruit-settings">
       <div className="recruit-settings__head">
-        <strong>{setting.cohort}기 모집 설정</strong>
+        <strong>모집 설정</strong>
         {canEdit ? (
           <Button type="primary" onClick={save} disabled={saving || !weightOk || !criteriaOk}>
             저장
