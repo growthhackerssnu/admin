@@ -2094,3 +2094,7 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .nut-card-chip--personal { background: color-mix(in srgb, var(--ds-warning) 18%, transparent); color: var(--ds-warning-foreground); }
 /* 내부 프로젝트: 받는 돈이 없어 점선 테두리로 조용하게. */
 .nut-receipt-chip--internal { background: none; box-shadow: inset 0 0 0 1px var(--ds-gray-300); color: var(--ds-gray-700); }
+/* 프로젝트 탭 위 합계 한 줄(이번 반기 입금 · 다음 반기로 넘어감). 묶음은 분기별이다. */
+.nut-proj-summary { margin: 0 0 12px; color: var(--nut-muted); font-size: var(--ds-type-body-2); }
+.nut-proj-summary b { color: var(--ds-gray-1000, inherit); font-variant-numeric: tabular-nums; }
+.nut-editor__sub { margin: 12px 0 4px; font-size: var(--ds-type-caption); font-weight: 600; color: var(--nut-muted); }

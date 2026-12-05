@@ -18,6 +18,7 @@ import {
 import { RoundAvatar } from "./person-avatar";
 import { MemberPicker, ViewAsSubMenu } from "./view-as";
 import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
+import masterIcon from "@/design-system/assets/brand/GH_APP_ICON_BLACK.png";
 import "./sidebar-account.css";
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -146,7 +147,8 @@ export function SidebarAccount({ role }: { role: Role }) {
             <button type="button" className="ds-account__trigger" title={account?.email} aria-label="계정 메뉴 열기">
               {/* admin(공용 계정)은 GH 앱 아이콘, 그 밖엔 그핵드인 프로필 사진, 사진이 없으면 이름 첫 글자 */}
               {role === "admin" ? (
-                <img className="ds-account__avatar" src={appIcon} alt="" aria-hidden />
+                // 마스터 계정은 검정 바탕 GH 아이콘(공용 관리자 계정과 구분).
+                <img className="ds-account__avatar" src={account?.email.startsWith("master@") ? masterIcon : appIcon} alt="" aria-hidden />
               ) : account?.photo ? (
                 <RoundAvatar src={account.photo} size={28} />
               ) : (

@@ -717,8 +717,8 @@ export function AdminMembers() {
         <TableCell>
           <div>
             <div>
-              {/* 관리자(공용 계정)는 사이드바 계정 줄처럼 GH 앱 아이콘 */}
-              {m.role === "admin" ? (
+              {/* 관리자·공용 계정(admin@ghsnu.com, alumni로 내려도)은 사이드바 계정 줄처럼 GH 앱 아이콘 */}
+              {m.role === "admin" || m.email === "admin@ghsnu.com" ? (
                 <PersonName name={m.displayName} photo={appIcon} size={24} />
               ) : (
                 <PersonLink
