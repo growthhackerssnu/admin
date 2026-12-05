@@ -81,3 +81,6 @@
   .xmas *, .xmas-snow__layer { animation: none !important; }
   .xmas-sleigh { display: none; }
 }
+/* 앱 화면 오른쪽 아래 눈사람(누르면 눈이 터진다). */
+.xmas-corner { width: 54px; }
+.xmas-corner .xmas-snowman { position: static; width: 100%; height: auto; }

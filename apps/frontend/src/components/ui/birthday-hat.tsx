@@ -30,6 +30,11 @@ export function loadBirthdayPeople(): Promise<BirthdayPerson[]> {
     });
   return birthdays;
 }
+/** 캐시를 버리고 다시 받는다. */
+export function reloadBirthdayPeople() {
+  birthdays = null;
+  return loadBirthdayPeople();
+}
 const loadBirthdays = () => loadBirthdayPeople().then((people) => people.map((p) => p.notionPageId.replace(/-/g, "")));
 
 /** 사진 주소가 오늘 생일인 사람의 것인지. */
