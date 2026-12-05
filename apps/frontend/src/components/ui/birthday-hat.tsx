@@ -6,8 +6,10 @@ import "./birthday-hat.css";
 // 생일인 사람은 GET /api/v1/birthdays(한국 시간 오늘)에서 한 번만 받는다. 사진 주소에 그 사람의
 // 그핵드인 페이지 ID가 들어 있어서(hr-profile-photos/<id>.jpg) 주소로 알아본다.
 
-let birthdays: Promise<string[]> | null = null;
-function loadBirthdays(): Promise<string[]> {
+export type BirthdayPerson = { notionPageId: string; name: string; photo: string | null };
+let birthdays: Promise<BirthdayPerson[]> | null = null;
+/** 오늘 생일인 사람들(한 번만 받는다). 생일 테마(lib/season.ts)도 쓴다. */
+export function loadBirthdayPeople(): Promise<BirthdayPerson[]> {
   birthdays ??= supabase.auth
     .getSession()
     .then(async ({ data }) => {
@@ -19,8 +21,8 @@ function loadBirthdays(): Promise<string[]> {
         headers: { Authorization: `Bearer ${data.session.access_token}` },
       });
       if (!res.ok) return [];
-      const json = (await res.json()) as { data?: { notionPageId: string }[] };
-      return (json.data ?? []).map((p) => p.notionPageId.replace(/-/g, ""));
+      const json = (await res.json()) as { data?: BirthdayPerson[] };
+      return json.data ?? [];
     })
     .catch(() => {
       birthdays = null;
@@ -28,6 +30,7 @@ function loadBirthdays(): Promise<string[]> {
     });
   return birthdays;
 }
+const loadBirthdays = () => loadBirthdayPeople().then((people) => people.map((p) => p.notionPageId.replace(/-/g, "")));
 
 /** 사진 주소가 오늘 생일인 사람의 것인지. */
 export function useIsBirthday(src: string | null | undefined): boolean {

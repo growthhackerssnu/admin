@@ -21,8 +21,9 @@ import "./lib/brand.css";
 import "./design-system/workspace.css";
 import "./design-system/layout.css";
 import "./design-system/christmas.css";
-import { useChristmas } from "./lib/season";
-import { ChristmasDecor } from "./components/season/ChristmasDecor";
+import "./design-system/season.css";
+import { useSeason } from "./lib/season";
+import { SeasonDecor as ThemeDecor } from "./components/season/SeasonDecor";
 
 // /admin(회원 관리)은 hr 승인 큐와 같은 밝은 앱 화면이라 hr 레이아웃(브랜드 테마) 안에서 보인다.
 const AdminMembers = lazy(() =>
@@ -149,7 +150,8 @@ function RoutesBoundary({ children }: { children: React.ReactNode }) {
 }
 
 function SeasonDecor() {
-  return useChristmas().on ? <ChristmasDecor /> : null;
+  const { theme, people } = useSeason();
+  return <ThemeDecor theme={theme} people={people} />;
 }
 
 function Root() {
