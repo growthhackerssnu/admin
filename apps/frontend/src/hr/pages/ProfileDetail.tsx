@@ -3,7 +3,7 @@ import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { CircleAlertIcon, PencilIcon } from "lucide-react";
+import { CircleAlertIcon, MailIcon, PencilIcon } from "lucide-react";
 import { APP_PATH } from "@dhbot/ui-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { FieldError } from "@/components/ui/field";
@@ -341,8 +341,15 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
               )}
             >
               {shown.linkedin ? (
-                <a href={shown.linkedin} target="_blank" rel="noreferrer">
-                  {shown.linkedin}
+                <a
+                  className="profile-icon-link"
+                  href={shown.linkedin.startsWith("http") ? shown.linkedin : `https://${shown.linkedin}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="LinkedIn 열기"
+                  title={shown.linkedin}
+                >
+                  <LinkedinMark />
                 </a>
               ) : (
                 "-"
@@ -367,18 +374,21 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
               {shown.email ? (
                 <span className="inline-flex flex-wrap items-center gap-2">
                   {shown.email}
-                  {/* 기본은 Gmail 웹 컴포즈. Android는 Gmail 앱(없으면 웹), iPhone·iPad는 기본 메일 앱
+                  {/* 메일 아이콘: 기본은 Gmail 웹 컴포즈. Android는 Gmail 앱(없으면 웹), iPhone·iPad는 기본 메일 앱
                       (mailto)으로 연다(lib/mailCompose.ts). */}
                   <a
+                    className="profile-icon-link"
                     href={gmailWebUrl(shown.email)}
                     target="_blank"
                     rel="noreferrer"
+                    aria-label="메일 보내기"
+                    title="메일 보내기"
                     onClick={(e) => {
                       if (shown.email && openMailAppIfPossible(shown.email))
                         e.preventDefault();
                     }}
                   >
-                    <Button size="small">메일 보내기</Button>
+                    <MailIcon aria-hidden />
                   </a>
                 </span>
               ) : (
@@ -681,5 +691,14 @@ function ProjectsText({ person }: { person: PersonDetail }) {
         );
       })}
     </pre>
+  );
+}
+
+// LinkedIn 로고(lucide에 브랜드 아이콘이 없다).
+function LinkedinMark() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden fill="currentColor">
+      <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm6.5 0h3.8v1.5h.06c.53-.95 1.83-1.95 3.77-1.95 4.03 0 4.77 2.5 4.77 5.75v5.7h-4v-5.05c0-1.2-.02-2.75-1.7-2.75-1.7 0-1.95 1.3-1.95 2.66v5.14h-4v-11Z" />
+    </svg>
   );
 }

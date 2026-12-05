@@ -137,3 +137,7 @@
     padding: var(--ds-space-3) var(--ds-space-4);
   }
 }
+/* 이메일·LinkedIn 옆 작은 아이콘 링크(예전 '메일 보내기' 버튼 대신). 글자 줄 높이 안에 들어가 가운데가 맞는다. */
+.profile-icon-link { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--ds-gray-800); vertical-align: middle; }
+.profile-icon-link:hover { background: var(--ds-surface-hover, rgb(0 0 0 / 0.06)); color: var(--ds-brand-500); }
+.profile-icon-link svg { width: 16px; height: 16px; }
