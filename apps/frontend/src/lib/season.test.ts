@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holidayOf, resolveTheme, seasonOf, themeOptions } from "./season";
+import { choiceEnd, holidayOf, resolveTheme, seasonOf, themeOptions } from "./season";
 
 describe("명절", () => {
   it("설·추석은 음력, 광복절은 8/15", () => {
@@ -19,6 +19,12 @@ describe("테마 고르기", () => {
     expect(resolveTheme("2026-12-27", null, false)).toBeNull();
   });
 
+  it("고른 건 다음 계절 시작 전날까지", () => {
+    expect(choiceEnd("2026-12-06")).toBe("2027-02-28");
+    expect(choiceEnd("2027-03-01")).toBe("2027-05-31");
+    expect(resolveTheme("2027-01-20", { theme: "spring", on: "2026-12-30" }, false)).toBe("spring");
+  });
+
   it("고른 계절은 그 계절 끝까지, 크리스마스는 12/26까지", () => {
     expect(resolveTheme("2027-05-31", { theme: "spring", on: "2027-03-01" }, false)).toBe("spring");
     expect(resolveTheme("2027-06-02", { theme: "spring", on: "2027-03-01" }, false)).toBeNull();
@@ -35,8 +41,8 @@ describe("테마 고르기", () => {
   });
 
   it("메뉴: 생일(있으면) · 지금 계절 · 명절 셋", () => {
-    expect(themeOptions("2026-12-06", true)).toEqual(["birthday", "christmas", "seollal", "chuseok", "liberation"]);
-    expect(themeOptions("2027-01-10", false)).toEqual(["seollal", "chuseok", "liberation"]);
+    expect(themeOptions("2026-12-06", true)).toEqual(["birthday", "spring", "summer", "autumn", "christmas", "seollal", "chuseok", "liberation"]);
+    expect(themeOptions("2027-01-10", false)).toEqual(["spring", "summer", "autumn", "seollal", "chuseok", "liberation"]);
     expect(seasonOf("2027-01-10")).toBeNull();
   });
 });

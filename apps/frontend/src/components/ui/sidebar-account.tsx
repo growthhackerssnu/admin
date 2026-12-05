@@ -13,6 +13,7 @@ import { ArrowLeftRight, LogOut, Moon, Snowflake, Sparkles, Sun, UserRoundCog } 
 import type { Role } from "@dhbot/ui-shell";
 import { useTheme, type ResolvedTheme } from "@/lib/theme";
 import { THEME_LABEL, useSeason } from "@/lib/season";
+import { BirthdayPicker } from "@/components/season/BirthdayPicker";
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -137,11 +138,15 @@ export function SidebarAccount({ role }: { role: Role }) {
   const current = THEMES.find((t) => t.value === resolved)!;
   const next = THEMES.find((t) => t.value !== resolved)!;
   const season = useSeason();
+  // 마스터 계정은 아무나의 생일 테마를 오늘 하루 모두에게 켤 수 있다.
+  const master = Boolean(account?.email.startsWith("master@"));
+  const [pickingBirthday, setPickingBirthday] = useState(false);
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>
         {/* 진짜 admin만: 계정 메뉴 안의 "다른 권한으로 보기"에서 고른 회원 찾기 창(다른 권한으로 보는 중이면 role이 바뀌어 안 보이고, 화면 아래 막대로 돌아간다). */}
         {role === "admin" && <MemberPicker open={pickingMember} onOpenChange={setPickingMember} />}
+        {master && <BirthdayPicker open={pickingBirthday} onOpenChange={setPickingBirthday} />}
         <div className="ds-account">
           {/* 계정(아바타·이름)을 누르면 메뉴: 지금 이메일 · 다른 계정으로 로그인 · 로그아웃. */}
           <DropdownMenu>
@@ -229,6 +234,12 @@ export function SidebarAccount({ role }: { role: Role }) {
                 ))}
                 <DropdownMenuRadioItem value="off">끄기</DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
+              {master && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setPickingBirthday(true)}>누구의 생일 테마 켜기…</DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           <button

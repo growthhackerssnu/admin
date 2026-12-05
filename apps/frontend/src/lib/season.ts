@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { loadBirthdayPeople, type BirthdayPerson } from "@/components/ui/birthday-hat";
+import { loadBirthdayPeople, reloadBirthdayPeople, type BirthdayPerson } from "@/components/ui/birthday-hat";
 
 // 화면 테마(장식): <html data-season="...">. 색은 design-system/season.css·christmas.css, 장식은 components/season.
 // 우선순위: 생일 > 명절 > 계절.
@@ -57,8 +57,14 @@ export function seasonOf(date: string): { theme: ThemeId; start: string; end: st
   return null;
 }
 
-/** 고른 값이 끝나는 날: 고른 날이 속한 계절의 끝(계절 밖이면 그날 하루). */
-const choiceEnd = (on: string) => seasonOf(on)?.end ?? on;
+/** 고른 값이 끝나는 날: 다음 계절이 시작하기 전날(3/1·6/1·9/1·12/1 중 다음 것의 전날, 12월에 고른 건 2월 말). */
+export function choiceEnd(on: string): string {
+  const y = Number(on.slice(0, 4));
+  const next = [`${y}-03-01`, `${y}-06-01`, `${y}-09-01`, `${y}-12-01`, `${y + 1}-03-01`].find((d) => d > on)!;
+  const day = new Date(`${next}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - 1);
+  return day.toISOString().slice(0, 10);
+}
 
 /** 오늘 켜질 테마(순수 함수, 테스트 대상). */
 export function resolveTheme(today: string, choice: Choice | null, birthday: boolean): ThemeId | null {
@@ -75,12 +81,14 @@ export function resolveTheme(today: string, choice: Choice | null, birthday: boo
   return season.theme === "christmas" || today === season.start ? season.theme : null;
 }
 
-/** 테마 메뉴에 보일 것: 지금 계절, 명절 셋, 오늘 생일이면 생일. */
+/** 테마 메뉴에 보일 것: 오늘 생일이면 생일, 봄·여름·가을, 크리스마스(12/1~12/26만), 명절 셋. */
 export function themeOptions(today: string, birthday: boolean): ThemeId[] {
-  const season = seasonOf(today)?.theme;
   return [
     ...(birthday ? (["birthday"] as const) : []),
-    ...(season ? [season] : []),
+    "spring",
+    "summer",
+    "autumn",
+    ...(seasonOf(today)?.theme === "christmas" ? (["christmas"] as const) : []),
     "seollal",
     "chuseok",
     "liberation",
@@ -135,6 +143,12 @@ function subscribe(onChange: () => void) {
     window.removeEventListener(EVENT, handle);
     window.removeEventListener("storage", handle);
   };
+}
+
+/** 생일인 사람을 다시 받는다(마스터가 누군가의 생일 테마를 켜거나 끈 뒤). */
+export async function refreshBirthdays() {
+  people = await reloadBirthdayPeople();
+  notify();
 }
 
 /** 지금 켜진 테마와 생일인 사람, 메뉴에 보일 테마. */

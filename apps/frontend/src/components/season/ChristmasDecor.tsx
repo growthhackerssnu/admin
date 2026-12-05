@@ -1,9 +1,13 @@
 import { useLocation } from "react-router-dom";
+import { burst, play } from "./fx";
 import "./christmas-decor.css";
+import "./season-decor.css";
 
 // 크리스마스 장식(12월 1~26일, lib/season.ts). 모두 클릭을 막지 않고(pointer-events: none) 화면 가장자리에만 둔다.
 // 앱 화면: 눈 + 위쪽 가랜드 + 로고 산타 모자(CSS). 첫 화면(로그인·앱 고르기): 거기에 썰매·눈사람·양초·양말까지.
 const AUTH_PATHS = ["/", "/login", "/index"];
+
+const SNOWFLAKE = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><g stroke='white' stroke-width='2' stroke-linecap='round'><path d='M10 1V19M2 5.5L18 14.5M2 14.5L18 5.5'/></g></svg>")}")`;
 
 const BULBS = ["#d9344a", "#f2b632", "#2f9e5f", "#e8eef5", "#d9344a", "#4a90d9", "#f2b632"];
 
@@ -21,6 +25,8 @@ function Garland() {
       />
       {Array.from({ length: count }, (_, i) => (
         <g key={i} transform={`translate(${i * 72 + 36} 12.5)`}>
+          {/* 마우스를 대면 전구가 흔들린다(season-decor.css .ssn-item). */}
+          <g className="ssn-item" style={{ animationDelay: `${(i % 9) * 0.37}s` }} onMouseEnter={(event) => play(event.currentTarget, "ssn-swing")}>
           <rect x="-2.5" y="-2" width="5" height="4" rx="1" fill="#9aa5a0" />
           <ellipse
             className="xmas-bulb"
@@ -31,6 +37,7 @@ function Garland() {
             ry="6"
             fill={BULBS[i % BULBS.length]}
           />
+          </g>
         </g>
       ))}
     </svg>
@@ -136,6 +143,17 @@ export function ChristmasDecor() {
     <div className={`xmas${stage ? " xmas--stage" : ""}`} aria-hidden>
       <Snow />
       <Garland />
+      {!stage && (
+        <button
+          type="button"
+          className="ssn-corner xmas-corner"
+          aria-label="눈사람"
+          title="눈사람"
+          onClick={(event) => (play(event.currentTarget, "ssn-shake"), burst(event, [SNOWFLAKE], 20))}
+        >
+          <Snowman />
+        </button>
+      )}
       {stage && (
         <>
           <Stocking />

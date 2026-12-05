@@ -2646,3 +2646,13 @@ model PrSiteContent {
   @@schema("pr")
 }
 
+
+// 앱 전체 설정 한 줄씩(key → JSON). 지금은 "birthday-override"(마스터가 켠 생일 테마: { date, notionPageId }).
+model AppSetting {
+  key       String   @id
+  data      Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+  @@schema("core")
+}
