@@ -263,6 +263,7 @@ export function Login() {
                 >
                   Google로 로그인
                 </Button>
+                <MasterLogin />
               </div>
             )}
 
@@ -423,5 +424,68 @@ export function Login() {
         </div>
       </div>
     </AuthStage>
+  );
+}
+
+// 마스터 계정: 구글 연동 없이 이 기기에 저장한 키(= Supabase 비밀번호)로 로그인한다(core.members.is_master).
+// 키가 저장된 기기에만 버튼이 보이고, 처음 한 번은 /login?master 에서 키를 넣는다. 키는 이 브라우저 localStorage에만 있다.
+const MASTER_EMAIL = "master@ghsnu.invalid";
+const MASTER_KEY = "gh-master-key";
+function readMasterKey() {
+  try {
+    return localStorage.getItem(MASTER_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+function MasterLogin() {
+  const [saved, setSaved] = useState(readMasterKey);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const asking = !saved && new URLSearchParams(window.location.search).has("master");
+  if (!saved && !asking) return null;
+  async function login(key: string) {
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: MASTER_EMAIL, password: key });
+    setBusy(false);
+    if (error) {
+      toast.error("마스터 키가 맞지 않습니다.");
+      // 저장된 키가 틀렸으면(키를 바꾼 뒤 등) 지우고 다시 넣게 한다.
+      try {
+        localStorage.removeItem(MASTER_KEY);
+      } catch {
+        // 무시
+      }
+      return;
+    }
+    try {
+      localStorage.setItem(MASTER_KEY, key);
+    } catch {
+      // 저장이 막힌 브라우저면 다음에 다시 넣는다.
+    }
+    setSaved(key);
+  }
+  if (saved)
+    return (
+      <Button block loading={busy} onClick={() => void login(saved)}>
+        이 기기의 마스터 키로 로그인
+      </Button>
+    );
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (input.trim()) void login(input.trim());
+      }}
+    >
+      <Field>
+        <FieldLabel>마스터 키</FieldLabel>
+        <Input type="password" autoComplete="off" value={input} onChange={(e) => setInput(e.target.value)} disabled={busy} />
+      </Field>
+      <Button htmlType="submit" block loading={busy}>
+        이 기기에 저장하고 로그인
+      </Button>
+    </form>
   );
 }

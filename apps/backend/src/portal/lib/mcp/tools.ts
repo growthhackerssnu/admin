@@ -435,7 +435,7 @@ export const TOOLS: Tool[] = [
     async run(args) {
       const q = text(args.query).toLowerCase();
       const rows = await prisma.member.findMany({
-        where: { active: true, role: { in: ["acting", "admin"] } },
+        where: { active: true, master: false, role: { in: ["acting", "admin"] } },
         select: { id: true, displayName: true, role: true, opsRoles: true, claimedPersonEntry: { select: { cohort: true } } },
         orderBy: { displayName: "asc" },
       });

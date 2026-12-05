@@ -259,6 +259,9 @@ model Member {
   active         Boolean   @default(true)
   createdAt      DateTime  @default(now()) @map("created_at")
   lastLoginAt    DateTime? @map("last_login_at")
+  // 마스터 계정: 공유 계정(admin@ghsnu.com)보다 위의 관리자. 구글 연동 없이 이 기기에만 저장한 키(=Supabase 비밀번호)로
+  // 로그인한다. 회원 목록·다른 회원으로 보기·MCP 명단에 안 나오고, 관리자 계정의 role 변경·비활성화도 할 수 있다. role은 admin.
+  master         Boolean   @default(false) @map("is_master")
 
   opsRoles MemberOpsRole[]
 
