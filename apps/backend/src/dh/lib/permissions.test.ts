@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { Member } from "@/generated/prisma";
 import type { ApiError } from "./errors";
 import { assertCanModify, canModify, isTeamLead } from "./permissions";
 
-const member = (id: string, role: Member["role"]) => ({ id, role }) as Member;
+type Role = "admin" | "acting" | "alumni";
+const member = (id: string, role: Role, opsRoles: ("external_lead" | "external_member")[] = []) =>
+  ({ id, role, opsRoles: opsRoles.map((opsRole) => ({ opsRole })) }) as Parameters<typeof canModify>[0];
 
-const teamMember = member("m1", "acting");
-const otherMember = member("m2", "acting");
+const teamMember = member("m1", "acting", ["external_member"]);
+const otherMember = member("m2", "acting", ["external_member"]);
 const teamLead = member("lead", "admin");
+const externalLead = member("dh-lead", "acting", ["external_lead"]);
 
 function codeOf(run: () => unknown): string {
   try {
@@ -25,6 +27,8 @@ describe("P-23 담당자 기반 권한", () => {
   });
 
   it("팀장은 타인 업무도 변경한다", () => {
+    expect(canModify(externalLead, "m1")).toBe(true);
+    expect(canModify(externalLead, null)).toBe(true);
     expect(canModify(teamLead, "m1")).toBe(true);
     expect(canModify(teamLead, "m2")).toBe(true);
   });
