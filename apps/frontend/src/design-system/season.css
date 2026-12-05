@@ -39,3 +39,15 @@
   --ds-surface-selected: color-mix(in oklab, var(--season-base) 22%, #0b0d12);
   --sidebar-accent: color-mix(in oklab, var(--season-base) 18%, transparent);
 }
+
+/* 사이드바 GH 아이콘도 테마 색으로(sidebar-brand.tsx가 테마가 켜지면 이 아이콘을 그린다): 바탕은 테마 브랜드 색,
+   GH 글자는 검정 바탕 GH 아이콘을 밝기 마스크로 써서 흰색으로 남긴다. */
+.ds-season-icon { display: inline-block; width: 32px; height: 32px; background: var(--ds-brand-500); overflow: hidden; }
+.ds-season-icon__mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  -webkit-mask: url("./assets/brand/GH_APP_ICON_BLACK.png") center / cover no-repeat;
+  mask: url("./assets/brand/GH_APP_ICON_BLACK.png") center / cover no-repeat luminance;
+}

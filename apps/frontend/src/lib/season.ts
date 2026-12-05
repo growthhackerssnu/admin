@@ -7,7 +7,7 @@ import { loadBirthdayPeople, reloadBirthdayPeople, type BirthdayPerson } from "@
 //   명절: 설(음력 1/1)·추석(음력 8/15)·광복절(8/15) 당일에만 저절로 켜진다.
 //   계절: 봄 3/1·여름 6/1·가을 9/1·겨울(크리스마스) 12/1에 한 번 켜지고, 고르면 그 계절 끝까지 이어진다.
 //         크리스마스는 12/1~12/26 내내 켜지고 12/26이 지나면 꺼진다.
-// 사이드바 아래 테마 버튼에서 아무 때나 고르거나 끌 수 있다(이 브라우저에만, localStorage "gh-theme").
+// 사이드바 아래 테마 버튼에서 아무 때나 고르거나 끌 수 있다(이 브라우저에만, localStorage "gh-deco". "gh-theme"은 라이트·다크 설정이라 겹치면 안 된다).
 // 고른 값은 그 계절이 끝날 때까지 간다. 생일·명절 당일엔 그날 직접 고른 게 아니면 생일·명절이 먼저다.
 export type ThemeId = "spring" | "summer" | "autumn" | "christmas" | "seollal" | "chuseok" | "liberation" | "birthday";
 export type Choice = { theme: ThemeId | "off"; on: string };
@@ -23,8 +23,8 @@ export const THEME_LABEL: Record<ThemeId, string> = {
   birthday: "생일",
 };
 
-const KEY = "gh-theme";
-const EVENT = "gh-theme-change";
+const KEY = "gh-deco";
+const EVENT = "gh-deco-change";
 
 /** 한국 시간 날짜 "YYYY-MM-DD". */
 export const kstDate = (now = new Date()) => new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
