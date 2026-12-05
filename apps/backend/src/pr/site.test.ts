@@ -114,9 +114,9 @@ describe("siteStats", () => {
 });
 
 describe("publicTitle", () => {
-  it("16기까지 총무는 내부운영팀장으로 보인다", () => {
-    expect(publicTitle(16, "총무 / 내부운영팀장")).toBe("내부운영팀장");
-    expect(publicTitle(17, "총무 / 내부운영팀장")).toBe("총무");
+  it("17기까지 총무는 내부운영팀장으로 보인다", () => {
+    expect(publicTitle(17, "총무 / 내부운영팀장")).toBe("내부운영팀장");
+    expect(publicTitle(18, "총무 / 내부운영팀장")).toBe("총무");
     expect(publicTitle(12, "회장")).toBe("회장");
     expect(publicTitle(12, null)).toBeNull();
   });
