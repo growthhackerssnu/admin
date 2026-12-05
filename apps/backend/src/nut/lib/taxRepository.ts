@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { allContractNumbers, vatForecast, withholdingForecast } from "./contracts";
 import { toPayMethod, type PayMethod } from "./payMethod";
-import { withCurrentBucket } from "./financeRepository";
+import { guessOverseas, withCurrentBucket } from "./financeRepository";
 
 // 세금 탭. 회계연도(사업연도)는 12월 1일 ~ 11월 30일이라 운영팀 반기와 다르다.
 // 회계연도 N = (N-1)년 12월 1일 ~ N년 11월 30일. 계산은 모든 반기의 회계 행을 날짜로 모아서 한다.
@@ -45,9 +45,7 @@ const paidByCorp = (claim?: { payMethod: string }) => !!claim && toPayMethod(cla
 // ponytail: 거래마다 계정을 고르지 않고 예산 항목·내용 글자로 나눈다. 틀리는 게 늘면 거래에 계정 칸을 둔다.
 export type Account = { code: string; name: string };
 // 해외 서비스(국외 간편사업자)는 세금계산서를 못 주므로 카드로 내도 매입세액 공제가 안 된다.
-const FOREIGN = /slack|슬랙|openai|claude|클로드|gemini|runpod|google|구글|g-suite|linkedin|링크드인|jev|notion|figma|aws|vercel/i;
 // 프로젝트 기술지원비는 대부분 해외 AI API다. 국내 서비스로 아는 것만 국내로 둔다.
-const DOMESTIC = /티로|tiro/i;
 export function accountOf(row: { type: string; taxClass: string; bucket: string; detail: string; contractId?: string | null; overseas?: boolean | null }): Account | null {
   if (row.type === "income") {
     if (row.taxClass !== "taxable_gain") return null; // 비과세 수익(법인화 전 돈 등)은 손익에 안 넣는다
@@ -60,7 +58,7 @@ export function accountOf(row: { type: string; taxClass: string; bucket: string;
   if (/알럼나이/.test(row.bucket)) return { code: "085", name: "기업업무추진비" };
   if (/G-SUITE|Slack|기술 지원비|수주 진행/i.test(row.bucket)) {
     // 청구서에서 국내·해외를 골랐으면 그걸 쓰고, 아니면 내용으로 추정한다.
-    const foreign = row.overseas ?? (FOREIGN.test(row.detail) || FOREIGN.test(row.bucket) || (/기술 지원비/.test(row.bucket) && !DOMESTIC.test(row.detail)));
+    const foreign = row.overseas ?? guessOverseas(row.detail, row.bucket);
     return foreign ? { code: "106", name: "해외지급수수료" } : { code: "105", name: "국내지급수수료" };
   }
   if (/팀 지원비$/.test(row.bucket) && /프로젝트/.test(row.bucket)) return { code: "124", name: "회의비" };

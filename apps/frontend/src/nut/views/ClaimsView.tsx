@@ -192,7 +192,6 @@ function OverseasCheck({ claim }: { claim: Claim }) {
         }}
       />
       해외 서비스 (Slack, OpenAI 등 — 부가세 공제 안 됨)
-      {claim.overseas === undefined && <span className="nut-hint"> · 안 고르면 내용으로 추정</span>}
     </label>
   );
 }

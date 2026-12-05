@@ -89,10 +89,12 @@
   text-decoration-color: currentColor;
 }
 /* 사진이 붙은 이름: 사진은 밑줄 없이, 이름만 밑줄. 프로필을 못 찾은 이름(--plain)은 밑줄도 없다. */
+/* 이름은 둘레 글자와 같은 기준선에 두고, 사진만 줄 가운데에 맞춘다(inline-flex로 묶으면 이름이 반 픽셀~1px 어긋난다). */
 .person-link--avatar {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  white-space: nowrap;
+}
+.person-link--avatar > :first-child {
+  margin-right: 6px;
   vertical-align: middle;
 }
 .person-link--plain {
