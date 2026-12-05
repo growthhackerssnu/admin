@@ -1,0 +1,26 @@
+/* 접을 수 있는 묶음 헤더(그핵드인 기수, 프로젝트 분기): 굵은 제목 + 작은 개수, 활동 중이면 초록 점.
+   아래 칸과의 간격은 애플식 8의 배수(제목 줄 ↔ 카드 16px, 묶음 ↔ 묶음 24px). */
+.cohort-collapse .cohort-collapse-header {
+  padding-left: 0;
+  padding-right: 0;
+}
+.cohort-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-type-body-1);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--hr-ink, var(--ds-text-strong));
+}
+.cohort-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--hr-accent, var(--ds-brand-700));
+}
+.cohort-count {
+  color: var(--ds-gray-700);
+  font-size: var(--ds-type-caption);
+  font-weight: 400;
+}

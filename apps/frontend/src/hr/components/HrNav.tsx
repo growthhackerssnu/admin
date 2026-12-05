@@ -11,7 +11,8 @@ import type { Me } from "../lib/api";
 const DIRECTORY_ITEM = { to: "/hr/directory", label: "디렉토리" };
 const MY_REQUESTS_ITEM = { to: "/hr/requests", label: "내 수정 요청" };
 
-export function HrNav({ me }: { me: Pick<Me, "role" | "canReview"> }) {
+// total: 디렉토리 탭 옆에 작은 회색 숫자로 보여줄 전체 인원.
+export function HrNav({ me, total }: { me: Pick<Me, "role" | "canReview">; total?: number }) {
   const { pathname } = useLocation();
   // admin은 CLI로 바로 만들어져 가입(claim) 절차를 거치지 않는 게 보통이라
   // 본인 프로필 자체가 없고, "내 수정 요청"이 항상 비어있는 화면이 된다 —
@@ -26,6 +27,7 @@ export function HrNav({ me }: { me: Pick<Me, "role" | "canReview"> }) {
       {items.map((item) => (
         <TabBarItem key={item.to} to={item.to} active={pathname === item.to}>
           {item.label}
+          {item === DIRECTORY_ITEM && total !== undefined && <span className="ds-tab-bar__total">{total}</span>}
         </TabBarItem>
       ))}
     </TabBar>

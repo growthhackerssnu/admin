@@ -46,6 +46,7 @@ import {
   useMediaQuery,
 } from "../lib/useMediaQuery";
 import {
+  actingCohorts,
   ApiClientError,
   getMe,
   getPeople,
@@ -64,6 +65,7 @@ import {
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import "./Directory.css";
+import "@/components/ui/group-collapse.css";
 import { PageHeader } from "@/components/ui/page-header";
 import { InviteMembersButton } from "../../portal/components/InviteMembers";
 
@@ -260,7 +262,7 @@ export function Directory() {
           }
         />
 
-        <HrNav me={me} />
+        <HrNav me={me} total={people.length} />
 
         <div className="directory-layout directory-layout-compact">
           <div className="directory-main">
@@ -336,12 +338,12 @@ export function Directory() {
                     value={String(group.cohort)}
                     className="border-b-0"
                   >
-                    {/* 인원수는 표시하지 않는다 — "내 프로필"이 위로 따로 빠져 있어 이 그룹의
-                        숫자가 실제 기수 인원과 달라 보인다(패싯에 전체 인원수가 있다). */}
+                    {/* 초록 점은 지금 활동 중인 기수만. 옆 숫자는 그 기수 인원(필터 결과, 내 프로필 포함). */}
                     <AccordionTrigger className="cohort-collapse-header">
                       <span className="cohort-heading">
-                        <span className="cohort-dot" aria-hidden="true" />
+                        {actingCohorts.includes(group.cohort) && <span className="cohort-dot" aria-hidden="true" />}
                         {group.cohort}기
+                        <span className="cohort-count">{filtered.filter((p) => p.cohort === group.cohort).length}명</span>
                       </span>
                     </AccordionTrigger>
                     {/* 카드 최소 폭을 기준으로 열 수가 알아서 정해진다(데스크톱 4열 → 태블릿
