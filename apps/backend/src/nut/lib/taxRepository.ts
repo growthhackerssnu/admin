@@ -41,15 +41,41 @@ const paidByCorp = (claim?: { payMethod: string }) => !!claim && toPayMethod(cla
 // 법인카드는 카드 전표가 증빙이라 그대로 넣는다. 개인카드·법인계좌이체는 세금계산서·지출증빙을 받았다고
 // 체크한 것만 넣는다. 인건비·세금·사업소득 지급 등은 손금 분류가 아니거나 부가세가 없어 이미 걸러진다.
 // 직접 적은 거래는 결제 수단을 모르니 법인이 낸 것으로 본다.
-// 택시(여객운송업)는 카드 전표를 받아도 매입세액 공제가 안 된다(부가가치세법 시행령 제88조⑤).
-// ponytail: 업종 정보가 없어 내용에 '택시'가 있는지로만 본다. 가맹점 업종을 받게 되면 그걸로 바꾼다.
-export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string }) =>
+// 홈택스 표준손익계산서의 계정(코드는 홈택스 화면 기준).
+// ponytail: 거래마다 계정을 고르지 않고 예산 항목·내용 글자로 나눈다. 틀리는 게 늘면 거래에 계정 칸을 둔다.
+export type Account = { code: string; name: string };
+// 해외 서비스(국외 간편사업자)는 세금계산서를 못 주므로 카드로 내도 매입세액 공제가 안 된다.
+const FOREIGN = /slack|슬랙|openai|claude|클로드|gemini|runpod|google|구글|g-suite|linkedin|링크드인|jev|notion|figma|aws|vercel/i;
+// 프로젝트 기술지원비는 대부분 해외 AI API다. 국내 서비스로 아는 것만 국내로 둔다.
+const DOMESTIC = /티로|tiro/i;
+export function accountOf(row: { type: string; taxClass: string; bucket: string; detail: string; contractId?: string | null }): Account | null {
+  if (row.type === "income") {
+    if (row.taxClass !== "taxable_gain") return null; // 비과세 수익(법인화 전 돈 등)은 손익에 안 넣는다
+    if (/이자|캐시백/.test(row.detail)) return { code: "131", name: "이자수익" };
+    return { code: "025", name: "국내기타매출(용역매출)" };
+  }
+  if (row.taxClass === "tax") return { code: "090", name: "세금과공과" };
+  if (row.contractId || /용역비/.test(row.detail)) return { code: "220", name: "인적용역비" };
+  if (/택시/.test(row.detail)) return { code: "080", name: "여비교통비" };
+  if (/알럼나이/.test(row.bucket)) return { code: "085", name: "기업업무추진비" };
+  if (/G-SUITE|Slack|기술 지원비|수주 진행/i.test(row.bucket)) {
+    const foreign = FOREIGN.test(row.detail) || FOREIGN.test(row.bucket) || (/기술 지원비/.test(row.bucket) && !DOMESTIC.test(row.detail));
+    return foreign ? { code: "106", name: "해외지급수수료" } : { code: "105", name: "국내지급수수료" };
+  }
+  if (/팀 지원비$/.test(row.bucket) && /프로젝트/.test(row.bucket)) return { code: "124", name: "회의비" };
+  return { code: "079", name: "복리후생비" };
+}
+
+// 매입세액 공제가 안 되는 지출: 택시(여객운송업, 부가가치세법 시행령 제88조⑤), 기업업무추진비(법 제39조①6),
+// 해외 서비스(세금계산서 없음).
+const NO_INPUT_TAX = new Set(["080", "085", "106"]);
+export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string }) =>
   row.taxClass === "tax_deductible_expense" &&
-  !row.detail?.includes("택시") &&
+  !NO_INPUT_TAX.has(accountOf({ type: "expense", taxClass: row.taxClass, bucket: row.bucket ?? "", detail: row.detail ?? "" })?.code ?? "") &&
   (row.payMethod === undefined || row.payMethod === "biz_card" || row.taxInvoice === true);
 
 export function autoInputTax(
-  rows: Array<{ expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string }>,
+  rows: Array<{ expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string }>,
 ) {
   const eligible = rows.filter(inputTaxEligible);
   const spend = eligible.reduce((total, row) => total + row.expense, 0);
@@ -59,7 +85,7 @@ export function autoInputTax(
 // 법인세에서 뺄 부가세. 매출 부가세는 "입금액에 부가세 포함"인 기만 입금액의 1/11(공급가액과의 차이),
 // 매입세액은 직접 고친 값이 있으면 그것, 없으면 autoInputTax와 같은 규칙.
 export function vatToExclude(
-  rows: Array<{ income: number; expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string }>,
+  rows: Array<{ income: number; expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string }>,
   included: boolean,
   manualInputTax?: number,
 ) {
@@ -316,6 +342,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
       payMethod: claim ? toPayMethod(claim.payMethod) : undefined,
       taxInvoice: claim?.taxInvoice,
       detail: row.detail,
+      bucket: row.bucket,
     };
   };
   const inFyIds = new Set(inFy.map((entry) => entry.id));
@@ -479,6 +506,9 @@ export async function getTaxOverview(requestedFy?: number | null) {
       detail: entry.detail,
       amount: toNumber(entry.income) || toNumber(entry.expense),
       taxClass: entry.taxClass,
+      // 표준손익계산서 계정과, 매입세액 공제 대상인지(부가세 기간 안의 거래만).
+      account: accountOf(entry),
+      vatEligible: dateOnly(entry.transactionDate) >= TAX_START && inputTaxEligible(inputTaxRow(entry)),
     })),
   };
 }

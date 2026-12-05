@@ -38,6 +38,7 @@ import {
 import {
   balanceSheet,
   corporateWorkbook,
+  incomeStatement,
   evidenceLabel,
   evidenceOf,
   needsEvidence,
@@ -325,6 +326,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     ).length;
     const corpPrefix = `fy:${tax.fiscalYear}:corp:step:`;
     const bs = balanceSheet(tax);
+    const is = incomeStatement(tax);
     const packageButton = (stepId: string, label: string) => (
       <Button
         size="small"
@@ -479,6 +481,41 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             <LiveNumber>{money(tax.totals.nonTaxableGains)}</LiveNumber>, 손금불산입 비용{" "}
             <LiveNumber>{money(tax.totals.nonDeductibleExpenses)}</LiveNumber>은 계산에서 뺐습니다.
           </p>
+        </section>
+
+        <section className="nut-panel" aria-labelledby="income-statement">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="income-statement">표준손익계산서</h2>
+              <p className="nut-panel__sub">
+                홈택스 화면의 코드 칸에 옮겨 적으세요. 부가세를 뺀 금액입니다. 여기 없는
+                칸은 비워 둡니다. 계정은 예산 항목과 내용으로 나눈 것이라 이상하면 분류를
+                확인하세요.
+              </p>
+            </div>
+          </header>
+          <dl className="nut-tax__lines">
+            {is.lines.map((line) => (
+              <div key={line.code}>
+                <dt>
+                  {line.section} · {line.name} ({line.code})
+                </dt>
+                <dd><LiveNumber>{money(line.amount)}</LiveNumber></dd>
+              </div>
+            ))}
+            <div className="nut-tax__sub">
+              <dt>영업손익</dt>
+              <dd><LiveNumber>{money(is.operating)}</LiveNumber></dd>
+            </div>
+            <div>
+              <dt>법인세비용 (법인세 + 지방소득세)</dt>
+              <dd><LiveNumber>{money(is.corporateTax)}</LiveNumber></dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>당기순손익 (재무상태표 381, 결손금처리계산서와 같음)</dt>
+              <dd><LiveNumber>{money(is.netIncome)}</LiveNumber></dd>
+            </div>
+          </dl>
         </section>
 
         <section className="nut-panel" aria-labelledby="balance">

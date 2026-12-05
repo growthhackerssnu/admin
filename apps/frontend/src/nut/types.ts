@@ -508,6 +508,9 @@ export interface TaxOverview {
     claimId?: string;
     // 선수금: in = 지난 회계연도에 들어와 이번 수익, out = 이번에 들어와 다음 회계연도 수익(계산에서 빠짐).
     deferred?: "in" | "out";
+    // 표준손익계산서 계정(null이면 손익에 안 넣음)과 매입세액 공제 대상인지.
+    account: { code: string; name: string } | null;
+    vatEligible: boolean;
   }>;
 }
 
