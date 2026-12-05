@@ -70,7 +70,8 @@ export function choiceEnd(on: string): string {
 export function resolveTheme(today: string, choice: Choice | null, birthday: boolean): ThemeId | null {
   const special: ThemeId | null = birthday ? "birthday" : holidayOf(today);
   if (special && choice?.on !== today) return special;
-  if (choice && today <= choiceEnd(choice.on)) {
+  // 생일 테마를 골라 뒀어도 오늘 생일인 사람이 없으면(마스터가 지정을 풀었을 때 등) 없는 것으로 본다.
+  if (choice && today <= choiceEnd(choice.on) && !(choice.theme === "birthday" && !birthday)) {
     if (choice.theme === "off") return null;
     // 크리스마스는 12/26이 지나면 고른 것도 끝난다.
     if (choice.theme === "christmas" && seasonOf(today)?.theme !== "christmas") return null;

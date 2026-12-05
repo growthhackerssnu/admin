@@ -38,6 +38,8 @@ describe("테마 고르기", () => {
     expect(resolveTheme("2026-08-15", null, true)).toBe("birthday");
     expect(resolveTheme("2026-08-15", { theme: "off", on: "2026-08-15" }, true)).toBeNull();
     expect(resolveTheme("2026-08-16", { theme: "summer", on: "2026-08-01" }, false)).toBe("summer");
+    // 생일 지정을 풀면 골라 둔 생일 테마도 사라진다(크리스마스 기간이면 크리스마스로)
+    expect(resolveTheme("2026-12-06", { theme: "birthday", on: "2026-12-06" }, false)).toBe("christmas");
   });
 
   it("메뉴: 계절 · 크리스마스(12월) · 명절 셋, 생일은 없다", () => {
