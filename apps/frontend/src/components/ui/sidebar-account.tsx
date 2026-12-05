@@ -11,6 +11,7 @@ import { ArrowLeftRight, LogOut, Moon, Sun, UserRoundCog } from "lucide-react";
 import type { Role } from "@dhbot/ui-shell";
 import { useTheme, type ResolvedTheme } from "@/lib/theme";
 import { ThemePicker } from "@/components/season/ThemePicker";
+import { getViewAs } from "@/lib/viewAs";
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -135,7 +136,8 @@ export function SidebarAccount({ role }: { role: Role }) {
   const current = THEMES.find((t) => t.value === resolved)!;
   const next = THEMES.find((t) => t.value !== resolved)!;
   // 마스터 계정은 아무나의 생일 테마를 오늘 하루 모두에게 켤 수 있다.
-  const master = Boolean(account?.email.startsWith("master@"));
+  // 다른 회원·권한으로 보는 중이면 그 사람처럼(마스터 메뉴 없이) 보인다.
+  const master = Boolean(account?.email.startsWith("master@")) && !getViewAs();
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>

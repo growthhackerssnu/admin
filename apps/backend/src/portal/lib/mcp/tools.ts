@@ -6,7 +6,7 @@ import { getFinanceOverview, resolvePeriodId } from "@/nut/lib/financeRepository
 import { engagementInclude, engagementStage, stageInputOf, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
 import { getAttendance } from "@/nut/lib/attendance";
 import { findSimilarProjects, getProjectWhitepaper } from "./projects";
-import { OPS_ROLE_LABEL, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { OPS_ROLE_LABEL, withoutLedTeamMember, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // admin MCP 도구(읽기 전용). ghbot을 대신한다: admin DB(사람·기업·컨택·프로젝트·할 일·예산)와 노션·드라이브.
 // 일부러 내보내지 않는 것: 리크루팅(지원자·점수), 기업 담당자 연락처(이메일·전화), 환급 계좌, AI 사용량.
@@ -444,7 +444,7 @@ export const TOOLS: Tool[] = [
         .map((m) => ({
           name: m.displayName,
           cohort: m.claimedPersonEntry?.cohort ?? null,
-          roles: m.opsRoles.map((r) => OPS_ROLE_LABEL[r.opsRole]),
+          roles: withoutLedTeamMember(m.opsRoles).map((r) => OPS_ROLE_LABEL[r.opsRole]),
         }))
         .filter((m) => !q || `${m.name} ${m.roles.join(" ")}`.toLowerCase().includes(q));
       return { count: out.length, members: out };

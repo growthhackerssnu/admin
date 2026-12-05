@@ -82,6 +82,12 @@ export function hasOpsRole(member: { opsRoles: readonly { opsRole: OpsRole }[] }
   return member.opsRoles.some((r) => roles.includes(r.opsRole));
 }
 
+// 보여줄 때: 팀장이면 같은 팀 팀원은 뺀다("PR 팀장 · PR 팀원" → "PR 팀장"). 권한 판정엔 쓰지 않는다.
+export function withoutLedTeamMember<T extends { opsRole: OpsRole }>(roles: readonly T[]): T[] {
+  const led = new Set(roles.filter((r) => r.opsRole.endsWith("_lead")).map((r) => r.opsRole.replace("_lead", "")));
+  return roles.filter((r) => !(r.opsRole.endsWith("_member") && led.has(r.opsRole.replace("_member", ""))));
+}
+
 // 표시 순서(임원 → 팀장 → 팀원)로 정렬한다.
 export function sortOpsRoles<T extends { opsRole: OpsRole }>(roles: readonly T[]): T[] {
   return [...roles].sort((a, b) => OPS_ROLES.indexOf(a.opsRole) - OPS_ROLES.indexOf(b.opsRole));
