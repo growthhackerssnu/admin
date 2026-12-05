@@ -417,11 +417,14 @@ function PersonCard({
           highlight ? "person-card person-card-highlight" : "person-card"
         }
       >
-        {highlight && <WorkspaceStatus tone="info">내 프로필</WorkspaceStatus>}
         <div className="person-card-body">
           <PersonAvatar src={person.profileImageUrl} size={64} />
           <div className="person-card-info">
-            <div className="person-card-name">{person.name}</div>
+            {/* 내 카드는 이름 옆에 작은 표시(카드 위에 따로 얹으면 사진과 붙어 어색했다). */}
+            <div className="person-card-name">
+              {person.name}
+              {highlight && <WorkspaceStatus tone="info">내 프로필</WorkspaceStatus>}
+            </div>
             {/* 학과는 카드에 안 보여준다(2026-09-28 결정) — 복수전공이 많아
                 줄 길이가 들쭉날쭉해지고 카드 높이가 흔들려서 가독성이
                 떨어졌다. 기수+현재 직무 정도면 카드 용도(빠른 식별)엔 충분. */}

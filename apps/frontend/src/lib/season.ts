@@ -81,10 +81,10 @@ export function resolveTheme(today: string, choice: Choice | null, birthday: boo
   return season.theme === "christmas" || today === season.start ? season.theme : null;
 }
 
-/** 테마 메뉴에 보일 것: 오늘 생일이면 생일, 봄·여름·가을, 크리스마스(12/1~12/26만), 명절 셋. */
-export function themeOptions(today: string, birthday: boolean): ThemeId[] {
+/** 테마 메뉴에 보일 것: 봄·여름·가을, 크리스마스(12/1~12/26만), 명절 셋. 생일은 그날 저절로 켜지고 메뉴엔 없다
+ *  (끄기로 끌 수 있고, 아무나의 생일을 켜는 건 마스터의 생일 지정 아이콘). */
+export function themeOptions(today: string): ThemeId[] {
   return [
-    ...(birthday ? (["birthday"] as const) : []),
     "spring",
     "summer",
     "autumn",
@@ -165,7 +165,7 @@ export function useSeason() {
   return {
     theme: state.theme,
     people: state.people,
-    options: themeOptions(kstDate(), state.people.length > 0),
+    options: themeOptions(kstDate()),
     choose: chooseTheme,
   };
 }
