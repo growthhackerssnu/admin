@@ -233,7 +233,7 @@ export function incomeStatement(tax: TaxOverview) {
     }
     // 매출은 매출 부가세를 뺀다(매출 계정이 하나뿐이라 전부 그 줄에서).
     const amount = line.type === "income" ? line.gross - (code === "025" ? c.outputVat : 0) : line.gross - vat;
-    const section = line.type === "income" ? (code === "131" ? "영업외수익" : "매출액") : "판매비와관리비";
+    const section = line.type === "income" ? (code === "025" ? "매출액" : "영업외수익") : "판매비와관리비";
     return { section, code, name: line.name, amount };
   });
   const total = (section: string) => lines.filter((line) => line.section === section).reduce((t, line) => t + line.amount, 0);
