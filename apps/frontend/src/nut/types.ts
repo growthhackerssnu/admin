@@ -408,8 +408,6 @@ export interface TaxOverview {
   filingDue: string;
   // 법인세 중간예납(둘째 사업연도부터)·신고·지방소득세 기한. 주말·고정 공휴일이면 다음 날로 미룬 날짜.
   deadlines: TaxDeadline[];
-  // 체크한 신고 단계 키(fy:<FY>:corp:step:<id> / vat:<기>:step:<id> / wh:<YYYY-MM>:step:<id>).
-  steps: string[];
   totals: {
     taxableGains: number;
     nonTaxableGains: number;

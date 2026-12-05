@@ -231,10 +231,9 @@ export function withholdingByMonth(stored: Map<string, number>, months: string[]
   }));
 }
 
-// 세금 탭에서 저장할 수 있는 키. 체크리스트 단계는 기간별로: 법인세 fy:<FY>:corp:step:<id>,
-// 부가세 vat:<YYYY-기>:step:<id>, 원천세 wh:<YYYY-MM>:step:<id>.
+// 세금 탭에서 저장할 수 있는 키.
 export const TAX_INPUT_KEY =
-  /^(fy:\d{4}:(business-paid|other-paid|corp:step:[a-z0-9-]+)|vat:\d{4}-[12]:(input-tax|vat-included|step:[a-z0-9-]+)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid|step:[a-z0-9-]+)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
+  /^(fy:\d{4}:(business-paid|other-paid)|vat:\d{4}-[12]:(input-tax|vat-included)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
 
 async function inputs(keys: string[]) {
   const rows = await prisma.nutTaxInput.findMany({ where: { key: { in: keys } } });
@@ -359,12 +358,9 @@ export async function getTaxOverview(requestedFy?: number | null) {
     ...vatPeriods.flatMap((period) => [period.key, previousPeriod(period.key).key]).flatMap((key) => [`vat:${key}:input-tax`, `vat:${key}:vat-included`]),
   ];
   const stored = await inputs(keys);
-  // 원천세 달별 지급액·반기별 납부 승인, 그리고 모든 체크리스트 단계. 표가 작아서 한 번에 읽는다.
-  const extraRows = await prisma.nutTaxInput.findMany({
-    where: { OR: [{ key: { startsWith: "wh:" } }, { key: { contains: ":step:" } }] },
-  });
+  // 원천세 달별 지급액·반기별 납부 승인. 표가 작아서 한 번에 읽는다.
+  const extraRows = await prisma.nutTaxInput.findMany({ where: { key: { startsWith: "wh:" } } });
   const extra = new Map(extraRows.map((row) => [row.key, row.value]));
-  const steps = extraRows.filter((row) => row.key.includes(":step:")).map((row) => row.key);
   // 프로젝트 계약에서 낸 예상(발생 기준). 회계 기준 숫자 옆에 비교로 보여준다.
   const contracts = await allContractNumbers();
 
@@ -502,7 +498,6 @@ export async function getTaxOverview(requestedFy?: number | null) {
     taxStart: TAX_START,
     filingDue: corporateDeadlines(fy).at(-2)!.date,
     deadlines: corporateDeadlines(fy),
-    steps,
     totals,
     corporate: {
       // 과세 수익에 이미 반영된 선수금: 지난 회계연도에서 넘어온 것(+), 다음 회계연도로 넘긴 것(이미 빠짐).
