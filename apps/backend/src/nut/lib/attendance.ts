@@ -207,10 +207,10 @@ export async function saveQuarterDates(key: string, change: { start: string } | 
   return null;
 }
 
-// 새 쿼터 시작: 지금 쿼터를 start 전날로 끝내고, 다음 쿼터가 start부터 시작한다(앞날이면 미리 열어 둔다). 되면 열린 쿼터 키, 아니면 이유.
+// 새 쿼터 시작: 목록 맨 위 쿼터(지금 쿼터, 또는 미리 연 쿼터)를 start 전날로 끝내고, 그다음 쿼터가 start부터 시작한다(앞날이면 미리 열어 둔다). 되면 열린 쿼터 키, 아니면 이유.
 export async function startNextQuarter(start: string): Promise<{ key: string } | { problem: string }> {
   const ends = await getQuarterEnds();
-  const next = nextQuarter(quarterOfDate(todayKst(), ends), ends);
+  const next = nextQuarter(latestOpened(quarterOfDate(todayKst(), ends), ends), ends);
   const problem = await saveQuarterDates(next.key, { start });
   return problem ? { problem } : { key: next.key };
 }

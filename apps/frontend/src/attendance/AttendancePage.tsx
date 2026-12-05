@@ -66,6 +66,7 @@ export default function AttendancePage() {
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [newQuarterOpen, setNewQuarterOpen] = useState(false);
 
   useEffect(() => {
     if (data) attendanceCache.set(quarter, data);
@@ -146,12 +147,17 @@ export default function AttendancePage() {
               className="nut-period-select"
               value={data.quarter.key}
               aria-label="쿼터 선택"
-              options={data.quarters.map((key) => ({ value: key, label: key }))}
-              onChange={setQuarter}
+              options={[
+                ...(data.canStartQuarter ? [{ value: NEW_QUARTER, label: "+ 새 쿼터" }] : []),
+                ...data.quarters.map((key) => ({ value: key, label: key })),
+              ]}
+              onChange={(key) => (key === NEW_QUARTER ? setNewQuarterOpen(true) : setQuarter(key))}
             />
-            {data.canStartQuarter && data.quarter.current && data.quarters[0] === data.quarter.key && (
+            {data.canStartQuarter && (
               <NewQuarter
-                current={data.quarter}
+                open={newQuarterOpen}
+                onOpenChange={setNewQuarterOpen}
+                current={data.quarters[0]!}
                 onStart={async (start) => {
                   let opened = "";
                   const ok = await save(async () => {
@@ -392,48 +398,43 @@ export default function AttendancePage() {
 // 쿼터 기간(벌금 기간). 방학 쿼터는 학기 초 에듀세션까지 이어져서 달력과 다르다(26-3Q는 10월 3일까지).
 // 쿼터 사이에 빈틈이 없도록 시작을 바꾸면 앞 쿼터 끝이, 끝을 바꾸면 다음 쿼터 시작이 서버에서 같이 바뀐다.
 // 새 쿼터 시작(총무·부회장): 고른 날부터 다음 쿼터가 시작하고 지금 쿼터는 그 전날 끝난다. 그날부터 벌점·벌금이 새로 쌓인다.
+const NEW_QUARTER = "__new";
 function NewQuarter({
+  open,
+  onOpenChange,
   current,
   onStart,
 }: {
-  current: AttendanceData["quarter"];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  current: string;
   onStart: (start: string) => Promise<boolean>;
 }) {
-  const [open, setOpen] = useState(false);
   const [start, setStart] = useState(today);
   const [busy, setBusy] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button icon={<Plus size={14} aria-hidden />}>새 쿼터</Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-[300px]">
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <strong>새 쿼터 시작</strong>
-          <p className="nut-panel__sub" style={{ margin: 0 }}>
-            고른 날부터 새 쿼터가 시작하고, {current.key}는 그 전날 끝납니다. 앞날을 고르면 미리 열어 둡니다. 벌점·벌금은 새 쿼터부터 다시 쌓입니다.
-          </p>
-          <Input
-            type="date"
-            aria-label="새 쿼터 시작일"
-            value={start}
-            min={current.start}
-            onChange={(event) => setStart(event.target.value)}
-          />
-          <Button
-            type="primary"
-            disabled={!start || busy}
-            onClick={async () => {
-              setBusy(true);
-              if (await onStart(start)) setOpen(false);
-              setBusy(false);
-            }}
-          >
-            시작
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[380px]">
+        <DialogHeader>
+          <DialogTitle>새 쿼터 시작</DialogTitle>
+        </DialogHeader>
+        <p className="nut-panel__sub" style={{ margin: 0 }}>
+          고른 날부터 새 쿼터가 시작하고, {current}는 그 전날 끝납니다. 앞날을 고르면 미리 열어 둡니다. 벌점·벌금은 새 쿼터부터 다시 쌓입니다.
+        </p>
+        <Input type="date" aria-label="새 쿼터 시작일" value={start} onChange={(event) => setStart(event.target.value)} />
+        <Button
+          type="primary"
+          disabled={!start || busy}
+          onClick={async () => {
+            setBusy(true);
+            if (await onStart(start)) onOpenChange(false);
+            setBusy(false);
+          }}
+        >
+          시작
+        </Button>
+      </DialogContent>
+    </Dialog>
   );
 }
 
