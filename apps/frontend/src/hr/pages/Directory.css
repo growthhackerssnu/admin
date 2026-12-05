@@ -109,26 +109,7 @@
   border-radius: var(--radius);
 }
 
-/* 기수 그룹 헤더: 라임 점 + 굵은 제목 */
-.cohort-collapse .cohort-collapse-header {
-  padding-left: 0;
-  padding-right: 0;
-}
-.cohort-heading {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ds-space-2);
-  font-size: var(--ds-type-body-1);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--hr-ink, var(--ds-text-strong));
-}
-.cohort-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--hr-accent, var(--ds-brand-700));
-}
+/* 기수 그룹 헤더는 components/ui/group-collapse.css(프로젝트 분기 묶음과 같은 모양). */
 .facet-option {
   display: flex;
   align-items: center;

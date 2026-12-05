@@ -31,6 +31,8 @@ import { ProjectCreateModal } from "../components/ProjectForm";
 import { FacetButton } from "@/components/ui/facet-filter";
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import "./ProjectList.css";
+import "@/components/ui/group-collapse.css";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { PageHeader } from "@/components/ui/page-header";
 
 // 프로젝트(/projects) — Notion Projects DB의 프로젝트 백서 목록. 서버가 최신 분기순으로
@@ -162,11 +164,11 @@ export function ProjectList() {
         {/* 그핵드인처럼 제목 아래 탭 줄: 전체 · 내 프로젝트(참여한 게 있을 때). */}
         <TabBar indicator="projects" label="프로젝트 보기">
           <TabBarItem active={!mineOnly} onClick={() => setMineOnly(false)}>
-            전체
+            전체<span className="ds-tab-bar__total">{projects.length}</span>
           </TabBarItem>
           {hasMine && (
             <TabBarItem active={mineOnly} onClick={() => setMineOnly(true)}>
-              내 프로젝트
+              내 프로젝트<span className="ds-tab-bar__total">{projects.filter((p) => p.isMine).length}</span>
             </TabBarItem>
           )}
         </TabBar>
@@ -213,14 +215,17 @@ export function ProjectList() {
             </EmptyHeader>
           </Empty>
         ) : (
-          groups.map((group) => (
-            <section key={group.quarter ?? "none"} className="project-quarter">
-              <h2 className="project-quarter-title">
-                {group.label}
-                <span className="project-quarter-count">
-                  {group.projects.length}건
+          // 그핵드인 기수 묶음처럼 분기마다 접었다 펼 수 있다(처음엔 전부 펼침).
+          <Accordion type="multiple" className="cohort-collapse" defaultValue={groups.map((g) => g.quarter ?? "none")}>
+          {groups.map((group) => (
+            <AccordionItem key={group.quarter ?? "none"} value={group.quarter ?? "none"} className="border-b-0">
+              <AccordionTrigger className="cohort-collapse-header">
+                <span className="cohort-heading">
+                  {group.label}
+                  <span className="cohort-count">{group.projects.length}건</span>
                 </span>
-              </h2>
+              </AccordionTrigger>
+              <AccordionContent>
               <div className="project-grid">
                 {group.projects.map((p) => (
                   <ProjectCard
@@ -232,8 +237,10 @@ export function ProjectList() {
                   />
                 ))}
               </div>
-            </section>
-          ))
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+          </Accordion>
         )}
       </main>
     </AppShell>

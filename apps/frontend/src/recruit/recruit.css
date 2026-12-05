@@ -130,7 +130,7 @@
 .recruit-settings__head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; background: var(--ds-surface-canvas); }
 .recruit-settings__head > p { margin: 0; }
 /* 서류 채점: 문제별 */
-.recruit-views { display: flex; gap: 4px; margin-top: var(--ds-space-4); }
+.recruit-views { display: flex; gap: 4px; margin: var(--ds-space-4) 0 var(--layout-group-gap); }
 .grade { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--ds-space-6); align-items: start; margin-top: var(--ds-space-4); }
 .grade__questions { display: flex; flex-direction: column; gap: 4px; position: sticky; top: var(--ds-space-4); }
 .grade__question { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; background: none; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }

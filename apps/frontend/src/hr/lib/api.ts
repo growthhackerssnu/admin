@@ -100,8 +100,12 @@ function remember<T>(userId: string, name: string, value: T): T {
   return value;
 }
 
+/** 지금 활동 중인 회원이 있는 기수(마지막으로 받은 /people 응답). 디렉토리 기수 옆 초록 점. */
+export let actingCohorts: number[] = [];
 export async function getPeople(token: string, userId?: string): Promise<PersonSummary[]> {
-  const { people } = await request<{ people: PersonSummary[] }>("/api/v1/people", { token });
+  const res = await request<{ people: PersonSummary[]; actingCohorts?: number[] }>("/api/v1/people", { token });
+  const { people } = res;
+  actingCohorts = res.actingCohorts ?? actingCohorts;
   const normalized = people.map((p) => ({ ...p, jobField: toStringArray(p.jobField) }));
   return userId ? remember(userId, "people", normalized) : normalized;
 }
