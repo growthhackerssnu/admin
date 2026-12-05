@@ -161,6 +161,8 @@ export interface AdminMember {
   active: boolean;
   createdAt: string;
   lastLoginAt: string | null;
+  /** 관리자 계정이라 이 사람(마스터가 아님)은 바꿀 수 없다. */
+  locked: boolean;
 }
 
 // role과 운영팀 직책은 같이 바뀐다 — alumni가 되면 직책은 사라진다.

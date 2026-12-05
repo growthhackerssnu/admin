@@ -22,6 +22,8 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
 
   const [rows, photo] = await Promise.all([
     prisma.member.findMany({
+      // 마스터 계정은 명단에 보이지 않는다.
+      where: { master: false },
       take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       orderBy: { createdAt: "desc" },
@@ -45,6 +47,8 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
           photo: m.claimedPersonEntry ? photo(m.claimedPersonEntry.notionPageId) : null,
           email: m.email,
           role: m.role,
+          // 관리자 계정은 마스터만 바꿀 수 있다(role·비활성화 API와 같은 규칙).
+          locked: m.role === "admin" && !member.master,
           opsRoles: sortOpsRoles(m.opsRoles).map((r) => ({ opsRole: r.opsRole, cohort: r.cohort })),
           active: m.active,
           createdAt: m.createdAt.toISOString(),

@@ -387,7 +387,7 @@ export function AdminMembers() {
 
   const selectedMembers =
     members?.filter((m) => selectedIds.includes(m.id)) ?? [];
-  const hasAdminSelected = selectedMembers.some((m) => m.role === "admin");
+  const hasAdminSelected = selectedMembers.some((m) => m.locked);
 
   const listed = (members ?? []).filter((m) => m.active);
   const viewCounts = {
@@ -656,7 +656,7 @@ export function AdminMembers() {
     return <InlineMenu current={current} items={items} onPick={onPick} disabled={busy} />;
   }
 
-  const selectable = visibleMembers.filter((m) => m.role !== "admin");
+  const selectable = visibleMembers.filter((m) => !m.locked);
   const allChecked = selectable.length > 0 && selectable.every((m) => selectedIds.includes(m.id));
   const someChecked = selectable.some((m) => selectedIds.includes(m.id));
   const columns = [
@@ -689,7 +689,7 @@ export function AdminMembers() {
           <Checkbox
             aria-label={`${m.displayName} 선택`}
             checked={selectedIds.includes(m.id)}
-            disabled={m.role === "admin"}
+            disabled={m.locked}
             onCheckedChange={(checked) =>
               setSelectedIds((ids) =>
                 checked === true ? [...ids, m.id] : ids.filter((id) => id !== m.id),
@@ -718,9 +718,9 @@ export function AdminMembers() {
           </div>
         </TableCell>
         <TableCell className="w-[110px]">
-          {/* 관리자 계정의 role은 이 화면에서 바꾸지 않는다(서버도 거절한다). */}
+          {/* 관리자 계정의 role은 마스터만 바꾼다(서버도 같은 규칙, locked). */}
           <InlineCell
-            editable={role !== "admin"}
+            editable={!m.locked}
             open={isEditing(m.id, "role")}
             onOpenChange={(open) => setCellOpen(m, "role", open)}
             content={menu(
@@ -739,7 +739,7 @@ export function AdminMembers() {
         </TableCell>
         <TableCell className="w-[220px]">
           <InlineCell
-            editable={m.role !== "admin"}
+            editable={!m.locked}
             open={isEditing(m.id, "ops")}
             onOpenChange={(open) => setCellOpen(m, "ops", open)}
             content={

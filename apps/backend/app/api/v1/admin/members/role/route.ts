@@ -62,7 +62,8 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
     if (targets.length !== memberIds.length) {
       throw new ApiError("NOT_FOUND", "존재하지 않는 회원이 포함되어 있습니다.");
     }
-    if (targets.some((t) => t.role === "admin")) {
+    // 관리자 계정은 마스터만 바꾼다. 마스터 계정 자체는 아무도 못 바꾼다.
+    if (targets.some((t) => t.master || (t.role === "admin" && !member.master))) {
       throw new ApiError("FORBIDDEN", "관리자 계정의 role은 이 화면에서 바꿀 수 없습니다.");
     }
 
