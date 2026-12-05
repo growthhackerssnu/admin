@@ -184,8 +184,8 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
         <div className="profile-header section-gap">
           <div className="profile-photo">
             <PersonAvatar src={person.profileImageUrl} size={phone ? 88 : 120} />
-            {/* 본인·관리자·HR 팀장은 사진을 바로 바꾼다(승인 없음). */}
-            {(isOwnProfile || me.role === "admin" || me.opsRoles?.includes("HR 팀장")) && (
+            {/* 본인·관리자·PR 팀장은 사진을 바로 바꾼다(승인 없음). */}
+            {(isOwnProfile || me.role === "admin" || me.opsRoles?.includes("PR 팀장")) && (
               <label className="profile-photo-upload">
                 {uploadingPhoto ? "올리는 중…" : "사진 바꾸기"}
                 <input
