@@ -141,6 +141,9 @@ describe("accountOf", () => {
   const exp = (bucket: string, detail: string) => accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket, detail })?.code;
   it("maps ledger rows to 표준손익계산서 codes", () => {
     expect(accountOf({ type: "income", taxClass: "taxable_gain", bucket: "프로젝트", detail: "NNT" })?.code).toBe("025");
+    // 학회원 벌금은 영업외수익(위약금 등), 부가세 매출이 아니다
+    expect(accountOf({ type: "income", taxClass: "taxable_gain", bucket: "26-4Q 벌금 총계", detail: "김OO" })?.code).toBe("172");
+    expect(vatToExclude([{ income: 110_000, expense: 0, taxClass: "taxable_gain", bucket: "벌금", detail: "벌금" }], true).output).toBe(0);
     expect(accountOf({ type: "income", taxClass: "taxable_gain", bucket: "기타", detail: "입출금통장 이자" })?.code).toBe("131");
     expect(accountOf({ type: "income", taxClass: "non_taxable_gain", bucket: "기타", detail: "캐시백" })).toBeNull();
     expect(exp("26-4Q 정규 프로젝트 중간공유회", "중공 택시 (1)")).toBe("080");
