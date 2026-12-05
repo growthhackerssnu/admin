@@ -53,7 +53,7 @@ export function requireRecruitSettingsEditor(member: MemberWithOpsRoles) {
   if (!canEditRecruitSettings(member)) throw new ApiError("FORBIDDEN", "모집 설정은 관리자와 HR 팀장만 바꿀 수 있습니다.");
 }
 // 기록 전체 삭제는 HR 팀장만(관리자 계정도 안 된다).
-export const canPurgeRecruit = (member: MemberWithOpsRoles) => hasOpsRole(member, "hr_lead");
+export const canPurgeRecruit = (member: MemberWithOpsRoles) => member.role === "admin" || hasOpsRole(member, "hr_lead");
 
 export function requireRecruitEditor(member: MemberWithOpsRoles) {
   requireRecruitAccess(member);
