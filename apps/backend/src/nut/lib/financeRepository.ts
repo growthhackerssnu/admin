@@ -565,6 +565,13 @@ export function spendingByNode(
 }
 
 // 화면에 보일 항목 이름: 이은 항목의 지금 이름. 기록 당시 이름과 다르면 bucketRecorded로 같이 준다(툴팁).
+// 서비스 지출의 국내·해외 추정: 이름에 해외 서비스가 있거나, 기술 지원비인데 국내 업체가 아니면 해외.
+const FOREIGN = /slack|슬랙|openai|claude|클로드|gemini|runpod|google|구글|g-suite|linkedin|링크드인|jev|notion|figma|aws|vercel/i;
+const DOMESTIC = /티로|tiro/i;
+export function guessOverseas(detail: string, bucket: string): boolean {
+  return FOREIGN.test(detail) || FOREIGN.test(bucket) || (/기술 지원비/.test(bucket) && !DOMESTIC.test(detail));
+}
+
 function bucketView(row: { budgetNodeId: string | null; bucket: string }, names: Map<string, string>) {
   const current = (row.budgetNodeId && names.get(row.budgetNodeId)) || row.bucket;
   return {
@@ -1053,7 +1060,8 @@ export async function getFinanceOverview(
         prepaid: claim.prepaid,
         payMethod: toPayMethod(claim.payMethod),
         taxInvoice: claim.taxInvoice,
-        overseas: claim.overseas ?? undefined,
+        // 청구서에서 고르기 전에는 내용으로 추정한 값을 보여준다(세금 계산도 같은 추정을 쓴다).
+        overseas: claim.overseas ?? guessOverseas(claim.detail, bucketView(claim, nodeNames).bucket),
         slackLink: claim.slackLink ?? undefined,
         mine: claim.memberId === viewer.memberId,
         bankAccount: canSeeAccount ? (claim.bankAccount ?? fallback ?? undefined) : undefined,
