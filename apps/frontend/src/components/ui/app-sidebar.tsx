@@ -43,7 +43,7 @@ import {
   SidebarFooter,
   SidebarRail,
 } from "./sidebar";
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SidebarAccount, useAccount } from "./sidebar-account";
 import { SidebarBrand } from "./sidebar-brand";
 import { BrandLogo } from "./brand-logo";
@@ -73,6 +73,28 @@ const icons: Record<AppKey, typeof Wallet> = {
   slack: Archive,
 };
 
+// 누른 메뉴: 화면이 다 불러와지기 전에 사이드바 표시부터 옮긴다(화면이 늦게 열려도 표시는 바로 미끄러진다).
+// 사이드바 묶음마다 AppNavigationLinks가 따로라서 모듈에 하나만 둔다. 화면이 바뀌면(current) 지운다.
+let pendingApp: AppKey | null = null;
+const pendingListeners = new Set<() => void>();
+const setPendingApp = (app: AppKey | null) => {
+  pendingApp = app;
+  pendingListeners.forEach((listener) => listener());
+  // 이동이 막히면(저장 안 한 내용 확인에서 취소 등) 화면이 안 바뀌니 잠시 뒤 원래대로.
+  if (app) setTimeout(() => pendingApp === app && setPendingApp(null), 10_000);
+};
+function usePendingApp(current: AppKey) {
+  const pending = useSyncExternalStore(
+    (listener) => (pendingListeners.add(listener), () => pendingListeners.delete(listener)),
+    () => pendingApp,
+    () => null,
+  );
+  useEffect(() => {
+    if (pendingApp) setPendingApp(null);
+  }, [current]);
+  return pending ?? current;
+}
+
 export function AppNavigationLinks({
   role,
   current,
@@ -98,6 +120,7 @@ export function AppNavigationLinks({
   const notifications = useNotifications();
   // 마이페이지 항목은 사람 아이콘 대신 내 프로필 사진(있으면).
   const account = useAccount();
+  const shown = usePendingApp(current);
   return (
     <SidebarMenu>
       {(apps ?? reachableApps(role, { slackBackup, opsRoles })).map((app) => {
@@ -119,7 +142,7 @@ export function AppNavigationLinks({
           <SidebarMenuItem key={app}>
             <SidebarMenuButton
               asChild
-              isActive={current === app}
+              isActive={shown === app}
               tooltip={
                 iconOnly
                   ? { children: APP_LABEL[app], hidden: false }
@@ -137,7 +160,10 @@ export function AppNavigationLinks({
                   aria-current={current === app ? "page" : undefined}
                   onClick={(event) => {
                     if (onAppClick?.(app) === false) event.preventDefault();
-                    else onNavigate?.();
+                    else {
+                      if (app !== current) setPendingApp(app);
+                      onNavigate?.();
+                    }
                   }}
                 >
                   {content}
