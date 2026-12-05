@@ -418,6 +418,23 @@ describe("runExport", () => {
     });
   });
 
+  it("re-encodes .mov videos into mp4", async () => {
+    const folder = memoryFolder();
+    const { client } = fakeSlack({
+      history: {
+        C1: [
+          {
+            ts: july,
+            files: [{ id: "F4", name: "clip.MOV", mimetype: "video/quicktime", url_private: "https://files.slack.com/F4" }],
+          },
+        ],
+      },
+    });
+    await runExport({ client, folder, download, compressMovie: async () => new Blob(["mp4"]) });
+    expect(folder.files.has("files/F4/clip.mp4")).toBe(true);
+    expect(folder.files.has("files/F4/clip.MOV")).toBe(false);
+  });
+
   it("marks a file that cannot be downloaded without failing the conversation", async () => {
     const folder = memoryFolder();
     const { client } = fakeSlack({

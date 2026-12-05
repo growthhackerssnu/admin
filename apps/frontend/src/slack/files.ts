@@ -32,7 +32,12 @@ const COMPRESSIBLE = new Set([
   "image/bmp",
 ]);
 
+// 아이폰 동영상(.mov)은 H.264 mp4로 다시 인코딩한다(용량 절반 이하, 어느 브라우저에서나 재생).
+export const isMov = (file: SlackFile) =>
+  file.mimetype === "video/quicktime" || /\.mov$/i.test(file.name ?? "");
+
 export function compressedPath(file: SlackFile) {
+  if (isMov(file)) return filePath(file).replace(/(\.[^./]*)?$/, ".mp4");
   if (!COMPRESSIBLE.has(file.mimetype ?? "")) return null;
   return filePath(file).replace(/(\.[^./]*)?$/, ".webp");
 }
@@ -72,6 +77,35 @@ export async function compressImage(blob: Blob): Promise<Blob | null> {
       quality: QUALITY,
     });
     return out.type === "image/webp" && out.size < blob.size ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+const MAX_VIDEO_SIDE = 1920;
+
+/** .mov를 긴 변 1920px(1080p), H.264 높은 화질 mp4로. 더 작아지지 않거나 못 바꾸면 null(원본을 쓴다). */
+export async function compressVideo(blob: Blob): Promise<Blob | null> {
+  try {
+    // 동영상 라이브러리는 무거워서 처음 쓸 때만 불러온다.
+    const mb = await import("mediabunny");
+    const input = new mb.Input({ source: new mb.BlobSource(blob), formats: mb.ALL_FORMATS });
+    const target = new mb.BufferTarget();
+    const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target });
+    const conversion = await mb.Conversion.init({
+      input,
+      output,
+      video: (track) => {
+        const scale = Math.min(1, MAX_VIDEO_SIDE / Math.max(track.displayWidth, track.displayHeight));
+        return { codec: "avc", quality: mb.QUALITY_HIGH, width: Math.round((track.displayWidth * scale) / 2) * 2 };
+      },
+      audio: { codec: "aac", quality: mb.QUALITY_HIGH },
+      showWarnings: false,
+    });
+    if (!conversion.isValid) return null;
+    await conversion.execute();
+    const out = new Blob([target.buffer!], { type: "video/mp4" });
+    return out.size < blob.size ? out : null;
   } catch {
     return null;
   }

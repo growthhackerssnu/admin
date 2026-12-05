@@ -15,6 +15,8 @@ import { gzip, readJson, safeName, writeJson, type Folder } from "./folder";
 import {
   compressedPath,
   compressImage,
+  compressVideo,
+  isMov,
   DEFAULT_FILE_OPTIONS,
   fileKind,
   filePath,
@@ -61,6 +63,8 @@ export type ExportOptions = {
   fileOptions?: FileOptions;
   /** 사진 압축(테스트에서 바꿔 끼운다) */
   compress?: (blob: Blob) => Promise<Blob | null>;
+  /** .mov를 mp4로(테스트에서 바꿔 끼운다) */
+  compressMovie?: (blob: Blob) => Promise<Blob | null>;
   onProgress?: (progress: Progress) => void;
   signal?: AbortSignal;
 };
@@ -100,6 +104,7 @@ export async function runExport({
   full = false,
   fileOptions,
   compress = compressImage,
+  compressMovie = compressVideo,
   onProgress,
   signal,
 }: ExportOptions): Promise<Manifest> {
@@ -157,8 +162,10 @@ export async function runExport({
       if (await folder.exists(path)) return;
     try {
       const blob = await download(url);
-      const target = options.compressPhotos ? compressedPath(file) : null;
-      const smaller = target ? await compress(blob) : null;
+      // 사진은 "사진 압축"을 켰을 때만, .mov는 늘 mp4로.
+      const video = isMov(file);
+      const target = video || options.compressPhotos ? compressedPath(file) : null;
+      const smaller = target ? await (video ? compressMovie : compress)(blob) : null;
       const gz = smaller ? null : gzipPath(file);
       if (gz) await folder.write(gz, await gzip(blob));
       else await folder.write(smaller ? target! : filePath(file), smaller ?? blob);
