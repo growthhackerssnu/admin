@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ban, Cake, Flag, Flower2, Gift, Leaf, Moon, PartyPopper, Sparkles, Sun, TreePine, type LucideIcon } from "lucide-react";
+import { Ban, Cake, Flag, Flower2, Gift, Leaf, PartyPopper, Rabbit, Sparkles, Sun, TreePine, type LucideIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { THEME_LABEL, useSeason, type ThemeId } from "@/lib/season";
 import { BirthdayPicker } from "./BirthdayPicker";
@@ -14,7 +14,7 @@ const ICON: Record<ThemeId, LucideIcon> = {
   autumn: Leaf,
   christmas: TreePine,
   seollal: Gift,
-  chuseok: Moon,
+  chuseok: Rabbit, // 달 아이콘은 다크 모드 버튼과 겹친다
   liberation: Flag,
 };
 
@@ -22,7 +22,7 @@ export function ThemePicker({ master, className }: { master: boolean; className:
   const season = useSeason();
   const [open, setOpen] = useState(false);
   const [pickingBirthday, setPickingBirthday] = useState(false);
-  const Current = season.theme ? ICON[season.theme] : Sparkles;
+  const Current = season.theme && season.theme !== "birthday" ? ICON[season.theme] : Sparkles;
   const items: Array<{ key: string; label: string; Icon: LucideIcon; active: boolean; onPick: () => void }> = [
     ...(master
       ? [{ key: "pick-birthday", label: "누구의 생일 테마 켜기", Icon: PartyPopper, active: false, onPick: () => setPickingBirthday(true) }]

@@ -40,9 +40,9 @@ describe("테마 고르기", () => {
     expect(resolveTheme("2026-08-16", { theme: "summer", on: "2026-08-01" }, false)).toBe("summer");
   });
 
-  it("메뉴: 생일(있으면) · 지금 계절 · 명절 셋", () => {
-    expect(themeOptions("2026-12-06", true)).toEqual(["birthday", "spring", "summer", "autumn", "christmas", "seollal", "chuseok", "liberation"]);
-    expect(themeOptions("2027-01-10", false)).toEqual(["spring", "summer", "autumn", "seollal", "chuseok", "liberation"]);
+  it("메뉴: 계절 · 크리스마스(12월) · 명절 셋, 생일은 없다", () => {
+    expect(themeOptions("2026-12-06")).toEqual(["spring", "summer", "autumn", "christmas", "seollal", "chuseok", "liberation"]);
+    expect(themeOptions("2027-01-10")).toEqual(["spring", "summer", "autumn", "seollal", "chuseok", "liberation"]);
     expect(seasonOf("2027-01-10")).toBeNull();
   });
 });
