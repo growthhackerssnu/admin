@@ -4,7 +4,7 @@
   gap: var(--space-lg);
 }
 
-/* 사진 아래 작은 "사진 바꾸기" 글자 버튼(본인·관리자·HR 팀장) */
+/* 사진 아래 작은 "사진 바꾸기" 글자 버튼(본인·관리자·PR 팀장) */
 .profile-photo {
   display: flex;
   flex-direction: column;

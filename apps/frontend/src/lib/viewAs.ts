@@ -17,9 +17,9 @@ export const VIEW_AS_OPTIONS = [
   { value: "acting:treasurer", label: "총무", hint: "NUT 수정·청구서 계좌번호, 세금, 출석체크 수정" },
   { value: "acting:external_lead", label: "대외협력 팀장", hint: "대협봇 전체 + 템플릿·운영 설정" },
   { value: "acting:external_member", label: "대외협력 팀원", hint: "대협봇 검토·발송" },
-  { value: "acting:hr_lead", label: "HR 팀장", hint: "회원 명단 보기, 다른 사람 사진 바꾸기, 퀘스트 작성" },
+  { value: "acting:hr_lead", label: "HR 팀장", hint: "회원 명단 보기, 퀘스트 작성" },
   { value: "acting:hr_member", label: "HR 팀원", hint: "퀘스트 작성" },
-  { value: "acting:pr_lead", label: "PR 팀장", hint: "홈페이지 편집 + 공개, 그핵드인 수정 요청 승인" },
+  { value: "acting:pr_lead", label: "PR 팀장", hint: "홈페이지 편집 + 공개, 그핵드인 수정 요청 승인, 다른 사람 사진 바꾸기" },
   { value: "acting:pr_member", label: "PR 팀원", hint: "홈페이지 편집(공개는 못 함), 그핵드인 수정 요청 승인" },
 ] as const;
 
