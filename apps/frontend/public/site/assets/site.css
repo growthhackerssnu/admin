@@ -168,14 +168,16 @@ img[data-external-link] { cursor: pointer; }
 [data-linked="announcements"] .forum-category-select-wrap { display: none !important; }
 
 /* 멤버 상세 Projects 줄: 공개 소개가 있는 프로젝트는 노션 링크 멘션처럼 기업 로고 + 밑줄 이름(site.js renderMemberDetail). */
+/* inline(글자처럼): 좁은 화면에서 긴 이름이 "•" 옆에서 바로 줄바꿈되게. inline-flex면 통째로 다음 줄로 밀려 "•"만 남는다. */
 .ghs-mention {
-  display: inline-flex; align-items: center; gap: 6px; padding: 0 4px; margin: 0 -2px; border-radius: 4px;
-  color: inherit !important; text-decoration: none !important; vertical-align: baseline;
+  display: inline; padding: 0 4px; margin: 0 -2px; border-radius: 4px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  color: inherit !important; text-decoration: none !important;
   transition: background-color 0.12s ease;
 }
 .ghs-mention:hover { background: rgba(22, 113, 217, 0.1); }
 .ghs-mention__icon {
-  flex: none; width: 2em; height: 1.25em; border-radius: 3px; object-fit: cover;
+  display: inline-block; vertical-align: -0.25em; margin-right: 6px; width: 2em; height: 1.25em; border-radius: 3px; object-fit: cover;
   background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 .ghs-mention span { text-decoration: underline; text-decoration-color: rgba(0, 0, 0, 0.35); text-underline-offset: 3px; }
