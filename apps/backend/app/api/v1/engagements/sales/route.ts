@@ -182,8 +182,8 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   );
   // 목록에 기업 로고(도메인 파비콘)를 붙인다.
   const domains = new Map(
-    (await prisma.company.findMany({ where: { id: { in: rehire.map((r) => r.company.id) } }, select: { id: true, canonicalDomain: true, domain: true, websiteUrl: true } }))
-      .map((c) => [c.id, c.canonicalDomain ?? c.domain ?? c.websiteUrl ?? null]),
+    (await prisma.company.findMany({ where: { id: { in: rehire.map((r) => r.company.id) } }, select: { id: true, canonicalDomain: true, websiteUrl: true } }))
+      .map((c) => [c.id, c.canonicalDomain ?? c.websiteUrl ?? null]), // Company.domain은 업종(웹 주소 아님)
   );
   for (const r of rehire) r.company.domain = domains.get(r.company.id) ?? null;
 
