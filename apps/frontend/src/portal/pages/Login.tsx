@@ -429,7 +429,7 @@ export function Login() {
 
 // 마스터 계정: 구글 연동 없이 이 기기에 저장한 키(= Supabase 비밀번호)로 로그인한다(core.members.is_master).
 // 키가 저장된 기기에만 버튼이 보이고, 처음 한 번은 /login?master 에서 키를 넣는다. 키는 이 브라우저 localStorage에만 있다.
-const MASTER_EMAIL = "master@ghsnu.invalid";
+const MASTER_EMAIL = "master@gh.snu";
 const MASTER_KEY = "gh-master-key";
 function readMasterKey() {
   try {

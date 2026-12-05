@@ -1,47 +1,132 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { loadBirthdayPeople, type BirthdayPerson } from "@/components/ui/birthday-hat";
 
-// 계절 테마: 12월 1~26일엔 <html data-season="christmas">(design-system/christmas.css + components/season).
-// 사이드바 아래 눈송이 버튼으로 이 브라우저에서 끄고 켤 수 있다(localStorage "gh-season" = "off").
-// 확인용으로 "christmas"를 넣으면 날짜와 상관없이 켜진다.
-const KEY = "gh-season";
-const EVENT = "gh-season-change";
+// 화면 테마(장식): <html data-season="...">. 색은 design-system/season.css·christmas.css, 장식은 components/season.
+// 우선순위: 생일 > 명절 > 계절.
+//   생일: 오늘(한국 시간) 생일인 회원이 있으면 모두에게 그 사람 테마가 켜진다.
+//   명절: 설(음력 1/1)·추석(음력 8/15)·광복절(8/15) 당일에만 저절로 켜진다.
+//   계절: 봄 3/1·여름 6/1·가을 9/1·겨울(크리스마스) 12/1에 한 번 켜지고, 고르면 그 계절 끝까지 이어진다.
+//         크리스마스는 12/1~12/26 내내 켜지고 12/26이 지나면 꺼진다.
+// 사이드바 아래 테마 버튼에서 아무 때나 고르거나 끌 수 있다(이 브라우저에만, localStorage "gh-theme").
+// 고른 값은 그 계절이 끝날 때까지 간다. 생일·명절 당일엔 그날 직접 고른 게 아니면 생일·명절이 먼저다.
+export type ThemeId = "spring" | "summer" | "autumn" | "christmas" | "seollal" | "chuseok" | "liberation" | "birthday";
+export type Choice = { theme: ThemeId | "off"; on: string };
 
-export function seasonFor(now: Date): "christmas" | null {
-  return now.getMonth() === 11 && now.getDate() <= 26 ? "christmas" : null;
+export const THEME_LABEL: Record<ThemeId, string> = {
+  spring: "봄",
+  summer: "여름",
+  autumn: "가을",
+  christmas: "크리스마스",
+  seollal: "설날",
+  chuseok: "추석",
+  liberation: "광복절",
+  birthday: "생일",
+};
+
+const KEY = "gh-theme";
+const EVENT = "gh-theme-change";
+
+/** 한국 시간 날짜 "YYYY-MM-DD". */
+export const kstDate = (now = new Date()) => new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
+
+const lunar = (() => {
+  try {
+    return new Intl.DateTimeFormat("en-u-ca-dangi", { month: "numeric", day: "numeric", timeZone: "UTC" });
+  } catch {
+    return null;
+  }
+})();
+
+/** 그날이 명절이면 그 테마. 음력은 브라우저 달력(dangi)으로 계산한다(윤달은 "6bis"처럼 나와 걸리지 않는다). */
+export function holidayOf(date: string): ThemeId | null {
+  if (date.slice(5) === "08-15") return "liberation";
+  if (!lunar) return null;
+  const parts = lunar.formatToParts(new Date(`${date}T12:00:00Z`));
+  const md = `${parts.find((p) => p.type === "month")?.value}/${parts.find((p) => p.type === "day")?.value}`;
+  return md === "1/1" ? "seollal" : md === "8/15" ? "chuseok" : null;
 }
 
-function saved(): string | null {
+/** 그날이 속한 계절 테마와 그 끝 날. 12/27~2월은 겨울 테마가 없다(크리스마스는 12/26까지). */
+export function seasonOf(date: string): { theme: ThemeId; start: string; end: string } | null {
+  const y = date.slice(0, 4);
+  const m = Number(date.slice(5, 7));
+  if (m >= 3 && m <= 5) return { theme: "spring", start: `${y}-03-01`, end: `${y}-05-31` };
+  if (m >= 6 && m <= 8) return { theme: "summer", start: `${y}-06-01`, end: `${y}-08-31` };
+  if (m >= 9 && m <= 11) return { theme: "autumn", start: `${y}-09-01`, end: `${y}-11-30` };
+  if (m === 12 && date <= `${y}-12-26`) return { theme: "christmas", start: `${y}-12-01`, end: `${y}-12-26` };
+  return null;
+}
+
+/** 고른 값이 끝나는 날: 고른 날이 속한 계절의 끝(계절 밖이면 그날 하루). */
+const choiceEnd = (on: string) => seasonOf(on)?.end ?? on;
+
+/** 오늘 켜질 테마(순수 함수, 테스트 대상). */
+export function resolveTheme(today: string, choice: Choice | null, birthday: boolean): ThemeId | null {
+  const special: ThemeId | null = birthday ? "birthday" : holidayOf(today);
+  if (special && choice?.on !== today) return special;
+  if (choice && today <= choiceEnd(choice.on)) {
+    if (choice.theme === "off") return null;
+    // 크리스마스는 12/26이 지나면 고른 것도 끝난다.
+    if (choice.theme === "christmas" && seasonOf(today)?.theme !== "christmas") return null;
+    return choice.theme;
+  }
+  const season = seasonOf(today);
+  if (!season) return null;
+  return season.theme === "christmas" || today === season.start ? season.theme : null;
+}
+
+/** 테마 메뉴에 보일 것: 지금 계절, 명절 셋, 오늘 생일이면 생일. */
+export function themeOptions(today: string, birthday: boolean): ThemeId[] {
+  const season = seasonOf(today)?.theme;
+  return [
+    ...(birthday ? (["birthday"] as const) : []),
+    ...(season ? [season] : []),
+    "seollal",
+    "chuseok",
+    "liberation",
+  ];
+}
+
+function savedChoice(): Choice | null {
   try {
-    return localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY);
+    return raw ? (JSON.parse(raw) as Choice) : null;
   } catch {
     return null;
   }
 }
 
-/** 크리스마스 테마를 고를 수 있는 때인지(버튼을 보일지). */
-export const christmasAvailable = () => saved() === "christmas" || seasonFor(new Date()) === "christmas";
-const christmasOn = () => christmasAvailable() && saved() !== "off";
+// 오늘 생일인 사람(서버에서 한 번 받는다). 받기 전엔 없음으로 본다.
+let people: BirthdayPerson[] = [];
+let snapshot: { theme: ThemeId | null; people: BirthdayPerson[] } = { theme: null, people };
 
-function apply() {
-  if (typeof document === "undefined") return;
-  if (christmasOn()) document.documentElement.dataset.season = "christmas";
-  else delete document.documentElement.dataset.season;
+function compute() {
+  const theme = resolveTheme(kstDate(), savedChoice(), people.length > 0);
+  if (theme !== snapshot.theme || people !== snapshot.people) snapshot = { theme, people };
+  if (typeof document !== "undefined") {
+    if (theme) document.documentElement.dataset.season = theme;
+    else delete document.documentElement.dataset.season;
+  }
+  return snapshot;
 }
 
-export function setChristmas(on: boolean) {
-  try {
-    if (on) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, "off");
-  } catch {
-    return;
-  }
-  apply();
+function notify() {
+  compute();
   window.dispatchEvent(new Event(EVENT));
+}
+
+export function chooseTheme(theme: ThemeId | "off") {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ theme, on: kstDate() } satisfies Choice));
+  } catch {
+    // 저장이 막힌 브라우저면 이번 화면에서만 바뀌지 않는다.
+  }
+  notify();
 }
 
 function subscribe(onChange: () => void) {
   const handle = () => {
-    apply();
+    compute();
     onChange();
   };
   window.addEventListener(EVENT, handle);
@@ -52,10 +137,24 @@ function subscribe(onChange: () => void) {
   };
 }
 
-export function useChristmas() {
-  const on = useSyncExternalStore(subscribe, christmasOn, () => false);
-  return { available: christmasAvailable(), on, setOn: setChristmas };
+/** 지금 켜진 테마와 생일인 사람, 메뉴에 보일 테마. */
+export function useSeason() {
+  const state = useSyncExternalStore(subscribe, () => snapshot, () => snapshot);
+  useEffect(() => {
+    void loadBirthdayPeople().then((list) => {
+      if (list.length && list !== people) {
+        people = list;
+        notify();
+      }
+    });
+  }, []);
+  return {
+    theme: state.theme,
+    people: state.people,
+    options: themeOptions(kstDate(), state.people.length > 0),
+    choose: chooseTheme,
+  };
 }
 
 // 첫 렌더 전에 적용한다.
-apply();
+compute();

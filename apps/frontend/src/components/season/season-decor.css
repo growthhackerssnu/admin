@@ -1,0 +1,74 @@
+/* 테마 장식(SeasonDecor). 모두 클릭을 막지 않는다. 움직임은 prefers-reduced-motion이면 멈춘다. */
+.ssn { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+
+/* 떨어지는 것: 위에서 아래로(fall) + 좌우로 흔들림(sway). */
+.ssn-fall span {
+  position: absolute;
+  top: -24px;
+  background: no-repeat center / contain;
+  opacity: 0.85;
+  animation-name: ssn-fall, ssn-sway;
+  animation-timing-function: linear, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: normal, alternate;
+}
+@keyframes ssn-fall { to { transform: translateY(calc(100vh + 48px)) rotate(320deg); } }
+@keyframes ssn-sway { from { margin-left: -18px; } to { margin-left: 18px; } }
+.ssn--birthday .ssn-fall span { opacity: 0.9; }
+
+/* 위쪽 가랜드(복주머니·무궁화·깃발). */
+.ssn-garland { position: absolute; top: 0; left: 0; width: 100%; height: 30px; }
+.ssn--stage .ssn-garland { height: 40px; }
+
+/* 모서리 그림: 오른쪽 아래(위쪽은 화면 제목·기간 고르기와 겹친다). 앱 화면에선 작게, 첫 화면에선 크게. */
+.ssn-corner { position: absolute; right: 16px; bottom: 18px; width: 64px; height: auto; opacity: 0.92; }
+.ssn--stage .ssn-corner { width: 140px; right: 28px; bottom: 40px; }
+.ssn-branch { right: 0; bottom: 0; width: 170px; transform: scaleX(-1) rotate(180deg); }
+.ssn--stage .ssn-branch { width: 280px; right: 0; bottom: 0; }
+.ssn-moon { filter: drop-shadow(0 0 18px rgb(255 236 170 / 0.75)); }
+.ssn-flag { width: 56px; transform-origin: left center; animation: ssn-wave 3.5s ease-in-out infinite alternate; }
+.ssn--stage .ssn-flag { width: 120px; }
+@keyframes ssn-wave { from { transform: skewY(-2deg); } to { transform: skewY(2deg) scaleX(0.97); } }
+.ssn--summer .ssn-sun { bottom: 22px; }
+.ssn-sun__rays { transform-origin: 60px 60px; animation: ssn-spin 40s linear infinite; }
+@keyframes ssn-spin { to { transform: rotate(360deg); } }
+.ssn-waves { position: absolute; left: 0; bottom: 0; width: 100%; height: 22px; }
+.ssn--stage .ssn-waves { height: 48px; }
+
+/* 생일 띠: 아래 가운데(위쪽은 화면 제목과 겹친다). 누구 생일인지 모두가 본다. */
+.ssn-bday {
+  position: absolute;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 5px 14px 5px 6px;
+  border-radius: 999px;
+  background: var(--season-birthday, #e2557a);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+.ssn--stage .ssn-bday { bottom: 32px; font-size: 16px; padding: 7px 18px 7px 8px; }
+.ssn-bday__faces { display: inline-flex; }
+.ssn-bday__faces > * { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; margin-left: -6px; background: #fff3; }
+.ssn-bday__faces > *:first-child { margin-left: 0; }
+.ssn--stage .ssn-bday__faces > * { width: 32px; height: 32px; }
+.ssn-bday__initial { display: inline-grid; place-items: center; font-weight: 700; font-size: 12px; }
+
+@media (max-width: 600px) {
+  .ssn-corner { width: 44px; }
+  .ssn-branch { width: 110px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ssn-fall, .ssn-sun__rays, .ssn-flag { animation: none; }
+  .ssn-fall { display: none; }
+}
+.ssn-corner.ssn-moon { width: 92px; }
+.ssn--stage .ssn-corner.ssn-moon { width: 180px; }

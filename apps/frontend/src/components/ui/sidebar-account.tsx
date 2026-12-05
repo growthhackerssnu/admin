@@ -5,12 +5,14 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
-import { ArrowLeftRight, LogOut, Moon, Snowflake, Sun, UserRoundCog } from "lucide-react";
+import { ArrowLeftRight, LogOut, Moon, Snowflake, Sparkles, Sun, UserRoundCog } from "lucide-react";
 import type { Role } from "@dhbot/ui-shell";
 import { useTheme, type ResolvedTheme } from "@/lib/theme";
-import { useChristmas } from "@/lib/season";
+import { THEME_LABEL, useSeason } from "@/lib/season";
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -134,7 +136,7 @@ export function SidebarAccount({ role }: { role: Role }) {
   const { resolved, setPreference } = useTheme();
   const current = THEMES.find((t) => t.value === resolved)!;
   const next = THEMES.find((t) => t.value !== resolved)!;
-  const christmas = useChristmas();
+  const season = useSeason();
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>
@@ -204,18 +206,31 @@ export function SidebarAccount({ role }: { role: Role }) {
           >
             <current.Icon aria-hidden />
           </button>
-          {christmas.available && (
-            <button
-              type="button"
-              className="ds-account__icon"
-              title={`크리스마스 테마 ${christmas.on ? "끄기" : "켜기"}`}
-              aria-label={`크리스마스 테마 ${christmas.on ? "끄기" : "켜기"}`}
-              aria-pressed={christmas.on}
-              onClick={() => christmas.setOn(!christmas.on)}
-            >
-              <Snowflake aria-hidden />
-            </button>
-          )}
+          {/* 장식 테마(봄·여름·가을·크리스마스·명절·생일): 누르면 고르는 메뉴. 켜진 게 없어도 언제든 고를 수 있다. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="ds-account__icon"
+                title={season.theme ? `장식 테마: ${THEME_LABEL[season.theme]}` : "장식 테마 고르기"}
+                aria-label="장식 테마 고르기"
+                aria-pressed={Boolean(season.theme)}
+              >
+                {season.theme === "christmas" ? <Snowflake aria-hidden /> : <Sparkles aria-hidden />}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="end">
+              <DropdownMenuLabel>장식 테마</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={season.theme ?? "off"} onValueChange={(value) => season.choose(value as never)}>
+                {season.options.map((id) => (
+                  <DropdownMenuRadioItem key={id} value={id}>
+                    {THEME_LABEL[id]}
+                  </DropdownMenuRadioItem>
+                ))}
+                <DropdownMenuRadioItem value="off">끄기</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <button
             type="button"
             className="ds-account__icon"
