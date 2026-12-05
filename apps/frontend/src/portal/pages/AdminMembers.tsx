@@ -188,7 +188,7 @@ function byDate(a: string | null, b: string | null) {
   return (a ? Date.parse(a) : 0) - (b ? Date.parse(b) : 0);
 }
 
-type SortKey = "cohort" | "member" | "ops" | "createdAt";
+type SortKey = "cohort" | "member" | "ops" | "createdAt" | "lastLoginAt";
 type SortState = { key?: SortKey; order?: "ascend" | "descend" };
 const SORTERS: Record<SortKey, (a: AdminMember, b: AdminMember) => number> = {
   cohort: (a, b) => (Number(a.cohort) || 0) - (Number(b.cohort) || 0),
@@ -196,6 +196,8 @@ const SORTERS: Record<SortKey, (a: AdminMember, b: AdminMember) => number> = {
   // 회장 → 부회장 → … → 팀원 → 미지정. 칸에서 고치면 바로 다시 정렬된다.
   ops: compareByOpsRank,
   createdAt: (a, b) => byDate(a.createdAt, b.createdAt),
+  // 한 번도 접속하지 않은 회원은 가장 오래된 것으로 친다(최근순이면 맨 뒤).
+  lastLoginAt: (a, b) => byDate(a.lastLoginAt, b.lastLoginAt),
 };
 
 type FilterOption = { value: string; label: string };
@@ -462,10 +464,10 @@ export function AdminMembers() {
     const sign = sort.order === "ascend" ? 1 : -1;
     visibleMembers.sort((a, b) => sign * compare(a, b));
   }
-  // 날짜 칸(가입일)은 최신순부터, 나머지는 오름차순부터. 세 번째 누르면 정렬을 푼다.
+  // 날짜 칸(가입일·최근 접속일)은 최신순부터, 나머지는 오름차순부터. 세 번째 누르면 정렬을 푼다.
   const toggleSort = (key: SortKey) =>
     setSort((current) => {
-      const first = key === "createdAt" ? "descend" : "ascend";
+      const first = key === "createdAt" || key === "lastLoginAt" ? "descend" : "ascend";
       if (current.key !== key || !current.order) return { key, order: first };
       if (current.order === first) return { key, order: first === "ascend" ? "descend" : "ascend" };
       return {};
@@ -676,6 +678,7 @@ export function AdminMembers() {
     { key: "role", label: "권한" },
     { key: "ops", label: sortHeader("ops", "운영팀") },
     { key: "createdAt", label: sortHeader("createdAt", "가입일") },
+    { key: "lastLoginAt", label: sortHeader("lastLoginAt", "최근 접속일") },
   ];
 
   function memberRow(m: AdminMember) {
@@ -764,6 +767,7 @@ export function AdminMembers() {
           </InlineCell>
         </TableCell>
         <TableCell className="w-[150px] whitespace-nowrap tabular-nums">{formatDate(m.createdAt)}</TableCell>
+        <TableCell className="w-[150px] whitespace-nowrap tabular-nums">{formatDate(m.lastLoginAt)}</TableCell>
       </TableRow>
     );
   }
