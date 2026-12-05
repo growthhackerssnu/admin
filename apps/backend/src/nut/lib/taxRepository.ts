@@ -234,7 +234,7 @@ export function withholdingByMonth(stored: Map<string, number>, months: string[]
 // 세금 탭에서 저장할 수 있는 키. 체크리스트 단계는 기간별로: 법인세 fy:<FY>:corp:step:<id>,
 // 부가세 vat:<YYYY-기>:step:<id>, 원천세 wh:<YYYY-MM>:step:<id>.
 export const TAX_INPUT_KEY =
-  /^(fy:\d{4}:(reserve-rate|cash-end|business-paid|other-paid|corp:step:[a-z0-9-]+)|vat:\d{4}-[12]:(input-tax|vat-included|step:[a-z0-9-]+)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid|step:[a-z0-9-]+)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
+  /^(fy:\d{4}:(business-paid|other-paid|corp:step:[a-z0-9-]+)|vat:\d{4}-[12]:(input-tax|vat-included|step:[a-z0-9-]+)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid|step:[a-z0-9-]+)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
 
 async function inputs(keys: string[]) {
   const rows = await prisma.nutTaxInput.findMany({ where: { key: { in: keys } } });
@@ -250,6 +250,30 @@ export async function setTaxInput(key: string, value: number | null) {
   await prisma.nutTaxInput.upsert({ where: { key }, update: { value }, create: { key, value } });
 }
 
+// 이월결손금 공제: 남은 결손금(lossIn)을 이번 소득(income, 결손이면 음수)만큼 쓰고, 이번 결손은 더해서 넘긴다.
+export function carryLoss(lossIn: number, income: number) {
+  const lossUsed = Math.min(lossIn, Math.max(0, income));
+  return { lossIn, lossUsed, lossOut: lossIn - lossUsed + Math.max(0, -income) };
+}
+
+// 지난 회계연도의 결손금·이익잉여금. getTaxOverview가 자기 자신을 부르면 반환 타입을 추론하지 못해 타입을 적어 둔다.
+type CarriedOver = { lossOut: number; retainedIn: number; netIncome: number };
+const previousCorporate = async (fy: number): Promise<CarriedOver> => (await getTaxOverview(fy)).corporate;
+
+// 그날 거래 내역의 잔액: 그날이 든 반기의 기초 잔액 + 그 반기 거래(그날까지).
+async function cashAt(date: string) {
+  const period = await prisma.nutFinancePeriod.findFirst({
+    where: { periodStart: { lte: utc(date) }, periodEnd: { gte: utc(date) } },
+    select: { id: true, openingCash: true },
+  });
+  if (!period) return 0;
+  const sum = await prisma.nutLedgerEntry.aggregate({
+    where: { periodId: period.id, transactionDate: { lte: utc(date) } },
+    _sum: { income: true, expense: true },
+  });
+  return toNumber(period.openingCash) + toNumber(sum._sum.income ?? 0n) - toNumber(sum._sum.expense ?? 0n);
+}
+
 export async function getTaxOverview(requestedFy?: number | null) {
   const bounds = await prisma.nutLedgerEntry.aggregate({ _min: { transactionDate: true }, _max: { transactionDate: true } });
   const today = new Date().toISOString().slice(0, 10);
@@ -259,7 +283,12 @@ export async function getTaxOverview(requestedFy?: number | null) {
   );
   const last = Math.max(fiscalYearOf(bounds._max.transactionDate ? dateOnly(bounds._max.transactionDate) : today), fiscalYearOf(today));
   const fiscalYears = Array.from({ length: last - first + 1 }, (_, index) => last - index);
-  const fy = requestedFy && fiscalYears.includes(requestedFy) ? requestedFy : fiscalYearOf(today);
+  // 기본은 지금 회계연도. 다만 지난 회계연도 법인세 신고·납부 기한 전까지는 지난 회계연도를 보여 준다
+  // (그때 할 일은 지난해 신고다). 부가세·원천세 탭도 같은 회계연도를 쓴다.
+  const current = fiscalYearOf(today);
+  const fallback =
+    fiscalYears.includes(current - 1) && today <= corporateDeadlines(current - 1).at(-2)!.date ? current - 1 : current;
+  const fy = requestedFy && fiscalYears.includes(requestedFy) ? requestedFy : fallback;
   const range = fiscalYearRange(fy);
 
   // 부가세는 달력 기준 1기(1~6월)·2기(7~12월). 이 회계연도와 겹치는 기를 모두 보여준다.
@@ -325,8 +354,6 @@ export async function getTaxOverview(requestedFy?: number | null) {
       : { key: `${year}-1`, start: `${year}-01-01`, end: `${year}-06-30` };
   };
   const keys = [
-    `fy:${fy}:reserve-rate`,
-    `fy:${fy}:cash-end`,
     `fy:${fy}:business-paid`,
     `fy:${fy}:other-paid`,
     ...vatPeriods.flatMap((period) => [period.key, previousPeriod(period.key).key]).flatMap((key) => [`vat:${key}:input-tax`, `vat:${key}:vat-included`]),
@@ -437,15 +464,17 @@ export async function getTaxOverview(requestedFy?: number | null) {
 
   // 법인세: 부가세는 법인의 수익·비용이 아니다. 과세 수익에서 매출 부가세를, 손금에서 공제받는 매입세액을 빼고
   // (공급가액 기준) 수익사업 소득을 낸다. 공제받지 못하는 매입세액은 비용에 그대로 남는다.
-  // 고유목적사업준비금(비율)을 빼면 과세표준.
+  // 이월결손금을 빼면 과세표준.
   const deferredSum = (rows: typeof entries) =>
     rows.filter((row) => row.taxClass === "taxable_gain").reduce((total, row) => total + toNumber(row.income), 0);
   const gains = totals.taxableGains - vatInFy.output;
   const expenses = totals.deductibleExpenses - vatInFy.input;
   const businessIncome = Math.max(0, gains - expenses);
-  const reserveRate = stored.get(`fy:${fy}:reserve-rate`) ?? 0;
-  const reserve = Math.floor((businessIncome * reserveRate) / 100);
-  const taxBase = businessIncome - reserve;
+  // 이월결손금: 지난 사업연도들에서 남은 결손금을 이번 소득에서 뺀다. 중소기업은 소득의 100%까지(법인세법 제13조①).
+  // ponytail: 15년 공제 기한은 보지 않는다(첫 사업연도가 2026이라 2041년까지는 상관없다).
+  const prev = fy > FIRST_FISCAL_YEAR ? await previousCorporate(fy - 1) : null;
+  const { lossIn, lossUsed, lossOut } = carryLoss(prev?.lossOut ?? 0, gains - expenses);
+  const taxBase = businessIncome - lossUsed;
   const corporate = corporateTax(taxBase, range.start);
   const corporateLocal = Math.floor(corporate.tax * 0.1 / 10) * 10;
 
@@ -482,8 +511,9 @@ export async function getTaxOverview(requestedFy?: number | null) {
       outputVat: vatInFy.output,
       inputVat: vatInFy.input,
       businessIncome,
-      reserveRate,
-      reserve,
+      lossIn,
+      lossUsed,
+      lossOut,
       taxBase,
       tax: corporate.tax,
       lines: corporate.lines,
@@ -492,7 +522,10 @@ export async function getTaxOverview(requestedFy?: number | null) {
       local: corporateLocal,
       total: corporate.tax + corporateLocal,
       // 회계연도 말 통장 잔액(직접 입력, 없으면 null)과 그날 아직 안 낸 부가세. 표준재무상태표용.
-      cashEnd: stored.get(`fy:${fy}:cash-end`) ?? null,
+      cashEnd: await cashAt(range.end),
+      // 회계상 당기순손익(손금불산입 비용도 빼고, 법인세도 비용)과 지난해까지 쌓인 이익잉여금(결손이면 마이너스).
+      netIncome: gains - expenses - totals.nonDeductibleExpenses - (corporate.tax + corporateLocal),
+      retainedIn: prev ? prev.retainedIn + prev.netIncome : 0,
       vatOwed,
     },
     vat,

@@ -132,8 +132,13 @@ describe("corporate workbook", () => {
         outputVat: 100_000,
         inputVat: 20_000,
         businessIncome: 800_000,
-        reserveRate: 50,
-        reserve: 400_000,
+        lossIn: 0,
+        lossUsed: 0,
+        lossOut: 0,
+        netIncome: 756_000,
+        retainedIn: 0,
+        cashEnd: 0,
+        vatOwed: 0,
         taxBase: 400_000,
         tax: 40_000,
         lines: [{ from: 0, to: 400_000, rate: 0.1, tax: 40_000 }],
@@ -167,34 +172,31 @@ describe("corporate workbook", () => {
     expect(sheets[4]!.rows).toHaveLength(2);
   });
 
-  it("balances the FY-end sheet: unpaid withholding is a liability, loss goes to 381, the rest is carried-over equity", () => {
+  it("balances the FY-end sheet: unpaid withholding is a liability, 381 adds last year's retained earnings", () => {
     const wh = (national: number) => ({ paid: 0, national, local: national / 10 });
     const tax = {
-      range: { start: "2026-10-11", end: "2026-11-30" },
+      range: { start: "2026-12-01", end: "2027-11-30" },
       totals: { taxableGains: 0, nonTaxableGains: 4_482, deductibleExpenses: 1_100_000, nonDeductibleExpenses: 0 },
       entries: [
         { type: "expense", amount: 1_100_000, account: { code: "079", name: "복리후생비" }, vatEligible: true },
         { type: "income", amount: 4_482, account: null, vatEligible: false },
       ],
-      corporate: { deferredOut: 500_000, total: 0, outputVat: 0, inputVat: 100_000, cashEnd: null, vatOwed: -100_000 },
+      corporate: { deferredOut: 500_000, total: 0, outputVat: 0, inputVat: 100_000, cashEnd: 2_000_000, vatOwed: -100_000, retainedIn: -300_000 },
       withholding: {
         months: [
-          { month: "2026-10", due: "2026-11-10", business: wh(30_000), other: wh(0) },
-          { month: "2026-11", due: "2026-12-10", business: wh(20_000), other: wh(0) },
+          { month: "2027-10", due: "2027-11-10", business: wh(30_000), other: wh(0) },
+          { month: "2027-11", due: "2027-12-10", business: wh(20_000), other: wh(0) },
         ],
       },
     } as unknown as TaxOverview;
-    const line = (bs: ReturnType<typeof balanceSheet>, label: string) => bs.lines.find((l) => l.label === label)?.amount;
-    const empty = balanceSheet(tax);
-    expect(empty.assets).toBeNull(); // 통장 잔액 전엔 자본을 못 낸다
-    expect(line(empty, "예수금")).toBe(22_000); // 10월분은 이미 냄
-    expect(line(empty, "미처분이익잉여금(미처리결손금)")).toBe(-1_000_000);
-    const filled = balanceSheet({ ...tax, corporate: { ...tax.corporate, cashEnd: 2_000_000 } });
-    expect(line(filled, "미수금")).toBe(100_000);
-    expect(filled.liabilities).toBe(522_000);
-    expect(filled.equity).toBe(2_100_000 - 522_000);
-    // 자본 두 칸을 더하면 자본 총계 = 자산 − 부채
-    expect(line(filled, "법인 전환 전 이월액")! + line(filled, "미처분이익잉여금(미처리결손금)")!).toBe(filled.equity);
+    const bs = balanceSheet(tax);
+    const line = (label: string) => bs.lines.find((l) => l.label === label)?.amount;
+    expect(line("예수금")).toBe(22_000); // 10월분은 이미 냄
+    expect(line("미수금")).toBe(100_000);
+    expect(line("미처분이익잉여금(미처리결손금)")).toBe(-300_000 - 1_000_000);
+    expect(bs.liabilities).toBe(522_000);
+    expect(bs.equity).toBe(2_100_000 - 522_000);
+    expect(line("법인 전환 전 이월액")! + line("미처분이익잉여금(미처리결손금)")!).toBe(bs.equity);
   });
 
   it("splits credited input VAT across accounts so the statement total matches", () => {

@@ -423,8 +423,13 @@ export interface TaxOverview {
     outputVat: number;
     inputVat: number;
     businessIncome: number;
-    reserveRate: number;
-    reserve: number;
+    // 이월결손금: 지난해까지 남은 것 / 이번에 쓴 것 / 다음 해로 넘길 것.
+    lossIn: number;
+    lossUsed: number;
+    lossOut: number;
+    // 회계상 당기순손익과 지난해까지 쌓인 이익잉여금(결손이면 마이너스).
+    netIncome: number;
+    retainedIn: number;
     taxBase: number;
     tax: number;
     lines: Array<{ from: number; to: number; rate: number; tax: number }>;
@@ -432,8 +437,8 @@ export interface TaxOverview {
     newRates: boolean;
     local: number;
     total: number;
-    // 회계연도 말 통장 잔액(직접 입력, 없으면 null)과 그날 아직 안 낸 부가세(음수면 환급받을 돈).
-    cashEnd: number | null;
+    // 회계연도 말 거래 내역 잔액과 그날 아직 안 낸 부가세(음수면 환급받을 돈).
+    cashEnd: number;
     vatOwed: number;
   };
   vat: Array<{

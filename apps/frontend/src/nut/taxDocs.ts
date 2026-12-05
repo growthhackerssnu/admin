@@ -246,34 +246,39 @@ export function incomeStatement(tax: TaxOverview) {
 // ── 표준재무상태표 (홈택스 법인세 신고 화면에 옮겨 적는 값) ──
 // 사업연도 종료일(11월 30일) 기준. 신고하는 날 기준이 아니다. 0인 칸은 비워 두면 된다.
 // code는 홈택스 화면에서 확인한 것만 적는다. 나머지는 같은 이름의 칸을 찾는다.
-export type BalanceLine = { group: string; label: string; code?: string; amount: number | null; note: string };
+export type BalanceLine = { group: string; label: string; code?: string; amount: number; note: string };
 export function balanceSheet(tax: TaxOverview) {
   const c = tax.corporate;
   // 원천세는 지급한 다음 달 10일에 내므로, 신고 기한이 회계연도 뒤인 달의 세금은 아직 안 냈다.
   const withheldOwed = tax.withholding.months
     .filter((row) => row.due > tax.range.end)
     .reduce((total, row) => total + row.business.national + row.business.local + row.other.national + row.other.local, 0);
-  // 첫 사업연도라 이익잉여금 = 당기순이익. ponytail: 둘째 해부터는 지난해 이월이익잉여금을 더해야 한다.
   const { netIncome } = incomeStatement(tax);
+  // 381 = 지난해까지 쌓인 이익잉여금(결손금) + 이번 당기순손익.
+  const retained = c.retainedIn + netIncome;
   const lines: BalanceLine[] = [
-    { group: "유동자산", label: "현금 및 현금성자산", code: "003", amount: c.cashEnd, note: `${tax.range.end} 통장 잔액` },
+    { group: "유동자산", label: "현금 및 현금성자산", code: "003", amount: c.cashEnd, note: `${tax.range.end} 거래 내역 잔액` },
     { group: "유동자산", label: "미수금", amount: Math.max(0, -c.vatOwed), note: "환급받을 부가세" },
     { group: "유동부채", label: "기타선수금", amount: c.deferredOut, note: "다음 회계연도로 넘긴 입금" },
     { group: "유동부채", label: "예수금", amount: withheldOwed, note: "떼어 두고 아직 안 낸 원천세(소득세·지방소득세)" },
     { group: "유동부채", label: "미지급세금", amount: Math.max(0, c.vatOwed), note: "아직 안 낸 부가세(이 회계연도분)" },
     { group: "유동부채", label: "미지급법인세", amount: c.total, note: "이번에 낼 법인세 + 지방소득세" },
   ];
-  const sum = (suffix: string) => lines.filter((line) => line.group.endsWith(suffix)).reduce((t, line) => t + (line.amount ?? 0), 0);
+  const sum = (suffix: string) => lines.filter((line) => line.group.endsWith(suffix)).reduce((t, line) => t + line.amount, 0);
   const assets = sum("자산");
   const liabilities = sum("부채");
-  // 통장 잔액을 안 적었으면 자산·자본을 낼 수 없다.
-  const ready = c.cashEnd !== null;
-  const equity = ready ? assets - liabilities : null;
+  const equity = assets - liabilities;
   lines.push(
-    { group: "자본", label: "법인 전환 전 이월액", amount: equity === null ? null : equity - netIncome, note: "자본잉여금 직접기재 칸(없으면 보통주자본금 335)" },
-    { group: "자본", label: "미처분이익잉여금(미처리결손금)", code: "381", amount: netIncome, note: netIncome < 0 ? "결손이라 마이너스로 적습니다" : "당기순이익" },
+    { group: "자본", label: "법인 전환 전 이월액", amount: equity - retained, note: "자본잉여금 직접기재 칸(없으면 보통주자본금 335)" },
+    {
+      group: "자본",
+      label: "미처분이익잉여금(미처리결손금)",
+      code: "381",
+      amount: retained,
+      note: `지난해까지 ${c.retainedIn.toLocaleString("ko-KR")} + 이번 당기순손익 ${netIncome.toLocaleString("ko-KR")}${retained < 0 ? ", 마이너스로 적습니다" : ""}`,
+    },
   );
-  return { lines, netIncome, assets: ready ? assets : null, liabilities, equity };
+  return { lines, netIncome, assets, liabilities, equity };
 }
 
 // ── 법인세 (세무사 전달용 패키지) ──
@@ -294,7 +299,10 @@ export function corporateWorkbook(tax: TaxOverview): Sheet[] {
         ["", "", "법인세비용 (법인세 + 지방소득세)", is.corporateTax],
         ["", "", "당기순손익 (재무상태표 381과 같음)", is.netIncome],
         [],
-        ["세금 계산", "", "과세표준 (결손이면 0)", c.taxBase],
+        ["세금 계산", "", "소득 (결손이면 0)", c.businessIncome],
+        ["", "", "− 이월결손금 공제", c.lossUsed],
+        ["", "", "과세표준", c.taxBase],
+        ["", "", "다음 해로 넘길 결손금", c.lossOut],
         ["", "", "법인세 산출세액", c.tax],
         ["", "", "지방소득세(법인분, 위택스에서 따로 신고)", c.local],
         ["", "", "비과세 수익 (이번 사업연도 아님, 손익에서 뺌)", tax.totals.nonTaxableGains],
@@ -306,7 +314,7 @@ export function corporateWorkbook(tax: TaxOverview): Sheet[] {
         [`${tax.range.end} 기준 (사업연도 종료일)`],
         ["구분", "과목", "홈택스 코드", "금액", "비고"],
         ...bs.lines.map((line): Cell[] => [line.group, line.label, line.code ?? "", line.amount, line.note]),
-        ["합계", "자산 총계", "", bs.assets, bs.assets === null ? "통장 잔액을 적으면 계산됩니다" : ""],
+        ["합계", "자산 총계", "228", bs.assets, ""],
         ["합계", "부채 총계", "", bs.liabilities, ""],
         ["합계", "자본 총계", "", bs.equity, "자산 − 부채"],
       ],
