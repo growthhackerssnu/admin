@@ -4,6 +4,7 @@ import { triageInbox } from "@/dh/lib/mailTriage";
 import { sendDueScheduled } from "@/dh/lib/humanReview/emailSend";
 import { syncRecruitMail } from "@/hr/lib/recruit";
 import { sendInterviewBriefs } from "@/hr/lib/interviewBrief";
+import { sendBirthdayDms } from "@/hr/lib/birthdayDm";
 
 // 10분마다 노션 People DB와 회원·운영팀 직책을 맞춘다(notionMemberSync.ts). 노션에는 바뀐 걸
 // 알려주는 쪽이 없어서 주기적으로 읽는다 — 300여 명이라 노션 호출은 한 번에 서너 번이다.
@@ -39,4 +40,11 @@ export const interviewBriefCron = inngest.createFunction(
   { id: "hr-interview-brief-daily", retries: 1 },
   { cron: "0 0 * * *" },
   async ({ step }) => step.run("send-interview-briefs", () => sendInterviewBriefs()),
+);
+
+// 23:30 UTC = 08:30 KST: 오늘 생일인 활동 회원이 있으면 당사자 빼고 모든 활동 회원에게 슬랙 DM(hr/lib/birthdayDm.ts).
+export const birthdayDmCron = inngest.createFunction(
+  { id: "hr-birthday-dm-daily", retries: 1 },
+  { cron: "30 23 * * *" },
+  async ({ step }) => step.run("send-birthday-dms", () => sendBirthdayDms()),
 );
