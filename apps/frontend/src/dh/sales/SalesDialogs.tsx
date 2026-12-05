@@ -24,7 +24,7 @@ const monthsLater = (months: number) => {
   return localDate(d);
 };
 
-/** 재연락 알림: 날짜(1·3·6개월 뒤 빠른 선택). 그날 1주 전부터 담당자 대협 팀 홈에 뜬다. */
+/** 재연락 알림: 날짜(1·3·6개월 뒤 빠른 선택). 그날 아침 대외협력팀장에게 슬랙 DM이 간다. */
 export function RecontactDialog({ open, company, initial, onClose, onSubmit }: {
   open: boolean;
   company: string;
@@ -58,7 +58,7 @@ export function RecontactDialog({ open, company, initial, onClose, onSubmit }: {
       <DialogContent className="ds-workspace crm-dialog">
         <DialogHeader>
           <DialogTitle>{company} 재연락 알림</DialogTitle>
-          <DialogDescription>그날 담당자의 대협 팀 홈에 "{company} 재연락" 업무로 올라가고, 1주 전부터 사이드바에 숫자가 떠요.</DialogDescription>
+          <DialogDescription>그날까지 재컨택할 곳에 다시 뜨지 않고, 그날 아침 대외협력팀장에게 슬랙으로 알려요.</DialogDescription>
         </DialogHeader>
         <form className="crm-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           {error && <WorkspaceError message={error} />}

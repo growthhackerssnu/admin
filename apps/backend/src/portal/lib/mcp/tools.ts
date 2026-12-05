@@ -6,7 +6,6 @@ import { getFinanceOverview, resolvePeriodId } from "@/nut/lib/financeRepository
 import { engagementInclude, engagementStage, stageInputOf, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
 import { getAttendance } from "@/nut/lib/attendance";
 import { findSimilarProjects, getProjectWhitepaper } from "./projects";
-import { canUseHome } from "@/opsTasks/rules";
 import { OPS_ROLE_LABEL, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // admin MCP 도구(읽기 전용). ghbot을 대신한다: admin DB(사람·기업·컨택·프로젝트·할 일·예산)와 노션·드라이브.
@@ -179,17 +178,19 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "my_tasks",
-    description: "나에게 배정된 끝나지 않은 업무·일정·회의, 그리고 내가 맡은 컨택의 다음 할 일.",
+    description: "내가 맡은 컨택의 다음 할 일과 재연락 날짜.",
     inputSchema: { type: "object", properties: {} },
     async run(_args, member) {
-      const [tasks, deals] = await Promise.all([
-        prisma.opsTask.findMany({
-          where: { assigneeIds: { has: member.id }, status: { not: "done" } },
-          orderBy: [{ startsAt: { sort: "asc", nulls: "last" } }],
-          take: 50,
+      const mine = { OR: [{ ownerId: member.id }, { coOwnerIds: { has: member.id } }] };
+      const [recontacts, deals] = await Promise.all([
+        prisma.engagement.findMany({
+          where: { ...mine, recontactOn: { not: null } },
+          include: { company: { select: { id: true, name: true } } },
+          orderBy: { recontactOn: "asc" },
+          take: 30,
         }),
         prisma.engagement.findMany({
-          where: { OR: [{ ownerId: member.id }, { coOwnerIds: { has: member.id } }], nextAction: { not: null }, stage: { notIn: ["completed", "closed"] } },
+          where: { ...mine, nextAction: { not: null }, stage: { notIn: ["completed", "closed"] } },
           include: { company: { select: { id: true, name: true } } },
           orderBy: { nextActionDueDate: { sort: "asc", nulls: "last" } },
           take: 30,
@@ -197,7 +198,11 @@ export const TOOLS: Tool[] = [
       ]);
       return {
         me: member.displayName,
-        tasks: tasks.map((t) => ({ title: t.title, kind: t.kind, status: t.status, teams: t.teams, category: t.category, starts: t.startsAt?.toISOString() ?? null, ends: t.endsAt?.toISOString() ?? null, allDay: t.allDay })),
+        recontacts: recontacts.map((e) => ({
+          company: e.company.name,
+          on: day(e.recontactOn),
+          url: `${APP}/dh/sales/deal?company=${encodeURIComponent(e.company.id)}&id=${encodeURIComponent(e.id)}`,
+        })),
         dealNextActions: deals.map((e) => ({
           company: e.company.name,
           nextAction: e.nextAction,
@@ -213,7 +218,7 @@ export const TOOLS: Tool[] = [
     description: "이번 반기 예산 현황(회장·부회장·총무·관리자만): 수입·지출 계획과 실제, 지금 기준 예상 잔액과 예산안 대비 차이 풀이, 대분류별 예산·쓴 돈.",
     inputSchema: { type: "object", properties: {} },
     async run(_args, member) {
-      if (!canUseHome(member.role, member.opsRoles.map((r) => r.opsRole), "NUT")) throw new ToolError("예산은 회장·부회장·총무·관리자만 볼 수 있습니다.");
+      if (member.role !== "admin" && !member.opsRoles.some((r) => ["president", "vice_president", "treasurer"].includes(r.opsRole))) throw new ToolError("예산은 회장·부회장·총무·관리자만 볼 수 있습니다.");
       const o = await getFinanceOverview(await resolvePeriodId(null), { memberId: member.id, canEdit: false });
       return {
         period: o.period,
@@ -361,25 +366,18 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "upcoming_schedule",
-    description: "앞으로 며칠(기본 7일) 동안의 기업 미팅(참석자·장소·사전조사 한 줄)과 운영 일정·회의. 예: '이번 주 미팅', '내일 일정'.",
+    description: "앞으로 며칠(기본 7일) 동안의 기업 미팅(참석자·장소·사전조사 한 줄). 예: '이번 주 미팅', '내일 미팅'.",
     inputSchema: { type: "object", properties: { days: { type: "number", description: "며칠 앞까지(기본 7, 최대 60)" } } },
     async run(args) {
       const days = Math.min(60, Math.max(1, typeof args.days === "number" ? args.days : 7));
       const from = new Date(Date.now() - 2 * 60 * 60 * 1000);
       const to = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-      const [meetings, tasks] = await Promise.all([
-        prisma.engagementActivity.findMany({
-          where: { type: "meeting", occurredAt: { gte: from, lte: to } },
-          include: { engagement: { include: { company: { select: { id: true, name: true } } } } },
-          orderBy: { occurredAt: "asc" },
-        }),
-        prisma.opsTask.findMany({
-          where: { kind: { in: ["meeting", "schedule"] }, startsAt: { gte: from, lte: to } },
-          orderBy: { startsAt: "asc" },
-          take: 60,
-        }),
-      ]);
-      const ids = [...new Set([...meetings.flatMap((m) => m.ourAttendeeIds), ...tasks.flatMap((t) => t.assigneeIds)])];
+      const meetings = await prisma.engagementActivity.findMany({
+        where: { type: "meeting", occurredAt: { gte: from, lte: to } },
+        include: { engagement: { include: { company: { select: { id: true, name: true } } } } },
+        orderBy: { occurredAt: "asc" },
+      });
+      const ids = [...new Set(meetings.flatMap((m) => m.ourAttendeeIds))];
       const names = new Map((await prisma.member.findMany({ where: { id: { in: ids } }, select: { id: true, displayName: true } })).map((m) => [m.id, m.displayName]));
       return {
         companyMeetings: meetings.map((m) => ({
@@ -390,15 +388,6 @@ export const TOOLS: Tool[] = [
           note: cut(m.body, 300),
           preResearch: (m.engagement.preResearch as { oneLiner?: string } | null)?.oneLiner ?? null,
           url: `${APP}/dh/sales/deal?company=${encodeURIComponent(m.engagement.company.id)}&id=${encodeURIComponent(m.engagementId)}`,
-        })),
-        opsSchedule: tasks.map((t) => ({
-          title: t.title,
-          kind: t.kind,
-          starts: t.startsAt?.toISOString() ?? null,
-          ends: t.endsAt?.toISOString() ?? null,
-          allDay: t.allDay,
-          teams: t.teams,
-          assignees: [...t.assigneeIds.map((id) => names.get(id) ?? id), ...t.otherAssignees],
         })),
       };
     },
