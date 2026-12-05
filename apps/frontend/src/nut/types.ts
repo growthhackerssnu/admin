@@ -580,6 +580,8 @@ export type AttendanceData = {
   // 그 쿼터에 활동하던 기수(명단의 기준).
   cohorts: string[];
   canEdit: boolean;
+  // 새 쿼터 시작(지금 쿼터 끝내기)은 총무·부회장·관리자만.
+  canStartQuarter: boolean;
   clearedThrough: string | null;
   // 이 쿼터 중 초기화 기록(최근 것이 위로).
   resets: Array<{ id: string; clearedThrough: string; createdAt: string }>;

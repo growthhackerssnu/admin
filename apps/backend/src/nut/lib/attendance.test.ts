@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/hr/lib/peopleCache", () => ({ getPeopleList: async () => [] }));
-const { DEFAULT_RULES, penalty, quarterOfDate, parseQuarter, quarterRange, checkQuarterEnd, cohortsInQuarter, fallbackOperatingCohort, resetsInQuarter, rosterFor } =
+const { DEFAULT_RULES, latestOpened, penalty, quarterOfDate, parseQuarter, quarterRange, checkQuarterEnd, cohortsInQuarter, fallbackOperatingCohort, resetsInQuarter, rosterFor } =
   await import("./attendance");
 
 const late = (excuse: "partial" | "unexcused", minutesLate: number | null) => penalty({ type: "late", excuse, minutesLate });
@@ -48,6 +48,13 @@ describe("penalty", () => {
 });
 
 describe("quarters", () => {
+  it("lists a next quarter opened ahead by an earlier end", () => {
+    const current = quarterOfDate("2026-12-06");
+    expect(latestOpened(current, {}).key).toBe("26-4Q");
+    expect(latestOpened(current, { "26-3Q": "2026-10-03" }).key).toBe("26-4Q");
+    const ends = { "26-4Q": "2026-12-19" };
+    expect(latestOpened(quarterOfDate("2026-12-06", ends), ends)).toMatchObject({ key: "27-1Q", start: "2026-12-20" });
+  });
   it("buckets dates by quarter periods that run vacation quarters through the 에듀세션", () => {
     // 26-3Q(여름+에듀)는 에듀세션이 끝난 10월 3일까지, 26-4Q는 그다음 날부터.
     expect(quarterOfDate("2026-10-03")).toMatchObject({ key: "26-3Q", start: "2026-07-01", end: "2026-10-03" });

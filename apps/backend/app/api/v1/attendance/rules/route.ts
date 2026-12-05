@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { withApiHandler } from "@/nut/lib/apiHandler";
-import { attendanceAccess, canEditAttendance, getAttendance, periodForQuarter, saveRule, SETTING_KEYS } from "@/nut/lib/attendance";
+import { attendanceAccess, getAttendance, periodForQuarter, saveRule, SETTING_KEYS } from "@/nut/lib/attendance";
 import { ApiError, successBody } from "@/nut/lib/errors";
 import { parseBody } from "@/nut/lib/respond";
 
@@ -19,5 +19,5 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
   const periodId = await periodForQuarter(body.quarter);
   if (!periodId) throw new ApiError("BAD_REQUEST", "이 쿼터가 속한 NUT 반기가 없어서 기준을 바꿀 수 없습니다.");
   await saveRule(periodId, body.key, body.value);
-  return { body: successBody(await getAttendance(body.quarter, canEditAttendance(member)), requestId) };
+  return { body: successBody(await getAttendance(body.quarter, member), requestId) };
 }, attendanceAccess);
