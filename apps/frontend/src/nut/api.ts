@@ -133,9 +133,7 @@ export const ledgerApi = {
 export const claimApi = {
   approve: (id: string, budgetNodeId?: string) =>
     send("claims", "PATCH", { id, type: "approve", budgetNodeId }),
-  reject: (id: string, reason: string) =>
-    send("claims", "PATCH", { id, type: "reject", reason }),
-  reopen: (id: string) => send("claims", "PATCH", { id, type: "reopen" }),
+  reject: (id: string) => send("claims", "PATCH", { id, type: "reject" }),
   setTaxInvoice: (id: string, value: boolean) =>
     send("claims", "PATCH", { id, type: "taxInvoice", value }),
   setCard: (id: string, payMethod: PayMethod) =>
