@@ -1,7 +1,7 @@
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { successBody } from "@/dh/lib/listup/errors";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
-import { engagementStage, formatDate, memberNames, stageInputOf, todayKst, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
+import { engagementStage, formatDate, memberNames, ownerIdsOf, stageInputOf, todayKst, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
 import { parseSeason, salesColumns, seasonLabel, type SalesColumn } from "@/dh/lib/crm/notionPipelineMap";
 import {
   currentSeason,
@@ -75,7 +75,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const pastCounts = await prisma.pastProject.groupBy({ by: ["companyId"], where: { companyId: { in: companyIds } }, _count: true });
   const hasPast = new Set(pastCounts.map((p) => p.companyId));
   const names = await memberNames(prisma, [
-    ...rows.map((r) => r.ownerId),
+    ...rows.flatMap(ownerIdsOf),
     ...weekMeetings.flatMap((m) => [m.engagement.ownerId, ...m.ourAttendeeIds]),
   ]);
 
@@ -99,6 +99,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       column: f.column,
       priority: row.priority,
       owner: { id: row.ownerId, name: names.get(row.ownerId) ?? "담당자 미확인" },
+      owners: ownerIdsOf(row).map((id) => ({ id, name: names.get(id) ?? "담당자 미확인" })),
       researcher: row.researcher ? { id: row.researcher.id, name: row.researcher.displayName } : null,
       counterpart: row.counterpartContact ? { name: row.counterpartContact.name, phone: row.counterpartContact.phone } : null,
       nextAction: row.nextAction,
@@ -138,6 +139,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const silent = deals.filter((d) => d.column === "contacted" && d.daysSinceTouch > staleDays(settings)).length;
   const funnel = [
     { column: "contacted", label: "연락함·회신 대기", count: count("contacted"), hint: ended ? "시즌 종료" : `${staleDays(settings)}일 넘게 답 없음 ${silent}`, warn: !ended && silent > 0 },
+    { column: "replied", label: "회신 받음", count: count("replied"), hint: ended ? "시즌 종료" : "미팅 일정 잡기", warn: false },
     { column: "meeting", label: "미팅 예정", count: count("meeting"), hint: ended ? "시즌 종료" : `이번 주 ${thisWeek}`, warn: false },
     { column: "after", label: "미팅 후 회신 대기", count: count("after"), hint: ended ? "시즌 종료" : `후속 메일 안 감 ${sectionCount("after")}`, warn: !ended && sectionCount("after") > 0 },
     { column: "won", label: "확정", count: won.size, hint: wonNames.length ? wonNames.slice(0, 3).join("·") + (wonNames.length > 3 ? ` 외 ${wonNames.length - 3}` : "") : "아직 없음", warn: false },
@@ -178,6 +180,12 @@ export const GET = withListupApiHandler(async (req, { member }) => {
     })),
     { contactedNow: new Set(companyIds), today: now },
   );
+  // 목록에 기업 로고(도메인 파비콘)를 붙인다.
+  const domains = new Map(
+    (await prisma.company.findMany({ where: { id: { in: rehire.map((r) => r.company.id) } }, select: { id: true, canonicalDomain: true, websiteUrl: true } }))
+      .map((c) => [c.id, c.canonicalDomain ?? c.websiteUrl ?? null]), // Company.domain은 업종(웹 주소 아님)
+  );
+  for (const r of rehire) r.company.domain = domains.get(r.company.id) ?? null;
 
   const lostCounts = new Map<string, number>();
   for (const d of deals.filter((d) => d.column === "lost")) {

@@ -44,7 +44,7 @@ const TILE: Record<
   },
   nut: {
     en: "NUT",
-    desc: "재무 현황·예산·세금·출석체크",
+    desc: "학회비 사용 내역·예산·세금·출석체크",
     bg: "var(--ds-brand-300)",
     tone: "dark",
   },

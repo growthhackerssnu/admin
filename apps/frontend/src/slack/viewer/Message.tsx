@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   Tooltip,
@@ -80,13 +80,13 @@ export function useMrkdwnContext(data: ExportData): MrkdwnContext {
           <EmojiChar data={data} name={name} />
         ) : null,
       mention: (kind, id, node) => {
-        const title = kind === "user" ? userTitle(data, id) : groupTitle(data, id);
+        const title = kind === "user" ? userCard(data, id) : groupTitle(data, id);
         if (!title) return node;
         // Viewer가 TooltipProvider 하나로 감싼다.
         return (
           <Tooltip>
             <TooltipTrigger asChild>{node}</TooltipTrigger>
-            <TooltipContent className="slk-mention-tip">{title}</TooltipContent>
+            <TooltipContent className={kind === "user" ? "slk-mention-tip slk-profile-tip" : "slk-mention-tip"}>{title}</TooltipContent>
           </Tooltip>
         );
       },
@@ -95,13 +95,21 @@ export function useMrkdwnContext(data: ExportData): MrkdwnContext {
   );
 }
 
-// 사람 멘션: 실명(표시 이름과 다를 때 같이).
-function userTitle(data: ExportData, id: string): string | null {
+// 사람 멘션: 슬랙처럼 프로필 사진과 이름(실명이 표시 이름과 다르면 아래에 같이).
+function userCard(data: ExportData, id: string): ReactNode {
   const user = data.users.get(id);
   if (!user) return null;
   const real = user.profile?.real_name || user.real_name;
   const shown = userName(data, id);
-  return real && real !== shown ? `${real} (@${shown})` : real || shown;
+  return (
+    <span className="slk-profile">
+      <Avatar data={data} message={{ user: id }} large />
+      <span className="slk-profile-names">
+        <b>{shown}</b>
+        {real && real !== shown && <small>{real}</small>}
+      </span>
+    </span>
+  );
 }
 
 // 그룹 멘션: 그룹 이름과 사람들. 예전 백업(사람 목록 없음)은 이름만.
@@ -125,17 +133,23 @@ export function Avatar({
   data,
   message,
   small,
+  large,
 }: {
   data: ExportData;
   message: Pick<SlackMessage, "user" | "bot_id">;
   small?: boolean;
+  large?: boolean;
 }) {
   const url = useFileUrl(data.folder, avatarPaths(data, message));
-  const className = `slk-avatar${small ? " slk-avatar-small" : ""}`;
+  const className = `slk-avatar${small ? " slk-avatar-small" : ""}${large ? " slk-avatar-large" : ""}`;
+  // 사진이 없으면 이름 첫 글자(다른 화면의 동그란 아바타와 같게).
+  const name = message.user ? userName(data, message.user) : (message.bot_id && data.bots.get(message.bot_id)?.name) || "";
   return url ? (
     <img className={className} src={url} alt="" />
   ) : (
-    <span className={`${className} slk-avatar-empty`} />
+    <span className={`${className} slk-avatar-empty`} aria-hidden>
+      {name.slice(0, 1).toUpperCase()}
+    </span>
   );
 }
 
@@ -173,7 +187,22 @@ function RepliesBar({
   );
 }
 
+// 첨부는 화면 가까이 올 때만 읽는다 — 한 달 치 사진을 한꺼번에 폴더에서 읽으면 대화를 여는 게 느려진다.
 function FileView({ data, file }: { data: ExportData; file: SlackFile }) {
+  const [seen, setSeen] = useState(false);
+  const spot = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = spot.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: "600px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  if (!seen) return <span ref={spot} className="slk-file-spot" data-kind={fileKind(file)} />;
+  return <LoadedFileView data={data} file={file} />;
+}
+
+function LoadedFileView({ data, file }: { data: ExportData; file: SlackFile }) {
   const missing = file.mode === "tombstone" || file.mode === "hidden_by_limit";
   const url = useFileUrl(
     data.folder,
@@ -191,7 +220,7 @@ function FileView({ data, file }: { data: ExportData; file: SlackFile }) {
           className="slk-image-wrap"
           onClick={() => setPreview(true)}
         >
-          <img className="slk-image" src={url} alt={name} />
+          <img className="slk-image" src={url} alt={name} decoding="async" />
         </button>
         <Dialog open={preview} onOpenChange={setPreview}>
           <DialogContent

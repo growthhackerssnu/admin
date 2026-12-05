@@ -565,6 +565,13 @@ export function spendingByNode(
 }
 
 // 화면에 보일 항목 이름: 이은 항목의 지금 이름. 기록 당시 이름과 다르면 bucketRecorded로 같이 준다(툴팁).
+// 서비스 지출의 국내·해외 추정: 이름에 해외 서비스가 있거나, 기술 지원비인데 국내 업체가 아니면 해외.
+const FOREIGN = /slack|슬랙|openai|claude|클로드|gemini|runpod|google|구글|g-suite|linkedin|링크드인|jev|notion|figma|aws|vercel/i;
+const DOMESTIC = /티로|tiro/i;
+export function guessOverseas(detail: string, bucket: string): boolean {
+  return FOREIGN.test(detail) || FOREIGN.test(bucket) || (/기술 지원비/.test(bucket) && !DOMESTIC.test(detail));
+}
+
 function bucketView(row: { budgetNodeId: string | null; bucket: string }, names: Map<string, string>) {
   const current = (row.budgetNodeId && names.get(row.budgetNodeId)) || row.bucket;
   return {
@@ -897,6 +904,13 @@ export async function getFinanceOverview(
     currentCash,
     lines: projectionLines,
     contracts: projectContracts(landing.map((row) => row.numbers), { vatInBudget: Boolean(vat), payoutInBudget: Boolean(payroll) }),
+    plan: {
+      openingCash: toNumber(period.openingCash),
+      income: allIncomeLines.reduce((sum, line) => sum + line.budget, 0),
+      expense: budgetTree.filter((node) => node.parentId === null && node.kind === "expense").reduce((sum, node) => sum + node.budget, 0),
+      ledgerIncome: income,
+      ledgerExpense: expense,
+    },
     incomes: allIncomeLines.map((line) => ({
       budget: line.budget,
       actual: incomeByBucket.get(line.name) ?? 0,
@@ -1046,6 +1060,8 @@ export async function getFinanceOverview(
         prepaid: claim.prepaid,
         payMethod: toPayMethod(claim.payMethod),
         taxInvoice: claim.taxInvoice,
+        // 청구서에서 고르기 전에는 내용으로 추정한 값을 보여준다(세금 계산도 같은 추정을 쓴다).
+        overseas: claim.overseas ?? guessOverseas(claim.detail, bucketView(claim, nodeNames).bucket),
         slackLink: claim.slackLink ?? undefined,
         mine: claim.memberId === viewer.memberId,
         bankAccount: canSeeAccount ? (claim.bankAccount ?? fallback ?? undefined) : undefined,
@@ -1116,6 +1132,38 @@ export function projectLine(line: ProjectionLine) {
   return { basis, expected, toSpend: expected - line.actual, overrun: expected - line.budget, remainingCount };
 }
 
+/**
+ * 예산안 기준 잔액(기초 + 수입 계획 − 지출 예산) → 지금 기준 예상 잔액까지, 무엇 때문에 얼마 달라졌는지.
+ * 각 줄은 잔액에 미치는 영향(+ 늘림, − 줄임)이고, 합치면 정확히 두 잔액의 차이가 된다(못 나눈 나머지는 '그 밖' 한 줄).
+ */
+export function periodBridge(
+  plan: { openingCash: number; income: number; expense: number; ledgerIncome: number; ledgerExpense: number },
+  lines: Array<ReturnType<typeof projectLine>>,
+  incomes: Array<{ budget: number; actual: number; closed: boolean }>,
+  incomeToCome: number,
+  contractsToPay: number,
+  closing: number,
+) {
+  const planned = plan.openingCash + plan.income - plan.expense;
+  const pos = (v: number) => Math.max(0, v);
+  const closed = lines.filter((l) => l.basis === "closed");
+  const open = lines.filter((l) => l.basis !== "closed");
+  const budgetedSpent = lines.reduce((t, l) => t + (l.expected - l.toSpend), 0); // 예산 줄에 잡힌 쓴 돈
+  const items = [
+    { key: "income", label: "수입이 계획과 다름", amount: plan.ledgerIncome + incomeToCome - plan.income },
+    { key: "closedSaved", label: "잠근 항목에서 아낀 돈", amount: closed.reduce((t, l) => t + pos(-l.overrun), 0) },
+    { key: "closedOver", label: "잠근 항목에서 넘친 돈", amount: -closed.reduce((t, l) => t + pos(l.overrun), 0) },
+    { key: "openOver", label: "진행 중 항목의 예산 초과 예상", amount: -open.reduce((t, l) => t + pos(l.overrun), 0) },
+    { key: "openSaved", label: "정기 지출이 예산보다 덜 나갈 예정", amount: open.reduce((t, l) => t + pos(-l.overrun), 0) },
+    { key: "unbudgeted", label: "예산 항목에 안 묶인 지출", amount: -(plan.ledgerExpense - budgetedSpent) },
+    { key: "contracts", label: "프로젝트 부가세·용역비(예산 밖)", amount: -contractsToPay },
+  ];
+  void incomes;
+  const rest = closing - planned - items.reduce((t, i) => t + i.amount, 0);
+  if (Math.abs(rest) >= 1) items.push({ key: "rest", label: "그 밖(예산 합계·기초 잔액 차이 등)", amount: rest });
+  return items.filter((i) => Math.round(i.amount) !== 0);
+}
+
 export function projectPeriod(input: {
   currentCash: number;
   lines: ProjectionLine[];
@@ -1123,6 +1171,8 @@ export function projectPeriod(input: {
   // 이 반기에 들어오는 프로젝트 계약(projectContracts). 들어올 돈은 수입 계획의 프로젝트 줄(incomes)에 이미 있어서
   // 여기서는 나갈 돈(부가세·용역비)만 뺀다 — 같은 돈을 두 번 세지 않는다.
   contracts?: ReturnType<typeof projectContracts>;
+  // 예산안 기준 잔액과의 차이(bridge)를 맞추는 데 쓴다. 없으면 bridge를 비운다.
+  plan?: { openingCash: number; income: number; expense: number; ledgerIncome: number; ledgerExpense: number };
 }) {
   const contracts = input.contracts ?? projectContracts([]);
   const lines = input.lines.map((line) => ({ id: line.id, ...projectLine(line) }));
@@ -1135,6 +1185,7 @@ export function projectPeriod(input: {
   const scheduled = sum("recurring");
   // 종료한 항목이 예산보다 덜 쓴 돈(+) 또는 더 쓴 돈(−). 이미 지금 잔액에 들어 있어 설명용이다.
   const closedSaved = -lines.filter((line) => line.basis === "closed").reduce((total, line) => total + line.overrun, 0);
+  const closing = input.currentCash + incomeToCome - budgetRest - scheduled - contracts.toPay;
   return {
     currentCash: input.currentCash,
     incomeToCome,
@@ -1143,7 +1194,8 @@ export function projectPeriod(input: {
     closedSaved,
     overrun: lines.reduce((total, line) => total + Math.max(0, line.overrun), 0),
     contracts,
-    closing: input.currentCash + incomeToCome - budgetRest - scheduled - contracts.toPay,
+    closing,
+    bridge: input.plan ? periodBridge(input.plan, lines, input.incomes, incomeToCome, contracts.toPay, closing) : [],
     lines,
   };
 }
@@ -1544,16 +1596,16 @@ export async function createClaim(
   return id;
 }
 
-// 처리 흐름: 검토 중 → 승인 → 지급 완료, 검토 중·승인 → 반려, 반려 → 검토 중(다시 열기).
+// 처리 흐름: 검토 중 → 승인 → 지급 완료. 반려하면 청구서를 지운다(사유 없이).
 // 지급하면 같은 트랜잭션에서 회계에 지출로 기록한다.
 export async function actOnClaim(
   id: string,
   action:
     | { type: "approve"; bucket?: string; budgetNodeId?: string }
-    | { type: "reject"; reason: string }
-    | { type: "reopen" }
+    | { type: "reject" }
     | { type: "card"; payMethod: PayMethod }
     | { type: "taxInvoice"; value: boolean }
+    | { type: "overseas"; value: boolean }
     | { type: "pay"; date: string; bucket?: string; budgetNodeId?: string; teamId?: string | null },
   reviewerMemberId: string,
 ) {
@@ -1576,16 +1628,15 @@ export async function actOnClaim(
       await tx.nutClaim.update({ where: { id }, data: { payMethod: action.payMethod, prepaid: action.payMethod === "personal_card" } });
     } else if (action.type === "taxInvoice") {
       await tx.nutClaim.update({ where: { id }, data: { taxInvoice: action.value } });
+    } else if (action.type === "overseas") {
+      await tx.nutClaim.update({ where: { id }, data: { overseas: action.value } });
     } else if (action.type === "approve") {
       if (claim.status !== "review") throw new ClaimStateError("검토 중인 청구서만 승인할 수 있습니다.");
       const { bucket, budgetNodeId } = await pickLink();
       await tx.nutClaim.update({ where: { id }, data: { status: "approved", bucket, budgetNodeId, rejectReason: null, ...reviewed } });
     } else if (action.type === "reject") {
       if (claim.status === "paid") throw new ClaimStateError("이미 지급한 청구서는 반려할 수 없습니다. 먼저 지급을 취소하세요.");
-      await tx.nutClaim.update({ where: { id }, data: { status: "rejected", rejectReason: action.reason, ...reviewed } });
-    } else if (action.type === "reopen") {
-      if (claim.status !== "rejected") throw new ClaimStateError("반려된 청구서만 다시 열 수 있습니다.");
-      await tx.nutClaim.update({ where: { id }, data: { status: "review", rejectReason: null } });
+      await tx.nutClaim.delete({ where: { id } });
     } else {
       if (claim.status !== "review" && claim.status !== "approved")
         throw new ClaimStateError("검토 중이거나 승인된 청구서만 지급할 수 있습니다.");

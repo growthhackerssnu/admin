@@ -5,6 +5,7 @@ import {
   engagementInclude,
   engagementStage,
   memberNames,
+  ownerIdsOf,
   serializeEngagement,
   stageInputOf,
   todayKst,
@@ -38,7 +39,7 @@ export const GET = withListupApiHandler(async (_req, { member }) => {
     }),
   ]);
   const open = overdue.filter((e) => !["completed", "closed"].includes(engagementStage(stageInputOf(e))));
-  const names = await memberNames(prisma, [...open.map((e) => e.ownerId), ...meetings.flatMap((m) => m.ourAttendeeIds)]);
+  const names = await memberNames(prisma, [...open.flatMap(ownerIdsOf), ...meetings.flatMap((m) => m.ourAttendeeIds)]);
   return {
     body: successBody({
       upcomingMeetings: meetings.map((m) => ({

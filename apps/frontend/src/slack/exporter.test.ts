@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runExport, monthKey, mergeWindow, OVERLAP_SECONDS } from "./exporter";
 import { createSlackClient, SlackError, type SlackClient } from "./slackClient";
-import { memoryFolder } from "./folder";
+import { memoryFolder, readJson } from "./folder";
 import type { Manifest, SlackMessage } from "./types";
 
 const ts = (iso: string) => `${Date.parse(iso) / 1000}.000100`;
@@ -154,10 +154,8 @@ describe("runExport", () => {
       latestTs: july,
       months: ["2026-06", "2026-07"],
     });
-    const julyFile = JSON.parse(
-      (await folder.read("messages/C1/2026-07.json"))!,
-    );
-    expect(julyFile[0].replies.map((m: SlackMessage) => m.text)).toEqual([
+    const julyFile = (await readJson<SlackMessage[]>(folder, "messages/C1/2026-07.json"))!;
+    expect(julyFile[0].replies!.map((m: SlackMessage) => m.text)).toEqual([
       "reply",
     ]);
     expect(folder.files.has("files/F1/a_b.png")).toBe(true);
@@ -286,16 +284,14 @@ describe("runExport", () => {
       (c) => c.method === "conversations.history",
     )!;
     expect(Number(history.params.oldest)).toBe(Number(july) - OVERLAP_SECONDS);
-    const juneFile = JSON.parse(
-      (await folder.read("messages/C1/2026-06.json"))!,
-    );
+    const juneFile = (await readJson<SlackMessage[]>(folder, "messages/C1/2026-06.json"))!;
     expect(juneFile).toEqual([]);
     expect(manifest.conversations.C1.months).toEqual(["2026-05", "2026-07"]);
     expect(
-      JSON.parse((await folder.read("messages/C1/2026-07.json"))!)[0].text,
+      (await readJson<SlackMessage[]>(folder, "messages/C1/2026-07.json"))![0].text,
     ).toBe("v2");
     expect(
-      JSON.parse((await folder.read("messages/C1/2026-05.json"))!)[0].text,
+      (await readJson<SlackMessage[]>(folder, "messages/C1/2026-05.json"))![0].text,
     ).toBe("early");
   });
 
@@ -313,8 +309,8 @@ describe("runExport", () => {
     const same = fakeSlack({ history: { C1: [thread(1, reply)] } });
     await runExport({ client: same.client, folder, download });
     expect(same.calls.some((c) => c.method === "conversations.replies")).toBe(false);
-    const saved = JSON.parse((await folder.read("messages/C1/2026-07.json"))!);
-    expect(saved[0].replies.map((m: SlackMessage) => m.text)).toEqual(["reply"]);
+    const saved = (await readJson<SlackMessage[]>(folder, "messages/C1/2026-07.json"))!;
+    expect(saved[0].replies!.map((m: SlackMessage) => m.text)).toEqual(["reply"]);
 
     const later = String(Number(reply) + 60);
     const grown = fakeSlack({
@@ -420,6 +416,23 @@ describe("runExport", () => {
       files: false,
       compressPhotos: true,
     });
+  });
+
+  it("re-encodes .mov videos into mp4", async () => {
+    const folder = memoryFolder();
+    const { client } = fakeSlack({
+      history: {
+        C1: [
+          {
+            ts: july,
+            files: [{ id: "F4", name: "clip.MOV", mimetype: "video/quicktime", url_private: "https://files.slack.com/F4" }],
+          },
+        ],
+      },
+    });
+    await runExport({ client, folder, download, compressMovie: async () => new Blob(["mp4"]) });
+    expect(folder.files.has("files/F4/clip.mp4")).toBe(true);
+    expect(folder.files.has("files/F4/clip.MOV")).toBe(false);
   });
 
   it("marks a file that cannot be downloaded without failing the conversation", async () => {

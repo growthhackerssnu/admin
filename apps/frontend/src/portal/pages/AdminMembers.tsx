@@ -2,6 +2,8 @@ import { formatStamp } from "@/lib/date";
 import { NoAccess } from "@/components/ui/no-access";
 import { ArrowDownIcon, ArrowUpIcon, Check, ChevronsUpDown, CircleAlertIcon, Trash2, TriangleAlertIcon, XIcon } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
+import { PersonName } from "@/components/ui/person-avatar";
+import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,7 +16,6 @@ import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { WorkspaceTable } from "@/components/ui/workspace-table";
@@ -28,13 +29,13 @@ import {
   changeMemberRole,
   cohortToAlumni,
   deactivateMembers,
-  getMe,
   listAdminMembers,
   type AdminMember,
   type OpsRole,
   type OpsRoleAssignment,
   OPS_ROLE_LABEL,
 } from "../lib/api";
+import { useIsAdmin } from "../lib/useIsAdmin";
 import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft } from "../lib/opsRoles";
 import { useSession } from "../../lib/useSession";
 import { LoadingScreen } from "../../lib/LoadingScreen";
@@ -269,14 +270,17 @@ function MultiFilter({
   );
 }
 
+let membersCache: AdminMember[] | undefined;
+
 export function AdminMembers() {
   const session = useSession();
   const { confirm, dialog } = useConfirmation();
 
-  const [checking, setChecking] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [members, setMembers] = useState<AdminMember[]>();
+  const [loading, setLoading] = useState(!membersCache);
+  const [members, setMembersState] = useState<AdminMember[] | undefined>(membersCache);
+  // 탭을 오갈 때 지난 명단을 먼저 보여준다(깜빡임 방지). 바꾼 값도 같이 기억한다.
+  const setMembers: typeof setMembersState = (next) =>
+    setMembersState((prev) => (membersCache = typeof next === "function" ? next(prev) : next));
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -310,10 +314,13 @@ export function AdminMembers() {
   const opsSaveQueue = useRef<Promise<void>>(Promise.resolve());
 
   const token = session?.access_token;
+  const checked = useIsAdmin(token);
+  const isAdmin = checked === true;
+  const checking = checked === undefined;
 
   const load = useCallback(async () => {
     if (!token) return;
-    setLoading(true);
+    if (!membersCache) setLoading(true);
     setError(undefined);
     try {
       const result = await listAdminMembers(token);
@@ -326,21 +333,6 @@ export function AdminMembers() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
-
-  useEffect(() => {
-    if (!token) return;
-    (async () => {
-      setChecking(true);
-      try {
-        const me = await getMe(token);
-        setIsAdmin(me.role === "admin");
-      } catch {
-        setIsAdmin(false);
-      } finally {
-        setChecking(false);
-      }
-    })();
   }, [token]);
 
   useEffect(() => {
@@ -472,14 +464,14 @@ export function AdminMembers() {
     const sign = sort.order === "ascend" ? 1 : -1;
     visibleMembers.sort((a, b) => sign * compare(a, b));
   }
+  // 날짜 칸(가입일·최근 접속일)은 최신순부터, 나머지는 오름차순부터. 세 번째 누르면 정렬을 푼다.
   const toggleSort = (key: SortKey) =>
-    setSort((current) =>
-      current.key !== key || !current.order
-        ? { key, order: "ascend" }
-        : current.order === "ascend"
-          ? { key, order: "descend" }
-          : {},
-    );
+    setSort((current) => {
+      const first = key === "createdAt" || key === "lastLoginAt" ? "descend" : "ascend";
+      if (current.key !== key || !current.order) return { key, order: first };
+      if (current.order === first) return { key, order: first === "ascend" ? "descend" : "ascend" };
+      return {};
+    });
   const sortHeader = (key: SortKey, label: string) => {
     const order = sort.key === key ? sort.order : undefined;
     return (
@@ -709,13 +701,18 @@ export function AdminMembers() {
         <TableCell>
           <div>
             <div>
-              <PersonLink
-                avatar
-                name={m.displayName}
-                cohort={m.cohort}
-                personId={m.personId}
-                photo={m.photo}
-              />
+              {/* 관리자(공용 계정)는 사이드바 계정 줄처럼 GH 앱 아이콘 */}
+              {m.role === "admin" ? (
+                <PersonName name={m.displayName} photo={appIcon} size={24} />
+              ) : (
+                <PersonLink
+                  avatar
+                  name={m.displayName}
+                  cohort={m.cohort}
+                  personId={m.personId}
+                  photo={m.photo}
+                />
+              )}
             </div>
             <div className="meta">{m.email}</div>
           </div>
@@ -775,24 +772,25 @@ export function AdminMembers() {
     );
   }
 
-  // 운영팀 칸에 보이는 태그들.
+  // 운영팀 칸에 보이는 태그들 — 권한만 보여준다. 직책(회장·부회장·총무·팀장)은 옅은 주 색, 팀원은 회색.
+  // 같은 팀 팀장이면 팀원 칩은 숨긴다(팀장 권한이 팀원 권한을 포함한다 — 다음 기수 팀장이 지금은 팀원으로도 잡혀 있는 경우).
   function opsRolesView(opsRoles: AdminMember["opsRoles"], m: AdminMember) {
     // acting인데 직책이 비어 있으면 아직 직책을 지정하지 않은 회원이다.
     if (opsRoles.length === 0)
       return m.role === "acting" ? <Tag color="orange">미지정</Tag> : "—";
+    const leadTeams = new Set(opsRoles.filter((r) => r.opsRole.endsWith("_lead")).map((r) => r.opsRole.replace("_lead", "")));
+    const shown = opsRoles.filter((r) => !(r.opsRole.endsWith("_member") && leadTeams.has(r.opsRole.replace("_member", ""))));
+    const color = (role: OpsRole) => (OFFICE_ROLES.has(role) ? "blue" : "default");
     return (
-      <div className="flex flex-wrap gap-1">
-        {opsRoles.map((r) =>
+      <div className="flex flex-wrap gap-1.5">
+        {shown.map((r) =>
           // 직책의 기수는 그 사람의 기수다. 그핵드인 명단에 기수가 없는 사람이면 모른다.
           OFFICE_ROLES.has(r.opsRole) && !r.cohort ? (
             <Tag key={r.opsRole} color="orange">
               {OPS_ROLE_LABEL[r.opsRole]} · 기수 미지정
             </Tag>
           ) : (
-            <Tag
-              key={r.opsRole}
-              color={OFFICE_ROLES.has(r.opsRole) ? "blue" : "default"}
-            >
+            <Tag key={r.opsRole} color={color(r.opsRole)}>
               {opsRoleTitle(r)}
             </Tag>
           ),
@@ -906,7 +904,7 @@ export function AdminMembers() {
           {/* 처음 불러올 때만 스켈레톤. 저장 후 다시 불러올 땐 표를 그대로 두고 로딩만 표시한다 —
               표를 빼면 정렬·스크롤이 처음으로 돌아간다. */}
           {!members ? (
-            <Skeleton className="h-48" />
+            <LoadingScreen inline />
           ) : (
             <div aria-busy={loading || undefined} className={loading ? "pointer-events-none opacity-60" : undefined}>
               {/* 좁은 화면에선 표를 가로로 밀어서 본다(승인 큐와 같은 방식). */}

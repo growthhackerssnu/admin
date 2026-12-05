@@ -53,6 +53,8 @@ export interface Engagement {
   outreachId: string | null;
   stage: EngagementStage | "candidate";
   owner: Actor;
+  /** 담당자 모두(대표가 먼저). 예전 서버 응답엔 없을 수 있다. */
+  owners?: Actor[];
   counterpart: { id: string; name: string; title: string | null } | null;
   targetQuarter: string | null;
   targetQuarterId: string | null;
@@ -67,6 +69,9 @@ export interface Engagement {
   /** 노션 최근 상태. 앱에서 메모를 남기면 그 메모가 된다. */
   latestStatus: string | null;
   notionUrl: string | null;
+  /** 사전조사봇 결과(sales/PreResearchCard.tsx의 PreResearch). */
+  preResearch?: import("../../sales/PreResearchCard").PreResearch | null;
+  preResearchAt?: string | null;
   /** 마지막 노션 쓰기 실패 사유. 성공하면 null. */
   notionSyncError: string | null;
   /** 사전조사 담당자(노션 "사전조사 담당자"). */
@@ -155,6 +160,8 @@ export type EngagementPatch = Partial<{
   stage: EngagementStage;
   source: ManualSource;
   ownerId: string;
+  /** 담당자 여러 명(첫 사람이 대표). */
+  ownerIds: string[];
   counterpartContactId: string | null;
   targetQuarterId: string | null;
   startedAt: string;
@@ -187,6 +194,7 @@ export interface CrmApi {
   updateEngagement(id: string, patch: EngagementPatch): Promise<Engagement>;
   addActivity(engagementId: string, input: ActivityInput): Promise<Activity>;
   updateActivity(id: string, input: ActivityInput): Promise<Activity>;
+  deleteEngagement(id: string): Promise<void>;
   deleteActivity(id: string): Promise<void>;
   retryNotionSync(engagementId: string): Promise<Engagement>;
   notionStatus(fresh?: boolean): Promise<NotionPipelineStatus>;
@@ -231,6 +239,9 @@ export class LiveCrmApi implements CrmApi {
   }
   updateActivity(id: string, input: ActivityInput) {
     return this.send<Activity>(`/engagement-activities/${enc(id)}`, "PATCH", input);
+  }
+  async deleteEngagement(id: string) {
+    await this.send(`/engagements/${enc(id)}`, "DELETE");
   }
   async deleteActivity(id: string) {
     await this.send(`/engagement-activities/${enc(id)}`, "DELETE");

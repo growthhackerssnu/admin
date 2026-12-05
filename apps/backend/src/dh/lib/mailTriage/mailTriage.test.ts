@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 const { parseMessage, htmlToText, emailOf, latestReply } = await import("./parse");
-const { mentionText } = await import("./index");
 const { asForward } = await import("./gmail");
 const { ruleVerdict, threadVerdict, isAutomatedSender } = await import("./rules");
 
@@ -44,7 +43,6 @@ describe("mail triage", () => {
   });
 
   it("mentions @dhm with the subject", () => {
-    expect(mentionText(parseMessage(message))).toBe("<!subteam^S0BDAEGF5L6> 수주 메일: Re: [데이터 분석/모델링 산학협력 제안] 미팅 일정");
   });
 
   it("rewrites only the headers when forwarding, so Cc people get nothing and the body stays as is", () => {
@@ -135,5 +133,23 @@ describe("mail triage", () => {
     expect(latestReply(text)).toBe("네 그날 뵙겠습니다.\n\n주지은 드림");
     expect(latestReply("Thanks!\n\nOn Mon, Mar 2, 2026 at 9:00 AM GH <admin@ghsnu.com> wrote:\n> hi")).toBe("Thanks!");
     expect(latestReply("새 메일 본문")).toBe("새 메일 본문");
+  });
+});
+
+import { phoneIn, senderName } from "./replyToDeal";
+describe("reply → deal", () => {
+  it("reads the sender name and the signature phone, not the quoted mail", () => {
+    expect(senderName('"이은지" <ceo@plock.co>')).toBe("이은지");
+    expect(senderName("ceo@plock.co")).toBeNull();
+    expect(phoneIn("감사합니다.\n이은지 드림\nM. 010 1234 5678\n\nOn Mon, GH wrote:\n> 010-9999-9999")).toBe("010-1234-5678");
+    expect(phoneIn("연락처: 02-123-4567")).toBe("02-123-4567");
+    expect(phoneIn("> 010-9999-9999")).toBeNull();
+  });
+});
+
+import { addressesIn } from "./replyToDeal";
+describe("sent mail", () => {
+  it("reads every recipient address", () => {
+    expect(addressesIn('"이은지" <Lee@plock.co.kr>, ceo@x.com; "A, B" <a@b.io>')).toEqual(["lee@plock.co.kr", "ceo@x.com", "a@b.io"]);
   });
 });

@@ -7,14 +7,81 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PersonSelect } from "@/components/ui/person-select";
+import { RoundAvatar } from "@/components/ui/person-avatar";
+import { ChipPicker } from "../../projects/components/ChipPicker";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { ProjectCreateForm } from "../../projects/components/ProjectCreateForm";
 import { createProject } from "../../projects/api";
 import type { Actor } from "../listup/review/contracts";
-import { localDateTime } from "../listup/review/crm";
+import { localDate, localDateTime } from "../listup/review/crm";
 import { columnLabels, lostReasonLabels, type LostReason, type MoveInput, type SalesColumn } from "./salesApi";
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+const monthsLater = (months: number) => {
+  const d = new Date();
+  d.setMonth(d.getMonth() + months);
+  return localDate(d);
+};
+
+/** 재연락 알림: 날짜(1·3·6개월 뒤 빠른 선택). 그날 아침 대외협력팀장에게 슬랙 DM이 간다. */
+export function RecontactDialog({ open, company, initial, onClose, onSubmit }: {
+  open: boolean;
+  company: string;
+  initial: string | null;
+  onClose: () => void;
+  onSubmit: (date: string) => Promise<void>;
+}) {
+  const [date, setDate] = useState(initial ?? monthsLater(3));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (open) {
+      setDate(initial ?? monthsLater(3));
+      setError("");
+    }
+  }, [open, initial]);
+  const submit = async () => {
+    if (pending || !date) return;
+    setPending(true);
+    try {
+      await onSubmit(date);
+      onClose();
+    } catch (e) {
+      setError(message(e, "저장하지 못했습니다."));
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && !pending && onClose()}>
+      <DialogContent className="ds-workspace crm-dialog">
+        <DialogHeader>
+          <DialogTitle>{company} 재연락 알림</DialogTitle>
+          <DialogDescription>그날까지 재컨택할 곳에 다시 뜨지 않고, 그날 아침 대외협력팀장에게 슬랙으로 알려요.</DialogDescription>
+        </DialogHeader>
+        <form className="crm-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          {error && <WorkspaceError message={error} />}
+          <Field>
+            <FieldLabel htmlFor="sales-recontact-on" required>날짜</FieldLabel>
+            <div className="sales-recontact-presets">
+              {[1, 3, 6].map((m) => (
+                <Button key={m} type="button" size="sm" variant={date === monthsLater(m) ? "default" : "outline"} onClick={() => setDate(monthsLater(m))}>
+                  {m}개월 뒤
+                </Button>
+              ))}
+            </div>
+            <Input id="sales-recontact-on" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={pending} onClick={onClose}>취소</Button>
+            <Button type="submit" disabled={pending || !date}>알림 걸기</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 /** 다음 할 일 + 날짜. 완료(지금 할 일을 기록으로 남김)와 다음 할 일 정하기가 같이 쓴다. */
 export function NextActionDialog({
@@ -119,7 +186,7 @@ export function MoveDialog({
   if (!column) return null;
   const lost = column === "lost";
   const needsMeeting = column === "meeting" && !hasFutureMeeting;
-  const valid = lost ? Boolean(form.lostReason) : (!needsMeeting || form.meetingAt) && form.action.trim() && form.dueDate;
+  const valid = lost ? Boolean(form.lostReason) : !needsMeeting || Boolean(form.meetingAt);
   const submit = async () => {
     if (pending || !valid) return;
     setPending(true);
@@ -127,12 +194,7 @@ export function MoveDialog({
       await onSubmit(
         lost
           ? { column, lostReason: form.lostReason as LostReason, recontactOn: form.recontactOn || null }
-          : {
-              column,
-              nextAction: form.action.trim(),
-              nextActionDueDate: form.dueDate,
-              ...(form.meetingAt ? { meetingAt: new Date(form.meetingAt).toISOString() } : {}),
-            },
+          : { column, ...(form.meetingAt ? { meetingAt: new Date(form.meetingAt).toISOString() } : {}) },
       );
       onClose();
     } catch (e) {
@@ -151,7 +213,9 @@ export function MoveDialog({
               ? "사유와 재연락 시점을 남기면 다음 기수의 재연락 목록으로 넘어가요. 노션 최근 상태에도 사유가 붙어요."
               : column === "after" && hasFutureMeeting
                 ? "남아 있던 미팅은 지금 끝난 것으로 기록해요."
-                : "옮긴 뒤 할 일과 날짜를 정해 주세요."}
+                : column === "meeting"
+                  ? "미팅 일시를 적어 주세요."
+                  : "이 단계로 옮겨요."}
           </DialogDescription>
         </DialogHeader>
         <form className="crm-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
@@ -182,14 +246,6 @@ export function MoveDialog({
                   <Input id="sales-meeting" type="datetime-local" min={localDateTime()} value={form.meetingAt} onChange={(e) => setForm({ ...form, meetingAt: e.target.value })} />
                 </Field>
               )}
-              <Field>
-                <FieldLabel htmlFor="sales-move-next" required>다음 할 일</FieldLabel>
-                <Input id="sales-move-next" maxLength={500} value={form.action} onChange={(e) => setForm({ ...form, action: e.target.value })} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="sales-move-due" required>날짜</FieldLabel>
-                <Input id="sales-move-due" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
-              </Field>
             </>
           )}
           <DialogFooter>
@@ -218,29 +274,44 @@ export function AssignDialog({
   kind: "owner" | "researcher";
   company: string;
   members: Actor[];
-  current: Actor | null;
+  /** 지금 배정된 사람(담당자는 여러 명, 첫 사람이 대표). */
+  current: Actor[];
   onClose: () => void;
-  onSubmit: (memberId: string) => Promise<void>;
+  onSubmit: (memberIds: string[]) => Promise<void>;
 }) {
-  const [value, setValue] = useState<string | null>(current?.id ?? null);
+  const currentIds = current.map((c) => c.id).join();
+  const [ids, setIds] = useState<string[]>(current.map((c) => c.id));
   const [pending, setPending] = useState(false);
-  useEffect(() => { if (open) setValue(current?.id ?? null); }, [open, current?.id]);
+  useEffect(() => { if (open) setIds(currentIds ? currentIds.split(",") : []); }, [open, currentIds]);
   const label = kind === "owner" ? "담당자" : "사전조사 담당자";
   // 예전 팀원이 맡고 있으면 이름은 보이게 둔다(다시 고를 수는 없다).
-  const people = current && !members.some((m) => m.id === current.id) ? [current, ...members] : members;
-  const changed = Boolean(value) && value !== current?.id;
+  const people = [...current.filter((c) => !members.some((m) => m.id === c.id)), ...members];
+  const value = ids[0] ?? null;
+  const changed = ids.length > 0 && ids.join() !== currentIds;
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !pending && onClose()}>
       <DialogContent className="ds-workspace crm-dialog">
         <DialogHeader>
           <DialogTitle>{company} {label}</DialogTitle>
           <DialogDescription>
-            {kind === "owner" ? "이 컨택을 끝까지 챙길 사람이에요." : "미팅 전에 사전조사 템플릿을 채울 사람이에요."} 지금 대외협력 팀원(팀장 포함) 중에서 골라요.
+            {kind === "owner" ? "이 컨택을 끝까지 챙길 사람들이에요. 여러 명이면 첫 사람이 대표예요." : "미팅 전에 사전조사 템플릿을 채울 사람이에요."} 지금 대외협력 팀원(팀장 포함) 중에서 골라요.
           </DialogDescription>
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="sales-assignee" required>{label}</FieldLabel>
-          <PersonSelect id="sales-assignee" value={value} onChange={setValue} people={people} emptyText="고를 수 있는 대외협력 팀원이 없어요" />
+          {kind === "owner" ? (
+            <ChipPicker
+              id="sales-assignee"
+              options={people.map((p) => ({ value: p.id, label: p.name, avatar: <RoundAvatar src={p.photo} name={p.name} size={20} /> }))}
+              value={ids}
+              onChange={setIds}
+              max={10}
+              placeholder="이름으로 검색"
+              emptyText="고를 수 있는 대외협력 팀원이 없어요"
+            />
+          ) : (
+            <PersonSelect id="sales-assignee" value={value} onChange={(v) => setIds(v ? [v] : [])} people={people} emptyText="고를 수 있는 대외협력 팀원이 없어요" />
+          )}
         </Field>
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={onClose}>취소</Button>
@@ -249,7 +320,7 @@ export function AssignDialog({
             onClick={async () => {
               setPending(true);
               try {
-                await onSubmit(value!);
+                await onSubmit(ids);
                 onClose();
               } catch (e) {
                 toast.error(message(e, "배정하지 못했습니다."));

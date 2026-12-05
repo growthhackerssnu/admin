@@ -16,7 +16,7 @@ export type PastContact = {
 export type PastProjectRow = { companyId: string; companyName: string; season: string | null; contactId: string | null };
 
 export type RecontactItem = {
-  company: { id: string; name: string };
+  company: { id: string; name: string; domain?: string | null };
   last: string | null;
   reason: "project" | "meeting" | "reply";
   counterpart: { contactId: string; name: string; email: string | null } | null;

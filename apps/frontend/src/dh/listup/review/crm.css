@@ -130,11 +130,13 @@
   font-size: var(--ds-type-caption);
   cursor: pointer;
 }
+/* 고른 칩: 다른 화면 필터 칩(수주 관리·채점 배정)과 같은 연한 파랑 */
 .crm-type-toggle button[aria-pressed="true"],
 .crm-chips button[aria-pressed="true"] {
-  border-color: var(--ds-text-strong);
-  background: var(--ds-text-strong);
-  color: var(--background);
+  border-color: var(--ds-surface-selected-border);
+  background: var(--ds-surface-selected);
+  color: var(--ds-text-strong);
+  font-weight: 600;
 }
 .crm-merge-preview {
   padding: var(--layout-control-gap);

@@ -118,20 +118,13 @@ export default function SettingsView() {
 
   return (
     <div className="nut-settings">
-      <p className="nut-claims__intro">
-        예산 계산에 쓰는 인원과 단가입니다. 값을 바꾸면 그 값을 쓰는 예산이 바로
-        다시 계산됩니다.
-        {canEdit ? "" : " 수정은 총무와 관리자만 할 수 있습니다."}
-      </p>
+      {!canEdit && <p className="nut-claims__intro">수정은 총무와 관리자만 할 수 있습니다.</p>}
 
       {grid && (
         <section className="nut-panel" aria-labelledby="headcount">
           <header className="nut-panel__head">
             <div>
               <h2 id="headcount">운영팀 인원</h2>
-              <p className="nut-panel__sub">
-                기수별 총원과 프로젝트 참여 인원은 여기서 자동으로 계산됩니다.
-              </p>
             </div>
           </header>
           <table className="nut-headcount">
@@ -203,7 +196,7 @@ export default function SettingsView() {
                   )
                   .map((item) => (
                     <li key={item.id}>
-                      <span>{item.label} (자동 계산)</span>
+                      <span>{item.label}</span>
                       <strong>{format(item.value, item.unit)}</strong>
                     </li>
                   ))}
@@ -259,7 +252,7 @@ function SettingRow({
           </span>
         ) : (
           <span className="nut-setting__uses">
-            아직 이 값을 쓰는 예산이 없습니다.
+            아직 이 값을 쓰는 예산이 없어요.
           </span>
         )}
       </div>

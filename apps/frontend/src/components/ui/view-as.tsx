@@ -12,6 +12,9 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
 import "./view-as.css";
@@ -29,7 +32,7 @@ const ROLE_NAME = { acting: "액팅", alumni: "알럼나이", admin: "관리자"
 const memberLabel = (m: AdminMember) => `${m.displayName}${m.cohort ? ` (${m.cohort}기)` : ""}`;
 
 /** 특정 회원으로 보기: 활성 액팅·알럼나이 회원을 이름·기수·직책으로 찾아 고른다(admin 계정은 뺀다). */
-function MemberPicker({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function MemberPicker({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const session = useSession();
   const [members, setMembers] = useState<AdminMember[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,37 +83,31 @@ function MemberPicker({ open, onOpenChange }: { open: boolean; onOpenChange: (op
   );
 }
 
-/** admin 사이드바 맨 아래 계정 줄에 마우스를 올리면(또는 키보드로 들어가면) 그 위에 뜨는 "다른 권한으로 보기".
- * 사이드바 탭과 헷갈리지 않게 탭이 아닌 작은 떠 있는 버튼 모양이다(view-as.css .view-as-hover). */
-export function ViewAsHover() {
-  const [picking, setPicking] = useState(false);
+/** 계정 메뉴(사이드바 아래 GH) 안의 "다른 권한으로 보기" 하위 메뉴 — 진짜 admin만.
+ * 예전엔 계정 줄 위에 떠 있는 버튼이라 마우스를 올리면 사이드바 메뉴(슬랙 백업 등)를 가렸다. 회원 고르기 창은 onPickMember로 연다. */
+export function ViewAsSubMenu({ onPickMember }: { onPickMember: () => void }) {
   return (
-    <div className="view-as-hover">
-      <MemberPicker open={picking} onOpenChange={setPicking} />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type="button">
-            <Eye size={14} aria-hidden />
-            <span>다른 권한으로 보기</span>
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="top" align="start">
-          {VIEW_AS_OPTIONS.map((option) => (
-            <DropdownMenuItem key={option.value} onSelect={() => setViewAs(option.value)}>
-              {optionLabel(option)}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setPicking(true)}>
-            <UserSearch aria-hidden />
-            <span className="view-as-option">
-              <strong>특정 회원으로 보기…</strong>
-              <small>액팅·알럼나이 중 한 명을 골라 그 사람으로 봅니다</small>
-            </span>
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <Eye aria-hidden />
+        다른 권한으로 보기
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        {VIEW_AS_OPTIONS.map((option) => (
+          <DropdownMenuItem key={option.value} onSelect={() => setViewAs(option.value)}>
+            {optionLabel(option)}
           </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onPickMember}>
+          <UserSearch aria-hidden />
+          <span className="view-as-option">
+            <strong>특정 회원으로 보기…</strong>
+            <small>액팅·알럼나이 중 한 명을 골라 그 사람으로 봅니다</small>
+          </span>
+        </DropdownMenuItem>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }
 

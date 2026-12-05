@@ -23,20 +23,6 @@
 .sales-danger-button { color: var(--sales-danger); border-color: color-mix(in srgb, var(--sales-danger) 45%, var(--border)); }
 
 /* 탭(NUT 화면 탭과 같은 밑줄 탭) */
-.sales-tabs { display: flex; gap: var(--ds-space-6); border-bottom: 1px solid var(--ds-gray-200); overflow-x: auto; }
-.sales-tab {
-  position: relative; display: inline-flex; align-items: center; gap: var(--ds-space-2);
-  padding: var(--ds-space-3) 0; color: var(--ds-gray-700) !important; font-size: var(--ds-type-body-2); font-weight: 500;
-  white-space: nowrap; text-decoration: none; transition: color 150ms ease-out;
-}
-.sales-tab:hover, .sales-tab[aria-current="page"] { color: var(--ds-text-strong) !important; }
-.sales-tab[aria-current="page"] { font-weight: 600; }
-.sales-tab[aria-current="page"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--ds-action-primary); }
-.sales-tab:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; border-radius: var(--ds-radius-xs); }
-.sales-tab-badge {
-  min-width: 20px; padding: 0 6px; border-radius: var(--ds-radius-md); background: var(--ds-action-primary); color: var(--primary-foreground);
-  font-size: var(--ds-type-caption); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums;
-}
 
 /* 카드(NUT 패널과 같은 선·모서리) */
 .sales-card {
@@ -49,9 +35,15 @@
 .sales-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: var(--layout-field-gap); }
 .sales-side-card { display: flex; flex-direction: column; gap: var(--layout-label-gap); padding: var(--ds-space-4) var(--ds-space-5); }
 /* 앱 셸의 h2·h1 크기(layout.css)보다 이 화면의 크기가 이기도록 셸 선택자를 앞에 붙인다. */
-.app-shell-layout .app-shell-content .sales-page h2 { margin: 0; font-size: var(--ds-type-subtitle-1); font-weight: 700; line-height: 1.4; color: var(--ds-text-strong); }
+.app-shell-layout .app-shell-content .sales-page h2 { margin: 0; font-size: var(--ds-type-subtitle-1); font-weight: 600; line-height: 1.4; color: var(--ds-text-strong); }
 .app-shell-layout .app-shell-content .sales-page .sales-column h2 { font-size: var(--ds-type-body-2); font-weight: 600; }
 .sales-side-card > .sales-muted { margin: 0; }
+/* 옆 카드의 작은 동작 단추(바꾸기·정하기): 카드 폭으로 늘이지 않고 글자만큼. */
+.sales-side-card > .sales-side-action, .sales-side-card > button[data-slot="button"] { align-self: flex-start; }
+.sales-counterpart-menu { min-width: 220px; }
+.sales-counterpart-option { display: flex; flex-direction: column; line-height: 1.35; }
+.sales-counterpart-option b { font-weight: 500; }
+.sales-counterpart-option small { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .sales-side-card .sales-muted, .sales-side-card a { overflow-wrap: anywhere; }
 
 /* 시즌 고르기: 이전·다음 + 드롭다운(시즌 수와 상관없이 같은 폭) */
@@ -74,7 +66,7 @@
 .sales-bar { display: flex; height: 8px; overflow: hidden; border-radius: var(--ds-radius-xs); background: var(--ds-gray-200); }
 .sales-bar-won { background: var(--ds-action-primary); }
 .sales-bar-likely { background: color-mix(in srgb, var(--ds-action-primary) 35%, var(--ds-gray-200)); }
-.sales-funnel { flex: 1 1 480px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ds-space-4); margin: 0; }
+.sales-funnel { flex: 1 1 480px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ds-space-4); margin: 0; }
 .sales-funnel > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sales-funnel dt { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .sales-funnel dd { margin: 0; color: var(--ds-text-strong); font-size: var(--ds-type-headline-6); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -127,7 +119,7 @@
 .sales-filter { height: 30px; padding: 0 10px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); color: var(--ds-gray-700); font: inherit; font-size: var(--ds-type-caption); cursor: pointer; }
 .sales-filter[aria-pressed="true"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); font-weight: 600; }
 .sales-pipeline-page > .sales-muted { margin: 0; }
-.sales-board { display: grid; grid-template-columns: repeat(4, minmax(232px, 1fr)) minmax(176px, 196px); gap: var(--ds-space-3); overflow-x: auto; padding-bottom: var(--ds-space-1); align-items: start; }
+.sales-board { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)) minmax(176px, 196px); gap: var(--ds-space-3); overflow-x: auto; padding-bottom: var(--ds-space-1); align-items: start; }
 .sales-column { display: flex; flex-direction: column; gap: var(--layout-label-gap); min-width: 0; padding: var(--ds-space-3); border-radius: var(--radius); background: var(--ds-surface-canvas); border: 1px solid var(--ds-gray-200); outline: 2px dashed transparent; outline-offset: -2px; transition: outline-color 120ms ease, background 120ms ease; }
 .sales-column[data-drop] { outline-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); }
 /* 칸 머리는 한 줄: 이름·개수 · (i) 할 일 설명(툴팁) · 평균 날수. 설명 문단이 카드를 밀어내지 않는다. */
@@ -180,25 +172,33 @@
 .sales-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .sales-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 우선순위 고르기: 상태 배지와 같은 높이·모서리의 작은 선택 단추. 1·2는 진하게, 4·5는 흐리게. */
-.sales-page .sales-priority[data-slot="select-trigger"],
-.cp-page .sales-priority[data-slot="select-trigger"],
+/* 우선순위: 노션 선택 속성처럼 화살표 없는 알약. 누르면 바로 아래에 선택지(같은 알약)가 뜬다. 1·2는 파랑, 나머지는 회색 한 계열. */
 .sales-priority[data-slot="select-trigger"] {
-  width: auto; flex: none; height: 28px; gap: 4px; padding: 0 6px 0 8px; border-color: var(--ds-gray-200); border-radius: var(--radius-sm);
-  background: var(--background); box-shadow: none; color: var(--ds-gray-800); font-size: var(--ds-type-caption); font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  width: auto; flex: none; height: 24px; gap: 0; padding: 0 10px; border: 0; border-radius: 999px;
+  background: var(--ds-gray-100); box-shadow: none; color: var(--ds-gray-800);
+  font-size: var(--ds-type-caption); font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
 }
-/* 카드·줄 안에서는 작은 태그: 정해졌으면 옅은 테두리, 미정이면 테두리 없이 흐린 글씨. 누르면 드롭다운. */
-.sales-priority[data-slot="select-trigger"][data-compact] { height: 22px; padding: 0 4px 0 6px; gap: 2px; }
-.sales-priority[data-compact] svg { width: 12px; height: 12px; opacity: 0; transition: opacity 120ms ease-out; }
-.sales-priority[data-compact]:hover svg, .sales-priority[data-compact]:focus-visible svg, .sales-priority[data-compact][data-state="open"] svg { opacity: 1; }
-.sales-priority[data-slot="select-trigger"][data-compact][data-level="none"] { border-color: transparent; background: transparent; padding-left: 2px; }
-.sales-priority[data-slot="select-trigger"]:hover { border-color: var(--ds-gray-400); }
+.sales-priority[data-slot="select-trigger"] > svg { display: none; }
+.sales-priority[data-slot="select-trigger"][data-compact] { height: 22px; padding: 0 8px; }
+.sales-priority[data-slot="select-trigger"]:hover,
+.sales-priority[data-slot="select-trigger"][data-state="open"] { box-shadow: 0 0 0 1px var(--ds-gray-300); }
 .sales-priority[data-slot="select-trigger"][data-level="1"],
-.sales-priority[data-slot="select-trigger"][data-level="2"] { color: var(--ds-text-strong); border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); }
+.sales-priority[data-slot="select-trigger"][data-level="2"],
+.sales-priority-pill[data-level="1"], .sales-priority-pill[data-level="2"] {
+  color: var(--ds-action-primary); background: color-mix(in srgb, var(--ds-action-primary) 12%, var(--background));
+}
 .sales-priority[data-slot="select-trigger"][data-level="4"],
 .sales-priority[data-slot="select-trigger"][data-level="5"],
-.sales-priority[data-slot="select-trigger"][data-level="none"] { color: var(--ds-gray-600); font-weight: 500; }
+.sales-priority[data-slot="select-trigger"][data-level="none"],
+.sales-priority-pill[data-level="4"], .sales-priority-pill[data-level="5"], .sales-priority-pill[data-level="none"] { color: var(--ds-gray-600); font-weight: 500; }
+.sales-priority[data-slot="select-trigger"][data-compact][data-level="none"] { background: transparent; }
+.sales-priority-menu { min-width: 180px; }
+.sales-priority-menu [data-slot="select-item"] { padding-block: 4px; }
+.sales-priority-pill {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px;
+  background: var(--ds-gray-100); color: var(--ds-gray-800); font-size: var(--ds-type-caption); font-weight: 600;
+}
 
 /* 파이프라인 도구 줄: 보기(시즌 보드 / 기업 목록) · 검색 · 빠른 필터 · 담당자 */
 .sales-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap) var(--ds-space-3); min-width: 0; }
@@ -248,6 +248,12 @@
 .sales-steps li { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); color: var(--ds-gray-600); font-size: var(--ds-type-caption); min-width: 0; }
 .sales-steps li strong { font-size: var(--ds-type-body-2); font-weight: 600; overflow-wrap: anywhere; }
 .sales-steps li[data-state="done"] { color: var(--ds-gray-800); }
+/* 단계 칸 전체가 버튼(눌러 그 단계로 옮긴다). 지금 단계는 누를 수 없다. */
+.sales-steps li { position: relative; }
+.sales-step-button { position: absolute; inset: 0; border-radius: inherit; background: none; border: 0; cursor: pointer; }
+.sales-step-button:disabled { cursor: default; }
+.sales-steps li:has(.sales-step-button:not(:disabled):hover) { border-color: var(--ds-gray-400); }
+.sales-step-button:focus-visible { outline: 2px solid var(--ds-action-primary); outline-offset: 2px; }
 .sales-steps li[data-state="done"] strong { color: var(--ds-text-strong); }
 .sales-steps li[data-state="current"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); }
 .sales-next { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-5); }
@@ -272,7 +278,7 @@
   .sales-goal { padding: var(--ds-space-4); gap: var(--ds-space-4); }
   .sales-row, .sales-queue-head { padding-inline: var(--ds-space-4); }
   .sales-steps { grid-template-columns: repeat(5, minmax(96px, 1fr)); overflow-x: auto; }
-  .sales-board { grid-template-columns: repeat(5, minmax(240px, 82vw)); scroll-snap-type: x mandatory; }
+  .sales-board { grid-template-columns: repeat(6, minmax(240px, 82vw)); scroll-snap-type: x mandatory; }
   .sales-column { scroll-snap-align: start; }
 }
 
@@ -311,8 +317,28 @@
 /* 재컨택할 곳: 한 줄에 기업 · 접점 · 지난 담당자 · 버튼. */
 .sales-recontact { display: flex; flex-direction: column; gap: 0; padding: var(--ds-space-5) var(--ds-space-6); }
 .sales-recontact > p { margin: 0 0 var(--layout-control-gap); }
-.sales-recontact-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; align-items: center; gap: var(--layout-group-gap); padding: var(--ds-space-3) 0; border-top: 1px solid var(--ds-gray-200); }
-@media (max-width: 720px) {
-  .sales-recontact-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .sales-recontact-row > span { grid-column: 1; }
-}
+.sales-recontact-group { padding-top: var(--ds-space-4); }
+.sales-recontact-group h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--ds-text-strong); font-size: var(--ds-type-body-1, 15px); font-weight: 600; }
+.sales-recontact-group h3 span { color: var(--ds-gray-600); font-size: var(--ds-type-caption); font-weight: 500; }
+.sales-recontact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.sales-recontact-card { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius); background: var(--background); transition: border-color 120ms ease-out; }
+.sales-recontact-card:hover { border-color: var(--ds-gray-400); }
+.sales-recontact-body { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.sales-recontact-body strong { color: var(--ds-text-strong); font-size: var(--ds-type-body-2); font-weight: 600; }
+.sales-recontact-meta { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.sales-recontact-reason { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--ds-gray-100); color: var(--ds-gray-800); font-weight: 600; }
+.sales-recontact-reason[data-reason="project"] { color: var(--ds-action-primary); background: color-mix(in srgb, var(--ds-action-primary) 12%, var(--background)); }
+
+/* 사전조사 카드의 "상세 보기"(사전조사봇). 위 대협봇 요약과 같은 글자 크기·간격. */
+.cp-detail { margin-top: var(--ds-space-3); padding-top: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); }
+.sales-pre { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.sales-pre-head { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; }
+.sales-pre-head > button { margin-left: auto; }
+.sales-pre-body { display: flex; flex-direction: column; gap: var(--ds-space-2); font-size: var(--ds-type-body); line-height: 1.65; }
+.sales-pre-body h3 { margin: var(--ds-space-3) 0 0; font-size: var(--ds-type-body); font-weight: 600; color: var(--ds-text-strong); }
+.sales-pre-body ul, .sales-pre-body ol { margin: 0; padding-left: 1.25em; display: flex; flex-direction: column; gap: 4px; }
+.sales-pre-body ul { list-style: disc; }
+.sales-pre-body ol { list-style: decimal; }
+.sales-pre-body p { margin: 0; }
+.sales-pre-idea { display: flex; flex-direction: column; gap: 4px; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--radius-md); background: var(--ds-gray-100); }
+.sales-recontact-presets { display: flex; gap: 6px; margin-bottom: 6px; }

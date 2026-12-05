@@ -7,16 +7,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
-import { ArrowLeftRight, LogOut, Monitor, Moon, Snowflake, Sun, UserRoundCog } from "lucide-react";
+import { ArrowLeftRight, LogOut, Moon, Snowflake, Sun, UserRoundCog } from "lucide-react";
 import type { Role } from "@dhbot/ui-shell";
-import { useTheme, type ThemePreference } from "@/lib/theme";
+import { useTheme, type ResolvedTheme } from "@/lib/theme";
 import { useChristmas } from "@/lib/season";
 import {
   SidebarMenu,
   SidebarMenuItem,
 } from "./sidebar";
 import { RoundAvatar } from "./person-avatar";
-import { ViewAsHover } from "./view-as";
+import { MemberPicker, ViewAsSubMenu } from "./view-as";
 import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
 import "./sidebar-account.css";
 
@@ -26,10 +26,9 @@ const ROLE_LABEL: Record<Role, string> = {
   alumni: "알럼나이",
 };
 
-const THEMES: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
+const THEMES: { value: ResolvedTheme; label: string; Icon: typeof Sun }[] = [
   { value: "light", label: "라이트", Icon: Sun },
   { value: "dark", label: "다크", Icon: Moon },
-  { value: "system", label: "시스템", Icon: Monitor },
 ];
 
 // supabase는 여기서 불러오지 않고 쓸 때 불러온다 — 사이드바를 그리는 테스트·개발 화면이
@@ -46,9 +45,12 @@ type Profile = Pick<Account, "photo" | "titles"> & { name?: string | null };
 
 // 그핵드인 이름·사진·직책은 사람마다 한 번만 읽는다(사이드바는 화면마다 다시 그려진다).
 let profileCache: { userId: string; value: Promise<Profile> } | undefined;
+// 마지막으로 그린 계정 줄. 탭을 옮기면 사이드바가 새로 그려지는데, 빈 칸("내 계정")에서 시작하면 깜빡인다.
+let lastAccount: Account | undefined;
 
 export function useAccount() {
-  const [account, setAccount] = useState<Account>();
+  const [account, setAccountState] = useState<Account | undefined>(lastAccount);
+  const setAccount = (next: Account) => setAccountState((lastAccount = next));
   useEffect(() => {
     let alive = true;
     loadSupabase()
@@ -60,7 +62,7 @@ export function useAccount() {
         const meta = user.user_metadata as { full_name?: string; name?: string };
         const email = user.email ?? "";
         const googleName = shortName(meta.full_name ?? meta.name ?? email);
-        setAccount({ name: googleName, email });
+        if (lastAccount?.email !== email) setAccount({ name: googleName, email });
         if (profileCache?.userId !== user.id)
           profileCache = {
             userId: user.id,
@@ -124,17 +126,19 @@ async function switchToOtherAccount() {
 /** 사이드바 맨 아래 한 줄: 로그인한 계정 · 화면 테마 · 로그아웃. 모든 앱 화면이 같은 자리에서 쓴다. */
 export function SidebarAccount({ role }: { role: Role }) {
   const account = useAccount();
+  const [pickingMember, setPickingMember] = useState(false);
   const others = useOtherAccounts(account?.email);
-  const { preference, setPreference } = useTheme();
-  const index = Math.max(0, THEMES.findIndex((t) => t.value === preference));
-  const current = THEMES[index]!;
-  const next = THEMES[(index + 1) % THEMES.length]!;
+  // 누를 때마다 지금 보이는 것의 반대로(라이트 ↔ 다크). 예전엔 라이트 → 다크 → 시스템을 돌아서,
+  // OS가 다크면 다크 → 시스템이 화면상 그대로라 두 번 눌러야 바뀌었다. 처음(아무것도 안 고름)은 시스템을 따른다.
+  const { resolved, setPreference } = useTheme();
+  const current = THEMES.find((t) => t.value === resolved)!;
+  const next = THEMES.find((t) => t.value !== resolved)!;
   const christmas = useChristmas();
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>
-        {/* 진짜 admin만: 계정 줄 위에 "다른 권한으로 보기"(다른 권한으로 보는 중이면 role이 바뀌어 안 보이고, 화면 아래 막대로 돌아간다). */}
-        {role === "admin" && <ViewAsHover />}
+        {/* 진짜 admin만: 계정 메뉴 안의 "다른 권한으로 보기"에서 고른 회원 찾기 창(다른 권한으로 보는 중이면 role이 바뀌어 안 보이고, 화면 아래 막대로 돌아간다). */}
+        {role === "admin" && <MemberPicker open={pickingMember} onOpenChange={setPickingMember} />}
         <div className="ds-account">
           {/* 계정(아바타·이름)을 누르면 메뉴: 지금 이메일 · 다른 계정으로 로그인 · 로그아웃. */}
           <DropdownMenu>
@@ -175,13 +179,20 @@ export function SidebarAccount({ role }: { role: Role }) {
                 <UserRoundCog aria-hidden />
                 {others.length ? "다른 계정 추가" : "다른 계정으로 로그인"}
               </DropdownMenuItem>
+              {role === "admin" && (
+                <>
+                  <DropdownMenuSeparator />
+                  <ViewAsSubMenu onPickMember={() => setPickingMember(true)} />
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuItem onSelect={() => void logout()}>
                 <LogOut aria-hidden />
                 로그아웃
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* 사이드바 아래쪽 자리를 아끼려고 테마·로그아웃은 아이콘 버튼 두 개로 둔다. 테마는 누를 때마다 라이트 → 다크 → 시스템. */}
+          {/* 사이드바 아래쪽 자리를 아끼려고 테마·로그아웃은 아이콘 버튼 두 개로 둔다. 테마는 누를 때마다 라이트 ↔ 다크. */}
           <button
             type="button"
             className="ds-account__icon"

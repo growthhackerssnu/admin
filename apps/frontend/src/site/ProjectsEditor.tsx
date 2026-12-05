@@ -85,7 +85,7 @@ function SearchSelect({
           <Command>
             <CommandInput aria-label="검색" placeholder="검색" />
             <CommandList>
-              <CommandEmpty>검색 결과가 없습니다.</CommandEmpty>
+              <CommandEmpty>검색 결과가 없어요.</CommandEmpty>
               <CommandGroup>
                 {options.map((o) => (
                   <CommandItem

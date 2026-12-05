@@ -13,7 +13,9 @@
   --ds-brand-900: #e9f2ec;
   --ds-surface-selected: #e9f2ec;
   --ds-surface-selected-border: #c6dccd;
-  --ds-info-foreground: #1b603c;
+  /* 주 색이 초록이 되면 정보(파랑) 칩과 완료(초록) 칩이 같은 색이 된다. 정보 칩은 장식 금색으로 옮겨 셋(초록·금·빨강)을 나눈다. */
+  --ds-info: #c9a227;
+  --ds-info-foreground: #7a5c00;
 }
 :root[data-season="christmas"][data-theme="dark"] {
   --ds-brand-0: #f4faf6;
@@ -32,7 +34,8 @@
   --ds-surface-selected: #16291f;
   --ds-surface-selected-border: #285039;
   --sidebar-accent: rgba(130, 184, 152, 0.14);
-  --ds-info-foreground: #9cc9ad;
+  --ds-info: #d8b44a;
+  --ds-info-foreground: #e2c46e;
 }
 
 /* GH 앱 아이콘(파랑)도 초록으로. */
@@ -74,3 +77,5 @@
     radial-gradient(48% 48% at 8% 92%, rgb(242 182 50 / 0.12), transparent 72%),
     linear-gradient(155deg, var(--ds-brand-100) 0%, var(--ds-brand-200) 55%, var(--ds-brand-300) 100%);
 }
+
+/* 슬랙 백업 사이드바도 테마 색을 따른다(라이트 값 그대로 짙게). */

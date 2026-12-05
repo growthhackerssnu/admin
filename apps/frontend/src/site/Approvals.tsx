@@ -1,6 +1,6 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { TriangleAlertIcon } from "lucide-react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { AdminQueue } from "../hr/pages/AdminQueue";
 import { fetchProjectRequests, type ProjectRequest } from "./api";
@@ -31,7 +31,7 @@ export function ProjectChanges({ onPendingCount }: { onPendingCount?: (count: nu
         <AlertTitle>{error}</AlertTitle>
       </Alert>
     );
-  if (!requests) return <Skeleton className="h-24" />;
+  if (!requests) return <LoadingScreen inline />;
   return (
     <ProjectRequests
       requests={requests}

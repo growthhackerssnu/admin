@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Tabs as TabsPrimitive } from "radix-ui"
 import { cn } from "cn"
+import { useTabIndicator } from "@/lib/useTabIndicator"
 
 function Tabs({
   className,
@@ -19,13 +20,16 @@ function TabsList({
   className,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List>) {
+  // 고른 탭 밑줄이 미끄러져 간다(lib/useTabIndicator.ts).
+  const ref = useTabIndicator(React.useId())
   return (
     <TabsPrimitive.List
+      ref={ref}
       data-slot="tabs-list"
       className={cn(
         // 밑줄 탭: 가로로만 넘기고 스크롤바는 숨긴다. 활성 밑줄이 줄 밖으로 1px 삐져나와 세로 스크롤바가 생겼어서,
         // 회색선은 inset 그림자로 줄 안에 긋고 밑줄도 줄 안(bottom-0)에 둔다.
-        // 첫 탭 글자가 페이지 제목과 같은 선에서 시작(NUT .nut-tab·HR .hr-nav와 같은 간격).
+        // 첫 탭 글자가 페이지 제목과 같은 선에서 시작(공용 탭 줄 TabBar와 같은 간격).
         "flex w-full items-center gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shadow-[inset_0_-1px_0_var(--border)] text-muted-foreground",
         className
       )}

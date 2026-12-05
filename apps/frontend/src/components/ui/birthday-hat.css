@@ -1,0 +1,50 @@
+/* 생일 모자: 사진 오른쪽 위에 살짝 기울여 얹는다. 사진 칸이 overflow:hidden이라 바깥 칸에 둔다. */
+.bday {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  overflow: visible;
+  vertical-align: middle;
+}
+.bday > :first-child {
+  display: inline-grid;
+  vertical-align: top;
+}
+.bday-hat {
+  position: absolute;
+  top: -30%;
+  right: -6%;
+  transform: rotate(22deg);
+  cursor: pointer;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18));
+  transition: transform 0.2s var(--ds-ease, ease);
+  z-index: 1;
+}
+.bday-hat:hover {
+  transform: rotate(14deg) scale(1.08);
+}
+.bday-hat:focus-visible {
+  outline: 2px solid var(--ds-action-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.bday-sprinkle {
+  position: fixed;
+  z-index: 9999;
+  width: 3px;
+  height: 8px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: bday-fall 0.9s cubic-bezier(0.25, 0.6, 0.4, 1) forwards;
+}
+@keyframes bday-fall {
+  from {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+    opacity: 0;
+  }
+}

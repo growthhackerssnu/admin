@@ -406,3 +406,263 @@ export async function getQuestFile(id: string, token: string): Promise<Blob> {
   }
   return res.blob();
 }
+
+// --- 지원자 검토 (/hr/recruit, apps/backend/src/hr/lib/recruit.ts) ---
+
+export type RecruitStage = "서류" | "면접";
+export type RecruitTrack = "DA" | "DS";
+/** track이 없으면 공통 항목 */
+export type RecruitCriterion = {
+  id: string;
+  name: string;
+  max: number;
+  track?: RecruitTrack | null;
+  /** 대분류(예: "Part 3 대기실 퀘스트")·중분류(예: "문제 1 헤드라이너"). 화면에서 묶기만 한다 */
+  category?: string;
+  group?: string;
+  /** 채점 규칙("~까지 말하면 2점, 재질문으로 보충하면 -1") */
+  rule?: string;
+};
+export interface RecruitSetting {
+  /** 모집 기수(운영 기수 + 1) */
+  cohort: number;
+  /** 저장한 적이 있는지(없으면 기본값) */
+  saved: boolean;
+  /** 서류 비중(%). 면접은 100 - 서류. */
+  documentWeight: number;
+  interviewWeight: number;
+  /** 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원 */
+  interviewCount: number | null;
+  scorePassCount: number | null;
+  totalSelect: number | null;
+  documentCriteria: RecruitCriterion[];
+  interviewCriteria: RecruitCriterion[];
+  /** 서류 항목별 채점자 { 항목 id: 회원 id[] }. 없는 항목은 HR팀 누구나 */
+  documentAssignments: Record<string, string[]>;
+  /** 면접 날짜·시간대 */
+  interviewDays: RecruitDay[];
+  /** 면접관 { 회원 id: { roles, unavailable(30분 블록 "2026-09-05T10:00") } } */
+  interviewerPool: Record<string, { roles?: RecruitRole[]; unavailable?: string[] }>;
+  /** 면접 대본(마크다운) */
+  interviewScript: string;
+  /** 서류 가채점 모델(빈 값 = 대협봇과 같은 모델) */
+  aiModel: string;
+  /** 드라이브 연결 */
+  driveLinks: Partial<Record<RecruitDriveKey, { id: string; name: string; syncedAt?: string }>>;
+}
+export type RecruitDriveKey = "script" | "memberUnavailable" | "acquaintance" | "applicantAvailability";
+export type RecruitRole = "lead" | "da" | "ds" | "staff";
+export type RecruitDay = { date: string; from: string; to: string };
+export type RecruitAiItem = { score: number; reason: string; evidence: string };
+export type RecruitAiDraft = { model: string; at: string; status: "queued" | "done" | "failed"; error?: string; flags: string[]; items: Record<string, RecruitAiItem> };
+export type RecruitVerdict = "찬성" | "보류" | "반대";
+export type RecruitDecision = "서류 불합격" | "면접 불합격" | "최종 합격";
+export type RecruitPerson = { id: string; displayName: string; photo: string | null };
+export type RecruitSchedule = { startsAt: string | null; leadId: string | null; daId: string | null; dsId: string | null; staffId: string | null };
+export type RecruitInterviewInput = { startsAt: string | null; lead: string | null; da: string | null; ds: string | null; staff: string | null };
+
+/** 단계 점수: 항목별 채점자 평균의 합(100점 환산). 모든 항목이 채점돼야 average가 나온다. */
+export type RecruitStageSummary = { average: number | null; graders: number; done: number; total: number };
+export interface RecruitApplicantRow {
+  id: string;
+  name: string;
+  email: string;
+  /** 전형. 메일에서 못 읽었으면 null */
+  track: RecruitTrack | null;
+  lastMailAt: string;
+  mailCount: number;
+  fileCount: number;
+  /** 내가 이미 채점한 단계 */
+  myStages: RecruitStage[];
+  /** 내가 매긴 서류 항목 점수 */
+  myDocumentScores: Record<string, number>;
+  /** 서류 항목별 채점한 사람 수 */
+  documentCounts: Record<string, number>;
+  /** 면접 일시(90분 슬롯 시작)와 면접관 회원 id. 안 정했으면 null */
+  schedule: RecruitSchedule | null;
+  /** 서류 항목별 채점한 사람 id */
+  documentGraders: Record<string, string[]>;
+  /** 최종 결정(HR 팀장) */
+  decision: RecruitDecision | null;
+  /** 서류 AI 가채점(채점자가 승인해야 점수가 된다) */
+  ai: RecruitAiDraft | null;
+  /** 면접 가능 시간(30분 블록). null이면 모름 */
+  availability: string[] | null;
+  /** 아는 사이라 빼야 하는 면접관 */
+  excluded: string[];
+  /** 면접관 의견: 면접관이 정해졌으면 Lead·DA·DS·Staff 순서 */
+  verdicts: { role: "lead" | "da" | "ds" | "staff" | null; graderId: string | null; verdict: RecruitVerdict | null }[];
+  document: RecruitStageSummary;
+  /** average는 보정 점수, raw는 면접관 원점수 평균 */
+  interview: RecruitStageSummary & { raw: number | null };
+  final: number | null;
+}
+export interface RecruitBoard {
+  setting: RecruitSetting;
+  cohorts: number[];
+  applicants: RecruitApplicantRow[];
+  /** 채점(관리자·HR팀) */
+  canEdit: boolean;
+  /** 설정(관리자·HR 팀장) */
+  canEditSettings: boolean;
+  /** 배정 후보(HR 팀장·팀원). 채점 권한이 없으면 빈 목록 */
+  graders: RecruitPerson[];
+  /** 면접관 후보(활동 중인 학회원) */
+  interviewers: RecruitPerson[];
+  /** 면접관별 치우침(100점 기준, +면 후함)과 비교에 쓴 지원자 수 */
+  interviewerBias: { id: string; bias: number; n: number }[];
+  /** 면접 자료(면접문제 PDF 등, 서명 URL 1시간) */
+  materials: { name: string; path: string; contentType: string; size: number; url: string | null }[];
+  /** 퀘스트 데이터(노트북 실행용, 서명 URL). track이 없으면 공통 */
+  questData: { name: string; path: string; contentType: string; size: number; url: string | null; track: RecruitTrack | null }[];
+  /** 기록 전체 삭제(HR 팀장만) */
+  canPurge: boolean;
+  /** 내 할 일: 배정된 서류 문제를 다 안 매긴 지원자, 오늘 내 면접인데 점수를 안 낸 지원자 */
+  todo: { document: number; interviewToday: number };
+  /** 내 회원 id */
+  me: string;
+}
+export interface RecruitApplicantDetail {
+  id: string;
+  cohort: number;
+  name: string;
+  email: string;
+  track: RecruitTrack | null;
+  mails: {
+    messageId: string;
+    receivedAt: string;
+    subject: string;
+    body: string;
+    /** from: zip에서 푼 파일이면 그 zip 이름 */
+    attachments: { name: string; contentType: string; size: number; url: string | null; from?: string }[];
+  }[];
+  scores: {
+    stage: RecruitStage;
+    graderId: string;
+    graderName: string;
+    scores: Record<string, number>;
+    comment: string;
+    verdict: RecruitVerdict | null;
+    updatedAt: string;
+    mine: boolean;
+  }[];
+}
+
+export function getRecruitBoard(token: string, cohort?: number) {
+  return request<RecruitBoard>(`/api/v1/recruit${cohort ? `?cohort=${cohort}` : ""}`, { token });
+}
+
+export function getRecruitApplicant(id: string, token: string) {
+  return request<RecruitApplicantDetail>(`/api/v1/recruit/applicants/${encodeURIComponent(id)}`, { token });
+}
+
+export function saveRecruitScore(
+  id: string,
+  /** scores는 보낸 항목만 바뀐다(null이면 지움). comment를 빼면 그대로 둔다. */
+  input: { stage: RecruitStage; scores: Record<string, number | null>; comment?: string; verdict?: RecruitVerdict | null },
+  token: string,
+) {
+  return request<RecruitApplicantDetail>(`/api/v1/recruit/applicants/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    token,
+  });
+}
+
+export type RecruitSettingInput = Pick<
+  RecruitSetting,
+  "documentWeight" | "interviewCount" | "scorePassCount" | "totalSelect" | "documentCriteria" | "interviewCriteria"
+>;
+
+export function saveRecruitSetting(input: RecruitSettingInput, token: string) {
+  return request<RecruitSetting>("/api/v1/recruit/settings", { method: "PUT", body: JSON.stringify(input), token });
+}
+
+export function syncRecruitMail(token: string) {
+  return request<{ checked?: number; added?: number; skipped?: string }>("/api/v1/recruit/sync", { method: "POST", token });
+}
+
+export function saveRecruitAssignments(assignments: Record<string, string[]>, token: string) {
+  return request<RecruitSetting>("/api/v1/recruit/assignments", { method: "PUT", body: JSON.stringify({ assignments }), token });
+}
+
+export function saveRecruitInterview(applicantId: string, input: RecruitInterviewInput, token: string) {
+  return request<RecruitSchedule | null>(`/api/v1/recruit/interviews/${encodeURIComponent(applicantId)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    token,
+  });
+}
+
+export function saveRecruitDecision(applicantId: string, decision: RecruitDecision | null, token: string) {
+  return request<{ decision: RecruitDecision | null }>(`/api/v1/recruit/applicants/${encodeURIComponent(applicantId)}/decision`, {
+    method: "PUT",
+    body: JSON.stringify({ decision }),
+    token,
+  });
+}
+
+/** 그 기수의 지원자·메일·첨부·점수·면접 일정·결정을 모두 지운다(HR 팀장만). */
+export function purgeRecruit(cohort: number, token: string) {
+  return request<{ applicants: number; files: number }>(`/api/v1/recruit/purge`, { method: "POST", body: JSON.stringify({ cohort }), token });
+}
+
+export function saveRecruitPlan(days: RecruitDay[], token: string) {
+  return request<RecruitSetting>("/api/v1/recruit/interview-plan", { method: "PUT", body: JSON.stringify({ days }), token });
+}
+export function saveRecruitPoolEntry(memberId: string, input: { roles?: RecruitRole[]; unavailable?: string[] }, token: string) {
+  return request<RecruitSetting>(`/api/v1/recruit/interviewer-pool/${encodeURIComponent(memberId)}`, { method: "PUT", body: JSON.stringify(input), token });
+}
+export function saveRecruitAvailability(items: { applicantId: string; availability?: string[] | null; excluded?: string[] }[], token: string) {
+  return request<{ saved: number }>("/api/v1/recruit/availability", { method: "PUT", body: JSON.stringify({ items }), token });
+}
+export type RecruitAutoResult = {
+  assigned: { id: string; start: string; panel: Record<RecruitRole, string> }[];
+  failed: { id: string; reason: string }[];
+};
+export function autoRecruitInterviews(apply: boolean, token: string) {
+  return request<RecruitAutoResult>("/api/v1/recruit/interviews/auto", { method: "POST", body: JSON.stringify({ apply }), token });
+}
+
+// 면접 대본·자료. .docx는 대본으로 바꿔 덮어쓰고, 그 밖의 파일은 면접 자료로 더한다. multipart라 request를 못 쓴다.
+export async function uploadRecruitInterviewDoc(file: File, token: string): Promise<{ kind: "script" | "material"; name: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${BASE_URL}/api/v1/recruit/interview-docs`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  return json.data;
+}
+export function saveRecruitInterviewScript(markdown: string, token: string) {
+  return request<{ markdown: string }>("/api/v1/recruit/interview-docs", { method: "PUT", body: JSON.stringify({ markdown }), token });
+}
+export function removeRecruitMaterial(path: string, token: string) {
+  return request<{ removed: string }>("/api/v1/recruit/interview-docs", { method: "DELETE", body: JSON.stringify({ path }), token });
+}
+
+export function saveRecruitDriveLink(key: RecruitDriveKey, url: string | null, token: string) {
+  return request<unknown>("/api/v1/recruit/drive-links", { method: "PUT", body: JSON.stringify({ key, url }), token });
+}
+export function syncRecruitDriveLink(key: RecruitDriveKey, token: string) {
+  return request<{ updated: number; unmatched: string[] }>("/api/v1/recruit/drive-links", { method: "POST", body: JSON.stringify({ key }), token });
+}
+
+export async function uploadRecruitQuestData(file: File, track: RecruitTrack | null, token: string) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("track", track ?? "");
+  const res = await fetch(`${BASE_URL}/api/v1/recruit/quest-data`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  return json.data as { name: string };
+}
+export function removeRecruitQuestData(path: string, token: string) {
+  return request<{ removed: string }>("/api/v1/recruit/quest-data", { method: "DELETE", body: JSON.stringify({ path }), token });
+}
+
+export function startRecruitAiGrading(input: { force?: boolean; applicantIds?: string[] }, token: string) {
+  return request<{ queued: number }>("/api/v1/recruit/ai-grade", { method: "POST", body: JSON.stringify(input), token });
+}
+export function saveRecruitAiModel(model: string, token: string) {
+  return request<{ model: string }>("/api/v1/recruit/ai-grade", { method: "PUT", body: JSON.stringify({ model }), token });
+}

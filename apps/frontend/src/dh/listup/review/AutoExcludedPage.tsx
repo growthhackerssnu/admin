@@ -62,7 +62,7 @@ export function AutoExcludedPanel({ repository }: { repository: AutoExcludedRepo
           <Input aria-label="기업명·분야 검색" placeholder="기업명·분야 검색" value={query} onChange={(event) => setQuery(event.target.value)} />
           <span>총 <LiveNumber value={rows.length} unit="개" /></span>
         </div>
-        {!groups.length && <p className="uw-ops-notice">{rows.length ? "검색 결과가 없습니다." : "자동 제외된 기업이 없습니다."}</p>}
+        {!groups.length && <p className="uw-ops-notice">{rows.length ? "검색 결과가 없어요." : "자동 제외된 기업이 없어요."}</p>}
         {groups.map(([category, items]) => <section key={category} className="uw-ops-section" aria-label={category}>
           <div className="uw-ops-section-head"><div><h2>{category}</h2><p><LiveNumber value={items.length} unit="개" /></p></div></div>
           <ul className="uw-excluded-list">

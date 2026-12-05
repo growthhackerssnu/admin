@@ -1,10 +1,10 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppRoleContext } from "@/components/ui/app-shell";
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { CircleAlertIcon } from "lucide-react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
 import { APP_LABEL, appAudience, reachableApps, type AppKey } from "@dhbot/ui-shell";
 import { NoAccess } from "@/components/ui/no-access";
 import { ApiClientError, getMe, type Me } from "../lib/api";
@@ -59,11 +59,7 @@ export function RequireApp({
   if (session === undefined || (!me && !error)) {
     return (
       <main>
-        <div className="grid gap-3" aria-busy="true">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-4" />
-          ))}
-        </div>
+        <LoadingScreen inline />
       </main>
     );
   }

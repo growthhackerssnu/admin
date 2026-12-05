@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { useCallback, useEffect, useState } from "react";
 import { CircleAlertIcon } from "lucide-react";
@@ -6,7 +7,6 @@ import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -156,13 +156,13 @@ export default function Publish() {
           </Alert>
         )}
         {!saved ? (
-          !error && <Skeleton className="h-64" />
+          !error && <LoadingScreen inline />
         ) : (
           <div className="pr-editor__body">
             <div className="pr-editor__form pr-group pr-publish">
               <section className="pr-list">
                 <h3>공개 대기 중인 변경</h3>
-                {!pending && <p className="pr-hint">공개할 변경이 없습니다. ghsnu.com이 최신입니다.</p>}
+                {!pending && <p className="pr-hint">공개할 변경이 없어요. ghsnu.com이 최신이에요.</p>}
                 {commits.length > 0 && (
                   <>
                     <p className="pr-hint">디자인·기능 (개발)</p>
@@ -201,7 +201,7 @@ export default function Publish() {
               <section className="pr-list">
                 <h3>글·사진 공개 기록</h3>
                 {history.length === 0 ? (
-                  <p className="pr-hint">아직 이 화면에서 공개한 적이 없습니다.</p>
+                  <p className="pr-hint">아직 이 화면에서 공개한 적이 없어요.</p>
                 ) : (
                   <ul className="divide-y divide-border">
                     {history.map((record, index) => (
@@ -256,7 +256,7 @@ export default function Publish() {
                   새 창
                 </Button>
               </div>
-              <iframe key={url} className="pr-editor__preview" title="홈페이지 미리보기" src={url} />
+              <iframe key={url} className="pr-editor__preview pr-publish__frame" title="홈페이지 미리보기" src={url} />
             </section>
           </div>
         )}
@@ -275,10 +275,10 @@ export default function Publish() {
 
 function TabLabel({ text, count }: { text: string; count: number }) {
   return (
-    <span>
+    <>
       {text}
-      {count > 0 && <span className="pr-tab-badge">{count}</span>}
-    </span>
+      {count > 0 && <span className="ds-count-badge">{count}</span>}
+    </>
   );
 }
 

@@ -79,10 +79,11 @@ export async function switchAccount() {
   await signInWithGoogle();
 }
 
-// 로그아웃한 계정은 기억 목록에서도 지운다.
+// 로그아웃한 계정은 기억 목록에서도 지운다. scope "local": 이 브라우저만 로그아웃한다.
+// 기본값(global)은 그 계정의 모든 기기 세션을 폐기해서, 폰에서 로그아웃하면 노트북도 풀렸다.
 export async function signOut() {
   const { data } = await supabase.auth.getSession();
   if (data.session?.user) forget(data.session.user.id);
   clearViewAs();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
 }

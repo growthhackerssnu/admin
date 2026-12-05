@@ -2,7 +2,7 @@ import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { successBody } from "@/dh/lib/listup/errors";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
 import { ApiError } from "@/dh/lib/errors";
-import { engagementInclude, memberNames, serializeEngagement } from "@/dh/lib/crm/engagement";
+import { engagementInclude, memberNames, ownerIdsOf, serializeEngagement } from "@/dh/lib/crm/engagement";
 import { pipelineErrorMessage, pushEngagement } from "@/dh/lib/crm/notionPipeline";
 import { prisma } from "@/lib/prisma";
 
@@ -16,5 +16,5 @@ export const POST = withListupApiHandler<{ engagementId: string }>(async (_req, 
   }
   const engagement = await prisma.engagement.findUnique({ where: { id: params.engagementId }, include: engagementInclude });
   if (!engagement) throw new ApiError("NOT_FOUND", "컨택을 찾을 수 없습니다.");
-  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, [engagement.ownerId]))) };
+  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, ownerIdsOf(engagement)))) };
 });

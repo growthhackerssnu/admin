@@ -133,11 +133,11 @@ export const ledgerApi = {
 export const claimApi = {
   approve: (id: string, budgetNodeId?: string) =>
     send("claims", "PATCH", { id, type: "approve", budgetNodeId }),
-  reject: (id: string, reason: string) =>
-    send("claims", "PATCH", { id, type: "reject", reason }),
-  reopen: (id: string) => send("claims", "PATCH", { id, type: "reopen" }),
+  reject: (id: string) => send("claims", "PATCH", { id, type: "reject" }),
   setTaxInvoice: (id: string, value: boolean) =>
     send("claims", "PATCH", { id, type: "taxInvoice", value }),
+  setOverseas: (id: string, value: boolean) =>
+    send("claims", "PATCH", { id, type: "overseas", value }),
   setCard: (id: string, payMethod: PayMethod) =>
     send("claims", "PATCH", { id, type: "card", payMethod }),
   // budgetNodeId를 안 주면 청구서에 이미 정해진 항목으로 지급한다.
@@ -371,6 +371,13 @@ export const attendanceApi = {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ quarter }),
+    }),
+  // 새 쿼터 시작: 지금 쿼터를 start 전날로 끝내고 다음 쿼터를 연다.
+  startQuarter: (start: string) =>
+    request<AttendanceData>("/api/v1/attendance/quarters", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ start }),
     }),
   // 쿼터 기간(벌금 기간). 끝을 바꾸면 다음 쿼터 시작이, 시작을 바꾸면 앞 쿼터 끝이 따라 바뀐다.
   saveQuarter: (quarter: string, change: { start: string } | { end: string }) =>

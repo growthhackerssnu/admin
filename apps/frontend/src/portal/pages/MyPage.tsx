@@ -1,9 +1,9 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { useEffect, useState } from "react";
 import { LiveNumber } from "@/components/ui/live-number";
 import { Link } from "react-router-dom";
 import { ChevronRightIcon } from "lucide-react";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
 import { APP_PATH } from "@dhbot/ui-shell";
 import { useNotifications } from "@/components/ui/use-notifications";
 import { ProfileDetail } from "../../hr/pages/ProfileDetail";
@@ -52,7 +52,7 @@ function MyAside() {
       <section className="section-gap mypage-section">
         <h5 className="ds-headline-6">내가 할 일</h5>
         {todos.length === 0 && !pendingEdit ? (
-          <span className="text-muted-foreground">지금 처리할 일이 없습니다.</span>
+          <span className="text-muted-foreground">지금 처리할 일이 없어요.</span>
         ) : (
           <ul className="mypage-todos">
             {todos.map((t) => (
@@ -80,11 +80,11 @@ function MyAside() {
       <section className="section-gap mypage-section">
         <h5 className="ds-headline-6">참여한 프로젝트{projects ? ` ${projects.length}건` : ""}</h5>
         {!projects ? (
-          <Skeleton className="h-16" />
+          <LoadingScreen inline />
         ) : projects.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>참여한 프로젝트가 없습니다</EmptyTitle>
+              <EmptyTitle>참여한 프로젝트가 없어요</EmptyTitle>
             </EmptyHeader>
           </Empty>
         ) : (

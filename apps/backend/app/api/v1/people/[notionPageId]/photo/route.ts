@@ -8,7 +8,7 @@ import { getStorageAdminClient, PROFILE_IMAGE_PROPERTY, publicImageUrl, uploadPr
 import { hasOpsRole } from "@/portal/lib/opsRoles";
 
 // POST /api/v1/people/:notionPageId/photo — 그핵드인 프로필 사진 올리기(multipart "file").
-// 본인(가입 때 인증한 프로필), 관리자, HR 팀장만. 승인 없이 바로 원본(hr.profiles)에 들어가고,
+// 본인(가입 때 인증한 프로필), 관리자, PR 팀장만. 승인 없이 바로 원본(hr.profiles)에 들어가고,
 // Notion "Profile Image URL"에도 복사해 둔다(실패해도 사진은 바뀐다). 저장 위치는 Notion 사진 동기화와 같다
 // (hr-profile-photos/<페이지 ID>.jpg + site/<페이지 ID>.jpg, profileImage.ts).
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -21,8 +21,8 @@ export const POST = withApiHandler<{ notionPageId: string }>(async (req, { membe
   if (!profile) throw new ApiError("NOT_FOUND", "해당 프로필을 찾을 수 없습니다.");
   const own = await prisma.peopleDirectory.findFirst({ where: { claimedByMemberId: member.id }, select: { notionPageId: true } });
   const mine = own ? dashedId(own.notionPageId) === notionPageId : false;
-  if (!mine && member.role !== "admin" && !hasOpsRole(member, "hr_lead"))
-    throw new ApiError("FORBIDDEN", "본인, 관리자, HR 팀장만 프로필 사진을 바꿀 수 있습니다.");
+  if (!mine && member.role !== "admin" && !hasOpsRole(member, "pr_lead"))
+    throw new ApiError("FORBIDDEN", "본인, 관리자, PR 팀장만 프로필 사진을 바꿀 수 있습니다.");
 
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BYTES + 64 * 1024)
     throw new ApiError("VALIDATION_ERROR", "사진은 5MB까지 올릴 수 있습니다.");

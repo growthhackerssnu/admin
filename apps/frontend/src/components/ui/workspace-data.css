@@ -54,17 +54,6 @@
   line-height: 1.5;
   color: var(--ds-gray-700);
 }
-.ds-data-table .dw-status {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ds-gray-800);
-  font-size: var(--ds-type-body-2);
-  font-weight: 400;
-  line-height: 1.5;
-}
 .ds-data-table [data-slot="table-row"][data-clickable="true"] {
   cursor: pointer;
 }

@@ -8,10 +8,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
 }
-.project-hero .hr-badge {
-  display: inline-block;
-  margin-top: var(--ds-space-2);
-}
 
 /* "프로젝트 소개"·"백서" 구역 제목 */
 .project-section-title {

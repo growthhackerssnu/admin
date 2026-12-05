@@ -1,10 +1,10 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { PersonName } from "@/components/ui/person-avatar";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, Plus, UserRound, Pencil } from "lucide-react";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ShellToolbar } from "@/components/ui/app-shell";
-import { DhWorkspaceNavigation } from "./DhWorkspaceNavigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAlignedScroll } from "@/design-system/use-aligned-scroll";
@@ -16,9 +16,9 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ListFilter } from "@/components/ui/list-filter";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarInset } from "@/components/ui/sidebar";
+import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Spinner } from "@/components/ui/spinner";
-import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceIconButton } from "@/components/ui/workspace-icon-button";
 import {
   researchLabels, safeUrl, validRecipient,
@@ -127,10 +127,16 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
         <div className="uw-head-copy"><h1>{candidate.name}</h1><p>{candidate.summary}</p></div>
         {candidate.owner && !owned && <span className="uw-readonly"><PersonName name={candidate.owner.name} photo={candidate.owner.photo} /> · 조회 전용</span>}
         {unassignDialog}
-        {/* 검토를 끝내기 전·메시지 업무가 없을 때만 미배정 큐로 돌려놓을 수 있다. */}
-        {owned && !decided && !candidate.outreachId && !candidate.sent.length && (
+        {/* 보내기 전이면 미배정 큐로 돌려놓을 수 있다(제외로 끝낸 기업 빼고). 준비한 메시지는 그대로 다음 담당자에게 가고, 다음 배정 때 가장 먼저 나간다. */}
+        {owned && !candidate.sent.length && (!decided || candidate.reviewStatus === "approved") && (
           <Button variant="ghost" size="sm" disabled={pending}
-            onClick={async () => { if (await askUnassign("이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있습니다.", "미배정으로 돌리기", "돌려놓기")) void change(candidate, { type: "unassign" }); }}>
+            onClick={async () => {
+              const prepared = decided || Boolean(candidate.outreachId);
+              const text = prepared
+                ? "이 기업을 미배정으로 돌려놓을까요? 준비한 수신자·메시지는 그대로 남고, 다음 배정 때 가장 먼저 다른 팀원에게 넘어갑니다. 예약 발송이 있으면 취소됩니다."
+                : "이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있습니다.";
+              if (await askUnassign(text, "미배정으로 돌리기", "돌려놓기")) void change(candidate, { type: "unassign" });
+            }}>
             미배정으로 돌리기
           </Button>
         )}
@@ -254,22 +260,24 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
             </div></div>
               {searchOpen && <InputGroup className="uw-search"><InputGroupAddon><Search size={15} /></InputGroupAddon><InputGroupInput autoFocus aria-label="기업명 또는 설명 검색" placeholder="기업명 또는 설명 검색" value={query} onChange={(e) => { setStickyId(null); setQuery(e.target.value); }} /></InputGroup>}</div>
             <div ref={queueScrollRef} className="uw-items">{visible.map((candidate) => <button className="uw-item" type="button" key={candidate.id} aria-current={focused?.id === candidate.id} onClick={() => { onSelect(candidate.id); if (compact) setQueueOpen(false); }}>
-              <span className="uw-item-head"><strong>{candidate.name}</strong>{candidate.resend && <span className="uw-resend-tag">재전송</span>}<StatusBadge candidate={candidate} /></span>
+              <span className="uw-item-head"><strong>{candidate.name}</strong>{candidate.resend && <WorkspaceStatus>재전송</WorkspaceStatus>}<StatusBadge candidate={candidate} /></span>
               <span className="uw-item-meta"><span className="uw-item-summary" title={candidate.summary}>{candidate.summary}</span>
                 {owner === "all" && <small className="uw-item-owner">{candidate.owner ? <PersonName name={candidate.owner.name} photo={candidate.owner.photo} size={16} /> : "미배정"}</small>}</span></button>)}
               {loadingRest && owner === "all" && <p className="uw-empty" role="status">다른 담당자의 기업을 불러오는 중…</p>}
               {!visible.length && !(loadingRest && owner === "all") && <p className="uw-empty">{candidates.length === 0 && !loadingRest
-                ? "아직 수집된 기업이 없습니다. 수집·조사가 완료되면 이 목록에 표시됩니다."
+                ? "아직 수집된 기업이 없어요. 수집·조사가 완료되면 이 목록에 표시돼요."
                 : owner === "mine" && !candidates.some((candidate) => candidate.owner?.id === actor.id)
-                  ? "내게 배정된 기업이 없습니다. 전체 담당 필터에서 다른 기업을 볼 수 있습니다."
+                  ? "내게 배정된 기업이 없어요. 전체 담당 필터에서 다른 기업을 볼 수 있어요."
                   : status === "in_review"
-                    ? "검토 중인 기업이 없습니다. 상태 필터를 '전체 단계'로 바꾸면 판단을 마친 기업도 볼 수 있습니다."
-                    : "조건에 맞는 기업이 없습니다."}</p>}</div>
+                    ? "검토 중인 기업이 없어요. 상태 필터를 '전체 단계'로 바꾸면 판단을 마친 기업도 볼 수 있어요."
+                    : "조건에 맞는 기업이 없어요."}</p>}</div>
           </aside>
   );
-  return <SidebarProvider defaultOpen data-queue-open={queueOpen} className="ds-workspace uw-shell dw-section-workspace">
+  const role = useAppRole();
+  // 사이드바는 앱 공용 틀(ShellHost)이 그린다 — 여기서 따로 SidebarProvider·사이드바를 그리면 두 겹이 되어
+  // 왼쪽에 유령 사이드바가 비치고 본문이 그 폭만큼 오른쪽으로 밀렸다. AppShell은 틀 안에서 현재 메뉴만 알린다.
+  return <AppShell role={role} current="dh"><div data-queue-open={queueOpen} className="ds-workspace uw-shell dw-section-workspace">
     {dialog}
-    <DhWorkspaceNavigation value="review" onChange={onTabChange} />
     <SidebarInset className="uw-inset">
       <ShellToolbar><div className="ds-section-heading"><span className="ds-section-eyebrow">DH</span><h1 className="ds-section-page-title">신규 기업 발굴</h1></div></ShellToolbar>
       {error && <div className={`uw-error${reload ? " uw-refresh-notice" : ""}`} role={reload ? "status" : "alert"}><span>{error}</span>{reload && <Button variant="outline" size="sm" disabled={reloading} onClick={reload}>다시 불러오기</Button>}</div>}
@@ -289,21 +297,17 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
       {compact && queueOpen && <div className="uw-mobile-queue">{queueContent}</div>}
       {compact && detailsOpen && !queueOpen && focused && <div className="uw-mobile-details"><Details candidate={focused} onClose={() => setDetailsOpen(false)} /></div>}
     </SidebarInset>
-  </SidebarProvider>;
+  </div></AppShell>;
 }
 
 // 불러오는 동안에도 진짜 화면과 같은 틀(앱 사이드바·위 줄·세 칸)을 그린다. 예전엔 사이드바 대신 가짜 아이콘 줄을 그려서
 // 불러온 뒤 사이드바가 새로 나타나며 화면이 덜컹거렸다.
 export function UnifiedReviewLoading() {
-  return <SidebarProvider defaultOpen className="ds-workspace uw-shell dw-section-workspace">
-    <DhWorkspaceNavigation value="review" onChange={() => undefined} />
+  const role = useAppRole();
+  return <AppShell role={role} current="dh"><div className="ds-workspace uw-shell dw-section-workspace">
     <SidebarInset className="uw-inset">
       <ShellToolbar><div className="ds-section-heading"><span className="ds-section-eyebrow">DH</span><h1 className="ds-section-page-title">신규 기업 발굴</h1></div></ShellToolbar>
-      <div className="uw-loading" role="status" aria-label="연락 업무 불러오는 중">
-        <div className="uw-loading-list"><Skeleton className="h-8 w-28" />{Array.from({ length: 6 }, (_, i) => <Skeleton className="h-16 w-full" key={i} />)}</div>
-        <div className="uw-loading-main"><Skeleton className="h-9 w-48" /><Skeleton className="h-5 w-72" /><Skeleton className="mt-10 h-44 w-full" /></div>
-        <div className="uw-loading-details"><Skeleton className="h-8 w-28" />{Array.from({ length: 4 }, (_, i) => <Skeleton className="h-14 w-full" key={i} />)}</div>
-      </div>
+      <LoadingScreen inline />
     </SidebarInset>
-  </SidebarProvider>;
+  </div></AppShell>;
 }

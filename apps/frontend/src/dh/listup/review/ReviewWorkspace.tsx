@@ -1,3 +1,4 @@
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { formatStamp } from "@/lib/date";
 import { useDhParams } from "@/dh/dhRoutes";
 import { PersonName } from "@/components/ui/person-avatar";
@@ -551,7 +552,7 @@ export default function ReviewWorkspace({
           ) : (
             <section className="rv-list">
               {tab === "review" && (
-                <div className="rv-filters">
+                <TabBar indicator="dh-review-filters" label="검토 목록 필터">
                   {[
                     ["ready", "검토할 기업"],
                     ["mine", "내가 검토 중"],
@@ -559,9 +560,9 @@ export default function ReviewWorkspace({
                     ["rejected", "거절"],
                     ["all", "전체"],
                   ].map(([value, label]) => (
-                    <Button variant="outline"
+                    <TabBarItem
                       key={value}
-                      aria-pressed={filter === value}
+                      active={filter === value}
                       onClick={() => navigate({ filter: value, page: null })}
                     >
                       {label}{" "}
@@ -582,9 +583,9 @@ export default function ReviewWorkspace({
                                   ).length
                                 : candidates.length}
                       </span>
-                    </Button>
+                    </TabBarItem>
                   ))}
-                </div>
+                </TabBar>
               )}
               <div className="rv-toolbar">
                 <form
@@ -664,7 +665,7 @@ export default function ReviewWorkspace({
                       </Button>
                     ))}
                     {!rows.length && (
-                      <p className="rv-help">이 조건의 기업이 없습니다.</p>
+                      <p className="rv-help">이 조건의 기업이 없어요.</p>
                     )}
                   </aside>
                   {focused ? (
@@ -795,7 +796,7 @@ export default function ReviewWorkspace({
                   <h3>
                     {tab === "messages"
                       ? "승인한 기업의 메시지를 여기서 준비합니다."
-                      : "이 조건의 기업이 없습니다."}
+                      : "이 조건의 기업이 없어요."}
                   </h3>
                   <p>필터를 바꾸거나 수집·조사 현황을 확인해주세요.</p>
                 </div>

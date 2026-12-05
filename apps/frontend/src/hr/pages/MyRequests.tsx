@@ -92,7 +92,7 @@ export function MyRequests() {
         {requests.length === 0 ? (
           <Empty style={{ marginTop: 48 }}>
             <EmptyHeader>
-              <EmptyTitle>제출한 수정 요청이 없습니다</EmptyTitle>
+              <EmptyTitle>제출한 수정 요청이 없어요</EmptyTitle>
             </EmptyHeader>
           </Empty>
         ) : (

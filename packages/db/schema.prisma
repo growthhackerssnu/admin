@@ -303,6 +303,8 @@ model Member {
   // hr — 앱에서 작성한 퀘스트(/hr/quests)
   questDraftsCreated    QuestDraft[]  @relation("QuestDraftCreator")
   questDraftsUpdated    QuestDraft[]  @relation("QuestDraftUpdater")
+  // hr — 지원자 검토(/hr/recruit) 채점
+  recruitScores         RecruitScore[]
 
   @@map("members")
   @@schema("core")
@@ -760,6 +762,11 @@ model Engagement {
   outreach             Outreach?        @relation(fields: [outreachId], references: [id])
   ownerId              String           @map("owner_id")
   owner                Member           @relation("EngagementOwner", fields: [ownerId], references: [id])
+  // 함께 맡는 담당자(노션 "참석자"의 두 번째 사람부터). ownerId가 대표 담당자다. 필터·내 담당은 둘 다 본다.
+  coOwnerIds           String[]         @default([]) @map("co_owner_ids")
+  // 미팅 전 사전조사봇 결과(preResearch.ts의 PreResearch JSON)와 만든 시각. 노션 행 본문에도 같은 내용을 쓴다.
+  preResearch          Json?            @map("pre_research")
+  preResearchAt        DateTime?        @map("pre_research_at")
   counterpartContactId String?          @map("counterpart_contact_id")
   counterpartContact   Contact?         @relation(fields: [counterpartContactId], references: [id])
   stage                PipelineStage?
@@ -1589,6 +1596,8 @@ model Candidate {
   researchStatus                CandidateResearchStatus? @map("research_status")
   reviewStatus                  CandidateReviewStatus?   @map("review_status")
   reviewOwnerId                 String?                  @map("review_owner_id")
+  // 검토·메시지 준비를 마친 뒤(보내기 전) 미배정으로 돌린 시각. 다음 배정 때 가장 먼저 나간다. 다시 배정하면 비운다.
+  returnedAt                    DateTime?                @map("returned_at")
   reviewOwner                   Member?                  @relation("CandidateReviewOwner", fields: [reviewOwnerId], references: [id])
   selectedContactId             String?                  @map("selected_contact_id")
   selectedContact               Contact?                 @relation("CandidateSelectedContact", fields: [selectedContactId], references: [id])
@@ -2192,6 +2201,9 @@ model NutClaim {
   payMethod          String         @default("biz_card") @map("pay_method")
   // 세금계산서·지출증빙을 받았는지. 개인카드·법인계좌이체는 이게 있어야 매입세액 공제 대상.
   taxInvoice         Boolean        @default(false) @map("tax_invoice")
+  // 해외 서비스(국외 사업자) 결제인지. 해외는 세금계산서가 없어 매입세액 공제가 안 되고 해외지급수수료(106)로 간다.
+  // null이면 내용(Slack, OpenAI 등)으로 추정한다.
+  overseas           Boolean?
   slackLink          String?        @map("slack_link")
   memberId           String?        @map("member_id")
   bankAccount        String?        @map("bank_account")
@@ -2459,6 +2471,119 @@ model QuestDraft {
   @@schema("hr")
 }
 
+// 지원자 검토(/hr/recruit). recruit@ghsnu.com 메일(admin@으로 자동 전달)을 서버가 10분마다 모아 지원자별로 묶는다
+// (src/hr/lib/recruit.ts). 메일함은 지원 기간 뒤 지우므로 본문은 여기, 첨부는 비공개 버킷 hr-recruit-files에 복사해 둔다.
+// 기수별 설정: 서류·면접 비중, 인원, 평가 항목([{ id, name, max }]). 모집 기수는 운영 기수 + 1.
+model RecruitSetting {
+  cohort            Int      @id
+  documentWeight    Int      @default(50) @map("document_weight")
+  interviewWeight   Int      @default(50) @map("interview_weight")
+  // [{ id, name, max, track? }] — track(DA | DS)이 없으면 공통 항목
+  documentCriteria  Json     @default("[]") @map("document_criteria")
+  interviewCriteria Json     @default("[]") @map("interview_criteria")
+  // 서류 항목별 채점자 { 항목 id: 회원 id[] } — 문제마다 HR팀원 n명을 배정한다. 비면 누구나
+  documentAssignments Json   @default("{}") @map("document_assignments")
+  // 기록을 모두 지운 때. 이보다 먼저 받은 지원 메일은 다시 가져오지 않는다(메일함에 남아 있어도)
+  purgedAt          DateTime? @map("purged_at")
+  // 면접 날짜·시간대 { days: [{ date: "2026-09-05", from: "10:00", to: "22:00" }] }
+  interviewPlan     Json      @default("{}") @map("interview_plan")
+  // 면접관 { 회원 id: { roles: ["lead","da","ds","staff"], unavailable: ["2026-09-05T10:00", …(30분 블록, 서울 시각)] } }
+  interviewerPool   Json      @default("{}") @map("interviewer_pool")
+  // 면접 대본(마크다운, docx를 올리면 바꿔 넣는다)과 면접 자료(면접문제 PDF 등, 버킷 hr-recruit-files의 <기수>/materials/)
+  interviewScript   String    @default("") @map("interview_script")
+  interviewMaterials Json     @default("[]") @map("interview_materials")
+  // 드라이브 연결 { script | memberUnavailable | acquaintance | applicantAvailability: { id, name } } — "지금 가져오기"로 읽는다
+  driveLinks        Json      @default("{}") @map("drive_links")
+  // 퀘스트 데이터(지원자 노트북을 화면에서 돌려 볼 때 쓰는 CSV 등) [{ name, path, contentType, size, track }] — 버킷 <기수>/quest-data/
+  questData         Json      @default("[]") @map("quest_data")
+  // 서류 가채점에 쓸 Gemini 모델(빈 값이면 대협봇과 같은 모델)
+  aiModel           String    @default("") @map("ai_model")
+  // 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원
+  interviewCount    Int?     @map("interview_count")
+  scorePassCount    Int?     @map("score_pass_count")
+  totalSelect       Int?     @map("total_select")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("recruit_settings")
+  @@schema("hr")
+}
+
+model RecruitApplicant {
+  id        String         @id @default(cuid())
+  cohort    Int
+  email     String
+  name      String
+  // 전형 DA | DS(메일 제목·첨부 이름에서 읽는다). 모르면 NULL — 공통 항목만 채점
+  track     String?
+  // 최종 결정(HR 팀장): 서류 불합격 | 면접 불합격 | 최종 합격. 안 정했으면 NULL
+  decision  String?
+  // 면접 가능 시간(30분 블록 "2026-09-05T10:00", 서울 시각). NULL이면 모름 = 아무 때나
+  availability Json?
+  // 아는 사이라 면접관에서 빼야 하는 회원 id
+  excludedInterviewers Json   @default("[]") @map("excluded_interviewers")
+  // AI 가채점 { model, at, status, error?, flags[], items: { 항목 id: { score, reason, evidence } } } — 채점자가 승인해야 점수가 된다
+  aiDraft   Json?          @map("ai_draft")
+  createdAt DateTime       @default(now()) @map("created_at")
+  mails     RecruitMail[]
+  scores    RecruitScore[]
+  interview RecruitInterview?
+
+  @@unique([cohort, email])
+  @@map("recruit_applicants")
+  @@schema("hr")
+}
+
+model RecruitMail {
+  messageId   String           @id @map("message_id") // Gmail 메시지 id
+  applicantId String           @map("applicant_id")
+  applicant   RecruitApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  receivedAt  DateTime         @map("received_at")
+  subject     String
+  body        String           @default("")
+  // [{ name, path, contentType, size }] — path는 버킷 hr-recruit-files 안 경로
+  attachments Json             @default("[]")
+
+  @@index([applicantId])
+  @@map("recruit_mails")
+  @@schema("hr")
+}
+
+// 면접 일정과 면접관(HR 팀장이 지원자마다 배정). 슬롯은 starts_at부터 90분(문제풀이 25 → 면접 50 → 정리 15).
+// 면접관 id는 core.members.id. 배정된 면접관(과 HR 팀장·관리자)만 그 지원자의 면접 점수를 매긴다.
+model RecruitInterview {
+  applicantId String           @id @map("applicant_id")
+  applicant   RecruitApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  startsAt    DateTime?        @map("starts_at")
+  leadId      String?          @map("lead_id")
+  daId        String?          @map("da_id")
+  dsId        String?          @map("ds_id")
+  staffId     String?          @map("staff_id")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  @@index([startsAt])
+  @@map("recruit_interviews")
+  @@schema("hr")
+}
+
+// 채점자 한 명이 한 지원자의 한 단계(서류 | 면접)에 준 항목별 점수 { 항목 id: 점수 }.
+model RecruitScore {
+  id          String           @id @default(cuid())
+  applicantId String           @map("applicant_id")
+  applicant   RecruitApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  stage       String // 서류 | 면접
+  graderId    String           @map("grader_id")
+  grader      Member           @relation(fields: [graderId], references: [id])
+  scores      Json             @default("{}")
+  comment     String           @default("")
+  // 면접 최종 의견: 찬성 | 보류 | 반대 (서류는 NULL)
+  verdict     String?
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  @@unique([applicantId, stage, graderId])
+  @@map("recruit_scores")
+  @@schema("hr")
+}
+
 // 사람 검토 경로의 메일 양식. 팀장·관리자가 설정 페이지에서 고친다.
 // 내용은 버전 표에 쌓이고, currentVersion이 0이면 아직 내용이 없는 빈 양식이다.
 // 본문의 자리 표기: {{기업명}} 자동 입력, {{AI:이름}} AI 작성, {{입력:이름}} 담당자 입력.
@@ -2515,64 +2640,3 @@ model PrSiteContent {
   @@schema("pr")
 }
 
-// 운영팀 할 일·일정·회의(팀 홈). 노션 Tasks DB를 한 번 옮겨 왔고(notionPageId), 그 뒤로는 사이트가 원본이다.
-// 보이는 사람: 담당자(assigneeIds)와, 운영진 회의(kind=meeting, teams에 "운영진")는 모두.
-// teams는 노션 "담당부서" 값 그대로(회장단·NUT·DH·HR·PR·EDU·운영진·기타). 팀 홈 HR은 HR+EDU를 같이 본다.
-model OpsTask {
-  id             String        @id @default(cuid())
-  notionPageId   String?       @unique @map("notion_page_id")
-  title          String
-  kind           OpsTaskKind
-  status         OpsTaskStatus @default(todo)
-  teams          String[]      @default([])
-  cohort         Int?
-  // 하루 종일이면 KST 자정. endsAt은 기간 일정의 끝(포함).
-  startsAt       DateTime?     @map("starts_at")
-  endsAt         DateTime?     @map("ends_at")
-  allDay         Boolean       @default(true) @map("all_day")
-  // 팀별 분류(노션 (DH) 업무 분류·(HR) 세부 구분·(PR) 업무 분류).
-  category       String?
-  assigneeIds    String[]      @default([]) @map("assignee_ids")
-  // 회원과 이어지지 않은 노션 담당자 이름(보여주기만).
-  otherAssignees String[]      @default([]) @map("other_assignees")
-  createdById    String?       @map("created_by_id")
-  createdAt      DateTime      @default(now()) @map("created_at")
-  updatedAt      DateTime      @updatedAt @map("updated_at")
-
-  @@index([startsAt])
-  @@map("ops_tasks")
-  @@schema("core")
-}
-
-enum OpsTaskKind {
-  schedule // 일정
-  work // 업무
-  meeting // 회의
-
-  @@schema("core")
-}
-
-enum OpsTaskStatus {
-  todo
-  doing
-  done
-
-  @@schema("core")
-}
-
-// 팀 홈 "자료" 링크. 노션 Guides DB(책임자로 팀을 정함)에서 옮겨 왔고 사이트에서 더하고 지운다.
-// team은 팀 홈 키(DH·HR·PR·NUT), 모든 팀 홈에 보일 공통 자료는 "ALL".
-model OpsLink {
-  id           String   @id @default(cuid())
-  notionPageId String?  @unique @map("notion_page_id")
-  team         String
-  title        String
-  url          String
-  kind         String?
-  createdById  String?  @map("created_by_id")
-  createdAt    DateTime @default(now()) @map("created_at")
-
-  @@index([team])
-  @@map("ops_links")
-  @@schema("core")
-}

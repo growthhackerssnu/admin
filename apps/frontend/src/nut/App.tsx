@@ -1,3 +1,5 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { toast } from "sonner";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -6,7 +8,6 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { fetchOverview } from "./api";
 import { NutContext, Notice, PlainSelect, today } from "./shared";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { FinanceOverview } from "./types";
 import OverviewView from "./views/OverviewView";
 import LedgerView from "./views/LedgerView";
@@ -32,7 +33,7 @@ type View =
 
 // 사이드바의 NUT 세 항목: 재무 현황(요약·거래 내역·청구서) / 예산·운영(예산·프로젝트(팀 지원비 포함)·설정·환급 계좌) / 세금.
 export type NutSection = "status" | "budget" | "tax";
-const SECTION_TITLE: Record<NutSection, string> = { status: "재무 현황", budget: "예산·운영", tax: "세금" };
+const SECTION_TITLE: Record<NutSection, string> = { status: "학회비 사용 내역", budget: "예산", tax: "세금" };
 const SECTION_VIEWS: Record<NutSection, View[]> = {
   status: ["overview", "ledger", "claims"],
   budget: ["budget", "contracts", "settings", "accounts"],
@@ -48,12 +49,21 @@ function initialView(section: NutSection): View {
 }
 
 const NEW_PERIOD = "__new-period";
+// 마지막으로 받은 NUT 데이터. 다른 앱에 갔다 와도 뼈대(스켈레톤) 대신 이걸 먼저 그리고 뒤에서 새로 받는다.
+let cached: FinanceOverview | null = null;
+const cachedFor = () => {
+  const asked = new URLSearchParams(window.location.search).get("period");
+  return cached && (!asked || asked === cached.period.id) ? cached : null;
+};
 
 export default function App({ section = "status" }: { section?: NutSection }) {
   const navigate = useNavigate();
-  const [data, setData] = useState<FinanceOverview | null>(null);
+  const [data, setData] = useState<FinanceOverview | null>(cachedFor);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<View | null>(() => (cachedFor() ? initialView(section) : null));
+  useEffect(() => {
+    if (data) cached = data;
+  }, [data]);
   const [creatingPeriod, setCreatingPeriod] = useState(false);
 
   const load = useCallback(async (periodId?: string) => {
@@ -138,10 +148,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
 
   if (!data || !context || !view)
     return (
-      <div className="nut" aria-busy="true">
-        <Skeleton className="mb-6 h-8 w-1/3" />
-        <Skeleton className="h-64 w-full" />
-      </div>
+      <div className="nut"><LoadingScreen inline /></div>
     );
 
   const waiting = data.claims.filter((claim) =>
@@ -234,24 +241,15 @@ export default function App({ section = "status" }: { section?: NutSection }) {
           />
         )}
 
-        {tabs.length > 1 && <nav className="nut-tabs" aria-label="NUT 화면">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className={
-                "nut-tab" + (current === tab.id ? " nut-tab--active" : "")
-              }
-              aria-current={current === tab.id ? "page" : undefined}
-              onClick={() => setView(tab.id)}
-            >
-              {tab.label}
-              {tab.badge ? (
-                <span className="nut-tab__badge">{tab.badge}</span>
-              ) : null}
-            </button>
-          ))}
-        </nav>}
+        {tabs.length > 1 && (
+          <TabBar indicator={`nut-${section}`} label="NUT 화면">
+            {tabs.map((tab) => (
+              <TabBarItem key={tab.id} active={current === tab.id} count={tab.badge || undefined} onClick={() => setView(tab.id)}>
+                {tab.label}
+              </TabBarItem>
+            ))}
+          </TabBar>
+        )}
 
         <section className="nut-body">
           {current === "overview" && (

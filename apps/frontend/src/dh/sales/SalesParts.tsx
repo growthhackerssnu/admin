@@ -1,3 +1,4 @@
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { useDhParams } from "@/dh/dhRoutes";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useEffect, useState, type ReactNode } from "react";
@@ -17,25 +18,24 @@ import { Input } from "@/components/ui/input";
 import "./sales.css";
 
 /**
- * 수주 관리 안의 탭: 오늘 할 일 · 파이프라인. 예전 "기업" 탭(기업 관리)은 파이프라인의 "기업 목록" 보기로 합쳤다
+ * 수주 관리 안의 탭: 이번 주 · 파이프라인. 예전 "기업" 탭(기업 관리)은 파이프라인의 "기업 목록" 보기로 합쳤다
  * (같은 기업들을 시즌 컨택 보드로 보느냐, 기업 하나당 한 줄로 보느냐의 차이라서).
  */
 export function SalesTabs({ current, season, count }: { current: "home" | "pipeline" | "recontact"; season?: string; /** 오늘 할 일 개수 */ count?: number }) {
-  // 탭마다 일이 하나: 오늘 할 일(지금 움직일 것) · 파이프라인(시즌 전체 상황) · 재컨택할 곳(새로 연락할 지난 기업).
+  // 탭: 이번 주(목표·미팅) · 파이프라인(시즌 전체 상황) · 재컨택할 곳(새로 연락할 지난 기업).
   const tabs = [
-    { key: "home", label: "오늘 할 일", to: salesPath.home(season) },
+    { key: "home", label: "이번 주", to: salesPath.home(season) },
     { key: "pipeline", label: "파이프라인", to: salesPath.pipeline(season) },
     { key: "recontact", label: "재컨택할 곳", to: salesPath.recontact(season) },
   ] as const;
   return (
-    <nav className="sales-tabs" aria-label="수주 관리">
+    <TabBar indicator="sales" label="수주 관리">
       {tabs.map((t) => (
-        <Link key={t.key} to={t.to} className="sales-tab" aria-current={t.key === current ? "page" : undefined}>
+        <TabBarItem key={t.key} to={t.to} active={t.key === current} count={t.key === "home" ? count : undefined}>
           {t.label}
-          {t.key === "home" && count ? <span className="sales-tab-badge">{count}</span> : null}
-        </Link>
+        </TabBarItem>
       ))}
-    </nav>
+    </TabBar>
   );
 }
 
@@ -279,10 +279,10 @@ export function PrioritySelect({
       >
         <SelectValue>{compact ? `우선 ${known ?? "–"}` : known ? priorityLabels[known] : "우선순위 미정"}</SelectValue>
       </SelectTrigger>
-      <SelectContent className="dw-select-content">
-        <SelectItem value="none">미정</SelectItem>
+      <SelectContent position="popper" align="start" className="dw-select-content sales-priority-menu">
+        <SelectItem value="none"><span className="sales-priority-pill" data-level="none">미정</span></SelectItem>
         {priorities.map((p) => (
-          <SelectItem key={p} value={p}>{priorityLabels[p]}</SelectItem>
+          <SelectItem key={p} value={p}><span className="sales-priority-pill" data-level={p}>{priorityLabels[p]}</span></SelectItem>
         ))}
       </SelectContent>
     </Select>

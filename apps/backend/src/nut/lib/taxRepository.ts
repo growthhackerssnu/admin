@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { allContractNumbers, vatForecast, withholdingForecast } from "./contracts";
 import { toPayMethod, type PayMethod } from "./payMethod";
-import { withCurrentBucket } from "./financeRepository";
+import { guessOverseas, withCurrentBucket } from "./financeRepository";
 
 // 세금 탭. 회계연도(사업연도)는 12월 1일 ~ 11월 30일이라 운영팀 반기와 다르다.
 // 회계연도 N = (N-1)년 12월 1일 ~ N년 11월 30일. 계산은 모든 반기의 회계 행을 날짜로 모아서 한다.
@@ -41,12 +41,40 @@ const paidByCorp = (claim?: { payMethod: string }) => !!claim && toPayMethod(cla
 // 법인카드는 카드 전표가 증빙이라 그대로 넣는다. 개인카드·법인계좌이체는 세금계산서·지출증빙을 받았다고
 // 체크한 것만 넣는다. 인건비·세금·사업소득 지급 등은 손금 분류가 아니거나 부가세가 없어 이미 걸러진다.
 // 직접 적은 거래는 결제 수단을 모르니 법인이 낸 것으로 본다.
-export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean }) =>
+// 홈택스 표준손익계산서의 계정(코드는 홈택스 화면 기준).
+// ponytail: 거래마다 계정을 고르지 않고 예산 항목·내용 글자로 나눈다. 틀리는 게 늘면 거래에 계정 칸을 둔다.
+export type Account = { code: string; name: string };
+// 해외 서비스(국외 간편사업자)는 세금계산서를 못 주므로 카드로 내도 매입세액 공제가 안 된다.
+// 프로젝트 기술지원비는 대부분 해외 AI API다. 국내 서비스로 아는 것만 국내로 둔다.
+export function accountOf(row: { type: string; taxClass: string; bucket: string; detail: string; contractId?: string | null; overseas?: boolean | null }): Account | null {
+  if (row.type === "income") {
+    if (row.taxClass !== "taxable_gain") return null; // 비과세 수익(법인화 전 돈 등)은 손익에 안 넣는다
+    if (/이자|캐시백/.test(row.detail)) return { code: "131", name: "이자수익" };
+    return { code: "025", name: "국내기타매출(용역매출)" };
+  }
+  if (row.taxClass === "tax") return { code: "090", name: "세금과공과" };
+  if (row.contractId || /용역비/.test(row.detail)) return { code: "220", name: "인적용역비" };
+  if (/택시/.test(row.detail)) return { code: "080", name: "여비교통비" };
+  if (/알럼나이/.test(row.bucket)) return { code: "085", name: "기업업무추진비" };
+  if (/G-SUITE|Slack|기술 지원비|수주 진행/i.test(row.bucket)) {
+    // 청구서에서 국내·해외를 골랐으면 그걸 쓰고, 아니면 내용으로 추정한다.
+    const foreign = row.overseas ?? guessOverseas(row.detail, row.bucket);
+    return foreign ? { code: "106", name: "해외지급수수료" } : { code: "105", name: "국내지급수수료" };
+  }
+  if (/팀 지원비$/.test(row.bucket) && /프로젝트/.test(row.bucket)) return { code: "124", name: "회의비" };
+  return { code: "079", name: "복리후생비" };
+}
+
+// 매입세액 공제가 안 되는 지출: 택시(여객운송업, 부가가치세법 시행령 제88조⑤), 기업업무추진비(법 제39조①6),
+// 해외 서비스(세금계산서 없음).
+const NO_INPUT_TAX = new Set(["080", "085", "106"]);
+export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string; overseas?: boolean }) =>
   row.taxClass === "tax_deductible_expense" &&
+  !NO_INPUT_TAX.has(accountOf({ type: "expense", taxClass: row.taxClass, bucket: row.bucket ?? "", detail: row.detail ?? "", overseas: row.overseas })?.code ?? "") &&
   (row.payMethod === undefined || row.payMethod === "biz_card" || row.taxInvoice === true);
 
 export function autoInputTax(
-  rows: Array<{ expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean }>,
+  rows: Array<{ expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string; overseas?: boolean }>,
 ) {
   const eligible = rows.filter(inputTaxEligible);
   const spend = eligible.reduce((total, row) => total + row.expense, 0);
@@ -56,7 +84,7 @@ export function autoInputTax(
 // 법인세에서 뺄 부가세. 매출 부가세는 "입금액에 부가세 포함"인 기만 입금액의 1/11(공급가액과의 차이),
 // 매입세액은 직접 고친 값이 있으면 그것, 없으면 autoInputTax와 같은 규칙.
 export function vatToExclude(
-  rows: Array<{ income: number; expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean }>,
+  rows: Array<{ income: number; expense: number; taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string; overseas?: boolean }>,
   included: boolean,
   manualInputTax?: number,
 ) {
@@ -201,10 +229,9 @@ export function withholdingByMonth(stored: Map<string, number>, months: string[]
   }));
 }
 
-// 세금 탭에서 저장할 수 있는 키. 체크리스트 단계는 기간별로: 법인세 fy:<FY>:corp:step:<id>,
-// 부가세 vat:<YYYY-기>:step:<id>, 원천세 wh:<YYYY-MM>:step:<id>.
+// 세금 탭에서 저장할 수 있는 키.
 export const TAX_INPUT_KEY =
-  /^(fy:\d{4}:(reserve-rate|business-paid|other-paid|corp:step:[a-z0-9-]+)|vat:\d{4}-[12]:(input-tax|vat-included|step:[a-z0-9-]+)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid|step:[a-z0-9-]+)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
+  /^(fy:\d{4}:(business-paid|other-paid)|vat:\d{4}-[12]:(input-tax|vat-included)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
 
 async function inputs(keys: string[]) {
   const rows = await prisma.nutTaxInput.findMany({ where: { key: { in: keys } } });
@@ -220,6 +247,30 @@ export async function setTaxInput(key: string, value: number | null) {
   await prisma.nutTaxInput.upsert({ where: { key }, update: { value }, create: { key, value } });
 }
 
+// 이월결손금 공제: 남은 결손금(lossIn)을 이번 소득(income, 결손이면 음수)만큼 쓰고, 이번 결손은 더해서 넘긴다.
+export function carryLoss(lossIn: number, income: number) {
+  const lossUsed = Math.min(lossIn, Math.max(0, income));
+  return { lossIn, lossUsed, lossOut: lossIn - lossUsed + Math.max(0, -income) };
+}
+
+// 지난 회계연도의 결손금·이익잉여금. getTaxOverview가 자기 자신을 부르면 반환 타입을 추론하지 못해 타입을 적어 둔다.
+type CarriedOver = { lossOut: number; retainedIn: number; netIncome: number };
+const previousCorporate = async (fy: number): Promise<CarriedOver> => (await getTaxOverview(fy)).corporate;
+
+// 그날 거래 내역의 잔액: 그날이 든 반기의 기초 잔액 + 그 반기 거래(그날까지).
+async function cashAt(date: string) {
+  const period = await prisma.nutFinancePeriod.findFirst({
+    where: { periodStart: { lte: utc(date) }, periodEnd: { gte: utc(date) } },
+    select: { id: true, openingCash: true },
+  });
+  if (!period) return 0;
+  const sum = await prisma.nutLedgerEntry.aggregate({
+    where: { periodId: period.id, transactionDate: { lte: utc(date) } },
+    _sum: { income: true, expense: true },
+  });
+  return toNumber(period.openingCash) + toNumber(sum._sum.income ?? 0n) - toNumber(sum._sum.expense ?? 0n);
+}
+
 export async function getTaxOverview(requestedFy?: number | null) {
   const bounds = await prisma.nutLedgerEntry.aggregate({ _min: { transactionDate: true }, _max: { transactionDate: true } });
   const today = new Date().toISOString().slice(0, 10);
@@ -229,7 +280,12 @@ export async function getTaxOverview(requestedFy?: number | null) {
   );
   const last = Math.max(fiscalYearOf(bounds._max.transactionDate ? dateOnly(bounds._max.transactionDate) : today), fiscalYearOf(today));
   const fiscalYears = Array.from({ length: last - first + 1 }, (_, index) => last - index);
-  const fy = requestedFy && fiscalYears.includes(requestedFy) ? requestedFy : fiscalYearOf(today);
+  // 기본은 지금 회계연도. 다만 지난 회계연도 법인세 신고·납부 기한 전까지는 지난 회계연도를 보여 준다
+  // (그때 할 일은 지난해 신고다). 부가세·원천세 탭도 같은 회계연도를 쓴다.
+  const current = fiscalYearOf(today);
+  const fallback =
+    fiscalYears.includes(current - 1) && today <= corporateDeadlines(current - 1).at(-2)!.date ? current - 1 : current;
+  const fy = requestedFy && fiscalYears.includes(requestedFy) ? requestedFy : fallback;
   const range = fiscalYearRange(fy);
 
   // 부가세는 달력 기준 1기(1~6월)·2기(7~12월). 이 회계연도와 겹치는 기를 모두 보여준다.
@@ -256,7 +312,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
   // 청구서로 들어온 지출은 법인카드인지 개인 카드인지, 영수증 Slack 스레드가 어딘지 안다(직접 적은 행은 모른다).
   const claims = await prisma.nutClaim.findMany({
     where: { ledgerEntryId: { in: entries.map((entry) => entry.id) } },
-    select: { id: true, ledgerEntryId: true, payMethod: true, taxInvoice: true, slackLink: true },
+    select: { id: true, ledgerEntryId: true, payMethod: true, taxInvoice: true, slackLink: true, overseas: true },
   });
   const claimByLedger = new Map(claims.map((claim) => [claim.ledgerEntryId!, claim]));
   const deferredRows = await prisma.nutTaxInput.findMany({ where: { key: { startsWith: "deferred:" } }, select: { key: true } });
@@ -267,9 +323,15 @@ export async function getTaxOverview(requestedFy?: number | null) {
   // 이 회계연도에 들어왔지만 선수금으로 다음 회계연도에 넘긴 거래. 계산엔 안 넣고 목록에서 되돌릴 수 있게 보여준다.
   const deferredOut = entries.filter((entry) => deferred.has(entry.id) && counts(entry, fy, false));
   // 증빙 확인용: 청구서 id(세금계산서 받음 토글)와 반기(거래 내역으로 가는 링크)도 같이 내려준다.
-  const cardOf = (claim?: { id: string; payMethod: string; taxInvoice: boolean; slackLink: string | null }) =>
+  const cardOf = (claim?: { id: string; payMethod: string; taxInvoice: boolean; slackLink: string | null; overseas: boolean | null }) =>
     claim
-      ? { claimId: claim.id, payMethod: toPayMethod(claim.payMethod), taxInvoice: claim.taxInvoice, slackLink: claim.slackLink ?? undefined }
+      ? {
+          claimId: claim.id,
+          payMethod: toPayMethod(claim.payMethod),
+          taxInvoice: claim.taxInvoice,
+          slackLink: claim.slackLink ?? undefined,
+          overseas: claim.overseas ?? undefined,
+        }
       : {};
 
   const sum = (rows: typeof entries, taxClass: string, field: "income" | "expense") =>
@@ -289,18 +351,14 @@ export async function getTaxOverview(requestedFy?: number | null) {
       : { key: `${year}-1`, start: `${year}-01-01`, end: `${year}-06-30` };
   };
   const keys = [
-    `fy:${fy}:reserve-rate`,
     `fy:${fy}:business-paid`,
     `fy:${fy}:other-paid`,
     ...vatPeriods.flatMap((period) => [period.key, previousPeriod(period.key).key]).flatMap((key) => [`vat:${key}:input-tax`, `vat:${key}:vat-included`]),
   ];
   const stored = await inputs(keys);
-  // 원천세 달별 지급액·반기별 납부 승인, 그리고 모든 체크리스트 단계. 표가 작아서 한 번에 읽는다.
-  const extraRows = await prisma.nutTaxInput.findMany({
-    where: { OR: [{ key: { startsWith: "wh:" } }, { key: { contains: ":step:" } }] },
-  });
+  // 원천세 달별 지급액·반기별 납부 승인. 표가 작아서 한 번에 읽는다.
+  const extraRows = await prisma.nutTaxInput.findMany({ where: { key: { startsWith: "wh:" } } });
   const extra = new Map(extraRows.map((row) => [row.key, row.value]));
-  const steps = extraRows.filter((row) => row.key.includes(":step:")).map((row) => row.key);
   // 프로젝트 계약에서 낸 예상(발생 기준). 회계 기준 숫자 옆에 비교로 보여준다.
   const contracts = await allContractNumbers();
 
@@ -311,10 +369,15 @@ export async function getTaxOverview(requestedFy?: number | null) {
       taxClass: row.taxClass,
       payMethod: claim ? toPayMethod(claim.payMethod) : undefined,
       taxInvoice: claim?.taxInvoice,
+      detail: row.detail,
+      bucket: row.bucket,
+      overseas: claim?.overseas ?? undefined,
     };
   };
   const inFyIds = new Set(inFy.map((entry) => entry.id));
   const vatInFy = { output: 0, input: 0 };
+  // 재무상태표용: 회계연도 말에 아직 안 낸 부가세(신고 기한이 회계연도 뒤인 기의 이 회계연도분).
+  let vatOwed = 0;
   const periodRows = (period: { start: string; end: string }) =>
     entries.filter((entry) => {
       const date = dateOnly(entry.transactionDate);
@@ -368,6 +431,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
     );
     vatInFy.output += excluded.output;
     vatInFy.input += excluded.input;
+    if (schedule.due > range.end) vatOwed += excluded.output - excluded.input;
     return {
       ...period,
       due: schedule.due,
@@ -394,15 +458,17 @@ export async function getTaxOverview(requestedFy?: number | null) {
 
   // 법인세: 부가세는 법인의 수익·비용이 아니다. 과세 수익에서 매출 부가세를, 손금에서 공제받는 매입세액을 빼고
   // (공급가액 기준) 수익사업 소득을 낸다. 공제받지 못하는 매입세액은 비용에 그대로 남는다.
-  // 고유목적사업준비금(비율)을 빼면 과세표준.
+  // 이월결손금을 빼면 과세표준.
   const deferredSum = (rows: typeof entries) =>
     rows.filter((row) => row.taxClass === "taxable_gain").reduce((total, row) => total + toNumber(row.income), 0);
   const gains = totals.taxableGains - vatInFy.output;
   const expenses = totals.deductibleExpenses - vatInFy.input;
   const businessIncome = Math.max(0, gains - expenses);
-  const reserveRate = stored.get(`fy:${fy}:reserve-rate`) ?? 0;
-  const reserve = Math.floor((businessIncome * reserveRate) / 100);
-  const taxBase = businessIncome - reserve;
+  // 이월결손금: 지난 사업연도들에서 남은 결손금을 이번 소득에서 뺀다. 중소기업은 소득의 100%까지(법인세법 제13조①).
+  // ponytail: 15년 공제 기한은 보지 않는다(첫 사업연도가 2026이라 2041년까지는 상관없다).
+  const prev = fy > FIRST_FISCAL_YEAR ? await previousCorporate(fy - 1) : null;
+  const { lossIn, lossUsed, lossOut } = carryLoss(prev?.lossOut ?? 0, gains - expenses);
+  const taxBase = businessIncome - lossUsed;
   const corporate = corporateTax(taxBase, range.start);
   const corporateLocal = Math.floor(corporate.tax * 0.1 / 10) * 10;
 
@@ -430,7 +496,6 @@ export async function getTaxOverview(requestedFy?: number | null) {
     taxStart: TAX_START,
     filingDue: corporateDeadlines(fy).at(-2)!.date,
     deadlines: corporateDeadlines(fy),
-    steps,
     totals,
     corporate: {
       // 과세 수익에 이미 반영된 선수금: 지난 회계연도에서 넘어온 것(+), 다음 회계연도로 넘긴 것(이미 빠짐).
@@ -439,8 +504,9 @@ export async function getTaxOverview(requestedFy?: number | null) {
       outputVat: vatInFy.output,
       inputVat: vatInFy.input,
       businessIncome,
-      reserveRate,
-      reserve,
+      lossIn,
+      lossUsed,
+      lossOut,
       taxBase,
       tax: corporate.tax,
       lines: corporate.lines,
@@ -448,6 +514,12 @@ export async function getTaxOverview(requestedFy?: number | null) {
       newRates: range.start >= "2026-01-01",
       local: corporateLocal,
       total: corporate.tax + corporateLocal,
+      // 회계연도 말 통장 잔액(직접 입력, 없으면 null)과 그날 아직 안 낸 부가세. 표준재무상태표용.
+      cashEnd: await cashAt(range.end),
+      // 회계상 당기순손익(손금불산입 비용도 빼고, 법인세도 비용)과 지난해까지 쌓인 이익잉여금(결손이면 마이너스).
+      netIncome: gains - expenses - totals.nonDeductibleExpenses - (corporate.tax + corporateLocal),
+      retainedIn: prev ? prev.retainedIn + prev.netIncome : 0,
+      vatOwed,
     },
     vat,
     withholding: {
@@ -468,6 +540,9 @@ export async function getTaxOverview(requestedFy?: number | null) {
       detail: entry.detail,
       amount: toNumber(entry.income) || toNumber(entry.expense),
       taxClass: entry.taxClass,
+      // 표준손익계산서 계정과, 매입세액 공제 대상인지(부가세 기간 안의 거래만).
+      account: accountOf({ ...entry, overseas: claimByLedger.get(entry.id)?.overseas }),
+      vatEligible: dateOnly(entry.transactionDate) >= TAX_START && inputTaxEligible(inputTaxRow(entry)),
     })),
   };
 }

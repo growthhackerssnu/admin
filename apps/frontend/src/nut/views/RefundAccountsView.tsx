@@ -26,8 +26,6 @@ type Placeholder = RefundCohortGroup["placeholders"][number];
 export default function RefundAccountsView() {
   const { data, run } = useNut();
   // 기수 전체 삭제를 묻는 중인 기수.
-  const [removing, setRemoving] = useState<RefundCohortGroup | null>(null);
-  const [removeOpen, setRemoveOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [roster, setRoster] = useState<{
     members: RefundCandidate[];
@@ -99,7 +97,6 @@ export default function RefundAccountsView() {
       });
   }
 
-  const removingIds = removing?.accounts.map((account) => account.id) ?? [];
 
   return (
     <div className="nut-accounts">
@@ -113,7 +110,7 @@ export default function RefundAccountsView() {
       </div>
       {visible.length === 0 ? (
         <p className="nut-empty">
-          {query ? "찾는 사람이 없습니다." : "등록된 환급 계좌가 없습니다."}
+          {query ? "찾는 사람이 없어요." : "등록된 환급 계좌가 없어요."}
         </p>
       ) : (
         // 기수별로 접고 편다(출석체크 표와 같은 모양).
@@ -143,20 +140,6 @@ export default function RefundAccountsView() {
                     }}
                   >
                     입력한 {filled.length}명 모두 저장
-                  </Button>
-                )}
-                {group.accounts.length > 0 && (
-                  <Button
-                    size="small"
-                    type="text"
-                    danger
-                    onClick={(event) => {
-                      event.preventDefault();
-                      setRemoving(group);
-                      setRemoveOpen(true);
-                    }}
-                  >
-                    이 기수 전체 삭제
                   </Button>
                 )}
               </summary>
@@ -198,19 +181,6 @@ export default function RefundAccountsView() {
           );
         })
       )}
-      <ConfirmDialog danger cancelText="그대로 두기"
-        open={removeOpen}
-        onOpenChange={setRemoveOpen}
-        title={`${removing?.cohort} 환급 계좌 ${removingIds.length}개를 모두 삭제할까요?`}
-        description="지운 계좌는 되돌릴 수 없습니다. 활동 중인 회원은 빈 칸으로 다시 보입니다."
-        okText={`${removingIds.length}개 모두 삭제`}
-        onConfirm={() =>
-          run(
-            () => refundApi.removeMany(data.period.id, removingIds),
-            `${removing?.cohort} 계좌 ${removingIds.length}개를 삭제했습니다.`,
-          )
-        }
-      />
     </div>
   );
 }

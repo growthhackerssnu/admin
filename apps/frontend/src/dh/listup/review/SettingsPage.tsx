@@ -1,9 +1,9 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { useDhParams } from "@/dh/dhRoutes";
 import { useCallback, useEffect, useState } from "react";
 
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
-import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { AutoExcludedPanel, type AutoExcludedRepository } from "./AutoExcludedPage";
@@ -79,9 +79,7 @@ export function SettingsPage({
   const templateFallback = templateError ? (
     <WorkspaceError message={templateError} onRetry={loadTemplates} />
   ) : (
-    <p className="uw-ops-loading" role="status">
-      <Spinner /> 메일 양식을 불러오는 중…
-    </p>
+    <LoadingScreen inline />
   );
   return (
     <AppShell role={role} current="dhSettings">
@@ -103,9 +101,7 @@ export function SettingsPage({
         )}
         {!operations ? (
           !error && (
-            <p className="uw-ops-loading" role="status">
-              <Spinner /> 설정을 불러오는 중…
-            </p>
+            <LoadingScreen inline />
           )
         ) : !canManage ? (
           // 팀원: 설정은 팀장·관리자 몫이라 자동 제외된 기업만 본다.

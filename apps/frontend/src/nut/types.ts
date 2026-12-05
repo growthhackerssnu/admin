@@ -298,6 +298,8 @@ export interface Claim {
   payMethod: PayMethod;
   // 세금계산서·지출증빙을 받았는지(개인카드·법인계좌이체는 이게 있어야 매입세액 공제).
   taxInvoice: boolean;
+  // 해외 서비스 결제인지(해외는 매입세액 공제 안 됨, 해외지급수수료). 없으면 내용으로 추정.
+  overseas?: boolean;
   slackLink?: string;
   mine: boolean;
   bankAccount?: string;
@@ -370,6 +372,8 @@ export interface FinanceOverview {
     closedSaved: number;
     overrun: number;
     closing: number;
+    // 예산안 기준 잔액 → 지금 기준 예상 잔액: 무엇 때문에 얼마(+ 늘림, − 줄임). 합치면 두 잔액의 차이와 같다.
+    bridge?: { key: string; label: string; amount: number }[];
     // 프로젝트 계약: + toReceive − toPay(= vat + payout − paidOut).
     // vatInBudget: 예산에 '부가세' 줄이 있어 부가세는 그 줄(남은 예산)로 빠진다 — 여기 vat는 0.
     contracts: { toReceive: number; vat: number; vatInBudget?: boolean; payout: number; payoutInBudget?: boolean; paidOut: number; toPay: number };
@@ -404,8 +408,6 @@ export interface TaxOverview {
   filingDue: string;
   // 법인세 중간예납(둘째 사업연도부터)·신고·지방소득세 기한. 주말·고정 공휴일이면 다음 날로 미룬 날짜.
   deadlines: TaxDeadline[];
-  // 체크한 신고 단계 키(fy:<FY>:corp:step:<id> / vat:<기>:step:<id> / wh:<YYYY-MM>:step:<id>).
-  steps: string[];
   totals: {
     taxableGains: number;
     nonTaxableGains: number;
@@ -419,8 +421,13 @@ export interface TaxOverview {
     outputVat: number;
     inputVat: number;
     businessIncome: number;
-    reserveRate: number;
-    reserve: number;
+    // 이월결손금: 지난해까지 남은 것 / 이번에 쓴 것 / 다음 해로 넘길 것.
+    lossIn: number;
+    lossUsed: number;
+    lossOut: number;
+    // 회계상 당기순손익과 지난해까지 쌓인 이익잉여금(결손이면 마이너스).
+    netIncome: number;
+    retainedIn: number;
     taxBase: number;
     tax: number;
     lines: Array<{ from: number; to: number; rate: number; tax: number }>;
@@ -428,6 +435,9 @@ export interface TaxOverview {
     newRates: boolean;
     local: number;
     total: number;
+    // 회계연도 말 거래 내역 잔액과 그날 아직 안 낸 부가세(음수면 환급받을 돈).
+    cashEnd: number;
+    vatOwed: number;
   };
   vat: Array<{
     key: string;
@@ -499,10 +509,14 @@ export interface TaxOverview {
     // 청구서로 들어온 행만: 법인카드 / 개인카드 / 법인계좌이체(영수증은 slackLink 스레드).
     payMethod?: PayMethod;
     taxInvoice?: boolean;
+    overseas?: boolean;
     slackLink?: string;
     claimId?: string;
     // 선수금: in = 지난 회계연도에 들어와 이번 수익, out = 이번에 들어와 다음 회계연도 수익(계산에서 빠짐).
     deferred?: "in" | "out";
+    // 표준손익계산서 계정(null이면 손익에 안 넣음)과 매입세액 공제 대상인지.
+    account: { code: string; name: string } | null;
+    vatEligible: boolean;
   }>;
 }
 
@@ -517,6 +531,7 @@ export type TaxRow = {
   amount: number;
   payMethod?: PayMethod;
   taxInvoice?: boolean;
+  overseas?: boolean;
   slackLink?: string;
   // 청구서로 들어온 행만. 세금계산서 받음 토글에 쓴다.
   claimId?: string;
@@ -565,6 +580,8 @@ export type AttendanceData = {
   // 그 쿼터에 활동하던 기수(명단의 기준).
   cohorts: string[];
   canEdit: boolean;
+  // 새 쿼터 시작(지금 쿼터 끝내기)은 총무·부회장·관리자만.
+  canStartQuarter: boolean;
   clearedThrough: string | null;
   // 이 쿼터 중 초기화 기록(최근 것이 위로).
   resets: Array<{ id: string; clearedThrough: string; createdAt: string }>;

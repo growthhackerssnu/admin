@@ -6,6 +6,7 @@ import {
   changeEngagementStage,
   engagementInclude,
   memberNames,
+  ownerIdsOf,
   parseDate,
   parseInput,
   serializeEngagement,
@@ -16,6 +17,7 @@ import { lostReasons, lostStatusText } from "@/dh/lib/crm/sales";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { queueNotionPush } from "@/dh/lib/crm/notionPipeline";
+import { scheduleRecontact } from "@/dh/lib/crm/recontactReminder";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const input = z
@@ -83,6 +85,8 @@ export const POST = withListupApiHandler<{ engagementId: string }>(async (req, {
     await changeEngagementStage(tx, { id: current.id, ...stageInputOf(current) }, salesColumnStage[body.column], member.id, now);
     return tx.engagement.findUniqueOrThrow({ where: { id: current.id }, include: engagementInclude });
   });
+  // 무산하며 재연락 날짜를 적었으면 그날 담당자에게 알림(대협 팀 홈 업무).
+  if (body.column === "lost" && body.recontactOn) await scheduleRecontact(engagement.id, body.recontactOn);
   await queueNotionPush(engagement.id);
-  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, [engagement.ownerId]))) };
+  return { body: successBody(serializeEngagement(engagement, await memberNames(prisma, ownerIdsOf(engagement)))) };
 });

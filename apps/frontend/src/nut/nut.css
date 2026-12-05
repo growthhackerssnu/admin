@@ -30,11 +30,14 @@
 .nut-empty {
   margin: 0;
   padding: var(--ds-space-6) 0;
-  color: var(--nut-muted);
+  color: var(--ds-gray-700);
   text-align: center;
 }
 .nut-visually-hidden {
+  /* left·top을 두지 않으면 원래 자리(표 오른쪽 끝 등)에 붙어 가로 스크롤 상자 밖으로 화면을 넓힌다. */
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -57,67 +60,6 @@
 }
 .nut-past-banner {
   margin-bottom: var(--ds-space-4);
-}
-
-/* 그핵드인 탭(.hr-nav)과 같은 모양: 글자가 제목 왼쪽 선에서 시작하고, 밑줄은 글자 폭만큼. */
-.nut-tabs {
-  display: flex;
-  gap: var(--layout-group-gap);
-  margin-bottom: var(--layout-group-gap);
-  /* 회색선은 줄 안(inset 그림자), 활성 밑줄도 줄 안 — 밖으로 삐져나오면 세로 스크롤바가 생긴다. */
-  box-shadow: inset 0 -1px 0 var(--nut-line);
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-.nut-tabs::-webkit-scrollbar {
-  display: none;
-}
-.nut-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ds-space-2);
-  padding: var(--ds-space-2) 0;
-  border: 0;
-  background: none;
-  color: var(--nut-muted);
-  font: inherit;
-  font-size: var(--ds-type-body-2);
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 150ms ease-out;
-}
-.nut-tab:hover {
-  color: var(--ds-text-strong);
-}
-.nut-tab:focus-visible {
-  outline: 2px solid var(--ds-focus);
-  outline-offset: -2px;
-  border-radius: var(--ds-radius-xs);
-}
-.nut-tab--active {
-  color: var(--ds-text-strong);
-  font-weight: 600;
-}
-.nut-tab--active::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-  background: var(--ds-action-primary);
-}
-.nut-tab__badge {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-action-primary);
-  color: var(--primary-foreground);
-  font-size: var(--ds-type-caption);
-  line-height: 20px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 공통 패널·목록 ---------- */
@@ -231,32 +173,6 @@
 }
 .nut-amount--income {
   color: var(--nut-income);
-}
-
-.nut-status {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--ds-gray-100);
-  color: var(--ds-gray-800);
-  font-size: var(--ds-type-caption);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.nut-status--review {
-  background: color-mix(in srgb, var(--nut-near) 12%, var(--background));
-  color: var(--nut-near);
-}
-.nut-status--approved {
-  background: var(--ds-surface-selected);
-  color: var(--ds-brand-300);
-}
-.nut-status--paid {
-  background: var(--ds-gray-100);
-  color: var(--ds-gray-700);
-}
-.nut-status--rejected {
-  background: color-mix(in srgb, var(--nut-over) 10%, var(--background));
-  color: var(--nut-over);
 }
 
 .nut-callout {
@@ -503,22 +419,6 @@
   color: inherit;
   font-size: inherit;
 }
-.nut-card-chip {
-  flex-shrink: 0;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: var(--ds-type-caption);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.nut-card-chip--biz {
-  background: var(--ds-surface-selected);
-  color: var(--ds-brand-300);
-}
-.nut-card-chip--personal {
-  background: color-mix(in srgb, var(--nut-near) 12%, var(--background));
-  color: var(--nut-near);
-}
 .nut-card-chip--button {
   border: 0;
   cursor: pointer;
@@ -612,16 +512,6 @@
 }
 
 /* ---------- 청구서 ---------- */
-/* 안내 상자: 페이지 바탕(canvas) 위에서도 상자로 보이도록 선을 둔다(전엔 바탕과 같은 색이라 글만 안쪽으로 밀려 보였다). */
-.nut-claims__intro {
-  margin: 0;
-  padding: var(--ds-space-3) var(--ds-space-4);
-  border: 1px solid var(--nut-line);
-  border-radius: var(--radius);
-  background: var(--ds-surface-canvas);
-  color: var(--ds-gray-800);
-}
-
 .nut-claim {
   display: flex;
   justify-content: space-between;
@@ -640,16 +530,16 @@
   align-items: center;
   gap: var(--ds-space-2);
 }
+/* 칩 기본값(align-self: flex-start) 대신 상태 칩과 같은 줄 가운데에 맞춘다. */
+.nut-claim__title > .nut-card-chip {
+  align-self: center;
+}
 .nut-claim__title strong {
   font-size: var(--ds-type-body-1);
   font-weight: 600;
 }
 .nut-claim__meta {
   color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-}
-.nut-claim__reason {
-  color: var(--nut-over);
   font-size: var(--ds-type-caption);
 }
 .nut-claim__side {
@@ -705,6 +595,7 @@
   font-weight: 400;
 }
 .nut-tree__name {
+  padding-left: calc(var(--depth, 0) * 20px);
   display: flex;
   min-width: 0;
   align-items: flex-start;
@@ -782,20 +673,6 @@ button.nut-tree__toggle:hover {
   width: 160px;
 }
 /* 종료 표시. 상위 항목이 종료되면 아래 줄은 흐리게. */
-.nut-tag {
-  display: inline-block;
-  margin-left: var(--ds-space-2);
-  padding: 0 6px;
-  border-radius: var(--ds-radius-xs);
-  background: var(--ds-gray-100);
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-  font-weight: 600;
-  vertical-align: 1px;
-}
-.nut-tag--muted {
-  font-weight: 400;
-}
 .nut-tree__row--dim > :not(.nut-tree__actions) {
   opacity: 0.55;
 }
@@ -982,13 +859,31 @@ button.nut-tree__toggle:hover {
   .nut-overview__grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* 좁은 화면의 예산 표: 한 줄을 카드처럼 — 이름은 한 줄 전체, 아래에 예산·쓴 돈·남은 돈을 이름표와 함께, 그 아래 편집 버튼.
+     (네 칸을 한 줄에 밀어 넣으면 이름이 한 글자씩 세로로 늘어졌다.) */
   .nut-tree__row {
-    grid-template-columns: minmax(160px, 1fr) repeat(2, minmax(90px, auto));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: "name name name" "budget spent rest" "actions actions actions";
+    row-gap: var(--ds-space-1);
   }
-  .nut-tree__row > :nth-child(3),
+  .nut-tree__row--head { display: none; }
+  .nut-tree__row { align-items: start; }
+  .nut-tree__row > .nut-tree__name { grid-area: name; padding-left: calc(var(--depth, 0) * 12px); }
+  .nut-tree__row > :nth-child(2) { grid-area: budget; }
+  .nut-tree__row > :nth-child(3) { grid-area: spent; }
+  .nut-tree__row > :nth-child(4) { grid-area: rest; }
+  .nut-tree__num { text-align: left; font-size: var(--ds-type-body-2); }
+  .nut-tree__num::before {
+    content: attr(data-label);
+    color: var(--nut-muted);
+    font-size: var(--ds-type-caption);
+  }
   .nut-tree__actions {
-    display: none;
+    grid-area: actions;
+    justify-content: flex-end;
+    opacity: 1 !important;
   }
+  .nut-tree__actions:empty { display: none; }
   .nut-entry-editor__fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1040,10 +935,25 @@ button.nut-tree__toggle:hover {
   .nut-toolbar__search {
     flex-basis: 100%;
   }
-  .nut-toolbar .nut-choice {
+  /* 탭 모양 선택지(청구서 상태, 세금 결제 수단 등)는 잘리지 않게 줄을 바꾸고, 붙은 모양 대신 낱개 버튼으로. */
+  .nut-toolbar [data-slot="toggle-group"] {
+    flex-wrap: wrap;
+    width: auto;
     max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
+    gap: 4px;
+    box-shadow: none;
+  }
+  .nut-toolbar [data-slot="toggle-group-item"] {
+    flex: 0 0 auto;
+    border-left-width: 1px;
+    border-radius: var(--radius);
+  }
+  /* 긴 버튼 글자(이번 반기에 안 내는 항목 …)는 줄을 바꾼다. */
+  .nut-offseason-toggle {
+    height: auto;
+    min-height: 2rem;
+    white-space: normal;
+    text-align: left;
   }
   .nut-toolbar__select,
   .nut-toolbar__select--wide {
@@ -1061,10 +971,6 @@ button.nut-tree__toggle:hover {
     flex-wrap: wrap;
     justify-content: flex-end;
     margin-left: auto;
-  }
-  .nut-tree__row {
-    grid-template-columns: minmax(0, 1fr) repeat(2, auto);
-    gap: var(--ds-space-2);
   }
   .nut-tax__lines > div {
     flex-wrap: wrap;
@@ -1569,58 +1475,7 @@ button.nut-tree__toggle:hover {
 .nut-deadlines__next .nut-deadlines__dday {
   color: var(--ds-action-primary);
 }
-.nut-steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nut-steps p {
-  margin: 2px 0 0 24px;
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-}
-.nut-steps--compact {
-  gap: 0;
-  margin-top: var(--ds-space-2);
-}
-.nut-steps--compact strong {
-  font-weight: 400;
-}
-.nut-steps__progress {
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-}
-.nut-steps__links {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 4px 0 0 24px;
-  padding: 0;
-  list-style: none;
-  font-size: var(--ds-type-caption);
-}
-.nut-steps__links span {
-  color: var(--nut-muted);
-}
-.nut-steps__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-space-2);
-  margin: 6px 0 0 24px;
-}
-.nut-steps--compact .nut-steps__actions {
-  margin-left: 0;
-}
-.nut-steps__ready {
-  margin-left: var(--ds-space-2);
-  color: var(--ds-action-primary);
-  font-size: var(--ds-type-caption);
-  font-weight: 600;
-}
+
 .nut-evidence {
   display: flex;
   flex-wrap: wrap;
@@ -1833,16 +1688,6 @@ button.nut-tree__toggle:hover {
   flex-flow: row wrap;
   gap: 4px;
 }
-.nut-proj-row__name .nut-card-chip {
-  padding: 0 6px;
-  background: var(--ds-gray-100);
-  color: var(--nut-muted);
-  font-weight: 500;
-}
-.nut-proj-row__name .nut-card-chip--personal {
-  background: color-mix(in srgb, var(--nut-near) 12%, var(--background));
-  color: var(--nut-near);
-}
 .nut-proj-row__amount b {
   font-weight: 700;
 }
@@ -1851,38 +1696,7 @@ button.nut-tree__toggle:hover {
   margin-top: 2px;
 }
 
-.nut-receipt-chip {
-  align-self: flex-start;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--ds-gray-100);
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.nut-receipt-chip--done {
-  background: color-mix(in srgb, var(--ds-success-foreground) 12%, var(--background));
-  color: var(--ds-success-foreground);
-}
-.nut-receipt-chip--now {
-  background: var(--ds-surface-selected);
-  color: var(--ds-brand-300);
-}
-.nut-receipt-chip--late {
-  background: color-mix(in srgb, var(--nut-over) 10%, var(--background));
-  color: var(--nut-over);
-}
-[data-theme="dark"] .nut-receipt-chip--now {
-  color: var(--ds-link);
-}
-
 /* 내부 프로젝트: 받는 돈이 없어 조용하게. */
-.nut-receipt-chip--internal {
-  background: none;
-  border: 1px dashed var(--nut-line);
-  font-weight: 500;
-}
 .nut-receipt[hidden] {
   display: none;
 }
@@ -1972,9 +1786,6 @@ body.nut-dragging * {
   align-items: center;
   gap: 4px;
   color: var(--nut-muted);
-}
-.nut-receipt-chip--next {
-  background: var(--ds-gray-100);
 }
 .nut-move-toast__undo {
   padding: 0;
@@ -2177,9 +1988,9 @@ button.att-calendar__chip {
 }
 button.att-calendar__chip:hover { filter: brightness(1.15); }
 button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-primary); outline-offset: 1px; }
-.att-calendar__chip--late { background: color-mix(in srgb, #f5a623 22%, transparent); }
-.att-calendar__chip--absent { background: color-mix(in srgb, #e5484d 22%, transparent); }
-.att-calendar__chip--quest { background: color-mix(in srgb, #3e63dd 20%, transparent); }
+.att-calendar__chip--late { background: color-mix(in srgb, var(--ds-warning) 22%, transparent); }
+.att-calendar__chip--absent { background: color-mix(in srgb, var(--ds-danger) 22%, transparent); }
+.att-calendar__chip--quest { background: color-mix(in srgb, var(--ds-info) 20%, transparent); }
 @media (max-width: 640px) {
   .att-calendar__day { min-height: 48px; }
   .att-calendar__chip { font-size: 10px; }
@@ -2255,3 +2066,31 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+.nut-positive { color: var(--ds-action-primary); }
+.nut-projection__how { margin-top: var(--ds-space-3); }
+.nut-projection__how > summary { cursor: pointer; color: var(--ds-text-muted, var(--ds-gray-600)); font-size: var(--ds-type-body-2); }
+
+/* NUT 칩(카드 구분·입금 상태·계약 표시)도 공용 상태 칩(workspace.css .dw-status)과 같은 모양: 뜻 색을 옅게 깐 작은 라벨.
+   완료 초록, 지금·법인 파랑, 늦음 빨강, 개인 주황, 그 밖 회색. */
+.nut-card-chip,
+.nut-receipt-chip {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  align-self: flex-start;
+  height: 20px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ds-gray-500) 13%, transparent);
+  color: var(--ds-gray-800);
+  font: 500 12px/20px var(--ds-font-family);
+  white-space: nowrap;
+}
+.nut-receipt-chip--done { background: color-mix(in srgb, var(--ds-success) 16%, transparent); color: var(--ds-success-foreground); }
+.nut-receipt-chip--now,
+.nut-card-chip--biz { background: color-mix(in srgb, var(--ds-info) 14%, transparent); color: var(--ds-info-foreground); }
+.nut-receipt-chip--late { background: color-mix(in srgb, var(--ds-danger) 12%, transparent); color: var(--ds-danger-foreground); }
+.nut-card-chip--personal { background: color-mix(in srgb, var(--ds-warning) 18%, transparent); color: var(--ds-warning-foreground); }
+/* 내부 프로젝트: 받는 돈이 없어 점선 테두리로 조용하게. */
+.nut-receipt-chip--internal { background: none; box-shadow: inset 0 0 0 1px var(--ds-gray-300); color: var(--ds-gray-700); }

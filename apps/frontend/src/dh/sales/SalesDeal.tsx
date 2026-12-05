@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { useDhParams } from "@/dh/dhRoutes";
 import "@/design-system/workspace.css";
 import "@/design-system/globals.css";
@@ -5,7 +6,7 @@ import "../listup/review/crm.css";
 import "./sales.css";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pencil, Trash2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Button } from "@/components/ui/button";
@@ -13,14 +14,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonName } from "@/components/ui/person-avatar";
-import { activityLabels, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
+import { activityLabels, localDate, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
-import { AssignDialog, MoveDialog, NextActionDialog, copyText } from "./SalesDialogs";
+import { AssignDialog, MoveDialog, RecontactDialog } from "./SalesDialogs";
+import { PreResearchDetail } from "./PreResearchCard";
 import { PrioritySelect } from "./SalesParts";
 import { CompanyProfile } from "./CompanyProfile";
 import { CompanyInfoCard, CounterpartPicker, EngagementsCard } from "./CompanyCards";
@@ -35,11 +36,13 @@ import {
   salesPath,
   seasonOfQuarter,
   stageGuides,
-  templates,
   type LostReason,
   type SalesBoard,
   type SalesColumn,
   type CompanyProfileData,
+  ownersOf,
+  ownersLabel,
+  shortDay,
 } from "./salesApi";
 
 type Project = Awaited<ReturnType<SalesApi["projects"]>>[number];
@@ -50,16 +53,19 @@ const steps: { key: string; label: string }[] = [
   { key: "after", label: "미팅 후 회신 대기" },
   { key: "won", label: "확정" },
 ];
-const stepIndex: Record<SalesColumn, number> = { contacted: 0, meeting: 2, after: 3, won: 4, lost: -1 };
+const stepIndex: Record<SalesColumn, number> = { contacted: 0, replied: 1, meeting: 2, after: 3, won: 4, lost: -1 };
+// 단계 막대를 눌러 옮길 칸.
+const stepColumn: SalesColumn[] = ["contacted", "replied", "meeting", "after", "won"];
 const day = (iso: string) => {
   const d = new Date(iso);
   return `${d.getMonth() + 1}/${d.getDate()}`;
 };
 const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 
-// ③ 컨택 상세 — 한 컨택의 단계·다음 할 일·타임라인·담당자·상대 담당자·기업 이력.
+// ③ 컨택 상세 — 한 컨택의 단계·사전조사·타임라인·담당자·상대 담당자·기업 이력.
 // 기업 정보·다른 컨택·활동 기록 고치기·기업 합치기는 수주 관리 기업 탭의 기업 상세에서 한다(링크로 연다).
 export function SalesDeal() {
+  const navigate = useNavigate();
   const role = useAppRole();
   const [params, setParams] = useDhParams();
   const companyId = params.get("company") ?? "";
@@ -72,7 +78,8 @@ export function SalesDeal() {
   const [people, setPeople] = useState<{ me: Actor; members: Actor[] } | null>(null);
   const [error, setError] = useState("");
   const [editingActivity, setEditingActivity] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher" | "owner">(null);
+  const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher" | "owner" | "recontact">(null);
+  const [moveTo, setMoveTo] = useState<SalesColumn | null>(null);
 
   const reload = useCallback(async () => {
     setError("");
@@ -110,7 +117,7 @@ export function SalesDeal() {
   const meetings = activities.filter((a) => a.type === "meeting").map((a) => a.occurredAt).sort();
   const future = meetings.find((m) => Date.parse(m) > now) ?? null;
   const pastMeeting = [...meetings].reverse().find((m) => Date.parse(m) <= now) ?? null;
-  const column = deal?.column ?? (engagement ? columnOf(engagement.stage, Boolean(future)) : "contacted");
+  const column = deal?.column ?? (engagement ? columnOf(engagement.stage, Boolean(future), Boolean(pastMeeting)) : "contacted");
   const today = board?.today ?? new Date().toISOString().slice(0, 10);
   const contact = crm?.contacts.find((c) => c.id === engagement?.counterpart?.id) ?? null;
   const lastTouch = deal?.lastTouchAt ?? engagement?.startedAt;
@@ -128,13 +135,12 @@ export function SalesDeal() {
     toast.success(`${activityLabels[type]}를 남겼어요.`);
     await reload();
   };
-  const t = templates(crm?.company.name ?? "", contact?.name ?? null);
 
   return (
     <AppShell role={role} current="dhSales">
       <main className="sales-page sales-deal-page">
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
-        {!crm && !error && <Skeleton className="h-60 w-full" />}
+        {!crm && !error && <LoadingScreen inline />}
         {crm && id && !engagement && <WorkspaceError message="이 컨택을 찾지 못했어요. 합쳐졌거나 지워졌을 수 있어요." />}
         {crm && !id && !crm.engagements.length && (
           <>
@@ -190,8 +196,29 @@ export function SalesDeal() {
                 <>
                   <Button variant="outline" onClick={() => setDialog("note")}>메모</Button>
                   <Button variant="outline" onClick={() => setDialog("log")}>통화·메일 기록</Button>
-                  <Button variant="outline" onClick={() => setDialog("template")}>템플릿 메일</Button>
+                  <Button variant="outline" onClick={() => setDialog("recontact")}>
+                    {engagement.recontactOn && engagement.recontactOn >= localDate() ? `재연락 ${shortDay(engagement.recontactOn)}` : "재연락 알림"}
+                  </Button>
                   {column !== "lost" && <Button variant="outline" className="sales-danger-button" onClick={() => setDialog("lost")}>무산 처리</Button>}
+                  {/* 실수로 만든 컨택(기록·노션 행 없음)은 무산 대신 지운다. */}
+                  {!engagement.notionUrl && engagement.source !== "outbound_bot" && activities.every((a) => a.type === "stage_change") && (
+                    <Button
+                      variant="outline"
+                      className="sales-danger-button"
+                      onClick={async () => {
+                        if (!window.confirm(`${crm.company.name} 컨택을 지울까요? 실수로 만든 컨택일 때만 쓰세요.`)) return;
+                        try {
+                          await api.crm.deleteEngagement(engagement.id);
+                          toast.success("컨택을 지웠어요.");
+                          navigate(salesPath.home(seasonOfQuarter(engagement.targetQuarter ?? null)));
+                        } catch (e) {
+                          toast.error(e instanceof Error ? e.message : "지우지 못했습니다.");
+                        }
+                      }}
+                    >
+                      컨택 지우기
+                    </Button>
+                  )}
                 </>
               }
             />
@@ -207,6 +234,13 @@ export function SalesDeal() {
                   const state = i < current ? "done" : i === current ? "current" : "todo";
                   return (
                     <li key={s.key} data-state={state} aria-current={state === "current" ? "step" : undefined}>
+                      <button
+                        type="button"
+                        className="sales-step-button"
+                        disabled={state === "current"}
+                        aria-label={`${s.label}(으)로 옮기기`}
+                        onClick={() => setMoveTo(stepColumn[i]!)}
+                      />
                       <strong>{s.label}</strong>
                       <span>
                         {state === "todo" || !at
@@ -224,47 +258,13 @@ export function SalesDeal() {
             <div className="sales-columns">
               <div className="sales-main">
                 <div className="sales-card">
-                  <CompanyProfile profile={profile} loading={profile === undefined} />
+                  <CompanyProfile
+                    profile={profile}
+                    loading={profile === undefined}
+                    detail={<PreResearchDetail api={api} engagementId={id} value={engagement.preResearch ?? null} at={engagement.preResearchAt ?? null} onDone={() => void reload()} />}
+                    hasDetail={Boolean(engagement.preResearch)}
+                  />
                 </div>
-                <section className="sales-card sales-next" data-empty={!engagement.nextAction || undefined} aria-label="다음 할 일">
-                  <div className="sales-next-head">
-                    <h2>다음 할 일</h2>
-                    {engagement.nextActionDueDate && (
-                      <span className="sales-when" data-tone={engagement.nextActionDueDate < today ? "danger" : "info"}>
-                        {future && column === "meeting" ? `${meetingLabel(future)} 미팅 · ` : ""}{dueLabel(engagement.nextActionDueDate, today)}
-                      </span>
-                    )}
-                  </div>
-                  {engagement.nextAction ? (
-                    <p className="sales-next-text">{engagement.nextAction}</p>
-                  ) : (
-                    <p className="sales-next-text" data-tone="warning">다음 할 일이 없어요 — 날짜를 정하거나 무산 처리해 주세요.</p>
-                  )}
-                  <div className="sales-actions">
-                    {engagement.nextAction ? (
-                      <>
-                        <Button onClick={() => setDialog("done")}>완료하고 다음 할 일 정하기</Button>
-                        <Button
-                          variant="outline"
-                          onClick={async () => {
-                            const base = engagement.nextActionDueDate && engagement.nextActionDueDate > today ? engagement.nextActionDueDate : today;
-                            await api.patch(id, { nextActionDueDate: addDays(base, 3) }).catch((e) => toast.error(e instanceof Error ? e.message : "미루지 못했습니다."));
-                            await reload();
-                          }}
-                        >
-                          날짜 미루기
-                        </Button>
-                      </>
-                    ) : (
-                      <Button onClick={() => setDialog("plan")}>다음 할 일 정하기</Button>
-                    )}
-                  </div>
-                  <div className="sales-guide-box">
-                    <strong>이 단계에서 할 일</strong>
-                    {stageGuides[column].map((g) => <span key={g}>· {g}</span>)}
-                  </div>
-                </section>
-
                 <section className="sales-card sales-timeline" aria-label="타임라인">
                   <h2>타임라인</h2>
                   {engagement.latestStatus && <TimelineItem tone="muted" title="메모 · 최근 상태" body={engagement.latestStatus} />}
@@ -308,7 +308,9 @@ export function SalesDeal() {
                 <CompanyInfoCard api={api} crm={crm} onChanged={reload} />
                 <section className="sales-card sales-side-card" aria-label="담당자">
                   <h2>담당자</h2>
-                  <PersonName name={engagement.owner.name} photo={photoOf(engagement.owner.id)} />
+                  {ownersOf(engagement).map((o) => (
+                    <PersonName key={o.id} name={o.name} photo={photoOf(o.id)} />
+                  ))}
                   <Button variant="outline" size="sm" disabled={!people} onClick={() => setDialog("owner")}>바꾸기</Button>
                 </section>
                 <section className="sales-card sales-side-card" aria-label="상대 담당자">
@@ -369,15 +371,16 @@ export function SalesDeal() {
 
       {engagement && (
         <>
-          <NextActionDialog
-            open={dialog === "done" || dialog === "plan"}
-            title={dialog === "done" ? "완료하고 다음 할 일 정하기" : "다음 할 일 정하기"}
-            description={dialog === "done" ? `"${engagement.nextAction}"을(를) 기록으로 남겨요.` : undefined}
-            initial={suggestion}
-            withNote={dialog === "done"}
-            onClose={() => setDialog(null)}
-            onSubmit={async (v) => {
-              await api.complete(id, { nextAction: v.action, nextActionDueDate: v.dueDate, note: v.note || null });
+          <MoveDialog
+            open={moveTo !== null}
+            company={crm!.company.name}
+            column={moveTo}
+            initial={board?.moveDefaults[moveTo ?? "contacted"] ?? suggestion}
+            hasFutureMeeting={Boolean(future)}
+            onClose={() => setMoveTo(null)}
+            onSubmit={async (input) => {
+              await api.move(id, input);
+              toast.success("단계를 옮겼어요.");
               await reload();
             }}
           />
@@ -393,18 +396,28 @@ export function SalesDeal() {
               await reload();
             }}
           />
+          <RecontactDialog
+            open={dialog === "recontact"}
+            company={crm?.company.name ?? ""}
+            initial={engagement.recontactOn ?? null}
+            onClose={() => setDialog(null)}
+            onSubmit={async (date) => {
+              await api.recontact(engagement.id, date);
+              setCrm((c) => c && { ...c, engagements: c.engagements.map((x) => (x.id === engagement.id ? { ...x, recontactOn: date } : x)) });
+              toast.success(`${shortDay(date)}에 재연락 알림을 걸었어요.`);
+            }}
+          />
           <ActivityDialog open={dialog === "note" || dialog === "log"} kind={dialog === "note" ? "note" : "log"} onClose={() => setDialog(null)} onSubmit={add} />
-          <TemplateDialog open={dialog === "template"} templates={Object.values(t)} onClose={() => setDialog(null)} />
           {people && (
             <AssignDialog
               open={dialog === "researcher" || dialog === "owner"}
               kind={dialog === "owner" ? "owner" : "researcher"}
               company={crm!.company.name}
               members={people.members}
-              current={dialog === "owner" ? engagement.owner : (engagement.researcher ?? null)}
+              current={dialog === "owner" ? ownersOf(engagement) : engagement.researcher ? [engagement.researcher] : []}
               onClose={() => setDialog(null)}
-              onSubmit={async (memberId) => {
-                await api.patch(id, dialog === "owner" ? { ownerId: memberId } : { researcherId: memberId });
+              onSubmit={async (memberIds) => {
+                await api.patch(id, dialog === "owner" ? { ownerIds: memberIds } : { researcherId: memberIds[0] });
                 toast.success(dialog === "owner" ? "담당자를 바꿨어요." : "사전조사 담당자를 배정했어요.");
                 await reload();
               }}
@@ -550,26 +563,3 @@ function ActivityDialog({
   );
 }
 
-function TemplateDialog({ open, templates, onClose }: { open: boolean; templates: { label: string; text: string }[]; onClose: () => void }) {
-  return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="ds-workspace crm-dialog">
-        <DialogHeader>
-          <DialogTitle>템플릿 메일</DialogTitle>
-          <DialogDescription>복사해서 메일·문자에 붙여 넣고, 보낸 뒤 "통화·메일 기록"으로 남겨 주세요.</DialogDescription>
-        </DialogHeader>
-        <div className="sales-templates">
-          {templates.map((t) => (
-            <section key={t.label}>
-              <div className="sales-next-head">
-                <strong>{t.label}</strong>
-                <Button size="sm" variant="outline" onClick={() => void copyText(t.text, t.label)}>복사</Button>
-              </div>
-              <pre>{t.text}</pre>
-            </section>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}

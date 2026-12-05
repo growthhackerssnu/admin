@@ -136,19 +136,6 @@ body {
   color: var(--sidebar-accent-foreground);
   box-shadow: none;
 }
-.app-shell-content :is(.hr-nav, .admin-nav) {
-  gap: var(--layout-group-gap);
-  margin-bottom: var(--layout-group-gap);
-}
-.app-shell-content :is(.hr-nav-item, .admin-nav-item) {
-  font-size: var(--ds-type-body-2);
-  font-weight: 500;
-}
-.app-shell-content :is(.hr-nav-item-current, .admin-nav-item-current) {
-  color: var(--ds-text-strong);
-  border-bottom-color: var(--ds-action-primary);
-  font-weight: 600;
-}
 .app-shell-content :is(.directory-toolbar, .filter-drawer-footer) {
   gap: var(--layout-control-gap);
 }
@@ -166,3 +153,107 @@ body {
     font-size: var(--ds-type-body-1);
   }
 }
+
+/* iOS Safari는 날짜 칸에 고유 최소 폭을 줘서 좁은 양식 밖으로 삐져나온다. 폭을 부모에 맞추고 글자는 왼쪽에. */
+input[type="date"],
+input[type="datetime-local"],
+input[type="month"],
+input[type="time"] {
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input[type="date"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+
+/* 미끄러지는 탭 밑줄(lib/useTabIndicator.ts). 탭 줄마다 --tab-indicator(색)·--tab-indicator-h(두께)로 맞춘다. */
+.ds-tab-slide { position: relative; }
+.ds-tab-indicator {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: var(--tab-indicator-h, 2px);
+  width: 0;
+  opacity: 0;
+  border-radius: 2px;
+  background: var(--tab-indicator, var(--ds-action-primary));
+  pointer-events: none;
+  /* 애플 iOS 시트·세그먼트와 비슷한 감속 곡선: 빠르게 출발해 부드럽게 멈춘다. */
+  transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), width 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform, width;
+}
+/* 미끄러지는 밑줄이 있으면 탭마다 그리던 밑줄은 숨긴다. */
+.ds-tab-slide > [aria-current="page"]::after,
+.ds-tab-slide > [data-state="active"]::after { display: none !important; }
+.ds-tab-slide > :is([aria-current="page"], [data-state="active"], [aria-pressed="true"]) { border-bottom-color: transparent !important; }
+
+/* 사이드바: 고른 메뉴 배경이 미끄러져 옮겨 간다(app-sidebar.tsx useSideIndicator). 메뉴 칸 자체의 고른 배경은 끄고 막대가 대신 그린다. */
+.ds-side-slide { position: relative; }
+.ds-side-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: var(--radius-md, 8px);
+  background: var(--sidebar-accent);
+  transition:
+    transform 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    width 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.ds-side-slide [data-slot="sidebar-menu-button"][data-active="true"] { background: transparent !important; }
+.ds-side-slide [data-slot="sidebar-menu-item"] { position: relative; z-index: 1; }
+
+/* 공용 탭 줄(components/ui/tab-bar.tsx). 링크 탭이 화면별 링크 색(.sales-page a 등)에 물들지 않게 선택자를 한 단계 높였다. 공용 Tabs(TabsList·TabsTrigger, components/ui/tabs.tsx)와 같은 모양:
+   글자 14px, 탭 사이 24px, 위아래 12px, 아래 1px 선. 고른 탭은 진한 글자·굵게, 밑줄은 .ds-tab-indicator가 그린다. */
+.ds-tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  margin-bottom: var(--layout-group-gap);
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+.ds-tab-bar::-webkit-scrollbar { display: none; }
+.ds-tab-bar > .ds-tab-bar__item {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font: 500 14px/20px var(--ds-font-family);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.ds-tab-bar > .ds-tab-bar__item:hover { color: var(--foreground); }
+.ds-tab-bar > .ds-tab-bar__item[aria-current="page"] { color: var(--foreground); font-weight: 600; }
+.ds-tab-bar > .ds-tab-bar__item:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--ds-radius-xs); }
+
+/* 화면 오류 안내(components/ui/screen-boundary.tsx) */
+.ds-screen-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--layout-control-gap);
+  min-height: 60vh;
+  padding: var(--layout-inset);
+  color: var(--ds-gray-700);
+  text-align: center;
+}
+.ds-screen-error h2 { margin: 0; color: var(--ds-text-strong); font-size: var(--ds-type-subtitle-1); font-weight: 600; }
+.ds-screen-error p { margin: 0; }

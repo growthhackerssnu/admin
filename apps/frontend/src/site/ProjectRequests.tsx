@@ -38,13 +38,15 @@ export function ProjectRequests({
     }
   }
 
-  if (pending.length === 0) return <p className="pr-hint">대기 중인 요청이 없습니다.</p>;
+  if (pending.length === 0) return <p className="pr-hint">대기 중인 요청이 없어요.</p>;
   return (
     <Accordion type="multiple" className="pr-projects">
       {pending.map((request) => (
         <AccordionItem key={request.id} value={request.id}>
           <AccordionTrigger className="py-2">
-            <span>
+            <span className="pr-request-head">
+              {/* 기업 로고(공개 소개 썸네일) — 어느 프로젝트인지 한눈에. 없으면 자리 없이 이름만. */}
+              {request.record.thumbnailUrl && <img className="pr-request-logo" src={request.record.thumbnailUrl} alt="" />}
               {request.record.label || "(이름 없음)"}{" "}
               <small className="pr-hint">
                 <PersonLink

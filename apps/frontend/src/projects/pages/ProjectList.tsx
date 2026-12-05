@@ -211,7 +211,7 @@ export function ProjectList() {
         {filtered.length === 0 ? (
           <Empty style={{ marginTop: 48 }}>
             <EmptyHeader>
-              <EmptyTitle>조건에 맞는 프로젝트가 없습니다</EmptyTitle>
+              <EmptyTitle>조건에 맞는 프로젝트가 없어요</EmptyTitle>
             </EmptyHeader>
           </Empty>
         ) : (

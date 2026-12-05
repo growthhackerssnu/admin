@@ -8,6 +8,7 @@ import {
   createEngagementInput,
   engagementInclude,
   memberNames,
+  ownerIdsOf,
   parseDate,
   parseInput,
   serializeEngagement,
@@ -64,7 +65,7 @@ export const POST = withListupApiHandler(async (req, { member }) => {
       await tx.engagementActivity.create({
         data: { engagementId: engagement.id, type: "note", body: input.memo, occurredAt: now, authorId: member.id },
       });
-    return { status: 201, body: { data: serializeEngagement(engagement, await memberNames(tx, [engagement.ownerId])) } };
+    return { status: 201, body: { data: serializeEngagement(engagement, await memberNames(tx, ownerIdsOf(engagement))) } };
   });
   // 인바운드·소개 등은 노션 수주 현황에도 행을 만든다(비동기).
   await queueNotionPush(result.body.data.id);

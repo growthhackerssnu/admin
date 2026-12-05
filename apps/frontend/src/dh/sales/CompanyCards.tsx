@@ -5,13 +5,22 @@ import { GitMerge, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
 import { CompanyForm } from "../listup/review/CompanyCrmPanel";
 import { EngagementDialog, MergeDialog } from "../listup/review/CrmDialogs";
 import type { CompanyCrm, Engagement } from "../listup/review/crm";
 import { pipelineStageLabel } from "../listup/review/historyContracts";
-import { seasonOfQuarter } from "./salesApi";
+import { ownersLabel, seasonOfQuarter } from "./salesApi";
 import type { Actor } from "../listup/review/contracts";
 import { salesPath, type SalesApi } from "./salesApi";
 
@@ -106,7 +115,7 @@ export function EngagementsCard({
           </span>
         ) : (
           <Link key={e.id} to={salesPath.deal(crm.company.id, e.id)}>
-            {engagementTitle(e)} <span className="sales-muted">· {e.owner.name}</span>
+            {engagementTitle(e)} <span className="sales-muted">· {ownersLabel(e)}</span>
           </Link>
         ),
       )}
@@ -161,22 +170,41 @@ export function CounterpartPicker({
   };
   return (
     <>
-      {crm.contacts.length > 0 && (
-        <select
-          className="sales-select"
-          aria-label="상대 담당자 고르기"
-          disabled={pending}
-          value={engagement.counterpart?.id ?? ""}
-          onChange={(e) => void save({ counterpartContactId: e.target.value || null })}
-        >
-          <option value="">상대 담당자 없음</option>
-          {crm.contacts.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-              {c.title ? ` · ${c.title}` : ""}
-            </option>
-          ))}
-        </select>
+      {!adding && (
+        // 노션처럼: '바꾸기'를 누르면 이 기업 관계자 목록이 뜨고, 맨 아래에서 새로 추가한다.
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" disabled={pending} className="sales-side-action">
+              {engagement.counterpart ? "바꾸기" : "정하기"}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="sales-counterpart-menu">
+            {crm.contacts.length > 0 && (
+              <>
+                <DropdownMenuRadioGroup
+                  value={engagement.counterpart?.id ?? ""}
+                  onValueChange={(v) => void save({ counterpartContactId: v || null })}
+                >
+                  {crm.contacts.map((c) => (
+                    <DropdownMenuRadioItem key={c.id} value={c.id}>
+                      <span className="sales-counterpart-option">
+                        <b>{c.name}</b>
+                        {c.title && <small>{c.title}</small>}
+                      </span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                  <DropdownMenuRadioItem value="">
+                    <span className="sales-muted">없음</span>
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            <DropdownMenuItem onSelect={() => setAdding(true)}>
+              <Plus size={14} aria-hidden /> 새 상대 담당자
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
       {adding ? (
         <form
@@ -208,11 +236,7 @@ export function CounterpartPicker({
             </Button>
           </div>
         </form>
-      ) : (
-        <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-          <Plus size={14} aria-hidden /> 새 상대 담당자
-        </Button>
-      )}
+      ) : null}
       {error && <WorkspaceError message={error} />}
     </>
   );

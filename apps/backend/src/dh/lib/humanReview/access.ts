@@ -23,11 +23,15 @@ export function requireReviewOwner(member: Member, ownerId: string | null) {
     throw new ApiError("OWNER_CONFLICT", "배정 담당자만 이 후보를 수정할 수 있습니다.");
 }
 
-/** 배정할 수 있는 후보. 보낸 적 없는 기업과, 오래전에 보내 답이 없어 다시 보낼 기업(재전송)을 함께 둔다. */
+/**
+ * 배정할 수 있는 후보. 보낸 적 없는 기업과, 오래전에 보내 답이 없어 다시 보낼 기업(재전송)을 함께 둔다.
+ * 검토·메시지 준비를 마치고 보내기 전에 미배정으로 돌린 후보(returnedAt)도 — 준비한 업무를 그대로 넘겨받는다.
+ */
 export const assignableCandidateWhere = (now = new Date()): Prisma.CandidateWhereInput => ({
-  researchStatus: "ready",
-  reviewStatus: "unreviewed",
   reviewOwnerId: null,
   autoExcludedAt: null,
-  company: resendableCompanyWhere(now),
+  OR: [
+    { researchStatus: "ready", reviewStatus: "unreviewed", company: resendableCompanyWhere(now) },
+    { returnedAt: { not: null } },
+  ],
 });

@@ -1,4 +1,4 @@
-import type { Member } from "@/generated/prisma";
+import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError } from "./errors";
 
 // P-23: 팀원은 본인 담당 업무만 변경하고 타인 업무는 조회만 한다. 팀장은 전체를 변경한다.
@@ -13,10 +13,11 @@ import { ApiError } from "./errors";
 // 탐색을 시작한 사람이 그 결과 기업의 첫 전송까지 담당한다(P-02). 보완 조사나 분기
 // 이동으로 담당자가 바뀌지 않는다.
 
-// 지금 이 저장소의 역할은 admin/acting/alumni뿐이고 alumni는 인증 단계에서 막힌다.
-// 그래서 팀장 = admin이다. 별도 팀장 역할이 생기면 여기만 고치면 된다.
+type Member = Pick<MemberWithOpsRoles, "id" | "role" | "opsRoles">;
+
+// 팀장 = 관리자 계정 또는 대외협력 팀장(운영 직책, humanReview/access.ts requireExternalLead와 같은 규칙).
 export function isTeamLead(member: Member): boolean {
-  return member.role === "admin";
+  return member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "external_lead"));
 }
 
 // 조회는 누구에게나 허용한다 — 막는 것은 변경뿐이다(P-23).

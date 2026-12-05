@@ -1,3 +1,4 @@
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -299,7 +300,7 @@ export function Directory() {
                 >
                   필터
                   {activeFilterCount > 0 && (
-                    <span className="hr-count-badge">{activeFilterCount}</span>
+                    <span className="ds-count-badge">{activeFilterCount}</span>
                   )}
                 </Button>
               )}
@@ -308,7 +309,7 @@ export function Directory() {
             {filtered.length === 0 ? (
               <Empty style={{ marginTop: 48 }}>
                 <EmptyHeader>
-                  <EmptyTitle>조건에 맞는 사람이 없습니다</EmptyTitle>
+                  <EmptyTitle>조건에 맞는 사람이 없어요</EmptyTitle>
                 </EmptyHeader>
               </Empty>
             ) : (
@@ -416,7 +417,7 @@ function PersonCard({
           highlight ? "person-card person-card-highlight" : "person-card"
         }
       >
-        {highlight && <span className="hr-badge">내 프로필</span>}
+        {highlight && <WorkspaceStatus tone="info">내 프로필</WorkspaceStatus>}
         <div className="person-card-body">
           <PersonAvatar src={person.profileImageUrl} size={64} />
           <div className="person-card-info">
@@ -467,7 +468,7 @@ function facetItem(
       <strong>
         {title}
         {selected.size > 0 && (
-          <span className="hr-count-badge">{selected.size}</span>
+          <span className="ds-count-badge ml-2">{selected.size}</span>
         )}
       </strong>
     ),

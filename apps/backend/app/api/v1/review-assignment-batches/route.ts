@@ -52,10 +52,15 @@ export const POST = withListupApiHandler(async (req, { member }) => {
         .map((item) => item.candidateId);
       const changed = await tx.candidate.updateMany({
         where: { AND: [assignableCandidateWhere(), { id: { in: assignedCandidateIds } }] },
-        data: { reviewOwnerId: memberId, revision: { increment: 1 } },
+        data: { reviewOwnerId: memberId, returnedAt: null, revision: { increment: 1 } },
       });
       if (changed.count !== assignedCandidateIds.length)
         throw new ApiError("ASSIGNMENT_CONFLICT", "다른 배정이 먼저 확정됐습니다. 다시 미리보세요.");
+      // 넘겨받은 후보(보내기 전 미배정으로 돌린 것)의 아직 안 보낸 업무도 새 담당자에게.
+      await tx.outreach.updateMany({
+        where: { candidateId: { in: assignedCandidateIds }, sentMessages: { none: {} } },
+        data: { ownerId: memberId },
+      });
     }
     await tx.reviewAssignmentItem.createMany({
       data: input.items.map((item) => ({

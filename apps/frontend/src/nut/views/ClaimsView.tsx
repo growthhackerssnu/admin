@@ -1,6 +1,7 @@
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PersonLink } from "../../lib/PersonLink";
 import { useMemo, useState } from "react";
-import { suggestCategories, withSuggested } from "../suggest";
+import { suggestCategories, suggestTeams, withSuggested } from "../suggest";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -11,7 +12,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { claimApi } from "../api";
 import {
   defaultDate,
@@ -25,71 +25,25 @@ import {
   payMethodOptions,
   shortDate,
   teamsFor,
-  useNut, Choice, LabelSelect, PlainSelect, SuggestedCategories } from "../shared";
-import type { Claim, ClaimStatus, PayMethod } from "../types";
-import { statusLabel } from "./OverviewView";
+  useNut, LabelSelect, PlainSelect, SuggestedCategories } from "../shared";
+import type { Claim, PayMethod } from "../types";
+import { statusLabel, statusTone } from "./OverviewView";
 
-type Filter = "todo" | "mine" | ClaimStatus | "all";
-
-// 청구서: Slack 청구서 워크플로로 들어온 청구를 총무가 승인·반려·지급한다.
-// 지급하면 거래 내역에 자동으로 기록된다. 다른 회원은 진행 상황만 본다.
+// 청구서: Slack 청구서 워크플로로 들어온 청구를 총무가 승인·지급한다. 반려하면 지운다.
+// 지급하면 거래 내역에 자동으로 기록되고 여기서 빠진다. 처리 안 한 것(검토 중·승인)만 보인다.
 // 법인카드·법인계좌이체는 돌려줄 돈 없이 기록만 하고, 개인카드 결제는 영수증이 있는 Slack 스레드를 잇는다.
 export default function ClaimsView() {
   const { data } = useNut();
-  const manage = data.viewer.canEdit;
-  const [filter, setFilter] = useState<Filter>(manage ? "todo" : "mine");
-
-  const matches = (claim: Claim, value: Filter) =>
-    value === "all" ||
-    (value === "todo" &&
-      (claim.status === "review" || claim.status === "approved")) ||
-    (value === "mine" && claim.mine) ||
-    claim.status === value;
-  const count = (value: Filter) =>
-    data.claims.filter((claim) => matches(claim, value)).length;
-  const filters: Filter[] = manage
-    ? ["todo", "paid", "rejected", "all"]
-    : ["mine", "all"];
-  const filterLabel: Record<Filter, string> = {
-    todo: "처리할 것",
-    mine: "내 청구서",
-    review: "검토 중",
-    approved: "승인",
-    paid: "지급 완료",
-    rejected: "반려",
-    all: "전체",
-  };
-  const shown = data.claims.filter((claim) => matches(claim, filter));
-
+  const pending = data.claims.filter(
+    (claim) => claim.status === "review" || claim.status === "approved",
+  );
   return (
     <div className="nut-claims">
-      <p className="nut-claims__intro">
-        청구는 Slack의 청구서 워크플로로 올립니다. 올라온 청구서는 여기서{" "}
-        {manage ? "확인하고 승인·지급합니다." : "진행 상황을 볼 수 있습니다."}
-      </p>
-
-      <div className="nut-toolbar">
-        <Choice
-          value={filter}
-          options={filters.map((value) => ({
-            value,
-            label: `${filterLabel[value]} ${count(value)}`,
-          }))}
-          onChange={setFilter}
-        />
-      </div>
-
-      {shown.length === 0 ? (
-        <p className="nut-empty">
-          {filter === "todo"
-            ? "처리할 청구서가 없습니다."
-            : filter === "mine"
-              ? "아직 올린 청구서가 없습니다. Slack 워크플로로 올린 청구서가 여기 보입니다."
-              : "해당하는 청구서가 없습니다."}
-        </p>
+      {pending.length === 0 ? (
+        <p className="nut-empty">처리할 청구서가 없어요.</p>
       ) : (
         <ul className="nut-list nut-claim-list">
-          {shown.map((claim) => (
+          {pending.map((claim) => (
             <ClaimRow key={claim.id} claim={claim} />
           ))}
         </ul>
@@ -102,23 +56,18 @@ function ClaimRow({ claim }: { claim: Claim }) {
   const { data, run } = useNut();
   const manage = data.viewer.canEdit;
   const uncategorized = claim.bucket === "미분류";
-  // 지급·반려 양식은 팝오버 대신 행 아래에 펼친다. 휴대폰에서 키보드·드롭다운이 떠도 양식이 화면 밖으로 밀리지 않는다.
-  const [form, setForm] = useState<"pay" | "reject" | null>(null);
-  const toggle = (next: "pay" | "reject") =>
+  // 지급 양식은 팝오버 대신 행 아래에 펼친다. 휴대폰에서 키보드·드롭다운이 떠도 양식이 화면 밖으로 밀리지 않는다.
+  const [form, setForm] = useState<"pay" | null>(null);
+  const toggle = (next: "pay") =>
     setForm((current) => (current === next ? null : next));
-  // 지급일은 총무가 고른 '보낸 날짜' = 거래 내역의 날짜.
-  const paidOn = data.ledger.find(
-    (entry) => entry.id === claim.ledgerEntryId,
-  )?.date;
-
   return (
     <li className="nut-claim">
       <div className="nut-claim__main">
         <div className="nut-claim__title">
           <strong>{claim.detail}</strong>
-          <span className={"nut-status nut-status--" + claim.status}>
+          <WorkspaceStatus tone={statusTone[claim.status]}>
             {statusLabel[claim.status]}
-          </span>
+          </WorkspaceStatus>
           <CardChip claim={claim} />
         </div>
         <span className="nut-claim__meta">
@@ -152,28 +101,21 @@ function ClaimRow({ claim }: { claim: Claim }) {
         {claim.payMethod !== "biz_card" && (
           <TaxInvoiceCheck claim={claim} />
         )}
+        {(uncategorized || SERVICE_BUCKET.test(claim.bucket)) && <OverseasCheck claim={claim} />}
         {claim.note && (
           <span className="nut-claim__meta">메모: {claim.note}</span>
-        )}
-        {claim.status === "rejected" && claim.rejectReason && (
-          <span className="nut-claim__reason">
-            반려 사유: {claim.rejectReason}
-          </span>
-        )}
-        {claim.status === "paid" && paidOn && (
-          <span className="nut-claim__meta">
-            {shortDate(paidOn)} {claim.prepaid ? "지급" : "결제"} · 거래 내역에
-            기록됨
-          </span>
         )}
       </div>
       <div className="nut-claim__side">
         <span className="nut-amount">{money(claim.amount)}</span>
         <div className="nut-claim__actions">
-          {manage &&
-            (claim.status === "review" || claim.status === "approved") && (
+          {manage && (
               <>
-                <Button type="text" danger onClick={() => toggle("reject")}>
+                <Button
+                  type="text"
+                  danger
+                  onClick={() => void run(() => claimApi.reject(claim.id), "반려해서 지웠습니다.")}
+                >
                   반려
                 </Button>
                 {claim.status === "review" && !uncategorized && (
@@ -193,24 +135,8 @@ function ClaimRow({ claim }: { claim: Claim }) {
                 </Button>
               </>
             )}
-          {manage && claim.status === "rejected" && (
-            <Button
-              type="text"
-              onClick={() =>
-                void run(
-                  () => claimApi.reopen(claim.id),
-                  "다시 검토 중으로 돌렸습니다.",
-                )
-              }
-            >
-              다시 열기
-            </Button>
-          )}
         </div>
       </div>
-      {form === "reject" && (
-        <RejectForm claim={claim} onDone={() => setForm(null)} />
-      )}
       {form === "pay" && <PayForm claim={claim} onDone={() => setForm(null)} />}
     </li>
   );
@@ -240,6 +166,32 @@ function TaxInvoiceCheck({ claim }: { claim: Claim }) {
         }}
       />
       세금계산서·지출증빙 받음 (부가세 매입세액 공제)
+    </label>
+  );
+}
+
+// 기술지원비·구독료처럼 서비스를 사는 지출은 국내·해외를 나눈다. 해외 서비스는 세금계산서가 없어
+// 부가세 매입세액 공제가 안 되고, 법인세 신고에서 해외지급수수료로 적는다. 항목을 정하기 전(미분류)에도 고를 수 있다.
+const SERVICE_BUCKET = /기술 지원비|G-SUITE|Slack|구독/i;
+function OverseasCheck({ claim }: { claim: Claim }) {
+  const { data, run } = useNut();
+  if (!data.viewer.canEdit)
+    return claim.overseas === undefined ? null : (
+      <span className="nut-claim__meta">{claim.overseas ? "해외 서비스" : "국내 서비스"}</span>
+    );
+  return (
+    <label className="nut-check">
+      <Checkbox
+        checked={claim.overseas === true}
+        onCheckedChange={(value) => {
+          const checked = value === true;
+          void run(
+            () => claimApi.setOverseas(claim.id, checked),
+            checked ? "해외 서비스로 표시했습니다." : "국내 서비스로 표시했습니다.",
+          );
+        }}
+      />
+      해외 서비스 (Slack, OpenAI 등 — 부가세 공제 안 됨)
     </label>
   );
 }
@@ -286,46 +238,6 @@ function CardChip({ claim }: { claim: Claim }) {
 
 type FormProps = { claim: Claim; onDone: () => void };
 
-function RejectForm({ claim, onDone }: FormProps) {
-  const { run } = useNut();
-  const [reason, setReason] = useState("");
-  return (
-    <div className="nut-inline-form nut-claim__form">
-      <label className="nut-inline-form__wide">
-        반려 사유
-        <Textarea
-          autoFocus
-          rows={2}
-          placeholder="청구인에게 보이는 사유 (예: 영수증이 없습니다)"
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-        />
-      </label>
-      <div className="nut-form-actions">
-        <Button type="text" onClick={onDone}>
-          취소
-        </Button>
-        <Button
-          type="primary"
-          danger
-          disabled={!reason.trim()}
-          onClick={async () => {
-            if (
-              await run(
-                () => claimApi.reject(claim.id, reason),
-                "반려했습니다.",
-              )
-            )
-              onDone();
-          }}
-        >
-          반려하기
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 function PayForm({ claim, onDone }: FormProps) {
   const { data, run } = useNut();
   const [date, setDate] = useState(defaultDate(data.period));
@@ -334,8 +246,12 @@ function PayForm({ claim, onDone }: FormProps) {
     claim.bucket === "미분류" ? "" : claim.bucket,
   );
   const [budgetNodeId, setBudgetNodeId] = useState(claim.budgetNodeId);
+  // 팀은 항목 이름으로 정해지면 그 팀, 아니면 추천 1순위를 미리 골라 둔다.
+  const guessTeam = (bucket: string) =>
+    defaultTeamId(data, bucket) ??
+    suggestTeams(data, bucket, claim.detail, claim.claimant)[0]?.value;
   const [teamId, setTeamId] = useState<string | undefined>(
-    defaultTeamId(data, claim.bucket),
+    guessTeam(claim.bucket),
   );
   // 청구서 내용으로 고른 추천 항목(suggest.ts) — 거래 내역 빠른 입력과 같다.
   const suggested = useMemo(
@@ -346,9 +262,21 @@ function PayForm({ claim, onDone }: FormProps) {
     const picked = pickCategory(data, value);
     setBucket(picked.bucket);
     setBudgetNodeId(picked.budgetNodeId ?? undefined);
-    setTeamId(defaultTeamId(data, picked.bucket));
+    setTeamId(guessTeam(picked.bucket));
   };
   const teams = teamsFor(data, bucket);
+  // 프로젝트·운영팀 지원비면 팀도 추천한다(내용의 팀 이름, 비슷한 거래, 청구자가 쓴 팀). 추천을 목록 맨 위에.
+  const suggestedTeams = useMemo(
+    () => suggestTeams(data, bucket, claim.detail, claim.claimant),
+    [data, bucket, claim.detail, claim.claimant],
+  );
+  const picked = new Set(suggestedTeams.map((team) => team.value));
+  const teamOptions = [
+    ...suggestedTeams,
+    ...teams
+      .filter((team) => !picked.has(team.id))
+      .map((team) => ({ value: team.id, label: team.name })),
+  ];
   return (
     <div className="nut-inline-form nut-claim__form">
       <label>
@@ -379,11 +307,14 @@ function PayForm({ claim, onDone }: FormProps) {
           <PlainSelect
             placeholder="팀 고르기"
             value={teamId}
-            options={teams.map((team) => ({
-              value: team.id,
-              label: team.name,
-            }))}
+            options={teamOptions}
             onChange={setTeamId}
+          />
+          <SuggestedCategories
+            options={suggestedTeams}
+            current={teamId}
+            onPick={setTeamId}
+            label="추천 팀"
           />
         </label>
       )}

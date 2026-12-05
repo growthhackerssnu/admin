@@ -56,7 +56,3 @@ export const bulkRoleChangeSchema = z
 export const bulkDeactivateSchema = z.object({
   memberIds,
 });
-
-export const issueGhbotTokenSchema = z.object({
-  memberId: z.string().min(1),
-});

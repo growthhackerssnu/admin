@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   annualStatementDue,
+  accountOf,
+  carryLoss,
   autoInputTax,
   corporateDeadlines,
   corporateTax,
@@ -66,8 +68,12 @@ describe("NUT tax", () => {
       { expense: 44_000, taxClass: "tax_deductible_expense", payMethod: "biz_transfer" },
       { expense: 77_000, taxClass: "tax_deductible_expense", payMethod: "personal_card", taxInvoice: true },
       { expense: 99_000, taxClass: "non_tax_deductible_expense", payMethod: "biz_card" },
+      { expense: 6_600, taxClass: "tax_deductible_expense", payMethod: "biz_card", detail: "중공 택시 (5)" },
+      { expense: 22_000, taxClass: "tax_deductible_expense", payMethod: "biz_card", bucket: "알럼나이 사업", detail: "커피챗 선물" },
+      { expense: 33_000, taxClass: "tax_deductible_expense", payMethod: "biz_card", bucket: "Slack", detail: "슬랙" },
+      { expense: 44_000, taxClass: "tax_deductible_expense", payMethod: "biz_card", bucket: "26-4Q 정규 프로젝트 기술 지원비", detail: "NNT 티로" },
     ]);
-    expect(result).toEqual({ spend: 143_000, count: 4, tax: 13_000 });
+    expect(result).toEqual({ spend: 187_000, count: 5, tax: 17_000 }); // 택시·접대비·해외 서비스는 빠지고 국내 티로는 들어간다
   });
 
   it("excludes output VAT from taxable gains and credited input VAT from expenses for corporate tax", () => {
@@ -123,10 +129,39 @@ describe("NUT tax", () => {
     expect(rows[1]).toMatchObject({ month: "2026-11", due: "2026-12-10", business: { national: 30_000, local: 3_000 }, other: { national: 40_000, local: 4_000 } });
   });
 
-  it("accepts only known tax input keys, including per-period checklist steps", () => {
-    for (const key of ["fy:2026:corp:step:filed", "vat:2026-2:step:prelim-paid", "wh:2026-11:step:paid", "wh:2026-11:business-paid", "wh:semiannual", "fy:2026:reserve-rate", "deferred:abc_1"])
+  it("accepts only known tax input keys", () => {
+    for (const key of ["fy:2026:business-paid", "vat:2026-2:input-tax", "wh:2026-11:business-paid", "wh:semiannual", "deferred:abc_1"])
       expect(TAX_INPUT_KEY.test(key), key).toBe(true);
-    for (const key of ["wh:2026-13:business-paid", "vat:2026-3:step:x", "fy:2026:corp:step:Bad Id", "wh:2026-11:step:", "other"])
+    for (const key of ["wh:2026-13:business-paid", "vat:2026-3:input-tax", "fy:2026:corp:step:filed", "wh:2026-11:step:paid", "other"])
       expect(TAX_INPUT_KEY.test(key), key).toBe(false);
+  });
+});
+
+describe("accountOf", () => {
+  const exp = (bucket: string, detail: string) => accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket, detail })?.code;
+  it("maps ledger rows to 표준손익계산서 codes", () => {
+    expect(accountOf({ type: "income", taxClass: "taxable_gain", bucket: "프로젝트", detail: "NNT" })?.code).toBe("025");
+    expect(accountOf({ type: "income", taxClass: "taxable_gain", bucket: "기타", detail: "입출금통장 이자" })?.code).toBe("131");
+    expect(accountOf({ type: "income", taxClass: "non_taxable_gain", bucket: "기타", detail: "캐시백" })).toBeNull();
+    expect(exp("26-4Q 정규 프로젝트 중간공유회", "중공 택시 (1)")).toBe("080");
+    expect(exp("26-4Q 정규 프로젝트 중간공유회", "GH 중간발표 회식")).toBe("079");
+    expect(exp("26-4Q 정규 프로젝트 팀 지원비", "NNT 회의실")).toBe("124");
+    expect(exp("26-4Q 정규 프로젝트 기술 지원비", "모드하우스_기술지원비")).toBe("106");
+    expect(exp("26-4Q 정규 프로젝트 기술 지원비", "NNT 티로")).toBe("105");
+    expect(exp("수주 진행 비용", "대외협력팀 팀지원비(pwc)")).toBe("105");
+    expect(exp("알럼나이 사업", "커피챗 선물")).toBe("085");
+    // 청구서에서 고른 국내·해외가 내용 추정보다 앞선다.
+    expect(accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket: "26-4Q 정규 프로젝트 기술 지원비", detail: "NNT 티로", overseas: true })?.code).toBe("106");
+    expect(accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket: "Slack", detail: "슬랙", overseas: false })?.code).toBe("105");
+    expect(accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket: "프로젝트", detail: "팀원 용역비", contractId: "c1" })?.code).toBe("220");
+  });
+});
+
+describe("carryLoss", () => {
+  it("deducts last year's loss from this year's income and carries the rest", () => {
+    expect(carryLoss(0, -8_211_974)).toEqual({ lossIn: 0, lossUsed: 0, lossOut: 8_211_974 });
+    expect(carryLoss(8_211_974, 9_319_161)).toEqual({ lossIn: 8_211_974, lossUsed: 8_211_974, lossOut: 0 });
+    expect(carryLoss(8_211_974, 1_000_000)).toEqual({ lossIn: 8_211_974, lossUsed: 1_000_000, lossOut: 7_211_974 });
+    expect(carryLoss(100, -50)).toEqual({ lossIn: 100, lossUsed: 0, lossOut: 150 });
   });
 });

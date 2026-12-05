@@ -32,7 +32,7 @@ import { POST } from "../../../../app/api/v1/engagements/route";
 import { PATCH } from "../../../../app/api/v1/engagements/[engagementId]/route";
 
 const row = (extra: Record<string, unknown> = {}) => ({
-  id: "e1", companyId: "c1", source: "inbound", outreachId: null, ownerId: "m1", counterpartContactId: null,
+  id: "e1", companyId: "c1", source: "inbound", outreachId: null, ownerId: "m1", coOwnerIds: [], counterpartContactId: null,
   stage: "contacted", stageSetAt: new Date("2026-11-01T00:00:00Z"), stageSetById: "m1", targetQuarterId: null,
   startedAt: new Date("2026-11-01T00:00:00Z"), nextAction: null, nextActionDueDate: null, createdById: "m1",
   createdAt: new Date(), updatedAt: new Date(), outreach: null, counterpartContact: null, targetQuarter: null,

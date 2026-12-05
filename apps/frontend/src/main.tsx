@@ -8,13 +8,13 @@ import {
   useLocation,
 } from "react-router-dom";
 import { useTheme } from "./lib/theme";
-import { Skeleton } from "./components/ui/skeleton";
 import { Toaster } from "./components/ui/sonner";
 import { LoadingScreen } from "./lib/LoadingScreen";
 import { RequireApp } from "./portal/components/RequireApp";
 import { dhHref, viewOfPath } from "./dh/dhRoutes";
 import { ViewAsBar } from "./components/ui/view-as";
 import { installViewAsHeader } from "./lib/viewAs";
+import { ScreenBoundary, reloadForNewVersion } from "./components/ui/screen-boundary";
 import "@dhbot/ui-shell/src/app.css";
 import "./design-system/globals.css";
 import "./lib/brand.css";
@@ -35,14 +35,10 @@ const AdminCosts = lazy(() =>
     default: m.AdminCosts,
   })),
 );
-const AdminGhbotTokens = lazy(() =>
-  import("./portal/pages/AdminGhbotTokens").then((m) => ({
-    default: m.AdminGhbotTokens,
-  })),
-);
 // 로그인·index는 공통 디자인 시스템와 함께 지연 로딩되는 portal 레이아웃 안에서 보인다.
 // /admin(회원 관리)은 아래 hr 레이아웃(밝은 앱 화면) 쪽이다.
 const PortalLayout = lazy(() => import("./portal/PortalLayout"));
+const AdminLayout = lazy(() => import("./portal/AdminLayout"));
 const Login = lazy(() =>
   import("./portal/pages/Login").then((m) => ({ default: m.Login })),
 );
@@ -84,8 +80,9 @@ const Slack = lazy(() => import("./slack"));
 const SiteEditor = lazy(() => import("./site"));
 const Publish = lazy(() => import("./site/Publish"));
 const Quests = lazy(() => import("./quest"));
-const TeamHome = lazy(() => import("./team-home/TeamHome"));
+const Recruit = lazy(() => import("./recruit"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
+const McpConnect = lazy(() => import("./portal/pages/McpConnect"));
 
 // 화면 코드를 불러오는 짧은 동안 보이는 자리표시. 로그인·index는 공통 배경 화면이라 같은 색
 // 바탕만 깔아서(CSS 파일이 아직 안 왔으므로 인라인) 흰/회색 스켈레톤이 번쩍이지 않게 한다.
@@ -110,11 +107,7 @@ function RouteFallback() {
   // hr·회원 관리는 데이터 로딩 단계와 같은 로딩 화면(파란 점)을 이어서 보여준다.
   if (isAppScreenPath(pathname)) return <LoadingScreen />;
   return (
-    <div className="flex flex-col gap-3 p-6">
-      <Skeleton className="h-6 w-1/3" />
-      <Skeleton className="h-4 w-2/3" />
-      <Skeleton className="h-4 w-1/2" />
-    </div>
+    <LoadingScreen />
   );
 }
 
@@ -133,6 +126,8 @@ function DhEntry() {
   const target = new URLSearchParams(location.search).get("view");
   const stray = target !== null && !["review", "messages", "collection"].includes(target) && target !== current;
   if (legacy || stray) return <Navigate to={{ pathname: href.split("?")[0], search: href.split("?")[1] ?? "", hash: location.hash }} replace />;
+  // 대협 설정은 팀장만(사이드바와 같은 규칙). 다른 권한으로 보기로 바꿔도 주소가 그대로면 여기서 막는다.
+  if (current === "settings") return <RequireApp app="dhSettings"><DhReviewWorkspace /></RequireApp>;
   return <DhReviewWorkspace />;
 }
 
@@ -143,6 +138,16 @@ function PrefixRedirect({ from, to }: { from: string; to: string }) {
 
 installViewAsHeader();
 
+// 새로 배포되면 열어 둔 화면이 요청하는 옛 코드 파일이 없다 — 한 번 새로고침해서 새 버전을 받는다(screen-boundary.tsx).
+window.addEventListener("vite:preloadError", (event) => {
+  if (reloadForNewVersion()) event.preventDefault();
+});
+
+function RoutesBoundary({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  return <ScreenBoundary resetKey={pathname}>{children}</ScreenBoundary>;
+}
+
 function SeasonDecor() {
   return useChristmas().on ? <ChristmasDecor /> : null;
 }
@@ -152,9 +157,11 @@ function Root() {
   return (
     <>
         <Toaster theme={resolved} position="top-center" richColors closeButton />
-        <BrowserRouter>
+        {/* v7_startTransition: 탭을 옮길 때 새 화면 코드를 받는 동안 빈 로딩 화면 대신 지금 화면을 그대로 둔다(깜빡임 방지). */}
+        <BrowserRouter future={{ v7_startTransition: true }}>
           <ViewAsBar />
           <SeasonDecor />
+          <RoutesBoundary>
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               {/* portal: "/"는 Google OAuth redirectTo(origin) 착지점이기도 하다 */}
@@ -162,6 +169,7 @@ function Root() {
                 <Route path="/" element={<Login />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/index" element={<Index />} />
+                <Route path="/mcp/connect" element={<McpConnect />} />
               </Route>
 
               {/* dh·nut·출석체크는 role이 맞지 않으면(예: alumni) 화면 대신 안내를 보여준다.
@@ -177,13 +185,16 @@ function Root() {
                   element={<HrProfileDetail />}
                 />
                 <Route path="/hr/requests" element={<HrMyRequests />} />
-                {/* 팀 홈: 그 팀 사람과 회장·부회장만(roleNav.ts TEAM_APPS). */}
-                <Route path="/dh/home" element={<RequireApp app="dhHome"><TeamHome team="DH" /></RequireApp>} />
-                <Route path="/hr/home" element={<RequireApp app="hrHome"><TeamHome team="HR" /></RequireApp>} />
-                <Route path="/pr/home" element={<RequireApp app="prHome"><TeamHome team="PR" /></RequireApp>} />
-                <Route path="/nut/home" element={<RequireApp app="nutHome"><TeamHome team="NUT" /></RequireApp>} />
                 {/* 옛 승인 큐 주소는 PR '승인 요청'으로 옮겼다. */}
                 <Route path="/hr/admin" element={<Navigate to="/pr/publish?tab=profiles" replace />} />
+                <Route
+                  path="/hr/recruit"
+                  element={
+                    <RequireApp app="recruit">
+                      <Recruit />
+                    </RequireApp>
+                  }
+                />
                 <Route
                   path="/hr/quests"
                   element={
@@ -201,9 +212,13 @@ function Root() {
                 {/* 예전 주소: /projects → /dh/projects */}
                 <Route path="/projects/*" element={<PrefixRedirect from="/projects" to="/dh/projects" />} />
                 <Route path="/admin" element={<PrefixRedirect from="/admin" to="/admin/members" />} />
-                <Route path="/admin/members" element={<AdminMembers />} />
-                <Route path="/admin/ghbot" element={<AdminGhbotTokens />} />
-                <Route path="/admin/costs" element={<AdminCosts />} />
+                {/* 관리자 탭 셋은 틀(사이드바) 하나를 같이 써서 탭을 옮겨도 다시 그려지지 않는다(portal/AdminLayout). */}
+                <Route element={<RequireApp app="admin"><AdminLayout /></RequireApp>}>
+                  <Route path="/admin/members" element={<AdminMembers />} />
+                  {/* API 키 탭은 없앴다(MCP는 로그인으로 연결). 예전 주소는 회원 관리로. */}
+                  <Route path="/admin/ghbot" element={<Navigate to="/admin/members" replace />} />
+                  <Route path="/admin/costs" element={<AdminCosts />} />
+                </Route>
                 {/* 대협·NUT도 그핵드인·관리자와 같은 밝은 앱 화면(테마·폰트)으로 보인다. */}
                 {/* 대외협력: /dh/discovery·/dh/sales(…)·/dh/settings (dh/dhRoutes.ts). /dh?view=… 예전 주소는 DhEntry가 옮긴다. */}
                 <Route
@@ -273,6 +288,7 @@ function Root() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
+          </RoutesBoundary>
         </BrowserRouter>
     </>
   );

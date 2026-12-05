@@ -1,3 +1,6 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { toast } from "sonner";
 import {
@@ -7,17 +10,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, List, Pencil, Plus, Settings, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Pencil, Plus, Settings, Trash2 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
 import { PersonLink } from "../lib/PersonLink";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { PersonSelect } from "@/components/ui/person-select";
 import { attendanceApi, type AttendanceInput } from "../nut/api";
-import { Choice, Notice, NumberInput, PlainSelect, dateLabel, defaultDate, money } from "../nut/shared";
+import { Choice, Notice, NumberInput, PlainSelect, dateLabel, defaultDate, money, today } from "../nut/shared";
 import type {
   AttendanceData,
   AttendanceRecord,
@@ -26,13 +28,33 @@ import type {
 } from "../nut/types";
 import { PageHeader } from "@/components/ui/page-header";
 import { LiveNumber } from "@/components/ui/live-number";
+import { useSearchParams } from "react-router-dom";
+
+const TABS = [
+  { id: "summary", label: "벌점·벌금" },
+  { id: "calendar", label: "캘린더" },
+  { id: "list", label: "목록" },
+] as const;
+type AttendanceTab = (typeof TABS)[number]["id"];
 
 // /attendance — Slack '출석핑' 워크플로가 쌓은 기록과 사람별 벌점·벌금(예전 시트의 출석체크·벌점벌금 탭).
 // 벌점·벌금이 쿼터마다 새로 시작해서 쿼터(그핵 분기, "26-4Q")별로 본다. 지난 쿼터는 그때 활동하던 기수가 명단이다.
 // 보기는 전원, 고치기는 회장단·총무·관리자만(서버가 canEdit으로 알려준다).
+// 쿼터("" = 기본)별 마지막 출석 데이터.
+const attendanceCache = new Map<string, AttendanceData>();
+
 export default function AttendancePage() {
-  // 기록을 목록 또는 달력으로 본다.
-  const [recordView, setRecordView] = useState<"list" | "calendar">("calendar");
+  // 탭: 벌점·벌금 · 캘린더 · 목록(주소 ?tab=에 남겨 새로 고쳐도 그대로).
+  const [params, setParams] = useSearchParams();
+  const tab: AttendanceTab = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as AttendanceTab) : "summary";
+  const recordView = tab === "list" ? "list" : "calendar";
+  const pickTab = (next: AttendanceTab) =>
+    setParams((p) => {
+      const q = new URLSearchParams(p);
+      if (next === "summary") q.delete("tab");
+      else q.set("tab", next);
+      return q;
+    }, { replace: true });
   // 달력에서 날짜를 우클릭(또는 두 번 클릭)해 연 기록 추가 창의 날짜.
   const [addingOn, setAddingOn] = useState<string | null>(null);
   const [openRecord, setOpenRecord] = useState<AttendanceRecord | null>(null);
@@ -40,13 +62,19 @@ export default function AttendancePage() {
   const [quarter, setQuarter] = useState(
     () => new URLSearchParams(window.location.search).get("quarter") ?? "",
   );
-  const [data, setData] = useState<AttendanceData | null>(null);
+  const [data, setData] = useState<AttendanceData | null>(() => attendanceCache.get(quarter) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [newQuarterOpen, setNewQuarterOpen] = useState(false);
 
   useEffect(() => {
-    setData(null);
+    if (data) attendanceCache.set(quarter, data);
+  }, [data, quarter]);
+
+  useEffect(() => {
+    // 전에 본 쿼터면 그 데이터를 먼저 보여주고 뒤에서 새로 받는다(다른 앱에 갔다 와도 뼈대가 번쩍이지 않게).
+    setData(attendanceCache.get(quarter) ?? null);
     setError(null);
     attendanceApi
       .fetch(quarter)
@@ -96,7 +124,7 @@ export default function AttendancePage() {
         description={error}
       />
     );
-  if (!data) return <Skeleton className="h-64 w-full" />;
+  if (!data) return <LoadingScreen inline />;
   const canEdit = data.canEdit;
   const personOf = new Map(data.roster.map((person) => [person.email, person]));
 
@@ -119,9 +147,29 @@ export default function AttendancePage() {
               className="nut-period-select"
               value={data.quarter.key}
               aria-label="쿼터 선택"
-              options={data.quarters.map((key) => ({ value: key, label: key }))}
-              onChange={setQuarter}
+              options={[
+                ...(data.canStartQuarter ? [{ value: NEW_QUARTER, label: "+ 새 쿼터" }] : []),
+                ...data.quarters.map((key) => ({ value: key, label: key })),
+              ]}
+              onChange={(key) => (key === NEW_QUARTER ? setNewQuarterOpen(true) : setQuarter(key))}
             />
+            {data.canStartQuarter && (
+              <NewQuarter
+                open={newQuarterOpen}
+                onOpenChange={setNewQuarterOpen}
+                current={data.quarters[0]!}
+                onStart={async (start) => {
+                  let opened = "";
+                  const ok = await save(async () => {
+                    const next = await attendanceApi.startQuarter(start);
+                    opened = next.quarter.key;
+                    return next;
+                  }, "새 쿼터를 시작했습니다.");
+                  if (ok) setQuarter(opened);
+                  return ok;
+                }}
+              />
+            )}
             <Button
               icon={<Settings size={14} aria-hidden />}
               onClick={() => setRulesOpen(true)}
@@ -131,7 +179,14 @@ export default function AttendancePage() {
           </>
         }
       />
-      {!data.quarter.current && (
+      {data.quarter.start > today() && (
+        <Notice
+          className="nut-past-banner"
+          tone="info"
+          title={`${data.quarter.key}는 ${data.quarter.start.replaceAll("-", ".")}에 시작합니다. 그 전까지 기록은 지금 쿼터에 쌓입니다.`}
+        />
+      )}
+      {!data.quarter.current && data.quarter.start <= today() && (
         <Notice
           className="nut-past-banner"
           tone="info"
@@ -174,22 +229,20 @@ export default function AttendancePage() {
           title={`지각 시간이 없는 기록이 ${missing}건 있습니다. 시간을 넣기 전까지 벌점이 매겨지지 않습니다.`}
         />
       )}
-      <Summary data={data} />
-      <section className="nut-panel" aria-label="출석 기록">
+      <TabBar indicator="attendance" label="출석체크 화면">
+        {TABS.map((t) => (
+          <TabBarItem key={t.id} active={tab === t.id} onClick={() => pickTab(t.id)}>
+            {t.label}
+          </TabBarItem>
+        ))}
+      </TabBar>
+      {tab === "summary" && <Summary data={data} />}
+      {tab !== "summary" && (
+      <section className="nut-panel" aria-labelledby="attendance-records">
         <header className="nut-panel__head">
-          <Choice<"list" | "calendar">
-            size="small"
-            aria-label="보기"
-            value={recordView}
-            options={[
-              { value: "calendar", icon: <CalendarDays size={15} aria-hidden />, title: "캘린더" },
-              { value: "list", icon: <List size={15} aria-hidden />, title: "목록" },
-            ]}
-            onChange={setRecordView}
-          />
-          {canEdit && recordView === "calendar" && (
-            <span className="nut-hint att-calendar__hint">날짜를 우클릭하거나 두 번 눌러 기록 추가</span>
-          )}
+          <div>
+            <h2 id="attendance-records">{recordView === "calendar" ? "캘린더" : "출석 목록"}</h2>
+          </div>
           <span className="nut-spacer" />
           {canEdit && (
             <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>기록</Button>
@@ -273,7 +326,7 @@ export default function AttendancePage() {
             onOpen={setOpenRecord}
           />
         ) : data.records.length === 0 ? (
-          <p className="nut-empty">이 쿼터의 출석 기록이 없습니다.</p>
+          <p className="nut-empty">이 쿼터의 출석 기록이 없어요.</p>
         ) : (
           // 줄마다 열 너비가 같도록 표로 그린다. 좁은 화면에서는 표만 옆으로 넘긴다.
           <div className="nut-attendance__records-wrap">
@@ -337,12 +390,54 @@ export default function AttendancePage() {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }
 
 // 쿼터 기간(벌금 기간). 방학 쿼터는 학기 초 에듀세션까지 이어져서 달력과 다르다(26-3Q는 10월 3일까지).
 // 쿼터 사이에 빈틈이 없도록 시작을 바꾸면 앞 쿼터 끝이, 끝을 바꾸면 다음 쿼터 시작이 서버에서 같이 바뀐다.
+// 새 쿼터 시작(총무·부회장): 고른 날부터 다음 쿼터가 시작하고 지금 쿼터는 그 전날 끝난다. 그날부터 벌점·벌금이 새로 쌓인다.
+const NEW_QUARTER = "__new";
+function NewQuarter({
+  open,
+  onOpenChange,
+  current,
+  onStart,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  current: string;
+  onStart: (start: string) => Promise<boolean>;
+}) {
+  const [start, setStart] = useState(today);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[380px]">
+        <DialogHeader>
+          <DialogTitle>새 쿼터 시작</DialogTitle>
+        </DialogHeader>
+        <p className="nut-panel__sub" style={{ margin: 0 }}>
+          고른 날부터 새 쿼터가 시작하고, {current}는 그 전날 끝납니다. 앞날을 고르면 미리 열어 둡니다. 벌점·벌금은 새 쿼터부터 다시 쌓입니다.
+        </p>
+        <Input type="date" aria-label="새 쿼터 시작일" value={start} onChange={(event) => setStart(event.target.value)} />
+        <Button
+          type="primary"
+          disabled={!start || busy}
+          onClick={async () => {
+            setBusy(true);
+            if (await onStart(start)) onOpenChange(false);
+            setBusy(false);
+          }}
+        >
+          시작
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function QuarterDates({
   quarter,
   canEdit,
@@ -867,7 +962,7 @@ function RecordRow({
         />
       </td>
       <td title={penalty.label}>
-        {TYPE_LABEL[record.type]}
+        <WorkspaceStatus tone={TYPE_TONE[record.type]}>{TYPE_LABEL[record.type]}</WorkspaceStatus>
         {record.minutesLate != null && (
           <span className="nut-attendance__minutes">
             {record.minutesLate}분
@@ -875,12 +970,12 @@ function RecordRow({
         )}
       </td>
       <td title={penalty.label}>
-        {EXCUSE_LABEL[record.excuse]}
-        {penalty.manual ? " · 구간 지정" : ""}
+        <WorkspaceStatus tone={EXCUSE_TONE[record.excuse]}>{EXCUSE_LABEL[record.excuse]}</WorkspaceStatus>
+        {penalty.manual ? <span className="nut-attendance__minutes">구간 지정</span> : null}
       </td>
       {penalty.needsMinutes ? (
         <td colSpan={2} className="nut-attendance__num">
-          <span className="nut-status nut-status--review">지각 시간 필요</span>
+          <WorkspaceStatus tone="warning">지각 시간 필요</WorkspaceStatus>
         </td>
       ) : (
         <>
@@ -947,6 +1042,9 @@ const TYPE_LABEL: Record<AttendanceType, string> = {
   absent: "결석",
   quest: "퀘스트 미제출",
 };
+// 상태 칩 색: 색은 적게. 결석만 파랑, 무단만 주황(벌점 대상), 나머지는 회색.
+const TYPE_TONE = { late: "neutral", absent: "info", quest: "neutral" } as const satisfies Record<AttendanceType, string>;
+const EXCUSE_TONE = { unexcused: "warning", partial: "neutral", excused: "neutral" } as const satisfies Record<Excuse, string>;
 const EXCUSE_LABEL: Record<Excuse, string> = {
   unexcused: "무단",
   partial: "부분 사유",

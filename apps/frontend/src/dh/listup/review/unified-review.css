@@ -34,7 +34,8 @@
 .uw-item { display: flex; flex-direction: column; gap: var(--layout-list-row-gap); width: 100%; margin-bottom: var(--layout-list-row-gap); padding: var(--layout-list-row-inset); text-align: left; border: 1px solid transparent; border-radius: var(--radius); background: transparent; }
 .uw-item:hover { background: var(--background); border-color: var(--ds-gray-200); }
 .uw-item[aria-current="true"] { background: var(--ds-surface-selected); border-color: var(--ds-surface-selected-border); box-shadow: 0 1px 2px color-mix(in srgb, var(--ds-text-strong) 4%, transparent); }
-.uw-item-head { display: flex; justify-content: space-between; align-items: center; gap: var(--layout-label-gap); min-width: 0; }
+/* 상태 칩은 기업명 바로 옆에(오른쪽 끝으로 떨어져 떠 보이지 않게). */
+.uw-item-head { display: flex; justify-content: flex-start; align-items: center; gap: 8px; min-width: 0; }
 .uw-item-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ds-text-strong); font-size: var(--ds-type-body-2); font-weight: 600; }
 .uw-item-meta { display: flex; align-items: baseline; gap: var(--layout-control-gap); width: 100%; min-width: 0; }
 .uw-item-summary { display: block; flex: 1 1 auto; max-width: var(--layout-summary-max); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ds-type-caption); line-height: 1.5; color: var(--ds-gray-700); }
@@ -48,7 +49,7 @@
 .uw-section-heading h2 { margin: 0; font-size: var(--workspace-section-size, var(--ds-type-subtitle-1)); color: var(--ds-text-strong); font-weight: 600; }
 .uw-section-heading a, .uw-contact-summary a { display: inline-flex; align-items: center; gap: 4px; color: var(--ds-link); font-size: var(--ds-type-caption); text-decoration: none; }
 .uw-contact-options { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 0 0; }
-.uw-contact-options button[aria-pressed="true"] { border-color: var(--ds-link); color: var(--ds-link); }
+.uw-contact-options button[aria-pressed="true"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); font-weight: 600; }
 .uw-contact-summary { display: flex; justify-content: space-between; gap: var(--layout-group-gap); padding: var(--layout-group-gap) 0; }
 .uw-contact-summary > div:first-child { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .uw-contact-summary strong { font-size: var(--workspace-section-size, var(--ds-type-subtitle-1)); }
@@ -88,10 +89,6 @@
 .uw-refresh-notice { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--layout-control-gap); color: var(--foreground); }
 @media (max-width: 900px) { .uw-shell, .uw-inset { position: relative; height: 100dvh; min-height: 0; } .uw-filter-actions { gap: var(--ds-space-2); } }
 @container (max-width: 620px) { .uw-field-row { grid-template-columns: 1fr; } .uw-contact-summary { flex-direction: column; } .uw-focus-footer { flex-wrap: wrap; } }
-.uw-loading { display: grid; grid-template-columns: minmax(230px,24%) minmax(0,1fr) minmax(230px,24%); flex: 1; min-height: 0; background: var(--background); }
-.uw-loading > div { display: flex; flex-direction: column; gap: var(--layout-field-gap); padding: 18px; border-right: 1px solid var(--ds-gray-200); }
-.uw-loading .uw-loading-list { background: var(--ds-surface-canvas); }
-.uw-loading .uw-loading-details { background: var(--ds-surface-details); }
 @media (max-width: 900px) { .uw-loading { grid-template-columns: minmax(0, 1fr); } .uw-loading > .uw-loading-list, .uw-loading > .uw-loading-details { display: none; } }
 .uw-load-error { display: grid; place-content: center; gap: var(--layout-control-gap); flex: 1; min-height: 0; text-align: center; }
 
@@ -109,4 +106,3 @@
 
 /* 재전송(지난번 답 없던 기업을 다른 담당자에게). */
 .uw-resend-note { margin: 0 0 var(--layout-control-gap); padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-md); background: var(--ds-gray-100); color: var(--ds-gray-800); font-size: var(--ds-type-caption); line-height: 1.5; }
-.uw-resend-tag { flex: 0 0 auto; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--ds-gray-100); color: var(--ds-gray-700); font-size: var(--ds-type-caption); font-weight: 500; }

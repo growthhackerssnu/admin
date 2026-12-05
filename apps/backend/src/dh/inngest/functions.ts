@@ -27,6 +27,8 @@ import {
   progressableSearchRunIds,
 } from "./searchRunOrchestrator";
 import { prisma } from "@/lib/prisma";
+import { sendRecontactDigest } from "@/dh/lib/crm/recontactReminder";
+import { sendMeetingBriefs } from "@/dh/lib/crm/meetingBrief";
 import { collectStartupRecipe } from "./collectStartupRecipe";
 import { collectTips } from "./collectTips";
 import { pushEngagementToNotion, syncNotionPipelineCron } from "./notionPipeline";
@@ -198,7 +200,23 @@ export const queueHumanReviewResearch = inngest.createFunction(
   },
 );
 
+// 00:00 UTC = 09:00 KST: 오늘 재연락하기로 한 기업을 대외협력팀장에게 슬랙 DM(recontactReminder.ts).
+export const recontactDigestDaily = inngest.createFunction(
+  { id: "recontact-digest-daily", retries: 2 },
+  { cron: "0 0 * * *" },
+  async ({ step }) => step.run("send-recontact-digest", () => sendRecontactDigest()),
+);
+
+// 00:00 UTC = 09:00 KST: 오늘 미팅을 #대외협력-수주-메일함에 참석자 태그와 함께 올린다(meetingBrief.ts).
+export const meetingBriefDaily = inngest.createFunction(
+  { id: "dh-meeting-brief-daily", retries: 1 },
+  { cron: "0 0 * * *" },
+  async ({ step }) => step.run("send-meeting-briefs", () => sendMeetingBriefs()),
+);
+
 export const inngestFunctions = [
+  recontactDigestDaily,
+  meetingBriefDaily,
   collectStartupRecipeDaily,
   collectTipsDaily,
   queueHumanReviewResearch,

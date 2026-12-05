@@ -29,7 +29,7 @@ export function costRates() {
     runFreeVcpuSeconds: rate("COST_RUN_FREE_VCPU_SECONDS", 180_000),
     runFreeGibSeconds: rate("COST_RUN_FREE_GIB_SECONDS", 360_000),
     runFreeRequests: rate("COST_RUN_FREE_REQUESTS", 2_000_000),
-    // 두 서비스 모두 1 vCPU·1 GiB로 배포한다(deploy-backend.yml, ghbot 배포 설정).
+    // admin-backend는 1 vCPU·1 GiB로 배포한다(deploy-backend.yml). ghbot 서비스는 이제 api.ghsnu.com 중계(Caddy)만 한다.
     runVcpuPerInstance: rate("COST_RUN_VCPU_PER_INSTANCE", 1),
     runGibPerInstance: rate("COST_RUN_GIB_PER_INSTANCE", 1),
     registryGbMonthUsd: rate("COST_REGISTRY_GB_MONTH_USD", 0.1),

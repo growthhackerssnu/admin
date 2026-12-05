@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  balanceSheet,
+  incomeStatement,
   corporateWorkbook,
   crc32,
   evidenceOf,
@@ -130,8 +132,13 @@ describe("corporate workbook", () => {
         outputVat: 100_000,
         inputVat: 20_000,
         businessIncome: 800_000,
-        reserveRate: 50,
-        reserve: 400_000,
+        lossIn: 0,
+        lossUsed: 0,
+        lossOut: 0,
+        netIncome: 756_000,
+        retainedIn: 0,
+        cashEnd: 0,
+        vatOwed: 0,
         taxBase: 400_000,
         tax: 40_000,
         lines: [{ from: 0, to: 400_000, rate: 0.1, tax: 40_000 }],
@@ -143,25 +150,67 @@ describe("corporate workbook", () => {
       vat: [period],
       withholding: { rate: 3.3, semiannual: false, months: [], years: [], legacy: null },
       entries: [
-        { id: "a", periodId: "p", date: "2026-10-20", type: "income", bucket: "프로젝트", detail: "A", amount: 1_100_000, taxClass: "taxable_gain" },
-        { id: "b", periodId: "p", date: "2026-11-20", type: "income", bucket: "프로젝트", detail: "B", amount: 500_000, taxClass: "taxable_gain", deferred: "out" },
-        { id: "c", periodId: "p", date: "2026-11-01", type: "expense", bucket: "운영", detail: "C", amount: 220_000, taxClass: "tax_deductible_expense", payMethod: "biz_card" },
+        { id: "a", periodId: "p", date: "2026-10-20", type: "income", bucket: "프로젝트", detail: "A", amount: 1_100_000, taxClass: "taxable_gain", account: { code: "025", name: "국내기타매출(용역매출)" }, vatEligible: false },
+        { id: "b", periodId: "p", date: "2026-11-20", type: "income", bucket: "프로젝트", detail: "B", amount: 500_000, taxClass: "taxable_gain", deferred: "out", account: { code: "025", name: "국내기타매출(용역매출)" }, vatEligible: false },
+        { id: "c", periodId: "p", date: "2026-11-01", type: "expense", bucket: "운영", detail: "C", amount: 220_000, taxClass: "tax_deductible_expense", payMethod: "biz_card", account: { code: "079", name: "복리후생비" }, vatEligible: true },
       ],
     } as unknown as TaxOverview;
     const sheets = corporateWorkbook(tax);
     expect(sheets.map((s) => s.name)).toEqual([
-      "손익(수익사업)",
+      "손익",
       "재무상태표(작성용)",
-      "고유목적사업준비금",
-      "구분경리 분류",
+      "수익·비용 분류",
       "부가세 제외",
       "선수금",
       "원천세",
     ]);
     const pl = sheets[0]!.rows;
-    expect(pl.find((r) => r[0] === "  프로젝트")?.[1]).toBe(1_100_000);
-    expect(pl.find((r) => String(r[0]).startsWith("Ⅴ"))?.[1]).toBe(400_000);
-    expect(sheets[5]!.rows).toHaveLength(2);
+    // 매출 1,100,000 − 매출 부가세 100,000, 복리후생비 220,000 − 공제 매입세액 20,000
+    expect(pl.find((r) => r[1] === "025")?.[3]).toBe(1_000_000);
+    expect(pl.find((r) => r[1] === "079")?.[3]).toBe(200_000);
+    expect(pl.find((r) => String(r[2]).startsWith("당기순손익"))?.[3]).toBe(1_000_000 - 200_000 - 44_000);
+    expect(sheets[4]!.rows).toHaveLength(2);
+  });
+
+  it("balances the FY-end sheet: unpaid withholding is a liability, 381 adds last year's retained earnings", () => {
+    const wh = (national: number) => ({ paid: 0, national, local: national / 10 });
+    const tax = {
+      range: { start: "2026-12-01", end: "2027-11-30" },
+      totals: { taxableGains: 0, nonTaxableGains: 4_482, deductibleExpenses: 1_100_000, nonDeductibleExpenses: 0 },
+      entries: [
+        { type: "expense", amount: 1_100_000, account: { code: "079", name: "복리후생비" }, vatEligible: true },
+        { type: "income", amount: 4_482, account: null, vatEligible: false },
+      ],
+      corporate: { deferredOut: 500_000, total: 0, outputVat: 0, inputVat: 100_000, cashEnd: 2_000_000, vatOwed: -100_000, retainedIn: -300_000 },
+      withholding: {
+        months: [
+          { month: "2027-10", due: "2027-11-10", business: wh(30_000), other: wh(0) },
+          { month: "2027-11", due: "2027-12-10", business: wh(20_000), other: wh(0) },
+        ],
+      },
+    } as unknown as TaxOverview;
+    const bs = balanceSheet(tax);
+    const line = (label: string) => bs.lines.find((l) => l.label === label)?.amount;
+    expect(line("예수금")).toBe(22_000); // 10월분은 이미 냄
+    expect(line("미수금")).toBe(100_000);
+    expect(line("미처분이익잉여금(미처리결손금)")).toBe(-300_000 - 1_000_000);
+    expect(bs.liabilities).toBe(522_000);
+    expect(bs.equity).toBe(2_100_000 - 522_000);
+    expect(line("법인 전환 전 이월액")! + line("미처분이익잉여금(미처리결손금)")!).toBe(bs.equity);
+  });
+
+  it("splits credited input VAT across accounts so the statement total matches", () => {
+    const tax = {
+      corporate: { inputVat: 10_001, outputVat: 0, total: 0 },
+      entries: [
+        { type: "expense", amount: 55_000, account: { code: "079", name: "복리후생비" }, vatEligible: true },
+        { type: "expense", amount: 55_011, account: { code: "124", name: "회의비" }, vatEligible: true },
+        { type: "expense", amount: 6_600, account: { code: "080", name: "여비교통비" }, vatEligible: false },
+      ],
+    } as unknown as TaxOverview;
+    const is = incomeStatement(tax);
+    expect(is.lines.map((l) => [l.code, l.amount])).toEqual([["079", 50_000], ["080", 6_600], ["124", 50_010]]);
+    expect(is.netIncome).toBe(-(55_000 + 55_011 + 6_600 - 10_001));
   });
 });
 

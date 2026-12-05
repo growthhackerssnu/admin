@@ -3,7 +3,7 @@ import { LiveCrmApi, type EngagementSource, type EngagementStage } from "../list
 import type { Actor } from "../listup/review/contracts";
 
 // 수주 관리(오늘 할 일·시즌 파이프라인·컨택 상세). 서버는 app/api/v1/engagements/sales, src/dh/lib/crm/sales.ts.
-export type SalesColumn = "contacted" | "meeting" | "after" | "won" | "lost";
+export type SalesColumn = "contacted" | "replied" | "meeting" | "after" | "won" | "lost";
 export type QueueSection = "today" | "prep" | "after" | "stale";
 export type LostReason = "cost" | "no_data" | "their_side" | "no_reply" | "other";
 export type PrimaryKind = "mail" | "sms" | "call" | "assign" | "thanks" | "plan";
@@ -22,6 +22,7 @@ export interface Deal {
   column: SalesColumn;
   priority: string | null;
   owner: Actor;
+  owners?: Actor[];
   researcher: Actor | null;
   counterpart: { name: string; phone: string | null } | null;
   nextAction: string | null;
@@ -56,7 +57,7 @@ export interface SalesBoard {
   meetings: { id: string; engagementId: string; company: { id: string; name: string }; occurredAt: string; attendees: string[]; owner: string | null; researcher: string | null }[];
   /** 재컨택할 곳: 프로젝트·미팅·답장이 있었던 지난 기업 중 이번 시즌 컨택이 없는 곳(지난 담당자와 함께). */
   rehire: {
-    company: { id: string; name: string };
+    company: { id: string; name: string; domain?: string | null };
     last: string | null;
     reason: "project" | "meeting" | "reply";
     counterpart: { contactId: string; name: string; email: string | null } | null;
@@ -86,6 +87,7 @@ export interface MoveInput {
 
 export const columnLabels: Record<SalesColumn, string> = {
   contacted: "연락함 · 회신 대기",
+  replied: "회신 받음",
   meeting: "미팅 예정",
   after: "미팅 후 회신 대기",
   won: "확정 · 계약",
@@ -94,6 +96,7 @@ export const columnLabels: Record<SalesColumn, string> = {
 /** 칸마다 이 단계에서 할 일(대외협력팀 수주 절차). */
 export const columnGuides = (followUpDays: number): Record<SalesColumn, string> => ({
   contacted: `${followUpDays}일 안에 답 없으면 팔로업 · 메일 2회 → 문자 → 전화 → 담당자 변경`,
+  replied: "회신 고맙다는 메일 + 미팅 일정 잡기",
   meeting: "사전조사 담당자 배정 · 참석자 2~4명 정하기",
   after: "48시간 안에 감사 메일 + 주제·인원·일정 정리",
   won: "모두싸인 계약 · NDA → 프로젝트 만들기 → PM 인계",
@@ -101,6 +104,7 @@ export const columnGuides = (followUpDays: number): Record<SalesColumn, string> 
 });
 export const stageGuides: Record<SalesColumn, string[]> = {
   contacted: ["회신이 없으면 팔로업 간격마다 메일 2회 → 문자 → 전화 → 담당자 변경 순서로", "회신이 오면 미팅 일정을 잡고 \"미팅 예정\"으로"],
+  replied: ["회신에 고맙다고 답하고 미팅 일정을 잡아요", "일정이 정해지면 \"미팅 예정\"으로"],
   meeting: ["사전조사 담당자 배정 → 사전조사 템플릿 채우기", "참석자 2~4명 정하기 · 미팅 뒤 바로 \"미팅 후 회신 대기\"로"],
   after: ["48시간 안에 감사 메일 + 논의한 주제·인원(5~6인)·일정 정리", "제안서는 보내지 않아요", "회신 오면 확정 또는 무산 처리"],
   won: ["모두싸인으로 계약서·NDA 서명", "프로젝트 만들기 → PM에게 인계"],
@@ -185,22 +189,18 @@ export function actionOf(deal: Deal) {
   if (deal.section === "stale" || !deal.nextAction) return "다음 할 일이 없어요 — 날짜를 정하거나 무산 처리";
   return deal.nextAction;
 }
-/** 카드 칩: 기한 지남(빨강) · 다음 할 일 없음(노랑) · 날짜. */
-export function cardChip(deal: Deal, today: string): { text: string; tone: "danger" | "warning" | "info" | "neutral" } | null {
-  if (deal.column === "lost" || deal.column === "won") return null;
+/** 카드 칩: 미팅 예정이면 미팅 일시. */
+export function cardChip(deal: Deal, _today: string): { text: string; tone: "danger" | "warning" | "info" | "neutral" } | null {
   if (deal.column === "meeting" && deal.nextMeetingAt) return { text: meetingLabel(deal.nextMeetingAt).replace(/ \(.\)/, ""), tone: "info" };
-  if (deal.nextActionDueDate && deal.nextActionDueDate < today) return { text: "기한 지남", tone: "danger" };
-  if (deal.column === "after" && deal.section === "after") return { text: "후속 메일 안 감", tone: "warning" };
-  if (!deal.nextAction) return { text: "다음 할 일 없음", tone: "warning" };
-  if (deal.nextActionDueDate) return { text: `${shortDay(deal.nextActionDueDate).replace(/ \(.\)/, "")} 할 일`, tone: "neutral" };
   return null;
 }
 /** 서버 salesColumn과 같은 규칙(노션 성사 여부와 맞춘 칸). */
-export function columnOf(stage: string, hasFutureMeeting: boolean): SalesColumn {
+export function columnOf(stage: string, hasFutureMeeting: boolean, hasPastMeeting = true): SalesColumn {
   if (stage === "won" || stage === "completed") return "won";
   if (stage === "closed") return "lost";
   if (hasFutureMeeting) return "meeting";
-  return stage === "discussing" ? "after" : "contacted";
+  if (stage === "discussing") return hasPastMeeting ? "after" : "replied";
+  return "contacted";
 }
 /** "2027-Q1" → "27-1Q" */
 export const seasonOfQuarter = (q: string | null) => {
@@ -246,6 +246,14 @@ export class SalesApi {
   }
   move(id: string, body: MoveInput) {
     return this.send(`/engagements/${encodeURIComponent(id)}/move`, "POST", body);
+  }
+  /** 재연락 알림: 그날 아침 대외협력팀장에게 슬랙 DM이 간다. */
+  recontact(id: string, date: string) {
+    return this.send(`/engagements/${encodeURIComponent(id)}/recontact`, "POST", { date });
+  }
+  /** 사전조사봇을 지금 돌린다(20~40초). */
+  preResearch(id: string) {
+    return this.send(`/engagements/${encodeURIComponent(id)}/pre-research`, "POST");
   }
   patch(id: string, body: Record<string, unknown>) {
     return this.send(`/engagements/${encodeURIComponent(id)}`, "PATCH", body);
@@ -297,4 +305,12 @@ export const salesPath = {
   company: (companyId: string) => `/dh/sales/deal?company=${encodeURIComponent(companyId)}`,
   /** 파이프라인의 기업 목록(예전 기업 탭·기업 관리). companyId를 주면 그 기업 상세가 열린다. */
   companies: (companyId?: string) => `/dh/sales/pipeline?lens=companies${companyId ? `&historyCompany=${encodeURIComponent(companyId)}` : ""}`,
+};
+
+/** 담당자 모두(대표가 먼저). 예전 응답이면 대표 한 명. */
+export const ownersOf = (d: { owner: Actor; owners?: Actor[] }): Actor[] => (d.owners?.length ? d.owners : [d.owner]);
+/** "여재욱", "여재욱 외 2명" */
+export const ownersLabel = (d: { owner: Actor; owners?: Actor[] }) => {
+  const all = ownersOf(d);
+  return all.length > 1 ? `${all[0]!.name} 외 ${all.length - 1}명` : all[0]!.name;
 };

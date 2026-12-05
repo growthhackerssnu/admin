@@ -1,3 +1,5 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
+import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { createPortal } from "react-dom";
 import { LiveNumber } from "@/components/ui/live-number";
 import { CircleAlert, Trash2, TriangleAlert } from "lucide-react";
@@ -5,12 +7,10 @@ import {
   useCallback,
   useEffect,
   useState,
-  type ReactNode,
 } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { claimApi, fetchTax, ledgerApi, saveTaxInput } from "../api";
@@ -26,16 +26,14 @@ import {
   useNut,
 } from "../shared";
 import {
-  CORPORATE_STEPS,
-  VAT_STEPS,
-  WITHHOLDING_STEPS,
   dDayLabel,
   daysLeft,
   toCsv,
-  type TaxStep,
 } from "../taxWorkflow";
 import {
+  balanceSheet,
   corporateWorkbook,
+  incomeStatement,
   evidenceLabel,
   evidenceOf,
   needsEvidence,
@@ -149,76 +147,7 @@ function Deadlines({ items }: { items: TaxDeadline[] }) {
   );
 }
 
-// 단계를 실제로 하는 곳: 홈택스·위택스 첫 화면 링크와 메뉴 경로.
-// (홈택스 메뉴 주소는 개편 때마다 바뀌어서 첫 화면만 링크하고 경로는 글로 적는다.)
-function StepLinks({ step }: { step: TaxStep }) {
-  if (!step.links?.length) return null;
-  return (
-    <ul className="nut-steps__links">
-      {step.links.map((link) => (
-        <li key={link.label + link.path}>
-          <a href={link.url} target="_blank" rel="noreferrer">
-            {link.label} ↗
-          </a>
-          {link.path && <span> {link.path}</span>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-// 신고 단계 체크리스트. 체크는 <prefix><id> 키로 기간마다 따로 저장된다.
-// actions: 단계 아래 붙는 버튼(서류 내려받기·증빙 보기). ready: 그 일을 끝낸 단계 —
-// 자동으로 체크하지 않고 '체크하세요'만 띄운다.
-function Checklist({
-  prefix,
-  steps,
-  checked,
-  canEdit,
-  onToggle,
-  compact,
-  actions = {},
-  ready,
-}: {
-  prefix: string;
-  steps: TaxStep[];
-  checked: Set<string>;
-  canEdit: boolean;
-  onToggle: (key: string, done: boolean) => void;
-  compact?: boolean;
-  actions?: Partial<Record<string, ReactNode>>;
-  ready?: Set<string>;
-}) {
-  const done = steps.filter((step) => checked.has(prefix + step.id)).length;
-  return (
-    <ol className={"nut-steps" + (compact ? " nut-steps--compact" : "")}>
-      {steps.map((step) => (
-        <li key={step.id}>
-          <CheckLabel
-            checked={checked.has(prefix + step.id)}
-            disabled={!canEdit}
-            onChange={(done) => onToggle(prefix + step.id, done)}
-          >
-            <strong>{step.title}</strong>
-          </CheckLabel>
-          {ready?.has(prefix + step.id) && !checked.has(prefix + step.id) && (
-            <small className="nut-steps__ready">끝났으면 체크하세요</small>
-          )}
-          {!compact && <p>{step.detail}</p>}
-          {!compact && <StepLinks step={step} />}
-          {actions[step.id] && (
-            <div className="nut-steps__actions">{actions[step.id]}</div>
-          )}
-        </li>
-      ))}
-      <li className="nut-steps__progress">
-        {done}/{steps.length} 완료
-      </li>
-    </ol>
-  );
-}
-
-// 세금: 회계연도(12월 1일 ~ 11월 30일)를 고르고 법인세 / 부가세 / 원천징수세 탭에서 각각 신고 절차를 따라간다.
+// 세금: 회계연도(12월 1일 ~ 11월 30일)를 고르고 법인세 / 부가세 / 원천징수세 탭에서 각각 금액과 신고 서류를 본다.
 // 금액은 회계 행의 세금 분류에서 나온다 — 법인세 탭의 '분류 확인'에서 바로 고칠 수 있다.
 export default function TaxView({ kind }: { kind: TaxKind }) {
   const { data, run } = useNut();
@@ -233,10 +162,6 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
   const [vatFilter, setVatFilter] = useState<"all" | "eligible" | "missing">(
     "all",
   );
-  // 서류를 내려받은 단계(체크 키). 새로고침하면 사라지는 '체크하세요' 안내용이다.
-  const [ready, setReady] = useState<Set<string>>(new Set());
-  const markReady = (...keys: string[]) =>
-    setReady((current) => new Set([...current, ...keys]));
 
   const load = useCallback(async (fy?: number) => {
     try {
@@ -287,8 +212,18 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     )
       await load(tax.fiscalYear);
   }
+  async function setOverseas(claimId: string, value: boolean) {
+    if (!tax) return;
+    if (
+      await run(
+        () => claimApi.setOverseas(claimId, value),
+        value ? "해외 서비스로 표시했습니다." : "국내 서비스로 표시했습니다.",
+      )
+    )
+      await load(tax.fiscalYear);
+  }
   const evidence = (row: TaxRow) => (
-    <EvidenceTools row={row} canEdit={canEdit} onInvoice={setInvoice} />
+    <EvidenceTools row={row} canEdit={canEdit} onInvoice={setInvoice} onOverseas={setOverseas} />
   );
 
   if (error)
@@ -300,16 +235,9 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     );
   if (!tax)
     return (
-      <div className="flex flex-col gap-3" aria-busy="true">
-        {Array.from({ length: 8 }, (_, index) => (
-          <Skeleton key={index} className="h-4 w-full" />
-        ))}
-      </div>
+      <LoadingScreen inline />
     );
 
-  const checked = new Set(tax.steps);
-  const toggle = (key: string, done: boolean) =>
-    void saveInput(key, done ? 1 : null);
   const fyLabel = (fy: number) => `${fy} 회계연도`;
 
   // ── 법인세 ──
@@ -325,83 +253,100 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     const missingEvidence = tax.entries.filter(
       (entry) => entry.type === "expense" && needsEvidence(entry),
     ).length;
-    const corpPrefix = `fy:${tax.fiscalYear}:corp:step:`;
-    const packageButton = (stepId: string, label: string) => (
-      <Button
-        size="small"
-        onClick={() => {
-          downloadXlsx(
-            `법인세_세무사전달_${tax.fiscalYear}.xlsx`,
-            corporateWorkbook(tax),
-          );
-          markReady(corpPrefix + stepId);
-        }}
-      >
-        {label}
-      </Button>
-    );
-    const showMissing = (
-      <Button
-        size="small"
-        onClick={() => {
-          setCard("missing");
-          document.getElementById("classes")?.scrollIntoView({ behavior: "smooth" });
-        }}
-      >
-        증빙 없음 {missingEvidence}건 보기
-      </Button>
-    );
-    const corpActions = {
-      books: (
-        <Button
-          size="small"
-          onClick={() =>
-            document.getElementById("classes")?.scrollIntoView({ behavior: "smooth" })
-          }
-        >
-          분류 확인으로 가기
-        </Button>
-      ),
-      reserve: packageButton("reserve", "준비금 조정명세서 입력값 (엑셀)"),
-      statements: packageButton("statements", "손익계산서·재무상태표 초안 (엑셀)"),
-      adjustment: packageButton("adjustment", "세무사 전달용 패키지 (엑셀)"),
-      archive: missingEvidence ? showMissing : (
-        <span className="nut-hint">지출 증빙이 모두 있습니다.</span>
-      ),
-    };
-    const corpReady = new Set(ready);
-    if (!missingEvidence) corpReady.add(corpPrefix + "archive");
+    const bs = balanceSheet(tax);
+    const is = incomeStatement(tax);
     const missingReceipts = shown.filter(
       (entry) => entry.payMethod === "personal_card" && !entry.slackLink,
     ).length;
-    const steps = CORPORATE_STEPS.filter(
-      (step) =>
-        step.id !== "interim" ||
-        tax.deadlines.some((item) => item.label.includes("중간예납")),
-    );
     return (
       <>
         <Deadlines items={tax.deadlines} />
 
-        <section className="nut-panel" aria-labelledby="corp-steps">
+        <section className="nut-panel" aria-labelledby="balance">
           <header className="nut-panel__head">
             <div>
-              <h2 id="corp-steps">신고 절차</h2>
+              <h2 id="balance">표준재무상태표 ({tax.range.end} 기준)</h2>
               <p className="nut-panel__sub">
-                {fyLabel(tax.fiscalYear)} 법인세. 수익사업에서 난 소득에만
-                과세합니다(법인세법 제4조③).
+                홈택스 화면의 같은 이름 칸에 옮겨 적으세요. 여기 없는 칸은 비워 둡니다.
+                사업연도 종료일 기준이고, 현금은 그날 거래 내역의 잔액입니다.
+              </p>
+            </div>
+            <Button
+              size="small"
+              onClick={() =>
+                downloadXlsx(`법인세_세무사전달_${tax.fiscalYear}.xlsx`, corporateWorkbook(tax))
+              }
+            >
+              세무사 전달용 엑셀
+            </Button>
+          </header>
+          <dl className="nut-tax__lines">
+            {bs.lines.map((line) => (
+              <div key={line.label}>
+                <dt>
+                  {line.group} · {line.label}
+                  {line.code && ` (${line.code})`}
+                  <small className="nut-hint"> {line.note}</small>
+                </dt>
+                <dd><LiveNumber>{money(line.amount)}</LiveNumber></dd>
+              </div>
+            ))}
+            <div className="nut-tax__sub">
+              <dt>자산 총계 (228)</dt>
+              <dd><LiveNumber>{money(bs.assets)}</LiveNumber></dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>부채 총계</dt>
+              <dd><LiveNumber>{money(bs.liabilities)}</LiveNumber></dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>자본 총계</dt>
+              <dd><LiveNumber>{money(bs.equity)}</LiveNumber></dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>부채와 자본 총계 (383)</dt>
+              <dd><LiveNumber>{money(bs.liabilities + bs.equity)}</LiveNumber></dd>
+            </div>
+          </dl>
+          <p className="nut-hint">
+            법인화 전 이월액은 주식이 아니므로 자본잉여금의 직접기재 칸에 이름을
+            적어 넣습니다(그런 칸이 없으면 보통주자본금 335). 결손금은 마이너스로 적습니다.
+          </p>
+        </section>
+
+        <section className="nut-panel" aria-labelledby="income-statement">
+          <header className="nut-panel__head">
+            <div>
+              <h2 id="income-statement">표준손익계산서</h2>
+              <p className="nut-panel__sub">
+                홈택스 화면의 코드 칸에 옮겨 적으세요. 부가세를 뺀 금액입니다. 여기 없는
+                칸은 비워 둡니다. 계정은 예산 항목과 내용으로 나눈 것이라 이상하면 분류를
+                확인하세요.
               </p>
             </div>
           </header>
-          <Checklist
-            prefix={corpPrefix}
-            steps={steps}
-            checked={checked}
-            canEdit={canEdit}
-            onToggle={toggle}
-            actions={corpActions}
-            ready={corpReady}
-          />
+          <dl className="nut-tax__lines">
+            {is.lines.map((line) => (
+              <div key={line.code}>
+                <dt>
+                  {line.section} · {line.name} ({line.code})
+                </dt>
+                <dd><LiveNumber>{money(line.amount)}</LiveNumber></dd>
+              </div>
+            ))}
+            <div className="nut-tax__sub">
+              <dt>영업손익</dt>
+              <dd><LiveNumber>{money(is.operating)}</LiveNumber></dd>
+            </div>
+            <div>
+              <dt>법인세비용 (법인세 + 지방소득세)</dt>
+              <dd><LiveNumber>{money(is.corporateTax)}</LiveNumber></dd>
+            </div>
+            <div className="nut-tax__sub">
+              <dt>당기순손익 (재무상태표 381, 결손금처리계산서와 같음)</dt>
+              <dd><LiveNumber>{money(is.netIncome)}</LiveNumber></dd>
+            </div>
+          </dl>
         </section>
 
         <section className="nut-panel" aria-labelledby="corporate">
@@ -450,40 +395,15 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <dd><LiveNumber>{money(c.inputVat)}</LiveNumber></dd>
             </div>
             <div className="nut-tax__sub">
-              <dt>수익사업 소득</dt>
+              <dt>소득 (결손이면 0)</dt>
               <dd><LiveNumber>{money(c.businessIncome)}</LiveNumber></dd>
             </div>
-            <div>
-              <dt>
-                − 고유목적사업준비금
-                {canEdit ? (
-                  <NumberInput
-                    size="small"
-                    min={0}
-                    max={100}
-                    value={c.reserveRate}
-                    suffix="%"
-                    className="nut-tax__rate"
-                    onCommit={(typed) => {
-                      const value = typed ?? 0;
-                      if (value !== c.reserveRate)
-                        void saveInput(
-                          `fy:${tax.fiscalYear}:reserve-rate`,
-                          value,
-                        );
-                    }}
-                  />
-                ) : (
-                  ` ${c.reserveRate}%`
-                )}
-                {c.reserveRate > 50 && (
-                  <small className="nut-negative">
-                    이자·배당 외 수익사업 소득은 50%까지만 손금입니다.
-                  </small>
-                )}
-              </dt>
-              <dd><LiveNumber>{money(c.reserve)}</LiveNumber></dd>
-            </div>
+            {c.lossIn > 0 && (
+              <div>
+                <dt>− 이월결손금 (지난해까지 {money(c.lossIn)} 중)</dt>
+                <dd><LiveNumber>{money(c.lossUsed)}</LiveNumber></dd>
+              </div>
+            )}
             <div className="nut-tax__sub">
               <dt>과세표준</dt>
               <dd><LiveNumber>{money(c.taxBase)}</LiveNumber></dd>
@@ -590,13 +510,13 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                     {entry.deferred === "in" && (
                       <>
                         {" "}
-                        <span className="nut-status">지난 회계연도 선수금</span>
+                        <WorkspaceStatus>지난 회계연도 선수금</WorkspaceStatus>
                       </>
                     )}
                     {entry.deferred === "out" && (
                       <>
                         {" "}
-                        <span className="nut-status">다음 회계연도로 넘김</span>
+                        <WorkspaceStatus>다음 회계연도로 넘김</WorkspaceStatus>
                       </>
                     )}
                   </strong>
@@ -638,9 +558,9 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                       onChange={(taxClass) => void reclassify(entry.id, taxClass)}
                     />
                   ) : (
-                    <span className="nut-status">
+                    <WorkspaceStatus>
                       {taxClassLabel[entry.taxClass]}
-                    </span>
+                    </WorkspaceStatus>
                   )}
                 </div>
               </li>
@@ -654,7 +574,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
   // ── 부가세 ──
   function vatPage(taxAll: TaxOverview) {
     if (!taxAll.vat.length)
-      return <p className="nut-hint">이 회계연도에 걸친 부가세 과세기간이 없습니다.</p>;
+      return <p className="nut-hint">이 회계연도에 걸친 부가세 과세기간이 없어요.</p>;
     // 지금 운영팀(고른 반기)이 볼 일이 있는 기만: 과세기간이 반기와 겹치거나(그 기간 매출·매입을 챙긴다)
     // 예정·확정 신고 기한이 반기 안에 드는 기(신고·납부를 한다). 없으면 전부.
     const { start: periodStart, end: periodEnd } = data.period;
@@ -690,17 +610,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
         : []),
       { label: `${vatLabel(item.key)} 확정신고·납부`, date: item.due },
     ]);
-    const steps = VAT_STEPS.filter(
-      (step) => step.id !== "prelim" || period.prelim,
-    );
-    const vatPrefix = `vat:${period.key}:step:`;
-    const vatDoc = (...stepIds: string[]) => {
-      downloadXlsx(
-        `부가세_${period.key}_신고자료.xlsx`,
-        vatWorkbook(period, vatLabel(period.key)),
-      );
-      markReady(...stepIds.map((id) => vatPrefix + id));
-    };
+    const vatDoc = () =>
+      downloadXlsx(`부가세_${period.key}_신고자료.xlsx`, vatWorkbook(period, vatLabel(period.key)));
     const missing = period.expenseRows.filter(needsEvidence);
     const evidenceRows = period.expenseRows.filter((row) =>
       vatFilter === "missing"
@@ -709,45 +620,6 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           ? period.inputRows.some((input) => input.id === row.id)
           : true,
     );
-    const toEvidence = () => {
-      setVatFilter("missing");
-      document.getElementById("vat-evidence")?.scrollIntoView({ behavior: "smooth" });
-    };
-    const vatActions = {
-      sales: (
-        <>
-          <Button size="small" onClick={() => vatDoc("sales")}>
-            매출처별 세금계산서합계표 초안 (엑셀)
-          </Button>
-          <span className="nut-hint">
-            과세 수익 <LiveNumber value={period.salesRows.length} unit="건" /> — 아래 &apos;매출&apos; 목록과
-            홈택스 발급 목록을 맞추세요.
-          </span>
-        </>
-      ),
-      purchases: missing.length ? (
-        <Button size="small" onClick={toEvidence}>
-          증빙 없음 {missing.length}건 보기
-        </Button>
-      ) : (
-        <span className="nut-hint">
-          손금 지출 <LiveNumber value={period.expenseRows.length} unit="건" /> 모두 증빙이 있습니다.
-        </span>
-      ),
-      compute: (
-        <Button size="small" onClick={() => vatDoc("compute")}>
-          신고서 요약·합계표 (엑셀)
-        </Button>
-      ),
-      file: (
-        <Button size="small" onClick={() => vatDoc("file")}>
-          신고서 요약·합계표 (엑셀)
-        </Button>
-      ),
-    };
-    const vatReady = new Set(ready);
-    if (period.expenseRows.length && !missing.length)
-      vatReady.add(vatPrefix + "purchases");
     return (
       <>
         <Deadlines items={deadlines} />
@@ -768,10 +640,10 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           </Button>
         )}
 
-        <section className="nut-panel" aria-labelledby="vat-steps">
+        <section className="nut-panel" aria-labelledby="vat">
           <header className="nut-panel__head">
             <div>
-              <h2 id="vat-steps">{vatLabel(period.key)} 신고 절차</h2>
+              <h2 id="vat">{vatLabel(period.key)} 부가세 계산</h2>
               <p className="nut-panel__sub">
                 {dotted(period.start)} – {dotted(period.end)} · 확정신고{" "}
                 {dotted(period.due)}
@@ -781,27 +653,9 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                     : <> · 직전 과세기간 공급가액 <LiveNumber>{money(period.prelim.prevSupply)}</LiveNumber> → {dotted(period.prelim.end)}까지분 예정신고 {dotted(period.prelim.due)}</>)}
               </p>
             </div>
-          </header>
-          <Checklist
-            prefix={vatPrefix}
-            steps={steps}
-            checked={checked}
-            canEdit={canEdit}
-            onToggle={toggle}
-            actions={vatActions}
-            ready={vatReady}
-          />
-        </section>
-
-        <section className="nut-panel" aria-labelledby="vat">
-          <header className="nut-panel__head">
-            <div>
-              <h2 id="vat">부가세 계산</h2>
-              <p className="nut-panel__sub">
-                과세 수익 입금액에서 공급가액을, 지출 내역에서 매입세액을
-                계산합니다.
-              </p>
-            </div>
+            <Button size="small" onClick={vatDoc}>
+              신고서 요약·합계표 (엑셀)
+            </Button>
             <strong className="nut-tax__total">
               <LiveNumber>{money(Math.abs(period.payable))}</LiveNumber>
             </strong>
@@ -850,7 +704,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                 − 매입세액
                 <span className="nut-hint">
                   {period.inputTaxManual
-                    ? <>직접 입력 (자동 계산 <LiveNumber>{money(period.inputTaxAuto)}</LiveNumber>)</>
+                    ? <>직접 입력</>
                     : <>자동: 공제 가능 지출 <LiveNumber>{money(period.inputTaxSpend)}</LiveNumber> (<LiveNumber value={period.inputTaxCount} unit="건" />: 법인카드 + 세금계산서 받은 건) × 10/110</>}
                 </span>
               </dt>
@@ -1007,12 +861,14 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           </p>
         )}
 
-        <section className="nut-panel" aria-labelledby="wh-steps">
+        <section className="nut-panel" aria-labelledby="wh-semiannual">
           <header className="nut-panel__head">
             <div>
-              <h2 id="wh-steps">신고 절차 (지급한 달마다)</h2>
+              <h2 id="wh-semiannual">반기별 납부</h2>
               <p className="nut-panel__sub">
-                체크는 아래 달별 카드에서 합니다.
+                직전 연도 상시고용인원 20명 이하이면 6월·12월에 관할 세무서에 신청해
+                승인받을 수 있습니다(소득세법 제128조②). 승인을 받았다면 켜세요 — 기한이
+                7월 10일·1월 10일로 바뀝니다.
               </p>
             </div>
             <label className="nut-tax__toggle">
@@ -1025,20 +881,6 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               />
             </label>
           </header>
-          <ol className="nut-steps">
-            {WITHHOLDING_STEPS.map((step) => (
-              <li key={step.id}>
-                <strong>{step.title}</strong>
-                <p>{step.detail}</p>
-                <StepLinks step={step} />
-              </li>
-            ))}
-          </ol>
-          <p className="nut-hint">
-            반기별 납부는 직전 연도 상시고용인원 20명 이하일 때 6월·12월에
-            관할 세무서에 신청해 승인받으면 됩니다(소득세법 제128조②). 승인을
-            받았다면 켜세요 — 기한이 7월 10일·1월 10일로 바뀝니다.
-          </p>
         </section>
 
         {w.legacy && (
@@ -1135,34 +977,16 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   )}
                 </dl>
                 {paid ? (
-                  <>
-                    <Button
-                      size="small"
-                      onClick={() => {
-                        downloadXlsx(
-                          `원천세_${row.month}_신고자료.xlsx`,
-                          withholdingWorkbook(row, w.rate, w.semiannual),
-                        );
-                        markReady(
-                          `wh:${row.month}:step:file`,
-                          `wh:${row.month}:step:simple`,
-                        );
-                      }}
-                    >
-                      이행상황신고서·간이지급명세서 초안 (엑셀)
-                    </Button>
-                    <Checklist
-                      compact
-                      prefix={`wh:${row.month}:step:`}
-                      steps={WITHHOLDING_STEPS}
-                      checked={checked}
-                      canEdit={canEdit}
-                      onToggle={toggle}
-                      ready={ready}
-                    />
-                  </>
+                  <Button
+                    size="small"
+                    onClick={() =>
+                      downloadXlsx(`원천세_${row.month}_신고자료.xlsx`, withholdingWorkbook(row, w.rate, w.semiannual))
+                    }
+                  >
+                    이행상황신고서·간이지급명세서 초안 (엑셀)
+                  </Button>
                 ) : (
-                  <p className="nut-hint">지급이 없으면 신고할 것이 없습니다.</p>
+                  <p className="nut-hint">지급이 없으면 신고할 것이 없어요.</p>
                 )}
               </section>
             );
@@ -1269,28 +1093,36 @@ function EvidenceTools({
   row,
   canEdit,
   onInvoice,
+  onOverseas,
 }: {
-  row: TaxRow;
+  row: TaxRow & { account?: { code: string } | null };
   canEdit: boolean;
   onInvoice: (claimId: string, value: boolean) => void;
+  onOverseas: (claimId: string, value: boolean) => void;
 }) {
   const kind = evidenceOf(row);
   const tab = row.claimId ? "claims" : "ledger";
   return (
     <span className="nut-evidence">
-      <span
-        className={
-          "nut-status" + (needsEvidence(row) ? " nut-status--rejected" : "")
-        }
-      >
+      {/* 증빙이 빠진 건 고쳐야 할 경고라 주황(반려 빨강과 구분). */}
+      <WorkspaceStatus tone={needsEvidence(row) ? "warning" : "neutral"}>
         {evidenceLabel[kind]}
-      </span>
+      </WorkspaceStatus>
       {row.claimId && row.payMethod !== "biz_card" && canEdit && (
         <CheckLabel
           checked={!!row.taxInvoice}
           onChange={(on) => onInvoice(row.claimId!, on)}
         >
           세금계산서·지출증빙 받음
+        </CheckLabel>
+      )}
+      {/* 지급수수료(105 국내 / 106 해외)로 간 지출만. 해외는 매입세액 공제가 안 된다. */}
+      {row.claimId && canEdit && (row.account?.code === "105" || row.account?.code === "106") && (
+        <CheckLabel
+          checked={row.account.code === "106"}
+          onChange={(on) => onOverseas(row.claimId!, on)}
+        >
+          해외 서비스
         </CheckLabel>
       )}
       <a href={`/nut/overview?tab=${tab}&period=${row.periodId}`}>

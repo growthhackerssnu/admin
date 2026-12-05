@@ -377,21 +377,15 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
       ) : !projects.list ? (
         <p className="nut-hint">불러오는 중…</p>
       ) : rows.length === 0 ? (
-        <p className="nut-empty">이 반기 분기에 등록된 프로젝트가 없습니다. 프로젝트 탭에서 만드세요.</p>
+        <p className="nut-empty">이 반기 분기에 등록된 프로젝트가 없어요. 프로젝트 탭에서 만드세요.</p>
       ) : (
         <>
-          {canDrag && (
-            <p className="nut-hint nut-proj-dnd-hint">
-              <GripVertical size={14} aria-hidden />
-              줄을 끌어 다른 묶음에 놓으면 입금 반기가 바뀝니다. 입금 칸을 눌러 바꿔도 됩니다.
-            </p>
-          )}
           <ProjectGroup
             title="이번 반기 입금"
             caption={data.period.label}
             total={sum(here, (c) => c.landingHere)}
             rows={here}
-            empty="이번 반기에 들어올 프로젝트 돈이 없습니다."
+            empty="이번 반기에 들어올 프로젝트 돈이 없어요."
             drop={dropZone(periodId)}
             item={data.viewer.canEdit ? item : undefined}
             kinds
@@ -403,7 +397,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
               caption={`${nextLabel} 예산의 수입`}
               total={sum(later, (c) => c.toReceive)}
               rows={later}
-              empty="다음 반기로 넘길 프로젝트가 없습니다. 줄을 여기로 끌어 오면 다음 반기 입금이 됩니다."
+              empty="다음 반기로 넘길 프로젝트가 없어요. 줄을 여기로 끌어 오면 다음 반기 입금이 돼요."
               drop={dropZone(nextId)}
               item={data.viewer.canEdit ? item : undefined}
               kinds
