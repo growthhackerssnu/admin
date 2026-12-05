@@ -109,8 +109,28 @@ function savedChoice(): Choice | null {
 let people: BirthdayPerson[] = [];
 let snapshot: { theme: ThemeId | null; people: BirthdayPerson[] } = { theme: null, people };
 
+// 이 브라우저에서 한 번이라도 켜진 테마(저절로든 골라서든). 메뉴엔 이것만 보인다(마스터는 전부).
+const SEEN_KEY = "gh-deco-seen";
+function seenThemes(): ThemeId[] {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]") as ThemeId[];
+  } catch {
+    return [];
+  }
+}
+function markSeen(theme: ThemeId) {
+  const seen = seenThemes();
+  if (seen.includes(theme)) return;
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, theme]));
+  } catch {
+    // 저장이 막혀도 테마는 그대로 켜진다.
+  }
+}
+
 function compute() {
   const theme = resolveTheme(kstDate(), savedChoice(), people.length > 0);
+  if (theme) markSeen(theme);
   if (theme !== snapshot.theme || people !== snapshot.people) snapshot = { theme, people };
   if (typeof document !== "undefined") {
     if (theme) document.documentElement.dataset.season = theme;
@@ -157,7 +177,7 @@ export function useSeason() {
   const state = useSyncExternalStore(subscribe, () => snapshot, () => snapshot);
   useEffect(() => {
     void loadBirthdayPeople().then((list) => {
-      if (list.length && list !== people) {
+      if (list !== people) {
         people = list;
         notify();
       }
@@ -166,7 +186,9 @@ export function useSeason() {
   return {
     theme: state.theme,
     people: state.people,
-    options: themeOptions(kstDate()),
+    // 메뉴: 써 본 테마만. 마스터는 allOptions로 전부.
+    options: themeOptions(kstDate()).filter((id) => seenThemes().includes(id)),
+    allOptions: themeOptions(kstDate()),
     choose: chooseTheme,
   };
 }
