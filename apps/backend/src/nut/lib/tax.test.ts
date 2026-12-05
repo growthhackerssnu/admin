@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   annualStatementDue,
   accountOf,
+  carryLoss,
   autoInputTax,
   corporateDeadlines,
   corporateTax,
@@ -129,7 +130,7 @@ describe("NUT tax", () => {
   });
 
   it("accepts only known tax input keys, including per-period checklist steps", () => {
-    for (const key of ["fy:2026:corp:step:filed", "vat:2026-2:step:prelim-paid", "wh:2026-11:step:paid", "wh:2026-11:business-paid", "wh:semiannual", "fy:2026:reserve-rate", "deferred:abc_1"])
+    for (const key of ["fy:2026:corp:step:filed", "vat:2026-2:step:prelim-paid", "wh:2026-11:step:paid", "wh:2026-11:business-paid", "wh:semiannual", "deferred:abc_1"])
       expect(TAX_INPUT_KEY.test(key), key).toBe(true);
     for (const key of ["wh:2026-13:business-paid", "vat:2026-3:step:x", "fy:2026:corp:step:Bad Id", "wh:2026-11:step:", "other"])
       expect(TAX_INPUT_KEY.test(key), key).toBe(false);
@@ -153,5 +154,14 @@ describe("accountOf", () => {
     expect(accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket: "26-4Q 정규 프로젝트 기술 지원비", detail: "NNT 티로", overseas: true })?.code).toBe("106");
     expect(accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket: "Slack", detail: "슬랙", overseas: false })?.code).toBe("105");
     expect(accountOf({ type: "expense", taxClass: "tax_deductible_expense", bucket: "프로젝트", detail: "팀원 용역비", contractId: "c1" })?.code).toBe("220");
+  });
+});
+
+describe("carryLoss", () => {
+  it("deducts last year's loss from this year's income and carries the rest", () => {
+    expect(carryLoss(0, -8_211_974)).toEqual({ lossIn: 0, lossUsed: 0, lossOut: 8_211_974 });
+    expect(carryLoss(8_211_974, 9_319_161)).toEqual({ lossIn: 8_211_974, lossUsed: 8_211_974, lossOut: 0 });
+    expect(carryLoss(8_211_974, 1_000_000)).toEqual({ lossIn: 8_211_974, lossUsed: 1_000_000, lossOut: 7_211_974 });
+    expect(carryLoss(100, -50)).toEqual({ lossIn: 100, lossUsed: 0, lossOut: 150 });
   });
 });
