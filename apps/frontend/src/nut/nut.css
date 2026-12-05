@@ -530,6 +530,10 @@
   align-items: center;
   gap: var(--ds-space-2);
 }
+/* 칩 기본값(align-self: flex-start) 대신 상태 칩과 같은 줄 가운데에 맞춘다. */
+.nut-claim__title > .nut-card-chip {
+  align-self: center;
+}
 .nut-claim__title strong {
   font-size: var(--ds-type-body-1);
   font-weight: 600;

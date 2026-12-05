@@ -101,7 +101,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
         {claim.payMethod !== "biz_card" && (
           <TaxInvoiceCheck claim={claim} />
         )}
-        {SERVICE_BUCKET.test(claim.bucket) && <OverseasCheck claim={claim} />}
+        {(uncategorized || SERVICE_BUCKET.test(claim.bucket)) && <OverseasCheck claim={claim} />}
         {claim.note && (
           <span className="nut-claim__meta">메모: {claim.note}</span>
         )}
@@ -171,7 +171,7 @@ function TaxInvoiceCheck({ claim }: { claim: Claim }) {
 }
 
 // 기술지원비·구독료처럼 서비스를 사는 지출은 국내·해외를 나눈다. 해외 서비스는 세금계산서가 없어
-// 부가세 매입세액 공제가 안 되고, 법인세 신고에서 해외지급수수료로 적는다.
+// 부가세 매입세액 공제가 안 되고, 법인세 신고에서 해외지급수수료로 적는다. 항목을 정하기 전(미분류)에도 고를 수 있다.
 const SERVICE_BUCKET = /기술 지원비|G-SUITE|Slack|구독/i;
 function OverseasCheck({ claim }: { claim: Claim }) {
   const { data, run } = useNut();
