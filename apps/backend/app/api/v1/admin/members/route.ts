@@ -55,6 +55,8 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
           lastLoginAt: m.lastLoginAt?.toISOString() ?? null,
         })),
         nextCursor: hasMore ? page[page.length - 1]!.id : null,
+        // 관리자로 올리기(POST /admin/members/promote)는 마스터만.
+        canPromote: member.master,
       },
       requestId,
     ),

@@ -30,6 +30,7 @@ import {
   cohortToAlumni,
   deactivateMembers,
   listAdminMembers,
+  promoteToAdmin,
   type AdminMember,
   type OpsRole,
   type OpsRoleAssignment,
@@ -318,6 +319,8 @@ export function AdminMembers() {
   const isAdmin = checked === true;
   const checking = checked === undefined;
 
+  // 마스터 계정이면 권한 메뉴에 "admin"(관리자로 올리기)이 생긴다.
+  const [canPromote, setCanPromote] = useState(false);
   const load = useCallback(async () => {
     if (!token) return;
     if (!membersCache) setLoading(true);
@@ -325,6 +328,7 @@ export function AdminMembers() {
     try {
       const result = await listAdminMembers(token);
       setMembers(result.items);
+      setCanPromote(result.canPromote === true);
       return result.items;
     } catch (e) {
       setError(
@@ -584,9 +588,21 @@ export function AdminMembers() {
     setEditing({ id: m.id, field });
   }
 
-  function changeRoleInline(m: AdminMember, role: "acting" | "alumni") {
+  function changeRoleInline(m: AdminMember, role: AdminMember["role"]) {
     setEditing(null);
     if (role === m.role) return;
+    if (role === "admin") {
+      confirm({
+        title: `${m.displayName} 님을 admin으로 올릴까요?`,
+        description: "admin은 모든 화면을 고칠 수 있습니다. 지금 지정된 운영팀 직책과 팀은 지워집니다.",
+        okText: "admin으로 변경",
+        onConfirm: () =>
+          withBusyReload(() => promoteToAdmin(token!, [m.id]), `${m.displayName} 님을 admin으로 올렸습니다.`, {
+            keepSelection: true,
+          }),
+      });
+      return;
+    }
     if (role === "acting") {
       // acting에게는 직책이나 팀이 하나 이상 있어야 한다 — 바로 운영팀 편집기를 연다.
       setCellOpen(m, "ops", true);
@@ -725,13 +741,11 @@ export function AdminMembers() {
             onOpenChange={(open) => setCellOpen(m, "role", open)}
             content={menu(
               role,
-              (["acting", "alumni"] as const).map((value) => ({
+              ([...(canPromote ? ["admin"] : []), "acting", "alumni"] as AdminMember["role"][]).map((value) => ({
                 value,
                 label: <Tag color={ROLE_COLOR[value]}>{ROLE_LABEL[value]}</Tag>,
               })),
-              (value) => {
-                if (value !== "admin") changeRoleInline(m, value);
-              },
+              (value) => changeRoleInline(m, value),
             )}
           >
             <Tag color={ROLE_COLOR[role]}>{ROLE_LABEL[role]}</Tag>
