@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useLocation } from "react-router-dom";
 import type { BirthdayPerson } from "@/components/ui/birthday-hat";
 import type { ThemeId } from "@/lib/season";
@@ -129,10 +129,7 @@ const BALL = (c: string) =>
 const MAPLE = (c: string) =>
   `<path d='M0 0 V3' stroke='#6b4a2b'/><path transform='translate(0 12)' d='M0 -9 L2.4 -4 L7.5 -5.5 L5.5 0 L10 2.4 L4.6 3.2 L5.4 8.4 L0 5.2 L-5.4 8.4 L-4.6 3.2 L-10 2.4 L-5.5 0 L-7.5 -5.5 L-2.4 -4 Z' fill='${c}'/>`;
 
-/** 생일 띠: 아래 가운데 이름·사진. 누르면 색종이가 터진다. 색은 사람마다 다르다. */
-const BIRTHDAY_COLORS = ["#e2557a", "#7c5cd6", "#2f9e8f", "#e07a1f", "#3f7fd9", "#c2410c", "#9b3fb5"];
-export const birthdayColor = (name: string) =>
-  BIRTHDAY_COLORS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % BIRTHDAY_COLORS.length]!;
+/** 생일 띠: 아래 가운데 이름·사진. 누르면 색종이가 터진다. 색은 늘 분홍(season.css). */
 
 function BirthdayBanner({ people }: { people: BirthdayPerson[] }) {
   if (!people.length) return null;
@@ -158,13 +155,6 @@ function BirthdayBanner({ people }: { people: BirthdayPerson[] }) {
 export function SeasonDecor({ theme, people }: { theme: ThemeId | null; people: BirthdayPerson[] }) {
   const { pathname } = useLocation();
   const stage = AUTH_PATHS.includes(pathname);
-  // 생일 테마 색: 첫 생일자 이름으로 정한 색을 html에 건다(season.css가 브랜드 색으로 쓴다).
-  const color = theme === "birthday" && people[0] ? birthdayColor(people[0].name) : null;
-  useEffect(() => {
-    const root = document.documentElement;
-    if (color) root.style.setProperty("--season-birthday", color);
-    else root.style.removeProperty("--season-birthday");
-  }, [color]);
   if (!theme) return null;
   if (theme === "christmas") return <ChristmasDecor />;
   const falling = FALLING[theme];

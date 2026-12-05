@@ -6,7 +6,7 @@
 :root[data-season="seollal"] { --season-base: #b8323d; }
 :root[data-season="chuseok"] { --season-base: #3d4a9b; }
 :root[data-season="liberation"] { --season-base: #0047a0; }
-:root[data-season="birthday"] { --season-base: var(--season-birthday, #e2557a); }
+:root[data-season="birthday"] { --season-base: #e2557a; }
 
 :root:is([data-season="spring"], [data-season="summer"], [data-season="autumn"], [data-season="seollal"], [data-season="chuseok"], [data-season="liberation"], [data-season="birthday"]) {
   --ds-brand-0: color-mix(in oklab, var(--season-base) 6%, black);
