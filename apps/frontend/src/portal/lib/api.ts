@@ -175,7 +175,7 @@ export type RoleChange =
   | { role: "alumni" };
 
 export function listAdminMembers(token: string) {
-  return request<{ items: AdminMember[]; nextCursor: string | null }>(
+  return request<{ items: AdminMember[]; nextCursor: string | null; canPromote?: boolean }>(
     "/api/v1/admin/members?limit=200",
     { token },
   );
@@ -201,6 +201,16 @@ export function changeMemberRole(
     token,
     headers: { "Idempotency-Key": idempotencyKey() },
     body: JSON.stringify({ memberIds, ...change }),
+  });
+}
+
+// 관리자로 올리기(마스터 계정만).
+export function promoteToAdmin(token: string, memberIds: string[]) {
+  return request<{ items: { id: string; role: string }[] }>("/api/v1/admin/members/promote", {
+    method: "POST",
+    token,
+    headers: { "Idempotency-Key": idempotencyKey() },
+    body: JSON.stringify({ memberIds }),
   });
 }
 
