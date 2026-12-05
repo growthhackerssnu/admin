@@ -30,17 +30,20 @@ import type { Claim, PayMethod } from "../types";
 import { statusLabel, statusTone } from "./OverviewView";
 
 // 청구서: Slack 청구서 워크플로로 들어온 청구를 총무가 승인·지급한다. 반려하면 지운다.
-// 지급하면 거래 내역에 자동으로 기록된다. 다른 회원은 진행 상황만 본다.
+// 지급하면 거래 내역에 자동으로 기록되고 여기서 빠진다. 처리 안 한 것(검토 중·승인)만 보인다.
 // 법인카드·법인계좌이체는 돌려줄 돈 없이 기록만 하고, 개인카드 결제는 영수증이 있는 Slack 스레드를 잇는다.
 export default function ClaimsView() {
   const { data } = useNut();
+  const pending = data.claims.filter(
+    (claim) => claim.status === "review" || claim.status === "approved",
+  );
   return (
     <div className="nut-claims">
-      {data.claims.length === 0 ? (
-        <p className="nut-empty">청구서가 없어요.</p>
+      {pending.length === 0 ? (
+        <p className="nut-empty">처리할 청구서가 없어요.</p>
       ) : (
         <ul className="nut-list nut-claim-list">
-          {data.claims.map((claim) => (
+          {pending.map((claim) => (
             <ClaimRow key={claim.id} claim={claim} />
           ))}
         </ul>
@@ -57,11 +60,6 @@ function ClaimRow({ claim }: { claim: Claim }) {
   const [form, setForm] = useState<"pay" | null>(null);
   const toggle = (next: "pay") =>
     setForm((current) => (current === next ? null : next));
-  // 지급일은 총무가 고른 '보낸 날짜' = 거래 내역의 날짜.
-  const paidOn = data.ledger.find(
-    (entry) => entry.id === claim.ledgerEntryId,
-  )?.date;
-
   return (
     <li className="nut-claim">
       <div className="nut-claim__main">
@@ -107,18 +105,11 @@ function ClaimRow({ claim }: { claim: Claim }) {
         {claim.note && (
           <span className="nut-claim__meta">메모: {claim.note}</span>
         )}
-        {claim.status === "paid" && paidOn && (
-          <span className="nut-claim__meta">
-            {shortDate(paidOn)} {claim.prepaid ? "지급" : "결제"} · 거래 내역에
-            기록됨
-          </span>
-        )}
       </div>
       <div className="nut-claim__side">
         <span className="nut-amount">{money(claim.amount)}</span>
         <div className="nut-claim__actions">
-          {manage &&
-            (claim.status === "review" || claim.status === "approved") && (
+          {manage && (
               <>
                 <Button
                   type="text"
