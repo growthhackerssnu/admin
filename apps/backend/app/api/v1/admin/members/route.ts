@@ -8,7 +8,7 @@ import { inviteMembers } from "@/portal/lib/registerMember";
 import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 
 // GET /api/v1/admin/members — 회원 명단(admin 전용). 관리 화면용으로
-// role·운영팀 직책·활성여부·가입일·최근 접속일(관리자 계정은 빼고)·기수(있으면)를 내려준다.
+// role·운영팀 직책·활성여부·가입일·최근 접속일·기수(있으면)를 내려준다.
 //
 // opsRoles는 acting에게만 있다(직책 하나까지 + 팀원 여럿, 표시 순서대로). 직책의 cohort는
 // 그 직책의 운영팀 기수이고, 옛 데이터라 모르면 null이다. acting인데 빈 배열이면 아직
@@ -52,8 +52,7 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
           opsRoles: sortOpsRoles(m.opsRoles).map((r) => ({ opsRole: r.opsRole, cohort: r.cohort })),
           active: m.active,
           createdAt: m.createdAt.toISOString(),
-          // 관리자 계정(공유 계정)의 접속 시각은 보여주지 않는다.
-          lastLoginAt: m.role === "admin" ? null : (m.lastLoginAt?.toISOString() ?? null),
+          lastLoginAt: m.lastLoginAt?.toISOString() ?? null,
         })),
         nextCursor: hasMore ? page[page.length - 1]!.id : null,
       },
