@@ -15,6 +15,7 @@ import { dhHref, viewOfPath } from "./dh/dhRoutes";
 import { ViewAsBar } from "./components/ui/view-as";
 import { installViewAsHeader } from "./lib/viewAs";
 import { installActivityTracking, trackPageView } from "./lib/activity";
+import { installNewVersionCheck, reloadIfNewVersion } from "./lib/newVersion";
 import { ScreenBoundary, reloadForNewVersion } from "./components/ui/screen-boundary";
 import "@dhbot/ui-shell/src/app.css";
 import "./design-system/globals.css";
@@ -140,6 +141,7 @@ function PrefixRedirect({ from, to }: { from: string; to: string }) {
 
 installViewAsHeader();
 installActivityTracking();
+installNewVersionCheck();
 
 // 새로 배포되면 열어 둔 화면이 요청하는 옛 코드 파일이 없다 — 한 번 새로고침해서 새 버전을 받는다(screen-boundary.tsx).
 window.addEventListener("vite:preloadError", (event) => {
@@ -148,7 +150,10 @@ window.addEventListener("vite:preloadError", (event) => {
 
 function RoutesBoundary({ children }: { children: React.ReactNode }) {
   const { pathname, search } = useLocation();
-  useEffect(() => trackPageView(pathname + search), [pathname, search]);
+  useEffect(() => {
+    // 새 배포가 있으면 새로고침한다 — 이 조회는 새 코드가 다시 기록한다.
+    if (!reloadIfNewVersion()) trackPageView(pathname + search);
+  }, [pathname, search]);
   return <ScreenBoundary resetKey={pathname}>{children}</ScreenBoundary>;
 }
 

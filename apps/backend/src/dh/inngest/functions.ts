@@ -135,7 +135,8 @@ export const progressListupSearchRun = inngest.createFunction(
 // 단계가 하나뿐이면 감싸도 얻는 게 없고(재시도는 함수 단위로 된다) 횟수만 두 배가 된다.
 export const reconcileQueuedListupTasks = inngest.createFunction(
   { id: "reconcile-queued-listup-tasks" },
-  { cron: "*/5 * * * *" },
+  // 작업을 넣을 때 이벤트가 바로 나가므로 이건 놓친 것을 깨우는 안전장치다 — 30분이면 된다(5분일 땐 하루 288회).
+  { cron: "*/30 * * * *" },
   async () => {
     const [discoveryTaskIds, researchTaskIds, fitTaskIds, contactTaskIds, searchRunIds] =
       await Promise.all([
