@@ -71,6 +71,7 @@ export type SitePerson = {
   position: string | null;
   acting: boolean;
   department: string[];
+  teams?: string[];
   photo: string | null;
   hidden: boolean;
 };

@@ -531,11 +531,13 @@
       return;
     }
     var person = people[index];
-    var role = person.position ? person.cohort + "대 " + person.position : person.cohort + "기";
+    // 검색 제목: "홍길동 | 서울대학교 Growth Hackers 19기 PR팀장". 직책이 있으면 직책, 없으면 소속팀, 둘 다 없으면 기수까지.
+    var role = person.position || (person.teams || []).join("·");
+    var affiliation = "서울대학교 Growth Hackers " + person.cohort + "기" + (role ? " " + role : "");
     setPageMeta(
-      person.name + " | " + role + " · " + SITE_NAME,
+      person.name + " | " + affiliation,
       clip(
-        "서울대학교 그로스해커스(Growth Hackers in SNU) " + role + " " + person.name + "." +
+        affiliation + " " + person.name + "." +
           (departmentLines(person).length ? " " + departmentLines(person).join(", ") + "." : ""),
         150,
       ),
