@@ -91,7 +91,7 @@ export function MemberPicker({ open, onOpenChange }: { open: boolean; onOpenChan
 
 /** 계정 메뉴(사이드바 아래 GH) 안의 "다른 권한으로 보기" 하위 메뉴 — 진짜 admin만.
  * 예전엔 계정 줄 위에 떠 있는 버튼이라 마우스를 올리면 사이드바 메뉴(슬랙 백업 등)를 가렸다. 회원 고르기 창은 onPickMember로 연다. */
-export function ViewAsSubMenu({ onPickMember }: { onPickMember: () => void }) {
+export function ViewAsSubMenu({ onPickMember }: { onPickMember?: () => void }) {
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
@@ -104,14 +104,18 @@ export function ViewAsSubMenu({ onPickMember }: { onPickMember: () => void }) {
             {optionLabel(option)}
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onPickMember}>
-          <UserSearch aria-hidden />
-          <span className="view-as-option">
-            <strong>특정 회원으로 보기…</strong>
-            <small>액팅·알럼나이 중 한 명을 골라 그 사람으로 봐요</small>
-          </span>
-        </DropdownMenuItem>
+        {onPickMember && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onPickMember}>
+              <UserSearch aria-hidden />
+              <span className="view-as-option">
+                <strong>특정 회원으로 보기…</strong>
+                <small>액팅·알럼나이 중 한 명을 골라 그 사람으로 봐요</small>
+              </span>
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   );
@@ -154,14 +158,18 @@ export function ViewAsBar() {
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setPicking(true)}>
-            <UserSearch aria-hidden />
-            특정 회원으로 보기…
-          </DropdownMenuItem>
+          {back === "master" && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setPicking(true)}>
+                <UserSearch aria-hidden />
+                특정 회원으로 보기…
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <MemberPicker open={picking} onOpenChange={setPicking} />
+      {back === "master" && <MemberPicker open={picking} onOpenChange={setPicking} />}
       <button type="button" className="view-as-bar__back" onClick={() => setViewAs(null)}>
         {back}로 돌아가기
       </button>
