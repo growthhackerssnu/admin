@@ -1,10 +1,12 @@
 import { TrackTag } from "@/components/ui/track-tag";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon } from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, TriangleAlertIcon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { LoadingScreen } from "../lib/LoadingScreen";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { Spinner } from "@/components/ui/spinner";
 import { ChipPicker, type ChipOption } from "@/projects/components/ChipPicker";
@@ -79,9 +81,9 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
   const rows = useMemo(() => (criterion ? board.applicants.filter((r) => appliesTo(criterion, r)) : []), [board.applicants, criterion]);
   const [open, setOpen] = useState<number>(); // 파일 보기 중인 지원자 줄 번호
 
-  if (!board.canEdit) return <p className="recruit-sub">채점은 관리자와 HR팀만 할 수 있습니다.</p>;
+  if (!board.canEdit) return null;
   if (!board.setting.documentCriteria.length) return <p className="recruit-sub">설정 탭에서 서류 평가 항목을 먼저 정하세요.</p>;
-  if (!criterion) return <p className="recruit-sub">나에게 배정된 서류 문제가 없어요. HR 팀장에게 배정을 요청하세요.</p>;
+  if (!criterion) return <p className="recruit-sub">나에게 배정된 서류 문제가 없어요.</p>;
   const doneOf = (c: RecruitCriterion) => board.applicants.filter((r) => appliesTo(c, r) && typeof r.myDocumentScores[c.id] === "number").length;
   const totalOf = (c: RecruitCriterion) => board.applicants.filter((r) => appliesTo(c, r)).length;
 
@@ -111,7 +113,7 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
           <h3>{criterion.name}</h3>
           {criterion.rule && <p className="score-rule">{criterion.rule}</p>}
           <span className="recruit-sub">
-            {fmtPoint(criterion.max)}점 만점 · Enter로 저장하고 다음 칸(빈 칸이면 AI 점수 승인) · {doneOf(criterion)}/{totalOf(criterion)}명 채점
+            {fmtPoint(criterion.max)}점 만점 · {doneOf(criterion)}/{totalOf(criterion)}명 채점
           </span>
         </header>
         {rows.length ? (
@@ -146,7 +148,11 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
                     />
                     {row.ai?.status === "done" && row.ai.items[criterion.id] && (
                       <div className="ai-reason" title={row.ai.items[criterion.id]!.evidence}>
-                        {row.ai.flags.length > 0 && <span className="ai-flag" title={row.ai.flags.join("\n")}>⚠ </span>}
+                        {row.ai.flags.length > 0 && (
+                          <span className="ai-flag" title={row.ai.flags.join("\n")}>
+                            <TriangleAlertIcon className="ai-flag__icon" aria-label="AI 주의" />{" "}
+                          </span>
+                        )}
                         {row.ai.items[criterion.id]!.reason}
                       </div>
                     )}
@@ -167,8 +173,8 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
           <p className="recruit-sub">이 문제를 채점할 지원자가 없어요.</p>
         )}
       </section>
-      <Sheet open={open !== undefined} onOpenChange={(next) => !next && setOpen(undefined)}>
-        <SheetContent side="right" className="recruit-review-sheet" aria-describedby={undefined}>
+      <Dialog open={open !== undefined} onOpenChange={(next) => !next && setOpen(undefined)}>
+        <DialogContent className="recruit-review-sheet" aria-describedby={undefined}>
           {open !== undefined && rows[open] && (
             <FocusReview
               key={`${rows[open].id}-${criterion.id}`}
@@ -182,8 +188,8 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
               onSaved={onSaved}
             />
           )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -312,14 +318,14 @@ function FocusReview({
 
   return (
     <>
-      <SheetHeader className="recruit-review-sheet__head">
-        <SheetTitle>
+      <DialogHeader className="recruit-review-sheet__head">
+        <DialogTitle>
           {row.name} <TrackTag className="ml-2">{row.track ?? "전형 모름"}</TrackTag>
           <span className="recruit-sub"> · {position}</span>
-        </SheetTitle>
-      </SheetHeader>
+        </DialogTitle>
+      </DialogHeader>
       {!detail ? (
-        <Spinner />
+        <LoadingScreen inline />
       ) : (
         <ReviewWorkspace
           files={files}
@@ -346,12 +352,12 @@ function FocusReview({
                   <p>{row.ai.items[criterion.id]!.reason}</p>
                   {row.ai.items[criterion.id]!.evidence && <blockquote>{row.ai.items[criterion.id]!.evidence}</blockquote>}
                   {row.ai.flags.map((f) => (
-                    <p key={f} className="ai-flag">⚠ {f}</p>
+                    <p key={f} className="ai-flag">
+                      <TriangleAlertIcon className="ai-flag__icon" aria-hidden /> {f}
+                    </p>
                   ))}
-                  <span className="recruit-sub">빈 칸에서 Enter = AI 점수로 승인, 숫자를 넣으면 그 점수로 저장</span>
                 </div>
               )}
-              <p className="recruit-sub">Enter: 저장하고 다음 지원자</p>
               <div className="grade__nav">
                 <Button onClick={onPrev} disabled={!onPrev}>
                   <ChevronLeftIcon className="size-4" aria-hidden /> 이전
@@ -470,7 +476,7 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
                     options={options}
                     value={draft[c.id] ?? []}
                     onChange={(ids) => setDraft({ ...draft, [c.id]: ids })}
-                    placeholder={(draft[c.id] ?? []).length ? "추가" : "배정 없음 — HR팀 누구나 채점"}
+                    placeholder={(draft[c.id] ?? []).length ? "추가" : "배정 없음"}
                     emptyText="HR 팀장·팀원 중에서 고르세요"
                   />
                 </td>
@@ -486,6 +492,7 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
   );
 }
 
+const DEFAULT_MODEL = "default"; // Select는 빈 값을 못 쓴다
 const AI_MODELS = [
   { value: "", label: "대협봇과 같은 모델" },
   { value: "gemini-3.5-flash", label: "gemini-3.5-flash" },
@@ -524,25 +531,28 @@ function AiPanel({ board, token, onSaved }: { board: RecruitBoard; token: string
           완료 {count("done")} · 진행 중 {queued} · 실패 {failed.length} · 안 함 {count(null)} / {rows.length}명
         </span>
         <span className="ai-panel__actions">
-          <select
-            className="recruit-select"
-            aria-label="가채점 모델"
-            value={board.setting.aiModel}
-            onChange={async (e) => {
+          <Select
+            value={board.setting.aiModel || DEFAULT_MODEL}
+            onValueChange={async (v) => {
               try {
-                await saveRecruitAiModel(e.target.value, token);
+                await saveRecruitAiModel(v === DEFAULT_MODEL ? "" : v, token);
                 onSaved();
               } catch (err) {
                 toast.error(errorText(err, "모델을 바꾸지 못했습니다."));
               }
             }}
           >
-            {AI_MODELS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="가채점 모델">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {AI_MODELS.map((m) => (
+                <SelectItem key={m.label} value={m.value || DEFAULT_MODEL}>
+                  {m.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button type="primary" onClick={() => void start(false)} disabled={busy}>
             새로 가채점
           </Button>
@@ -551,9 +561,6 @@ function AiPanel({ board, token, onSaved }: { board: RecruitBoard; token: string
           </Button>
         </span>
       </div>
-      <p className="recruit-sub">
-        퀘스트 노트북·답안 PDF만 보냅니다(지원서 인적사항은 안 보냄). AI 점수는 채점자 화면에 근거와 함께 뜨고, 배정된 채점자가 승인해야 점수가 됩니다.
-      </p>
       {failed.length > 0 && (
         <ul className="ai-panel__fails">
           {failed.map((r) => (

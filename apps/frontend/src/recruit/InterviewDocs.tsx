@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { FileTextIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   ApiClientError,
   removeRecruitMaterial,
@@ -55,7 +56,6 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
           </>
         )}
       </div>
-      <p className="recruit-sub">.docx는 면접 대본으로 바꿔 넣고(덮어씀), PDF·그림은 면접 자료로 더합니다. 면접관은 면접 채점 화면에서 채점표와 나란히 봅니다.</p>
       <ul className="idocs__list">
         <li>
           <FileTextIcon className="size-4" aria-hidden /> 면접 대본{" "}
@@ -145,11 +145,16 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
         <h3>퀘스트 데이터</h3>
         {canEdit && (
           <span className="idocs__actions">
-            <select className="recruit-select" value={track} onChange={(e) => setTrack(e.target.value as "" | "DA" | "DS")} aria-label="전형">
-              <option value="">공통</option>
-              <option value="DA">DA</option>
-              <option value="DS">DS</option>
-            </select>
+            <Select value={track || "common"} onValueChange={(v) => setTrack(v === "common" ? "" : (v as "DA" | "DS"))}>
+              <SelectTrigger aria-label="전형">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="common">공통</SelectItem>
+                <SelectItem value="DA">DA</SelectItem>
+                <SelectItem value="DS">DS</SelectItem>
+              </SelectContent>
+            </Select>
             <input ref={input} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} />
             <Button onClick={() => input.current?.click()} disabled={busy}>
               <UploadIcon className="size-4" aria-hidden /> {busy ? "올리는 중…" : "파일 올리기"}
@@ -157,7 +162,6 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
           </span>
         )}
       </div>
-      <p className="recruit-sub">지원자 노트북을 "실행해 보기"할 때 작업 폴더에 넣는 파일입니다(같은 전형·같은 이름이면 바꿉니다).</p>
       <ul className="idocs__list">
         {board.questData.map((d) => (
           <li key={d.path}>
