@@ -202,6 +202,11 @@
       "statusCode": 301
     },
     {
+      "source": "/MEMBERS/view/6019584",
+      "destination": "/member-view?id=3ab40bd1-0676-800f-8999-e15fb7e84aff",
+      "statusCode": 301
+    },
+    {
       "source": "/MEMBERS/view/6019583",
       "destination": "/member-view?id=3ab40bd1-0676-801f-bbdd-e8c01a11ad8b",
       "statusCode": 301
