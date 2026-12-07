@@ -20,7 +20,7 @@
   animation: theme-picker-rise 0.22s cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
 }
 .theme-picker__item svg { width: 16px; height: 16px; }
-.theme-picker__item:hover { background: var(--ds-surface-hover, rgb(0 0 0 / 0.06)); }
+.theme-picker__item:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
 .theme-picker__item[aria-pressed="true"] { background: var(--ds-brand-500); color: #fff; }
 .theme-picker__item:focus-visible { outline: 2px solid var(--ds-focus, #4d96ff); outline-offset: 1px; }
 @keyframes theme-picker-rise { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }

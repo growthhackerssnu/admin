@@ -334,8 +334,8 @@
 .sales-pre { display: flex; flex-direction: column; gap: var(--ds-space-3); }
 .sales-pre-head { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; }
 .sales-pre-head > button { margin-left: auto; }
-.sales-pre-body { display: flex; flex-direction: column; gap: var(--ds-space-2); font-size: var(--ds-type-body); line-height: 1.65; }
-.sales-pre-body h3 { margin: var(--ds-space-3) 0 0; font-size: var(--ds-type-body); font-weight: 600; color: var(--ds-text-strong); }
+.sales-pre-body { display: flex; flex-direction: column; gap: var(--ds-space-2); font-size: var(--ds-type-body-2); line-height: 1.65; }
+.sales-pre-body h3 { margin: var(--ds-space-3) 0 0; font-size: var(--ds-type-body-2); font-weight: 600; color: var(--ds-text-strong); }
 .sales-pre-body ul, .sales-pre-body ol { margin: 0; padding-left: 1.25em; display: flex; flex-direction: column; gap: 4px; }
 .sales-pre-body ul { list-style: disc; }
 .sales-pre-body ol { list-style: decimal; }
