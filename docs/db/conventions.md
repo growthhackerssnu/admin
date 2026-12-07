@@ -130,6 +130,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | `member_ops_roles` | 운영팀 직책 배정(acting에게만). 한 사람이 직책(임원·팀장) 하나까지 + 팀원 여럿. 직책은 운영팀 기수(`cohort`)와 함께 — 같은 직책은 기수마다 한 명 | portal | portal, dh, hr, nut 백엔드 | — |
 | `people_directory` | 노션 People DB에서 동기화한 "신뢰 이메일" 원장. 가입 시 본인 확인용 | portal | portal, dh, hr 백엔드 | 이메일, 기수, 이름, 전화번호(`phone`. dh가 대외협력 메일의 팀장 연락처로 읽는다) |
 | `signup_requests` | 가입 신청 + OTP 상태. 수명이 짧은 레코드 | portal | portal | 이메일, OTP 해시 |
+| `member_events` | 회원 활동 기록(페이지 조회·성공한 저장 요청). 마스터만 회원 관리에서 본다. 180일 지난 행은 매일 지운다(§8 "삭제하지 않는다"의 예외) | portal | portal(마스터) | 회원별 접속 경로·시각 |
 
 `core`는 어느 테이블도 브라우저에 직접 노출하지 않는다 (§6.6).
 

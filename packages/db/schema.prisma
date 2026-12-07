@@ -264,6 +264,7 @@ model Member {
   master         Boolean   @default(false) @map("is_master")
 
   opsRoles MemberOpsRole[]
+  events   MemberEvent[]
 
   quarterChanges                 OutreachTargetQuarterChange[] @relation("QuarterChangedBy")
   confirmedContacts              ContactOptionAssessment[]     @relation("ContactConfirmedBy")
@@ -2654,5 +2655,23 @@ model AppSetting {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("app_settings")
+  @@schema("core")
+}
+
+// 회원 활동 기록: 페이지 조회(page_view)와 성공한 저장·제출·삭제 요청(action). 마스터만
+// 회원 관리에서 본다. 매일 180일 지난 행을 지운다(portal/inngest.ts) — 삭제하지 않는다는
+// 일반 규칙(conventions.md §8)의 예외다. append-only.
+model MemberEvent {
+  id       String   @id @default(cuid())
+  memberId String   @map("member_id")
+  member   Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  type     String
+  path     String
+  label    String?
+  at       DateTime @default(now())
+
+  @@index([memberId, at(sort: Desc)])
+  @@index([at])
+  @@map("member_events")
   @@schema("core")
 }

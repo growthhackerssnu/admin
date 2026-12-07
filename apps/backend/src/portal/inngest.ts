@@ -4,6 +4,7 @@ import { triageInbox } from "@/dh/lib/mailTriage";
 import { sendDueScheduled } from "@/dh/lib/humanReview/emailSend";
 import { syncRecruitMail } from "@/hr/lib/recruit";
 import { sendInterviewBriefs } from "@/hr/lib/interviewBrief";
+import { deleteOldMemberEvents } from "@/portal/lib/memberEvents";
 
 // 10분마다 노션 People DB와 회원·운영팀 직책을 맞춘다(notionMemberSync.ts). 노션에는 바뀐 걸
 // 알려주는 쪽이 없어서 주기적으로 읽는다 — 300여 명이라 노션 호출은 한 번에 서너 번이다.
@@ -41,3 +42,10 @@ export const interviewBriefCron = inngest.createFunction(
   async ({ step }) => step.run("send-interview-briefs", () => sendInterviewBriefs()),
 );
 
+
+// 18:00 UTC = 03:00 KST: 180일 지난 회원 활동 기록을 지운다(portal/lib/memberEvents.ts).
+export const memberEventsCleanupCron = inngest.createFunction(
+  { id: "portal-member-events-cleanup", retries: 1 },
+  { cron: "0 18 * * *" },
+  async ({ step }) => step.run("delete-old-member-events", () => deleteOldMemberEvents()),
+);

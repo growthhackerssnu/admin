@@ -1,6 +1,6 @@
 import { formatStamp } from "@/lib/date";
 import { NoAccess } from "@/components/ui/no-access";
-import { ArrowDownIcon, ArrowUpIcon, Check, ChevronsUpDown, CircleAlertIcon, Trash2, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, Check, ChevronsUpDown, CircleAlertIcon, History, Trash2, TriangleAlertIcon, XIcon } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { PersonName } from "@/components/ui/person-avatar";
 import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
@@ -24,6 +24,7 @@ import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
 import { InviteMembersButton } from "../components/InviteMembers";
+import { MemberActivityDialog } from "../components/MemberActivityDialog";
 import {
   ApiClientError,
   changeMemberRole,
@@ -321,6 +322,9 @@ export function AdminMembers() {
 
   // 마스터 계정이면 권한 메뉴에 "admin"(관리자로 올리기)이 생긴다.
   const [canPromote, setCanPromote] = useState(false);
+  // 마스터 계정이면 최근 접속일 옆에 활동 기록 버튼이 생긴다.
+  const [canViewActivity, setCanViewActivity] = useState(false);
+  const [activityOf, setActivityOf] = useState<AdminMember | null>(null);
   const load = useCallback(async () => {
     if (!token) return;
     if (!membersCache) setLoading(true);
@@ -329,6 +333,7 @@ export function AdminMembers() {
       const result = await listAdminMembers(token);
       setMembers(result.items);
       setCanPromote(result.canPromote === true);
+      setCanViewActivity(result.canViewActivity === true);
       return result.items;
     } catch (e) {
       setError(
@@ -781,7 +786,25 @@ export function AdminMembers() {
           </InlineCell>
         </TableCell>
         <TableCell className="w-[150px] whitespace-nowrap tabular-nums">{formatDate(m.createdAt)}</TableCell>
-        <TableCell className="w-[150px] whitespace-nowrap tabular-nums">{formatDate(m.lastLoginAt)}</TableCell>
+        <TableCell className="w-[150px] whitespace-nowrap tabular-nums">
+          {canViewActivity ? (
+            <span className="inline-flex items-center gap-1">
+              {formatDate(m.lastLoginAt)}
+              <PlainButton
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`${m.displayName} 활동 기록`}
+                title="활동 기록"
+                onClick={() => setActivityOf(m)}
+              >
+                <History aria-hidden />
+              </PlainButton>
+            </span>
+          ) : (
+            formatDate(m.lastLoginAt)
+          )}
+        </TableCell>
       </TableRow>
     );
   }
@@ -934,6 +957,7 @@ export function AdminMembers() {
         </div>
 
         {dialog}
+        {token && <MemberActivityDialog token={token} member={activityOf} onClose={() => setActivityOf(null)} />}
 
         <Dialog open={alumniCohort !== undefined} onOpenChange={(open) => !open && setAlumniCohort(undefined)}>
           <DialogContent>
