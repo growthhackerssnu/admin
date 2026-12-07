@@ -77,7 +77,7 @@ function rewriteLinks(html) {
     .replace(/(src|href)="\/(?!\/|site\/)([^"]*)"/g, (all, attr, rest) => `${attr}="${ORIGIN}/${rest}"`);
 }
 
-function build(dom, { title }) {
+function build(dom, { title, canonical }) {
   const head = dom.slice(0, dom.indexOf("<body"));
   const bodyOpen = dom.match(/<body[^>]*>/)[0];
   let body = dom.slice(dom.indexOf(bodyOpen) + bodyOpen.length, dom.lastIndexOf("</body>"));
@@ -119,7 +119,7 @@ function build(dom, { title }) {
   if (location.hostname === 'ghsnu.com') gtag('config', 'G-D2G014PB7W');
 </script>
 <title>${title}</title>
-<link rel="icon" href="//storage.googleapis.com/cr-resource/image/e1f306479d61f2f9e90a4b4525eb4ab4/growthhackers/growthhackers-favicon.ico">
+${canonical ? `<link rel="canonical" href="https://ghsnu.com${canonical}">\n` : ""}<link rel="icon" href="//storage.googleapis.com/cr-resource/image/e1f306479d61f2f9e90a4b4525eb4ab4/growthhackers/growthhackers-favicon.ico">
 ${links.join("\n")}
 ${styles.join("\n")}
 <link rel="stylesheet" href="/site/assets/site.css">
@@ -141,7 +141,7 @@ for (const dir of ["assets/css", "assets/fonts"]) {
 for (const page of PAGES) {
   process.stdout.write(`${page} … `);
   const dom = dumpDom(page === "INTRO" ? `${ORIGIN}/` : `${ORIGIN}/${page}`);
-  writeFileSync(path.join(OUT, fileOf(page)), build(dom, { title: "Growth Hackers in SNU" }));
+  writeFileSync(path.join(OUT, fileOf(page)), build(dom, { title: "Growth Hackers in SNU", canonical: page === "INTRO" ? "/" : `/${page}` }));
   console.log("ok");
 }
 process.stdout.write("PROJECT view … ");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publicTitle, settingsFrom, siteEditAccess, siteStats, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
+import { publicTeams, publicTitle, settingsFrom, siteEditAccess, siteStats, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
 
 const person = (name: string, cohort: number, position: string | null = null) => ({
   notionPageId: name, name, cohort, department: [], studentId: null, jobField: [], team: [], position,
@@ -50,6 +50,11 @@ describe("site people", () => {
       ["나", "PR팀장"],
       ["가", null],
     ]);
+  });
+
+  it("names teams for the site and drops unknown Notion teams", () => {
+    expect(publicTeams(["PR", "NUT", "DH"])).toEqual(["PR팀", "대외협력팀"]);
+    expect(publicTeams([])).toEqual([]);
   });
 
   it("hides nothing by default", () => {

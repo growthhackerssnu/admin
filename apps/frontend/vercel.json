@@ -15,6 +15,286 @@
       ],
       "destination": "https://ghsnu.com/$1",
       "permanent": true
+    },
+    {
+      "source": "/PROJECT/view/6308380",
+      "destination": "/project-view?id=3da40bd1-0676-80e7-ab0d-e253130e5657",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/6308379",
+      "destination": "/project-view?id=3da40bd1-0676-806f-ac79-d4b4b094d32c",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/6308373",
+      "destination": "/project-view?id=3da40bd1-0676-808f-8db4-c18b658763bc",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/6211087",
+      "destination": "/project-view?id=3ae40bd1-0676-80e9-88c6-d03e42d01e39",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/6211086",
+      "destination": "/project-view?id=3ae40bd1-0676-808e-9256-d1b52a1f8915",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/6188495",
+      "destination": "/project-view?id=3bc40bd1-0676-8002-8776-e7f45e8bd404",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/6211085",
+      "destination": "/project-view?id=3ae40bd1-0676-8089-a2f8-cb6041a8a894",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/6079667",
+      "destination": "/project-view?id=3e240bd1-0676-804b-b61e-cd5bc583d10c",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/6079666",
+      "destination": "/project-view?id=3e240bd1-0676-8013-b7a2-e96dd5a3e48c",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5863284",
+      "destination": "/project-view?id=3e240bd1-0676-80c0-bcd5-e4edfb2a984e",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5855729",
+      "destination": "/project-view?id=3e240bd1-0676-80e8-a00e-da8bb5a8186e",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5853884",
+      "destination": "/project-view?id=3e240bd1-0676-806e-b193-e69afa39151c",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5853400",
+      "destination": "/project-view?id=3e240bd1-0676-80da-bceb-e1be1fbb81e1",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5727271",
+      "destination": "/project-view?id=3e240bd1-0676-8076-afa8-eb2bfc67b01c",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5685234",
+      "destination": "/project-view?id=3e240bd1-0676-8003-b2ba-ec6802988582",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5676914",
+      "destination": "/project-view?id=3e240bd1-0676-80c7-add8-c28da2760139",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5532952",
+      "destination": "/project-view?id=3e340bd1-0676-8098-bfcb-d2718bf92010",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5532949",
+      "destination": "/project-view?id=3e340bd1-0676-803f-a66e-c276e2d9008a",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5504947",
+      "destination": "/project-view?id=3e340bd1-0676-8065-be4b-e2cbfacfcb77",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5498664",
+      "destination": "/project-view?id=3e340bd1-0676-80e0-897c-d39258e53c21",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5385049",
+      "destination": "/project-view?id=3e340bd1-0676-805c-96c6-f0ef5add6e59",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5297527",
+      "destination": "/project-view?id=3e340bd1-0676-80b8-92a3-e3f0407c5f92",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5156238",
+      "destination": "/project-view?id=3e340bd1-0676-808f-813a-cb0416e6df63",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5115361",
+      "destination": "/project-view?id=3e340bd1-0676-8003-8710-ca273cac4e40",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5115360",
+      "destination": "/project-view?id=3d840bd1-0676-8093-9684-c047aa83b004",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/5152641",
+      "destination": "/project-view?id=3d840bd1-0676-80a0-abb0-f6bbf222adf0",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/5698020",
+      "destination": "/member-view?id=3ab40bd1-0676-8093-8048-f0ae8d399188",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019586",
+      "destination": "/member-view?id=3ab40bd1-0676-8090-b95f-dfd0f80ef45d",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019590",
+      "destination": "/member-view?id=3ab40bd1-0676-8098-9c89-c27a47c5acea",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019585",
+      "destination": "/member-view?id=3ab40bd1-0676-80ca-bd00-e337063e6a41",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019582",
+      "destination": "/member-view?id=3ab40bd1-0676-80d8-8558-d514216a0c84",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019592",
+      "destination": "/member-view?id=3ab40bd1-0676-802e-9d84-fced6d2bfc4f",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019577",
+      "destination": "/member-view?id=3ab40bd1-0676-801c-ab0b-de10c0151d22",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019591",
+      "destination": "/member-view?id=3ab40bd1-0676-800b-9474-d97ed5d1be77",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019589",
+      "destination": "/member-view?id=3ab40bd1-0676-803d-90f9-c6222b93aac0",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019588",
+      "destination": "/member-view?id=3ab40bd1-0676-80f3-ab30-ecdf9eaa1e46",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019587",
+      "destination": "/member-view?id=3ab40bd1-0676-8008-9e9a-cd543f871f4d",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019583",
+      "destination": "/member-view?id=3ab40bd1-0676-801f-bbdd-e8c01a11ad8b",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019581",
+      "destination": "/member-view?id=3ab40bd1-0676-80ed-93d9-c8087e9c742b",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312511",
+      "destination": "/member-view?id=3ab40bd1-0676-80d9-af62-df4eb1e31317",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6019580",
+      "destination": "/member-view?id=3e440bd1-0676-8050-8612-d4f3e3fdfeb9",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312527",
+      "destination": "/member-view?id=3e440bd1-0676-807c-a02b-fbd6c56cddbb",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312540",
+      "destination": "/member-view?id=3e440bd1-0676-808f-888e-e976d232c883",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312548",
+      "destination": "/member-view?id=3e440bd1-0676-80d3-8c7d-f17cf6ed1a9e",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312549",
+      "destination": "/member-view?id=3e440bd1-0676-80d7-9466-f0201294b769",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312551",
+      "destination": "/member-view?id=3e440bd1-0676-8068-9961-ecde397b59b1",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312552",
+      "destination": "/member-view?id=3e440bd1-0676-80e4-a540-c194aa0169f4",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312553",
+      "destination": "/member-view?id=3e440bd1-0676-8065-8165-d5b11830823e",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312554",
+      "destination": "/member-view?id=3e440bd1-0676-802f-8b21-ca3e4d187618",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312555",
+      "destination": "/member-view?id=3e440bd1-0676-801b-9018-f35130e7683f",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312558",
+      "destination": "/member-view?id=3ee40bd1-0676-8021-9ea4-ca0cfe51a0ec",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/6312561",
+      "destination": "/member-view?id=3e440bd1-0676-80a0-9000-ccf752385cbc",
+      "statusCode": 301
+    },
+    {
+      "source": "/PROJECT/view/:seq",
+      "destination": "/PROJECT",
+      "statusCode": 301
+    },
+    {
+      "source": "/MEMBERS/view/:seq",
+      "destination": "/MEMBERS",
+      "statusCode": 301
+    },
+    {
+      "source": "/forum/view/@:seq",
+      "destination": "/ANNOUNCEMENT?id=:seq",
+      "statusCode": 301
+    },
+    {
+      "source": "/forum/view/:seq",
+      "destination": "/ANNOUNCEMENT?id=:seq",
+      "statusCode": 301
     }
   ],
   "headers": [

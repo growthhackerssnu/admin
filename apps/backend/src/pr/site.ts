@@ -14,7 +14,7 @@ const norm = (id: string) => id.replace(/-/g, "");
 //   - 멤버: 그핵드인 명단 전체(Notion People, 서버 캐시 5분) — ghsnu.com MEMBERS처럼 기수 탭·더보기로 다 보인다.
 //     지금 acting인 회원(core.members, 가입 때 인증한 people_directory 항목으로 찾음)이 맨 앞에 온다.
 //   - 회장단: 홈페이지 내용의 "현재 운영 기수"(term.cohort) 회장·부회장 — 인사말 사진·이름과 첫 화면 연락처에 쓴다.
-// 홈페이지 내용(JSON)에는 숨길 항목과 운영 기수만 둔다. 멤버는 이름·기수·직책·학과·사진 말고는 내보내지 않는다
+// 홈페이지 내용(JSON)에는 숨길 항목과 운영 기수만 둔다. 멤버는 이름·기수·직책·소속팀·학과·사진 말고는 내보내지 않는다
 // (전화번호는 회장단만 — 원본 홈페이지에도 공개돼 있던 연락처다).
 
 export type SiteProject = {
@@ -34,6 +34,8 @@ export type SitePerson = {
   acting: boolean;
   department: string[];
   studentId: number | null;
+  // 노션 "소속팀"을 홈페이지 이름으로("PR" → "PR팀"). 모르는 값(NUT 등)은 뺀다. 검색 제목에 쓴다.
+  teams: string[];
   photo: string | null;
   hidden: boolean;
 };
@@ -49,6 +51,12 @@ const POSITION_ORDER = ["회장", "부회장", "총무/내부운영팀장", "대
 export function publicTitle(cohort: number, position: string | null): string | null {
   const title = position?.split("/")[0]!.trim() || null;
   return title === "총무" && cohort < 18 ? "내부운영팀장" : title;
+}
+
+// 노션 "소속팀" 값(portal/lib/notionOpsRoles.ts의 NOTION_TEAM) → 홈페이지에 쓰는 팀 이름.
+const TEAM_NAME: Record<string, string> = { DH: "대외협력팀", HR: "HR팀", PR: "PR팀", EDU: "교육팀" };
+export function publicTeams(team: string[]): string[] {
+  return [...new Set(team.map((t) => TEAM_NAME[t.trim()]).filter((t): t is string => Boolean(t)))];
 }
 
 const positionRank = (position: string | null) => {
@@ -129,6 +137,8 @@ export function toSitePeople(people: PersonSummary[], acting: Set<string>, setti
       department: person.department,
       // 배포 직후 남은 옛 캐시 행엔 학번이 없다.
       studentId: person.studentId ?? null,
+      // 배포 직후 남은 옛 캐시 행엔 소속팀이 없을 수 있다.
+      teams: publicTeams(person.team ?? []),
       photo: person.profileImageUrl,
       hidden: settings.hiddenPeople.includes(person.notionPageId),
     }));
