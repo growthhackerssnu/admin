@@ -36,6 +36,14 @@
   ],
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "/site/sitemap.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/site/robots.txt"
+    },
+    {
       "source": "/",
       "destination": "/site/index.html"
     },
