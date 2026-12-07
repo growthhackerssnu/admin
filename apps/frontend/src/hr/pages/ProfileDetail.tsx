@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ChipPicker, TagPicker } from "../../projects/components/ChipPicker";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
-import { PersonAvatar } from "../components/PersonAvatar";
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import { gmailWebUrl, openMailAppIfPossible } from "../lib/mailCompose";
 import { PHONE_QUERY, useMediaQuery } from "../lib/useMediaQuery";
 import {
@@ -183,7 +183,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
 
         <div className="profile-header section-gap">
           <div className="profile-photo">
-            <PersonAvatar src={person.profileImageUrl} size={phone ? 88 : 120} />
+            <RoundAvatar src={person.profileImageUrl} size={phone ? 88 : 120} />
             {/* 본인·관리자·PR 팀장은 사진을 바로 바꾼다(승인 없음). */}
             {(isOwnProfile || me.role === "admin" || me.opsRoles?.includes("PR 팀장")) && (
               <label className="profile-photo-upload">
@@ -239,11 +239,9 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
           </div>
         </div>
 
-        {editable && (
+        {editable && pending && (
           <p className="profile-edit-hint">
-            <PencilIcon aria-hidden size={13} />
-            항목을 누르면 바로 고칠 수 있어요. 고친 내용은 관리자 승인 후 반영돼요.
-            {pending && <Link to="/hr/requests">내 수정 요청 보기</Link>}
+            <Link to="/hr/requests">내 수정 요청 보기</Link>
           </p>
         )}
 
@@ -550,13 +548,7 @@ function TextEditor({
           }}
         />
       )}
-      {error ? (
-        <FieldError>{error}</FieldError>
-      ) : (
-        <small className="profile-editor-hint">
-          {saving ? "제출하는 중…" : multiline ? "⌘/Ctrl+Enter 또는 바깥을 누르면 제출 · Esc 취소" : "Enter 제출 · Esc 취소"}
-        </small>
-      )}
+      {error && <FieldError>{error}</FieldError>}
     </>
   );
 }
@@ -573,7 +565,7 @@ function ChipsEditor({
   onSave: (value: string[]) => Promise<string | null>;
   onClose: () => void;
 }) {
-  const { draft, change, error, saving, commit, onKeyDown } = useDraft(initial, onSave, onClose);
+  const { draft, change, error, commit, onKeyDown } = useDraft(initial, onSave, onClose);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.querySelector("input")?.focus(), []);
   return (
@@ -585,11 +577,7 @@ function ChipsEditor({
       }}
     >
       {render(draft, change)}
-      {error ? (
-        <FieldError>{error}</FieldError>
-      ) : (
-        <small className="profile-editor-hint">{saving ? "제출하는 중…" : "바깥을 누르면 제출 · Esc 취소"}</small>
-      )}
+      {error && <FieldError>{error}</FieldError>}
     </div>
   );
 }

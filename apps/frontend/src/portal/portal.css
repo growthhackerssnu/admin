@@ -155,7 +155,7 @@ body.portal-theme-active:has(.auth-stage-vivid) {
 .auth-stage-vivid {
   overflow: hidden;
   isolation: isolate;
-  color: #fff;
+  color: var(--ds-brand-900);
   background: var(--ds-brand-100);
 }
 .auth-stage-vivid .auth-backdrop {
@@ -163,63 +163,7 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    radial-gradient(58% 52% at 80% 6%, color-mix(in srgb, var(--ds-brand-400) 55%, transparent), transparent 70%),
-    radial-gradient(
-      48% 48% at 8% 92%,
-      color-mix(in srgb, var(--ds-brand-700) 24%, transparent),
-      transparent 72%
-    ),
-    linear-gradient(
-      155deg,
-      var(--ds-brand-100) 0%,
-      var(--ds-brand-200) 55%,
-      var(--ds-brand-300) 100%
-    );
-}
-/* 은은한 격자: 가운데는 보이고 가장자리는 사라진다 */
-.auth-stage-vivid .auth-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgb(229 239 249 / 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(229 239 249 / 0.05) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(
-    ellipse at 50% 42%,
-    #000 18%,
-    transparent 74%
-  );
-  mask-image: radial-gradient(ellipse at 50% 42%, #000 18%, transparent 74%);
-}
-/* 아주 느리게 일렁이는 빛(모션 줄이기 설정에선 정지) */
-.auth-stage-vivid .auth-backdrop::before {
-  content: "";
-  position: absolute;
-  width: 62vmax;
-  height: 62vmax;
-  right: -18vmax;
-  top: -24vmax;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--ds-brand-700) 22%, transparent),
-    transparent
-  );
-}
-@media (prefers-reduced-motion: no-preference) {
-  .auth-stage-vivid .auth-backdrop::before {
-    animation: auth-drift 26s ease-in-out infinite alternate;
-  }
-}
-@keyframes auth-drift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(-8vmax, 6vmax, 0) scale(1.12);
-  }
+  background: linear-gradient(180deg, var(--ds-brand-100) 0%, var(--ds-brand-200) 100%);
 }
 .auth-stage-vivid .auth-loading span {
   background: var(--ds-brand-800);
@@ -246,7 +190,7 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   border-radius: 999px;
   background: var(--ds-brand-800);
   color: var(--ds-brand-100);
-  font-size: 11px;
+  font-size: var(--ds-type-overline);
   font-weight: 700;
   letter-spacing: 0.14em;
 }
@@ -256,22 +200,22 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 1.12;
-  color: #fff;
+  color: var(--ds-brand-900);
 }
 .index-head p {
   margin: 0;
-  font-size: 16px;
-  color: rgb(229 239 249 / 0.86);
+  font-size: var(--ds-type-body-1);
+  color: color-mix(in srgb, var(--ds-brand-900) 86%, transparent);
 }
 .portal-theme .index-logout.ds-compat-button {
-  border-color: rgb(229 239 249 / 0.4);
+  border-color: color-mix(in srgb, var(--ds-brand-900) 40%, transparent);
   background: transparent;
-  color: #fff;
+  color: var(--ds-brand-900);
 }
 .portal-theme .index-logout.ds-compat-button:hover {
-  border-color: #fff;
-  background: rgb(255 255 255 / 0.1);
-  color: #fff;
+  border-color: var(--ds-brand-900);
+  background: color-mix(in srgb, var(--ds-brand-900) 10%, transparent);
+  color: var(--ds-brand-900);
 }
 
 /* 큼직한 둥근 타일: 화면을 나눠 채운다. 5·7개면 마지막 타일이 남는 칸까지 넓힌다. */
@@ -311,32 +255,17 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   padding: 28px 30px;
   overflow: hidden;
   border-radius: 28px;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-brand-900) 8%, transparent);
   text-decoration: none;
   transition:
     transform 0.25s ease,
     box-shadow 0.25s ease;
 }
-/* 타일 모서리의 큰 원 장식 */
-.index-tile::after {
-  content: "";
-  position: absolute;
-  right: -70px;
-  top: -70px;
-  width: 240px;
-  height: 240px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.08);
-  pointer-events: none;
-}
-.index-tile-light::after {
-  background: rgb(0 21 46 / 0.07);
-}
 .index-tile-top {
   position: relative;
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--ds-type-caption);
   font-weight: 700;
   letter-spacing: 0.16em;
   opacity: 0.8;
@@ -356,7 +285,7 @@ body.portal-theme-active:has(.auth-stage-vivid) {
 }
 .index-tile-desc {
   margin-top: 8px;
-  font-size: 15px;
+  font-size: var(--ds-type-body-1);
   opacity: 0.86;
 }
 .index-tile-arrow {
@@ -366,22 +295,22 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.18);
-  font-size: 18px;
+  background: color-mix(in srgb, var(--ds-brand-900) 18%, transparent);
+  font-size: var(--ds-type-headline-6);
   transition: transform 0.25s ease;
 }
 .index-tile-light .index-tile-arrow {
-  background: rgb(0 21 46 / 0.12);
+  background: color-mix(in srgb, var(--ds-brand-100) 12%, transparent);
 }
 .index-tile:focus-visible {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--ds-brand-900);
   outline-offset: 3px;
 }
 /* hover는 마우스가 있는 기기에서만 */
 @media (hover: hover) {
   .index-tile:hover {
     transform: translateY(-6px);
-    box-shadow: 0 26px 54px rgb(0 2 5 / 0.45);
+    box-shadow: 0 26px 54px color-mix(in srgb, var(--ds-brand-0) 45%, transparent);
   }
   .index-tile:hover .index-tile-arrow {
     transform: translateX(5px);

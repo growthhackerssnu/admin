@@ -330,8 +330,7 @@ function ProjectedBalance() {
       )}
       {started && (
         <details className="nut-projection__how">
-          <summary>지금 기준 예상 잔액은 어떻게 셌나요?</summary>
-          <p className="nut-hint">잠근 항목은 쓴 돈 그대로, 정기 지출은 남은 횟수만큼, 나머지 항목은 남은 예산을 다 쓴다고 봅니다.</p>
+          <summary>예상 잔액 내역</summary>
         <dl className="nut-tax__lines nut-projection__lines">
           <div>
             <dt>지금 있는 돈</dt>
@@ -887,19 +886,7 @@ function NodeEditor({
           onChange={(event) => setValue({ ...value, name: event.target.value })}
         />
       </label>
-      {hasChildren ? (
-        <p className="nut-hint">예산은 아래 항목을 더한 값입니다.</p>
-      ) : node.vatLines ? (
-        <p className="nut-hint">
-          부가세 예산은 이 반기에 들어오는 프로젝트 돈의 부가세로 계산합니다. 프로젝트 탭에서 금액이나 입금 반기를 바꾸면
-          따라 바뀝니다.
-        </p>
-      ) : node.payrollLines ? (
-        <p className="nut-hint">
-          인건비 예산은 이 반기에 들어오는 프로젝트 돈 중 팀원 몫(공급가액 − 학회 몫, 원천세 포함)으로 계산합니다. 학회 몫
-          비율은 프로젝트 탭 규칙(정규 100%·방학 50%·사이드 25%)을 따르고, 금액이나 입금 반기를 바꾸면 따라 바뀝니다.
-        </p>
-      ) : (
+      {hasChildren || node.vatLines || node.payrollLines ? null : (
         <div className="nut-node-editor__budget">
           <span className="nut-node-editor__label" id={`mode-${node.id}`}>
             예산 정하는 방법

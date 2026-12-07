@@ -182,7 +182,6 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             <DialogHeader>
               <DialogTitle>새 기수 추가</DialogTitle>
             </DialogHeader>
-            <p className="quest-new-cohort-hint">퀘스트를 새로 쓸 기수를 적어 주세요. 이미 자료가 있는 지난 기수에는 퀘스트를 추가할 수 없습니다.</p>
             <InputGroup>
               <InputGroupInput
                 autoFocus

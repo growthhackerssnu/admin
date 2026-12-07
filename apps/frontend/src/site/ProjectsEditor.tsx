@@ -12,7 +12,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import "@/components/ui/workspace-data.css";
 import type { BlockEditorHandle } from "../components/editor/BlockEditor";
@@ -249,7 +248,6 @@ function ThumbnailPicker({ record, onChange, canUpload }: { record: PublicProjec
             onChange={(e) => setUrl(e.target.value.trim() || null)}
           />
         )}
-        <span className="pr-hint">{canUpload ? "PNG·JPG·WEBP·GIF, 10MB까지 · 600px로 줄여 저장합니다." : "기존 썸네일을 고르거나 이미지 주소를 넣으세요."}</span>
       </div>
     </div>
   );
@@ -315,9 +313,6 @@ function SectionCard({
       <div className="pi-card__body">
         <div className="pi-card__write">
           <div className="pi-toolbar">
-            <span className="pi-hint">
-              <kbd>/</kbd> 목록·인용·이미지 · <kbd>⌘B</kbd> 줄 전체 굵게
-            </span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="small" loading={progress !== null} icon={<Plus size={14} aria-hidden />}>
@@ -630,19 +625,21 @@ export function ProjectsEditor({
           );
         })}
       </Accordion>
-      <Sheet open={!!current} onOpenChange={(open) => !open && setEditing(null)}>
-        <SheetContent className="w-[min(1280px,100vw)] gap-0 sm:max-w-none">
-          <SheetHeader className="border-b">
-            <SheetTitle>{current?.label || "공개 소개"}</SheetTitle>
-            <SheetDescription className="pr-hint">고친 내용은 위쪽 저장 버튼을 눌러야 반영됩니다.</SheetDescription>
-          </SheetHeader>
+      <Dialog open={!!current} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent
+          className="flex h-[calc(100dvh-32px)] w-[min(1120px,calc(100vw-32px))] flex-col gap-0 p-0 sm:max-w-none"
+          aria-describedby={undefined}
+        >
+          <DialogHeader className="border-b p-4 pr-12">
+            <DialogTitle>{current?.label || "공개 소개"}</DialogTitle>
+          </DialogHeader>
           <div className="flex-1 overflow-y-auto p-6">
             {current && editing !== null && (
               <PublicProjectFields key={editing} record={current} onChange={(next) => set(editing, next)} canUpload />
             )}
           </div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </fieldset>
   );
 }

@@ -3,6 +3,7 @@ import { ChevronDownIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { RecruitTrack } from "../hr/lib/api";
 import { fmtPoint } from "./criteria";
 
@@ -99,11 +100,16 @@ export function CriteriaEditor({
                 {grp.items.map((c) => (
                   <div key={c.id} className="crit__item">
                     <div className="crit__row">
-                      <select className="recruit-select crit__track" aria-label="전형" value={c.track ?? ""} onChange={(e) => update(c.id, { track: (e.target.value || null) as RecruitTrack | null })}>
-                        <option value="">공통</option>
-                        <option value="DA">DA</option>
-                        <option value="DS">DS</option>
-                      </select>
+                      <Select value={c.track ?? "common"} onValueChange={(v) => update(c.id, { track: v === "common" ? null : (v as RecruitTrack) })} disabled={disabled}>
+                        <SelectTrigger aria-label="전형" className="crit__track">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="common">공통</SelectItem>
+                          <SelectItem value="DA">DA</SelectItem>
+                          <SelectItem value="DS">DS</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <Input placeholder="항목 (예: 시간대별 트래픽 기반 설명)" value={c.name} onChange={(e) => update(c.id, { name: e.target.value })} />
                       <Input
                         className="crit__max"

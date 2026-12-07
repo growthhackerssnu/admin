@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import {
   BoldIcon,
   CheckIcon,
@@ -439,12 +440,9 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
             <section className="quest-editor-pane" aria-label="본문">
               <div className="quest-editor-toolbar" role="toolbar" aria-label="편집 방식">
                 {modeSwitch}
-                <span className="quest-editor-hint">
-                  <kbd>/</kbd> 블록 메뉴 · <kbd>Tab</kbd> 들여쓰기 · 그림은 붙여넣기·끌어 놓기로도 올라갑니다
-                </span>
               </div>
               <div className="quest-editor-preview">
-                <Suspense fallback={<Spinner />}>
+                <Suspense fallback={<LoadingScreen inline />}>
                   <QuestBodyEditor
                     body={body}
                     version={editorVersion}
@@ -501,7 +499,6 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
                     }}
                   />
                 </label>
-                <span className="quest-editor-hint">그림은 붙여넣기·끌어 놓기로도 올라갑니다</span>
               </div>
               <textarea
                 ref={textarea}
@@ -545,9 +542,6 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
                 </div>
               </div>
               <div className="quest-editor-preview">
-                {!refSame.length && refAll.length > 0 && (
-                  <p className="quest-ref-hint">같은 트랙·유형 자료가 없어 같은 단계의 이전 기수 자료를 보여 줍니다.</p>
-                )}
                 {refItem ? <QuestMarkdownView item={refItem} token={token} /> : <p className="quest-ref-hint">{draft.stage} 단계의 이전 기수 최종본이 없어요.</p>}
               </div>
             </section>

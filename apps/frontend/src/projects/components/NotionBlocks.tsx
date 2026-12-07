@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { FileText, Folder } from "lucide-react";
 import type { RichTextSpan, WhitepaperBlock } from "../api";
 import "./NotionBlocks.css";
 
@@ -135,8 +136,8 @@ function Block({ block }: { block: WhitepaperBlock }) {
       // 하위 페이지·인라인 DB(관련 인사이트 등)는 원본 Notion에서만 볼 수 있다.
       return (
         <p className="notion-muted">
-          {block.type === "child_page" ? "📄" : "🗂️"}{" "}
-          {block.title || "제목 없음"} (Notion 원본에서 확인)
+          {block.type === "child_page" ? <FileText size="1em" aria-hidden /> : <Folder size="1em" aria-hidden />}{" "}
+          {block.title || "제목 없음"}
         </p>
       );
     default:

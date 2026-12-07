@@ -3,17 +3,13 @@
 .nut {
   --nut-income: var(--ds-brand-400);
   --nut-over: var(--ds-action-reject);
-  --nut-near: #b45309;
+  --nut-near: var(--ds-warning-foreground);
   --nut-line: var(--ds-gray-200);
   --nut-muted: var(--ds-gray-700);
   /* 폭·좌우 여백은 다른 앱 화면처럼 main(layout.css)이 정한다. */
   padding: 0 0 64px;
   color: var(--ds-text-strong);
   font-size: var(--ds-type-body-2);
-}
-
-[data-theme="dark"] .nut {
-  --nut-near: #f0a54a;
 }
 
 .nut-negative {
@@ -708,7 +704,7 @@ button.nut-tree__toggle:hover {
 .nut-unit__times {
   padding-bottom: 6px;
   color: var(--nut-muted);
-  font-size: 18px;
+  font-size: var(--ds-type-headline-6);
 }
 .nut-unit__quantity {
   display: flex;
@@ -1765,7 +1761,7 @@ body.nut-dragging * {
   border: 1px solid var(--nut-line);
   border-radius: var(--ds-radius-sm);
   background: var(--background);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
+  box-shadow: var(--ds-shadow-pop);
   font-weight: 600;
   pointer-events: none;
 }
@@ -1890,14 +1886,14 @@ body.nut-dragging * {
 .nut-proj-row__fund { display: flex; flex-direction: column; gap: 3px; }
 .nut-proj-row__fund-label {
   display: inline-block; min-width: 2.2em; padding: 0 4px; margin-right: 2px;
-  border-radius: var(--ds-radius-xs); background: var(--muted, #f1f3f5); color: var(--muted-foreground, #6b7280);
-  font-size: 11px; text-align: center;
+  border-radius: var(--ds-radius-xs); background: var(--muted); color: var(--muted-foreground);
+  font-size: var(--ds-type-overline); text-align: center;
 }
 
 /* 내용으로 고른 추천 항목(LedgerView SuggestedCategories). 빠른 입력에선 한 줄을 다 쓴다. */
-.nut-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; grid-column: 1 / -1; flex-basis: 100%; font-size: 12px; }
-.nut-suggest > span { color: var(--ds-gray-600, #777); margin-right: 2px; }
-.nut-suggest .nut-suggest__tag { height: auto; min-height: 1.5rem; padding: 0 8px; font-size: 12px; font-weight: 400; white-space: normal; }
+.nut-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; grid-column: 1 / -1; flex-basis: 100%; font-size: var(--ds-type-caption); }
+.nut-suggest > span { color: var(--ds-gray-600); margin-right: 2px; }
+.nut-suggest .nut-suggest__tag { height: auto; min-height: 1.5rem; padding: 0 8px; font-size: var(--ds-type-caption); font-weight: 400; white-space: normal; }
 .nut-quick-add > .nut-suggest { order: 10; }
 
 /* 입금 묶음 안: 방학 분기 / 정규 학기 분기로 접기 */
@@ -1974,7 +1970,7 @@ body.nut-dragging * {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: var(--ds-gray-100, #f2f2f2);
+  background: var(--ds-gray-100);
 }
 /* 기록은 눌러서 연다(버튼). 글자·색은 칩 그대로. */
 button.att-calendar__chip {
@@ -1993,7 +1989,7 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .att-calendar__chip--quest { background: color-mix(in srgb, var(--ds-info) 20%, transparent); }
 @media (max-width: 640px) {
   .att-calendar__day { min-height: 48px; }
-  .att-calendar__chip { font-size: 10px; }
+  .att-calendar__chip { font-size: var(--ds-type-overline); }
 }
 .att-calendar__hint { font-size: var(--ds-type-caption); margin: 0 0 0 8px; }
 .att-calendar__day { cursor: default; }
@@ -2049,7 +2045,7 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
   color: var(--nut-muted);
 }
 .nut-select__clear:hover {
-  background: var(--ds-gray-200, #e4e4e7);
+  background: var(--ds-gray-200);
 }
 .nut-entry-editor label .nut-select,
 .nut-inline-form label .nut-select {
@@ -2060,7 +2056,7 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .nut-projection__lines {
   max-width: 420px;
   margin-top: var(--ds-space-4);
-  font-size: var(--ds-font-size-sm, 13px);
+  font-size: var(--ds-type-subtitle-2);
 }
 .nut-projection__lines dd {
   margin: 0;
@@ -2068,7 +2064,7 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 }
 .nut-positive { color: var(--ds-action-primary); }
 .nut-projection__how { margin-top: var(--ds-space-3); }
-.nut-projection__how > summary { cursor: pointer; color: var(--ds-text-muted, var(--ds-gray-600)); font-size: var(--ds-type-body-2); }
+.nut-projection__how > summary { cursor: pointer; color: var(--ds-gray-600); font-size: var(--ds-type-body-2); }
 
 /* NUT 칩(카드 구분·입금 상태·계약 표시)도 공용 상태 칩(workspace.css .dw-status)과 같은 모양: 뜻 색을 옅게 깐 작은 라벨.
    완료 초록, 지금·법인 파랑, 늦음 빨강, 개인 주황, 그 밖 회색. */
@@ -2096,11 +2092,11 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .nut-receipt-chip--internal { background: none; box-shadow: inset 0 0 0 1px var(--ds-gray-300); color: var(--ds-gray-700); }
 /* 프로젝트 탭 위 합계 한 줄(이번 반기 입금 · 다음 반기로 넘어감). 묶음은 분기별이다. */
 .nut-proj-summary { margin: 0 0 12px; color: var(--nut-muted); font-size: var(--ds-type-body-2); }
-.nut-proj-summary b { color: var(--ds-gray-1000, inherit); font-variant-numeric: tabular-nums; }
+.nut-proj-summary b { color: var(--ds-text-strong); font-variant-numeric: tabular-nums; }
 .nut-editor__sub { margin: 12px 0 4px; font-size: var(--ds-type-caption); font-weight: 600; color: var(--nut-muted); }
 /* 프로젝트 탭: 분기 묶음은 접을 수 있고(summary), 줄을 누르면 그 줄 아래에 편집 칸이 펼쳐진다. */
 .nut-proj-group > summary { list-style: none; cursor: pointer; }
 .nut-proj-group > summary::-webkit-details-marker { display: none; }
 .nut-proj-group__chevron { display: inline-block; margin-right: 4px; vertical-align: -2px; color: var(--nut-muted); transition: rotate 0.15s ease; }
 .nut-proj-group:not([open]) .nut-proj-group__chevron { rotate: -90deg; }
-.nut-proj-inline { padding: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); background: var(--ds-surface-subtle, color-mix(in srgb, var(--ds-gray-100) 50%, transparent)); }
+.nut-proj-inline { padding: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); background: color-mix(in srgb, var(--ds-gray-100) 50%, transparent); }
