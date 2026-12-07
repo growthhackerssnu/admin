@@ -42,7 +42,12 @@ for (const p of projects) {
 const byName = new Map();
 for (const person of people) byName.set(person.name, [...(byName.get(person.name) ?? []), person]);
 const missing = [];
-for (const { seq, name } of JSON.parse(readFileSync(MEMBERS, "utf8"))) {
+for (const { seq, name, id } of JSON.parse(readFileSync(MEMBERS, "utf8"))) {
+  // 동명이인처럼 이름으로 못 찾는 사람은 id를 직접 적는다.
+  if (id) {
+    rules.push(redirect(`/MEMBERS/view/${seq}`, `/member-view?id=${id}`));
+    continue;
+  }
   const matches = byName.get(name) ?? [];
   if (matches.length === 1) rules.push(redirect(`/MEMBERS/view/${seq}`, `/member-view?id=${matches[0].id}`));
   else missing.push(`${seq} ${name} (${matches.length ? "이름 겹침" : "명단에 없음"})`);
