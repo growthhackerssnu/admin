@@ -161,6 +161,8 @@ export interface LedgerEntry {
   teamId?: string;
   // 이 거래가 들어온(또는 나간) 프로젝트 계약.
   contractId?: string;
+  // 서비스 지출(기술지원비·구독료·미분류)만: 해외 서비스면 true. 고른 적 없으면 내용으로 추정한 값.
+  overseas?: boolean;
 }
 
 export type ContractType = "regular" | "vacation" | "side";

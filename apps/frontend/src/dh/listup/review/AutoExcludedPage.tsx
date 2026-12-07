@@ -7,6 +7,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import type { AutoExcludedCandidate, LiveReviewRepository } from "./liveRepository";
 
 // 학회와 맞지 않는 도메인으로 자동 제외된 기업을 분야별로 모아 보고, 필요하면 검토 목록으로 복원한다.
@@ -23,7 +24,7 @@ export function AutoExcludedPanel({ repository }: { repository: AutoExcludedRepo
     setRows(await repository.loadAutoExcluded());
   }, [repository]);
   useEffect(() => {
-    void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "자동 제외 목록을 불러오지 못했습니다."));
+    void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "자동 제외 목록을 불러오지 못했어요."));
   }, [reload]);
 
   const groups = useMemo(() => {
@@ -42,9 +43,9 @@ export function AutoExcludedPanel({ repository }: { repository: AutoExcludedRepo
     try {
       await repository.restoreAutoExcluded(row.id);
       setRows((current) => current?.filter((item) => item.id !== row.id) ?? null);
-      setNotice(`${row.name}을(를) 검토 목록으로 복원했습니다.`);
+      setNotice(`${row.name}을(를) 검토 목록으로 복원했어요.`);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "복원하지 못했습니다.");
+      setError(failure instanceof Error ? failure.message : "복원하지 못했어요.");
     } finally {
       setBusyId(null);
     }
@@ -52,12 +53,11 @@ export function AutoExcludedPanel({ repository }: { repository: AutoExcludedRepo
 
   return <div className="uw-settings-panel">
       <div className="uw-excluded-head">
-        <p className="hw-muted">TIPS 산업분류상 신약·반도체·소재 등 학회 프로젝트와 맞지 않는 도메인이라 검토 목록과 배정에서 뺀 기업입니다. 복원하면 다시 검토 대상이 되고, 다시 자동 제외되지 않습니다.</p>
-        <Button variant="outline" size="sm" disabled={rows === null} onClick={() => { setRows(null); void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "새로고침에 실패했습니다.")); }}><RefreshCw size={15} /> 새로고침</Button>
+        <Button variant="outline" size="sm" disabled={rows === null} onClick={() => { setRows(null); void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "새로고침에 실패했어요.")); }}><RefreshCw size={15} /> 새로고침</Button>
       </div>
       {error && <p className="uw-ops-error" role="alert">{error}</p>}
       {notice && <p className="uw-ops-notice" role="status">{notice}</p>}
-      {rows === null ? <p className="uw-ops-loading" role="status"><Spinner /> 목록을 불러오는 중…</p> : <>
+      {rows === null ? <LoadingScreen inline /> : <>
         <div className="uw-excluded-search">
           <Input aria-label="기업명·분야 검색" placeholder="기업명·분야 검색" value={query} onChange={(event) => setQuery(event.target.value)} />
           <span>총 <LiveNumber value={rows.length} unit="개" /></span>

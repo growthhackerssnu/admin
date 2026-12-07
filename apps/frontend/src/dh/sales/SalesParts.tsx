@@ -263,7 +263,7 @@ export function PrioritySelect({
           toast.success(`우선순위를 ${next ? priorityLabels[next] : "미정"}(으)로 바꿨어요. 노션에도 반영돼요.`);
         } catch (e) {
           setShown(before);
-          toast.error(e instanceof Error ? e.message : "우선순위를 바꾸지 못했습니다.");
+          toast.error(e instanceof Error ? e.message : "우선순위를 바꾸지 못했어요.");
         } finally {
           setPending(false);
         }

@@ -13,7 +13,7 @@
 }
 .profile-photo-upload {
   font-size: var(--ds-type-caption, 12px);
-  color: var(--ds-text-secondary, #666);
+  color: var(--ds-gray-600);
   cursor: pointer;
 }
 .profile-photo-upload:hover {
@@ -53,7 +53,7 @@
 }
 .profile-editable-pencil {
   flex: none;
-  color: var(--ds-text-secondary, #666);
+  color: var(--ds-gray-600);
   opacity: 0;
   transition: opacity 0.12s ease;
 }
@@ -71,7 +71,7 @@
   flex: none;
 }
 .profile-placeholder {
-  color: var(--ds-text-secondary, #666);
+  color: var(--ds-gray-600);
   opacity: 0.7;
 }
 .profile-inline-editor {
@@ -84,10 +84,6 @@
 .profile-section .profile-inline-editor {
   max-width: none;
 }
-.profile-editor-hint {
-  font-size: var(--ds-type-caption, 12px);
-  color: var(--ds-text-secondary, #666);
-}
 .profile-edit-hint {
   display: flex;
   flex-wrap: wrap;
@@ -95,7 +91,7 @@
   gap: var(--ds-space-2);
   margin: 0 0 var(--ds-space-3);
   font-size: var(--ds-type-caption, 12px);
-  color: var(--ds-text-secondary, #666);
+  color: var(--ds-gray-600);
 }
 
 /* Careers/Activities/Projects: 작은 라벨 제목 + 포인트색 막대, 본문은 흰 카드 */
@@ -137,3 +133,7 @@
     padding: var(--ds-space-3) var(--ds-space-4);
   }
 }
+/* 이메일·LinkedIn 옆 작은 아이콘 링크(예전 '메일 보내기' 버튼 대신). 글자 줄 높이 안에 들어가 가운데가 맞는다. */
+.profile-icon-link { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--ds-gray-800); vertical-align: middle; }
+.profile-icon-link:hover { background: var(--ds-gray-100); color: var(--ds-brand-500); }
+.profile-icon-link svg { width: 16px; height: 16px; }

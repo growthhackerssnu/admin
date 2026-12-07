@@ -43,7 +43,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const payload = await response.json().catch(() => null);
   if (!response.ok)
     throw new NutApiError(
-      payload?.error?.message ?? "NUT 데이터를 불러오지 못했습니다.",
+      payload?.error?.message ?? "NUT 데이터를 불러오지 못했어요.",
     );
   return payload.data as T;
 }
@@ -73,7 +73,7 @@ export async function downloadBudgetExcel(periodId: string, filename: string) {
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     throw new NutApiError(
-      payload?.error?.message ?? "엑셀 파일을 만들지 못했습니다.",
+      payload?.error?.message ?? "엑셀 파일을 만들지 못했어요.",
     );
   }
   const url = URL.createObjectURL(await response.blob());
@@ -120,6 +120,8 @@ export type LedgerInput = {
   teamId?: string | null;
   // 프로젝트 금액(계약): 수입이면 받은 돈, 지출이면 팀원 용역비.
   contractId?: string | null;
+  // 서비스 지출의 국내(false)·해외(true). 고칠 때만 보낸다.
+  overseas?: boolean;
 };
 
 export const ledgerApi = {

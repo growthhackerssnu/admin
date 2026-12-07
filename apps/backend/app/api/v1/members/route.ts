@@ -14,9 +14,7 @@ export const GET = withApiHandler(async (req) => {
 
   const [members, photo, leadId] = await Promise.all([
     prisma.member.findMany({
-      where: externalTeam
-        ? externalTeamWhere
-        : activeOnly ? { active: true } : {},
+      where: { master: false, ...(externalTeam ? externalTeamWhere : activeOnly ? { active: true } : {}) },
       select: { id: true, displayName: true, claimedPersonEntry: { select: { notionPageId: true } } },
       orderBy: { displayName: "asc" },
     }),

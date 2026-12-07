@@ -112,7 +112,7 @@ export async function runExport({
   let manifest = await readJson<Manifest>(folder, "manifest.json");
   if (manifest && manifest.team.id !== auth.team_id) {
     throw new Error(
-      `이 폴더는 다른 워크스페이스(${manifest.team.name})의 백업입니다.`,
+      `이 폴더는 다른 워크스페이스(${manifest.team.name})의 백업이에요.`,
     );
   }
   if (!manifest || manifest.finishedAt !== null) {

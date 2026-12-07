@@ -69,7 +69,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
       setCohort(cohorts.find((c) => c !== cohort) ?? 1);
       setDeleting(null);
     } catch (e) {
-      toast.error(e instanceof ApiClientError ? e.message : "기수를 지우지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "기수를 지우지 못했어요.");
       setDeleting("confirm");
     }
   }
@@ -77,7 +77,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
   function addCohort() {
     if (!adding) return;
     if (past.has(adding)) {
-      toast.warning(`${adding}기는 이미 자료가 있는 지난 기수입니다. 다른 기수를 적어 주세요.`);
+      toast.warning(`${adding}기는 이미 자료가 있는 지난 기수예요. 다른 기수를 적어 주세요.`);
       return;
     }
     if (!cohorts.includes(adding)) setAdded((a) => [...a, adding]);
@@ -182,7 +182,6 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             <DialogHeader>
               <DialogTitle>새 기수 추가</DialogTitle>
             </DialogHeader>
-            <p className="quest-new-cohort-hint">퀘스트를 새로 쓸 기수를 적어 주세요. 이미 자료가 있는 지난 기수에는 퀘스트를 추가할 수 없습니다.</p>
             <InputGroup>
               <InputGroupInput
                 autoFocus
@@ -242,7 +241,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
               <p className="quest-new-cohort-hint">이 기수에는 아직 퀘스트가 없어요. 기수 목록에서만 빼요.</p>
             ) : (
               <>
-                <p className="quest-new-cohort-hint">앱에서 작성한 퀘스트 {cohortDrafts.length}개와 첨부 파일을 모두 지웁니다. 되돌릴 수 없습니다.</p>
+                <p className="quest-new-cohort-hint">앱에서 작성한 퀘스트 {cohortDrafts.length}개와 첨부 파일을 모두 지워요. 되돌릴 수 없어요.</p>
                 <ul className="quest-delete-list">
                   {cohortDrafts.map((f) => (
                     <li key={f.id}>
@@ -254,9 +253,9 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
                 {uploadedCount > 0 && (
                   <Alert variant="warning">
                     <TriangleAlertIcon />
-                    <AlertTitle className="line-clamp-none">{`드라이브에 올린 ${uploadedCount}개는 드라이브에 그대로 남습니다(앱 자료만 지웁니다).`}</AlertTitle>
+                    <AlertTitle className="line-clamp-none">{`드라이브에 올린 ${uploadedCount}개는 드라이브에 그대로 남아요(앱 자료만 지워요).`}</AlertTitle>
                     <AlertDescription>
-                      지운 뒤에는 그 파일이 드라이브 자료로 보이고, 이 기수는 지난 기수가 되어 다시 퀘스트를 추가할 수 없습니다. 드라이브 파일은 필요하면 직접 지워 주세요.
+                      지운 뒤에는 그 파일이 드라이브 자료로 보이고, 이 기수는 지난 기수가 되어 다시 퀘스트를 추가할 수 없어요. 드라이브 파일은 필요하면 직접 지워 주세요.
                     </AlertDescription>
                   </Alert>
                 )}
@@ -270,7 +269,6 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        {canEdit && !editable && <p className="quest-past-hint">지난 기수라 퀘스트를 추가할 수 없습니다. 새 퀘스트는 「새 기수 추가」로 만든 기수에서 작성하세요.</p>}
 
         {STAGES.map((kind) => {
           const group = current.find((g) => g.kind === kind);

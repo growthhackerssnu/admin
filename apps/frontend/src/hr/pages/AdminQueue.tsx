@@ -101,7 +101,7 @@ export function AdminQueue({
       setError(
         e instanceof ApiClientError
           ? e.message
-          : "승인 큐를 불러오지 못했습니다.",
+          : "승인 큐를 불러오지 못했어요.",
       );
     });
   }, [session]);
@@ -139,13 +139,13 @@ export function AdminQueue({
     setBusy(true);
     try {
       await approveEditRequest(id, reviewNote, session.access_token);
-      toast.success("승인 완료. Notion에 반영됐습니다.");
+      toast.success("승인 완료. Notion에 반영됐어요.");
       setDetail(null);
       setSelectedIds((ids) => ids.filter((i) => i !== id));
       await reload();
     } catch (e) {
       toast.error(
-        e instanceof ApiClientError ? e.message : "승인에 실패했습니다.",
+        e instanceof ApiClientError ? e.message : "승인에 실패했어요.",
       );
     } finally {
       setBusy(false);
@@ -166,13 +166,13 @@ export function AdminQueue({
     setRejecting(true);
     try {
       await rejectEditRequest(rejectId, rejectNote.trim(), session.access_token);
-      toast.success("반려 처리했습니다.");
+      toast.success("반려 처리했어요.");
       setRejectId(null);
       setDetail(null);
       await reload();
     } catch (e) {
       toast.error(
-        e instanceof ApiClientError ? e.message : "반려에 실패했습니다.",
+        e instanceof ApiClientError ? e.message : "반려에 실패했어요.",
       );
     } finally {
       setRejecting(false);
@@ -193,7 +193,7 @@ export function AdminQueue({
       toast.error(
         e instanceof ApiClientError
           ? e.message
-          : "일괄 승인 중 일부가 실패했습니다.",
+          : "일괄 승인 중 일부가 실패했어요.",
       );
     } finally {
       setBusy(false);
@@ -211,7 +211,7 @@ export function AdminQueue({
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "승인 큐를 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "승인 큐를 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Button onClick={() => void signOut()}>로그아웃</Button>
             </AlertDescription>
@@ -375,7 +375,7 @@ export function AdminQueue({
               </DialogTitle>
             </DialogHeader>
             {detail?.firstRegistration && (
-              <p className="text-muted-foreground text-sm">승인하면 ghsnu.com 멤버 목록에 처음 보입니다.</p>
+              <p className="text-muted-foreground text-sm">승인하면 ghsnu.com 멤버 목록에 처음 보여요.</p>
             )}
             {detail && (
               <EditRequestDiff

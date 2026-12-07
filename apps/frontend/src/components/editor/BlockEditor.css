@@ -190,24 +190,25 @@
   border-radius: var(--radius-sm);
   padding: 0 1px;
 }
-.ed-color-gray { color: #787774; }
+.ed-color-gray { color: var(--ds-gray-600); }
+/* 갈색·노랑·보라·분홍은 노션 글자색 그대로(대응 토큰 없음). */
 .ed-color-brown { color: #9f6b53; }
-.ed-color-orange { color: #d9730d; }
+.ed-color-orange { color: var(--ds-warning-foreground); }
 .ed-color-yellow { color: #cb912f; }
-.ed-color-green { color: #448361; }
-.ed-color-blue { color: #337ea9; }
+.ed-color-green { color: var(--ds-success-foreground); }
+.ed-color-blue { color: var(--ds-info-foreground); }
 .ed-color-purple { color: #9065b0; }
 .ed-color-pink { color: #c14c8a; }
-.ed-color-red { color: #d44c47; }
-.ed-color-gray_background { background: color-mix(in srgb, #787774 16%, transparent); }
+.ed-color-red { color: var(--ds-danger-foreground); }
+.ed-color-gray_background { background: color-mix(in srgb, var(--ds-gray-600) 16%, transparent); }
 .ed-color-brown_background { background: color-mix(in srgb, #9f6b53 16%, transparent); }
-.ed-color-orange_background { background: color-mix(in srgb, #d9730d 16%, transparent); }
+.ed-color-orange_background { background: color-mix(in srgb, var(--ds-warning-foreground) 16%, transparent); }
 .ed-color-yellow_background { background: color-mix(in srgb, #cb912f 18%, transparent); }
-.ed-color-green_background { background: color-mix(in srgb, #448361 16%, transparent); }
-.ed-color-blue_background { background: color-mix(in srgb, #337ea9 16%, transparent); }
+.ed-color-green_background { background: color-mix(in srgb, var(--ds-success-foreground) 16%, transparent); }
+.ed-color-blue_background { background: color-mix(in srgb, var(--ds-info-foreground) 16%, transparent); }
 .ed-color-purple_background { background: color-mix(in srgb, #9065b0 16%, transparent); }
 .ed-color-pink_background { background: color-mix(in srgb, #c14c8a 16%, transparent); }
-.ed-color-red_background { background: color-mix(in srgb, #d44c47 16%, transparent); }
+.ed-color-red_background { background: color-mix(in srgb, var(--ds-danger-foreground) 16%, transparent); }
 
 /* 빈 줄 안내(커서가 있는 빈 블록에만). ::before는 제목 막대·번호가 쓰고 있어 ::after를 띄운다. */
 .ed-placeholder {

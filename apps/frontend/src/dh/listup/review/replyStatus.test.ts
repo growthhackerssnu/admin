@@ -28,7 +28,7 @@ describe("reply status rules", () => {
     expect(replyTransitionError("pending", { result: "in_discussion" })).toBeNull();
     expect(replyTransitionError("won", { result: "rejected" })).toBeNull();
     expect(replyTransitionError("rejected", { result: "pending" })).toBeNull();
-    expect(replyTransitionError("in_discussion", { result: "in_discussion" })).toContain("바꿀 수 없습니다");
+    expect(replyTransitionError("in_discussion", { result: "in_discussion" })).toContain("바꿀 수 없어요");
     expect(replyTransitionError("pending", { result: "won", note: "가".repeat(2001) })).toContain("2000자");
     expect(replyTransitionError("pending", { result: "rejected", revisitCondition: "가".repeat(501) })).toContain("500자");
   });

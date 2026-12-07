@@ -195,9 +195,9 @@ export default function SiteEditor() {
       setRecordsDirty(false);
       setDirty(false);
       setDraftPending(saved.draft.pending);
-      toast.success("초안에 저장했습니다. 페이지 변경 승인에서 공개하면 홈페이지에 반영됩니다.");
+      toast.success("초안에 저장했어요. 페이지 변경 승인에서 공개하면 홈페이지에 반영돼요.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "저장하지 못했습니다.");
+      toast.error(err instanceof Error ? err.message : "저장하지 못했어요.");
     } finally {
       setSaving(false);
     }
@@ -252,7 +252,7 @@ export default function SiteEditor() {
           <Alert className="flex items-center gap-3">
             <InfoIcon />
             <AlertTitle className="line-clamp-none flex-1">
-              아직 공개하지 않은 변경이 있습니다. 관리자·PR 팀장이 '페이지 변경 승인'에서 확인하고 공개해야 ghsnu.com에 보입니다.
+              아직 공개하지 않은 변경이 있어요. 관리자·PR 팀장이 '페이지 변경 승인'에서 확인하고 공개해야 ghsnu.com에 보여요.
             </AlertTitle>
             <Button size="small" onClick={() => navigate("/pr/publish")}>
               페이지 변경 승인
@@ -377,7 +377,7 @@ export default function SiteEditor() {
                       size="small"
                       type="link"
                       onClick={async () => {
-                        if (await confirm("이 페이지에서 고친 내용을 모두 원본으로 되돌릴까요? 저장해야 반영됩니다.", "원본으로 되돌리기", "확인"))
+                        if (await confirm("이 페이지에서 고친 내용을 모두 원본으로 되돌릴까요? 저장해야 반영돼요.", "원본으로 되돌리기", "확인"))
                           resetPage();
                       }}
                     >

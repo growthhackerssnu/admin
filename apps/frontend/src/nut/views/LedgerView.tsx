@@ -156,7 +156,7 @@ export default function LedgerView() {
           amount: draft.amount!,
           taxClass: taxClassFor(draft.type),
         }),
-      `${draft.detail} ${money(draft.amount!)}을 기록했습니다.`,
+      `${draft.detail} ${money(draft.amount!)}을 기록했어요.`,
     );
     setSaving(false);
     if (ok)
@@ -424,6 +424,9 @@ export function LedgerRow({ entry, canEdit, onEdit }: { entry: LedgerEntry; canE
           <span className="nut-entry__title">
             <strong>{entry.detail}</strong>
             <CardChip claimId={entry.claimId} />
+            {entry.overseas !== undefined && (
+              <span className="nut-card-chip">{entry.overseas ? "해외" : "국내"}</span>
+            )}
           </span>
           <span>
             <BucketName row={entry} />
@@ -507,6 +510,7 @@ function LedgerEditor({
   // 청구서에서 온 행은 결제 수단(법인카드/개인카드/법인계좌이체)을 여기서 고친다. 값은 청구서에 있다.
   const claim = data.claims.find((item) => item.id === entry.claimId);
   const [payMethod, setPayMethod] = useState(claim?.payMethod);
+  const [overseas, setOverseas] = useState(entry.overseas);
   const teams = teamsFor(data, value.bucket);
   const contracts = contractsFor(data, entry.type, value.bucket, value.budgetNodeId);
 
@@ -620,6 +624,20 @@ function LedgerEditor({
             />
           </label>
         )}
+        {entry.overseas !== undefined && (
+          <label>
+            서비스
+            <Choice<"domestic" | "overseas">
+              block
+              value={overseas ? "overseas" : "domestic"}
+              options={[
+                { value: "domestic", label: "국내" },
+                { value: "overseas", label: "해외", title: "해외 서비스는 부가세 매입세액 공제가 안 돼요" },
+              ]}
+              onChange={(next) => setOverseas(next === "overseas")}
+            />
+          </label>
+        )}
         <label>
           청구인
           <ClaimantSelect
@@ -642,12 +660,12 @@ function LedgerEditor({
           title="이 거래를 삭제할까요?"
           description={
             entry.claimId
-              ? "청구서로 지급한 거래입니다. 지우면 청구서는 '승인'으로 돌아갑니다."
-              : "지운 거래는 되돌릴 수 없습니다."
+              ? "청구서로 지급한 거래예요. 지우면 청구서는 '승인'으로 돌아가요."
+              : "지운 거래는 되돌릴 수 없어요."
           }
           onConfirm={async () => {
             if (
-              await run(() => ledgerApi.remove(entry.id), "거래를 삭제했습니다.")
+              await run(() => ledgerApi.remove(entry.id), "거래를 삭제했어요.")
             )
               onDone();
           }}
@@ -664,8 +682,11 @@ function LedgerEditor({
               await run(async () => {
                 if (claim && payMethod && payMethod !== claim.payMethod)
                   await claimApi.setCard(claim.id, payMethod);
-                return ledgerApi.update(entry.id, value);
-              }, "거래를 고쳤습니다.")
+                return ledgerApi.update(entry.id, {
+                  ...value,
+                  ...(overseas !== undefined && overseas !== entry.overseas && { overseas }),
+                });
+              }, "거래를 고쳤어요.")
             )
               onDone();
           }}

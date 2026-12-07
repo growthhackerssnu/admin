@@ -75,8 +75,8 @@ function changeSummary(
       old.has(node.id) &&
       old.get(node.id) !== node.budget,
   );
-  const head = `${label}을 ${format(value, unit)}로 바꿨습니다.`;
-  if (!changed.length) return `${head} 바뀐 예산은 없습니다.`;
+  const head = `${label}을 ${format(value, unit)}로 바꿨어요.`;
+  if (!changed.length) return `${head} 바뀐 예산은 없어요.`;
   const parts = changed.slice(0, 3).map((node) => {
     const diff = node.budget - old.get(node.id)!;
     return `${node.name} ${diff > 0 ? "+" : "−"}${money(Math.abs(diff))}`;
@@ -118,7 +118,7 @@ export default function SettingsView() {
 
   return (
     <div className="nut-settings">
-      {!canEdit && <p className="nut-claims__intro">수정은 총무와 관리자만 할 수 있습니다.</p>}
+      {!canEdit && <p className="nut-claims__intro">수정은 총무와 관리자만 할 수 있어요.</p>}
 
       {grid && (
         <section className="nut-panel" aria-labelledby="headcount">
@@ -264,7 +264,7 @@ function SettingRow({
             onConfirm={() =>
               void run(
                 () => budgetApi.removeParameter(data.period.id, parameter.id),
-                "기준을 삭제했습니다.",
+                "기준을 삭제했어요.",
               )
             }
           >
@@ -349,7 +349,7 @@ function NewSetting({ onDone }: { onDone: () => void }) {
         if (
           await run(
             () => budgetApi.createParameter(data.period.id, draft),
-            `${draft.label} 기준을 추가했습니다.`,
+            `${draft.label} 기준을 추가했어요.`,
           )
         )
           onDone();
@@ -376,7 +376,7 @@ function NewSetting({ onDone }: { onDone: () => void }) {
             setDraft({ ...draft, id: event.target.value.trim() })
           }
         />
-        <small>예산 항목의 계산식에서 이 이름으로 씁니다.</small>
+        <small>예산 항목의 계산식에서 이 이름으로 써요.</small>
       </label>
       <label>
         묶음

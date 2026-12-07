@@ -5,6 +5,8 @@
 const KEY = "admin:view-as";
 // "member:<id>"로 볼 때 아래 막대에 보여 줄 이름(값만으로는 누구인지 모른다).
 const LABEL_KEY = "admin:view-as-label";
+// "member:<id>"로 볼 때 막대에 띄울 그 사람 사진.
+const PHOTO_KEY = "admin:view-as-photo";
 // 이 보기를 켠 계정. 다른 계정으로 바뀌면 보기를 끈다(계정 전환·로그아웃).
 const OWNER_KEY = "admin:view-as-owner";
 
@@ -33,12 +35,14 @@ export function getViewAs(): string | null {
 
 // 바꾸면 새로고침한다 — /me·화면별 캐시가 모두 새 권한으로 다시 읽힌다.
 // label: 특정 회원("member:<id>")으로 볼 때 막대에 띄울 이름.
-export function setViewAs(value: string | null, label?: string) {
+export function setViewAs(value: string | null, label?: string, photo?: string | null) {
   try {
     if (value) localStorage.setItem(KEY, value);
     else for (const key of [KEY, OWNER_KEY]) localStorage.removeItem(key);
     if (value && label) localStorage.setItem(LABEL_KEY, label);
     else localStorage.removeItem(LABEL_KEY);
+    if (value && photo) localStorage.setItem(PHOTO_KEY, photo);
+    else localStorage.removeItem(PHOTO_KEY);
   } catch {
     return;
   }
@@ -56,10 +60,19 @@ export function viewAsLabel(value: string) {
   return VIEW_AS_OPTIONS.find((option) => option.value === value)?.label ?? value;
 }
 
+/** 특정 회원으로 볼 때 그 사람 사진(없으면 null). */
+export function viewAsPhoto(): string | null {
+  try {
+    return localStorage.getItem(PHOTO_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /** 보기를 끈다(새로고침 없이). 계정을 바꾸거나 로그아웃할 때 부른다. */
 export function clearViewAs() {
   try {
-    for (const key of [KEY, LABEL_KEY, OWNER_KEY]) localStorage.removeItem(key);
+    for (const key of [KEY, LABEL_KEY, PHOTO_KEY, OWNER_KEY]) localStorage.removeItem(key);
   } catch {
     /* 저장소를 못 쓰면 보기도 원래 없다 */
   }

@@ -63,12 +63,12 @@ export function SettingsPage({
   const loadTemplates = useCallback(() => {
     setTemplateError("");
     void reloadTemplates().catch((failure) =>
-      setTemplateError(message(failure, "메일 양식을 불러오지 못했습니다.")),
+      setTemplateError(message(failure, "메일 양식을 불러오지 못했어요.")),
     );
   }, [reloadTemplates]);
   useEffect(() => {
     void reloadOperations().catch((failure) =>
-      setError(message(failure, "설정을 불러오지 못했습니다.")),
+      setError(message(failure, "설정을 불러오지 못했어요.")),
     );
   }, [reloadOperations]);
   const canManage = operations?.summary.canManage === true;
@@ -94,7 +94,7 @@ export function SettingsPage({
             onRetry={() => {
               setError("");
               void reloadOperations().catch((failure) =>
-                setError(message(failure, "설정을 불러오지 못했습니다.")),
+                setError(message(failure, "설정을 불러오지 못했어요.")),
               );
             }}
           />
@@ -108,7 +108,7 @@ export function SettingsPage({
           excluded ? (
             <AutoExcludedPanel repository={excluded} />
           ) : (
-            <p className="hw-muted">수주 분기·배정·메일 양식 설정은 대외협력 팀장과 관리자가 관리합니다.</p>
+            <p className="hw-muted">수주 분기·배정·메일 양식 설정은 대외협력 팀장과 관리자가 관리해요.</p>
           )
         ) : (
           <Tabs
@@ -158,7 +158,7 @@ export function SettingsPage({
               {excluded ? (
                 <AutoExcludedPanel repository={excluded} />
               ) : (
-                <p className="hw-muted">샘플 화면에서는 자동 제외 목록을 불러오지 않습니다.</p>
+                <p className="hw-muted">샘플 화면에서는 자동 제외 목록을 불러오지 않아요.</p>
               )}
             </TabsContent>
           </Tabs>

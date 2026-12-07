@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { PersonSelect, type PersonOption } from "@/components/ui/person-select";
+import { PersonName } from "@/components/ui/person-avatar";
 import { Textarea } from "@/components/ui/textarea";
 import {
   ApiClientError,
@@ -77,7 +78,7 @@ export function AvailabilityPane({ board, token, onSaved }: { board: RecruitBoar
   const lead = board.canEditSettings;
   const days = board.setting.interviewDays;
   const [who, setWho] = useState<"interviewer" | "applicant">("interviewer");
-  if (!days.length) return <p className="recruit-sub">HR 팀장이 "일정" 탭에서 면접 날짜를 먼저 정해야 합니다.</p>;
+  if (!days.length) return <p className="recruit-sub">HR 팀장이 "일정" 탭에서 면접 날짜를 먼저 정해야 해요.</p>;
   return (
     <div className="av">
       {lead && (
@@ -122,10 +123,10 @@ function InterviewerAvailability({ board, token, onSaved }: { board: RecruitBoar
     setSaving(true);
     try {
       await saveRecruitPoolEntry(memberId, { unavailable: [...marked], ...(lead ? { roles } : {}) }, token);
-      toast.success("가능 시간을 저장했습니다.");
+      toast.success("가능 시간을 저장했어요.");
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "저장하지 못했습니다."));
+      toast.error(errorText(e, "저장하지 못했어요."));
     } finally {
       setSaving(false);
     }
@@ -159,11 +160,10 @@ function InterviewerAvailability({ board, token, onSaved }: { board: RecruitBoar
               {r.label}
             </button>
           ))}
-          <span className="recruit-sub">아무에게도 역할을 안 정하면 자동 배정은 모두를 모든 역할 후보로 봅니다. 역할을 정한 사람만 면접관 후보가 됩니다.</span>
         </div>
       )}
       <p className="recruit-sub">
-        <span className="bg__legend is-no" /> 안 되는 시간을 눌러(끌어서 여러 칸) 칠하세요. 칠하지 않은 칸은 가능으로 봅니다.
+        <span className="bg__legend is-no" /> 안 되는 시간
       </p>
       <BlockGrid days={board.setting.interviewDays} marked={marked} onChange={setMarked} tone="no" />
     </div>
@@ -188,7 +188,7 @@ function ApplicantAvailability({ board, token, onSaved }: { board: RecruitBoard;
       toast.success(message);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "저장하지 못했습니다."));
+      toast.error(errorText(e, "저장하지 못했어요."));
     }
   }
   const options: PersonOption[] = applicants.map((a) => ({ id: a.id, name: a.name, hint: `${a.track ?? "?"} · ${a.availability ? `${a.availability.length}칸` : "모름"}` }));
@@ -196,10 +196,6 @@ function ApplicantAvailability({ board, token, onSaved }: { board: RecruitBoard;
     <div className="av__body">
       <section className="av__paste">
         <strong>구글폼 응답 붙여 넣기</strong>
-        <p className="recruit-sub">
-          응답 시트에서 줄을 복사해 붙여 넣으세요. 줄마다 이름이나 이메일로 지원자를 찾고, "9/5(토) 10:00~13:00"처럼 적힌 날짜·시간 범위를 가능 시간으로,
-          면접관 이름이 보이면 아는 사이로 넣습니다.
-        </p>
         <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={"김주형\tcsjay@snu.ac.kr\t9/5(토) 10:00~13:00, 9/6(일) 14:00~18:00\t한태영"} rows={4} />
         <div className="av__paste-actions">
           <Button onClick={() => setPreview(parsePaste(paste, board))} disabled={!paste.trim()}>
@@ -212,7 +208,7 @@ function ApplicantAvailability({ board, token, onSaved }: { board: RecruitBoard;
               onClick={() =>
                 void save(
                   preview.items.map((i) => ({ applicantId: i.applicantId, availability: i.availability, ...(i.excluded.length ? { excluded: i.excluded } : {}) })),
-                  `${preview.items.length}명의 가능 시간을 넣었습니다.`,
+                  `${preview.items.length}명의 가능 시간을 넣었어요.`,
                 ).then(() => (setPreview(undefined), setPaste("")))
               }
             >
@@ -225,7 +221,15 @@ function ApplicantAvailability({ board, token, onSaved }: { board: RecruitBoard;
             {preview.items.map((i) => (
               <li key={i.applicantId}>
                 <strong>{applicants.find((a) => a.id === i.applicantId)?.name}</strong> 가능 {i.availability.length}칸
-                {i.excluded.length > 0 && <> · 아는 사이 {i.excluded.map((m) => board.interviewers.find((x) => x.id === m)?.displayName).join(", ")}</>}
+                {i.excluded.length > 0 && (
+                  <>
+                    {" "}· 아는 사이{" "}
+                    {i.excluded.map((m) => {
+                      const p = board.interviewers.find((x) => x.id === m);
+                      return <PersonName key={m} name={p?.displayName ?? "?"} photo={p?.photo} />;
+                    })}
+                  </>
+                )}
               </li>
             ))}
             {preview.unmatched.map((line, k) => (
@@ -241,16 +245,16 @@ function ApplicantAvailability({ board, token, onSaved }: { board: RecruitBoard;
           <PersonSelect people={options} value={id ?? null} onChange={pick} placeholder="지원자 고르기" />
         </div>
         <span className="av__head-actions">
-          <Button onClick={() => row && void save([{ applicantId: row.id, availability: null }], "모름(아무 때나)으로 돌렸습니다.")} disabled={!row}>
+          <Button onClick={() => row && void save([{ applicantId: row.id, availability: null }], "모름(아무 때나)으로 돌렸어요.")} disabled={!row}>
             모름으로
           </Button>
-          <Button type="primary" onClick={() => row && void save([{ applicantId: row.id, availability: [...marked] }], `${row.name}님 가능 시간을 저장했습니다.`)} disabled={!row}>
+          <Button type="primary" onClick={() => row && void save([{ applicantId: row.id, availability: [...marked] }], `${row.name}님 가능 시간을 저장했어요.`)} disabled={!row}>
             저장
           </Button>
         </span>
       </div>
       <p className="recruit-sub">
-        <span className="bg__legend is-yes" /> 되는 시간을 칠하세요. 아무것도 안 칠하고 "모름"이면 자동 배정은 아무 때나 넣습니다.
+        <span className="bg__legend is-yes" /> 되는 시간
       </p>
       <BlockGrid days={board.setting.interviewDays} marked={marked} onChange={setMarked} tone="yes" />
     </div>

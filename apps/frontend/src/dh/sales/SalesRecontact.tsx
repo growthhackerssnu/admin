@@ -65,13 +65,13 @@ export function SalesRecontact() {
           onClick: () =>
             void api.crm.deleteEngagement(created.id).then(
               () => { toast.success("되돌렸어요."); return reload(); },
-              (e) => toast.error(e instanceof Error ? e.message : "되돌리지 못했습니다."),
+              (e) => toast.error(e instanceof Error ? e.message : "되돌리지 못했어요."),
             ),
         },
       });
       await reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "컨택을 만들지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "컨택을 만들지 못했어요.");
     } finally {
       setBusy(null);
     }
@@ -95,7 +95,6 @@ export function SalesRecontact() {
         {!board && !error && <LoadingScreen inline />}
         {board && (
           <section className="sales-card sales-recontact" aria-label="재컨택할 곳">
-            <p className="sales-muted">프로젝트·미팅·답장이 있었던 기업 중 이번 시즌 컨택이 없는 곳이에요. 지난 담당자에게 바로 연락해요.</p>
             {!board.rehire.length && <p className="sales-empty">모두 이번 시즌 컨택이 있어요.</p>}
             {groupByQuarter(board.rehire).map(([quarter, items]) => (
               <div key={quarter} className="sales-recontact-group">

@@ -10,9 +10,9 @@ export function NoAccess({ what, audience }: { what: string; audience: string })
   return (
     <main className="no-access" role="alert">
       <Lock size={28} aria-hidden />
-      <h1>권한이 없습니다</h1>
+      <h1>권한이 없어요</h1>
       <p>
-        {what}은(는) {audience}만 볼 수 있습니다.
+        {what}은(는) {audience}만 볼 수 있어요.
       </p>
       <Button onClick={() => navigate("/hr/directory", { replace: true })}>그핵드인으로 가기</Button>
     </main>

@@ -1,0 +1,67 @@
+/* 테마 색(lib/season.ts가 <html data-season>을 건다). 크리스마스는 christmas.css에 따로 있다.
+   테마마다 바탕색 하나(--season-base)만 정하고 브랜드 색 단계는 그 색을 검정·흰색과 섞어 만든다. 배치는 그대로. */
+:root[data-season="spring"] { --season-base: #c9476f; }
+:root[data-season="summer"] { --season-base: #0b7fc0; }
+:root[data-season="autumn"] { --season-base: #b8541d; }
+:root[data-season="seollal"] { --season-base: #b8323d; }
+:root[data-season="chuseok"] { --season-base: #3d4a9b; }
+:root[data-season="liberation"] { --season-base: #0047a0; }
+:root[data-season="birthday"] { --season-base: #e2557a; }
+
+:root:is([data-season="spring"], [data-season="summer"], [data-season="autumn"], [data-season="seollal"], [data-season="chuseok"], [data-season="liberation"], [data-season="birthday"]) {
+  --ds-brand-0: color-mix(in oklab, var(--season-base) 6%, black);
+  --ds-brand-100: color-mix(in oklab, var(--season-base) 20%, black);
+  --ds-brand-200: color-mix(in oklab, var(--season-base) 38%, black);
+  --ds-brand-300: color-mix(in oklab, var(--season-base) 55%, black);
+  --ds-brand-400: color-mix(in oklab, var(--season-base) 75%, black);
+  --ds-brand-500: var(--season-base);
+  --ds-brand-600: color-mix(in oklab, var(--season-base) 75%, white);
+  --ds-brand-700: color-mix(in oklab, var(--season-base) 50%, white);
+  --ds-brand-800: color-mix(in oklab, var(--season-base) 28%, white);
+  --ds-brand-900: color-mix(in oklab, var(--season-base) 9%, white);
+  --ds-surface-selected: color-mix(in oklab, var(--season-base) 9%, white);
+  --ds-surface-selected-border: color-mix(in oklab, var(--season-base) 24%, white);
+}
+:root:is([data-season="spring"], [data-season="summer"], [data-season="autumn"], [data-season="seollal"], [data-season="chuseok"], [data-season="liberation"], [data-season="birthday"])[data-theme="dark"] {
+  --ds-brand-0: color-mix(in oklab, var(--season-base) 6%, white);
+  --ds-brand-100: color-mix(in oklab, var(--season-base) 12%, white);
+  --ds-brand-200: color-mix(in oklab, var(--season-base) 30%, white);
+  --ds-brand-300: color-mix(in oklab, var(--season-base) 50%, white);
+  --ds-brand-400: color-mix(in oklab, var(--season-base) 72%, white);
+  --ds-brand-500: var(--season-base);
+  --ds-brand-600: color-mix(in oklab, var(--season-base) 85%, black);
+  --ds-brand-700: color-mix(in oklab, var(--season-base) 68%, black);
+  --ds-brand-800: color-mix(in oklab, var(--season-base) 45%, black);
+  --ds-brand-900: color-mix(in oklab, var(--season-base) 28%, black);
+  --ds-action-primary: var(--season-base);
+  --ds-action-primary-hover: color-mix(in oklab, var(--season-base) 85%, white);
+  --ds-gradient-primary: linear-gradient(180deg, color-mix(in oklab, var(--season-base) 88%, white) 0%, var(--season-base) 100%);
+  --ds-surface-selected: color-mix(in oklab, var(--season-base) 22%, #0b0d12);
+  --sidebar-accent: color-mix(in oklab, var(--season-base) 18%, transparent);
+}
+
+/* 첫 화면(로그인·앱 고르기) 무대도 테마 램프로. portal.css가 다크에서 파랑 램프를 다시 넣으므로 같은 자리에서 라이트 램프로 덮는다(christmas.css와 같은 방식). */
+:root:is([data-season="spring"], [data-season="summer"], [data-season="autumn"], [data-season="seollal"], [data-season="chuseok"], [data-season="liberation"], [data-season="birthday"]) :is(body.portal-theme-active:has(.auth-stage-vivid), .auth-stage-vivid) {
+  --ds-brand-0: color-mix(in oklab, var(--season-base) 6%, black);
+  --ds-brand-100: color-mix(in oklab, var(--season-base) 20%, black);
+  --ds-brand-200: color-mix(in oklab, var(--season-base) 38%, black);
+  --ds-brand-300: color-mix(in oklab, var(--season-base) 55%, black);
+  --ds-brand-400: color-mix(in oklab, var(--season-base) 75%, black);
+  --ds-brand-500: var(--season-base);
+  --ds-brand-600: color-mix(in oklab, var(--season-base) 75%, white);
+  --ds-brand-700: color-mix(in oklab, var(--season-base) 50%, white);
+  --ds-brand-800: color-mix(in oklab, var(--season-base) 28%, white);
+  --ds-brand-900: color-mix(in oklab, var(--season-base) 9%, white);
+}
+
+/* 사이드바 GH 아이콘도 테마 색으로(sidebar-brand.tsx가 테마가 켜지면 이 아이콘을 그린다): 바탕은 테마 브랜드 색,
+   GH 글자는 검정 바탕 GH 아이콘을 밝기 마스크로 써서 흰색으로 남긴다. */
+.ds-season-icon { display: inline-block; width: 32px; height: 32px; background: var(--ds-brand-500); overflow: hidden; }
+.ds-season-icon__mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  -webkit-mask: url("./assets/brand/GH_APP_ICON_BLACK.png") center / cover no-repeat;
+  mask: url("./assets/brand/GH_APP_ICON_BLACK.png") center / cover no-repeat luminance;
+}

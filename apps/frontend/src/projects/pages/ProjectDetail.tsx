@@ -110,7 +110,7 @@ export function ProjectDetail() {
         setError(
           e instanceof ApiClientError || e instanceof ProjectsApiError
             ? e.message
-            : "프로젝트를 불러오지 못했습니다.",
+            : "프로젝트를 불러오지 못했어요.",
         );
       }
     })();
@@ -141,7 +141,7 @@ export function ProjectDetail() {
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "프로젝트를 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "프로젝트를 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Link to="/dh/projects">프로젝트 목록으로</Link>
             </AlertDescription>
@@ -158,7 +158,7 @@ export function ProjectDetail() {
       {project?.blocks && project.blocks.length > 0 ? (
         <NotionBlocks blocks={project.blocks} />
       ) : (
-        <span className="text-muted-foreground">아직 작성된 내용이 없습니다.</span>
+        <span className="text-muted-foreground">아직 작성된 내용이 없어요.</span>
       )}
     </article>
   );
@@ -281,7 +281,7 @@ export function ProjectDetail() {
                 <LockIcon size="1em" className="project-locked-icon" />
                 <div>
                   <div className="project-locked-title">
-                    백서는 참여자만 볼 수 있습니다
+                    백서는 참여자만 볼 수 있어요
                   </div>
                   <span className="text-muted-foreground">
                     내가 참여한 프로젝트는 백서 전체를 볼 수 있어요.
@@ -394,9 +394,9 @@ function PublicIntroRequest({
       onChange({ publicDraft: await saveIntroDraft(project.notionPageId, userId, draft) });
       setDirty(false);
       if (close) setDraft(null);
-      toast.success("임시저장했습니다. 나만 보이고, 나중에 이어 쓸 수 있습니다.");
+      toast.success("임시저장했어요. 나만 보이고, 나중에 이어 쓸 수 있어요.");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "임시저장하지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "임시저장하지 못했어요.");
     } finally {
       setSaving(null);
     }
@@ -405,9 +405,9 @@ function PublicIntroRequest({
   async function discardDraft() {
     try {
       onChange({ publicDraft: await saveIntroDraft(project.notionPageId, userId, null) });
-      toast.success("임시저장을 지웠습니다.");
+      toast.success("임시저장을 지웠어요.");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "지우지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "지우지 못했어요.");
     }
   }
 
@@ -422,9 +422,9 @@ function PublicIntroRequest({
     try {
       onChange({ publicRequest: await submitPublicIntro(project.notionPageId, userId, draft), publicDraft: null });
       setDraft(null);
-      toast.success("요청했습니다. PR팀(@prm)에 Slack으로 알렸고, 승인되면 공개됩니다.");
+      toast.success("요청했어요. PR팀(@prm)에 Slack으로 알렸고, 승인되면 공개돼요.");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "요청하지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "요청하지 못했어요.");
     } finally {
       setSaving(null);
     }
@@ -445,16 +445,16 @@ function PublicIntroRequest({
           <InfoIcon />
           <AlertTitle>공개 소개 PR팀 승인 대기 중</AlertTitle>
           <AlertDescription>
-            {`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${savedAt(pending.requestedAt)}에 요청했습니다. 승인되면 홈페이지와 이 화면에 보입니다.`}
+            {`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${savedAt(pending.requestedAt)}에 요청했어요. 승인되면 홈페이지와 이 화면에 보여요.`}
           </AlertDescription>
         </Alert>
       )}
       {saved && (
         <Alert variant="warning" className="section-gap">
           <TriangleAlertIcon />
-          <AlertTitle>쓰다 만 공개 소개가 있습니다</AlertTitle>
+          <AlertTitle>쓰다 만 공개 소개가 있어요</AlertTitle>
           <AlertDescription>
-            {`${savedAt(saved.savedAt)}에 임시저장했습니다. 아직 PR팀에 요청하지 않았습니다.`}
+            {`${savedAt(saved.savedAt)}에 임시저장했어요. 아직 PR팀에 요청하지 않았어요.`}
             <Button size="small" type="text" onClick={() => void discardDraft()}>
               임시저장 지우기
             </Button>
@@ -478,9 +478,9 @@ function PublicIntroRequest({
             <DialogTitle>{project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground">
-            홈페이지(그로스해커스 PROJECT)와 프로젝트 앱에 누구나 보는 소개입니다. 백서 내부 내용은 빼고 써 주세요.
-            한 번에 다 못 쓰면 임시저장해 두고 이어 쓰세요. 요청하면 PR팀(@prm)에 Slack 알림이 가고, 승인되면 공개됩니다.
-            {pending && !pending.mine && ` 지금 ${pending.requestedBy} 님의 요청이 대기 중이고, 새로 올리면 그 요청을 대신합니다.`}
+            홈페이지(그로스해커스 PROJECT)와 프로젝트 앱에 누구나 보는 소개예요. 백서 내부 내용은 빼고 써 주세요.
+            한 번에 다 못 쓰면 임시저장해 두고 이어 쓰세요. 요청하면 PR팀(@prm)에 Slack 알림이 가고, 승인되면 공개돼요.
+            {pending && !pending.mine && ` 지금 ${pending.requestedBy} 님의 요청이 대기 중이고, 새로 올리면 그 요청을 대신해요.`}
           </p>
           {draft && (
             <PublicProjectFields
@@ -506,7 +506,7 @@ function PublicIntroRequest({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>쓰던 내용을 임시저장할까요?</AlertDialogTitle>
-            <AlertDialogDescription>저장하지 않으면 이번에 고친 내용은 사라집니다.</AlertDialogDescription>
+            <AlertDialogDescription>저장하지 않으면 이번에 고친 내용은 사라져요.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <Button
@@ -638,10 +638,10 @@ function InlineOverview({
               onPick={async (companyId) => {
                 try {
                   await updateProject(project.notionPageId, userId, { companyId });
-                  toast.success("연결된 기업을 바꿨습니다. Notion에도 반영됐어요.");
+                  toast.success("연결된 기업을 바꿨어요. Notion에도 반영됐어요.");
                   onCompanySaved();
                 } catch (e) {
-                  toast.error(e instanceof Error ? e.message : "기업을 바꾸지 못했습니다.");
+                  toast.error(e instanceof Error ? e.message : "기업을 바꾸지 못했어요.");
                 }
               }}
             />

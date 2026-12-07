@@ -63,7 +63,7 @@ export async function sendOutreachEmail(outreachId: string, input: FirstSendInpu
   return sentMessageBody(sent, input.expectedVersion);
 }
 
-/** 시각이 된 예약을 보낸다(Inngest 1분마다). 바뀐 업무·초안이면 보내지 않고 사유를 남긴다. */
+/** 시각이 된 예약을 보낸다(예약 시각의 Inngest 이벤트, 놓친 것은 1시간마다 점검). 바뀐 업무·초안이면 보내지 않고 사유를 남긴다. */
 export async function sendDueScheduled(now = new Date()) {
   const due = await prisma.dhScheduledSend.findMany({ where: { status: "scheduled", scheduledAt: { lte: now } }, take: 20, orderBy: { scheduledAt: "asc" } });
   let sent = 0;

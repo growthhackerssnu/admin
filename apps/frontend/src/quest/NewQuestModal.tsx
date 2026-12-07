@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -55,7 +55,7 @@ export function NewQuestModal({ slot, board, token, onClose, onCreated }: Props)
       );
       onCreated(draft);
     } catch (e) {
-      toast.error(e instanceof ApiClientError ? e.message : "퀘스트를 만들지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "퀘스트를 만들지 못했어요.");
     } finally {
       setSaving(false);
     }
@@ -109,7 +109,7 @@ export function NewQuestModal({ slot, board, token, onClose, onCreated }: Props)
               <FieldLabel htmlFor="quest-new-source">가져올 퀘스트</FieldLabel>
               <WorkspaceCombobox
                 id="quest-new-source"
-                placeholder={shown.length ? "이전 기수 최종본에서 고르기" : "같은 칸의 이전 기수 자료가 없습니다"}
+                placeholder={shown.length ? "이전 기수 최종본에서 고르기" : "같은 칸의 이전 기수 자료가 없어요"}
                 value={sourceId ?? ""}
                 onChange={setSourceId}
                 options={shown.map((c) => ({
@@ -121,9 +121,6 @@ export function NewQuestModal({ slot, board, token, onClose, onCreated }: Props)
                 <Checkbox checked={sameSlotOnly} onCheckedChange={(checked) => setSameSlotOnly(checked === true)} />
                 같은 트랙·유형만 보기
               </Label>
-              <FieldDescription>
-                문서·docx·노트북은 내용을 마크다운으로 옮겨 옵니다. PDF·hwp는 원본 링크만 두고 빈 본문으로 시작합니다.
-              </FieldDescription>
             </Field>
           )}
           <Field>

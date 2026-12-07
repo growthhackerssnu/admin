@@ -7,10 +7,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
-import { ArrowLeftRight, LogOut, Moon, Snowflake, Sun, UserRoundCog } from "lucide-react";
+import { ArrowLeftRight, LogOut, Moon, Sun, UserRoundCog } from "lucide-react";
 import type { Role } from "@dhbot/ui-shell";
 import { useTheme, type ResolvedTheme } from "@/lib/theme";
-import { useChristmas } from "@/lib/season";
+import { ThemePicker } from "@/components/season/ThemePicker";
+import { getViewAs } from "@/lib/viewAs";
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -18,6 +19,7 @@ import {
 import { RoundAvatar } from "./person-avatar";
 import { MemberPicker, ViewAsSubMenu } from "./view-as";
 import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
+import masterIcon from "@/design-system/assets/brand/GH_APP_ICON_BLACK.png";
 import "./sidebar-account.css";
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -133,7 +135,9 @@ export function SidebarAccount({ role }: { role: Role }) {
   const { resolved, setPreference } = useTheme();
   const current = THEMES.find((t) => t.value === resolved)!;
   const next = THEMES.find((t) => t.value !== resolved)!;
-  const christmas = useChristmas();
+  // 마스터 계정은 아무나의 생일 테마를 오늘 하루 모두에게 켤 수 있다.
+  // 다른 회원·권한으로 보는 중이면 그 사람처럼(마스터 메뉴 없이) 보인다.
+  const master = Boolean(account?.email.startsWith("master@")) && !getViewAs();
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>
@@ -146,7 +150,8 @@ export function SidebarAccount({ role }: { role: Role }) {
             <button type="button" className="ds-account__trigger" title={account?.email} aria-label="계정 메뉴 열기">
               {/* admin(공용 계정)은 GH 앱 아이콘, 그 밖엔 그핵드인 프로필 사진, 사진이 없으면 이름 첫 글자 */}
               {role === "admin" ? (
-                <img className="ds-account__avatar" src={appIcon} alt="" aria-hidden />
+                // 마스터 계정은 검정 바탕 GH 아이콘(공용 관리자 계정과 구분).
+                <img className="ds-account__avatar" src={account?.email.startsWith("master@") ? masterIcon : appIcon} alt="" aria-hidden />
               ) : account?.photo ? (
                 <RoundAvatar src={account.photo} size={28} />
               ) : (
@@ -202,18 +207,8 @@ export function SidebarAccount({ role }: { role: Role }) {
           >
             <current.Icon aria-hidden />
           </button>
-          {christmas.available && (
-            <button
-              type="button"
-              className="ds-account__icon"
-              title={`크리스마스 테마 ${christmas.on ? "끄기" : "켜기"}`}
-              aria-label={`크리스마스 테마 ${christmas.on ? "끄기" : "켜기"}`}
-              aria-pressed={christmas.on}
-              onClick={() => christmas.setOn(!christmas.on)}
-            >
-              <Snowflake aria-hidden />
-            </button>
-          )}
+          {/* 장식 테마: 아이콘을 누르면 위로 테마 아이콘들이 올라온다(components/season/ThemePicker). */}
+          <ThemePicker master={master} className="ds-account__icon" />
           <button
             type="button"
             className="ds-account__icon"

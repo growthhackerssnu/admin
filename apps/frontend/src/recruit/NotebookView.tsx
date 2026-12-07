@@ -6,6 +6,7 @@ import DOMPurify from "dompurify";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Spinner } from "@/components/ui/spinner";
+import { LoadingScreen } from "../lib/LoadingScreen";
 import "../quest/quest.css";
 
 // 지원자가 낸 .ipynb를 화면에 그린다: 마크다운 셀, 코드 셀, 실행 결과(글자·표·그림·오류).
@@ -74,7 +75,7 @@ export function NotebookView({ url, runFiles }: { url: string; /** 주면 "실�
     fetch(url)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((nb: { cells?: Cell[] }) => alive && setCells(nb.cells ?? []))
-      .catch(() => alive && setError("노트북을 읽지 못했습니다. 내려받아 열어 보세요."));
+      .catch(() => alive && setError("노트북을 읽지 못했어요. 내려받아 열어 보세요."));
     return () => {
       alive = false;
     };
@@ -99,7 +100,7 @@ export function NotebookView({ url, runFiles }: { url: string; /** 주면 "실�
   }
 
   if (error) return <p className="recruit-error">{error}</p>;
-  if (!cells) return <Spinner />;
+  if (!cells) return <LoadingScreen inline />;
   return (
     <div className="quest-markdown quest-notebook">
       {runFiles && (
@@ -109,19 +110,14 @@ export function NotebookView({ url, runFiles }: { url: string; /** 주면 "실�
               <PlayIcon className="size-4" aria-hidden /> 이 노트북 실행해 보기
             </Button>
           ) : ready ? (
-            <>
-              <Button type="primary" onClick={() => void runAll()} disabled={running !== undefined}>
-                <PlayIcon className="size-4" aria-hidden /> 모두 실행
-              </Button>
-              <span className="recruit-sub">
-                브라우저 안 격리된 파이썬에서 돕니다(퀘스트 데이터 {runFiles.length}개). 코드를 고쳐 다시 돌려 볼 수 있고, 원본 파일은 바뀌지 않습니다.
-              </span>
-            </>
+            <Button type="primary" onClick={() => void runAll()} disabled={running !== undefined}>
+              <PlayIcon className="size-4" aria-hidden /> 모두 실행
+            </Button>
           ) : status?.startsWith("error:") ? (
-            <span className="recruit-error">실행 환경을 띄우지 못했습니다: {status.slice(6)}</span>
+            <span className="recruit-error">실행 환경을 띄우지 못했어요: {status.slice(6)}</span>
           ) : (
             <span className="recruit-sub">
-              <Spinner className="size-4" /> {status ?? "준비 중"}… (처음엔 30초쯤 걸립니다)
+              <Spinner className="size-4" /> {status ?? "준비 중"}…
             </span>
           )}
         </div>

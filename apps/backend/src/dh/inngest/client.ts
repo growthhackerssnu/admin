@@ -26,3 +26,15 @@ export async function notifySearchRun(searchRunId: string) {
     console.error("Failed to notify listup search-run orchestrator", error);
   }
 }
+
+export const SCHEDULED_SEND_EVENT = "dh/scheduled-send.due";
+
+// 메일 예약 시각에 portal/inngest.ts scheduledSendDue가 돌게 한다(ts가 미래면 Inngest가 그때 실행한다).
+// 보내지 못해도 1시간마다 도는 점검이 보내므로 예약은 실패시키지 않는다.
+export async function scheduleSendAt(outreachId: string, at: Date) {
+  try {
+    await inngest.send({ name: SCHEDULED_SEND_EVENT, data: { outreachId }, ts: at.getTime() });
+  } catch (error) {
+    console.error("Failed to schedule send event", error);
+  }
+}

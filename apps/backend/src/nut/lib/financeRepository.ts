@@ -568,6 +568,11 @@ export function spendingByNode(
 // 서비스 지출의 국내·해외 추정: 이름에 해외 서비스가 있거나, 기술 지원비인데 국내 업체가 아니면 해외.
 const FOREIGN = /slack|슬랙|openai|claude|클로드|gemini|runpod|google|구글|g-suite|linkedin|링크드인|jev|notion|figma|aws|vercel/i;
 const DOMESTIC = /티로|tiro/i;
+// 국내·해외를 나누는 서비스 지출 항목(표준손익계산서 105/106). 항목을 정하기 전(미분류)에도 고를 수 있다.
+export const SERVICE_BUCKET = /G-SUITE|Slack|기술 지원비|수주 진행/i;
+export const isServiceExpense = (type: string, bucket: string) =>
+  type === "expense" && (SERVICE_BUCKET.test(bucket) || bucket === "미분류");
+
 export function guessOverseas(detail: string, bucket: string): boolean {
   return FOREIGN.test(detail) || FOREIGN.test(bucket) || (/기술 지원비/.test(bucket) && !DOMESTIC.test(detail));
 }
@@ -825,6 +830,7 @@ export async function getFinanceOverview(
   // 날짜 순, 같은 날은 기록한 순(엑셀에서 가져온 행은 시트 순서대로 기록 시각을 채웠다).
   let running = toNumber(period.openingCash);
   const claimByLedger = new Map(claims.filter((c) => c.ledgerEntryId).map((c) => [c.ledgerEntryId!, c.id]));
+  const claimOverseas = new Map(claims.filter((c) => c.ledgerEntryId).map((c) => [c.ledgerEntryId!, c.overseas]));
   const ledger = rawLedger
     .sort(
       (a, b) =>
@@ -849,6 +855,10 @@ export async function getFinanceOverview(
       source: entry.source,
       taxClass: entry.taxClass,
       contractId: entry.contractId ?? undefined,
+      // 서비스 지출만: 고른 값(청구서 → 거래), 없으면 내용으로 추정한 값.
+      ...(isServiceExpense(entry.type, bucketView(entry, nodeNames).bucket) && {
+        overseas: claimOverseas.get(entry.id) ?? entry.overseas ?? guessOverseas(entry.detail, bucketView(entry, nodeNames).bucket),
+      }),
     }));
   const income = ledger.reduce((sum, entry) => sum + entry.income, 0);
   const expense = ledger.reduce((sum, entry) => sum + entry.expense, 0);
@@ -1529,6 +1539,13 @@ export async function updateLedgerEntry(id: string, input: Partial<LedgerInput>)
     data: { ...ledgerData(merged), bucket: link.bucket, budgetNodeId: link.budgetNodeId },
   });
   return before.periodId;
+}
+
+// 거래의 국내·해외. 청구서에서 온 행이면 청구서에, 아니면 거래에 적는다(세금 계산은 청구서 값을 먼저 본다).
+export async function setLedgerOverseas(id: string, value: boolean) {
+  const claim = await prisma.nutClaim.findFirst({ where: { ledgerEntryId: id }, select: { id: true } });
+  if (claim) await prisma.nutClaim.update({ where: { id: claim.id }, data: { overseas: value } });
+  else await prisma.nutLedgerEntry.update({ where: { id }, data: { overseas: value } });
 }
 
 // 청구서 지급으로 생긴 내역을 지우면 청구서는 '승인'으로 되돌린다(지급 취소).

@@ -36,7 +36,7 @@ async function request<T>(
     const err = json?.error;
     throw new ApiClientError(
       err?.code ?? "UNKNOWN",
-      err?.message ?? "알 수 없는 오류가 발생했습니다.",
+      err?.message ?? "알 수 없는 오류가 발생했어요.",
       { fieldErrors: err?.fieldErrors, retryable: err?.retryable },
     );
   }
@@ -100,8 +100,12 @@ function remember<T>(userId: string, name: string, value: T): T {
   return value;
 }
 
+/** 지금 활동 중인 회원이 있는 기수(마지막으로 받은 /people 응답). 디렉토리 기수 옆 초록 점. */
+export let actingCohorts: number[] = [];
 export async function getPeople(token: string, userId?: string): Promise<PersonSummary[]> {
-  const { people } = await request<{ people: PersonSummary[] }>("/api/v1/people", { token });
+  const res = await request<{ people: PersonSummary[]; actingCohorts?: number[] }>("/api/v1/people", { token });
+  const { people } = res;
+  actingCohorts = res.actingCohorts ?? actingCohorts;
   const normalized = people.map((p) => ({ ...p, jobField: toStringArray(p.jobField) }));
   return userId ? remember(userId, "people", normalized) : normalized;
 }
@@ -131,8 +135,8 @@ export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
 export async function uploadProfilePhoto(notionPageId: string, file: File, token: string): Promise<string | null> {
-  if (!PHOTO_TYPES.includes(file.type)) throw new ApiClientError("VALIDATION_ERROR", "JPG·PNG·WEBP 사진만 올릴 수 있습니다.");
-  if (file.size > PHOTO_MAX_BYTES) throw new ApiClientError("VALIDATION_ERROR", "사진은 5MB까지 올릴 수 있습니다.");
+  if (!PHOTO_TYPES.includes(file.type)) throw new ApiClientError("VALIDATION_ERROR", "JPG·PNG·WEBP 사진만 올릴 수 있어요.");
+  if (file.size > PHOTO_MAX_BYTES) throw new ApiClientError("VALIDATION_ERROR", "사진은 5MB까지 올릴 수 있어요.");
   const form = new FormData();
   form.append("file", file);
   // FormData는 브라우저가 Content-Type(경계 포함)을 정해야 해서 request()를 쓰지 않는다.
@@ -142,7 +146,7 @@ export async function uploadProfilePhoto(notionPageId: string, file: File, token
     body: form,
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "사진을 올리지 못했습니다.");
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "사진을 올리지 못했어요.");
   return (json.data as { profileImageUrl: string | null }).profileImageUrl;
 }
 
@@ -374,7 +378,7 @@ export async function uploadQuestAttachment(id: string, file: File, token: strin
     body: form,
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했어요.");
   return json.data as QuestAttachment;
 }
 
@@ -402,7 +406,7 @@ export async function getQuestFile(id: string, token: string): Promise<Blob> {
   });
   if (!res.ok) {
     const err = (await res.json().catch(() => null))?.error;
-    throw new ApiClientError(err?.code ?? "UNKNOWN", err?.message ?? "파일을 받지 못했습니다.");
+    throw new ApiClientError(err?.code ?? "UNKNOWN", err?.message ?? "파일을 받지 못했어요.");
   }
   return res.blob();
 }
@@ -630,7 +634,7 @@ export async function uploadRecruitInterviewDoc(file: File, token: string): Prom
   form.append("file", file);
   const res = await fetch(`${BASE_URL}/api/v1/recruit/interview-docs`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했어요.");
   return json.data;
 }
 export function saveRecruitInterviewScript(markdown: string, token: string) {
@@ -653,7 +657,7 @@ export async function uploadRecruitQuestData(file: File, track: RecruitTrack | n
   form.append("track", track ?? "");
   const res = await fetch(`${BASE_URL}/api/v1/recruit/quest-data`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했어요.");
   return json.data as { name: string };
 }
 export function removeRecruitQuestData(path: string, token: string) {

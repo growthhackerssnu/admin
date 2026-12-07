@@ -14,6 +14,8 @@ import { RequireApp } from "./portal/components/RequireApp";
 import { dhHref, viewOfPath } from "./dh/dhRoutes";
 import { ViewAsBar } from "./components/ui/view-as";
 import { installViewAsHeader } from "./lib/viewAs";
+import { installActivityTracking, trackPageView } from "./lib/activity";
+import { installNewVersionCheck, reloadIfNewVersion } from "./lib/newVersion";
 import { ScreenBoundary, reloadForNewVersion } from "./components/ui/screen-boundary";
 import "@dhbot/ui-shell/src/app.css";
 import "./design-system/globals.css";
@@ -21,8 +23,9 @@ import "./lib/brand.css";
 import "./design-system/workspace.css";
 import "./design-system/layout.css";
 import "./design-system/christmas.css";
-import { useChristmas } from "./lib/season";
-import { ChristmasDecor } from "./components/season/ChristmasDecor";
+import "./design-system/season.css";
+import { useSeason } from "./lib/season";
+import { SeasonDecor as ThemeDecor } from "./components/season/SeasonDecor";
 
 // /admin(회원 관리)은 hr 승인 큐와 같은 밝은 앱 화면이라 hr 레이아웃(브랜드 테마) 안에서 보인다.
 const AdminMembers = lazy(() =>
@@ -137,6 +140,8 @@ function PrefixRedirect({ from, to }: { from: string; to: string }) {
 }
 
 installViewAsHeader();
+installActivityTracking();
+installNewVersionCheck();
 
 // 새로 배포되면 열어 둔 화면이 요청하는 옛 코드 파일이 없다 — 한 번 새로고침해서 새 버전을 받는다(screen-boundary.tsx).
 window.addEventListener("vite:preloadError", (event) => {
@@ -144,12 +149,17 @@ window.addEventListener("vite:preloadError", (event) => {
 });
 
 function RoutesBoundary({ children }: { children: React.ReactNode }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    // 새 배포가 있으면 새로고침한다 — 이 조회는 새 코드가 다시 기록한다.
+    if (!reloadIfNewVersion()) trackPageView(pathname + search);
+  }, [pathname, search]);
   return <ScreenBoundary resetKey={pathname}>{children}</ScreenBoundary>;
 }
 
 function SeasonDecor() {
-  return useChristmas().on ? <ChristmasDecor /> : null;
+  const { theme, people } = useSeason();
+  return <ThemeDecor theme={theme} people={people} />;
 }
 
 function Root() {

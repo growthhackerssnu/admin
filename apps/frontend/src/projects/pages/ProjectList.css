@@ -23,26 +23,7 @@
 }
 
 /* 분기 묶음: 제목 + 카드 격자 */
-.project-quarter + .project-quarter {
-  margin-top: var(--ds-space-8);
-}
-.project-quarter-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--ds-space-2);
-  margin: 0 0 var(--ds-space-3);
-  color: var(--ds-text-strong);
-}
 /* 앱 셸의 h2 크기(layout.css)보다 이기도록 셸 선택자를 붙인다. NUT 패널 제목과 같은 크기. */
-.app-shell-layout .app-shell-content .project-quarter-title {
-  font-size: var(--ds-type-subtitle-1);
-  font-weight: 700;
-}
-.project-quarter-count {
-  color: var(--ds-gray-700);
-  font-size: var(--ds-type-caption);
-  font-weight: 400;
-}
 
 .project-grid {
   display: grid;

@@ -39,13 +39,14 @@ import {
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { HrNav } from "../components/HrNav";
-import { PersonAvatar } from "../components/PersonAvatar";
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import {
   COMPACT_QUERY,
   PHONE_QUERY,
   useMediaQuery,
 } from "../lib/useMediaQuery";
 import {
+  actingCohorts,
   ApiClientError,
   getMe,
   getPeople,
@@ -64,9 +65,9 @@ import {
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
 import "./Directory.css";
+import "@/components/ui/group-collapse.css";
 import { PageHeader } from "@/components/ui/page-header";
 import { InviteMembersButton } from "../../portal/components/InviteMembers";
-import { LiveNumber } from "@/components/ui/live-number";
 
 // 디렉토리(/hr) — 로그인 후 기본 화면. ARCHITECTURE.md §12.2 와이어프레임 그대로:
 // 실시간 검색 + 체크박스 패싯 필터(기수/직무계열/학과/소속팀) + 4열 고정 그리드
@@ -126,7 +127,7 @@ export function Directory() {
           setError(
             e instanceof ApiClientError
               ? e.message
-              : "디렉토리 정보를 불러오지 못했습니다.",
+              : "디렉토리 정보를 불러오지 못했어요.",
           );
         }
       }
@@ -239,7 +240,7 @@ export function Directory() {
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "디렉토리 정보를 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "디렉토리 정보를 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Button onClick={() => void signOut()}>로그아웃</Button>
             </AlertDescription>
@@ -255,14 +256,13 @@ export function Directory() {
         <PageHeader
           eyebrow="HR"
           title="그핵드인"
-          subtitle={<>알럼나이 디렉토리 · <LiveNumber value={people.length} unit="명" /></>}
           actions={
             // 회원 초대는 관리자와 HR 팀장(서버도 같은 규칙).
             (me.role === "admin" || me.opsRoles?.includes("HR 팀장")) && <InviteMembersButton />
           }
         />
 
-        <HrNav me={me} />
+        <HrNav me={me} total={people.length} />
 
         <div className="directory-layout directory-layout-compact">
           <div className="directory-main">
@@ -338,12 +338,12 @@ export function Directory() {
                     value={String(group.cohort)}
                     className="border-b-0"
                   >
-                    {/* 인원수는 표시하지 않는다 — "내 프로필"이 위로 따로 빠져 있어 이 그룹의
-                        숫자가 실제 기수 인원과 달라 보인다(패싯에 전체 인원수가 있다). */}
+                    {/* 초록 점은 지금 활동 중인 기수만. 옆 숫자는 그 기수 인원(필터 결과, 내 프로필 포함). */}
                     <AccordionTrigger className="cohort-collapse-header">
                       <span className="cohort-heading">
-                        <span className="cohort-dot" aria-hidden="true" />
+                        {actingCohorts.includes(group.cohort) && <span className="cohort-dot" aria-hidden="true" />}
                         {group.cohort}기
+                        <span className="cohort-count">{filtered.filter((p) => p.cohort === group.cohort).length}명</span>
                       </span>
                     </AccordionTrigger>
                     {/* 카드 최소 폭을 기준으로 열 수가 알아서 정해진다(데스크톱 4열 → 태블릿
@@ -417,11 +417,14 @@ function PersonCard({
           highlight ? "person-card person-card-highlight" : "person-card"
         }
       >
-        {highlight && <WorkspaceStatus tone="info">내 프로필</WorkspaceStatus>}
         <div className="person-card-body">
-          <PersonAvatar src={person.profileImageUrl} size={64} />
+          <RoundAvatar square src={person.profileImageUrl} size={64} />
           <div className="person-card-info">
-            <div className="person-card-name">{person.name}</div>
+            {/* 내 카드는 이름 옆에 작은 표시(카드 위에 따로 얹으면 사진과 붙어 어색했다). */}
+            <div className="person-card-name">
+              {person.name}
+              {highlight && <WorkspaceStatus tone="info">내 프로필</WorkspaceStatus>}
+            </div>
             {/* 학과는 카드에 안 보여준다(2026-09-28 결정) — 복수전공이 많아
                 줄 길이가 들쭉날쭉해지고 카드 높이가 흔들려서 가독성이
                 떨어졌다. 기수+현재 직무 정도면 카드 용도(빠른 식별)엔 충분. */}

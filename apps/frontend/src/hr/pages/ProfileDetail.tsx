@@ -3,7 +3,7 @@ import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { CircleAlertIcon, PencilIcon } from "lucide-react";
+import { CircleAlertIcon, MailIcon, PencilIcon } from "lucide-react";
 import { APP_PATH } from "@dhbot/ui-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { FieldError } from "@/components/ui/field";
@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ChipPicker, TagPicker } from "../../projects/components/ChipPicker";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
-import { PersonAvatar } from "../components/PersonAvatar";
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import { gmailWebUrl, openMailAppIfPossible } from "../lib/mailCompose";
 import { PHONE_QUERY, useMediaQuery } from "../lib/useMediaQuery";
 import {
@@ -74,7 +74,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
           return;
         }
         const notionPageId = mine ? meResult.notionPageId : params.notionPageId;
-        if (!notionPageId) throw new ApiClientError("NOT_FOUND", "그핵드인 프로필이 아직 연결되지 않았습니다. 관리자에게 문의하세요.");
+        if (!notionPageId) throw new ApiClientError("NOT_FOUND", "그핵드인 프로필이 아직 연결되지 않았어요. 관리자에게 문의하세요.");
         const personResult = await getPerson(notionPageId, session.access_token);
         setMe(meResult);
         setPerson(personResult);
@@ -82,7 +82,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
         setError(
           e instanceof ApiClientError
             ? e.message
-            : "프로필을 불러오지 못했습니다.",
+            : "프로필을 불러오지 못했어요.",
         );
       }
     })();
@@ -100,7 +100,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
         setPending(requests.find((r) => r.status === "pending") ?? null);
         setFieldOptions(options);
       },
-      (e) => toast.error(e instanceof ApiClientError ? e.message : "수정 정보를 불러오지 못했습니다."),
+      (e) => toast.error(e instanceof ApiClientError ? e.message : "수정 정보를 불러오지 못했어요."),
     );
   }, [isOwnProfile, session]);
 
@@ -121,10 +121,10 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
         const saved = await submitEditRequest(next, session.access_token);
         latest.current = buildInitialFormValues(person, saved);
         setPending(saved);
-        toast.success("수정 요청을 제출했습니다. 관리자 승인 후 반영됩니다.");
+        toast.success("수정 요청을 제출했어요. 관리자 승인 후 반영돼요.");
         return null;
       } catch (e) {
-        toast.error(e instanceof ApiClientError ? e.message : "제출에 실패했습니다.");
+        toast.error(e instanceof ApiClientError ? e.message : "제출에 실패했어요.");
         return "";
       }
     });
@@ -139,9 +139,9 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
     try {
       const profileImageUrl = await uploadProfilePhoto(person.notionPageId, file, session.access_token);
       setPerson({ ...person, profileImageUrl });
-      toast.success("사진을 바꿨습니다.");
+      toast.success("사진을 바꿨어요.");
     } catch (e) {
-      toast.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했어요.");
     } finally {
       setUploadingPhoto(false);
     }
@@ -158,7 +158,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "프로필을 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "프로필을 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Button onClick={() => void signOut()}>로그아웃</Button>
             </AlertDescription>
@@ -183,7 +183,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
 
         <div className="profile-header section-gap">
           <div className="profile-photo">
-            <PersonAvatar src={person.profileImageUrl} size={phone ? 88 : 120} />
+            <RoundAvatar square src={person.profileImageUrl} size={phone ? 88 : 120} />
             {/* 본인·관리자·PR 팀장은 사진을 바로 바꾼다(승인 없음). */}
             {(isOwnProfile || me.role === "admin" || me.opsRoles?.includes("PR 팀장")) && (
               <label className="profile-photo-upload">
@@ -239,11 +239,9 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
           </div>
         </div>
 
-        {editable && (
+        {editable && pending && (
           <p className="profile-edit-hint">
-            <PencilIcon aria-hidden size={13} />
-            항목을 누르면 바로 고칠 수 있어요. 고친 내용은 관리자 승인 후 반영돼요.
-            {pending && <Link to="/hr/requests">내 수정 요청 보기</Link>}
+            <Link to="/hr/requests">내 수정 요청 보기</Link>
           </p>
         )}
 
@@ -341,8 +339,15 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
               )}
             >
               {shown.linkedin ? (
-                <a href={shown.linkedin} target="_blank" rel="noreferrer">
-                  {shown.linkedin}
+                <a
+                  className="profile-icon-link"
+                  href={shown.linkedin.startsWith("http") ? shown.linkedin : `https://${shown.linkedin}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="LinkedIn 열기"
+                  title={shown.linkedin}
+                >
+                  <LinkedinMark />
                 </a>
               ) : (
                 "-"
@@ -367,18 +372,21 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
               {shown.email ? (
                 <span className="inline-flex flex-wrap items-center gap-2">
                   {shown.email}
-                  {/* 기본은 Gmail 웹 컴포즈. Android는 Gmail 앱(없으면 웹), iPhone·iPad는 기본 메일 앱
+                  {/* 메일 아이콘: 기본은 Gmail 웹 컴포즈. Android는 Gmail 앱(없으면 웹), iPhone·iPad는 기본 메일 앱
                       (mailto)으로 연다(lib/mailCompose.ts). */}
                   <a
+                    className="profile-icon-link"
                     href={gmailWebUrl(shown.email)}
                     target="_blank"
                     rel="noreferrer"
+                    aria-label="메일 보내기"
+                    title="메일 보내기"
                     onClick={(e) => {
                       if (shown.email && openMailAppIfPossible(shown.email))
                         e.preventDefault();
                     }}
                   >
-                    <Button size="small">메일 보내기</Button>
+                    <MailIcon aria-hidden />
                   </a>
                 </span>
               ) : (
@@ -540,13 +548,7 @@ function TextEditor({
           }}
         />
       )}
-      {error ? (
-        <FieldError>{error}</FieldError>
-      ) : (
-        <small className="profile-editor-hint">
-          {saving ? "제출하는 중…" : multiline ? "⌘/Ctrl+Enter 또는 바깥을 누르면 제출 · Esc 취소" : "Enter 제출 · Esc 취소"}
-        </small>
-      )}
+      {error && <FieldError>{error}</FieldError>}
     </>
   );
 }
@@ -563,7 +565,7 @@ function ChipsEditor({
   onSave: (value: string[]) => Promise<string | null>;
   onClose: () => void;
 }) {
-  const { draft, change, error, saving, commit, onKeyDown } = useDraft(initial, onSave, onClose);
+  const { draft, change, error, commit, onKeyDown } = useDraft(initial, onSave, onClose);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.querySelector("input")?.focus(), []);
   return (
@@ -575,11 +577,7 @@ function ChipsEditor({
       }}
     >
       {render(draft, change)}
-      {error ? (
-        <FieldError>{error}</FieldError>
-      ) : (
-        <small className="profile-editor-hint">{saving ? "제출하는 중…" : "바깥을 누르면 제출 · Esc 취소"}</small>
-      )}
+      {error && <FieldError>{error}</FieldError>}
     </div>
   );
 }
@@ -681,5 +679,14 @@ function ProjectsText({ person }: { person: PersonDetail }) {
         );
       })}
     </pre>
+  );
+}
+
+// LinkedIn 로고(lucide에 브랜드 아이콘이 없다).
+function LinkedinMark() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden fill="currentColor">
+      <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm6.5 0h3.8v1.5h.06c.53-.95 1.83-1.95 3.77-1.95 4.03 0 4.77 2.5 4.77 5.75v5.7h-4v-5.05c0-1.2-.02-2.75-1.7-2.75-1.7 0-1.95 1.3-1.95 2.66v5.14h-4v-11Z" />
+    </svg>
   );
 }

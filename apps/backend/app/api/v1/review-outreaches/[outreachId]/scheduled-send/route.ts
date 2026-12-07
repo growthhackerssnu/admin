@@ -4,10 +4,11 @@ import { requireReviewOwner } from "@/dh/lib/humanReview/access";
 import { loadSendable } from "@/dh/lib/humanReview/firstSend";
 import { sender } from "@/dh/lib/humanReview/emailSend";
 import { ApiError } from "@/dh/lib/errors";
+import { scheduleSendAt } from "@/dh/inngest/client";
 import { prisma } from "@/lib/prisma";
 
 // PUT /review-outreaches/:id/scheduled-send {expectedVersion, draftRevision, scheduledAt} — 메일 보내기 예약(있으면 바꾼다).
-// DELETE — 예약 취소. 보내기는 emailSend.ts sendDueScheduled(1분마다)가 한다.
+// DELETE — 예약 취소. 보내기는 예약 시각에 도는 Inngest 함수(portal/inngest.ts scheduledSendDue)가 한다.
 const input = z
   .object({ expectedVersion: z.number().int().positive(), draftRevision: z.number().int().positive(), scheduledAt: z.string().datetime({ offset: true }) })
   .strict();
@@ -31,6 +32,7 @@ export const PUT = withListupApiHandler<{ outreachId: string }>(async (req, { me
   if (sendable.outreach.recipientEndpoint.channel !== "email") throw new ApiError("STATE_CONFLICT", "이메일 수신자만 예약할 수 있습니다.");
   const data = { draftRevision: parsed.data.draftRevision, expectedVersion: parsed.data.expectedVersion, scheduledAt: at, memberId: member.id, status: "scheduled", error: null };
   const row = await prisma.dhScheduledSend.upsert({ where: { outreachId: params.outreachId }, create: { outreachId: params.outreachId, ...data }, update: data });
+  await scheduleSendAt(params.outreachId, row.scheduledAt);
   return { body: { data: { scheduledAt: row.scheduledAt.toISOString(), status: row.status, error: null } } };
 });
 

@@ -292,7 +292,7 @@ export class LiveReviewRepository implements ReviewRepository {
       const page: Envelope<CandidateDto[]> = await this.api.request<CandidateDto[]>(`/review-candidates?limit=100${filter}${suffix}`);
       rows.push(...page.data);
       const next = page.page?.nextCursor ?? null;
-      if (next && seen.has(next)) throw new Error("기업 목록의 페이지를 계속 불러올 수 없습니다.");
+      if (next && seen.has(next)) throw new Error("기업 목록의 페이지를 계속 불러올 수 없어요.");
       if (next) seen.add(next);
       cursor = page.page?.hasMore ? next : null;
     } while (cursor);
@@ -343,7 +343,7 @@ export class LiveReviewRepository implements ReviewRepository {
 
   private async readRound() {
     try { return { currentRound: await this.acquisitionQuarters.current(), roundError: undefined }; }
-    catch { return { currentRound: null, roundError: "수주 분기를 불러오지 못했습니다." }; }
+    catch { return { currentRound: null, roundError: "수주 분기를 불러오지 못했어요." }; }
   }
 
   async refreshRound(): Promise<ReviewData> {
@@ -405,7 +405,7 @@ export class LiveReviewRepository implements ReviewRepository {
   async execute(id: string, expectedVersion: number, command: CandidateCommand, key: string): Promise<ReviewData> {
     const candidate = this.data?.candidates.find((item) => item.id === id);
     if (!candidate) throw new Error("기업을 다시 불러와주세요.");
-    if (candidate.version !== expectedVersion) throw new Error("기업 정보가 변경됐습니다. 새로고침해주세요.");
+    if (candidate.version !== expectedVersion) throw new Error("기업 정보가 변경됐어요. 새로고침해주세요.");
     const route = `/review-candidates/${encodeURIComponent(id)}`;
     const outreachId = candidate.outreachId;
     const outreachVersion = candidate.outreachVersion;
@@ -414,7 +414,7 @@ export class LiveReviewRepository implements ReviewRepository {
         // 승인한 기업은 발송 전까지 관계자를 바로 고칠 수 있다(서버가 승인 기록과 메시지 작업을 함께 맞춘다).
         if (["rejected_fit", "rejected_contact"].includes(candidate.reviewStatus))
           throw new Error("판단 변경으로 검토를 다시 연 뒤 관계자를 수정해주세요.");
-        if (candidate.sent.length) throw new Error("발송한 뒤에는 수신자를 바꿀 수 없습니다.");
+        if (candidate.sent.length) throw new Error("발송한 뒤에는 수신자를 바꿀 수 없어요.");
         const editing = command.mode !== "add" && Boolean(candidate.recipient);
         if (editing && !candidate.recipientContactId)
           throw new Error("관계자 정보를 다시 불러온 뒤 수정해주세요.");
@@ -462,12 +462,12 @@ export class LiveReviewRepository implements ReviewRepository {
         }
         break;
       case "quarter":
-        throw new Error("수주 분기는 팀장 설정에서만 변경할 수 있습니다.");
+        throw new Error("수주 분기는 팀장 설정에서만 변경할 수 있어요.");
       case "generate": {
         if (candidate.owner?.id !== this.data?.actor?.id || candidate.reviewStatus !== "approved")
           throw new Error("담당 기업을 승인한 뒤 메시지를 생성해주세요.");
         if (candidate.canEditMessage === false || candidate.canGenerateMessage === false)
-          throw new Error("현재 메시지 업무는 생성할 수 없습니다. 수주 분기와 관계자를 확인해주세요.");
+          throw new Error("현재 메시지 업무는 생성할 수 없어요. 수주 분기와 관계자를 확인해주세요.");
         let attempt = this.generations.get(key);
         if (!attempt) {
           if (!outreachId && (this.data?.roundError || !this.data?.currentRound))
@@ -488,7 +488,7 @@ export class LiveReviewRepository implements ReviewRepository {
               if (!(error instanceof HumanReviewApiError) || error.code !== "OUTREACH_EXISTS") throw error;
               const existing = await this.loadCandidate(id, true);
               if (!existing.outreachId || existing.outreachRound?.id !== attempt.roundId || existing.canEditMessage !== true)
-                throw new Error("이미 존재하는 메시지 업무를 확인해주세요. 다른 업무로 자동 전환하지 않습니다.");
+                throw new Error("이미 존재하는 메시지 업무를 확인해주세요. 다른 업무로 자동 전환하지 않아요.");
               attempt.outreachId = existing.outreachId;
               attempt.version = existing.outreachVersion ?? undefined;
             }
@@ -518,9 +518,9 @@ export class LiveReviewRepository implements ReviewRepository {
                   ? { ...item, canEditMessage: false, canGenerateMessage: false, messageBlockReasons: ["round_closed"] } : item) };
               }
             });
-            throw new ReviewActionError("수주 분기가 변경되었거나 종료됐습니다. 현재 설정과 업무를 확인한 뒤 다시 시도해주세요.", this.data!);
+            throw new ReviewActionError("수주 분기가 변경되었거나 종료됐어요. 현재 설정과 업무를 확인한 뒤 다시 시도해주세요.", this.data!);
           }
-          throw new ReviewActionError(error instanceof Error ? error.message : "메시지를 생성하지 못했습니다.", this.data!);
+          throw new ReviewActionError(error instanceof Error ? error.message : "메시지를 생성하지 못했어요.", this.data!);
         }
         break;
       }
@@ -577,7 +577,7 @@ export class LiveReviewRepository implements ReviewRepository {
       case "claim":
       case "selectContact":
       case "approveDraft":
-        throw new Error("현재 업무 흐름에서 지원하지 않는 행동입니다.");
+        throw new Error("현재 업무 흐름에서 지원하지 않는 행동이에요.");
     }
     try {
       // Candidate revision may stay unchanged when only the outreach or draft changes.
@@ -596,7 +596,7 @@ export class LiveReviewRepository implements ReviewRepository {
     try {
       return await this.load();
     } catch {
-      if (!this.data) throw new Error("분기는 저장됐습니다. 화면을 다시 불러와주세요.");
+      if (!this.data) throw new Error("분기는 저장됐어요. 화면을 다시 불러와주세요.");
       throw new SavedReviewRefreshError(this.data);
     }
   }

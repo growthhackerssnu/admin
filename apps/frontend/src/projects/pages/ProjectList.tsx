@@ -5,7 +5,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { CircleAlertIcon, LockIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import {
   InputGroup,
@@ -29,10 +28,12 @@ import { groupByQuarter, matchesProject } from "../lib/filter";
 import { ProjectThumbnail } from "../components/ProjectThumbnail";
 import { MemberStack } from "../components/MemberAvatars";
 import { ProjectCreateModal } from "../components/ProjectForm";
-import { ChipPicker } from "../components/ChipPicker";
+import { FacetButton } from "@/components/ui/facet-filter";
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import "./ProjectList.css";
+import "@/components/ui/group-collapse.css";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { PageHeader } from "@/components/ui/page-header";
-import { LiveNumber } from "@/components/ui/live-number";
 
 // 프로젝트(/projects) — Notion Projects DB의 프로젝트 백서 목록. 서버가 최신 분기순으로
 // 주고, 화면은 분기별로 묶어 보여준다. 검색(기업·한줄설명·참여자·산업)과 분기·기술분류·내 프로젝트 필터는 메모리에서
@@ -81,7 +82,7 @@ export function ProjectList() {
           setError(
             e instanceof ApiClientError || e instanceof ProjectsApiError
               ? e.message
-              : "프로젝트 목록을 불러오지 못했습니다.",
+              : "프로젝트 목록을 불러오지 못했어요.",
           );
         }
       }
@@ -89,17 +90,17 @@ export function ProjectList() {
   }, [session]);
 
   // 서버가 이미 최신 분기순으로 정렬해서 주므로 등장 순서가 곧 분기 순서다.
-  const quarterOptions = useMemo(
-    () => unique((projects ?? []).map((p) => p.quarter)),
-    [projects],
-  );
-  const technologyOptions = useMemo(
-    () =>
-      unique((projects ?? []).flatMap((p) => p.technology)).sort((a, b) =>
-        a.localeCompare(b, "ko"),
-      ),
-    [projects],
-  );
+  const count = (values: (string | null)[]) => (value: string) => values.filter((v) => v === value).length;
+  const quarterOptions = useMemo(() => {
+    const all = (projects ?? []).map((p) => p.quarter);
+    return unique(all).map((q) => ({ value: q, label: q, count: count(all)(q) }));
+  }, [projects]);
+  const technologyOptions = useMemo(() => {
+    const all = (projects ?? []).flatMap((p) => p.technology);
+    return unique(all)
+      .sort((a, b) => a.localeCompare(b, "ko"))
+      .map((t) => ({ value: t, label: t, count: count(all)(t) }));
+  }, [projects]);
   const hasMine = useMemo(
     () => (projects ?? []).some((p) => p.isMine),
     [projects],
@@ -129,7 +130,7 @@ export function ProjectList() {
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "프로젝트 목록을 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "프로젝트 목록을 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Button onClick={() => void signOut()}>로그아웃</Button>
             </AlertDescription>
@@ -145,7 +146,6 @@ export function ProjectList() {
         <PageHeader
           eyebrow="DH"
           title="프로젝트"
-          subtitle={<>그핵 프로젝트 백서 · <LiveNumber value={projects.length} unit="건" /></>}
           actions={
             canCreate && (
               <Button type="primary" icon={<PlusIcon className="size-3.5" />} onClick={() => setCreating(true)}>
@@ -161,10 +161,22 @@ export function ProjectList() {
           />
         )}
 
+        {/* 그핵드인처럼 제목 아래 탭 줄: 전체 · 내 프로젝트(참여한 게 있을 때). */}
+        <TabBar indicator="projects" label="프로젝트 보기">
+          <TabBarItem active={!mineOnly} onClick={() => setMineOnly(false)}>
+            전체<span className="ds-tab-bar__total">{projects.length}</span>
+          </TabBarItem>
+          {hasMine && (
+            <TabBarItem active={mineOnly} onClick={() => setMineOnly(true)}>
+              내 프로젝트<span className="ds-tab-bar__total">{projects.filter((p) => p.isMine).length}</span>
+            </TabBarItem>
+          )}
+        </TabBar>
+
         {hasLocked && (
           <p className="project-access-note text-muted-foreground">
             <LockIcon size="1em" /> 백서는 내부 문서라 내가 참여한 프로젝트만 볼 수
-            있습니다. 다른 프로젝트는 홈페이지 공개 소개와 개요를 볼 수 있어요.
+            있어요. 다른 프로젝트는 홈페이지 공개 소개와 개요를 볼 수 있어요.
           </p>
         )}
 
@@ -181,30 +193,18 @@ export function ProjectList() {
               <SearchIcon size="1em" style={{ color: "var(--ds-gray-600)" }} />
             </InputGroupAddon>
           </InputGroup>
-          <div className="project-filter">
-            <ChipPicker
-              placeholder="분기"
-              value={quarters}
-              onChange={setQuarters}
-              options={quarterOptions.map((q) => ({ value: q, label: q }))}
-            />
-          </div>
-          <div className="project-filter">
-            <ChipPicker
-              placeholder="기술분류"
-              value={technologies}
-              onChange={setTechnologies}
-              options={technologyOptions.map((t) => ({ value: t, label: t }))}
-            />
-          </div>
-          {hasMine && (
-            <label className="inline-flex items-center gap-2">
-              <Checkbox
-                checked={mineOnly}
-                onCheckedChange={(checked) => setMineOnly(checked === true)}
-              />
-              내 프로젝트만
-            </label>
+          <FacetButton label="분기" options={quarterOptions} selected={quarters} onChange={setQuarters} />
+          <FacetButton label="기술분류" options={technologyOptions} selected={technologies} onChange={setTechnologies} />
+          {quarters.length + technologies.length > 0 && (
+            <Button
+              type="link"
+              onClick={() => {
+                setQuarters([]);
+                setTechnologies([]);
+              }}
+            >
+              초기화
+            </Button>
           )}
         </div>
 
@@ -215,14 +215,17 @@ export function ProjectList() {
             </EmptyHeader>
           </Empty>
         ) : (
-          groups.map((group) => (
-            <section key={group.quarter ?? "none"} className="project-quarter">
-              <h2 className="project-quarter-title">
-                {group.label}
-                <span className="project-quarter-count">
-                  {group.projects.length}건
+          // 그핵드인 기수 묶음처럼 분기마다 접었다 펼 수 있다(처음엔 전부 펼침).
+          <Accordion type="multiple" className="cohort-collapse" defaultValue={groups.map((g) => g.quarter ?? "none")}>
+          {groups.map((group) => (
+            <AccordionItem key={group.quarter ?? "none"} value={group.quarter ?? "none"} className="border-b-0">
+              <AccordionTrigger className="cohort-collapse-header">
+                <span className="cohort-heading">
+                  {group.label}
+                  <span className="cohort-count">{group.projects.length}건</span>
                 </span>
-              </h2>
+              </AccordionTrigger>
+              <AccordionContent>
               <div className="project-grid">
                 {group.projects.map((p) => (
                   <ProjectCard
@@ -234,8 +237,10 @@ export function ProjectList() {
                   />
                 ))}
               </div>
-            </section>
-          ))
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+          </Accordion>
         )}
       </main>
     </AppShell>
@@ -298,7 +303,7 @@ export function ProjectCard({
               !project.canRead && (
                 <span
                   className="project-card-lock"
-                  title="백서는 참여자만 볼 수 있습니다"
+                  title="백서는 참여자만 볼 수 있어요"
                 >
                   <LockIcon size="1em" /> 공개 소개만
                 </span>

@@ -38,7 +38,7 @@ export function PipelineValves({
       key.current = null;
       await reload();
     } catch (failure) {
-      onError(failure instanceof Error ? failure.message : "바꾸지 못했습니다.");
+      onError(failure instanceof Error ? failure.message : "바꾸지 못했어요.");
     } finally {
       setBusy(false);
     }
@@ -87,7 +87,6 @@ export function PipelineValves({
       <div className="uw-ops-section-head">
         <div>
           <h2 id="uw-ops-valves-title">대협봇 파이프라인</h2>
-          <p>수집과 조사는 보류할 수 있습니다. 자동 제외는 비용이 없어 늘 돕니다. 보류해도 이미 쌓인 후보와 진행 중인 조사는 그대로입니다.</p>
         </div>
         {!summary.pipelineEnabled && <WorkspaceStatus tone="neutral">서버 일정 꺼짐 · 활성화되면 시작</WorkspaceStatus>}
       </div>

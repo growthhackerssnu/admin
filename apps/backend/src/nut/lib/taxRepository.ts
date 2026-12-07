@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { allContractNumbers, vatForecast, withholdingForecast } from "./contracts";
 import { toPayMethod, type PayMethod } from "./payMethod";
-import { guessOverseas, withCurrentBucket } from "./financeRepository";
+import { guessOverseas, SERVICE_BUCKET, withCurrentBucket } from "./financeRepository";
 
 // 세금 탭. 회계연도(사업연도)는 12월 1일 ~ 11월 30일이라 운영팀 반기와 다르다.
 // 회계연도 N = (N-1)년 12월 1일 ~ N년 11월 30일. 계산은 모든 반기의 회계 행을 날짜로 모아서 한다.
@@ -50,13 +50,15 @@ export function accountOf(row: { type: string; taxClass: string; bucket: string;
   if (row.type === "income") {
     if (row.taxClass !== "taxable_gain") return null; // 비과세 수익(법인화 전 돈 등)은 손익에 안 넣는다
     if (/이자|캐시백/.test(row.detail)) return { code: "131", name: "이자수익" };
+    // 학회원 벌금(출석·퀘스트): 용역의 대가가 아니라 회칙 위반에 따른 돈이라 매출이 아닌 영업외수익이고 부가세도 없다.
+    if (/벌금/.test(row.bucket) || /벌금/.test(row.detail)) return { code: "172", name: "위약금·보상금·배상금수익" };
     return { code: "025", name: "국내기타매출(용역매출)" };
   }
   if (row.taxClass === "tax") return { code: "090", name: "세금과공과" };
   if (row.contractId || /용역비/.test(row.detail)) return { code: "220", name: "인적용역비" };
   if (/택시/.test(row.detail)) return { code: "080", name: "여비교통비" };
   if (/알럼나이/.test(row.bucket)) return { code: "085", name: "기업업무추진비" };
-  if (/G-SUITE|Slack|기술 지원비|수주 진행/i.test(row.bucket)) {
+  if (SERVICE_BUCKET.test(row.bucket)) {
     // 청구서에서 국내·해외를 골랐으면 그걸 쓰고, 아니면 내용으로 추정한다.
     const foreign = row.overseas ?? guessOverseas(row.detail, row.bucket);
     return foreign ? { code: "106", name: "해외지급수수료" } : { code: "105", name: "국내지급수수료" };
@@ -68,6 +70,10 @@ export function accountOf(row: { type: string; taxClass: string; bucket: string;
 // 매입세액 공제가 안 되는 지출: 택시(여객운송업, 부가가치세법 시행령 제88조⑤), 기업업무추진비(법 제39조①6),
 // 해외 서비스(세금계산서 없음).
 const NO_INPUT_TAX = new Set(["080", "085", "106"]);
+/** 부가세 과세 매출(표준손익계산서 025)인 수입. 이자·벌금 같은 영업외수익은 부가세가 없다. */
+export const isVatSale = (row: { taxClass: string; bucket?: string; detail?: string; contractId?: string | null }) =>
+  accountOf({ type: "income", taxClass: row.taxClass, bucket: row.bucket ?? "", detail: row.detail ?? "", contractId: row.contractId })?.code === "025";
+
 export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string; overseas?: boolean }) =>
   row.taxClass === "tax_deductible_expense" &&
   !NO_INPUT_TAX.has(accountOf({ type: "expense", taxClass: row.taxClass, bucket: row.bucket ?? "", detail: row.detail ?? "", overseas: row.overseas })?.code ?? "") &&
@@ -88,7 +94,7 @@ export function vatToExclude(
   included: boolean,
   manualInputTax?: number,
 ) {
-  const receipts = rows.filter((row) => row.taxClass === "taxable_gain").reduce((total, row) => total + row.income, 0);
+  const receipts = rows.filter(isVatSale).reduce((total, row) => total + row.income, 0);
   return {
     output: included ? receipts - Math.round(receipts / 1.1) : 0,
     input: manualInputTax ?? autoInputTax(rows).tax,
@@ -371,7 +377,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
       taxInvoice: claim?.taxInvoice,
       detail: row.detail,
       bucket: row.bucket,
-      overseas: claim?.overseas ?? undefined,
+      overseas: claim?.overseas ?? row.overseas ?? undefined,
     };
   };
   const inFyIds = new Set(inFy.map((entry) => entry.id));
@@ -384,7 +390,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
       return date >= TAX_START && date >= period.start && date <= period.end;
     });
   const vatNumbers = (key: string, rows: typeof entries) => {
-    const receipts = sum(rows, "taxable_gain", "income");
+    const receipts = rows.filter((row) => row.type === "income" && isVatSale(row)).reduce((total, row) => total + toNumber(row.income), 0);
     const included = (stored.get(`vat:${key}:vat-included`) ?? 1) === 1;
     const supply = included ? Math.round(receipts / 1.1) : receipts;
     const outputTax = Math.round(supply * 0.1);
@@ -437,7 +443,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
       due: schedule.due,
       prelim,
       // 매출(세금계산서 발급 확인용)과 매입세액 공제 대상 지출(내려받기용).
-      salesRows: rows.filter((row) => row.taxClass === "taxable_gain").map(listed),
+      salesRows: rows.filter((row) => row.type === "income" && isVatSale(row)).map(listed),
       inputRows: rows.filter((row) => inputTaxEligible(inputTaxRow(row))).map(listed),
       // 매입 증빙 확인용: 이 기의 손금 지출 전부(증빙이 없어 공제에서 빠진 것 포함).
       expenseRows: rows.filter((row) => row.taxClass === "tax_deductible_expense").map(listed),
@@ -541,7 +547,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
       amount: toNumber(entry.income) || toNumber(entry.expense),
       taxClass: entry.taxClass,
       // 표준손익계산서 계정과, 매입세액 공제 대상인지(부가세 기간 안의 거래만).
-      account: accountOf({ ...entry, overseas: claimByLedger.get(entry.id)?.overseas }),
+      account: accountOf({ ...entry, overseas: claimByLedger.get(entry.id)?.overseas ?? entry.overseas }),
       vatEligible: dateOnly(entry.transactionDate) >= TAX_START && inputTaxEligible(inputTaxRow(entry)),
     })),
   };

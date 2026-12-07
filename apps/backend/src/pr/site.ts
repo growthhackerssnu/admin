@@ -45,10 +45,10 @@ export type SiteSettings = { hiddenProjects: string[]; hiddenPeople: string[]; t
 // 직책이 있는 사람을 이 순서로 맨 앞에(ghsnu.com MEMBERS와 같은 순서).
 // 값은 노션 "직책" 그대로(portal/lib/notionOpsRoles.ts의 NOTION_POSITION).
 const POSITION_ORDER = ["회장", "부회장", "총무/내부운영팀장", "대외협력팀장", "HR팀장", "교육팀장", "PR팀장"];
-// 홈페이지에 보이는 직책: 노션 "직책"의 앞부분. 16기까지는 총무를 "내부운영팀장"이라 불렀다.
+// 홈페이지에 보이는 직책: 노션 "직책"의 앞부분. 17기까지는 총무를 "내부운영팀장"이라 불렀다.
 export function publicTitle(cohort: number, position: string | null): string | null {
   const title = position?.split("/")[0]!.trim() || null;
-  return title === "총무" && cohort < 17 ? "내부운영팀장" : title;
+  return title === "총무" && cohort < 18 ? "내부운영팀장" : title;
 }
 
 const positionRank = (position: string | null) => {

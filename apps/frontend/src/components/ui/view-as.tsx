@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Eye, UserSearch } from "lucide-react";
-import { getViewAs, setViewAs, VIEW_AS_OPTIONS, viewAsLabel } from "@/lib/viewAs";
+import { getViewAs, setViewAs, VIEW_AS_OPTIONS, viewAsLabel, viewAsPhoto } from "@/lib/viewAs";
 import { useSession } from "@/lib/useSession";
 import { listViewAsMembers, OPS_ROLE_LABEL, type AdminMember } from "@/portal/lib/api";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./command";
 import { RoundAvatar } from "./person-avatar";
+import { Spinner } from "./spinner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,21 +52,26 @@ export function MemberPicker({ open, onOpenChange }: { open: boolean; onOpenChan
       .sort((a, b) => Number(b.cohort ?? 0) - Number(a.cohort ?? 0) || a.displayName.localeCompare(b.displayName, "ko")),
   }));
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="특정 회원으로 보기" description="그 회원의 이름·직책·참여 프로젝트 그대로 봅니다">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="특정 회원으로 보기" description="그 회원의 이름·직책·참여 프로젝트 그대로 봐요">
       <CommandInput placeholder="이름, 기수, 직책으로 찾기" />
       <CommandList className="max-h-[60vh]">
-        <CommandEmpty>{error ?? (members ? "맞는 회원이 없습니다." : "불러오는 중…")}</CommandEmpty>
+        <CommandEmpty>{error ?? (members ? "맞는 회원이 없어요." : <Spinner aria-label="불러오는 중" className="mx-auto" />)}</CommandEmpty>
         {groups.map(
           (group) =>
             group.items.length > 0 && (
               <CommandGroup key={group.role} heading={ROLE_NAME[group.role]}>
                 {group.items.map((m) => {
-                  const roles = m.opsRoles.map((r) => OPS_ROLE_LABEL[r.opsRole]).join(" · ");
+                  // 팀장이면 같은 팀 팀원은 빼고 보여준다.
+                  const led = m.opsRoles.filter((r) => r.opsRole.endsWith("_lead")).map((r) => r.opsRole.replace("_lead", ""));
+                  const roles = m.opsRoles
+                    .filter((r) => !(r.opsRole.endsWith("_member") && led.includes(r.opsRole.replace("_member", ""))))
+                    .map((r) => OPS_ROLE_LABEL[r.opsRole])
+                    .join(" · ");
                   return (
                     <CommandItem
                       key={m.id}
                       value={`${m.displayName} ${m.cohort ?? ""}기 ${roles} ${m.email}`}
-                      onSelect={() => setViewAs(`member:${m.id}`, memberLabel(m))}
+                      onSelect={() => setViewAs(`member:${m.id}`, memberLabel(m), m.photo)}
                     >
                       <RoundAvatar src={m.photo} size={24} name={m.displayName} />
                       <span className="view-as-member">
@@ -103,7 +109,7 @@ export function ViewAsSubMenu({ onPickMember }: { onPickMember: () => void }) {
           <UserSearch aria-hidden />
           <span className="view-as-option">
             <strong>특정 회원으로 보기…</strong>
-            <small>액팅·알럼나이 중 한 명을 골라 그 사람으로 봅니다</small>
+            <small>액팅·알럼나이 중 한 명을 골라 그 사람으로 봐요</small>
           </span>
         </DropdownMenuItem>
       </DropdownMenuSubContent>
@@ -114,18 +120,31 @@ export function ViewAsSubMenu({ onPickMember }: { onPickMember: () => void }) {
 /** 다른 권한으로 보는 중이면 화면 아래에 늘 떠서, 바꾸거나 끝낼 수 있게 한다. */
 export function ViewAsBar() {
   const current = getViewAs();
+  // 진짜 계정이 마스터면 'master로 돌아가기'.
+  const session = useSession();
+  const back = session?.user.email?.startsWith("master@") ? "master" : "admin";
   const [picking, setPicking] = useState(false);
   if (!current) return null;
+  const member = current.startsWith("member:");
+  const photo = member ? viewAsPhoto() : null;
+  // 한 줄 알약: [사진] 이름(으)로 보는 중 · 저장하면 실제 데이터가 바뀌어요 | 바꾸기 | master로 돌아가기
   return (
     <div className="view-as-bar" role="status">
-      <Eye size={16} aria-hidden />
-      <span>
+      {member ? (
+        <RoundAvatar src={photo} name={viewAsLabel(current)} size={28} />
+      ) : (
+        <span className="view-as-bar__eye">
+          <Eye size={15} aria-hidden />
+        </span>
+      )}
+      <span className="view-as-bar__text">
         <strong>{viewAsLabel(current)}</strong>
-        {current.startsWith("member:") ? "(으)로 보는 중 — 저장하면 그 사람 이름으로 실제 데이터가 바뀝니다" : " 권한으로 보는 중 — 저장하면 실제 데이터가 바뀝니다"}
+        {member ? "(으)로 보는 중" : " 권한으로 보는 중"}
+        <small>저장하면 실제 데이터가 바뀌어요</small>
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button">바꾸기</button>
+          <button type="button" className="view-as-bar__ghost">바꾸기</button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" className="z-[1101]">
           <DropdownMenuRadioGroup value={current} onValueChange={(value) => setViewAs(value)}>
@@ -143,8 +162,8 @@ export function ViewAsBar() {
         </DropdownMenuContent>
       </DropdownMenu>
       <MemberPicker open={picking} onOpenChange={setPicking} />
-      <button type="button" onClick={() => setViewAs(null)}>
-        admin으로 돌아가기
+      <button type="button" className="view-as-bar__back" onClick={() => setViewAs(null)}>
+        {back}로 돌아가기
       </button>
     </div>
   );

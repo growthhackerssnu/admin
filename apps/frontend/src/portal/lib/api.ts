@@ -34,7 +34,7 @@ async function request<T>(
   } catch {
     throw new ApiClientError(
       "NETWORK",
-      "서버에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.",
+      "서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.",
       { retryable: true },
     );
   }
@@ -45,7 +45,7 @@ async function request<T>(
     throw new ApiClientError(
       err?.code ?? "UNREACHABLE",
       err?.message ??
-        `서버에 연결하지 못했습니다(HTTP ${res.status}). 관리자에게 문의하세요.`,
+        `서버에 연결하지 못했어요(HTTP ${res.status}). 관리자에게 문의하세요.`,
       { fieldErrors: err?.fieldErrors, retryable: err?.retryable ?? true },
     );
   }
@@ -161,6 +161,8 @@ export interface AdminMember {
   active: boolean;
   createdAt: string;
   lastLoginAt: string | null;
+  /** 관리자 계정이라 이 사람(마스터가 아님)은 바꿀 수 없다. */
+  locked: boolean;
 }
 
 // role과 운영팀 직책은 같이 바뀐다 — alumni가 되면 직책은 사라진다.
@@ -172,8 +174,25 @@ export type RoleChange =
   | { role: "acting"; addTeams: OpsRole[]; removeTeams: OpsRole[] }
   | { role: "alumni" };
 
+export interface MemberActivity {
+  id: string;
+  type: "page_view" | "action";
+  path: string;
+  label: string | null;
+  at: string;
+}
+
+// 회원 활동 기록(최신순 200개씩). 마스터만.
+export function listMemberActivity(token: string, memberId: string, before?: string) {
+  const query = before ? `?before=${encodeURIComponent(before)}` : "";
+  return request<{ items: MemberActivity[]; nextBefore: string | null }>(
+    `/api/v1/admin/members/${encodeURIComponent(memberId)}/events${query}`,
+    { token },
+  );
+}
+
 export function listAdminMembers(token: string) {
-  return request<{ items: AdminMember[]; nextCursor: string | null }>(
+  return request<{ items: AdminMember[]; nextCursor: string | null; canPromote?: boolean; canViewActivity?: boolean }>(
     "/api/v1/admin/members?limit=200",
     { token },
   );
@@ -199,6 +218,16 @@ export function changeMemberRole(
     token,
     headers: { "Idempotency-Key": idempotencyKey() },
     body: JSON.stringify({ memberIds, ...change }),
+  });
+}
+
+// 관리자로 올리기(마스터 계정만).
+export function promoteToAdmin(token: string, memberIds: string[]) {
+  return request<{ items: { id: string; role: string }[] }>("/api/v1/admin/members/promote", {
+    method: "POST",
+    token,
+    headers: { "Idempotency-Key": idempotencyKey() },
+    body: JSON.stringify({ memberIds }),
   });
 }
 

@@ -36,7 +36,7 @@ export async function exchangeCode(
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok)
-    throw new Error(payload?.error?.message ?? "슬랙 로그인에 실패했습니다.");
+    throw new Error(payload?.error?.message ?? "슬랙 로그인에 실패했어요.");
   return payload.data;
 }
 

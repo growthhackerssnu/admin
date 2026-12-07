@@ -133,8 +133,8 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
             onClick={async () => {
               const prepared = decided || Boolean(candidate.outreachId);
               const text = prepared
-                ? "이 기업을 미배정으로 돌려놓을까요? 준비한 수신자·메시지는 그대로 남고, 다음 배정 때 가장 먼저 다른 팀원에게 넘어갑니다. 예약 발송이 있으면 취소됩니다."
-                : "이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있습니다.";
+                ? "이 기업을 미배정으로 돌려놓을까요? 준비한 수신자·메시지는 그대로 남고, 다음 배정 때 가장 먼저 다른 팀원에게 넘어가요. 예약 발송이 있으면 취소돼요."
+                : "이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있어요.";
               if (await askUnassign(text, "미배정으로 돌리기", "돌려놓기")) void change(candidate, { type: "unassign" });
             }}>
             미배정으로 돌리기
@@ -263,13 +263,13 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
               <span className="uw-item-head"><strong>{candidate.name}</strong>{candidate.resend && <WorkspaceStatus>재전송</WorkspaceStatus>}<StatusBadge candidate={candidate} /></span>
               <span className="uw-item-meta"><span className="uw-item-summary" title={candidate.summary}>{candidate.summary}</span>
                 {owner === "all" && <small className="uw-item-owner">{candidate.owner ? <PersonName name={candidate.owner.name} photo={candidate.owner.photo} size={16} /> : "미배정"}</small>}</span></button>)}
-              {loadingRest && owner === "all" && <p className="uw-empty" role="status">다른 담당자의 기업을 불러오는 중…</p>}
+              {loadingRest && owner === "all" && <LoadingScreen inline />}
               {!visible.length && !(loadingRest && owner === "all") && <p className="uw-empty">{candidates.length === 0 && !loadingRest
-                ? "아직 수집된 기업이 없어요. 수집·조사가 완료되면 이 목록에 표시돼요."
+                ? "아직 수집된 기업이 없어요."
                 : owner === "mine" && !candidates.some((candidate) => candidate.owner?.id === actor.id)
-                  ? "내게 배정된 기업이 없어요. 전체 담당 필터에서 다른 기업을 볼 수 있어요."
+                  ? "내게 배정된 기업이 없어요."
                   : status === "in_review"
-                    ? "검토 중인 기업이 없어요. 상태 필터를 '전체 단계'로 바꾸면 판단을 마친 기업도 볼 수 있어요."
+                    ? "검토 중인 기업이 없어요."
                     : "조건에 맞는 기업이 없어요."}</p>}</div>
           </aside>
   );

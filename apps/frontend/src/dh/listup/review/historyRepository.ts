@@ -415,7 +415,7 @@ export class PreviewHistoryRepository implements HistoryRepository {
     try {
       localStorage.setItem(`${this.storageKey}:pipeline`, JSON.stringify(overrides));
     } catch {
-      throw new Error("브라우저에 저장하지 못했습니다.");
+      throw new Error("브라우저에 저장하지 못했어요.");
     }
   }
   async execute(
@@ -427,14 +427,14 @@ export class PreviewHistoryRepository implements HistoryRepository {
     let company = data.companies.find((c) => c.id === companyId);
     if (command.type === "project" && command.newCompany) {
       if (!data.canManage)
-        throw new Error("팀장·관리자만 프로젝트를 등록할 수 있습니다.");
+        throw new Error("팀장·관리자만 프로젝트를 등록할 수 있어요.");
       if (!command.newCompany.name.trim())
         throw new Error("기업명을 입력해주세요.");
       if (
         data.companies.some((c) => c.name === command.newCompany!.name.trim())
       )
         throw new Error(
-          "같은 이름의 기업이 있습니다. 기존 기업을 선택해주세요.",
+          "같은 이름의 기업이 있어요. 기존 기업을 선택해주세요.",
         );
       company = base(
         crypto.randomUUID(),
@@ -444,10 +444,10 @@ export class PreviewHistoryRepository implements HistoryRepository {
       company.contacts = [];
       data.companies.push(company);
     }
-    if (!company) throw new Error("기업을 찾을 수 없습니다.");
+    if (!company) throw new Error("기업을 찾을 수 없어요.");
     if (command.type === "project") {
       if (!data.canManage)
-        throw new Error("팀장·관리자만 프로젝트를 수정할 수 있습니다.");
+        throw new Error("팀장·관리자만 프로젝트를 수정할 수 있어요.");
       const p = command.project;
       if (
         !p.title.trim() ||
@@ -460,13 +460,13 @@ export class PreviewHistoryRepository implements HistoryRepository {
         throw new Error("올바른 자료 링크를 입력해주세요.");
       const i = company.projects.findIndex((item) => item.id === p.id);
       if (i >= 0 && company.projects[i].version !== p.version)
-        throw new Error("프로젝트가 변경되었습니다. 다시 확인해주세요.");
+        throw new Error("프로젝트가 변경되었어요. 다시 확인해주세요.");
       if (p.sourceOutreachId) {
         const source = company.sends.find(
           (s) => s.id === p.sourceOutreachId && s.outcome === "won",
         );
         if (!source || `${p.year}-Q${p.quarter}` !== source.quarter)
-          throw new Error("수주 기록의 기업·진행 분기와 일치해야 합니다.");
+          throw new Error("수주 기록의 기업·진행 분기와 일치해야 해요.");
         if (
           company.projects.some(
             (existing) =>
@@ -474,7 +474,7 @@ export class PreviewHistoryRepository implements HistoryRepository {
               existing.sourceOutreachId === p.sourceOutreachId,
           )
         )
-          throw new Error("이 수주 기록의 프로젝트가 이미 등록되어 있습니다.");
+          throw new Error("이 수주 기록의 프로젝트가 이미 등록되어 있어요.");
       }
       const saved = { ...p, version: p.version + 1 };
       if (i < 0) company.projects.push(saved);
@@ -487,9 +487,9 @@ export class PreviewHistoryRepository implements HistoryRepository {
         ...company.sends,
         ...(company.work?.sent ? [company.work.sent] : []),
       ].filter((s) => sendOutreachId(s) === command.outreachId);
-      if (!targets.length) throw new Error("발송 기록을 찾을 수 없습니다.");
+      if (!targets.length) throw new Error("발송 기록을 찾을 수 없어요.");
       if (!canRecordReply(targets[0], company, data.actor, data.canManage))
-        throw new Error("담당자와 팀장·관리자만 회신 상태를 기록할 수 있습니다.");
+        throw new Error("담당자와 팀장·관리자만 회신 상태를 기록할 수 있어요.");
       const problem = replyTransitionError(targets[0].outcome, command);
       if (problem) throw new Error(problem);
       const saved = replyRecordBody(command);
@@ -507,7 +507,7 @@ export class PreviewHistoryRepository implements HistoryRepository {
       if (company.work?.sent && targets.includes(company.work.sent))
         company.work.version++;
     } else if (command.type === "start") {
-      if (!data.round) throw new Error("현재 수주 분기가 설정되지 않았습니다.");
+      if (!data.round) throw new Error("현재 수주 분기가 설정되지 않았어요.");
       if (!company.work)
         company.work = {
           id: crypto.randomUUID(),
@@ -522,12 +522,12 @@ export class PreviewHistoryRepository implements HistoryRepository {
     } else {
       const work = company.work;
       if (!work || work.owner.id !== data.actor.id)
-        throw new Error("본인 담당 작업만 변경할 수 있습니다.");
+        throw new Error("본인 담당 작업만 변경할 수 있어요.");
       if (work.version !== version)
-        throw new Error("작업이 변경되었습니다. 다시 확인해주세요.");
-      if (work.sent) throw new Error("이번 회차 발송을 마쳤습니다.");
+        throw new Error("작업이 변경되었어요. 다시 확인해주세요.");
+      if (work.sent) throw new Error("이번 회차 발송을 마쳤어요.");
       if (!data.round || work.roundId !== data.round.id)
-        throw new Error("종료 회차의 수정 정책은 아직 정해지지 않았습니다.");
+        throw new Error("종료 회차의 수정 정책은 아직 정해지지 않았어요.");
       if (command.type === "purpose") {
         work.purpose = command.purpose.trim();
         if (work.draft) work.draft.contextMatches = false;
@@ -596,7 +596,7 @@ export class PreviewHistoryRepository implements HistoryRepository {
           !command.subject.trim() ||
           !command.body.trim()
         )
-          throw new Error("현재 근거에 맞는 초안과 제목·본문이 필요합니다.");
+          throw new Error("현재 근거에 맞는 초안과 제목·본문이 필요해요.");
         work.draft = {
           ...work.draft,
           subject: command.subject,
@@ -629,7 +629,7 @@ export class PreviewHistoryRepository implements HistoryRepository {
     try {
       localStorage.setItem(this.storageKey, JSON.stringify(data));
     } catch {
-      throw new Error("브라우저에 저장하지 못했습니다. 입력은 유지됩니다.");
+      throw new Error("브라우저에 저장하지 못했어요. 입력은 유지돼요.");
     }
     return data;
   }
@@ -637,9 +637,9 @@ export class PreviewHistoryRepository implements HistoryRepository {
 export const unavailableHistoryRepository: HistoryRepository = {
   mode: "unavailable",
   load: async () => {
-    throw new Error("연락·협업 이력 API 연결을 준비 중입니다.");
+    throw new Error("연락·협업 이력 API 연결을 준비 중이에요.");
   },
   execute: async () => {
-    throw new Error("이력 API가 연결되지 않았습니다.");
+    throw new Error("이력 API가 연결되지 않았어요.");
   },
 };

@@ -127,7 +127,7 @@ function Deadlines({ items }: { items: TaxDeadline[] }) {
     .filter((item) => daysLeft(item.date, now) !== null)
     .sort((a, b) => a.date.localeCompare(b.date));
   if (!upcoming.length)
-    return <p className="nut-hint">이 화면의 신고 기한은 모두 지났습니다.</p>;
+    return <p className="nut-hint">이 화면의 신고 기한은 모두 지났어요.</p>;
   return (
     <ul className="nut-deadlines" aria-label="다가오는 기한">
       {upcoming.map((item, index) => (
@@ -169,7 +169,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
       setTax(await fetchTax(fy));
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "세금 정보를 불러오지 못했습니다.",
+        err instanceof Error ? err.message : "세금 정보를 불러오지 못했어요.",
       );
     }
   }, []);
@@ -181,10 +181,10 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     if (!tax) return;
     try {
       setTax(await saveTaxInput(tax.fiscalYear, key, value));
-      toast.success("저장했습니다.");
+      toast.success("저장했어요.");
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "저장하지 못했습니다.",
+        err instanceof Error ? err.message : "저장하지 못했어요.",
       );
     }
   }
@@ -194,7 +194,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     if (
       await run(
         () => ledgerApi.update(id, { taxClass }),
-        "세금 분류를 바꿨습니다.",
+        "세금 분류를 바꿨어요.",
       )
     )
       await load(tax.fiscalYear);
@@ -206,8 +206,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
       await run(
         () => claimApi.setTaxInvoice(claimId, value),
         value
-          ? "세금계산서·지출증빙을 받은 것으로 표시했습니다."
-          : "세금계산서·지출증빙 표시를 해제했습니다.",
+          ? "세금계산서·지출증빙을 받은 것으로 표시했어요."
+          : "세금계산서·지출증빙 표시를 해제했어요.",
       )
     )
       await load(tax.fiscalYear);
@@ -217,7 +217,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     if (
       await run(
         () => claimApi.setOverseas(claimId, value),
-        value ? "해외 서비스로 표시했습니다." : "국내 서비스로 표시했습니다.",
+        value ? "해외 서비스로 표시했어요." : "국내 서비스로 표시했어요.",
       )
     )
       await load(tax.fiscalYear);
@@ -267,8 +267,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             <div>
               <h2 id="balance">표준재무상태표 ({tax.range.end} 기준)</h2>
               <p className="nut-panel__sub">
-                홈택스 화면의 같은 이름 칸에 옮겨 적으세요. 여기 없는 칸은 비워 둡니다.
-                사업연도 종료일 기준이고, 현금은 그날 거래 내역의 잔액입니다.
+                홈택스 화면의 같은 이름 칸에 옮겨 적으세요. 여기 없는 칸은 비워 둬요.
+                사업연도 종료일 기준이고, 현금은 그날 거래 내역의 잔액이에요.
               </p>
             </div>
             <Button
@@ -310,7 +310,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           </dl>
           <p className="nut-hint">
             법인화 전 이월액은 주식이 아니므로 자본잉여금의 직접기재 칸에 이름을
-            적어 넣습니다(그런 칸이 없으면 보통주자본금 335). 결손금은 마이너스로 적습니다.
+            적어 넣어요(그런 칸이 없으면 보통주자본금 335). 결손금은 마이너스로 적어요.
           </p>
         </section>
 
@@ -319,8 +319,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             <div>
               <h2 id="income-statement">표준손익계산서</h2>
               <p className="nut-panel__sub">
-                홈택스 화면의 코드 칸에 옮겨 적으세요. 부가세를 뺀 금액입니다. 여기 없는
-                칸은 비워 둡니다. 계정은 예산 항목과 내용으로 나눈 것이라 이상하면 분류를
+                홈택스 화면의 코드 칸에 옮겨 적으세요. 부가세를 뺀 금액이에요. 여기 없는
+                칸은 비워 둬요. 계정은 예산 항목과 내용으로 나눈 것이라 이상하면 분류를
                 확인하세요.
               </p>
             </div>
@@ -427,10 +427,10 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             </div>
           </dl>
           <p className="nut-hint">
-            수익·비용은 부가세를 뺀 공급가액 기준입니다. 공제받지 못하는
-            매입세액은 비용에 그대로 둡니다. 비과세 수익{" "}
+            수익·비용은 부가세를 뺀 공급가액 기준이에요. 공제받지 못하는
+            매입세액은 비용에 그대로 둬요. 비과세 수익{" "}
             <LiveNumber>{money(tax.totals.nonTaxableGains)}</LiveNumber>, 손금불산입 비용{" "}
-            <LiveNumber>{money(tax.totals.nonDeductibleExpenses)}</LiveNumber>은 계산에서 뺐습니다.
+            <LiveNumber>{money(tax.totals.nonDeductibleExpenses)}</LiveNumber>은 계산에서 뺐어요.
           </p>
         </section>
 
@@ -440,7 +440,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <h2 id="classes">분류 확인 (구분경리)</h2>
               <p className="nut-panel__sub">
                 이 회계연도의 거래 <LiveNumber value={tax.entries.length} unit="건" />. 분류를 바꾸면 세금이
-                다시 계산됩니다. 다음 회계연도에 받을 돈이 미리 들어왔다면(예:
+                다시 계산돼요. 다음 회계연도에 받을 돈이 미리 들어왔다면(예:
                 12월분 11월 입금) 수입 행에서 &apos;선수금&apos;을 체크하세요.
               </p>
             </div>
@@ -497,8 +497,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           {card !== "all" && (
             <p className="nut-hint">
               {card === "missing"
-                ? "세금계산서·지출증빙을 못 받았거나(개인카드·계좌이체), 개인카드인데 영수증 스레드가 없거나, 청구서 없이 직접 적어 증빙을 모르는 지출입니다."
-                : "청구서로 들어온 지출만 결제 수단을 압니다. 직접 적은 거래는 '전체'에서 보입니다."}
+                ? "세금계산서·지출증빙을 못 받았거나(개인카드·계좌이체), 개인카드인데 영수증 스레드가 없거나, 청구서 없이 직접 적어 증빙을 모르는 지출이에요."
+                : "청구서로 들어온 지출만 결제 수단을 알아요. 직접 적은 거래는 '전체'에서 보여요."}
             </p>
           )}
           <ul className="nut-list">
@@ -744,8 +744,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             </div>
           </dl>
           <p className="nut-hint">
-            예정신고·예정고지로 이미 낸 세액은 확정신고 때 뺍니다. 세금 계산
-            시작일({dotted(tax.taxStart)}) 전 거래는 넣지 않습니다.
+            예정신고·예정고지로 이미 낸 세액은 확정신고 때 빼요. 세금 계산
+            시작일({dotted(tax.taxStart)}) 전 거래는 넣지 않아요.
           </p>
         </section>
 
@@ -756,7 +756,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <p className="nut-panel__sub">
                 <LiveNumber value={period.salesRows.length} unit="건" /> ·{" "}
                 <LiveNumber>{money(sum(period.salesRows))}</LiveNumber>. 과세 수익으로 분류한
-                입금입니다. 각 건에 전자세금계산서를 발급했는지 홈택스 발급
+                입금이에요. 각 건에 전자세금계산서를 발급했는지 홈택스 발급
                 목록과 맞추세요.
               </p>
             </div>
@@ -782,8 +782,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <h2 id="vat-evidence">매입 증빙</h2>
               <p className="nut-panel__sub">
                 이 기의 손금 지출 <LiveNumber value={period.expenseRows.length} unit="건" />. 법인카드 전표나
-                세금계산서·지출증빙이 있어야 매입세액을 공제받습니다. 받았으면
-                바로 체크하세요 — 매입세액이 다시 계산됩니다.
+                세금계산서·지출증빙이 있어야 매입세액을 공제받아요. 받았으면
+                바로 체크하세요 — 매입세액이 다시 계산돼요.
               </p>
             </div>
             <Button
@@ -856,7 +856,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           <Deadlines items={deadlines} />
         ) : (
           <p className="nut-hint">
-            이 회계연도에 적은 지급액이 없어 신고할 원천세가 없습니다. 외부
+            이 회계연도에 적은 지급액이 없어 신고할 원천세가 없어요. 외부
             강사·프리랜서에게 돈을 주면 지급한 달에 적으세요.
           </p>
         )}
@@ -867,8 +867,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <h2 id="wh-semiannual">반기별 납부</h2>
               <p className="nut-panel__sub">
                 직전 연도 상시고용인원 20명 이하이면 6월·12월에 관할 세무서에 신청해
-                승인받을 수 있습니다(소득세법 제128조②). 승인을 받았다면 켜세요 — 기한이
-                7월 10일·1월 10일로 바뀝니다.
+                승인받을 수 있어요(소득세법 제128조②). 승인을 받았다면 켜세요 — 기한이
+                7월 10일·1월 10일로 바뀌어요.
               </p>
             </div>
             <label className="nut-tax__toggle">
@@ -886,7 +886,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
         {w.legacy && (
           <Alert variant="warning" className="pr-12">
             <TriangleAlert aria-hidden />
-            <AlertTitle>예전에 회계연도 합계로 적은 지급액이 있습니다</AlertTitle>
+            <AlertTitle>예전에 회계연도 합계로 적은 지급액이 있어요</AlertTitle>
             <AlertDescription>
               사업소득 <LiveNumber>{money(w.legacy.business)}</LiveNumber>, 기타소득 <LiveNumber>{money(w.legacy.other)}</LiveNumber>. 원천세는 지급한 달마다 신고하므로 아래 달별로 나눠 적은 뒤 지우세요.
             </AlertDescription>
@@ -998,8 +998,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             <div>
               <h2 id="wh-statements">지급명세서 (지급한 해 기준)</h2>
               <p className="nut-panel__sub">
-                1년치 지급 내역을 다음 해 초에 냅니다(소득세법 제164조).
-                받는 사람별 내역은 지급할 때 받은 인적 사항으로 작성합니다.
+                1년치 지급 내역을 다음 해 초에 내요(소득세법 제164조).
+                받는 사람별 내역은 지급할 때 받은 인적 사항으로 작성해요.
               </p>
             </div>
           </header>
@@ -1049,9 +1049,9 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
       </div>
       <p className="nut-claims__intro">
         회계연도(사업연도)는 운영팀 반기와 달리 12월 1일부터 11월
-        30일까지입니다. 부가세 과세기간과 원천세는 달력 기준입니다.
+        30일까지예요. 부가세 과세기간과 원천세는 달력 기준이에요.
         {tax.range.start === tax.taxStart &&
-          ` 학회는 ${dotted(tax.taxStart)}부터 세금을 계산하므로 그 전 거래는 넣지 않습니다(법인카드로 낸 돈은 법인세 손금에 넣습니다).`}{" "}
+          ` 학회는 ${dotted(tax.taxStart)}부터 세금을 계산하므로 그 전 거래는 넣지 않아요(법인카드로 낸 돈은 법인세 손금에 넣어요).`}{" "}
         아래 금액과 기한은 계산을 돕기 위한 추정이며, 신고 전에 세무사와
         확인하세요.
       </p>

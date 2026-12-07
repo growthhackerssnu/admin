@@ -62,7 +62,7 @@ export function QueueAssignmentSettings({
       await action();
     } catch (failure) {
       setError(
-        failure instanceof Error ? failure.message : "요청에 실패했습니다.",
+        failure instanceof Error ? failure.message : "요청에 실패했어요.",
       );
     } finally {
       setBusy(false);
@@ -103,7 +103,6 @@ export function QueueAssignmentSettings({
         <div className="uw-ops-section-head">
           <div>
             <h2 id="uw-ops-queue-title">현재 검토 큐</h2>
-            <p>표에서 팀원을 고르면 배정 가능한 기업을 나눠 맡깁니다.</p>
           </div>
         </div>
         <dl className="uw-ops-metrics">
@@ -231,7 +230,7 @@ export function QueueAssignmentSettings({
               <h2 id="uw-ops-preview-title">배정 미리보기</h2>
               <p>
                 현재 배정 가능 <LiveNumber value={preview.eligibleCount} unit="건" /> 중{" "}
-                <LiveNumber value={preview.selectedCount} unit="건" />을 선택했습니다.
+                <LiveNumber value={preview.selectedCount} unit="건" />을 선택했어요.
               </p>
             </div>
           </div>
@@ -276,7 +275,7 @@ export function QueueAssignmentSettings({
                   confirmKey.current = null;
                   setPreview(null);
                   await reload();
-                  setNotice(`${preview.selectedCount}건을 배정했습니다.`);
+                  setNotice(`${preview.selectedCount}건을 배정했어요.`);
                 });
               }}
             >

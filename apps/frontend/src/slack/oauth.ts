@@ -26,7 +26,7 @@ export function signInWithSlack(): Promise<SlackSession> {
   if (!clientId)
     return Promise.reject(
       new Error(
-        "슬랙 백업 앱이 설정되지 않았습니다(VITE_SLACK_EXPORT_CLIENT_ID).",
+        "슬랙 백업 앱이 설정되지 않았어요(VITE_SLACK_EXPORT_CLIENT_ID).",
       ),
     );
   const state = crypto.randomUUID();
@@ -41,7 +41,7 @@ export function signInWithSlack(): Promise<SlackSession> {
   const popup = window.open(url, "gh-slack-login", "width=600,height=780");
   if (!popup)
     return Promise.reject(
-      new Error("팝업이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요."),
+      new Error("팝업이 차단되었어요. 이 사이트의 팝업을 허용해 주세요."),
     );
 
   return new Promise((resolve, reject) => {
@@ -49,7 +49,7 @@ export function signInWithSlack(): Promise<SlackSession> {
     const timer = setTimeout(
       () =>
         finish(() =>
-          reject(new Error("슬랙 로그인 시간이 지났습니다. 다시 시도하세요.")),
+          reject(new Error("슬랙 로그인 시간이 지났어요. 다시 시도하세요.")),
         ),
       5 * 60_000,
     );
@@ -65,7 +65,7 @@ export function signInWithSlack(): Promise<SlackSession> {
           reject(
             new Error(
               data.error === "access_denied"
-                ? "슬랙 로그인을 취소했습니다."
+                ? "슬랙 로그인을 취소했어요."
                 : `슬랙 로그인 실패: ${data.error}`,
             ),
           ),

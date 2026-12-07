@@ -80,13 +80,13 @@ export const backup = {
     } catch (e) {
       if (e instanceof SlackError && AUTH_ERRORS.has(e.code)) {
         backup.setSession(undefined);
-        set({ error: "슬랙 로그인이 만료되었습니다. 다시 로그인한 뒤 이어서 백업하세요. 받은 데이터는 저장되어 있습니다." });
+        set({ error: "슬랙 로그인이 만료되었어요. 다시 로그인한 뒤 이어서 백업하세요. 받은 데이터는 저장되어 있어요." });
       } else if ((e as DOMException).name === "AbortError") {
         set({ notice: "stopped" });
       } else if ((e as DOMException).name === "NotAllowedError") {
-        set({ error: "폴더 권한이 풀렸습니다. 폴더를 다시 열어 주세요." });
+        set({ error: "폴더 권한이 풀렸어요. 폴더를 다시 열어 주세요." });
       } else {
-        set({ error: `백업 중 오류: ${e instanceof Error ? e.message : String(e)}. 다시 누르면 이어서 합니다.` });
+        set({ error: `백업 중 오류: ${e instanceof Error ? e.message : String(e)}. 다시 누르면 이어서 해요.` });
       }
     } finally {
       abort = undefined;

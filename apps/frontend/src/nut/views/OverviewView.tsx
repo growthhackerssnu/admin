@@ -36,7 +36,7 @@ export default function OverviewView({
           <strong><LiveNumber>{money(data.carriedCash?.amount ?? data.currentCash)}</LiveNumber></strong>
           {data.carriedCash && (
             <small>
-              아직 시작 전인 반기라 {data.carriedCash.label} 잔액을 보여줍니다
+              아직 시작 전인 반기라 {data.carriedCash.label} 잔액을 보여줘요
             </small>
           )}
         </div>

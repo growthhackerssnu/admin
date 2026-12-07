@@ -1,5 +1,5 @@
 import { useState, type ClipboardEvent } from "react";
-import { CircleAlertIcon, PlusIcon, Trash2Icon, UsersIcon } from "lucide-react";
+import { CircleAlertIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import {
@@ -122,7 +122,7 @@ export function InviteMembersButton({ onDone }: { onDone?: () => void }) {
       setResults((await inviteMembers(session!.access_token, people)).results);
       onDone?.();
     } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : "초대하지 못했습니다.");
+      setError(e instanceof ApiClientError ? e.message : "초대하지 못했어요.");
     } finally {
       setBusy(false);
     }
@@ -137,11 +137,7 @@ export function InviteMembersButton({ onDone }: { onDone?: () => void }) {
         <DialogContent className="invite-dialog sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>회원 일괄 초대</DialogTitle>
-            <DialogDescription>
-              {results
-                ? `${results.length}명 처리 결과`
-                : "한 기수씩 초대합니다. 받은 사람이 메일 링크로 로그인해 프로필을 채우고 PR팀이 승인하면 홈페이지에 보입니다. 가장 최근 기수는 acting, 그보다 옛 기수는 alumni로 들어갑니다."}
-            </DialogDescription>
+            {results && <DialogDescription>{results.length}명 처리 결과</DialogDescription>}
           </DialogHeader>
 
           {results ? (
@@ -220,10 +216,6 @@ export function InviteMembersButton({ onDone }: { onDone?: () => void }) {
                   );
                 })}
               </div>
-              <p className="invite-hint">
-                <UsersIcon className="size-3.5" aria-hidden />
-                스프레드시트에서 <strong>이메일 · 이름</strong> 두 열을 복사해 이메일 칸에 붙여넣으면 한 번에 채워집니다.
-              </p>
               {touched && !cohort && (
                 <Alert variant="destructive">
                   <CircleAlertIcon />

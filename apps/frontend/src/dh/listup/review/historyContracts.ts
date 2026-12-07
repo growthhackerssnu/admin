@@ -158,7 +158,7 @@ export interface HistoryQuery {
 export class SavedHistoryRefreshError extends Error {
   constructor(readonly companyId: string) {
     super(
-      "저장은 완료됐지만 최신 자료를 불러오지 못했습니다. 다시 조회해주세요.",
+      "저장은 완료됐지만 최신 자료를 불러오지 못했어요. 다시 조회해주세요.",
     );
   }
 }
@@ -283,10 +283,10 @@ export function generationReasons(
 ): string[] {
   if (!company.work) return ["메시지 작성을 먼저 시작해주세요."];
   if (company.work.owner.id !== actor.id)
-    return [`${company.work.owner.name} 담당 작업입니다.`];
-  if (company.work.sent) return ["이번 회차 발송을 마쳤습니다."];
+    return [`${company.work.owner.name} 담당 작업이에요.`];
+  if (company.work.sent) return ["이번 회차 발송을 마쳤어요."];
   if (!round || company.work.roundId !== round.id)
-    return ["현재 회차 작업이 아닙니다."];
+    return ["현재 회차 작업이 아니에요."];
   if (company.work.blockReasons)
     return company.work.blockReasons.map(
       (reason) =>
@@ -300,15 +300,15 @@ export function generationReasons(
     !company.sends.length &&
     !company.projects.some((p) => p.summary || p.title)
   )
-    reasons.push("메시지에 사용할 저장 근거가 없습니다.");
+    reasons.push("메시지에 사용할 저장 근거가 없어요.");
   return reasons;
 }
 export const historyBlockLabels: Record<string, string> = {
-  not_owner: "본인 담당 작업만 수정할 수 있습니다.",
-  already_sent: "이번 회차 발송을 마쳤습니다.",
-  round_closed: "종료된 수주 분기의 작업입니다.",
+  not_owner: "본인 담당 작업만 수정할 수 있어요.",
+  already_sent: "이번 회차 발송을 마쳤어요.",
+  round_closed: "종료된 수주 분기의 작업이에요.",
   recipient_missing: "유효한 수신자를 저장해주세요.",
-  evidence_missing: "메시지에 사용할 저장 근거가 없습니다.",
+  evidence_missing: "메시지에 사용할 저장 근거가 없어요.",
 };
 /** 발송 기록 하나를 가리키는 값. 실데이터는 작업 id, 샘플 데이터는 발송 기록 id를 쓴다. */
 export const sendOutreachId = (send: HistorySend) => send.outreachId ?? send.id;

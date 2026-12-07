@@ -10,7 +10,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useConfirmation } from "@/components/ui/confirmation-dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -80,6 +81,7 @@ export function SalesDeal() {
   const [editingActivity, setEditingActivity] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher" | "owner" | "recontact">(null);
   const [moveTo, setMoveTo] = useState<SalesColumn | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirmation();
 
   const reload = useCallback(async () => {
     setError("");
@@ -91,7 +93,7 @@ export function SalesDeal() {
       setBoard(b);
       setProjects(p);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "컨택을 불러오지 못했습니다.");
+      setError(e instanceof Error ? e.message : "컨택을 불러오지 못했어요.");
     }
   }, [api, companyId, id]);
   useEffect(() => { void reload(); }, [reload]);
@@ -139,6 +141,7 @@ export function SalesDeal() {
   return (
     <AppShell role={role} current="dhSales">
       <main className="sales-page sales-deal-page">
+        {confirmDialog}
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!crm && !error && <LoadingScreen inline />}
         {crm && id && !engagement && <WorkspaceError message="이 컨택을 찾지 못했어요. 합쳐졌거나 지워졌을 수 있어요." />}
@@ -206,13 +209,13 @@ export function SalesDeal() {
                       variant="outline"
                       className="sales-danger-button"
                       onClick={async () => {
-                        if (!window.confirm(`${crm.company.name} 컨택을 지울까요? 실수로 만든 컨택일 때만 쓰세요.`)) return;
+                        if (!(await confirm({ title: `${crm.company.name} 컨택을 지울까요?`, description: "실수로 만든 컨택일 때만 쓰세요.", okText: "지우기", danger: true }))) return;
                         try {
                           await api.crm.deleteEngagement(engagement.id);
                           toast.success("컨택을 지웠어요.");
                           navigate(salesPath.home(seasonOfQuarter(engagement.targetQuarter ?? null)));
                         } catch (e) {
-                          toast.error(e instanceof Error ? e.message : "지우지 못했습니다.");
+                          toast.error(e instanceof Error ? e.message : "지우지 못했어요.");
                         }
                       }}
                     >
@@ -279,7 +282,7 @@ export function SalesDeal() {
                         onCancel={() => setEditingActivity(null)}
                         onSave={async (_engagementId, input) => {
                           await api.crm.updateActivity(a.id, input);
-                          toast.success("기록을 고쳤습니다.");
+                          toast.success("기록을 고쳤어요.");
                           setEditingActivity(null);
                           await reload();
                         }}
@@ -292,9 +295,9 @@ export function SalesDeal() {
                         canEdit={a.type !== "stage_change" && (crm.canManage === true || a.author.id === crm.viewerId)}
                         onEdit={() => setEditingActivity(a.id)}
                         onDelete={async () => {
-                          if (!window.confirm("이 기록을 삭제할까요? 되돌릴 수 없습니다.")) return;
+                          if (!(await confirm({ title: "이 기록을 삭제할까요?", description: "되돌릴 수 없어요.", okText: "삭제", danger: true }))) return;
                           await api.crm.deleteActivity(a.id);
-                          toast.success("기록을 삭제했습니다.");
+                          toast.success("기록을 삭제했어요.");
                           await reload();
                         }}
                       />
@@ -515,10 +518,9 @@ function ActivityDialog({
   const valid = type !== "note" || body.trim();
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !pending && onClose()}>
-      <DialogContent className="ds-workspace crm-dialog">
+      <DialogContent className="ds-workspace crm-dialog" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{kind === "note" ? "메모" : "통화·메일 기록"}</DialogTitle>
-          <DialogDescription>{kind === "note" ? "메모는 노션 \"최근 상태\"에도 반영돼요." : "보낸 메일·통화한 내용을 타임라인에 남겨요."}</DialogDescription>
         </DialogHeader>
         <form
           className="crm-form"
@@ -530,7 +532,7 @@ function ActivityDialog({
               await onSubmit(type, body.trim(), at);
               onClose();
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "남기지 못했습니다.");
+              toast.error(err instanceof Error ? err.message : "남기지 못했어요.");
             } finally {
               setPending(false);
             }

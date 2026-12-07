@@ -8,7 +8,7 @@ import { inviteMembers } from "@/portal/lib/registerMember";
 import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 
 // GET /api/v1/admin/members — 회원 명단(admin 전용). 관리 화면용으로
-// role·운영팀 직책·활성여부·가입일·최근 접속일(관리자 계정은 빼고)·기수(있으면)를 내려준다.
+// role·운영팀 직책·활성여부·가입일·최근 접속일·기수(있으면)를 내려준다.
 //
 // opsRoles는 acting에게만 있다(직책 하나까지 + 팀원 여럿, 표시 순서대로). 직책의 cohort는
 // 그 직책의 운영팀 기수이고, 옛 데이터라 모르면 null이다. acting인데 빈 배열이면 아직
@@ -22,6 +22,8 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
 
   const [rows, photo] = await Promise.all([
     prisma.member.findMany({
+      // 마스터 계정은 명단에 보이지 않는다.
+      where: { master: false },
       take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       orderBy: { createdAt: "desc" },
@@ -45,13 +47,18 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
           photo: m.claimedPersonEntry ? photo(m.claimedPersonEntry.notionPageId) : null,
           email: m.email,
           role: m.role,
+          // 관리자 계정은 마스터만 바꿀 수 있다(role·비활성화 API와 같은 규칙).
+          locked: m.role === "admin" && !member.master,
           opsRoles: sortOpsRoles(m.opsRoles).map((r) => ({ opsRole: r.opsRole, cohort: r.cohort })),
           active: m.active,
           createdAt: m.createdAt.toISOString(),
-          // 관리자 계정(공유 계정)의 접속 시각은 보여주지 않는다.
-          lastLoginAt: m.role === "admin" ? null : (m.lastLoginAt?.toISOString() ?? null),
+          lastLoginAt: m.lastLoginAt?.toISOString() ?? null,
         })),
         nextCursor: hasMore ? page[page.length - 1]!.id : null,
+        // 관리자로 올리기(POST /admin/members/promote)는 마스터만.
+        canPromote: member.master,
+        // 회원 활동 기록(GET /admin/members/:id/events)도 마스터만.
+        canViewActivity: member.master,
       },
       requestId,
     ),

@@ -213,6 +213,8 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
 
 /* 공용 탭 줄(components/ui/tab-bar.tsx). 링크 탭이 화면별 링크 색(.sales-page a 등)에 물들지 않게 선택자를 한 단계 높였다. 공용 Tabs(TabsList·TabsTrigger, components/ui/tabs.tsx)와 같은 모양:
    글자 14px, 탭 사이 24px, 위아래 12px, 아래 1px 선. 고른 탭은 진한 글자·굵게, 밑줄은 .ds-tab-indicator가 그린다. */
+/* 탭 이름 옆 전체 개수: 배지 대신 작은 회색 숫자(그핵드인 284, 프로젝트 78). */
+.ds-tab-bar__total { margin-left: 6px; color: var(--ds-gray-600); font-weight: 400; font-variant-numeric: tabular-nums; }
 .ds-tab-bar {
   display: flex;
   align-items: center;

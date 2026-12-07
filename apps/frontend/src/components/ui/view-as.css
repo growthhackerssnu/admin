@@ -1,18 +1,26 @@
 .view-as-option { display: flex; flex-direction: column; gap: 2px; max-width: 280px; }
 .view-as-option small { color: var(--ds-gray-600); white-space: normal; }
 
+/* 다른 권한·회원으로 보는 중: 아래 가운데 한 줄 알약. 사진(또는 눈 아이콘) · 누구로 보는지 · 바꾸기 · 돌아가기. */
 .view-as-bar {
-  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1100;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
-  max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: var(--radius);
-  background: #1f2937; color: #fff; font-size: var(--ds-type-body-2);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 1100;
+  display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 32px); padding: 6px 6px 6px 8px; border-radius: 999px;
+  background: var(--foreground); color: var(--background); font-size: var(--ds-type-body-2); line-height: 1.3;
+  box-shadow: var(--ds-shadow-pop);
+  white-space: nowrap;
 }
+.view-as-bar__eye { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--background) 14%, transparent); flex: none; }
+.view-as-bar__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.view-as-bar__text small { margin-left: 8px; color: color-mix(in srgb, var(--background) 60%, transparent); font-size: var(--ds-type-caption); }
 .view-as-bar button {
-  border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: #fff;
-  border-radius: var(--radius); padding: 4px 10px; font: inherit; cursor: pointer;
+  flex: none; height: 30px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: var(--ds-type-caption); font-weight: 600; cursor: pointer;
 }
-.view-as-bar button:hover { background: rgba(255, 255, 255, 0.12); }
+.view-as-bar__ghost { border: 1px solid color-mix(in srgb, var(--background) 30%, transparent); background: transparent; color: var(--background); }
+.view-as-bar__ghost:hover { background: color-mix(in srgb, var(--background) 12%, transparent); }
+.view-as-bar__back { border: 0; background: var(--background); color: var(--foreground); }
+.view-as-bar__back:hover { background: color-mix(in srgb, var(--background) 88%, var(--foreground)); }
+@media (max-width: 640px) { .view-as-bar__text small { display: none; } }
 
 .view-as-member { display: flex; flex-direction: column; min-width: 0; }
 .view-as-member small { color: var(--ds-gray-600); }

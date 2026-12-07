@@ -407,7 +407,7 @@
   flex-direction: column;
 }
 .rv-drawer::backdrop {
-  background: rgba(24, 30, 40, 0.12);
+  background: var(--ds-shadow);
 }
 .rv-drawer-head {
   display: flex;

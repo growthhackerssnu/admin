@@ -13,8 +13,8 @@ import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { Spinner } from "@/components/ui/spinner";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadingScreen } from "../lib/LoadingScreen";
@@ -98,7 +98,9 @@ export default function Recruit() {
   const token = session?.access_token;
   const tab = (params.get("tab") as Tab) || "applicants";
   const selected = params.get("a");
-  const docView = (params.get("view") as DocView) || "mine";
+  const askedView = (params.get("view") as DocView) || "mine";
+  // 채점할 수 없는 사람에게는 "내 문제"가 없으므로 지원자별로
+  const docView: DocView = askedView === "mine" && board?.canEdit === false ? "applicants" : askedView;
   const interviewView = (params.get("iview") as InterviewView) || "timetable";
   // DA·DS는 따로 뽑으므로 따로 본다(전체/DA/DS). 모든 탭에 같이 걸린다.
   const trackFilter = params.get("track") as RecruitTrack | null;
@@ -112,7 +114,7 @@ export default function Recruit() {
         setBoard(b);
         void refreshNotifications();
       })
-      .catch((e) => setError(errorText(e, "지원자 목록을 불러오지 못했습니다.")));
+      .catch((e) => setError(errorText(e, "지원자 목록을 불러오지 못했어요.")));
   }
   useEffect(() => {
     if (session === null) navigate("/login", { replace: true });
@@ -139,11 +141,11 @@ export default function Recruit() {
     setSyncing(true);
     try {
       const result = await syncRecruitMail(token);
-      if (result.skipped) toast.error(`가져오지 못했습니다: ${result.skipped}`);
-      else toast.success(`새 지원 메일 ${result.added ?? 0}통을 가져왔습니다.`);
+      if (result.skipped) toast.error(`가져오지 못했어요: ${result.skipped}`);
+      else toast.success(`새 지원 메일 ${result.added ?? 0}통을 가져왔어요.`);
       load();
     } catch (e) {
-      toast.error(errorText(e, "메일을 가져오지 못했습니다."));
+      toast.error(errorText(e, "메일을 가져오지 못했어요."));
     } finally {
       setSyncing(false);
     }
@@ -168,7 +170,7 @@ export default function Recruit() {
     if (!token) return;
     const ok = await confirm({
       title: `${setting.cohort}기 리크루팅 기록을 모두 삭제할까요?`,
-      description: `지원자 ${allBoard.applicants.length}명의 지원 메일, 첨부 파일, 서류·면접 점수, 면접 일정, 최종 결정을 모두 지웁니다. 되돌릴 수 없습니다. 평가 항목·비중 설정은 남깁니다.`,
+      description: `지원자 ${allBoard.applicants.length}명의 지원 메일, 첨부 파일, 서류·면접 점수, 면접 일정, 최종 결정을 모두 지워요. 되돌릴 수 없어요. 평가 항목·비중 설정은 남겨요.`,
       okText: "모두 삭제",
       danger: true,
     });
@@ -176,11 +178,11 @@ export default function Recruit() {
     setPurging(true);
     try {
       const result = await purgeRecruit(setting.cohort, token);
-      toast.success(`지원자 ${result.applicants}명, 파일 ${result.files}개를 삭제했습니다.`);
+      toast.success(`지원자 ${result.applicants}명, 파일 ${result.files}개를 삭제했어요.`);
       go({ a: null });
       load();
     } catch (e) {
-      toast.error(errorText(e, "삭제하지 못했습니다."));
+      toast.error(errorText(e, "삭제하지 못했어요."));
     } finally {
       setPurging(false);
     }
@@ -192,34 +194,28 @@ export default function Recruit() {
         <PageHeader
           eyebrow="HR"
           title="지원자 검토"
-          subtitle={
-            <>
-              {setting.cohort}기 모집 · 지원자 <LiveNumber value={allBoard.applicants.length} unit="명" /> (DA <LiveNumber value={count("DA")} /> · DS{" "}
-              <LiveNumber value={count("DS")} />)
-            </>
-          }
           actions={
             <div className="recruit-actions">
               <SegmentedTabs indicator="recruit-track" className="recruit-track" label="전형">
                 {(["all", "DA", "DS"] as const).map((t) => (
                   <button key={t} type="button" role="tab" aria-selected={(trackFilter ?? "all") === t} className="recruit-review__tab" onClick={() => go({ track: t, a: null })}>
-                    {t === "all" ? "전체" : <>{t} <LiveNumber value={count(t)} /></>}
+                    {t === "all" ? <>전체 <LiveNumber value={allBoard.applicants.length} /></> : <>{t} <LiveNumber value={count(t)} /></>}
                   </button>
                 ))}
               </SegmentedTabs>
               {board.cohorts.length > 1 && (
-                <select
-                  className="recruit-cohort"
-                  value={setting.cohort}
-                  onChange={(event) => setCohort(Number(event.target.value))}
-                  aria-label="기수"
-                >
-                  {board.cohorts.map((c) => (
-                    <option key={c} value={c}>
-                      {c}기
-                    </option>
-                  ))}
-                </select>
+                <Select value={String(setting.cohort)} onValueChange={(v) => setCohort(Number(v))}>
+                  <SelectTrigger aria-label="기수">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {board.cohorts.map((c) => (
+                      <SelectItem key={c} value={String(c)}>
+                        {c}기
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
               {board.canEdit && (
                 <Button onClick={sync} disabled={syncing}>
@@ -246,7 +242,7 @@ export default function Recruit() {
                   <SegmentedTabs indicator="recruit-doc-view" className="recruit-views" label="서류 채점 보기">
                     {(
                       [
-                        ["mine", board.todo.document > 0 ? `내 문제 · ${board.todo.document}` : "내 문제"],
+                        ...(board.canEdit ? [["mine", board.todo.document > 0 ? `내 문제 · ${board.todo.document}` : "내 문제"]] : []),
                         ["applicants", "지원자별"],
                         ...(board.canEditSettings ? [["assign", "문제별 배정"]] : []),
                       ] as [DocView, string][]
@@ -308,7 +304,7 @@ export default function Recruit() {
             {board.canPurge && (
               <section className="recruit-danger">
                 <h3>리크루팅 기록 삭제</h3>
-                <p className="recruit-sub">그 기수의 지원자·메일·파일·점수·면접 일정·결정을 모두 지웁니다.</p>
+                <p className="recruit-sub">그 기수의 지원자·메일·파일·점수·면접 일정·결정을 모두 지워요.</p>
                 <Button danger onClick={purge} disabled={purging || !board.applicants.length}>
                   <Trash2Icon className="size-4" aria-hidden /> {purging ? "삭제 중…" : `${setting.cohort}기 기록 모두 삭제`}
                 </Button>
@@ -325,6 +321,7 @@ export default function Recruit() {
 // ---------- 지원자 탭: 한눈에 보기 ----------
 
 const DECISIONS: RecruitDecision[] = ["서류 불합격", "면접 불합격", "최종 합격"];
+const NO_DECISION = "none"; // Select는 빈 값을 못 쓴다
 const ROLE_LABEL = { lead: "Lead", da: "DA", ds: "DS", staff: "Staff" } as const;
 
 type SortKey = "final" | "yes" | "document" | "interview" | "received";
@@ -391,7 +388,7 @@ function Overview({
       toast.success(`${row.name}: ${decision ?? "결정 지움"}`);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "최종 의견을 저장하지 못했습니다."));
+      toast.error(errorText(e, "최종 의견을 저장하지 못했어요."));
     }
   }
   const head = (key: SortKey, label: string, title?: string) => (
@@ -407,7 +404,7 @@ function Overview({
     return (
       <Empty>
         <EmptyHeader>
-          <EmptyTitle>아직 들어온 지원 메일이 없어요. recruit@ghsnu.com 메일은 10분마다 들어와요.</EmptyTitle>
+          <EmptyTitle>아직 들어온 지원 메일이 없어요.</EmptyTitle>
         </EmptyHeader>
       </Empty>
     );
@@ -459,19 +456,19 @@ function Overview({
                 </td>
                 <td onClick={(e) => e.stopPropagation()}>
                   {board.canEditSettings ? (
-                    <select
-                      className={`recruit-cohort overview__decision${row.decision ? ` decision--${DECISIONS.indexOf(row.decision)}` : ""}`}
-                      value={row.decision ?? ""}
-                      onChange={(e) => void decide(row, (e.target.value || null) as RecruitDecision | null)}
-                      aria-label={`${row.name} 최종 의견`}
-                    >
-                      <option value="">–</option>
-                      {DECISIONS.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
+                    <Select value={row.decision ?? NO_DECISION} onValueChange={(v) => void decide(row, v === NO_DECISION ? null : (v as RecruitDecision))}>
+                      <SelectTrigger size="sm" aria-label={`${row.name} 최종 의견`} className={row.decision ? `decision--${DECISIONS.indexOf(row.decision)}` : undefined}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_DECISION}>–</SelectItem>
+                        {DECISIONS.map((d) => (
+                          <SelectItem key={d} value={d}>
+                            {d}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   ) : (
                     <span className={row.decision ? `decision--${DECISIONS.indexOf(row.decision)}` : "recruit-sub"}>{row.decision ?? "–"}</span>
                   )}
@@ -482,11 +479,11 @@ function Overview({
           ))}
         </table>
       </div>
-      <Sheet open={!!open} onOpenChange={(next) => !next && onSelect(null)}>
-        <SheetContent side="right" className="overview-sheet" aria-describedby={undefined}>
+      <Dialog open={!!open} onOpenChange={(next) => !next && onSelect(null)}>
+        <DialogContent className="recruit-review-sheet is-lg" aria-describedby={undefined}>
           {open && <ScoreSheet key={open.id} row={open} board={board} token={token} people={people} />}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -508,7 +505,7 @@ function ScoreSheet({
   useEffect(() => {
     getRecruitApplicant(row.id, token)
       .then(setDetail)
-      .catch((e) => toast.error(errorText(e, "지원자를 불러오지 못했습니다.")));
+      .catch((e) => toast.error(errorText(e, "지원자를 불러오지 못했어요.")));
   }, [row.id, token]);
   const setting = board.setting;
   const doc = criteriaFor(setting.documentCriteria, row.track);
@@ -663,10 +660,10 @@ function ScoreSheet({
 
   return (
     <>
-      <SheetHeader className="ss__head">
-        <SheetTitle>
+      <DialogHeader className="ss__head">
+        <DialogTitle>
           {row.name} <TrackTag className="ml-2">{row.track ?? "?"}</TrackTag>
-        </SheetTitle>
+        </DialogTitle>
         <div className="ss__summary">
           <span>
             서류 <strong><LiveNumber>{fmtScore(row.document.average)}</LiveNumber></strong>
@@ -684,10 +681,10 @@ function ScoreSheet({
         <span className="recruit-sub">
           {row.email} · {fmtDate(row.lastMailAt)} 받음
         </span>
-      </SheetHeader>
+      </DialogHeader>
       <div className="ss">
         {!detail ? (
-          <Spinner />
+          <LoadingScreen inline />
         ) : (
           <>
             <h3>서류</h3>
@@ -740,21 +737,14 @@ function ScoreSheet({
                 </li>
               ))}
             </ul>
-            <Sheet open={viewing !== undefined} onOpenChange={(next) => !next && setViewing(undefined)}>
-              <SheetContent side="right" className="recruit-review-sheet" aria-describedby={undefined}>
-                <SheetHeader className="recruit-review-sheet__head">
-                  <SheetTitle>{row.name}</SheetTitle>
-                </SheetHeader>
-                {viewing !== undefined && (
-                  <ReviewWorkspace
-                    files={files}
-                    initial={viewing ?? undefined}
-                    runFiles={runFilesFor(board.questData, row.track)}
-                    side={<p className="recruit-sub">채점은 서류 채점·면접 채점 탭에서 합니다.</p>}
-                  />
-                )}
-              </SheetContent>
-            </Sheet>
+            <Dialog open={viewing !== undefined} onOpenChange={(next) => !next && setViewing(undefined)}>
+              <DialogContent className="recruit-review-sheet" aria-describedby={undefined}>
+                <DialogHeader className="recruit-review-sheet__head">
+                  <DialogTitle>{row.name}</DialogTitle>
+                </DialogHeader>
+                {viewing !== undefined && <ReviewWorkspace files={files} initial={viewing ?? undefined} runFiles={runFilesFor(board.questData, row.track)} />}
+              </DialogContent>
+            </Dialog>
           </>
         )}
       </div>
@@ -802,7 +792,7 @@ function ApplicantsPane({
     return (
       <Empty>
         <EmptyHeader>
-          <EmptyTitle>아직 들어온 지원 메일이 없어요. recruit@ghsnu.com 메일은 10분마다 들어와요.</EmptyTitle>
+          <EmptyTitle>아직 들어온 지원 메일이 없어요.</EmptyTitle>
         </EmptyHeader>
       </Empty>
     );
@@ -931,11 +921,11 @@ function ApplicantDetail({
   useEffect(() => {
     getRecruitApplicant(id, token)
       .then(setDetail)
-      .catch((e) => setError(errorText(e, "지원자를 불러오지 못했습니다.")));
+      .catch((e) => setError(errorText(e, "지원자를 불러오지 못했어요.")));
   }, [id, token]);
 
   if (error) return <p className="recruit-error">{error}</p>;
-  if (!detail) return <Spinner />;
+  if (!detail) return <LoadingScreen inline />;
   const files = detail.mails.flatMap((mail) => mail.attachments);
   const panel = schedule ? [schedule.leadId, schedule.daId, schedule.dsId, schedule.staffId].filter(Boolean) : [];
   const interviewAllowed = lead || !panel.length || panel.includes(me);
@@ -991,13 +981,13 @@ function ApplicantDetail({
           </article>
         ))
       )}
-      <Sheet open={viewing !== undefined} onOpenChange={(open) => !open && setViewing(undefined)}>
-        <SheetContent side="right" className="recruit-review-sheet" aria-describedby={undefined}>
-          <SheetHeader className="recruit-review-sheet__head">
-            <SheetTitle>
+      <Dialog open={viewing !== undefined} onOpenChange={(open) => !open && setViewing(undefined)}>
+        <DialogContent className="recruit-review-sheet" aria-describedby={undefined}>
+          <DialogHeader className="recruit-review-sheet__head">
+            <DialogTitle>
               {detail.name} <TrackTag className="ml-2">{detail.track ?? "전형 모름"}</TrackTag>
-            </SheetTitle>
-          </SheetHeader>
+            </DialogTitle>
+          </DialogHeader>
           {viewing !== undefined && (
             <ReviewWorkspace
               files={scoreStage === "면접" ? [...materials.map((m) => ({ ...m, from: "면접 자료" })), ...files] : files}
@@ -1023,8 +1013,8 @@ function ApplicantDetail({
               }
             />
           )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -1106,9 +1096,9 @@ function ScoreForm({
         else if (typeof mine?.scores[c.id] === "number") scores[c.id] = null;
       }
       onSaved(await saveRecruitScore(detail.id, { stage, scores, comment, ...(stage === "면접" ? { verdict } : {}) }, token));
-      toast.success(`${detail.name}님 ${stage} 점수를 저장했습니다.`);
+      toast.success(`${detail.name}님 ${stage} 점수를 저장했어요.`);
     } catch (e) {
-      toast.error(errorText(e, "점수를 저장하지 못했습니다."));
+      toast.error(errorText(e, "점수를 저장하지 못했어요."));
     } finally {
       setSaving(false);
     }
@@ -1117,7 +1107,6 @@ function ScoreForm({
   if (!criteria.length) return <p className="recruit-sub">설정 탭에서 {stage} 평가 항목을 먼저 정하세요.</p>;
   return (
     <div className="recruit-score">
-      {!detail.track && <p className="recruit-sub">메일에서 전형(DA·DS)을 찾지 못해 공통 항목만 보입니다.</p>}
       {canEdit && (
         <div className="recruit-score__form">
           <h3>내 {stage} 점수</h3>
@@ -1174,13 +1163,11 @@ function ScoreForm({
               ))}
             </div>
           )}
-          {needVerdict && <p className="recruit-sub">최종 의견을 골라야 저장할 수 있습니다.</p>}
           <Button type="primary" onClick={save} disabled={saving || invalid || needVerdict}>
             저장
           </Button>
         </div>
       )}
-      {!canEdit && <p className="recruit-sub">채점은 관리자와 HR팀, 배정된 면접관만 할 수 있습니다.</p>}
     </div>
   );
 }
@@ -1272,10 +1259,10 @@ function SettingsPane({
         },
         token,
       );
-      toast.success(`${setting.cohort}기 모집 설정을 저장했습니다.`);
+      toast.success("모집 설정을 저장했어요.");
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "설정을 저장하지 못했습니다."));
+      toast.error(errorText(e, "설정을 저장하지 못했어요."));
     } finally {
       setSaving(false);
     }
@@ -1284,13 +1271,11 @@ function SettingsPane({
   return (
     <div className="recruit-settings">
       <div className="recruit-settings__head">
-        <strong>{setting.cohort}기 모집 설정</strong>
-        {canEdit ? (
+        <strong>모집 설정</strong>
+        {canEdit && (
           <Button type="primary" onClick={save} disabled={saving || !weightOk || !criteriaOk}>
             저장
           </Button>
-        ) : (
-          <span className="recruit-sub">HR 팀장만 바꿀 수 있습니다</span>
         )}
       </div>
       <fieldset disabled={!canEdit} className="recruit-settings__row">

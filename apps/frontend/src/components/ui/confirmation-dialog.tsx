@@ -26,6 +26,8 @@ export type ConfirmOptions = {
   /** 지우기·버리기처럼 되돌릴 수 없는 일: 확인 버튼을 빨갛게. */
   danger?: boolean;
   onConfirm?: () => unknown;
+  /** 네이티브 <dialog>(showModal) 안에서 열 때 그 dialog 요소. */
+  container?: HTMLElement | null;
 };
 
 export function ConfirmDialog({
@@ -57,11 +59,12 @@ function ConfirmContent({
   cancelText = "취소",
   danger,
   onConfirm,
+  container,
   onDone,
 }: ConfirmOptions & { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <AlertDialogContent size="sm" onEscapeKeyDown={(e) => busy && e.preventDefault()}>
+    <AlertDialogContent size="sm" container={container} onEscapeKeyDown={(e) => busy && e.preventDefault()}>
       <AlertDialogHeader>
         <AlertDialogTitle>{title}</AlertDialogTitle>
         {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
