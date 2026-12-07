@@ -322,7 +322,7 @@
   "rewrites": [
     {
       "source": "/sitemap.xml",
-      "destination": "/site/sitemap.xml"
+      "destination": "https://admin-backend-ebyvikzkma-du.a.run.app/api/v1/site/sitemap"
     },
     {
       "source": "/robots.txt",
