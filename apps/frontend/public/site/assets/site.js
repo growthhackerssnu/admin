@@ -85,6 +85,41 @@
     });
   }
 
+  // ---------- 검색엔진용 제목·설명·대표 주소 ----------
+  // 상세 페이지(멤버·프로젝트·공지 글)는 HTML 틀 하나를 ?id로 나눠 쓰므로, 무엇을 보여 주는지 정해진 뒤 여기서 바꾼다.
+  // 대표 주소(canonical)는 www·/site/X.html 없이 ghsnu.com의 깔끔한 주소다(vercel.json rewrite).
+  var SITE_NAME = "서울대 그로스해커스";
+  function setPageMeta(title, description, canonicalPath) {
+    document.title = title;
+    var head = document.head;
+    var tag = function (selector, create) {
+      var el = head.querySelector(selector);
+      if (!el) {
+        el = create();
+        head.appendChild(el);
+      }
+      return el;
+    };
+    if (description) {
+      tag('meta[name="description"]', function () {
+        var m = document.createElement("meta");
+        m.setAttribute("name", "description");
+        return m;
+      }).setAttribute("content", description);
+    }
+    if (canonicalPath) {
+      tag('link[rel="canonical"]', function () {
+        var l = document.createElement("link");
+        l.setAttribute("rel", "canonical");
+        return l;
+      }).setAttribute("href", "https://ghsnu.com" + canonicalPath);
+    }
+  }
+  function clip(text, max) {
+    text = String(text || "").replace(/\s+/g, " ").trim();
+    return text.length > max ? text.slice(0, max - 1).trim() + "…" : text;
+  }
+
   // ---------- 2. 연동 갤러리 ----------
   // 원본 첫 항목을 틀로 복제해서 같은 디자인을 유지한다.
   function fillGallery(kind, items, fill) {
@@ -356,9 +391,14 @@
       if (divider) divider.style.display = "none";
       return;
     }
-    document.title = project.title + " | Growth Hackers in SNU";
     var parts = project.title.split("|");
     var company = (parts[1] || parts[0]).trim();
+    var firstText = project.blocks.filter(function (b) { return b.type === "text" && b.text; })[0];
+    setPageMeta(
+      company + " 프로젝트" + (project.headline ? " · " + project.headline : "") + " | " + SITE_NAME,
+      clip((project.headline ? project.headline + ". " : "") + (firstText ? firstText.text : ""), 150),
+      "/project-view?id=" + encodeURIComponent(project.id),
+    );
     if (titleDesc)
       titleDesc.innerHTML =
         '<div style="text-align:center"><span style="color:#000"><span style="font-family:Pretendard;font-weight:700" class="fsize60">' +
@@ -491,7 +531,16 @@
       return;
     }
     var person = people[index];
-    document.title = person.name + " | Growth Hackers in SNU";
+    var role = person.position ? person.cohort + "대 " + person.position : person.cohort + "기";
+    setPageMeta(
+      person.name + " | " + role + " · " + SITE_NAME,
+      clip(
+        "서울대학교 그로스해커스(Growth Hackers in SNU) " + role + " " + person.name + "." +
+          (departmentLines(person).length ? " " + departmentLines(person).join(", ") + "." : ""),
+        150,
+      ),
+      "/member-view?id=" + encodeURIComponent(person.id),
+    );
     if (img) setPortrait([img], person);
     if (!caption) return;
     var bold = function (text, size) {
@@ -731,7 +780,12 @@
         view.className = "col-xs-12 ghs-board-view";
         (wrap || table).after(view);
       }
-      if (item) document.title = item.title + " | Growth Hackers in SNU";
+      if (item)
+        setPageMeta(
+          item.title + " | " + SITE_NAME,
+          clip(new DOMParser().parseFromString(String(item.html).replace(/<[^>]*>/g, " "), "text/html").body.textContent, 150),
+          "/ANNOUNCEMENT?id=" + encodeURIComponent(item.id),
+        );
       view.innerHTML = item
         ? '<h3 class="ghs-board-title">' + escapeHtml(item.title) + "</h3>" +
           '<p class="ghs-board-date">' + escapeHtml(item.date.replace(/-/g, ".")) + "</p><hr>" +
