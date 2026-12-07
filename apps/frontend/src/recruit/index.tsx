@@ -114,7 +114,7 @@ export default function Recruit() {
         setBoard(b);
         void refreshNotifications();
       })
-      .catch((e) => setError(errorText(e, "지원자 목록을 불러오지 못했습니다.")));
+      .catch((e) => setError(errorText(e, "지원자 목록을 불러오지 못했어요.")));
   }
   useEffect(() => {
     if (session === null) navigate("/login", { replace: true });
@@ -141,11 +141,11 @@ export default function Recruit() {
     setSyncing(true);
     try {
       const result = await syncRecruitMail(token);
-      if (result.skipped) toast.error(`가져오지 못했습니다: ${result.skipped}`);
-      else toast.success(`새 지원 메일 ${result.added ?? 0}통을 가져왔습니다.`);
+      if (result.skipped) toast.error(`가져오지 못했어요: ${result.skipped}`);
+      else toast.success(`새 지원 메일 ${result.added ?? 0}통을 가져왔어요.`);
       load();
     } catch (e) {
-      toast.error(errorText(e, "메일을 가져오지 못했습니다."));
+      toast.error(errorText(e, "메일을 가져오지 못했어요."));
     } finally {
       setSyncing(false);
     }
@@ -170,7 +170,7 @@ export default function Recruit() {
     if (!token) return;
     const ok = await confirm({
       title: `${setting.cohort}기 리크루팅 기록을 모두 삭제할까요?`,
-      description: `지원자 ${allBoard.applicants.length}명의 지원 메일, 첨부 파일, 서류·면접 점수, 면접 일정, 최종 결정을 모두 지웁니다. 되돌릴 수 없습니다. 평가 항목·비중 설정은 남깁니다.`,
+      description: `지원자 ${allBoard.applicants.length}명의 지원 메일, 첨부 파일, 서류·면접 점수, 면접 일정, 최종 결정을 모두 지워요. 되돌릴 수 없어요. 평가 항목·비중 설정은 남겨요.`,
       okText: "모두 삭제",
       danger: true,
     });
@@ -178,11 +178,11 @@ export default function Recruit() {
     setPurging(true);
     try {
       const result = await purgeRecruit(setting.cohort, token);
-      toast.success(`지원자 ${result.applicants}명, 파일 ${result.files}개를 삭제했습니다.`);
+      toast.success(`지원자 ${result.applicants}명, 파일 ${result.files}개를 삭제했어요.`);
       go({ a: null });
       load();
     } catch (e) {
-      toast.error(errorText(e, "삭제하지 못했습니다."));
+      toast.error(errorText(e, "삭제하지 못했어요."));
     } finally {
       setPurging(false);
     }
@@ -304,7 +304,7 @@ export default function Recruit() {
             {board.canPurge && (
               <section className="recruit-danger">
                 <h3>리크루팅 기록 삭제</h3>
-                <p className="recruit-sub">그 기수의 지원자·메일·파일·점수·면접 일정·결정을 모두 지웁니다.</p>
+                <p className="recruit-sub">그 기수의 지원자·메일·파일·점수·면접 일정·결정을 모두 지워요.</p>
                 <Button danger onClick={purge} disabled={purging || !board.applicants.length}>
                   <Trash2Icon className="size-4" aria-hidden /> {purging ? "삭제 중…" : `${setting.cohort}기 기록 모두 삭제`}
                 </Button>
@@ -388,7 +388,7 @@ function Overview({
       toast.success(`${row.name}: ${decision ?? "결정 지움"}`);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "최종 의견을 저장하지 못했습니다."));
+      toast.error(errorText(e, "최종 의견을 저장하지 못했어요."));
     }
   }
   const head = (key: SortKey, label: string, title?: string) => (
@@ -505,7 +505,7 @@ function ScoreSheet({
   useEffect(() => {
     getRecruitApplicant(row.id, token)
       .then(setDetail)
-      .catch((e) => toast.error(errorText(e, "지원자를 불러오지 못했습니다.")));
+      .catch((e) => toast.error(errorText(e, "지원자를 불러오지 못했어요.")));
   }, [row.id, token]);
   const setting = board.setting;
   const doc = criteriaFor(setting.documentCriteria, row.track);
@@ -921,7 +921,7 @@ function ApplicantDetail({
   useEffect(() => {
     getRecruitApplicant(id, token)
       .then(setDetail)
-      .catch((e) => setError(errorText(e, "지원자를 불러오지 못했습니다.")));
+      .catch((e) => setError(errorText(e, "지원자를 불러오지 못했어요.")));
   }, [id, token]);
 
   if (error) return <p className="recruit-error">{error}</p>;
@@ -1096,9 +1096,9 @@ function ScoreForm({
         else if (typeof mine?.scores[c.id] === "number") scores[c.id] = null;
       }
       onSaved(await saveRecruitScore(detail.id, { stage, scores, comment, ...(stage === "면접" ? { verdict } : {}) }, token));
-      toast.success(`${detail.name}님 ${stage} 점수를 저장했습니다.`);
+      toast.success(`${detail.name}님 ${stage} 점수를 저장했어요.`);
     } catch (e) {
-      toast.error(errorText(e, "점수를 저장하지 못했습니다."));
+      toast.error(errorText(e, "점수를 저장하지 못했어요."));
     } finally {
       setSaving(false);
     }
@@ -1259,10 +1259,10 @@ function SettingsPane({
         },
         token,
       );
-      toast.success("모집 설정을 저장했습니다.");
+      toast.success("모집 설정을 저장했어요.");
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "설정을 저장하지 못했습니다."));
+      toast.error(errorText(e, "설정을 저장하지 못했어요."));
     } finally {
       setSaving(false);
     }

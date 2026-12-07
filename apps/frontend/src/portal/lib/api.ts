@@ -34,7 +34,7 @@ async function request<T>(
   } catch {
     throw new ApiClientError(
       "NETWORK",
-      "서버에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.",
+      "서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.",
       { retryable: true },
     );
   }
@@ -45,7 +45,7 @@ async function request<T>(
     throw new ApiClientError(
       err?.code ?? "UNREACHABLE",
       err?.message ??
-        `서버에 연결하지 못했습니다(HTTP ${res.status}). 관리자에게 문의하세요.`,
+        `서버에 연결하지 못했어요(HTTP ${res.status}). 관리자에게 문의하세요.`,
       { fieldErrors: err?.fieldErrors, retryable: err?.retryable ?? true },
     );
   }

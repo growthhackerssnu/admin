@@ -209,11 +209,11 @@ export function EngagementDialog({
         nextActionDueDate: form.nextActionDueDate || null,
         memo: form.memo.trim() || null,
       });
-      toast.success("컨택을 등록했습니다.");
+      toast.success("컨택을 등록했어요.");
       onCreated(created);
       onOpenChange(false);
     } catch (e) {
-      setError(message(e, "컨택을 등록하지 못했습니다."));
+      setError(message(e, "컨택을 등록하지 못했어요."));
     } finally {
       setPending(false);
     }
@@ -441,7 +441,7 @@ export function MergeDialog({
     void api
       .previewMerge(target.id, source.id)
       .then((p) => active && setPreview(p))
-      .catch((e) => active && setError(message(e, "합칠 내용을 불러오지 못했습니다.")));
+      .catch((e) => active && setError(message(e, "합칠 내용을 불러오지 못했어요.")));
     return () => {
       active = false;
     };
@@ -453,11 +453,11 @@ export function MergeDialog({
     setError("");
     try {
       await api.merge(target.id, preview.source.id);
-      toast.success(`${preview.source.name}을(를) ${target.name}에 합쳤습니다.`);
+      toast.success(`${preview.source.name}을(를) ${target.name}에 합쳤어요.`);
       onMerged();
       onOpenChange(false);
     } catch (e) {
-      setError(message(e, "합치지 못했습니다."));
+      setError(message(e, "합치지 못했어요."));
     } finally {
       setPending(false);
     }
@@ -469,7 +469,7 @@ export function MergeDialog({
           <DialogTitle>기업 합치기</DialogTitle>
           <DialogDescription>
             같은 기업이 둘로 나뉘어 있을 때 쓰세요. 고른 기업의 연락·컨택·프로젝트·상대 담당자 기록이 모두 <strong>{target.name}</strong>
-            (으)로 옮겨지고, 고른 기업은 삭제됩니다.
+            (으)로 옮겨지고, 고른 기업은 삭제돼요.
           </DialogDescription>
         </DialogHeader>
         <div className="crm-form">

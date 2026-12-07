@@ -48,7 +48,7 @@ export function RecontactDialog({ open, company, initial, onClose, onSubmit }: {
       await onSubmit(date);
       onClose();
     } catch (e) {
-      setError(message(e, "저장하지 못했습니다."));
+      setError(message(e, "저장하지 못했어요."));
     } finally {
       setPending(false);
     }
@@ -124,7 +124,7 @@ export function MoveDialog({
       );
       onClose();
     } catch (e) {
-      setError(message(e, "단계를 옮기지 못했습니다."));
+      setError(message(e, "단계를 옮기지 못했어요."));
     } finally {
       setPending(false);
     }
@@ -238,7 +238,7 @@ export function AssignDialog({
                 await onSubmit(ids);
                 onClose();
               } catch (e) {
-                toast.error(message(e, "배정하지 못했습니다."));
+                toast.error(message(e, "배정하지 못했어요."));
               } finally {
                 setPending(false);
               }
@@ -283,11 +283,11 @@ export function ProjectDialog({
               setSaving(true);
               try {
                 const result = await createProject(payload);
-                toast.success(result.templateCopied ? "프로젝트를 만들었습니다." : "프로젝트를 만들었지만 백서 템플릿 본문은 복사하지 못했습니다.");
+                toast.success(result.templateCopied ? "프로젝트를 만들었어요." : "프로젝트를 만들었지만 백서 템플릿 본문은 복사하지 못했어요.");
                 onCreated();
                 onClose();
               } catch (e) {
-                toast.error(message(e, "프로젝트를 만들지 못했습니다."));
+                toast.error(message(e, "프로젝트를 만들지 못했어요."));
               } finally {
                 setSaving(false);
               }

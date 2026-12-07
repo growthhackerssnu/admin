@@ -55,7 +55,7 @@ export function NewQuestModal({ slot, board, token, onClose, onCreated }: Props)
       );
       onCreated(draft);
     } catch (e) {
-      toast.error(e instanceof ApiClientError ? e.message : "퀘스트를 만들지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "퀘스트를 만들지 못했어요.");
     } finally {
       setSaving(false);
     }
@@ -109,7 +109,7 @@ export function NewQuestModal({ slot, board, token, onClose, onCreated }: Props)
               <FieldLabel htmlFor="quest-new-source">가져올 퀘스트</FieldLabel>
               <WorkspaceCombobox
                 id="quest-new-source"
-                placeholder={shown.length ? "이전 기수 최종본에서 고르기" : "같은 칸의 이전 기수 자료가 없습니다"}
+                placeholder={shown.length ? "이전 기수 최종본에서 고르기" : "같은 칸의 이전 기수 자료가 없어요"}
                 value={sourceId ?? ""}
                 onChange={setSourceId}
                 options={shown.map((c) => ({

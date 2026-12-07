@@ -37,7 +37,7 @@ export class HumanReviewApi implements HumanReviewTransport {
       url.search ||
       url.hash
     )
-      throw new Error("백엔드 주소가 올바르지 않습니다.");
+      throw new Error("백엔드 주소가 올바르지 않아요.");
     this.base =
       configured.replace(/\/+$/, "").replace(/\/api\/v1$/, "") + "/api/v1";
   }
@@ -54,7 +54,7 @@ export class HumanReviewApi implements HumanReviewTransport {
       Authorization: `Bearer ${data.session.access_token}`,
     };
     if (method !== "GET") {
-      if (!key) throw new Error("요청 식별자가 필요합니다.");
+      if (!key) throw new Error("요청 식별자가 필요해요.");
       headers["Content-Type"] = "application/json";
       headers["Idempotency-Key"] = key;
     }
@@ -69,19 +69,19 @@ export class HumanReviewApi implements HumanReviewTransport {
       });
     } catch {
       throw new HumanReviewApiError(
-        "서버에 연결하지 못했습니다. 처리 여부를 확인한 뒤 다시 시도해주세요.",
+        "서버에 연결하지 못했어요. 처리 여부를 확인한 뒤 다시 시도해주세요.",
         0,
       );
     }
     const payload = await response.json().catch(() => null);
     if (!response.ok)
       throw new HumanReviewApiError(
-        payload?.error?.message ?? `요청에 실패했습니다. (${response.status})`,
+        payload?.error?.message ?? `요청에 실패했어요. (${response.status})`,
         response.status,
         payload?.error?.code,
       );
     if (!payload || !("data" in payload))
-      throw new Error("서버 응답 형식이 올바르지 않습니다.");
+      throw new Error("서버 응답 형식이 올바르지 않아요.");
     return payload as ApiEnvelope<T> & Metadata;
   }
 }

@@ -229,7 +229,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
     await run(
       () => contractApi.moveReceipt(periodId, contract.id, request.target, request.receivedOn),
       undo ? (
-        `${company}${objectParticle(company)} 원래대로 되돌렸습니다.`
+        `${company}${objectParticle(company)} 원래대로 되돌렸어요.`
       ) : (
         <span className="nut-move-toast">
           {company} · {choice === "done" && date ? `입금일 ${dateLabel(date)}` : receiptChoiceLabel[choice]}
@@ -345,7 +345,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
       {unlinkedTeams.length > 0 && (
         <TeamColumn
           title="팀 지원비 · 프로젝트 연결 필요"
-          intro="프로젝트 없이 만들었거나 이 반기 분기 밖 프로젝트에 이은 팀 지원비입니다. 프로젝트를 고르면 위 프로젝트 줄로 옮겨집니다."
+          intro="프로젝트 없이 만들었거나 이 반기 분기 밖 프로젝트에 이은 팀 지원비예요. 프로젝트를 고르면 위 프로젝트 줄로 옮겨져요."
           teams={unlinkedTeams}
           projects={projects.list ?? []}
         />
@@ -353,7 +353,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
 
       <TeamColumn
         title="운영팀 지원비"
-        intro="프로젝트와 상관없는 팀입니다. 쓴 내역은 거래 내역에서 기록할 때 팀을 고르면 여기에 모입니다. 팀을 안 고른 지원비 거래는 거래 내역에 ‘팀 미지정’으로 표시됩니다."
+        intro="프로젝트와 상관없는 팀이에요. 쓴 내역은 거래 내역에서 기록할 때 팀을 고르면 여기에 모여요. 팀을 안 고른 지원비 거래는 거래 내역에 ‘팀 미지정’으로 표시돼요."
         teams={opsTeams}
         projects={[]}
         addable
@@ -390,7 +390,7 @@ export function ReceiptControl({
   const chip = <ReceiptChip contract={contract} periodId={periodId} />;
   if (can === "locked")
     return (
-      <span className="nut-receipt-lock" title="이은 입금 거래가 있어 거래 날짜로 정해집니다. 바꾸려면 거래 연결을 푸세요.">
+      <span className="nut-receipt-lock" title="이은 입금 거래가 있어 거래 날짜로 정해져요. 바꾸려면 거래 연결을 푸세요.">
         {chip}
         <Lock size={12} aria-label="잠김" />
       </span>
@@ -438,7 +438,7 @@ function ReceiptChip({ contract, periodId }: { contract?: ProjectContract; perio
   return (
     <span
       className={`nut-receipt-chip nut-receipt-chip--${state}`}
-      title={contract?.receivedWithoutRecord ? "입금일만 적혀 있고 이은 입금 거래가 없습니다. 거래를 이으면 받은 돈이 회계 내역 기준이 됩니다." : undefined}
+      title={contract?.receivedWithoutRecord ? "입금일만 적혀 있고 이은 입금 거래가 없어요. 거래를 이으면 받은 돈이 회계 내역 기준이 돼요." : undefined}
     >
       {chip[state]}
     </span>
@@ -743,7 +743,7 @@ function LinkExistingTeam({ project, teams }: { project: ProjectSuggestion; team
                   note: team.note ?? null,
                   pastProjectId: project.id,
                 }),
-              `${team.name}을 ${project.company}에 이었습니다.`,
+              `${team.name}을 ${project.company}에 이었어요.`,
             )
           }
         >
@@ -773,8 +773,8 @@ function UnlinkedContracts({
         <div>
           <h2 id="unlinked-contracts">프로젝트 연결 필요</h2>
           <p className="nut-panel__sub">
-            프로젝트 없이 적었거나 이 반기 분기 밖 프로젝트에 이은 금액입니다.
-            계산에는 그대로 들어갑니다. 프로젝트를 고르면 위 목록으로 옮겨집니다.
+            프로젝트 없이 적었거나 이 반기 분기 밖 프로젝트에 이은 금액이에요.
+            계산에는 그대로 들어가요. 프로젝트를 고르면 위 목록으로 옮겨져요.
           </p>
         </div>
       </header>
@@ -821,7 +821,7 @@ function UnlinkedContracts({
                     onChange={(pastProjectId) =>
                       run(
                         () => contractApi.save(data.period.id, { ...inputOf(row, data.ledger), pastProjectId }),
-                        `'${row.name}'을 프로젝트에 이었습니다.`,
+                        `'${row.name}'을 프로젝트에 이었어요.`,
                       )
                     }
                   />
@@ -847,7 +847,7 @@ function Rules() {
   const rules = data.contractRules;
   const save = (key: string, current: number) => (value: number | null) => {
     if (value !== current)
-      void run(() => contractApi.setRule(data.period.id, key, value), "규칙을 바꿨습니다.");
+      void run(() => contractApi.setRule(data.period.id, key, value), "규칙을 바꿨어요.");
   };
   const field = (key: string, label: string, value: number, step = 1) => (
     <label key={key}>
@@ -873,11 +873,11 @@ function Rules() {
         <div>
           <h2 id="contract-rules">배분 규칙</h2>
           <p className="nut-panel__sub">
-            학회 몫을 뺀 나머지는 팀원 용역비(사업소득)로 주고 원천징수합니다.
+            학회 몫을 뺀 나머지는 팀원 용역비(사업소득)로 주고 원천징수해요.
             원천징수율은 소득세 3% + 지방소득세 0.3%이고, 2027년 지급분부터
-            2.2%로 내리는 세법 개정안이 있습니다 — 통과되면 고치세요.
+            2.2%로 내리는 세법 개정안이 있어요 — 통과되면 고치세요.
             법인화 전(26-3Q까지) 개인 계약은 기업이 팀원마다 3.3%를 떼고 줬고,
-            학회는 남은 돈의 절반을 받았습니다(부가세·원천세 없음).
+            학회는 남은 돈의 절반을 받았어요(부가세·원천세 없음).
           </p>
         </div>
       </header>
@@ -972,7 +972,7 @@ function FinanceForm({
       <label className="nut-inline-form__wide nut-inline-form__switch">
         <span>
           내부 프로젝트 · 받는 돈 없음
-          <small>학회 자체 프로젝트라 기업에서 받는 돈이 없습니다. 수입·부가세 계산에서 뺍니다.</small>
+          <small>학회 자체 프로젝트라 기업에서 받는 돈이 없어요. 수입·부가세 계산에서 빼요.</small>
         </span>
         <Switch checked={internal} onCheckedChange={(next) => set({ internal: next })} />
       </label>
@@ -980,7 +980,7 @@ function FinanceForm({
         <label className="nut-inline-form__wide nut-inline-form__switch">
           <span>
             {PERSONAL_CHIP}
-            <small>기업이 팀원 개인마다 계약하고 3.3%를 떼서 줬습니다. 부가세·원천세가 없습니다.</small>
+            <small>기업이 팀원 개인마다 계약하고 3.3%를 떼서 줬어요. 부가세·원천세가 없어요.</small>
           </span>
           <Switch checked={personal} onCheckedChange={(next) => set({ personal: next })} />
         </label>
@@ -1049,7 +1049,7 @@ function FinanceForm({
           </div>
           {!personal && value.supplyAmount > 0 && (
             <small>
-              부가세 {money(Math.round(value.supplyAmount * 0.1))}은 {vatTerm(vatDate)} 부가세에 잡힙니다
+              부가세 {money(Math.round(value.supplyAmount * 0.1))}은 {vatTerm(vatDate)} 부가세에 잡혀요
               {contract?.receivedOnInput || contract?.receiptSource === "received" ? "(입금일 기준)" : `(${periodName(landing)} 입금 기준)`}.
             </small>
           )}
@@ -1071,7 +1071,7 @@ function FinanceForm({
               }))}
               onChange={(ledgerIds) => set({ ledgerIds })}
             />
-            <small>입금을 이으면 받은 돈·입금 반기·부가세 날짜가 그 거래로 정해집니다.</small>
+            <small>입금을 이으면 받은 돈·입금 반기·부가세 날짜가 그 거래로 정해져요.</small>
           </label>
           <label className="nut-inline-form__wide">
             메모
@@ -1084,10 +1084,10 @@ function FinanceForm({
         {contract && (
           <ConfirmDialog danger cancelText="그대로 두기"
             title="이 프로젝트 금액을 삭제할까요?"
-            description="프로젝트는 그대로 남습니다. 이은 거래도 남고 연결만 풀립니다."
+            description="프로젝트는 그대로 남아요. 이은 거래도 남고 연결만 풀려요."
             okText="삭제"
             onConfirm={async () => {
-              if (await run(() => contractApi.remove(contract.id), "금액을 삭제했습니다.")) onDone();
+              if (await run(() => contractApi.remove(contract.id), "금액을 삭제했어요.")) onDone();
             }}
           >
             <Button type="text" danger icon={<Trash2 size={14} aria-hidden />}>
@@ -1101,7 +1101,7 @@ function FinanceForm({
           type="primary"
           disabled={!out.name || needsSupply || (!contract && !value.pastProjectId)}
           onClick={async () => {
-            if (await run(() => contractApi.save(data.period.id, out), "금액을 저장했습니다.")) onDone();
+            if (await run(() => contractApi.save(data.period.id, out), "금액을 저장했어요.")) onDone();
           }}
         >
           저장

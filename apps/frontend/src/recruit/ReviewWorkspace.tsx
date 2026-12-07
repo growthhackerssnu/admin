@@ -32,7 +32,7 @@ function TextView({ url, name }: { url: string; name: string }) {
     fetch(url)
       .then((r) => r.text())
       .then((t) => alive && setText(t))
-      .catch(() => alive && setText("파일을 읽지 못했습니다."));
+      .catch(() => alive && setText("파일을 읽지 못했어요."));
     return () => {
       alive = false;
     };
@@ -43,7 +43,7 @@ function TextView({ url, name }: { url: string; name: string }) {
     <>
       {lines.length > MAX_TEXT_LINES && (
         <p className="recruit-sub">
-          {name} — 앞 {MAX_TEXT_LINES}줄만 보여 줍니다(전체 {lines.length.toLocaleString()}줄).
+          {name} — 앞 {MAX_TEXT_LINES}줄만 보여 줘요(전체 {lines.length.toLocaleString()}줄).
         </p>
       )}
       <pre className="quest-cell-code recruit-review__text">{lines.slice(0, MAX_TEXT_LINES).join("\n")}</pre>
@@ -54,7 +54,7 @@ function TextView({ url, name }: { url: string; name: string }) {
 type RunFiles = { name: string; url: string }[];
 
 function FileView({ file, runFiles }: { file: RecruitFile; runFiles?: RunFiles }) {
-  if (!file.url) return <p className="recruit-sub">파일 주소를 만들지 못했습니다. 새로고침해 보세요.</p>;
+  if (!file.url) return <p className="recruit-sub">파일 주소를 만들지 못했어요. 새로고침해 보세요.</p>;
   const e = ext(file.name);
   if (e === "pdf") return <iframe key={file.url} src={file.url} title={file.name} className="recruit-review__pdf" />;
   if (e === "ipynb") return <NotebookView url={file.url} runFiles={runFiles} />;
@@ -62,7 +62,7 @@ function FileView({ file, runFiles }: { file: RecruitFile; runFiles?: RunFiles }
   if (TEXT.has(e)) return <TextView url={file.url} name={file.name} />;
   return (
     <p className="recruit-sub">
-      앱에서 미리 볼 수 없는 형식입니다.{" "}
+      앱에서 미리 볼 수 없는 형식이에요.{" "}
       <a href={file.url} download={file.name}>
         내려받기
       </a>

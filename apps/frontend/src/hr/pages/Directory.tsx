@@ -127,7 +127,7 @@ export function Directory() {
           setError(
             e instanceof ApiClientError
               ? e.message
-              : "디렉토리 정보를 불러오지 못했습니다.",
+              : "디렉토리 정보를 불러오지 못했어요.",
           );
         }
       }
@@ -240,7 +240,7 @@ export function Directory() {
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "디렉토리 정보를 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "디렉토리 정보를 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Button onClick={() => void signOut()}>로그아웃</Button>
             </AlertDescription>

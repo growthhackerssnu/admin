@@ -229,7 +229,7 @@ function RetroTable({ rows }: { rows: RichTextSpan[][][] }) {
               <RichText spans={row[0]} />
             </h4>
             {aspects.length === 0 ? (
-              <p className="notion-muted">아직 작성하지 않았습니다.</p>
+              <p className="notion-muted">아직 작성하지 않았어요.</p>
             ) : (
               <div className="notion-retro-aspects">
                 {aspects.map((aspect, i) => (

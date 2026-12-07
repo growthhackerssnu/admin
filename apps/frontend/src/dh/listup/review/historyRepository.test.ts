@@ -94,7 +94,7 @@ describe("history workspace preview boundaries", () => {
       "pending",
     );
     await expect(repo.execute(id, version(), { type: "send" })).rejects.toThrow(
-      "발송을 마쳤습니다",
+      "발송을 마쳤어요",
     );
   });
   it("invalidates the draft after purpose changes and blocks recording a mismatched send", async () => {
@@ -198,7 +198,7 @@ describe("history workspace preview boundaries", () => {
         outreachId: "send-current",
         result: "in_discussion",
       }),
-    ).rejects.toThrow("바꿀 수 없습니다");
+    ).rejects.toThrow("바꿀 수 없어요");
     data = await repo.execute("history-sent", 3, {
       type: "outcome",
       outreachId: "send-current",
@@ -244,6 +244,6 @@ describe("history workspace preview boundaries", () => {
         outreachId: "missing",
         result: "won",
       }),
-    ).rejects.toThrow("찾을 수 없습니다");
+    ).rejects.toThrow("찾을 수 없어요");
   });
 });

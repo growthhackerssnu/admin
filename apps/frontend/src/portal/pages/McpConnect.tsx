@@ -61,11 +61,11 @@ export default function McpConnect() {
       });
       const json = await res.json().catch(() => null);
       if (!res.ok)
-        throw new Error(json?.error?.message ?? "연결하지 못했습니다.");
+        throw new Error(json?.error?.message ?? "연결하지 못했어요.");
       window.location.assign(json.data.redirect);
     } catch (e) {
       setBusy(false);
-      setError(e instanceof Error ? e.message : "연결하지 못했습니다.");
+      setError(e instanceof Error ? e.message : "연결하지 못했어요.");
     }
   };
 
@@ -79,14 +79,14 @@ export default function McpConnect() {
             <h1 className="login-card-title">{clientName}에 GH 어드민 연결</h1>
             {invalid ? (
               <p className="login-card-sub">
-                연결 요청이 잘못됐습니다. Claude에서 다시 연결하세요.
+                연결 요청이 잘못됐어요. Claude에서 다시 연결하세요.
               </p>
             ) : (
               <>
                 <p className="login-card-sub">
                   {clientName}가 내 권한으로 사람·기업·컨택·프로젝트·할 일{" "}
                   {"(회장단·총무는 예산)"}과 노션·드라이브를 <b>읽을</b> 수 있게
-                  됩니다. 고치거나 보내지는 않습니다.
+                  돼요. 고치거나 보내지는 않아요.
                   <br />
                   돌아갈 곳: {redirectHost}
                 </p>

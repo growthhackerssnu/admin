@@ -30,7 +30,7 @@ export function useSales() {
       boardCache.set(season ?? "", next);
       setBoardState(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "수주 현황을 불러오지 못했습니다.");
+      setError(e instanceof Error ? e.message : "수주 현황을 불러오지 못했어요.");
     }
   }, [api, season]);
   useEffect(() => {

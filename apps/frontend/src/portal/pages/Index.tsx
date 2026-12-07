@@ -107,7 +107,7 @@ export function Index() {
         setError(
           e instanceof ApiClientError
             ? e.message
-            : "계정 정보를 불러오지 못했습니다.",
+            : "계정 정보를 불러오지 못했어요.",
         );
       }
     })();
@@ -127,7 +127,7 @@ export function Index() {
       <CenteredStage>
         <Alert variant="destructive" className="flex items-center gap-3">
           <CircleAlertIcon />
-          <AlertTitle className="flex-1">{error ?? "계정 정보를 불러오지 못했습니다."}</AlertTitle>
+          <AlertTitle className="flex-1">{error ?? "계정 정보를 불러오지 못했어요."}</AlertTitle>
           <Button onClick={() => void signOut()}>로그아웃</Button>
         </Alert>
       </CenteredStage>

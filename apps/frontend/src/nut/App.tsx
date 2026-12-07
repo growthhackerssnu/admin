@@ -76,7 +76,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
       setError(
         err instanceof Error
           ? err.message
-          : "NUT 데이터를 불러오지 못했습니다.",
+          : "NUT 데이터를 불러오지 못했어요.",
       );
     }
   }, [section]);
@@ -116,7 +116,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
         toast.error(
           err instanceof Error
             ? err.message
-            : "저장하지 못했습니다. 다시 시도하세요.",
+            : "저장하지 못했어요. 다시 시도하세요.",
         );
         return null;
       }
@@ -139,7 +139,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
       <div className="nut">
         <Notice
           tone="error"
-          title="NUT를 열 수 없습니다"
+          title="NUT를 열 수 없어요"
           description={error}
           action={<Button onClick={() => void load()}>다시 시도</Button>}
         />
@@ -237,7 +237,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
           <Notice
             className="nut-past-banner"
             tone="info"
-            title={`지난 반기(${data.period.label})를 보고 있습니다. 고칠 수는 있지만 새 거래는 지금 반기에 기록하세요.`}
+            title={`지난 반기(${data.period.label})를 보고 있어요. 고칠 수는 있지만 새 거래는 지금 반기에 기록하세요.`}
           />
         )}
 

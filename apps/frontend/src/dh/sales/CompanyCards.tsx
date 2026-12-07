@@ -46,8 +46,8 @@ export function CompanyInfoCard({ api, crm, onChanged }: { api: SalesApi; crm: C
           onCancel={() => setEditing(false)}
           onSave={async (patch) => {
             const { sameName } = await api.crm.updateCompany(crm.company.id, patch);
-            toast.success("기업 정보를 저장했습니다.");
-            if (sameName.length) toast.info(`같은 이름의 기업이 ${sameName.length}곳 더 있습니다. 같은 기업이면 "기업 합치기"로 합쳐주세요.`);
+            toast.success("기업 정보를 저장했어요.");
+            if (sameName.length) toast.info(`같은 이름의 기업이 ${sameName.length}곳 더 있어요. 같은 기업이면 "기업 합치기"로 합쳐주세요.`);
             setEditing(false);
             await onChanged();
           }}

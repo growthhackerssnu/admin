@@ -16,6 +16,6 @@ export default function OAuthCallback() {
     window.close();
   }, []);
   return (
-    <p style={{ padding: 24 }}>슬랙 로그인 완료. 이 창은 닫아도 됩니다.</p>
+    <p style={{ padding: 24 }}>슬랙 로그인 완료. 이 창은 닫아도 돼요.</p>
   );
 }

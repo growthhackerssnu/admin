@@ -38,7 +38,7 @@ export function PipelineValves({
       key.current = null;
       await reload();
     } catch (failure) {
-      onError(failure instanceof Error ? failure.message : "바꾸지 못했습니다.");
+      onError(failure instanceof Error ? failure.message : "바꾸지 못했어요.");
     } finally {
       setBusy(false);
     }

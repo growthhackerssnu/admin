@@ -227,7 +227,7 @@ export function usePeriodProjects() {
         setError(null);
       },
       (err: unknown) => {
-        if (alive) setError(err instanceof Error ? err.message : "프로젝트를 불러오지 못했습니다.");
+        if (alive) setError(err instanceof Error ? err.message : "프로젝트를 불러오지 못했어요.");
       },
     );
     return () => {

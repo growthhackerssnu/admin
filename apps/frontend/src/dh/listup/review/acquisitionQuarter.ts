@@ -24,7 +24,7 @@ export class AcquisitionQuarterApi {
     ).data;
     const { supabase } = await import("../../../lib/supabase");
     const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(path, token, file, { contentType: file.type });
-    if (error) throw new Error(`파일을 올리지 못했습니다: ${error.message}`);
+    if (error) throw new Error(`파일을 올리지 못했어요: ${error.message}`);
     return (await this.api.request<Brochure>("/dh-brochure", "PUT", { url: publicUrl, name: file.name })).data;
   }
   async removeBrochure() {
@@ -52,7 +52,7 @@ export class AcquisitionQuarterApi {
         ? page.page.nextCursor
         : null;
       if (page.page?.hasMore && (!next || seen.has(next)))
-        throw new Error("수주 분기 목록을 불러오지 못했습니다.");
+        throw new Error("수주 분기 목록을 불러오지 못했어요.");
       if (next) seen.add(next);
       cursor = next;
     } while (cursor);

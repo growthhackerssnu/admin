@@ -52,10 +52,10 @@ export function MemberPicker({ open, onOpenChange }: { open: boolean; onOpenChan
       .sort((a, b) => Number(b.cohort ?? 0) - Number(a.cohort ?? 0) || a.displayName.localeCompare(b.displayName, "ko")),
   }));
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="특정 회원으로 보기" description="그 회원의 이름·직책·참여 프로젝트 그대로 봅니다">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="특정 회원으로 보기" description="그 회원의 이름·직책·참여 프로젝트 그대로 봐요">
       <CommandInput placeholder="이름, 기수, 직책으로 찾기" />
       <CommandList className="max-h-[60vh]">
-        <CommandEmpty>{error ?? (members ? "맞는 회원이 없습니다." : <Spinner aria-label="불러오는 중" className="mx-auto" />)}</CommandEmpty>
+        <CommandEmpty>{error ?? (members ? "맞는 회원이 없어요." : <Spinner aria-label="불러오는 중" className="mx-auto" />)}</CommandEmpty>
         {groups.map(
           (group) =>
             group.items.length > 0 && (
@@ -109,7 +109,7 @@ export function ViewAsSubMenu({ onPickMember }: { onPickMember: () => void }) {
           <UserSearch aria-hidden />
           <span className="view-as-option">
             <strong>특정 회원으로 보기…</strong>
-            <small>액팅·알럼나이 중 한 명을 골라 그 사람으로 봅니다</small>
+            <small>액팅·알럼나이 중 한 명을 골라 그 사람으로 봐요</small>
           </span>
         </DropdownMenuItem>
       </DropdownMenuSubContent>

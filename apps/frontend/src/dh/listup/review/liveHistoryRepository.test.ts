@@ -472,7 +472,7 @@ describe("live history API contract", () => {
     oldWorkStatus = "won";
     await expect(
       r.execute(company.id, 7, { type: "outcome", outreachId: "old-work", result: "won", note: "사유" }),
-    ).rejects.toThrow("먼저 상태를 바꿨습니다");
+    ).rejects.toThrow("먼저 상태를 바꿨어요");
     expect(request.mock.calls.some(([, method]) => method === "POST")).toBe(false);
   });
   it("records the current reply status with the loaded work version", async () => {

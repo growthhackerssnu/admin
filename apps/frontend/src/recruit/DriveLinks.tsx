@@ -27,7 +27,7 @@ export function DriveLinks({ board, token, canEdit, onSaved }: { board: RecruitB
       toast.success(done(await job()));
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "드라이브에서 처리하지 못했습니다."));
+      toast.error(errorText(e, "드라이브에서 처리하지 못했어요."));
     } finally {
       setBusy(undefined);
     }
@@ -60,13 +60,13 @@ export function DriveLinks({ board, token, canEdit, onSaved }: { board: RecruitB
                         onClick={() =>
                           void run(r.key, () => syncRecruitDriveLink(r.key, token), (res) => {
                             const { updated, unmatched } = res as { updated: number; unmatched: string[] };
-                            return `${updated}건 넣었습니다.${unmatched.length ? ` 못 찾은 이름: ${unmatched.slice(0, 5).join(", ")}${unmatched.length > 5 ? " …" : ""}` : ""}`;
+                            return `${updated}건 넣었어요.${unmatched.length ? ` 못 찾은 이름: ${unmatched.slice(0, 5).join(", ")}${unmatched.length > 5 ? " …" : ""}` : ""}`;
                           })
                         }
                       >
                         <RefreshCwIcon className="size-4" aria-hidden /> 지금 가져오기
                       </Button>
-                      <Button type="text" aria-label="연결 끊기" onClick={() => void run(r.key, () => saveRecruitDriveLink(r.key, null, token), () => "연결을 끊었습니다.")}>
+                      <Button type="text" aria-label="연결 끊기" onClick={() => void run(r.key, () => saveRecruitDriveLink(r.key, null, token), () => "연결을 끊었어요.")}>
                         <XIcon className="size-4" aria-hidden />
                       </Button>
                     </>
@@ -77,7 +77,7 @@ export function DriveLinks({ board, token, canEdit, onSaved }: { board: RecruitB
                   <Input placeholder="드라이브 링크 붙여 넣기" value={urls[r.key] ?? ""} onChange={(e) => setUrls({ ...urls, [r.key]: e.target.value })} />
                   <Button
                     disabled={!urls[r.key]?.trim() || busy === r.key}
-                    onClick={() => void run(r.key, () => saveRecruitDriveLink(r.key, urls[r.key]!.trim(), token), () => `${r.label} 파일을 연결했습니다.`)}
+                    onClick={() => void run(r.key, () => saveRecruitDriveLink(r.key, urls[r.key]!.trim(), token), () => `${r.label} 파일을 연결했어요.`)}
                   >
                     연결
                   </Button>

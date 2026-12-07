@@ -73,7 +73,7 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
       );
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "일정을 옮기지 못했습니다."));
+      toast.error(errorText(e, "일정을 옮기지 못했어요."));
     }
   }
 
@@ -81,9 +81,9 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
     const row = dragging;
     setDragging(undefined);
     if (!row) return;
-    if (row.track && row.track !== track) return void toast.error(`${row.name}님은 ${row.track} 지원자라 ${track} 면접실에 넣을 수 없습니다.`);
+    if (row.track && row.track !== track) return void toast.error(`${row.name}님은 ${row.track} 지원자라 ${track} 면접실에 넣을 수 없어요.`);
     const start = `${day.date}T${hm}`;
-    if (toMin(addMin(start, SLOT_MIN)) > toMin(`${day.date}T${day.to}`)) return void toast.error("그 날 면접 시간대를 넘어갑니다.");
+    if (toMin(addMin(start, SLOT_MIN)) > toMin(`${day.date}T${day.to}`)) return void toast.error("그 날 면접 시간대를 넘어가요.");
     void move(row, start);
   }
 
@@ -96,12 +96,12 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
     try {
       const result = await autoRecruitInterviews(apply, token);
       if (apply) {
-        toast.success(`${result.assigned.length}명을 배정했습니다.`);
+        toast.success(`${result.assigned.length}명을 배정했어요.`);
         setAuto(undefined);
         onSaved();
       } else setAuto(result);
     } catch (e) {
-      toast.error(errorText(e, "자동 배정을 하지 못했습니다."));
+      toast.error(errorText(e, "자동 배정을 하지 못했어요."));
     } finally {
       setBusy(false);
     }
@@ -142,7 +142,7 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
       )}
 
       {!days.length ? (
-        <p className="recruit-sub">{editable ? "위에서 면접 날짜와 시간대를 먼저 정하세요." : "HR 팀장이 아직 면접 날짜를 정하지 않았습니다."}</p>
+        <p className="recruit-sub">{editable ? "위에서 면접 날짜와 시간대를 먼저 정하세요." : "HR 팀장이 아직 면접 날짜를 정하지 않았어요."}</p>
       ) : (
         <div className="ib__scroll">
           <div className="ib__grid" style={{ gridTemplateColumns: `48px repeat(${days.length}, minmax(260px, 1fr))` }}>
@@ -382,7 +382,7 @@ function CardDetail({
       await saveRecruitInterview(row.id, { startsAt: row.schedule?.startsAt ?? null, ...panel }, token);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "면접관을 저장하지 못했습니다."));
+      toast.error(errorText(e, "면접관을 저장하지 못했어요."));
     }
   }
   async function setExcluded(ids: string[]) {
@@ -390,7 +390,7 @@ function CardDetail({
       await saveRecruitAvailability([{ applicantId: row.id, excluded: ids }], token);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "저장하지 못했습니다."));
+      toast.error(errorText(e, "저장하지 못했어요."));
     }
   }
   const chipOptions: ChipOption[] = board.interviewers.map((m) => ({
@@ -467,7 +467,7 @@ function CardDetail({
                 row.id,
                 { startsAt: null, lead: row.schedule?.leadId ?? null, da: row.schedule?.daId ?? null, ds: row.schedule?.dsId ?? null, staff: row.schedule?.staffId ?? null },
                 token,
-              ).catch((e) => toast.error(errorText(e, "일정을 빼지 못했습니다.")));
+              ).catch((e) => toast.error(errorText(e, "일정을 빼지 못했어요.")));
               onSaved();
               onClose();
             }}
@@ -488,11 +488,11 @@ function PlanEditor({ days, token, onSaved }: { days: RecruitDay[]; token: strin
   async function save() {
     try {
       await saveRecruitPlan(draft, token);
-      toast.success("면접 날짜를 저장했습니다.");
+      toast.success("면접 날짜를 저장했어요.");
       setOpen(false);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "면접 날짜를 저장하지 못했습니다."));
+      toast.error(errorText(e, "면접 날짜를 저장하지 못했어요."));
     }
   }
   if (!open)

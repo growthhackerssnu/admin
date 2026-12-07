@@ -19,7 +19,7 @@ export function BrochureSettings({ api }: { api: AcquisitionQuarterApi }) {
     try {
       setBrochure(await action());
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "요청에 실패했습니다.");
+      setError(failure instanceof Error ? failure.message : "요청에 실패했어요.");
     } finally {
       setBusy(false);
     }

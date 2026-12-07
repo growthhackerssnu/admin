@@ -173,7 +173,7 @@ describe("message work inside the company's center pane", () => {
     expect(html).toContain("수주 분기 미설정 · 팀장 설정 필요");
     expect(button(html, "메시지 생성")).toContain('disabled=""');
     expect(html).not.toContain("다시 불러오기");
-    const failed = markup(candidate, null, "수주 분기를 불러오지 못했습니다.");
+    const failed = markup(candidate, null, "수주 분기를 불러오지 못했어요.");
     expect(failed).not.toContain("팀장 설정 필요");
     expect(failed).toContain("다시 불러오기");
     expect(button(failed, "메시지 생성")).toContain('disabled=""');

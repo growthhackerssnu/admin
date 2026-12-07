@@ -26,7 +26,7 @@ function tokenize(expression: string): Token[] {
     const match = pattern.exec(expression);
     if (!match) {
       const char = expression.slice(index).trim()[0];
-      throw new Error(`계산식에 쓸 수 없는 글자가 있습니다: ${char}`);
+      throw new Error(`계산식에 쓸 수 없는 글자가 있어요: ${char}`);
     }
     index = pattern.lastIndex;
     if (match[1]) tokens.push({ type: "number", value: Number(match[1]) });
@@ -102,7 +102,7 @@ export function evaluate(expression: string, values: Map<string, number>) {
     return token?.type === "punct" && token.value === value;
   };
   const expect = (value: ")" | ",") => {
-    if (!isPunct(value)) throw new Error(`계산식에 '${value}'가 빠졌습니다.`);
+    if (!isPunct(value)) throw new Error(`계산식에 '${value}'가 빠졌어요.`);
     index += 1;
   };
   const sum = (): number => {
@@ -118,7 +118,7 @@ export function evaluate(expression: string, values: Map<string, number>) {
     for (let token = peek(); token?.type === "op" && (token.value === "*" || token.value === "/"); token = peek()) {
       index += 1;
       const right = unary();
-      if (token.value === "/" && right === 0) throw new Error("0으로 나눌 수 없습니다.");
+      if (token.value === "/" && right === 0) throw new Error("0으로 나눌 수 없어요.");
       value = token.value === "*" ? value * right : value / right;
     }
     return value;
@@ -133,14 +133,14 @@ export function evaluate(expression: string, values: Map<string, number>) {
   };
   const primary = (): number => {
     const token = tokens[index++];
-    if (!token) throw new Error("계산식이 덜 끝났습니다. 마지막에 값이 필요합니다.");
+    if (!token) throw new Error("계산식이 덜 끝났어요. 마지막에 값이 필요해요.");
     if (token.type === "number") return token.value;
     if (token.type === "punct" && token.value === "(") {
       const value = sum();
       expect(")");
       return value;
     }
-    if (token.type !== "name") throw new Error("계산식에서 값(숫자나 설정)이 있어야 할 자리가 비었습니다.");
+    if (token.type !== "name") throw new Error("계산식에서 값(숫자나 설정)이 있어야 할 자리가 비었어요.");
     if (isPunct("(")) {
       index += 1;
       const args = [sum()];
@@ -156,14 +156,14 @@ export function evaluate(expression: string, values: Map<string, number>) {
       if (token.value === "abs" && one !== null) return Math.abs(one);
       if (token.value === "min") return Math.min(...args);
       if (token.value === "max") return Math.max(...args);
-      throw new Error(`지원하지 않는 함수입니다: ${token.value}`);
+      throw new Error(`지원하지 않는 함수예요: ${token.value}`);
     }
     const value = values.get(token.value);
-    if (value === undefined) throw new Error(`설정에 없는 이름입니다: ${token.value}`);
+    if (value === undefined) throw new Error(`설정에 없는 이름이에요: ${token.value}`);
     return value;
   };
   const result = sum();
-  if (index !== tokens.length || !Number.isFinite(result)) throw new Error("계산식을 해석할 수 없습니다.");
+  if (index !== tokens.length || !Number.isFinite(result)) throw new Error("계산식을 해석할 수 없어요.");
   return Math.round(result);
 }
 
@@ -171,10 +171,10 @@ export function evaluate(expression: string, values: Map<string, number>) {
 export function checkFormula(expression: string, values: Map<string, number>): { value: number } | { error: string } {
   const unknown = unknownNames(expression, values);
   if (unknown.length)
-    return { error: `설정에 없는 이름이 있습니다: ${unknown.join(", ")}. '설정' 탭에 있는 기준만 쓸 수 있습니다.` };
+    return { error: `설정에 없는 이름이 있어요: ${unknown.join(", ")}. '설정' 탭에 있는 기준만 쓸 수 있어요.` };
   try {
     return { value: evaluate(expression, values) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "계산식을 해석할 수 없습니다." };
+    return { error: error instanceof Error ? error.message : "계산식을 해석할 수 없어요." };
   }
 }

@@ -48,7 +48,7 @@ export function CompanyStage({
       onMoved();
     } catch (e) {
       setCard(before);
-      toast.error(e instanceof Error ? e.message : "단계를 옮기지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "단계를 옮기지 못했어요.");
     } finally {
       setPending(false);
     }

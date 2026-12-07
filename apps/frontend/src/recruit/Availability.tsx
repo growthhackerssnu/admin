@@ -78,7 +78,7 @@ export function AvailabilityPane({ board, token, onSaved }: { board: RecruitBoar
   const lead = board.canEditSettings;
   const days = board.setting.interviewDays;
   const [who, setWho] = useState<"interviewer" | "applicant">("interviewer");
-  if (!days.length) return <p className="recruit-sub">HR 팀장이 "일정" 탭에서 면접 날짜를 먼저 정해야 합니다.</p>;
+  if (!days.length) return <p className="recruit-sub">HR 팀장이 "일정" 탭에서 면접 날짜를 먼저 정해야 해요.</p>;
   return (
     <div className="av">
       {lead && (
@@ -123,10 +123,10 @@ function InterviewerAvailability({ board, token, onSaved }: { board: RecruitBoar
     setSaving(true);
     try {
       await saveRecruitPoolEntry(memberId, { unavailable: [...marked], ...(lead ? { roles } : {}) }, token);
-      toast.success("가능 시간을 저장했습니다.");
+      toast.success("가능 시간을 저장했어요.");
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "저장하지 못했습니다."));
+      toast.error(errorText(e, "저장하지 못했어요."));
     } finally {
       setSaving(false);
     }
@@ -188,7 +188,7 @@ function ApplicantAvailability({ board, token, onSaved }: { board: RecruitBoard;
       toast.success(message);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "저장하지 못했습니다."));
+      toast.error(errorText(e, "저장하지 못했어요."));
     }
   }
   const options: PersonOption[] = applicants.map((a) => ({ id: a.id, name: a.name, hint: `${a.track ?? "?"} · ${a.availability ? `${a.availability.length}칸` : "모름"}` }));
@@ -208,7 +208,7 @@ function ApplicantAvailability({ board, token, onSaved }: { board: RecruitBoard;
               onClick={() =>
                 void save(
                   preview.items.map((i) => ({ applicantId: i.applicantId, availability: i.availability, ...(i.excluded.length ? { excluded: i.excluded } : {}) })),
-                  `${preview.items.length}명의 가능 시간을 넣었습니다.`,
+                  `${preview.items.length}명의 가능 시간을 넣었어요.`,
                 ).then(() => (setPreview(undefined), setPaste("")))
               }
             >
@@ -245,10 +245,10 @@ function ApplicantAvailability({ board, token, onSaved }: { board: RecruitBoard;
           <PersonSelect people={options} value={id ?? null} onChange={pick} placeholder="지원자 고르기" />
         </div>
         <span className="av__head-actions">
-          <Button onClick={() => row && void save([{ applicantId: row.id, availability: null }], "모름(아무 때나)으로 돌렸습니다.")} disabled={!row}>
+          <Button onClick={() => row && void save([{ applicantId: row.id, availability: null }], "모름(아무 때나)으로 돌렸어요.")} disabled={!row}>
             모름으로
           </Button>
-          <Button type="primary" onClick={() => row && void save([{ applicantId: row.id, availability: [...marked] }], `${row.name}님 가능 시간을 저장했습니다.`)} disabled={!row}>
+          <Button type="primary" onClick={() => row && void save([{ applicantId: row.id, availability: [...marked] }], `${row.name}님 가능 시간을 저장했어요.`)} disabled={!row}>
             저장
           </Button>
         </span>

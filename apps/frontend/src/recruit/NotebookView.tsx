@@ -75,7 +75,7 @@ export function NotebookView({ url, runFiles }: { url: string; /** 주면 "실�
     fetch(url)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((nb: { cells?: Cell[] }) => alive && setCells(nb.cells ?? []))
-      .catch(() => alive && setError("노트북을 읽지 못했습니다. 내려받아 열어 보세요."));
+      .catch(() => alive && setError("노트북을 읽지 못했어요. 내려받아 열어 보세요."));
     return () => {
       alive = false;
     };
@@ -114,7 +114,7 @@ export function NotebookView({ url, runFiles }: { url: string; /** 주면 "실�
               <PlayIcon className="size-4" aria-hidden /> 모두 실행
             </Button>
           ) : status?.startsWith("error:") ? (
-            <span className="recruit-error">실행 환경을 띄우지 못했습니다: {status.slice(6)}</span>
+            <span className="recruit-error">실행 환경을 띄우지 못했어요: {status.slice(6)}</span>
           ) : (
             <span className="recruit-sub">
               <Spinner className="size-4" /> {status ?? "준비 중"}…

@@ -75,7 +75,7 @@ export default function Publish() {
       toast.success(typeof result === "string" ? result : done);
       load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "처리하지 못했습니다.");
+      toast.error(err instanceof Error ? err.message : "처리하지 못했어요.");
     } finally {
       setBusy(false);
       // 공개·초안 버리기 뒤 사이드바의 '공개 대기' 숫자를 바로 맞춘다.
@@ -90,14 +90,14 @@ export default function Publish() {
   // 코드 반영: staging이 main보다 뒤처졌으면 서버가 먼저 main을 staging에 합치고 "잠시 뒤 다시"라고 한다(검사가 다시 돈다).
   // 사람이 다시 누르지 않아도 되게, staging에만 있는 커밋이 남아 있는 동안 20초마다 다시 시도한다(최대 5분).
   async function promoteUntilDone() {
-    const loadingToast = toast.loading("디자인·기능 변경을 운영에 반영하는 중… 검사가 끝날 때까지 기다립니다.", { duration: Infinity });
+    const loadingToast = toast.loading("디자인·기능 변경을 운영에 반영하는 중… 검사가 끝날 때까지 기다려요.", { duration: Infinity });
     try {
       for (let attempt = 0; attempt < 15; attempt++) {
         const result = await promoteStaging();
         if (!result.ahead.length) return result.result;
         await new Promise((resolve) => setTimeout(resolve, 20_000));
       }
-      return "검사가 오래 걸려 아직 반영하지 못했습니다. 몇 분 뒤 다시 눌러 주세요.";
+      return "검사가 오래 걸려 아직 반영하지 못했어요. 몇 분 뒤 다시 눌러 주세요.";
     } finally {
       toast.dismiss(loadingToast);
     }
@@ -107,7 +107,7 @@ export default function Publish() {
     const notes: string[] = [];
     if (saved?.draft.pending) {
       await publishSite();
-      notes.push("글·사진을 공개했습니다.");
+      notes.push("글·사진을 공개했어요.");
     }
     if (commits.length) notes.push(await promoteUntilDone());
     return notes.join(" ");
@@ -125,9 +125,9 @@ export default function Publish() {
             tab === "pages" && saved?.canPublish ? (
               <ConfirmDialog
                 title="ghsnu.com에 공개할까요?"
-                description="글·사진은 1분 안에, 디자인·기능 변경은 몇 분 뒤 보입니다. 글·사진은 공개 기록에서 되돌릴 수 있습니다."
+                description="글·사진은 1분 안에, 디자인·기능 변경은 몇 분 뒤 보여요. 글·사진은 공개 기록에서 되돌릴 수 있어요."
                 okText="공개"
-                onConfirm={() => run(publishAll, "공개했습니다.")}
+                onConfirm={() => run(publishAll, "공개했어요.")}
               >
                 <Button type="primary" loading={busy} disabled={!pending}>
                   공개
@@ -188,7 +188,7 @@ export default function Publish() {
                       title="초안을 버리고 지금 공개된 내용으로 돌아갈까요?"
                       okText="버리기"
                       danger
-                      onConfirm={() => run(discardDraft, "초안을 버렸습니다.")}
+                      onConfirm={() => run(discardDraft, "초안을 버렸어요.")}
                     >
                       <Button size="small" danger disabled={busy}>
                         초안 버리기
@@ -213,9 +213,9 @@ export default function Publish() {
                         {saved.canPublish && index > 0 && (
                           <ConfirmDialog
                             title="이 버전을 다시 공개할까요?"
-                            description="지금 공개된 내용이 이 버전으로 바뀝니다. 초안은 그대로 남습니다."
+                            description="지금 공개된 내용이 이 버전으로 바뀌어요. 초안은 그대로 남아요."
                             okText="되돌리기"
-                            onConfirm={() => run(() => restoreSite(record.id), "그 버전으로 되돌렸습니다.")}
+                            onConfirm={() => run(() => restoreSite(record.id), "그 버전으로 되돌렸어요.")}
                           >
                             <Button size="small" type="link" disabled={busy}>
                               되돌리기

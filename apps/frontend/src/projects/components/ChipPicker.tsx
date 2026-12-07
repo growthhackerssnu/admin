@@ -224,7 +224,7 @@ export function usePeople(): PersonSummary[] | undefined {
   useEffect(() => {
     let alive = true;
     peoplePromise ??= supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) throw new Error("로그인이 필요합니다.");
+      if (!data.session) throw new Error("로그인이 필요해요.");
       return getPeople(data.session.access_token, data.session.user.id);
     });
     peoplePromise.then(

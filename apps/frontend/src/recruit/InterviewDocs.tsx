@@ -32,11 +32,11 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
     try {
       for (const f of Array.from(files)) {
         const r = await uploadRecruitInterviewDoc(f, token);
-        toast.success(r.kind === "script" ? `${r.name}을(를) 면접 대본으로 넣었습니다.` : `${r.name}을(를) 면접 자료로 더했습니다.`);
+        toast.success(r.kind === "script" ? `${r.name}을(를) 면접 대본으로 넣었어요.` : `${r.name}을(를) 면접 자료로 더했어요.`);
       }
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "올리지 못했습니다."));
+      toast.error(errorText(e, "올리지 못했어요."));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -85,7 +85,7 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
                     await removeRecruitMaterial(m.path, token);
                     onSaved();
                   } catch (e) {
-                    toast.error(errorText(e, "지우지 못했습니다."));
+                    toast.error(errorText(e, "지우지 못했어요."));
                   }
                 }}
               >
@@ -104,11 +104,11 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
             onClick={async () => {
               try {
                 await saveRecruitInterviewScript(script, token);
-                toast.success("면접 대본을 저장했습니다.");
+                toast.success("면접 대본을 저장했어요.");
                 setEditing(false);
                 onSaved();
               } catch (e) {
-                toast.error(errorText(e, "저장하지 못했습니다."));
+                toast.error(errorText(e, "저장하지 못했어요."));
               }
             }}
           >
@@ -130,10 +130,10 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
     setBusy(true);
     try {
       for (const f of Array.from(files)) await uploadRecruitQuestData(f, track || null, token);
-      toast.success(`${files.length}개 파일을 올렸습니다.`);
+      toast.success(`${files.length}개 파일을 올렸어요.`);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "올리지 못했습니다."));
+      toast.error(errorText(e, "올리지 못했어요."));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -178,7 +178,7 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
                     await removeRecruitQuestData(d.path, token);
                     onSaved();
                   } catch (e) {
-                    toast.error(errorText(e, "지우지 못했습니다."));
+                    toast.error(errorText(e, "지우지 못했어요."));
                   }
                 }}
               >
