@@ -287,6 +287,11 @@
       "statusCode": 301
     },
     {
+      "source": "/forum/view/@:seq",
+      "destination": "/ANNOUNCEMENT?id=:seq",
+      "statusCode": 301
+    },
+    {
       "source": "/forum/view/:seq",
       "destination": "/ANNOUNCEMENT?id=:seq",
       "statusCode": 301

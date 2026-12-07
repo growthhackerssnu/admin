@@ -51,6 +51,8 @@ for (const { seq, name } of JSON.parse(readFileSync(MEMBERS, "utf8"))) {
 rules.push(
   redirect("/PROJECT/view/:seq", "/PROJECT"),
   redirect("/MEMBERS/view/:seq", "/MEMBERS"),
+  // 크리에이터링크 공지 주소는 /forum/view/@1289368처럼 번호 앞에 @가 붙은 것도 있다.
+  redirect("/forum/view/@:seq", "/ANNOUNCEMENT?id=:seq"),
   redirect("/forum/view/:seq", "/ANNOUNCEMENT?id=:seq"),
 );
 
