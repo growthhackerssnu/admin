@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import {
   quarterLabel,
@@ -95,13 +96,10 @@ export function AcquisitionQuarterSettings({
       <div className="uw-ops-section-head">
         <div>
           <h2 id="ops-quarter-title">수주 분기</h2>
-          <p>신규 발굴·재연락 메시지에 공통으로 적용됩니다.</p>
         </div>
       </div>
       {!ready && !error && (
-        <p className="uw-ops-loading" role="status">
-          <Spinner /> 수주 분기를 불러오는 중…
-        </p>
+        <LoadingScreen inline />
       )}
       {ready && (
         <>

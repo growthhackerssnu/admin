@@ -5,6 +5,7 @@ import { useSession } from "@/lib/useSession";
 import { listViewAsMembers, OPS_ROLE_LABEL, type AdminMember } from "@/portal/lib/api";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./command";
 import { RoundAvatar } from "./person-avatar";
+import { Spinner } from "./spinner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,7 +55,7 @@ export function MemberPicker({ open, onOpenChange }: { open: boolean; onOpenChan
     <CommandDialog open={open} onOpenChange={onOpenChange} title="특정 회원으로 보기" description="그 회원의 이름·직책·참여 프로젝트 그대로 봅니다">
       <CommandInput placeholder="이름, 기수, 직책으로 찾기" />
       <CommandList className="max-h-[60vh]">
-        <CommandEmpty>{error ?? (members ? "맞는 회원이 없습니다." : "불러오는 중…")}</CommandEmpty>
+        <CommandEmpty>{error ?? (members ? "맞는 회원이 없습니다." : <Spinner aria-label="불러오는 중" className="mx-auto" />)}</CommandEmpty>
         {groups.map(
           (group) =>
             group.items.length > 0 && (

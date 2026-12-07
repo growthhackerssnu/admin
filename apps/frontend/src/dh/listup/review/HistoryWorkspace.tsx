@@ -988,7 +988,7 @@ export function HistoryWorkspace({
             <DataTablePagination
               summary={
                 loading || (!live && scenario === "loading")
-                  ? "불러오는 중"
+                  ? ""
                   : filtered.length
                     ? live
                       ? `${(page - 1) * 15 + 1}–${(page - 1) * 15 + rows.length}`

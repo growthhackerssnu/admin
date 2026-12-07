@@ -13,7 +13,7 @@
   object-fit: cover; background: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent);
 }
 .link-mention__icon--initial {
-  width: 1.25em; display: inline-grid; place-items: center; background: var(--ds-brand-500); color: #fff;
+  width: 1.25em; display: inline-grid; place-items: center; background: var(--ds-brand-500); color: var(--primary-foreground);
   font-size: 0.7em; font-weight: 700; box-shadow: none;
 }
 .link-mention__text {

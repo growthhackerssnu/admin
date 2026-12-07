@@ -55,10 +55,9 @@ export function RecontactDialog({ open, company, initial, onClose, onSubmit }: {
   };
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !pending && onClose()}>
-      <DialogContent className="ds-workspace crm-dialog">
+      <DialogContent className="ds-workspace crm-dialog" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{company} 재연락 알림</DialogTitle>
-          <DialogDescription>그날까지 재컨택할 곳에 다시 뜨지 않고, 그날 아침 대외협력팀장에게 슬랙으로 알려요.</DialogDescription>
         </DialogHeader>
         <form className="crm-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           {error && <WorkspaceError message={error} />}
@@ -208,15 +207,7 @@ export function MoveDialog({
       <DialogContent className="ds-workspace crm-dialog">
         <DialogHeader>
           <DialogTitle>{company} → {columnLabels[column]}</DialogTitle>
-          <DialogDescription>
-            {lost
-              ? "사유와 재연락 시점을 남기면 다음 기수의 재연락 목록으로 넘어가요. 노션 최근 상태에도 사유가 붙어요."
-              : column === "after" && hasFutureMeeting
-                ? "남아 있던 미팅은 지금 끝난 것으로 기록해요."
-                : column === "meeting"
-                  ? "미팅 일시를 적어 주세요."
-                  : "이 단계로 옮겨요."}
-          </DialogDescription>
+          {!lost && column === "after" && hasFutureMeeting && <DialogDescription>남아 있던 미팅은 지금 끝난 것으로 기록해요.</DialogDescription>}
         </DialogHeader>
         <form className="crm-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           {error && <WorkspaceError message={error} />}
@@ -290,12 +281,9 @@ export function AssignDialog({
   const changed = ids.length > 0 && ids.join() !== currentIds;
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !pending && onClose()}>
-      <DialogContent className="ds-workspace crm-dialog">
+      <DialogContent className="ds-workspace crm-dialog" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{company} {label}</DialogTitle>
-          <DialogDescription>
-            {kind === "owner" ? "이 컨택을 끝까지 챙길 사람들이에요. 여러 명이면 첫 사람이 대표예요." : "미팅 전에 사전조사 템플릿을 채울 사람이에요."} 지금 대외협력 팀원(팀장 포함) 중에서 골라요.
-          </DialogDescription>
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="sales-assignee" required>{label}</FieldLabel>
@@ -354,10 +342,9 @@ export function ProjectDialog({
   const m = /^(\d{2})-([1-4])Q$/.exec(quarter);
   return (
     <Dialog open={Boolean(company)} onOpenChange={(v) => !v && !saving && onClose()}>
-      <DialogContent className="ds-workspace crm-dialog sales-project-dialog">
+      <DialogContent className="ds-workspace crm-dialog sales-project-dialog" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>프로젝트 만들기</DialogTitle>
-          <DialogDescription>Notion 백서 페이지와 대협 프로젝트가 함께 생겨요. 만든 뒤 PM에게 인계해 주세요.</DialogDescription>
         </DialogHeader>
         {company && (
           <ProjectCreateForm

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import type { CompanyProfileData } from "./salesApi";
 import "./sales.css";
 
@@ -49,7 +50,7 @@ export function CompanyProfile({
     return (
       <section className="cp" aria-label="사전조사" aria-busy>
         <h2 className="cp-title">사전조사</h2>
-        <p className="sales-muted">불러오는 중…</p>
+        <LoadingScreen inline />
       </section>
     );
   const p = profile;

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { CircleAlertIcon, Lock } from "lucide-react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
+import { Spinner } from "@/components/ui/spinner";
 import type { Node } from "prosemirror-model";
 import BlockEditor from "@/components/editor/BlockEditor";
 import { getWhitepaperBody, saveWhitepaperBody, type WhitepaperBlock, type WhitepaperBody } from "../api";
@@ -100,10 +101,7 @@ export default function WhitepaperEditor({
       <div className="wp-bar" role="toolbar" aria-label="백서 편집">
         <span className="wp-bar-status">
           <span className="wp-bar-dot" aria-hidden />
-          {body ? "편집 중" : "불러오는 중…"}
-          <span className="wp-bar-hint">
-            <kbd>/</kbd> 블록 메뉴 · <kbd>Tab</kbd> 들여쓰기 · 고친 블록만 Notion에 저장돼요
-          </span>
+          {body ? "편집 중" : <Spinner aria-label="불러오는 중" />}
         </span>
         <span className="wp-bar-actions">
           <Button size="small" onClick={cancel} disabled={saving}>
@@ -142,7 +140,7 @@ export default function WhitepaperEditor({
           ) : (
             "Notion 원본"
           )}
-          에서 고쳐 주세요. 마우스를 올리면 이유가 보여요.
+          에서 고쳐 주세요.
         </p>
       )}
       {opened && (

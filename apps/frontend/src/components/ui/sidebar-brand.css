@@ -3,7 +3,7 @@
 .ds-sidebar-brand[data-collapsed="true"] { justify-content: center; padding-inline: 0; }
 .ds-sidebar-brand { gap: 10px; }
 .ds-sidebar-brand__icon { flex: none; border-radius: var(--ds-radius-sm); }
-.ds-sidebar-brand__name { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--sidebar-foreground); white-space: nowrap; }
+.ds-sidebar-brand__name { font-size: var(--ds-type-headline-6); font-weight: 700; letter-spacing: -0.02em; color: var(--sidebar-foreground); white-space: nowrap; }
 .ds-sidebar-brand__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ds-sidebar-brand__toggle,
 .ds-sidebar-brand__expand {

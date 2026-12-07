@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import "@/design-system/globals.css";
 import "@/design-system/workspace.css";
 import { useEffect, useRef, useState } from "react";
@@ -208,14 +209,21 @@ export function CandidateReview({
     onDirty?.(dirty);
     return () => onDirty?.(false);
   }, [dirty, onDirty]);
-  const leave = (action: () => void) => {
+  const { confirm, dialog: confirmDialog } = useConfirmation();
+  const leave = async (action: () => void) => {
+    if (pending) return;
     if (
-      !pending &&
-      (!dirty || window.confirm("저장하지 않은 입력을 버리고 이동할까요?"))
-    ) {
-      onDirty?.(false);
-      action();
-    }
+      dirty &&
+      !(await confirm({
+        title: "저장하지 않은 입력",
+        description: "저장하지 않은 입력을 버리고 이동할까요?",
+        okText: "버리고 이동",
+        container: inline ? undefined : dialog.current,
+      }))
+    )
+      return;
+    onDirty?.(false);
+    action();
   };
   useEffect(() => {
     if (inline && dialog.current) dialog.current.open = true;
@@ -262,7 +270,7 @@ export function CandidateReview({
       aria-label={`${candidate.name} 검토`}
       onCancel={(e) => {
         e.preventDefault();
-        leave(close);
+        void leave(close);
       }}
     >
       <header className="rv-drawer-head">
@@ -283,14 +291,14 @@ export function CandidateReview({
           </p>
         </div>
         <div className="rv-drawer-controls">
-          <Button variant="outline" disabled={pending} onClick={() => leave(next)}>
+          <Button variant="outline" disabled={pending} onClick={() => void leave(next)}>
             다음 기업 →
           </Button>
           <Button variant="outline"
             className="rv-icon"
             aria-label={inline ? "기업 목록으로" : "검토 패널 닫기"}
             disabled={pending}
-            onClick={() => leave(close)}
+            onClick={() => void leave(close)}
           >
             {inline ? "←" : "×"}
           </Button>
@@ -466,7 +474,7 @@ export function CandidateReview({
                 <Button variant={!contactDirty ? "default" : "outline"}
                   className={!contactDirty ? "rv-primary" : ""}
                   disabled={pending || contactDirty}
-                  onClick={() => leave(message)}
+                  onClick={() => void leave(message)}
                 >
                   메시지 작성 →
                 </Button>
@@ -521,6 +529,7 @@ export function CandidateReview({
           </>
         )}
       </footer>
+      {confirmDialog}
     </dialog>
   );
 }

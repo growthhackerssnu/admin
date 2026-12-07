@@ -220,12 +220,9 @@ export function EngagementDialog({
   };
   return (
     <Dialog open={open} onOpenChange={(v) => !pending && onOpenChange(v)}>
-      <DialogContent className="ds-workspace crm-dialog">
+      <DialogContent className="ds-workspace crm-dialog" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>컨택 추가</DialogTitle>
-          <DialogDescription>
-            기업이 먼저 연락했거나 소개·재수주처럼 대협봇 밖에서 시작한 컨택을 등록합니다.
-          </DialogDescription>
         </DialogHeader>
         <form
           className="crm-form"
