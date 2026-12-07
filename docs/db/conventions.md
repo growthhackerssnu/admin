@@ -64,6 +64,10 @@ Supabase Postgres (프로젝트 1개)
 │           스키마는 만들어져 있고 테이블은 아직 없다.
 │           hr 담당자가 정의를 가져오면 채운다.
 │
+├── geo    ← AI 검색(GEO) 노출 측정 결과.      소유자: pr
+│           AI 답변에 GH가 나오는지 크롤링한 질문·답변·인용
+│           ※ 쓰기는 scripts/geo/import_ghsnu.py뿐. 프론트 직접 조회 안 함
+│
 ├── nut    ← NUT 내부 운영팀 재무 데이터.       소유자: nut
 │           예산안, 회계 시트, 프로젝트·운영팀별 회계, 청구·세금
 │           ※ 프론트 직접 조회하지 않고 백엔드 API만 사용
@@ -184,6 +188,22 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 `companies.aliases`의 GIN 인덱스(`companies_aliases_idx`)는 Prisma 스키마로 표현할 수 없어 마이그레이션 SQL에 직접 썼다(§7.3). `prisma migrate diff`는 이 인덱스를 지우려 하니 생성문을 그대로 붙여넣지 말 것.
 
 "프론트 직접 조회" 칸은 실제로 열 때 **뷰 이름과 함께** 갱신한다. 프론트가 어느 데이터에 직접 닿는지가 곧 공격 표면이라, 이 칸이 보안 검토의 시작점이 된다.
+
+### geo — 소유자: pr
+
+AI 엔진(Claude·Gemini·Google AI 개요·네이버 AI 브리핑)에 GH 관련 질문을 던지고 답변을 모은 결과.
+크롤러(gh-x-infocz)는 인포시즈 DB의 `ghsnu` 스키마에 쓰고, `scripts/geo/import_ghsnu.py`가
+id를 그대로 이 스키마로 옮긴다(다시 돌려도 같은 결과). 앱 코드는 아직 읽지 않는다.
+
+| 테이블 | 내용 | 프론트 직접 조회 |
+|---|---|---|
+| `queries` | 질문. `origin` seed(측정)·control(GH 이름 직접)·fanout(엔진이 내부 검색한 말, `parent_query_id`). `block`·`market`(지원자/기업)·`stage`·`anchor`·`focus`·`term`은 질문 설계 축 | 아니오 |
+| `responses` | 답변 한 건(엔진·모델·회차 `batch`·반복 `run_no`). `gh_mentioned`/`gh_rank`는 크롤러 이름 매칭, `gh_label`은 Haiku 판정(서울대 GH인지·무엇으로 소개했는지) | 아니오 |
+| `citations` | 답변이 단 인용 URL. `domain`·`is_self`(ghsnu.com·GH 공식 SNS)는 import 때 계산 | 아니오 |
+| `response_fanouts` | 답변이 내부 검색에 쓴 말 | 아니오 |
+| `entities`, `response_mentions` | 답변에서 찾는 이름(GH·경쟁 학회·서울대·파트너사·알럼나이 회사)과 답변별 언급·순위 | 아니오 |
+
+모든 테이블이 생성 마이그레이션에서 RLS를 켰고 정책은 없다.
 
 ### nut — 소유자: nut
 
