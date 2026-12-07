@@ -35,13 +35,6 @@
   background: var(--ds-brand-500);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-brand-500) 22%, transparent);
 }
-.wp-bar-hint {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 400;
-  color: var(--color-muted);
-}
 .wp-bar-actions {
   display: flex;
   flex: none;
@@ -77,10 +70,4 @@
 }
 .wp-surface:focus-within {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-brand-500) 14%, transparent);
-}
-
-@media (max-width: 599px) {
-  .wp-bar-hint {
-    display: none;
-  }
 }

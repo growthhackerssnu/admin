@@ -41,14 +41,6 @@
 .invite-remove:disabled {
   opacity: 0.35;
 }
-.invite-hint {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
-  margin: var(--ds-space-3) 0;
-  font-size: var(--ds-type-caption);
-  color: var(--ds-gray-600);
-}
 .invite-results {
   display: flex;
   flex-direction: column;
@@ -106,7 +98,7 @@
   align-items: center;
   gap: var(--ds-space-2);
   margin-bottom: var(--ds-space-3);
-  font-size: var(--ds-type-body);
+  font-size: var(--ds-type-body-2);
 }
 .invite-cohort > span:first-child {
   font-weight: 600;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import type { AcquisitionQuarterApi, Brochure } from "./acquisitionQuarter";
 
 // 학회소개서(PDF) 하나. 이메일 수신자에게 '메일 보내기'를 하면 첨부된다. 새로 올리면 이전 파일은 지워진다.
@@ -28,7 +29,6 @@ export function BrochureSettings({ api }: { api: AcquisitionQuarterApi }) {
       <div className="uw-ops-section-head">
         <div>
           <h2 id="ops-brochure-title">학회소개서</h2>
-          <p>이메일로 보내는 제안 메일에 첨부됩니다. PDF, 25MB까지.</p>
         </div>
       </div>
       <div className="uw-brochure">
@@ -38,7 +38,7 @@ export function BrochureSettings({ api }: { api: AcquisitionQuarterApi }) {
             {brochure.name}
           </a>
         ) : (
-          <span className="hw-muted">{brochure ? "아직 없어요." : "불러오는 중…"}</span>
+          brochure ? <span className="hw-muted">아직 없어요.</span> : <Spinner aria-label="불러오는 중" />
         )}
         <Button size="sm" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
           <Upload size={14} aria-hidden />

@@ -8,7 +8,7 @@ import { Clock } from "lucide-react";
 import { MessageDraftEditor } from "./MessageDraftEditor";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { useAlignedScroll } from "@/design-system/use-aligned-scroll";
@@ -206,13 +206,8 @@ export function MessageComposer({
                       maxLength={2000}
                       value={intent}
                       readOnly={locked}
-                      aria-describedby="uw-message-intent-help"
                       onChange={(event) => setIntent(event.target.value)}
                     />
-                    <FieldDescription id="uw-message-intent-help">
-                      AI가 쓰는 부분에 반영할 의도가 있으면 적으세요. 메시지를
-                      생성할 때 함께 저장됩니다.
-                    </FieldDescription>
                   </Field>
                 </div>
               )}

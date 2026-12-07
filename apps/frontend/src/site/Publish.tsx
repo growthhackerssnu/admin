@@ -196,7 +196,6 @@ export default function Publish() {
                     </ConfirmDialog>
                   </>
                 )}
-                {pending && !saved.canPublish && <p className="pr-hint">공개는 관리자와 PR 팀장만 할 수 있습니다. 팀장에게 확인을 부탁하세요.</p>}
               </section>
               <section className="pr-list">
                 <h3>글·사진 공개 기록</h3>

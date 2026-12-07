@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Field,
-  FieldDescription,
   FieldLabel,
   FieldError,
 } from "@/components/ui/field";
@@ -208,12 +207,8 @@ export function HistoryComposer({
               maxLength={2000}
               rows={3}
               placeholder="이전 일정 문제로 거절하여 다음 분기 협업을 다시 제안"
-              aria-describedby="hw-purpose-help"
               onChange={(e) => patch({ purpose: e.target.value })}
             />
-            <FieldDescription id="hw-purpose-help">
-              AI가 쓰는 부분에 반영할 의도가 있으면 적으세요.
-            </FieldDescription>
             {purposeDirty && owned && (
               <div className="hw-inline-actions">
                 <Button

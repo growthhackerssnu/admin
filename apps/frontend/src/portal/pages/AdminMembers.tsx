@@ -13,7 +13,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button as PlainButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -1027,12 +1027,6 @@ export function AdminMembers() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle>{allSelectedActing ? "운영팀 직책 변경" : "acting으로 변경"}</DialogTitle>
-              <DialogDescription className="muted">
-                직책(임원·팀장)은 한 사람이 하나만, 팀원은 여러 팀을 함께 할 수
-                있습니다. 직책은 그 사람의 기수로 지정되고(19기 → 19기 회장), 같은
-                직책은 기수마다 한 명이라 인수인계 기간엔 두 기수가 함께 맡을 수
-                있습니다.
-              </DialogDescription>
             </DialogHeader>
             <div className="flex w-full flex-col gap-4">
               {!singleSelected && (

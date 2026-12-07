@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { Spinner } from "@/components/ui/spinner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { pipelineStageLabel, pipelineStages, type HistoryRepository, type PipelineCard, type PipelineStage } from "./historyContracts";
 
@@ -34,7 +35,7 @@ export function CompanyStage({
       active = false;
     };
   }, [repository, companyId, refreshKey]);
-  if (card === undefined) return <span className="hw-muted">불러오는 중…</span>;
+  if (card === undefined) return <Spinner aria-label="불러오는 중" />;
   if (!card || !repository.movePipelineStage) return <span className="hw-muted">기록 없음</span>;
   const move = async (value: string) => {
     const stage = value === AUTO || value === card.autoStage ? null : (value as PipelineStage);

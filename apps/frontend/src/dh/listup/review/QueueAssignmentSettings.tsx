@@ -103,7 +103,6 @@ export function QueueAssignmentSettings({
         <div className="uw-ops-section-head">
           <div>
             <h2 id="uw-ops-queue-title">현재 검토 큐</h2>
-            <p>표에서 팀원을 고르면 배정 가능한 기업을 나눠 맡깁니다.</p>
           </div>
         </div>
         <dl className="uw-ops-metrics">

@@ -1,4 +1,5 @@
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { formatStamp } from "@/lib/date";
 import { useDhParams } from "@/dh/dhRoutes";
 import { PersonName } from "@/components/ui/person-avatar";
@@ -417,8 +418,8 @@ export default function ReviewWorkspace({
         </nav>
       )}
       {loading || data?.partial ? (
-        <main className="rv-content" role="status">
-          작업 공간을 불러오는 중…
+        <main className="rv-content">
+          <LoadingScreen inline />
         </main>
       ) : !data ? (
         <main className="rv-content">
@@ -700,7 +701,6 @@ export default function ReviewWorkspace({
                   ) : (
                     <div className="rv-focus-empty">
                       <h2>검토할 기업을 선택하세요</h2>
-                      <p>조사 자료와 연락할 관계자를 확인합니다.</p>
                     </div>
                   )}
                 </div>
@@ -798,7 +798,6 @@ export default function ReviewWorkspace({
                       ? "승인한 기업의 메시지를 여기서 준비합니다."
                       : "이 조건의 기업이 없어요."}
                   </h3>
-                  <p>필터를 바꾸거나 수집·조사 현황을 확인해주세요.</p>
                 </div>
               )}
               <div className="rv-pagination">

@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import type { ReactNode } from "react";
 import "./inline-edit.css";
@@ -76,7 +77,7 @@ export function InlineMenu<T extends string | boolean>({
           }}
         >
           {item.label}
-          {item.value === current && <span aria-label="현재 값">✓</span>}
+          {item.value === current && <Check size={14} aria-label="현재 값" />}
         </button>
       ))}
     </div>

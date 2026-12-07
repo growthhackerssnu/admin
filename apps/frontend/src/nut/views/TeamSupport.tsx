@@ -113,9 +113,7 @@ export function TeamSection({
       </header>
       {project ? (
         <ProjectMeta project={project} />
-      ) : team.pastProjectId ? (
-        projects.length > 0 && <small className="nut-hint">이 반기 분기 밖 프로젝트에 이어져 있습니다.</small>
-      ) : (
+      ) : team.pastProjectId ? null : (
         team.scope === "project" &&
         (data.viewer.canEdit ? (
           <LabelSelect

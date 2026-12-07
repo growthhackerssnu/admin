@@ -17,12 +17,11 @@
 /* 시작하기: 번호 단계 */
 /* 폴더를 열기 전에는 화면 가운데 한 장의 카드(왼쪽에 붙어 오른쪽이 비지 않게). */
 .slk-setup { width: 100%; max-width: 640px; margin: 6vh auto 0; padding: 28px 32px; }
-.slk-setup-lead { margin: 0 0 18px; color: var(--ds-gray-700); font-size: var(--ds-type-body-2); line-height: 1.6; }
 .slk-setup h2 { margin: 0 0 var(--ds-space-3); color: var(--ds-text-strong); font-size: var(--ds-type-subtitle-1); font-weight: 600; }
 .slk-steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .slk-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--ds-gray-200); }
 .slk-steps li:first-child { border-top: 0; padding-top: 4px; }
-.slk-step-num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--ds-surface-selected); color: var(--ds-text-strong); font-size: 12px; font-weight: 600; }
+.slk-step-num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--ds-surface-selected); color: var(--ds-text-strong); font-size: var(--ds-type-caption); font-weight: 600; }
 .slk-steps b { color: var(--ds-text-strong); font-size: var(--ds-type-body-2); font-weight: 600; }
 .slk-steps p { margin: 2px 0 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); line-height: 1.6; }
 .slk-step-actions { display: flex; gap: 8px; }
@@ -44,15 +43,14 @@
 /* 백업 진행 카드 */
 .slk-progress { display: flex; flex-direction: column; gap: 10px; padding: 16px var(--layout-inset); }
 .slk-progress-head { display: flex; align-items: center; gap: 10px; }
-.slk-progress-head b { color: var(--ds-text-strong); font-size: var(--ds-type-body-1, 15px); font-weight: 600; }
-.slk-progress-percent { margin-right: auto; color: var(--ds-text-strong); font-size: var(--ds-type-body-1, 15px); font-weight: 600; font-variant-numeric: tabular-nums; }
+.slk-progress-head b { color: var(--ds-text-strong); font-size: var(--ds-type-body-1); font-weight: 600; }
+.slk-progress-percent { margin-right: auto; color: var(--ds-text-strong); font-size: var(--ds-type-body-1); font-weight: 600; font-variant-numeric: tabular-nums; }
 .slk-progress-what { margin: 0; color: var(--ds-gray-800); font-size: var(--ds-type-body-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slk-progress-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .slk-progress-stats div { padding: 8px 10px; border-radius: var(--ds-radius-sm); background: var(--ds-surface-canvas); }
 .slk-progress-stats dt { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .slk-progress-stats dd { margin: 2px 0 0; color: var(--ds-text-strong); font-size: var(--ds-type-body-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .slk-progress-wait { margin: 0; color: var(--ds-warning-foreground); font-size: var(--ds-type-caption); }
-.slk-progress-note { margin: 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 @media (max-width: 760px) { .slk-progress-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 .slk-empty { width: 100%; max-width: 640px; margin: 6vh auto 0; padding: var(--layout-inset); color: var(--ds-gray-700); font-size: var(--ds-type-body-2); line-height: 1.7; }
@@ -155,10 +153,10 @@
 /* 사람 멘션 호버: 슬랙 프로필 카드처럼 큰 사진 + 이름. */
 .slk-profile-tip { padding: 12px 14px; }
 .slk-profile { display: flex; align-items: center; gap: 12px; }
-.slk-avatar.slk-avatar-large { width: 64px; height: 64px; border-radius: 12px; font-size: 24px; }
+.slk-avatar.slk-avatar-large { width: 64px; height: 64px; border-radius: 12px; font-size: var(--ds-type-headline-3); }
 .slk-profile-names { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.slk-profile-names b { font-size: 15px; font-weight: 600; }
-.slk-profile-names small { opacity: 0.75; font-size: 12px; }
+.slk-profile-names b { font-size: var(--ds-type-body-1); font-weight: 600; }
+.slk-profile-names small { opacity: 0.75; font-size: var(--ds-type-caption); }
 .slk-dm-dot {
   width: 8px;
   height: 8px;
@@ -288,7 +286,7 @@
   place-items: center;
   background: color-mix(in srgb, var(--ds-action-primary) 16%, var(--background));
   color: var(--ds-text-strong);
-  font-size: 14px;
+  font-size: var(--ds-type-body-2);
   font-weight: 600;
 }
 .slk-hover-time {
@@ -489,7 +487,7 @@
   text-align: center;
 }
 .slk-reaction-tip-emoji {
-  font-size: 32px;
+  font-size: var(--ds-type-headline-1);
   line-height: 1;
 }
 .slk-reaction-tip-emoji .slk-emoji {
@@ -504,7 +502,7 @@
   width: 20px;
   height: 20px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: var(--ds-type-overline);
 }
 .slk-replies {
   display: inline-flex;

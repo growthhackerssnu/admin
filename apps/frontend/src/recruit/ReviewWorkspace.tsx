@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { DownloadIcon } from "lucide-react";
-import { Spinner } from "@/components/ui/spinner";
+import { LoadingScreen } from "../lib/LoadingScreen";
 import type { RecruitApplicantDetail } from "../hr/lib/api";
 import { NotebookView } from "./NotebookView";
 
@@ -37,7 +37,7 @@ function TextView({ url, name }: { url: string; name: string }) {
       alive = false;
     };
   }, [url]);
-  if (text === undefined) return <Spinner />;
+  if (text === undefined) return <LoadingScreen inline />;
   const lines = text.split("\n");
   return (
     <>
@@ -82,8 +82,8 @@ export function ReviewWorkspace({
 }: {
   files: RecruitFile[];
   initial?: RecruitFile;
-  /** 오른쪽 채점 패널 */
-  side: ReactNode;
+  /** 오른쪽 채점 패널(없으면 파일만) */
+  side?: ReactNode;
   /** 파일 앞에 붙는 탭(면접 대본 등) */
   extra?: ExtraTab[];
   /** 처음 열 탭(extra의 key) */
@@ -96,7 +96,7 @@ export function ReviewWorkspace({
   const [tab, setTab] = useState<string | undefined>(() => (!initial && initialExtra && extra.some((e) => e.key === initialExtra) ? initialExtra : undefined));
   const shownExtra = extra.find((e) => e.key === tab);
   return (
-    <div className="recruit-review">
+    <div className={side ? "recruit-review" : "recruit-review is-solo"}>
       <section className="recruit-review__viewer">
         <div className="recruit-review__tabs" role="tablist">
           {extra.map((e) => (
@@ -127,7 +127,7 @@ export function ReviewWorkspace({
           {shownExtra ? shownExtra.node : current ? <FileView key={keyOf(current)} file={current} runFiles={runFiles} /> : <p className="recruit-sub">첨부 파일 없음</p>}
         </div>
       </section>
-      <aside className="recruit-review__side">{side}</aside>
+      {side && <aside className="recruit-review__side">{side}</aside>}
     </div>
   );
 }

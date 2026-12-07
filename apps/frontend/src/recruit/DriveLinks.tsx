@@ -8,11 +8,11 @@ import { ApiClientError, saveRecruitDriveLink, syncRecruitDriveLink, type Recrui
 // 설정 > 드라이브 연결. 면접 대본 문서와 구글폼 응답 시트를 붙여 두고 "지금 가져오기"로 읽는다.
 // 서비스 계정이 파일을 볼 수 있어야 한다(그룹 드라이브 HR 폴더에 두거나 보기 권한 공유).
 
-const ROWS: { key: RecruitDriveKey; label: string; hint: string }[] = [
-  { key: "script", label: "면접 대본", hint: "구글 문서·docx → 면접 대본으로 덮어씀" },
-  { key: "memberUnavailable", label: "학회원 면접 불가 시간", hint: "폼 응답 시트(“9월 5일 … 면접 '불가능' 시간 [10시]” 같은 열) → 면접관 불가 시간" },
-  { key: "acquaintance", label: "지원자 지인 체크", hint: "폼 응답 시트(학회원 이름 + 아는 지원자들) → 지원자별 아는 면접관" },
-  { key: "applicantAvailability", label: "지원자 면접 가능 시간", hint: "폼 응답 시트(이름·이메일 + 날짜·시각 열) → 지원자 가능 시간" },
+const ROWS: { key: RecruitDriveKey; label: string }[] = [
+  { key: "script", label: "면접 대본" },
+  { key: "memberUnavailable", label: "학회원 면접 불가 시간" },
+  { key: "acquaintance", label: "지원자 지인 체크" },
+  { key: "applicantAvailability", label: "지원자 면접 가능 시간" },
 ];
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.message : fallback);
 
@@ -38,7 +38,6 @@ export function DriveLinks({ board, token, canEdit, onSaved }: { board: RecruitB
       <div className="idocs__head">
         <h3>드라이브 연결</h3>
       </div>
-      <p className="recruit-sub">구글 문서·시트 링크를 붙이고 “지금 가져오기”를 누르면 읽어 넣습니다. 서비스 계정이 볼 수 있는 파일이어야 합니다(그룹 드라이브 HR 폴더).</p>
       <ul className="dl">
         {ROWS.map((r) => {
           const link = links[r.key];
@@ -46,7 +45,6 @@ export function DriveLinks({ board, token, canEdit, onSaved }: { board: RecruitB
             <li key={r.key} className="dl__row">
               <div className="dl__label">
                 <strong>{r.label}</strong>
-                <span className="recruit-sub">{r.hint}</span>
               </div>
               {link ? (
                 <div className="dl__linked">

@@ -1,8 +1,8 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CopyIcon, InfoIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Spinner } from "@/components/ui/spinner";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -48,12 +48,7 @@ export function QuestMarkdownView({ item, token, onShowOriginal }: Props) {
 
   if (!result) {
     return (
-      <div className="quest-reader-loading">
-        <span role="status" className="inline-flex flex-col items-center gap-2 text-muted-foreground">
-          <Spinner className="size-6" />
-          마크다운으로 바꾸는 중…
-        </span>
-      </div>
+      <LoadingScreen inline />
     );
   }
   if (result.markdown === null) {

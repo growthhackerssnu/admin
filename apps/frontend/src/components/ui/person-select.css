@@ -5,5 +5,5 @@
   min-width: 0;
 }
 .person-select__hint {
-  color: var(--ds-text-muted, #888);
+  color: var(--ds-gray-600);
 }

@@ -26,3 +26,6 @@
   min-width: 0;
   vertical-align: middle;
 }
+
+.person-avatar--square,
+.person-avatar--square .person-avatar__img { border-radius: var(--radius); }

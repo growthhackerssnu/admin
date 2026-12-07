@@ -238,13 +238,9 @@ export function ReplyStatusSection({
                     maxLength={revisitConditionMax}
                     value={revisit}
                     readOnly={pending}
-                    aria-describedby={`${id}-revisit-help`}
+                    placeholder="예: 내년 1분기에 다시 논의하기로 함"
                     onChange={(event) => setRevisit(event.target.value)}
                   />
-                  <FieldDescription id={`${id}-revisit-help`}>
-                    예: 내년 1분기에 다시 논의하기로 함. 다음에 연락할 때 양식에
-                    반영됩니다
-                  </FieldDescription>
                 </Field>
               )}
             </>

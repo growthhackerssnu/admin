@@ -5,8 +5,7 @@ import { CircleAlertIcon, DownloadIcon } from "lucide-react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Spinner } from "@/components/ui/spinner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -263,9 +262,9 @@ export default function Quests() {
           />
         )}
 
-        <Sheet open={!!draftId} onOpenChange={(open) => !open && closeDraft()}>
-          <SheetContent side="right" className="quest-editor-drawer w-screen sm:max-w-none" aria-describedby={undefined}>
-            <SheetTitle className="sr-only">퀘스트 편집</SheetTitle>
+        <Dialog open={!!draftId} onOpenChange={(open) => !open && closeDraft()}>
+          <DialogContent className="quest-dialog quest-editor-dialog" aria-describedby={undefined}>
+            <DialogTitle className="sr-only">퀘스트 편집</DialogTitle>
             <div className="quest-editor-drawer-body">
               {draftError ? (
                 <Alert variant="destructive">
@@ -273,9 +272,7 @@ export default function Quests() {
                   <AlertTitle>{draftError}</AlertTitle>
                 </Alert>
               ) : !draft || !session ? (
-                <div className="quest-reader-loading">
-                  <Spinner className="size-6" />
-                </div>
+                <LoadingScreen inline />
               ) : (
                 <QuestEditor
                   key={`${draft.id}:${draft.updatedAt}`}
@@ -293,13 +290,13 @@ export default function Quests() {
                 />
               )}
             </div>
-          </SheetContent>
-        </Sheet>
+          </DialogContent>
+        </Dialog>
 
-        <Sheet open={!!reading} onOpenChange={(open) => !open && closeReader()}>
-          <SheetContent side="right" className="quest-reader-drawer w-screen sm:max-w-[min(960px,100vw)]" aria-describedby={undefined}>
-            <SheetHeader className="quest-reader-head">
-              <SheetTitle>
+        <Dialog open={!!reading} onOpenChange={(open) => !open && closeReader()}>
+          <DialogContent className="quest-dialog quest-reader-dialog" aria-describedby={undefined}>
+            <DialogHeader className="quest-reader-head">
+              <DialogTitle>
                 {reading && (
                   <span className="quest-reader-title">
                     {reading.title}
@@ -307,7 +304,7 @@ export default function Quests() {
                     <Tag>{reading.cohort}기</Tag>
                   </span>
                 )}
-              </SheetTitle>
+              </DialogTitle>
               {reading && (
                 <span className="quest-reader-actions">
                   <ToggleGroup
@@ -325,7 +322,7 @@ export default function Quests() {
                   </Button>
                 </span>
               )}
-            </SheetHeader>
+            </DialogHeader>
             <div className="quest-reader-body">
               {reading && (
                 <>
@@ -335,9 +332,7 @@ export default function Quests() {
                   {view === "markdown" && session ? (
                     <QuestMarkdownView item={reading} token={session.access_token} onShowOriginal={() => setView("original")} />
                   ) : !content ? (
-                    <div className="quest-reader-loading">
-                      <Spinner className="size-6" />
-                    </div>
+                    <LoadingScreen inline />
                   ) : content.format === "markdown" ? (
                     <Markdown>{content.markdown}</Markdown>
                   ) : content.format === "html" ? (
@@ -367,9 +362,7 @@ export default function Quests() {
                       </EmptyContent>
                     </Empty>
                   ) : !viewUrl ? (
-                    <div className="quest-reader-loading">
-                      <Spinner className="size-6" />
-                    </div>
+                    <LoadingScreen inline />
                   ) : content.format === "image" ? (
                     <img src={viewUrl} alt={reading.title} style={{ maxWidth: "100%" }} />
                   ) : (
@@ -378,8 +371,8 @@ export default function Quests() {
                 </>
               )}
             </div>
-          </SheetContent>
-        </Sheet>
+          </DialogContent>
+        </Dialog>
       </main>
     </AppShell>
   );

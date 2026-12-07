@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { searchCompanies as searchCompanyOptions, type CompanyOption } from "../api";
 import { quarterChoices } from "../lib/quarters";
@@ -30,8 +31,8 @@ export interface WonSource {
   quarter: string | null;
 }
 
-const selectClass =
-  "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
+// Radix Select는 빈 문자열 값을 못 쓴다.
+const MANUAL_SOURCE = "manual";
 
 const sourceQuarter = (source?: WonSource) => {
   const match = source?.quarter?.match(/^(\d{4})-Q([1-4])$/);
@@ -157,7 +158,6 @@ export function ProjectCreateForm({
               emptyText="기업 이름을 입력하세요"
             />
           )}
-          {!lockedCompany && <FieldDescription>대협 기업 목록에서 고릅니다. 없으면 새로 만듭니다.</FieldDescription>}
         </Field>
         {isNewCompany && (
           <Field>
@@ -173,12 +173,10 @@ export function ProjectCreateForm({
         {sources && sources.some((s) => s.quarter) && (
           <Field>
             <FieldLabel htmlFor="pcf-source">연결할 수주 기록</FieldLabel>
-            <select
-              id="pcf-source"
-              className={selectClass}
-              value={values.sourceOutreachId ?? ""}
-              onChange={(e) => {
-                const source = sources.find((s) => s.outreachId === e.target.value);
+            <Select
+              value={values.sourceOutreachId ?? MANUAL_SOURCE}
+              onValueChange={(id) => {
+                const source = sources.find((s) => s.outreachId === id);
                 setValues((prev) => ({
                   ...prev,
                   sourceOutreachId: source?.outreachId,
@@ -187,15 +185,20 @@ export function ProjectCreateForm({
                 }));
               }}
             >
-              <option value="">수동 등록</option>
-              {sources
-                .filter((s) => s.quarter)
-                .map((s) => (
-                  <option key={s.outreachId} value={s.outreachId}>
-                    {s.quarter} · {s.outreachId.slice(-6)}
-                  </option>
-                ))}
-            </select>
+              <SelectTrigger id="pcf-source" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={MANUAL_SOURCE}>수동 등록</SelectItem>
+                {sources
+                  .filter((s) => s.quarter)
+                  .map((s) => (
+                    <SelectItem key={s.outreachId} value={s.outreachId}>
+                      {s.quarter} · {s.outreachId.slice(-6)}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
           </Field>
         )}
         <div className="project-create-form__row">
@@ -203,43 +206,41 @@ export function ProjectCreateForm({
             <FieldLabel htmlFor="pcf-quarter" required>
               분기
             </FieldLabel>
-            <select
-              id="pcf-quarter"
-              className={selectClass}
-              disabled={sourceLocked}
-              value={values.quarter}
-              onChange={(e) => set("quarter", e.target.value)}
-            >
-              {quarterOptions.map((q) => (
-                <option key={q.value} value={q.value}>
-                  {q.label}
-                </option>
-              ))}
-            </select>
+            <Select disabled={sourceLocked} value={values.quarter} onValueChange={(v) => set("quarter", v)}>
+              <SelectTrigger id="pcf-quarter" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {quarterOptions.map((q) => (
+                  <SelectItem key={q.value} value={q.value}>
+                    {q.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Field>
           <Field>
             <FieldLabel htmlFor="pcf-status" required>
               진행 상태
             </FieldLabel>
-            <select
-              id="pcf-status"
-              className={selectClass}
-              value={values.status}
-              onChange={(e) => set("status", e.target.value as ProjectFormValues["status"])}
-            >
-              {Object.entries(projectStatusLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <Select value={values.status} onValueChange={(v) => set("status", v as ProjectFormValues["status"])}>
+              <SelectTrigger id="pcf-status" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(projectStatusLabels).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Field>
         </div>
         <label className="project-create-form__check">
           <Checkbox checked={values.side} onCheckedChange={(checked) => set("side", checked === true)} />
           Side 프로젝트
         </label>
-        {sourceLocked && <FieldDescription>수주 기록의 진행 분기를 씁니다.</FieldDescription>}
         <Field>
           <FieldLabel htmlFor="pcf-title" required>
             한줄설명
@@ -262,12 +263,10 @@ export function ProjectCreateForm({
             onChange={(e) => set("pageName", e.target.value)}
             placeholder={autoPageName(companyName, values.quarter, values.side)}
           />
-          <FieldDescription>비워 두면 기존 백서처럼 '기업 (분기)'로 만듭니다.</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="pcf-industry">산업 분류</FieldLabel>
           <TagPicker id="pcf-industry" options={options.industry} value={values.industry} onChange={(v) => set("industry", v)} />
-          <FieldDescription>노션 기업 페이지의 산업 분류에 더해집니다.</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="pcf-technology">기술 분류</FieldLabel>
@@ -280,7 +279,6 @@ export function ProjectCreateForm({
         <Field>
           <FieldLabel htmlFor="pcf-members">참여인원</FieldLabel>
           <PeoplePicker id="pcf-members" people={people} value={values.memberIds} onChange={(v) => set("memberIds", v)} />
-          <FieldDescription>PM은 참여인원에 자동으로 들어갑니다.</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="pcf-summary">프로젝트 요약</FieldLabel>

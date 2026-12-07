@@ -39,7 +39,7 @@ import {
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { HrNav } from "../components/HrNav";
-import { PersonAvatar } from "../components/PersonAvatar";
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import {
   COMPACT_QUERY,
   PHONE_QUERY,
@@ -418,7 +418,7 @@ function PersonCard({
         }
       >
         <div className="person-card-body">
-          <PersonAvatar src={person.profileImageUrl} size={64} />
+          <RoundAvatar square src={person.profileImageUrl} size={64} />
           <div className="person-card-info">
             {/* 내 카드는 이름 옆에 작은 표시(카드 위에 따로 얹으면 사진과 붙어 어색했다). */}
             <div className="person-card-name">

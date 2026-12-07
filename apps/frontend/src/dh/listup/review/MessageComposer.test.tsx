@@ -120,7 +120,6 @@ describe("message templates on the discovery draft screen", () => {
       templates,
     );
     expect(html).toContain("담당자 의도 (선택)");
-    expect(html).toContain("AI가 쓰는 부분에 반영할 의도가 있으면 적으세요");
     expect(html).toContain("지난 행사 인연");
   });
   it("blocks recording a send while the draft still needs manual input", () => {

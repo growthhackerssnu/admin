@@ -302,7 +302,7 @@
 /* 컨택 상세(기업 페이지): 기업 정보·컨택 카드 머리, 상대 담당자 고르기·추가, 타임라인 기록 고치기 */
 .sales-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sales-side-head h2 { margin: 0; }
-.sales-select { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--ds-gray-300, #ccc); border-radius: var(--ds-radius-sm); background: var(--background); color: inherit; }
+.sales-select { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--ds-gray-300); border-radius: var(--ds-radius-sm); background: var(--background); color: inherit; }
 .sales-counterpart-form { display: flex; flex-direction: column; gap: 6px; }
 .sales-tl-actions { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; opacity: 0.6; }
 .sales-tl:hover .sales-tl-actions { opacity: 1; }
