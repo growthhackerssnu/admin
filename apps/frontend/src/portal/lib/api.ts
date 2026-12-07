@@ -179,6 +179,7 @@ export interface MemberActivity {
   type: "page_view" | "action";
   path: string;
   label: string | null;
+  title: string | null; // 상세 페이지면 사람 이름·프로젝트 제목
   at: string;
 }
 

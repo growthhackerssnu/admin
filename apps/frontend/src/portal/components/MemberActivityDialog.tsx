@@ -85,7 +85,7 @@ export function MemberActivityDialog({
                       <span className="member-activity__time tabular-nums">{timeOf(e.at)}</span>
                       <Tag color={e.type === "action" ? "blue" : "default"}>{e.type === "action" ? "동작" : "페이지"}</Tag>
                       <span className="member-activity__what">
-                        <span>{e.type === "action" ? e.label : (pageLabel(e.path) ?? e.path)}</span>
+                        <span>{e.type === "action" ? e.label : (e.title ?? pageLabel(e.path) ?? e.path)}</span>
                         <span className="meta">{e.path}</span>
                       </span>
                     </li>
