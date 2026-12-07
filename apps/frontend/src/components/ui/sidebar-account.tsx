@@ -137,12 +137,13 @@ export function SidebarAccount({ role }: { role: Role }) {
   const next = THEMES.find((t) => t.value !== resolved)!;
   // 마스터 계정은 아무나의 생일 테마를 오늘 하루 모두에게 켤 수 있다.
   // 다른 회원·권한으로 보는 중이면 그 사람처럼(마스터 메뉴 없이) 보인다.
-  const master = Boolean(account?.email.startsWith("master@")) && !getViewAs();
+  const isMasterAccount = Boolean(account?.email.startsWith("master@"));
+  const master = isMasterAccount && !getViewAs();
   return (
     <SidebarMenu className="ds-sidebar-account">
       <SidebarMenuItem>
         {/* 진짜 admin만: 계정 메뉴 안의 "다른 권한으로 보기"에서 고른 회원 찾기 창(다른 권한으로 보는 중이면 role이 바뀌어 안 보이고, 화면 아래 막대로 돌아간다). */}
-        {role === "admin" && <MemberPicker open={pickingMember} onOpenChange={setPickingMember} />}
+        {role === "admin" && isMasterAccount && <MemberPicker open={pickingMember} onOpenChange={setPickingMember} />}
         <div className="ds-account">
           {/* 계정(아바타·이름)을 누르면 메뉴: 지금 이메일 · 다른 계정으로 로그인 · 로그아웃. */}
           <DropdownMenu>
@@ -187,7 +188,7 @@ export function SidebarAccount({ role }: { role: Role }) {
               {role === "admin" && (
                 <>
                   <DropdownMenuSeparator />
-                  <ViewAsSubMenu onPickMember={() => setPickingMember(true)} />
+                  <ViewAsSubMenu onPickMember={isMasterAccount ? () => setPickingMember(true) : undefined} />
                   <DropdownMenuSeparator />
                 </>
               )}
