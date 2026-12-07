@@ -174,8 +174,25 @@ export type RoleChange =
   | { role: "acting"; addTeams: OpsRole[]; removeTeams: OpsRole[] }
   | { role: "alumni" };
 
+export interface MemberActivity {
+  id: string;
+  type: "page_view" | "action";
+  path: string;
+  label: string | null;
+  at: string;
+}
+
+// 회원 활동 기록(최신순 200개씩). 마스터만.
+export function listMemberActivity(token: string, memberId: string, before?: string) {
+  const query = before ? `?before=${encodeURIComponent(before)}` : "";
+  return request<{ items: MemberActivity[]; nextBefore: string | null }>(
+    `/api/v1/admin/members/${encodeURIComponent(memberId)}/events${query}`,
+    { token },
+  );
+}
+
 export function listAdminMembers(token: string) {
-  return request<{ items: AdminMember[]; nextCursor: string | null; canPromote?: boolean }>(
+  return request<{ items: AdminMember[]; nextCursor: string | null; canPromote?: boolean; canViewActivity?: boolean }>(
     "/api/v1/admin/members?limit=200",
     { token },
   );
