@@ -74,7 +74,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
           return;
         }
         const notionPageId = mine ? meResult.notionPageId : params.notionPageId;
-        if (!notionPageId) throw new ApiClientError("NOT_FOUND", "그핵드인 프로필이 아직 연결되지 않았습니다. 관리자에게 문의하세요.");
+        if (!notionPageId) throw new ApiClientError("NOT_FOUND", "그핵드인 프로필이 아직 연결되지 않았어요. 관리자에게 문의하세요.");
         const personResult = await getPerson(notionPageId, session.access_token);
         setMe(meResult);
         setPerson(personResult);
@@ -82,7 +82,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
         setError(
           e instanceof ApiClientError
             ? e.message
-            : "프로필을 불러오지 못했습니다.",
+            : "프로필을 불러오지 못했어요.",
         );
       }
     })();
@@ -100,7 +100,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
         setPending(requests.find((r) => r.status === "pending") ?? null);
         setFieldOptions(options);
       },
-      (e) => toast.error(e instanceof ApiClientError ? e.message : "수정 정보를 불러오지 못했습니다."),
+      (e) => toast.error(e instanceof ApiClientError ? e.message : "수정 정보를 불러오지 못했어요."),
     );
   }, [isOwnProfile, session]);
 
@@ -121,10 +121,10 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
         const saved = await submitEditRequest(next, session.access_token);
         latest.current = buildInitialFormValues(person, saved);
         setPending(saved);
-        toast.success("수정 요청을 제출했습니다. 관리자 승인 후 반영됩니다.");
+        toast.success("수정 요청을 제출했어요. 관리자 승인 후 반영돼요.");
         return null;
       } catch (e) {
-        toast.error(e instanceof ApiClientError ? e.message : "제출에 실패했습니다.");
+        toast.error(e instanceof ApiClientError ? e.message : "제출에 실패했어요.");
         return "";
       }
     });
@@ -139,9 +139,9 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
     try {
       const profileImageUrl = await uploadProfilePhoto(person.notionPageId, file, session.access_token);
       setPerson({ ...person, profileImageUrl });
-      toast.success("사진을 바꿨습니다.");
+      toast.success("사진을 바꿨어요.");
     } catch (e) {
-      toast.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했어요.");
     } finally {
       setUploadingPhoto(false);
     }
@@ -158,7 +158,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "프로필을 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "프로필을 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Button onClick={() => void signOut()}>로그아웃</Button>
             </AlertDescription>

@@ -30,9 +30,9 @@ export function ProjectRequests({
       const done = await reviewProjectRequest(request.id, action, notes[request.id]?.trim() || undefined);
       onReviewed(done);
       if (action === "approve") onApproved(done.record);
-      toast.success(action === "approve" ? "승인했습니다. 초안에 들어갔고, 공개하면 홈페이지와 프로젝트 앱에 보입니다." : "반려했습니다.");
+      toast.success(action === "approve" ? "승인했어요. 초안에 들어갔고, 공개하면 홈페이지와 프로젝트 앱에 보여요." : "반려했어요.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "처리하지 못했습니다.");
+      toast.error(err instanceof Error ? err.message : "처리하지 못했어요.");
     } finally {
       setBusy(undefined);
     }

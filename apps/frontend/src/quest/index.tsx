@@ -100,7 +100,7 @@ export default function Quests() {
     }
     getQuests(session.access_token)
       .then(setBoard)
-      .catch((e) => setError(e instanceof ApiClientError ? e.message : "퀘스트 목록을 불러오지 못했습니다."));
+      .catch((e) => setError(e instanceof ApiClientError ? e.message : "퀘스트 목록을 불러오지 못했어요."));
   }, [session]);
 
   // ?draft=<id>가 있으면 그 퀘스트를 받아 편집 화면을 연다.
@@ -110,7 +110,7 @@ export default function Quests() {
     setDraftError(undefined);
     getQuestDraft(id, session.access_token)
       .then((d) => setDraft(d))
-      .catch((e) => setDraftError(e instanceof ApiClientError ? e.message : "퀘스트를 열지 못했습니다."));
+      .catch((e) => setDraftError(e instanceof ApiClientError ? e.message : "퀘스트를 열지 못했어요."));
   }
   useEffect(() => {
     if (draftId && session) loadDraft(draftId);
@@ -140,7 +140,7 @@ export default function Quests() {
     patchBoard((list) => list.filter((d) => d.cohort !== cohort));
     // 드라이브에 올린 파일이 있으면 이제 드라이브 목록에 보여야 한다.
     if (uploadedToDrive > 0) getQuests(session.access_token).then(setBoard, () => undefined);
-    toast.success(`${cohort}기를 삭제했습니다${deleted ? ` (퀘스트 ${deleted}개)` : ""}.`);
+    toast.success(`${cohort}기를 삭제했어요${deleted ? ` (퀘스트 ${deleted}개)` : ""}.`);
   }
 
   // 편집 화면에서 저장·완료·삭제하면 목록의 그 줄도 바로 바꾼다.
@@ -176,7 +176,7 @@ export default function Quests() {
         if (openId.current === item.id) setBlobUrl(URL.createObjectURL(blob));
       }
     } catch (e) {
-      toast.error(e instanceof ApiClientError ? e.message : "파일을 열지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "파일을 열지 못했어요.");
       setReading(undefined);
     }
   }
@@ -206,7 +206,7 @@ export default function Quests() {
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (e) {
-      toast.error(e instanceof ApiClientError ? e.message : "파일을 받지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "파일을 받지 못했어요.");
     } finally {
       setDownloading(false);
     }
@@ -284,7 +284,7 @@ export default function Quests() {
                   onDeleted={() => {
                     patchBoard((list) => list.filter((d) => d.id !== draft.id));
                     closeDraft();
-                    toast.success("삭제했습니다.");
+                    toast.success("삭제했어요.");
                   }}
                   onReload={() => loadDraft(draft.id)}
                 />
@@ -353,7 +353,7 @@ export default function Quests() {
                   ) : content.format === "download" ? (
                     <Empty>
                       <EmptyHeader>
-                        <EmptyTitle>앱에서 미리 볼 수 없는 형식입니다(hwp·zip 등).</EmptyTitle>
+                        <EmptyTitle>앱에서 미리 볼 수 없는 형식이에요(hwp·zip 등).</EmptyTitle>
                       </EmptyHeader>
                       <EmptyContent>
                         <Button type="primary" icon={<DownloadIcon size="1em" />} loading={downloading} onClick={() => void download(reading)}>

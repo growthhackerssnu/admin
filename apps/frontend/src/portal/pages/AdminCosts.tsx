@@ -79,7 +79,7 @@ export function AdminCosts() {
       setError(
         e instanceof ApiClientError
           ? e.message
-          : "비용 정보를 불러오지 못했습니다.",
+          : "비용 정보를 불러오지 못했어요.",
       );
     } finally {
       setLoading(false);
@@ -96,10 +96,10 @@ export function AdminCosts() {
     try {
       const llmLimit = await setLlmLimit(accessToken, limitInput);
       setSummary({ ...summary, llmLimit });
-      toast.success("LLM 월 한도를 저장했습니다.");
+      toast.success("LLM 월 한도를 저장했어요.");
     } catch (e) {
       toast.error(
-        e instanceof ApiClientError ? e.message : "한도를 저장하지 못했습니다.",
+        e instanceof ApiClientError ? e.message : "한도를 저장하지 못했어요.",
       );
     } finally {
       setSavingLimit(false);
@@ -163,7 +163,7 @@ export function AdminCosts() {
         {summary && !summary.totals.complete && (
           <Alert variant="warning" className="feedback">
             <TriangleAlertIcon />
-            <AlertTitle>일부 항목을 불러오지 못해 합계에서 빠졌습니다.</AlertTitle>
+            <AlertTitle>일부 항목을 불러오지 못해 합계에서 빠졌어요.</AlertTitle>
           </Alert>
         )}
         <div className="surface">

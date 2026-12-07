@@ -150,7 +150,7 @@ export function RecipientEditor({
                     title: value.title.trim(),
                     address: value.address.trim(),
                   });
-                  setNotice("관계자를 저장했습니다.");
+                  setNotice("관계자를 저장했어요.");
                   setEditing(false);
                 }
               }}
@@ -319,7 +319,7 @@ export function CandidateReview({
         </p>
         {candidate.owner && !owned && (
           <p className="rv-callout">
-            {candidate.owner.name}님이 검토 중입니다. 자료를 열람할 수 있습니다.
+            {candidate.owner.name}님이 검토 중이에요. 자료를 열람할 수 있어요.
           </p>
         )}
         {candidate.research ? (
@@ -407,7 +407,7 @@ export function CandidateReview({
             <h3>{researchLabels[candidate.researchStatus]}</h3>
             <p>
               {candidate.error?.message ??
-                "조사가 완료되면 이곳에 판단 자료가 표시됩니다."}
+                "조사가 완료되면 이곳에 판단 자료가 표시돼요."}
             </p>
             {candidate.error?.retryable && (
               <Button variant="default"
@@ -485,15 +485,15 @@ export function CandidateReview({
           <>
             <p className="rv-help">
               {!owned
-                ? "다른 담당자가 검토 중입니다. 자료를 확인할 수 있습니다."
+                ? "다른 담당자가 검토 중이에요. 자료를 확인할 수 있어요."
                 : pending
-                  ? "저장 중입니다. 잠시 기다려주세요."
+                  ? "저장 중이에요. 잠시 기다려주세요."
                   : candidate.researchStatus !== "ready"
-                    ? "조사가 완료되어야 판단할 수 있습니다."
+                    ? "조사가 완료되어야 판단할 수 있어요."
                     : contactDirty
                       ? "입력한 관계자를 저장해주세요."
                       : !candidate.recipient
-                        ? "관계자를 저장하면 승인할 수 있습니다."
+                        ? "관계자를 저장하면 승인할 수 있어요."
                         : "확인한 자료와 연락 경로를 바탕으로 결정해주세요."}
             </p>
             {!locked && (!candidate.recipient || contactDirty) && (

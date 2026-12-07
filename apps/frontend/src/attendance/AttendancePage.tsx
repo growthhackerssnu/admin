@@ -93,7 +93,7 @@ export default function AttendancePage() {
         setError(
           err instanceof Error
             ? err.message
-            : "출석 기록을 불러오지 못했습니다.",
+            : "출석 기록을 불러오지 못했어요.",
         ),
       );
   }, [quarter]);
@@ -108,7 +108,7 @@ export default function AttendancePage() {
         toast.error(
           err instanceof Error
             ? err.message
-            : "저장하지 못했습니다. 다시 시도하세요.",
+            : "저장하지 못했어요. 다시 시도하세요.",
         );
         return false;
       }
@@ -120,7 +120,7 @@ export default function AttendancePage() {
     return (
       <Notice
         tone="error"
-        title="출석 기록을 불러오지 못했습니다"
+        title="출석 기록을 불러오지 못했어요"
         description={error}
       />
     );
@@ -164,7 +164,7 @@ export default function AttendancePage() {
                     const next = await attendanceApi.startQuarter(start);
                     opened = next.quarter.key;
                     return next;
-                  }, "새 쿼터를 시작했습니다.");
+                  }, "새 쿼터를 시작했어요.");
                   if (ok) setQuarter(opened);
                   return ok;
                 }}
@@ -183,15 +183,15 @@ export default function AttendancePage() {
         <Notice
           className="nut-past-banner"
           tone="info"
-          title={`${data.quarter.key}는 ${data.quarter.start.replaceAll("-", ".")}에 시작합니다. 그 전까지 기록은 지금 쿼터에 쌓입니다.`}
+          title={`${data.quarter.key}는 ${data.quarter.start.replaceAll("-", ".")}에 시작해요. 그 전까지 기록은 지금 쿼터에 쌓여요.`}
         />
       )}
       {!data.quarter.current && data.quarter.start <= today() && (
         <Notice
           className="nut-past-banner"
           tone="info"
-          title={`지난 쿼터(${data.quarter.key})를 보고 있습니다. 명단은 그때 활동하던 ${data.cohorts.join("·")}와 이 쿼터에 기록이 있는 사람입니다.${
-            canEdit ? " 여기서 고치면 이 쿼터의 기록과 합계가 바뀝니다." : ""
+          title={`지난 쿼터(${data.quarter.key})를 보고 있어요. 명단은 그때 활동하던 ${data.cohorts.join("·")}와 이 쿼터에 기록이 있는 사람이에요.${
+            canEdit ? " 여기서 고치면 이 쿼터의 기록과 합계가 바뀌어요." : ""
           }`}
         />
       )}
@@ -206,7 +206,7 @@ export default function AttendancePage() {
           onSave={(change, label) =>
             save(
               () => attendanceApi.saveQuarter(data.quarter.key, change),
-              `${data.quarter.key} ${label}을 바꿨습니다. 기록이 쿼터에 다시 묶였습니다.`,
+              `${data.quarter.key} ${label}을 바꿨어요. 기록이 쿼터에 다시 묶였어요.`,
             )
           }
         />
@@ -216,7 +216,7 @@ export default function AttendancePage() {
           onSave={(key, value, label) =>
             save(
               () => attendanceApi.saveRule(data.quarter.key, key, value),
-              `${label} 기준을 바꿨습니다. 벌점이 다시 계산됐습니다.`,
+              `${label} 기준을 바꿨어요. 벌점이 다시 계산됐어요.`,
             )
           }
         />
@@ -226,7 +226,7 @@ export default function AttendancePage() {
         <Notice
           className="nut-past-banner"
           tone="warning"
-          title={`지각 시간이 없는 기록이 ${missing}건 있습니다. 시간을 넣기 전까지 벌점이 매겨지지 않습니다.`}
+          title={`지각 시간이 없는 기록이 ${missing}건 있어요. 시간을 넣기 전까지 벌점이 매겨지지 않아요.`}
         />
       )}
       <TabBar indicator="attendance" label="출석체크 화면">
@@ -256,7 +256,7 @@ export default function AttendancePage() {
             onSave={(input) =>
               save(
                 () => attendanceApi.save(data.quarter.key, input),
-                `${input.name} 기록을 저장했습니다.`,
+                `${input.name} 기록을 저장했어요.`,
               )
             }
             onDone={() => setAdding(false)}
@@ -280,13 +280,13 @@ export default function AttendancePage() {
                   onSave={(input) =>
                     save(
                       () => attendanceApi.save(data.quarter.key, input),
-                      `${input.name} 기록을 고쳤습니다.`,
+                      `${input.name} 기록을 고쳤어요.`,
                     )
                   }
                   onRemove={() =>
                     save(
                       () => attendanceApi.remove(data.quarter.key, openRecord.id),
-                      "기록을 삭제했습니다.",
+                      "기록을 삭제했어요.",
                     )
                   }
                   onDone={() => setOpenRecord(null)}
@@ -310,7 +310,7 @@ export default function AttendancePage() {
               onSave={(input) =>
                 save(
                   () => attendanceApi.save(data.quarter.key, input),
-                  `${input.name} 기록을 저장했습니다.`,
+                  `${input.name} 기록을 저장했어요.`,
                 )
               }
               onDone={() => setAddingOn(null)}
@@ -374,13 +374,13 @@ export default function AttendancePage() {
                     onSave={(input) =>
                       save(
                         () => attendanceApi.save(data.quarter.key, input),
-                        `${input.name} 기록을 고쳤습니다.`,
+                        `${input.name} 기록을 고쳤어요.`,
                       )
                     }
                     onRemove={() =>
                       save(
                         () => attendanceApi.remove(data.quarter.key, record.id),
-                        "기록을 삭제했습니다.",
+                        "기록을 삭제했어요.",
                       )
                     }
                   />
@@ -419,7 +419,7 @@ function NewQuarter({
           <DialogTitle>새 쿼터 시작</DialogTitle>
         </DialogHeader>
         <p className="nut-panel__sub" style={{ margin: 0 }}>
-          고른 날부터 새 쿼터가 시작하고, {current}는 그 전날 끝납니다. 앞날을 고르면 미리 열어 둡니다. 벌점·벌금은 새 쿼터부터 다시 쌓입니다.
+          고른 날부터 새 쿼터가 시작하고, {current}는 그 전날 끝나요. 앞날을 고르면 미리 열어 둬요. 벌점·벌금은 새 쿼터부터 다시 쌓여요.
         </p>
         <Input type="date" aria-label="새 쿼터 시작일" value={start} onChange={(event) => setStart(event.target.value)} />
         <Button
@@ -473,9 +473,9 @@ function QuarterDates({
   return (
     <section aria-label="쿼터 기간" style={{ marginBottom: 24 }}>
       <p className="nut-panel__sub">
-        {quarter.key}의 출석·벌금 기간입니다. 방학 쿼터(1Q·3Q)는 학기 초
-        에듀세션이 끝나는 날까지입니다. 시작을 바꾸면 앞 쿼터 끝이, 끝을
-        바꾸면 다음 쿼터 시작이 같이 바뀝니다.
+        {quarter.key}의 출석·벌금 기간이에요. 방학 쿼터(1Q·3Q)는 학기 초
+        에듀세션이 끝나는 날까지예요. 시작을 바꾸면 앞 쿼터 끝이, 끝을
+        바꾸면 다음 쿼터 시작이 같이 바뀌어요.
       </p>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         {field("start", "시작일")}
@@ -500,13 +500,13 @@ function Rules({
     <section aria-label="벌점·벌금 기준">
       <p className="nut-panel__sub">
         {data.period
-          ? `${data.period.label} 반기(이 쿼터가 속한 반기)에 적용됩니다.`
-          : "이 쿼터가 속한 NUT 반기가 없어 기본값을 씁니다. 바꿀 수 없습니다."}{" "}
-        사유(전부 인정)는 벌점이 없습니다. 지각 비율은 지각 분 ÷ 세션
-        길이입니다.
+          ? `${data.period.label} 반기(이 쿼터가 속한 반기)에 적용돼요.`
+          : "이 쿼터가 속한 NUT 반기가 없어 기본값을 써요. 바꿀 수 없어요."}{" "}
+        사유(전부 인정)는 벌점이 없어요. 지각 비율은 지각 분 ÷ 세션
+        길이예요.
         {canEdit || !data.period
           ? ""
-          : " 수정은 회장단·총무·관리자만 할 수 있습니다."}
+          : " 수정은 회장단·총무·관리자만 할 수 있어요."}
       </p>
       <table className="nut-headcount nut-attendance__table">
         <thead>

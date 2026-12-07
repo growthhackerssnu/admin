@@ -162,7 +162,7 @@ export function AnnouncementsEditor({ content, onChange }: { content: SiteConten
           <li key={a.id}>
             <small>{a.date}</small> <span>{a.title}</span>
             <Button size="small" type="text" aria-label="고치기" icon={<Pencil size={14} />} onClick={() => setEditing(a)} />
-            <ConfirmDialog title="이 공지를 지울까요? 저장해야 반영됩니다." okText="삭제" danger onConfirm={() => set(boards.announcements.filter((x) => x.id !== a.id))}>
+            <ConfirmDialog title="이 공지를 지울까요? 저장해야 반영돼요." okText="삭제" danger onConfirm={() => set(boards.announcements.filter((x) => x.id !== a.id))}>
               <Button size="small" type="text" danger aria-label="삭제" icon={<Trash2 size={14} />} />
             </ConfirmDialog>
           </li>
@@ -209,7 +209,7 @@ export function FaqEditor({ content, onChange }: { content: SiteContent; onChang
             <Button size="small" type="text" aria-label="위로" disabled={i === 0} icon={<ArrowUp size={14} />} onClick={() => move(i, -1)} />
             <Button size="small" type="text" aria-label="아래로" disabled={i === boards.faq.length - 1} icon={<ArrowDown size={14} />} onClick={() => move(i, 1)} />
             <Button size="small" type="text" aria-label="고치기" icon={<Pencil size={14} />} onClick={() => setEditing(f)} />
-            <ConfirmDialog title="이 질문을 지울까요? 저장해야 반영됩니다." okText="삭제" danger onConfirm={() => set(boards.faq.filter((x) => x.id !== f.id))}>
+            <ConfirmDialog title="이 질문을 지울까요? 저장해야 반영돼요." okText="삭제" danger onConfirm={() => set(boards.faq.filter((x) => x.id !== f.id))}>
               <Button size="small" type="text" danger aria-label="삭제" icon={<Trash2 size={14} />} />
             </ConfirmDialog>
           </li>
@@ -286,7 +286,7 @@ export function FilesEditor({ content, onChange }: { content: SiteContent; onCha
           uploadSiteFile(file)
             .then((url) => {
               set(slot, { ...value(slot), url });
-              toast.success("파일을 올렸습니다. 저장하면 초안에 들어갑니다.");
+              toast.success("파일을 올렸어요. 저장하면 초안에 들어가요.");
             })
             .catch((err: Error) => toast.error(err.message))
             .finally(() => setUploading(false));

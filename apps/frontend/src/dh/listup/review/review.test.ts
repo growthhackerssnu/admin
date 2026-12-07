@@ -185,7 +185,7 @@ describe("reply status in the preview store", () => {
     expect(data.candidates[0].latestOutcome).toMatchObject({
       status: "in_discussion", note: "미팅 일정 조율 중", revisitCondition: null, recordedBy: currentActor.name,
     });
-    expect(() => next(data, { type: "outcome", result: "in_discussion" })).toThrow("바꿀 수 없습니다");
+    expect(() => next(data, { type: "outcome", result: "in_discussion" })).toThrow("바꿀 수 없어요");
     data = next(data, { type: "outcome", result: "rejected", revisitCondition: "내년 1분기에 다시 논의" });
     expect(candidateStage(data.candidates[0])).toMatchObject({ stage: "closed", closeReason: "company_declined" });
     expect(data.candidates[0].latestOutcome?.revisitCondition).toBe("내년 1분기에 다시 논의");
@@ -195,7 +195,7 @@ describe("reply status in the preview store", () => {
     expect(cancelled.candidates[0].sent).toEqual([]);
     expect(cancelled.candidates[0].outcomeStatus).toBeNull();
     expect(canCancelSend(cancelled.candidates[0])).toBe(false);
-    expect(() => next(cancelled, { type: "cancelSend" })).toThrow("취소할 발송 기록이 없습니다");
+    expect(() => next(cancelled, { type: "cancelSend" })).toThrow("취소할 발송 기록이 없어요");
     expect(next(cancelled, { type: "send" }).candidates[0].sent).toHaveLength(1);
   });
   it("refuses to cancel a send once a reply status was recorded, even if set back to pending", () => {
@@ -210,7 +210,7 @@ describe("reply status in the preview store", () => {
     expect(corrected.candidates[0].outcomeStatus).toBe("rejected");
     const reopened = next(corrected, { type: "outcome", result: "pending" });
     expect(reopened.candidates[0].outcomeStatus).toBe("pending");
-    expect(() => next(reopened, { type: "outcome", result: "pending" })).toThrow("바꿀 수 없습니다");
+    expect(() => next(reopened, { type: "outcome", result: "pending" })).toThrow("바꿀 수 없어요");
   });
   it("lets only the owner or a manager record", () => {
     const data = initialReviewData();

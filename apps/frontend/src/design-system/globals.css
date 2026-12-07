@@ -125,7 +125,7 @@ a,
 .ds-button[data-variant="default"]:not(:disabled) {
   background-image: var(--ds-gradient-primary);
   box-shadow:
-    inset 0 0.5px 0 rgb(255 255 255 / 0.18),
+    inset 0 0.5px 0 color-mix(in srgb, var(--primary-foreground) 18%, transparent),
     0 1px 2px color-mix(in srgb, var(--ds-brand-100) 18%, transparent);
 }
 

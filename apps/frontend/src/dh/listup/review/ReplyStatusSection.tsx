@@ -97,7 +97,7 @@ export function ReplyStatusSection({
     if (
       replyNeedsConfirmation(result) &&
       !(await confirm(
-        `${subject}의 회신 상태를 ${label}로 기록할까요? 기록한 뒤에도 다시 바꿀 수 있습니다.`,
+        `${subject}의 회신 상태를 ${label}로 기록할까요? 기록한 뒤에도 다시 바꿀 수 있어요.`,
         `${label} 기록`,
         `${label}로 기록`,
       ))
@@ -154,7 +154,7 @@ export function ReplyStatusSection({
       )}
       {!canRecord && (
         <p className="rs-empty">
-          회신 상태는 이 연락의 담당자와 팀장·관리자만 기록할 수 있습니다.
+          회신 상태는 이 연락의 담당자와 팀장·관리자만 기록할 수 있어요.
         </p>
       )}
       {canRecord && !open && (
@@ -221,7 +221,7 @@ export function ReplyStatusSection({
                 />
                 {correcting && !noteError && (
                   <FieldDescription id={`${id}-note-help`}>
-                    이미 기록한 결과를 바꾸는 정정이라 메모가 필요합니다.
+                    이미 기록한 결과를 바꾸는 정정이라 메모가 필요해요.
                   </FieldDescription>
                 )}
                 {noteError && (

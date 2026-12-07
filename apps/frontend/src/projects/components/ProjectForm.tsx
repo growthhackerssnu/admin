@@ -33,11 +33,11 @@ export function ProjectCreateModal({
             setSaving(true);
             try {
               const result = await createProject(payload);
-              if (result.templateCopied) toast.success("프로젝트를 만들었습니다. Notion 백서 페이지도 생겼어요.");
-              else toast.warning("프로젝트를 만들었지만 백서 템플릿 본문은 복사하지 못했습니다. Notion에서 채워 주세요.");
+              if (result.templateCopied) toast.success("프로젝트를 만들었어요. Notion 백서 페이지도 생겼어요.");
+              else toast.warning("프로젝트를 만들었지만 백서 템플릿 본문은 복사하지 못했어요. Notion에서 채워 주세요.");
               onCreated(result.notionPageId);
             } catch (e) {
-              toast.error(e instanceof Error ? e.message : "프로젝트를 만들지 못했습니다.");
+              toast.error(e instanceof Error ? e.message : "프로젝트를 만들지 못했어요.");
             } finally {
               setSaving(false);
             }
@@ -82,10 +82,10 @@ export function useProjectInlineItems({
     try {
       await updateProject(project.notionPageId, userId, patch);
       if (patch.industry || patch.technology) forgetProjectOptions();
-      toast.success("저장했습니다. Notion에도 반영됐어요.");
+      toast.success("저장했어요. Notion에도 반영됐어요.");
       onSaved();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "저장하지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "저장하지 못했어요.");
       setForm(initial);
     }
   }

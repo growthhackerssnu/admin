@@ -235,7 +235,7 @@ function ScoreCell({
       onSaved();
     } catch (e) {
       setState("idle");
-      toast.error(errorText(e, "점수를 저장하지 못했습니다."));
+      toast.error(errorText(e, "점수를 저장하지 못했어요."));
     }
   }
 
@@ -312,7 +312,7 @@ function FocusReview({
   useEffect(() => {
     getRecruitApplicant(row.id, token)
       .then(setDetail)
-      .catch((e) => toast.error(errorText(e, "지원자 파일을 불러오지 못했습니다.")));
+      .catch((e) => toast.error(errorText(e, "지원자 파일을 불러오지 못했어요.")));
   }, [row.id, token]);
   const files = detail?.mails.flatMap((m) => m.attachments) ?? [];
 
@@ -414,10 +414,10 @@ export function AssignPane({ board, token, onSaved }: { board: RecruitBoard; tok
     setSaving(true);
     try {
       await saveRecruitAssignments(draft, token);
-      toast.success("문제별 채점자 배정을 저장했습니다.");
+      toast.success("문제별 채점자 배정을 저장했어요.");
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "배정을 저장하지 못했습니다."));
+      toast.error(errorText(e, "배정을 저장하지 못했어요."));
     } finally {
       setSaving(false);
     }
@@ -514,10 +514,10 @@ function AiPanel({ board, token, onSaved }: { board: RecruitBoard; token: string
     setBusy(true);
     try {
       const r = await startRecruitAiGrading({ force }, token);
-      toast.success(r.queued ? `${r.queued}명 가채점을 시작했습니다.` : "새로 가채점할 지원자가 없습니다.");
+      toast.success(r.queued ? `${r.queued}명 가채점을 시작했어요.` : "새로 가채점할 지원자가 없어요.");
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "가채점을 시작하지 못했습니다."));
+      toast.error(errorText(e, "가채점을 시작하지 못했어요."));
     } finally {
       setBusy(false);
     }
@@ -538,7 +538,7 @@ function AiPanel({ board, token, onSaved }: { board: RecruitBoard; token: string
                 await saveRecruitAiModel(v === DEFAULT_MODEL ? "" : v, token);
                 onSaved();
               } catch (err) {
-                toast.error(errorText(err, "모델을 바꾸지 못했습니다."));
+                toast.error(errorText(err, "모델을 바꾸지 못했어요."));
               }
             }}
           >

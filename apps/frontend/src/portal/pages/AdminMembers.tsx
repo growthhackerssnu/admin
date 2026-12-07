@@ -332,7 +332,7 @@ export function AdminMembers() {
       return result.items;
     } catch (e) {
       setError(
-        e instanceof ApiClientError ? e.message : "명단을 불러오지 못했습니다.",
+        e instanceof ApiClientError ? e.message : "명단을 불러오지 못했어요.",
       );
     } finally {
       setLoading(false);
@@ -367,7 +367,7 @@ export function AdminMembers() {
       await load();
     } catch (e) {
       toast.error(
-        e instanceof ApiClientError ? e.message : "요청이 실패했습니다.",
+        e instanceof ApiClientError ? e.message : "요청이 실패했어요.",
       );
     } finally {
       setBusy(false);
@@ -378,13 +378,13 @@ export function AdminMembers() {
     confirm({
       title: `${selectedIds.length}명을 정말 삭제(비활성화)할까요?`,
       description:
-        "회원 목록에서 빠지고, 로그인해도 모든 기능 접근이 막힙니다.",
+        "회원 목록에서 빠지고, 로그인해도 모든 기능 접근이 막혀요.",
       okText: "삭제",
       danger: true,
       onConfirm: () =>
         withBusyReload(
           () => deactivateMembers(token!, selectedIds),
-          "선택한 회원을 비활성화했습니다.",
+          "선택한 회원을 비활성화했어요.",
         ),
     });
   }
@@ -552,8 +552,8 @@ export function AdminMembers() {
               { role: "acting", addTeams, removeTeams },
         ),
       allSelectedActing
-        ? "운영팀 직책을 변경했습니다."
-        : "acting으로 변경했습니다.",
+        ? "운영팀 직책을 변경했어요."
+        : "acting으로 변경했어요.",
     );
   }
 
@@ -561,12 +561,12 @@ export function AdminMembers() {
     confirm({
       title: `${selectedIds.length}명을 alumni로 변경할까요?`,
       description:
-        "alumni에게는 운영팀 직책이 없습니다 — 지금 지정된 직책과 NUT 환급 계좌는 지워집니다. 다시 acting으로 올릴 때 새로 지정하면 됩니다.",
+        "alumni에게는 운영팀 직책이 없어요 — 지금 지정된 직책과 NUT 환급 계좌는 지워져요. 다시 acting으로 올릴 때 새로 지정하면 돼요.",
       okText: "alumni로 변경",
       onConfirm: () =>
         withBusyReload(
           () => changeMemberRole(token!, selectedIds, { role: "alumni" }),
-          "alumni로 변경했습니다.",
+          "alumni로 변경했어요.",
         ),
     });
   }
@@ -594,10 +594,10 @@ export function AdminMembers() {
     if (role === "admin") {
       confirm({
         title: `${m.displayName} 님을 admin으로 올릴까요?`,
-        description: "admin은 모든 화면을 고칠 수 있습니다. 지금 지정된 운영팀 직책과 팀은 지워집니다.",
+        description: "admin은 모든 화면을 고칠 수 있어요. 지금 지정된 운영팀 직책과 팀은 지워져요.",
         okText: "admin으로 변경",
         onConfirm: () =>
-          withBusyReload(() => promoteToAdmin(token!, [m.id]), `${m.displayName} 님을 admin으로 올렸습니다.`, {
+          withBusyReload(() => promoteToAdmin(token!, [m.id]), `${m.displayName} 님을 admin으로 올렸어요.`, {
             keepSelection: true,
           }),
       });
@@ -611,12 +611,12 @@ export function AdminMembers() {
     confirm({
       title: `${m.displayName} 님을 alumni로 변경할까요?`,
       description:
-        "alumni에게는 운영팀 직책이 없습니다 — 지금 지정된 직책과 팀은 지워집니다.",
+        "alumni에게는 운영팀 직책이 없어요 — 지금 지정된 직책과 팀은 지워져요.",
       okText: "alumni로 변경",
       onConfirm: () =>
         withBusyReload(
           () => changeMemberRole(token!, [m.id], { role: "alumni" }),
-          `${m.displayName} 님을 alumni로 변경했습니다.`,
+          `${m.displayName} 님을 alumni로 변경했어요.`,
           { keepSelection: true },
         ),
     });
@@ -647,13 +647,13 @@ export function AdminMembers() {
         });
         toast.success(
           m.role === "acting"
-            ? `${m.displayName} 님의 운영팀 직책을 저장했습니다.`
-            : `${m.displayName} 님을 acting으로 변경했습니다.`,
+            ? `${m.displayName} 님의 운영팀 직책을 저장했어요.`
+            : `${m.displayName} 님을 acting으로 변경했어요.`,
           { id: `ops-${m.id}` },
         );
       } catch (e) {
         toast.error(
-          e instanceof ApiClientError ? e.message : "저장하지 못했습니다.",
+          e instanceof ApiClientError ? e.message : "저장하지 못했어요.",
         );
         // 편집기를 닫아야 다시 열 때 실제 값에서 시작한다.
         setEditing(null);
@@ -760,7 +760,7 @@ export function AdminMembers() {
               <div className="inline-ops-editor">
                 {m.role !== "acting" && (
                   <span className="text-muted-foreground">
-                    고르는 즉시 {m.displayName} 님이 acting으로 바뀝니다.
+                    고르는 즉시 {m.displayName} 님이 acting으로 바뀌어요.
                   </span>
                 )}
                 <OpsRoleFields
@@ -770,7 +770,7 @@ export function AdminMembers() {
                 />
                 {!inlineDraft.office && inlineDraft.teams.length === 0 && (
                   <span className="text-[var(--ds-warning-foreground)]">
-                    acting 회원에게는 직책이나 팀이 하나 이상 있어야 합니다.
+                    acting 회원에게는 직책이나 팀이 하나 이상 있어야 해요.
                     운영팀에서 빠지는 거라면 권한을 alumni로 바꾸세요.
                   </span>
                 )}
@@ -960,7 +960,7 @@ export function AdminMembers() {
                 <Alert variant="destructive">
                   <CircleAlertIcon />
                   <AlertTitle className="line-clamp-none">
-                    {`${alumniCohort}기가 지금 유일한 acting 기수라 통째로 alumni로 내릴 수 없습니다.`}
+                    {`${alumniCohort}기가 지금 유일한 acting 기수라 통째로 alumni로 내릴 수 없어요.`}
                   </AlertTitle>
                   <AlertDescription>다음 기수를 먼저 등록하거나 acting으로 올리세요.</AlertDescription>
                 </Alert>
@@ -968,7 +968,7 @@ export function AdminMembers() {
                 <>
                   <span>
                     {alumniCohort}기 acting {alumniTargets.length}명을 alumni로
-                    변경합니다. {alumniCohort}기 NUT 환급 계좌도 함께 지워집니다.
+                    변경해요. {alumniCohort}기 NUT 환급 계좌도 함께 지워져요.
                   </span>
                   <ul className="alumni-targets">
                     {alumniTargets.map((m) => (
@@ -993,9 +993,9 @@ export function AdminMembers() {
                   </ul>
                   <Alert variant="warning">
                     <TriangleAlertIcon />
-                    <AlertTitle className="line-clamp-none">운영팀 직책·팀원은 모두 지워집니다(노션 이력은 그대로).</AlertTitle>
+                    <AlertTitle className="line-clamp-none">운영팀 직책·팀원은 모두 지워져요(노션 이력은 그대로).</AlertTitle>
                     <AlertDescription>
-                      운영 기수·홈페이지 회장단·대협 발신자는 다음 acting 기수로 넘어갑니다.
+                      운영 기수·홈페이지 회장단·대협 발신자는 다음 acting 기수로 넘어가요.
                     </AlertDescription>
                   </Alert>
                 </>
@@ -1012,7 +1012,7 @@ export function AdminMembers() {
                   const cohort = alumniCohort!;
                   await withBusyReload(
                     () => cohortToAlumni(token!, cohort),
-                    `${cohort}기 acting을 alumni로 변경했습니다.`,
+                    `${cohort}기 acting을 alumni로 변경했어요.`,
                   );
                   setAlumniCohort(undefined);
                 }}
@@ -1031,9 +1031,9 @@ export function AdminMembers() {
             <div className="flex w-full flex-col gap-4">
               {!singleSelected && (
                 <span className="text-muted-foreground">
-                  {selectedIds.length}명을 골랐습니다. 직책(임원·팀장)은 한 명씩
-                  지정합니다. 여기서 체크하거나 해제한 팀만 모두에게 넣고 빼며,
-                  각자 지금 직책과 다른 팀은 그대로 둡니다.
+                  {selectedIds.length}명을 골랐어요. 직책(임원·팀장)은 한 명씩
+                  지정해요. 여기서 체크하거나 해제한 팀만 모두에게 넣고 빼며,
+                  각자 지금 직책과 다른 팀은 그대로 둬요.
                 </span>
               )}
               <OpsRoleFields
@@ -1043,7 +1043,7 @@ export function AdminMembers() {
               />
               {draftLeavesSomeoneEmpty && (
                 <span className="text-[var(--ds-warning-foreground)]">
-                  acting 회원에게는 직책이나 팀이 하나 이상 있어야 합니다.
+                  acting 회원에게는 직책이나 팀이 하나 이상 있어야 해요.
                   운영팀에서 빠지는 거라면 권한을 alumni로 바꾸세요.
                 </span>
               )}

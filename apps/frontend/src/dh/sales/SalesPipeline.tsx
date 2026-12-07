@@ -104,7 +104,7 @@ export function SalesPipeline() {
       await api.patch(deal.id, { contractSignedAt: deal.contractSignedAt ? null : board!.today });
       await reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "저장하지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "저장하지 못했어요.");
     }
   };
 

@@ -93,7 +93,7 @@ export function SalesDeal() {
       setBoard(b);
       setProjects(p);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "컨택을 불러오지 못했습니다.");
+      setError(e instanceof Error ? e.message : "컨택을 불러오지 못했어요.");
     }
   }, [api, companyId, id]);
   useEffect(() => { void reload(); }, [reload]);
@@ -215,7 +215,7 @@ export function SalesDeal() {
                           toast.success("컨택을 지웠어요.");
                           navigate(salesPath.home(seasonOfQuarter(engagement.targetQuarter ?? null)));
                         } catch (e) {
-                          toast.error(e instanceof Error ? e.message : "지우지 못했습니다.");
+                          toast.error(e instanceof Error ? e.message : "지우지 못했어요.");
                         }
                       }}
                     >
@@ -282,7 +282,7 @@ export function SalesDeal() {
                         onCancel={() => setEditingActivity(null)}
                         onSave={async (_engagementId, input) => {
                           await api.crm.updateActivity(a.id, input);
-                          toast.success("기록을 고쳤습니다.");
+                          toast.success("기록을 고쳤어요.");
                           setEditingActivity(null);
                           await reload();
                         }}
@@ -295,9 +295,9 @@ export function SalesDeal() {
                         canEdit={a.type !== "stage_change" && (crm.canManage === true || a.author.id === crm.viewerId)}
                         onEdit={() => setEditingActivity(a.id)}
                         onDelete={async () => {
-                          if (!(await confirm({ title: "이 기록을 삭제할까요?", description: "되돌릴 수 없습니다.", okText: "삭제", danger: true }))) return;
+                          if (!(await confirm({ title: "이 기록을 삭제할까요?", description: "되돌릴 수 없어요.", okText: "삭제", danger: true }))) return;
                           await api.crm.deleteActivity(a.id);
-                          toast.success("기록을 삭제했습니다.");
+                          toast.success("기록을 삭제했어요.");
                           await reload();
                         }}
                       />
@@ -532,7 +532,7 @@ function ActivityDialog({
               await onSubmit(type, body.trim(), at);
               onClose();
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "남기지 못했습니다.");
+              toast.error(err instanceof Error ? err.message : "남기지 못했어요.");
             } finally {
               setPending(false);
             }

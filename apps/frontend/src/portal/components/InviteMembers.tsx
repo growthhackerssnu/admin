@@ -122,7 +122,7 @@ export function InviteMembersButton({ onDone }: { onDone?: () => void }) {
       setResults((await inviteMembers(session!.access_token, people)).results);
       onDone?.();
     } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : "초대하지 못했습니다.");
+      setError(e instanceof ApiClientError ? e.message : "초대하지 못했어요.");
     } finally {
       setBusy(false);
     }

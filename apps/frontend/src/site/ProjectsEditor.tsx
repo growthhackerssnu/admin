@@ -131,7 +131,7 @@ export function useImageUpload(kind: "thumbnail" | "body") {
     try {
       return await uploadSiteImage(file, kind, setProgress);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "이미지를 올리지 못했습니다.");
+      setError(e instanceof Error ? e.message : "이미지를 올리지 못했어요.");
       return null;
     } finally {
       setProgress(null);
@@ -456,11 +456,11 @@ export function PublicProjectFields({
             </div>
           </div>
           <label className="pr-field">
-            <span>목록 이름 (분기·기업명으로 자동으로 채워집니다)</span>
+            <span>목록 이름 (분기·기업명으로 자동으로 채워져요)</span>
             <Input placeholder="26-2Q | 더브이씨" value={record.label} onChange={(e) => onChange({ ...record, label: e.target.value })} />
           </label>
           <label className="pr-field pi-basics__wide">
-            <span>한 줄 제목 (필수 · 홈페이지 카드와 상세 맨 위에 크게 보입니다 · 줄을 바꾸면 여러 줄 제목)</span>
+            <span>한 줄 제목 (필수 · 홈페이지 카드와 상세 맨 위에 크게 보여요 · 줄을 바꾸면 여러 줄 제목)</span>
             <Textarea
               rows={1}
               className="min-h-9"
@@ -477,7 +477,7 @@ export function PublicProjectFields({
       </section>
 
       <p className="pi-syntax">
-        <b>쓰는 법</b> 홈페이지에 보일 모습 그대로 씁니다 · Enter로 새 문단 · 줄 맨 앞에 <code>- </code>는 목록,{" "}
+        <b>쓰는 법</b> 홈페이지에 보일 모습 그대로 써요 · Enter로 새 문단 · 줄 맨 앞에 <code>- </code>는 목록,{" "}
         <code>&gt; </code>는 인용 · <code>⌘B</code> 줄 전체 굵게 · <code>/</code>로 블록 고르기 · 이미지는 이미지 추가 또는 붙여넣기
       </p>
 
@@ -565,7 +565,7 @@ export function ProjectsEditor({
   const current = editing === null ? undefined : records[editing];
   return (
     <fieldset className="pr-list">
-      <legend>공개 소개 ({records.length}) · 프로젝트 앱에도 같이 보입니다</legend>
+      <legend>공개 소개 ({records.length}) · 프로젝트 앱에도 같이 보여요</legend>
       {/* 프로젝트는 프로젝트 탭(관리자·대협 팀장)에서 만든다. 새 공개 소개는 참여자가 프로젝트 상세에서 요청하고 여기 승인 큐로 들어온다. */}
       <Accordion type="multiple" className="pr-projects">
         {records.map((record, index) => {

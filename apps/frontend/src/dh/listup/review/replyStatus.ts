@@ -72,13 +72,13 @@ export function replyTransitionError(
   input: ReplyRecordInput,
 ): string | null {
   if (!allowedReplyTransitions(from).includes(input.result))
-    return "지금 상태에서는 이 상태로 바꿀 수 없습니다.";
+    return "지금 상태에서는 이 상태로 바꿀 수 없어요.";
   if (replyNoteRequired(from) && !input.note?.trim())
     return "이미 기록한 결과를 바꾸려면 메모를 적어주세요.";
   if ((input.note?.length ?? 0) > replyNoteMax)
-    return `메모는 ${replyNoteMax}자까지 적을 수 있습니다.`;
+    return `메모는 ${replyNoteMax}자까지 적을 수 있어요.`;
   if ((input.revisitCondition?.length ?? 0) > revisitConditionMax)
-    return `다시 연락할 시기·조건은 ${revisitConditionMax}자까지 적을 수 있습니다.`;
+    return `다시 연락할 시기·조건은 ${revisitConditionMax}자까지 적을 수 있어요.`;
   return null;
 }
 

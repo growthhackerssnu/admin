@@ -161,7 +161,7 @@ export function MessageTemplateSettings({
         setVersions(await store.versions(template.id));
       } catch (failure) {
         setVersions([]);
-        setVersionsError(message(failure, "수정 이력을 불러오지 못했습니다."));
+        setVersionsError(message(failure, "수정 이력을 불러오지 못했어요."));
       }
     },
     [store, readOnly],
@@ -181,7 +181,7 @@ export function MessageTemplateSettings({
   const discardConfirmed = async () =>
     !dirty ||
     (await confirm(
-      "저장하지 않은 수정이 있습니다. 버리고 이동할까요?",
+      "저장하지 않은 수정이 있어요. 버리고 이동할까요?",
       "수정 버리기",
       "버리기",
     ));
@@ -245,7 +245,7 @@ export function MessageTemplateSettings({
         ),
       });
       setForm(toForm(saved));
-      setNotice("저장했습니다. 이후 만드는 초안부터 적용됩니다.");
+      setNotice("저장했어요. 이후 만드는 초안부터 적용돼요.");
       void loadVersions(saved);
     } catch (failure) {
       const conflicted =
@@ -255,8 +255,8 @@ export function MessageTemplateSettings({
       setConflict(conflicted);
       setError(
         conflicted
-          ? "다른 사람이 먼저 수정했습니다. 최신 내용을 불러온 뒤 다시 저장하세요."
-          : message(failure, "양식을 저장하지 못했습니다."),
+          ? "다른 사람이 먼저 수정했어요. 최신 내용을 불러온 뒤 다시 저장하세요."
+          : message(failure, "양식을 저장하지 못했어요."),
       );
     } finally {
       setBusy(false);
@@ -279,9 +279,9 @@ export function MessageTemplateSettings({
       setAdding(null);
       setNewName("");
       open(created);
-      setNotice("양식을 추가했습니다. 제목과 본문을 채운 뒤 저장하세요.");
+      setNotice("양식을 추가했어요. 제목과 본문을 채운 뒤 저장하세요.");
     } catch (failure) {
-      setError(message(failure, "양식을 추가하지 못했습니다."));
+      setError(message(failure, "양식을 추가하지 못했어요."));
     } finally {
       setBusy(false);
     }
@@ -454,13 +454,13 @@ export function MessageTemplateSettings({
                           setConflict(false);
                           setError("");
                           setNotice(
-                            "최신 내용을 불러왔습니다. 내 수정은 편집기에 남아 있습니다. 수정 이력에서 바뀐 내용을 확인한 뒤 다시 저장하세요.",
+                            "최신 내용을 불러왔어요. 내 수정은 편집기에 남아 있어요. 수정 이력에서 바뀐 내용을 확인한 뒤 다시 저장하세요.",
                           );
                           void loadVersions(selected);
                         })
                         .catch((failure) =>
                           setError(
-                            message(failure, "양식을 불러오지 못했습니다."),
+                            message(failure, "양식을 불러오지 못했어요."),
                           ),
                         )
                   : undefined
@@ -474,14 +474,14 @@ export function MessageTemplateSettings({
           )}
           {unknown.length > 0 && (
             <FieldError id="tpl-unknown" role="alert">
-              쓸 수 없는 자동 입력 이름이 있어 저장할 수 없습니다:{" "}
+              쓸 수 없는 자동 입력 이름이 있어 저장할 수 없어요:{" "}
               {unknown.map((name) => `{{${name}}}`).join(", ")}. 오른쪽 목록에
-              있는 이름만 쓸 수 있습니다.
+              있는 이름만 쓸 수 있어요.
             </FieldError>
           )}
           {unnamed.length > 0 && (
             <FieldError role="alert">
-              이름이 비어 있는 자리가 있습니다: {unnamed.join(", ")}. 콜론 뒤에
+              이름이 비어 있는 자리가 있어요: {unnamed.join(", ")}. 콜론 뒤에
               이름을 적어 주세요.
             </FieldError>
           )}
@@ -581,13 +581,13 @@ export function MessageTemplateSettings({
                   </Field>
                 ))}
                 <p className="uw-tpl-muted">
-                  제목과 본문에서 빠진 구간의 지시문은 저장할 때 지워집니다.
+                  제목과 본문에서 빠진 구간의 지시문은 저장할 때 지워져요.
                 </p>
               </div>
             ) : (
               <p className="uw-tpl-muted">
                 제목이나 본문에 AI 구간을 넣으면 구간마다 지시문 입력란이
-                생깁니다.
+                생겨요.
               </p>
             )}
           </section>
@@ -595,8 +595,8 @@ export function MessageTemplateSettings({
           <section className="uw-tpl-block" aria-labelledby="tpl-preview-title">
             <h3 id="tpl-preview-title">미리보기</h3>
             <p className="uw-tpl-muted">
-              자동 입력은 예시 값으로 채웠습니다. AI 구간과 담당자 입력 자리는
-              표시만 합니다.
+              자동 입력은 예시 값으로 채웠어요. AI 구간과 담당자 입력 자리는
+              표시만 해요.
             </p>
             <div className="uw-tpl-preview">
               <strong>
@@ -687,7 +687,7 @@ export function MessageTemplateSettings({
                           aiInstructions: { ...viewed.aiInstructions },
                         });
                         setNotice(
-                          `버전 ${viewed.version} 내용을 편집기로 불러왔습니다. 저장해야 적용됩니다.`,
+                          `버전 ${viewed.version} 내용을 편집기로 불러왔어요. 저장해야 적용돼요.`,
                         );
                         document.getElementById("tpl-name")?.scrollIntoView({
                           block: "center",
@@ -725,7 +725,7 @@ export function MessageTemplateSettings({
         <section aria-labelledby="tpl-guide-auto">
           <h3 id="tpl-guide-auto">자동 입력</h3>
           <p className="uw-tpl-muted">
-            초안을 만들 때 서버가 채웁니다. 누르면 커서 위치에 들어갑니다.
+            초안을 만들 때 서버가 채워요. 누르면 커서 위치에 들어가요.
           </p>
           <ul className="uw-tpl-auto">
             {data.autoFields.map((field) => (
@@ -748,8 +748,8 @@ export function MessageTemplateSettings({
         <section aria-labelledby="tpl-guide-ai">
           <h3 id="tpl-guide-ai">AI 작성</h3>
           <p className="uw-tpl-muted">
-            <code>{"{{AI:제안 동기}}"}</code>처럼 쓰면 그 자리를 AI가 씁니다.
-            구간 이름마다 기본 지시문을 적을 수 있습니다.
+            <code>{"{{AI:제안 동기}}"}</code>처럼 쓰면 그 자리를 AI가 써요.
+            구간 이름마다 기본 지시문을 적을 수 있어요.
           </p>
           <Button
             size="sm"
@@ -764,8 +764,8 @@ export function MessageTemplateSettings({
           <h3 id="tpl-guide-input">담당자 입력</h3>
           <p className="uw-tpl-muted">
             <code>{"{{입력:불발 사유}}"}</code>처럼 쓰면 기록이 없을 때 초안에{" "}
-            <code>[입력 필요: 불발 사유]</code>로 남습니다. 담당자가 채워야 발송을
-            기록할 수 있습니다.
+            <code>[입력 필요: 불발 사유]</code>로 남아요. 담당자가 채워야 발송을
+            기록할 수 있어요.
           </p>
           <Button
             size="sm"

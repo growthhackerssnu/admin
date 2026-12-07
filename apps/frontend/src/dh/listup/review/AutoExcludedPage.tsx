@@ -24,7 +24,7 @@ export function AutoExcludedPanel({ repository }: { repository: AutoExcludedRepo
     setRows(await repository.loadAutoExcluded());
   }, [repository]);
   useEffect(() => {
-    void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "자동 제외 목록을 불러오지 못했습니다."));
+    void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "자동 제외 목록을 불러오지 못했어요."));
   }, [reload]);
 
   const groups = useMemo(() => {
@@ -43,9 +43,9 @@ export function AutoExcludedPanel({ repository }: { repository: AutoExcludedRepo
     try {
       await repository.restoreAutoExcluded(row.id);
       setRows((current) => current?.filter((item) => item.id !== row.id) ?? null);
-      setNotice(`${row.name}을(를) 검토 목록으로 복원했습니다.`);
+      setNotice(`${row.name}을(를) 검토 목록으로 복원했어요.`);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "복원하지 못했습니다.");
+      setError(failure instanceof Error ? failure.message : "복원하지 못했어요.");
     } finally {
       setBusyId(null);
     }
@@ -53,7 +53,7 @@ export function AutoExcludedPanel({ repository }: { repository: AutoExcludedRepo
 
   return <div className="uw-settings-panel">
       <div className="uw-excluded-head">
-        <Button variant="outline" size="sm" disabled={rows === null} onClick={() => { setRows(null); void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "새로고침에 실패했습니다.")); }}><RefreshCw size={15} /> 새로고침</Button>
+        <Button variant="outline" size="sm" disabled={rows === null} onClick={() => { setRows(null); void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "새로고침에 실패했어요.")); }}><RefreshCw size={15} /> 새로고침</Button>
       </div>
       {error && <p className="uw-ops-error" role="alert">{error}</p>}
       {notice && <p className="uw-ops-notice" role="status">{notice}</p>}

@@ -48,14 +48,14 @@ describe("계산식 확인", () => {
 
   it("없는 이름은 모두 한 번에 한글로 알려준다", () => {
     expect(checkFormula("summer-participant * usdd + usdd", values)).toEqual({
-      error: "설정에 없는 이름이 있습니다: summer-participant, usdd. '설정' 탭에 있는 기준만 쓸 수 있습니다.",
+      error: "설정에 없는 이름이 있어요: summer-participant, usdd. '설정' 탭에 있는 기준만 쓸 수 있어요.",
     });
   });
 
   it("문법 오류도 메시지로 돌려준다", () => {
-    expect(checkFormula("usd * (2 + 3", values)).toEqual({ error: "계산식에 ')'가 빠졌습니다." });
-    expect(checkFormula("usd / 0", values)).toEqual({ error: "0으로 나눌 수 없습니다." });
-    expect(checkFormula("usd $ 2", values)).toEqual({ error: "계산식에 쓸 수 없는 글자가 있습니다: $" });
+    expect(checkFormula("usd * (2 + 3", values)).toEqual({ error: "계산식에 ')'가 빠졌어요." });
+    expect(checkFormula("usd / 0", values)).toEqual({ error: "0으로 나눌 수 없어요." });
+    expect(checkFormula("usd $ 2", values)).toEqual({ error: "계산식에 쓸 수 없는 글자가 있어요: $" });
     expect(checkFormula("80000 * summer-participants", values)).toEqual({ value: 1_040_000 });
   });
 });

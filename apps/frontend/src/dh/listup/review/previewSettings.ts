@@ -140,7 +140,7 @@ export class PreviewSettingsTransport implements HumanReviewTransport {
   }
   private manage() {
     if (!this.canManage)
-      fail("팀장 또는 관리자만 변경할 수 있습니다.", 403, "FORBIDDEN");
+      fail("팀장 또는 관리자만 변경할 수 있어요.", 403, "FORBIDDEN");
   }
   private route(path: string, method: string, body: unknown): unknown {
     const current = state();
@@ -167,7 +167,7 @@ export class PreviewSettingsTransport implements HumanReviewTransport {
         expectedActiveRoundId: string | null;
       };
       if ((current.round?.id ?? null) !== expectedActiveRoundId)
-        fail("수주 분기가 이미 변경됐습니다.", 409, "ROUND_CHANGED");
+        fail("수주 분기가 이미 변경됐어요.", 409, "ROUND_CHANGED");
       const targetQuarter = current.quarters.find(
         (item) => item.id === targetQuarterId,
       );
@@ -214,12 +214,12 @@ export class PreviewSettingsTransport implements HumanReviewTransport {
       const index = current.templateData.templates.findIndex(
         (item) => item.id === id,
       );
-      if (index < 0) return fail("양식을 찾을 수 없습니다.", 404, "NOT_FOUND");
+      if (index < 0) return fail("양식을 찾을 수 없어요.", 404, "NOT_FOUND");
       if (match[2]) return current.versions[id] ?? [];
       const template = current.templateData.templates[index];
       const input = body as MessageTemplateInput;
       if (input.expectedVersion !== template.version)
-        fail("다른 사람이 먼저 수정했습니다.", 409, "VERSION_CONFLICT");
+        fail("다른 사람이 먼저 수정했어요.", 409, "VERSION_CONFLICT");
       if (!input.name.trim() || !input.subject.trim() || !input.body.trim())
         fail("이름, 제목, 본문을 모두 입력해주세요.", 422, "VALIDATION_ERROR");
       const unknown = unknownAutoFields(
@@ -229,7 +229,7 @@ export class PreviewSettingsTransport implements HumanReviewTransport {
       );
       if (unknown.length)
         fail(
-          `쓸 수 없는 자동 입력 이름이 있습니다: ${unknown.join(", ")}`,
+          `쓸 수 없는 자동 입력 이름이 있어요: ${unknown.join(", ")}`,
           422,
           "VALIDATION_ERROR",
         );
@@ -261,7 +261,7 @@ export class PreviewSettingsTransport implements HumanReviewTransport {
       ];
       return saved;
     }
-    return fail("샘플 화면에서 지원하지 않는 요청입니다.", 404, "NOT_FOUND");
+    return fail("샘플 화면에서 지원하지 않는 요청이에요.", 404, "NOT_FOUND");
   }
 }
 

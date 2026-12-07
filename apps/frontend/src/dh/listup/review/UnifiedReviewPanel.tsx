@@ -133,8 +133,8 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
             onClick={async () => {
               const prepared = decided || Boolean(candidate.outreachId);
               const text = prepared
-                ? "이 기업을 미배정으로 돌려놓을까요? 준비한 수신자·메시지는 그대로 남고, 다음 배정 때 가장 먼저 다른 팀원에게 넘어갑니다. 예약 발송이 있으면 취소됩니다."
-                : "이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있습니다.";
+                ? "이 기업을 미배정으로 돌려놓을까요? 준비한 수신자·메시지는 그대로 남고, 다음 배정 때 가장 먼저 다른 팀원에게 넘어가요. 예약 발송이 있으면 취소돼요."
+                : "이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있어요.";
               if (await askUnassign(text, "미배정으로 돌리기", "돌려놓기")) void change(candidate, { type: "unassign" });
             }}>
             미배정으로 돌리기

@@ -65,13 +65,13 @@ export function SalesRecontact() {
           onClick: () =>
             void api.crm.deleteEngagement(created.id).then(
               () => { toast.success("되돌렸어요."); return reload(); },
-              (e) => toast.error(e instanceof Error ? e.message : "되돌리지 못했습니다."),
+              (e) => toast.error(e instanceof Error ? e.message : "되돌리지 못했어요."),
             ),
         },
       });
       await reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "컨택을 만들지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "컨택을 만들지 못했어요.");
     } finally {
       setBusy(null);
     }

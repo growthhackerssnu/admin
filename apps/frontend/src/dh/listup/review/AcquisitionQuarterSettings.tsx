@@ -66,13 +66,13 @@ export function AcquisitionQuarterSettings({
       ) {
         await reload().catch(() => setReady(false));
         setError(
-          "다른 관리자가 수주 분기를 변경했습니다. 현재 설정을 확인한 뒤 다시 적용해주세요.",
+          "다른 관리자가 수주 분기를 변경했어요. 현재 설정을 확인한 뒤 다시 적용해주세요.",
         );
       } else
         setError(
           failure instanceof Error
             ? failure.message
-            : "수주 분기를 저장하지 못했습니다.",
+            : "수주 분기를 저장하지 못했어요.",
         );
     } finally {
       lock.current = false;
@@ -81,7 +81,7 @@ export function AcquisitionQuarterSettings({
   };
   useEffect(() => {
     void reload().catch(() =>
-      setError("수주 분기 설정을 불러오지 못했습니다."),
+      setError("수주 분기 설정을 불러오지 못했어요."),
     );
   }, [reload]);
   const keyFor = (signature: string) => {
@@ -139,7 +139,7 @@ export function AcquisitionQuarterSettings({
                 void act(async () => {
                   if (!selectedQuarter) return;
                   const description = round
-                    ? "현재 수주 분기가 종료됩니다. 기존 메시지 업무는 읽기 전용으로 전환되고, 발송 후 수주 결과가 미정인 기업은 미확인으로 기록됩니다. 새 수주 분기를 적용할까요?"
+                    ? "현재 수주 분기가 종료돼요. 기존 메시지 업무는 읽기 전용으로 전환되고, 발송 후 수주 결과가 미정인 기업은 미확인으로 기록돼요. 새 수주 분기를 적용할까요?"
                     : "선택한 분기를 팀의 수주 분기로 적용할까요?";
                   if (!(await confirm(description, "수주 분기 적용", "적용")))
                     return;
@@ -154,8 +154,8 @@ export function AcquisitionQuarterSettings({
                   setSelected(result.currentRound.targetQuarter.id);
                   setNotice(
                     result.closedRoundId
-                      ? `수주 분기를 변경했습니다. 미확인 전환 ${result.unresolvedCount}건.`
-                      : "수주 분기를 설정했습니다.",
+                      ? `수주 분기를 변경했어요. 미확인 전환 ${result.unresolvedCount}건.`
+                      : "수주 분기를 설정했어요.",
                   );
                 })
               }
@@ -228,7 +228,7 @@ export function AcquisitionQuarterSettings({
                     setSelected(registered.id);
                     setAdding(false);
                     setNotice(
-                      "분기를 추가했습니다. 적용하면 팀의 수주 분기가 변경됩니다.",
+                      "분기를 추가했어요. 적용하면 팀의 수주 분기가 변경돼요.",
                     );
                   })
                 }

@@ -14,7 +14,7 @@ import type { QuestItem } from "./drafts";
 // 앱에서 쓴 퀘스트는 본문이 이미 마크다운이라 그대로 쓰고, 그림만 [이미지]로 바꾼다(서버와 같게).
 // raw HTML은 그리지 않는다(react-markdown 기본).
 
-const CONVERT_FAILED = "변환하지 못했습니다 — 원본을 보세요";
+const CONVERT_FAILED = "변환하지 못했어요 — 원본을 보세요";
 // 한 번 받은 것은 이 탭에서 다시 받지 않는다. 실패는 기억하지 않는다.
 const cache = new Map<string, Promise<QuestMarkdown>>();
 
@@ -75,8 +75,8 @@ export function QuestMarkdownView({ item, token, onShowOriginal }: Props) {
           icon={<CopyIcon size="1em" />}
           onClick={() =>
             void navigator.clipboard.writeText(markdown).then(
-              () => toast.success("마크다운을 복사했습니다."),
-              () => toast.error("복사하지 못했습니다."),
+              () => toast.success("마크다운을 복사했어요."),
+              () => toast.error("복사하지 못했어요."),
             )
           }
         >

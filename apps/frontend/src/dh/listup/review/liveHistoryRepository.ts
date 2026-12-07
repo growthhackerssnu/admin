@@ -668,7 +668,7 @@ export class LiveHistoryRepository implements HistoryRepository {
     let path: string, method: string, body: unknown;
     if (command.type === "project") {
       if (!this.canManage)
-        throw new Error("팀장·관리자만 프로젝트를 변경할 수 있습니다.");
+        throw new Error("팀장·관리자만 프로젝트를 변경할 수 있어요.");
       const p = command.project;
       const fields = {
         title: p.title,
@@ -724,7 +724,7 @@ export class LiveHistoryRepository implements HistoryRepository {
         if ((latest.outcomeStatus ?? "pending") !== (send.outcome ?? "pending")) {
           await this.loadCompany(companyId).catch(() => undefined);
           throw new Error(
-            "다른 사람이 먼저 상태를 바꿨습니다. 최신 상태를 확인한 뒤 다시 기록해주세요.",
+            "다른 사람이 먼저 상태를 바꿨어요. 최신 상태를 확인한 뒤 다시 기록해주세요.",
           );
         }
         expectedVersion = latest.version;
@@ -734,7 +734,7 @@ export class LiveHistoryRepository implements HistoryRepository {
       body = { expectedVersion, ...replyRecordBody(command) };
     } else if (command.type === "start") {
       if (!this.data?.round)
-        throw new Error("현재 수주 분기가 설정되지 않았습니다.");
+        throw new Error("현재 수주 분기가 설정되지 않았어요.");
       path = `/companies/${encodeURIComponent(companyId)}/outreaches`;
       method = "POST";
       body = {
@@ -755,7 +755,7 @@ export class LiveHistoryRepository implements HistoryRepository {
         w.sendStatus === "sent"
       )
         throw new Error(
-          "현재 본인 담당 작업만 수정할 수 있습니다. 최신 상태를 조회해주세요.",
+          "현재 본인 담당 작업만 수정할 수 있어요. 최신 상태를 조회해주세요.",
         );
       const base = `/review-outreaches/${encodeURIComponent(w.id)}`;
       const expectedVersion = version ?? w.version;

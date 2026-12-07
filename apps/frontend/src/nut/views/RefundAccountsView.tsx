@@ -40,7 +40,7 @@ export default function RefundAccountsView() {
       .then(setRoster)
       .catch((err) =>
         toast.error(
-          err instanceof Error ? err.message : "회원 명단을 불러오지 못했습니다.",
+          err instanceof Error ? err.message : "회원 명단을 불러오지 못했어요.",
         ),
       );
   }, []);
@@ -86,8 +86,8 @@ export default function RefundAccountsView() {
           ? refundApi.save(data.period.id, inputs[0]!)
           : refundApi.createMany(data.period.id, inputs),
       inputs.length === 1
-        ? `${inputs[0]!.name} 계좌를 저장했습니다.`
-        : `계좌 ${inputs.length}개를 저장했습니다.`,
+        ? `${inputs[0]!.name} 계좌를 저장했어요.`
+        : `계좌 ${inputs.length}개를 저장했어요.`,
     );
     if (ok)
       setDrafts((prev) => {
@@ -263,7 +263,7 @@ function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: str
           onConfirm={() =>
             void run(
               () => refundApi.remove(data.period.id, account.id),
-              `${account.name} 계좌를 삭제했습니다.`,
+              `${account.name} 계좌를 삭제했어요.`,
             )
           }
         >
@@ -302,7 +302,7 @@ function AccountForm({
         if (!ready) return;
         const ok = await run(
           () => refundApi.save(data.period.id, value),
-          `${value.name} 계좌를 저장했습니다.`,
+          `${value.name} 계좌를 저장했어요.`,
         );
         if (ok) onDone();
       }}
@@ -359,7 +359,7 @@ function AccountForm({
               if (
                 await run(
                   () => refundApi.remove(data.period.id, account.id),
-                  "계좌를 삭제했습니다.",
+                  "계좌를 삭제했어요.",
                 )
               )
                 onDone();

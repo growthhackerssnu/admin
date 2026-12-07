@@ -82,7 +82,7 @@ export function ProjectList() {
           setError(
             e instanceof ApiClientError || e instanceof ProjectsApiError
               ? e.message
-              : "프로젝트 목록을 불러오지 못했습니다.",
+              : "프로젝트 목록을 불러오지 못했어요.",
           );
         }
       }
@@ -130,7 +130,7 @@ export function ProjectList() {
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "프로젝트 목록을 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "프로젝트 목록을 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Button onClick={() => void signOut()}>로그아웃</Button>
             </AlertDescription>
@@ -176,7 +176,7 @@ export function ProjectList() {
         {hasLocked && (
           <p className="project-access-note text-muted-foreground">
             <LockIcon size="1em" /> 백서는 내부 문서라 내가 참여한 프로젝트만 볼 수
-            있습니다. 다른 프로젝트는 홈페이지 공개 소개와 개요를 볼 수 있어요.
+            있어요. 다른 프로젝트는 홈페이지 공개 소개와 개요를 볼 수 있어요.
           </p>
         )}
 
@@ -303,7 +303,7 @@ export function ProjectCard({
               !project.canRead && (
                 <span
                   className="project-card-lock"
-                  title="백서는 참여자만 볼 수 있습니다"
+                  title="백서는 참여자만 볼 수 있어요"
                 >
                   <LockIcon size="1em" /> 공개 소개만
                 </span>

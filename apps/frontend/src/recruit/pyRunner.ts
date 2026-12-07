@@ -18,7 +18,7 @@ def __show(*a, **k):
         buf = io.BytesIO(); plt.figure(n).savefig(buf, format="png", bbox_inches="tight"); __figs.append(base64.b64encode(buf.getvalue()).decode())
     plt.close("all")
 plt.show = __show
-colab = types.ModuleType("google.colab"); colab.drive = types.SimpleNamespace(mount=lambda *a, **k: print("(구글 드라이브 연결은 건너뜁니다)"))
+colab = types.ModuleType("google.colab"); colab.drive = types.SimpleNamespace(mount=lambda *a, **k: print("(구글 드라이브 연결은 건너뛰어요)"))
 google = types.ModuleType("google"); google.colab = colab
 sys.modules["google"] = google; sys.modules["google.colab"] = colab
 def __find(p):
