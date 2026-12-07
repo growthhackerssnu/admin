@@ -164,10 +164,10 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(58% 52% at 80% 6%, rgb(1 85 184 / 0.55), transparent 70%),
+    radial-gradient(58% 52% at 80% 6%, color-mix(in srgb, var(--ds-brand-400) 55%, transparent), transparent 70%),
     radial-gradient(
       48% 48% at 8% 92%,
-      rgb(125 175 232 / 0.24),
+      color-mix(in srgb, var(--ds-brand-700) 24%, transparent),
       transparent 72%
     ),
     linear-gradient(
@@ -204,7 +204,7 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   border-radius: 50%;
   background: radial-gradient(
     closest-side,
-    rgb(125 175 232 / 0.22),
+    color-mix(in srgb, var(--ds-brand-700) 22%, transparent),
     transparent
   );
 }
