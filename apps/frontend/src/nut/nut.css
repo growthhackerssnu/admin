@@ -2006,8 +2006,9 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
   border-radius: var(--ds-radius-xs);
   border: 1px solid var(--nut-line);
 }
+.nut-income-project .project-thumb-fallback { padding: var(--ds-space-1); }
 .nut-income-project .project-thumb-fallback span {
-  font-size: 8px;
+  font-size: var(--ds-type-overline);
 }
 .nut-tree__editor {
   padding: var(--ds-space-2) 0;
