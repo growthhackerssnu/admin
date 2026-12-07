@@ -4,8 +4,9 @@ import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { uploadSiteFile } from "./api";
 import type { Announcement, FaqItem, SiteContent, SiteFile } from "./content";
 import { useFilePicker, useImageUpload } from "./ProjectsEditor";
@@ -36,7 +37,7 @@ function BodyField({ html, version, onChange }: { html: string; version: string;
   const image = useImageUpload("body");
   return (
     <>
-      <Suspense fallback={<div className="pr-hint">편집기를 불러오는 중…</div>}>
+      <Suspense fallback={<LoadingScreen inline />}>
         <BoardBodyEditor html={html} version={version} onChange={onChange} uploadImage={image.upload} ariaLabel="본문" />
       </Suspense>
       {image.error && (
@@ -74,7 +75,6 @@ function DocDialog({
         <header className="pr-doc-dialog__bar">
           <div className="pr-doc-dialog__heading">
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>적용한 뒤 편집 화면의 '저장'을 눌러야 초안에 들어갑니다.</DialogDescription>
           </div>
           <Button onClick={onCancel}>취소</Button>
           <Button type="primary" disabled={!canApply} onClick={onApply}>
@@ -199,7 +199,6 @@ export function FaqEditor({ content, onChange }: { content: SiteContent; onChang
   };
   return (
     <div className="pr-group">
-      <p className="pr-hint">홈페이지에 이 순서대로 10개씩 보입니다. 질문 앞 [지원]·[서류] 같은 분류는 글자로 씁니다.</p>
       <Button size="small" icon={<Plus size={14} />} onClick={() => setEditing({ id: newId(), question: "", html: "" })}>
         새 질문
       </Button>
@@ -274,7 +273,6 @@ export function FilesEditor({ content, onChange }: { content: SiteContent; onCha
           </div>
         </div>
       ))}
-      <p className="pr-hint">PDF만, 50MB까지. 바꾼 뒤 '저장'하고 공개해야 홈페이지 버튼이 새 파일을 엽니다.</p>
       <input
         ref={input}
         type="file"

@@ -1,14 +1,13 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { LiveNumber } from "@/components/ui/live-number";
 import { ChevronDown, Lock, Trash2, X } from "lucide-react";
 import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
-import { cn } from "cn";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { accountingApi, contractApi, type ContractInput } from "../api";
 import { LabelSelect, Meter, NumberInput, PlainSelect, ProjectMeta, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
 import type {
@@ -308,7 +307,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
       {projects.error ? (
         <p className="nut-negative">{projects.error}</p>
       ) : !projects.list ? (
-        <p className="nut-hint">불러오는 중…</p>
+        <LoadingScreen inline />
       ) : rows.length === 0 ? (
         <p className="nut-empty">이 반기 분기에 등록된 프로젝트가 없어요. 프로젝트 탭에서 만드세요.</p>
       ) : (
@@ -587,7 +586,7 @@ export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
   );
 }
 
-// 프로젝트에 안 이은 금액의 편집기(옆 패널, 모바일은 아래 시트). 프로젝트 줄은 줄 아래에 EditorBody를 펼친다.
+// 프로젝트에 안 이은 금액의 편집기(가운데 창). 프로젝트 줄은 줄 아래에 EditorBody를 펼친다.
 function Editor({
   project,
   contract,
@@ -605,22 +604,15 @@ function Editor({
   shown: (contract: ProjectContract | undefined) => ProjectContract | undefined;
   onReceipt: (contract: ProjectContract, choice: ReceiptChoice, date?: string) => void;
 }) {
-  const mobile = useIsMobile();
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent
-        side={mobile ? "bottom" : "right"}
-        className={cn("nut-editor overflow-y-auto", mobile ? "h-[88%]" : "w-[560px] max-w-full sm:max-w-[560px]")}
-        aria-describedby={undefined}
-      >
-        <SheetHeader>
-          <SheetTitle>{project ? projectName(project) : contract && companyOf(contract)}</SheetTitle>
-        </SheetHeader>
-        <div className="px-4 pb-4">
-          <EditorBody project={project} contract={contract} unlinkedTeams={unlinkedTeams} onClose={onClose} shown={shown} onReceipt={onReceipt} />
-        </div>
-      </SheetContent>
-    </Sheet>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="nut-editor max-h-[calc(100dvh-32px)] overflow-y-auto sm:max-w-[640px]" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{project ? projectName(project) : contract && companyOf(contract)}</DialogTitle>
+        </DialogHeader>
+        <EditorBody project={project} contract={contract} unlinkedTeams={unlinkedTeams} onClose={onClose} shown={shown} onReceipt={onReceipt} />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1002,7 +994,6 @@ function FinanceForm({
           {members}
           <p className="nut-inline-form__wide nut-hint">
             계약 금액 {money(out.supplyAmount)} · 학회 몫 {money(personalClubShare(out.supplyAmount))}
-            {" "}(3.3%를 뗀 나머지의 절반)
           </p>
           {needsSupply && <small className="nut-negative">인당 금액과 참여 인원을 입력하세요.</small>}
         </>

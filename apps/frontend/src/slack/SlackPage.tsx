@@ -182,7 +182,6 @@ export default function SlackPage() {
     <div className="slk-page">
       {!folder ? (
         <section className="slk-card slk-setup" aria-label="시작하기">
-          <p className="slk-setup-lead">슬랙 대화를 내 컴퓨터 폴더에 받아 두고, 여기서 언제든 다시 볼 수 있어요.</p>
           <ol className="slk-steps">
             <li>
               <span className="slk-step-num">1</span>
@@ -366,7 +365,6 @@ export function BackupProgress({ progress, waiting, startedAt, doneAtStart, onSt
         <div><dt>남은 시간</dt><dd>{remaining ? `약 ${minutes(remaining)}` : "계산 중"}</dd></div>
       </dl>
       {waiting > 0 && <p className="slk-progress-wait">슬랙 요청 한도로 {waiting}초 기다리는 중이에요. 멈춘 게 아니에요.</p>}
-      <p className="slk-progress-note">다른 화면으로 가도 계속 받아요. 창을 닫거나 멈춰도 받은 데까지는 저장돼서 다음에 이어서 받을 수 있어요.</p>
     </section>
   );
 }

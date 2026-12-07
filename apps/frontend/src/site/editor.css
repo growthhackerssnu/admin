@@ -76,9 +76,7 @@
 .pi-card__guide { margin: 0 0 12px; font-size: var(--ds-type-body-2); color: var(--ds-gray-700); }
 .pi-card__body { display: block; }
 .pi-card__write { display: flex; flex-direction: column; gap: 6px; }
-.pi-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.pi-hint { margin-right: auto; color: var(--ds-gray-600); font-size: var(--ds-type-caption); }
-.pi-hint kbd { padding: 0 5px; border: 1px solid var(--color-border); border-radius: var(--radius-md); font-family: inherit; }
+.pi-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
 /* 구역 본문 편집기: 홈페이지에 보일 글 모양 그대로 고친다 */
 .pi-editor-surface { min-height: 72px; padding: 10px 14px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); font-size: var(--ds-type-body-2); transition: border-color 0.15s ease, box-shadow 0.15s ease; }
 .pi-editor-surface:focus-within { border-color: color-mix(in srgb, var(--ds-brand-500) 45%, var(--color-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-brand-500) 14%, transparent); }
@@ -156,7 +154,7 @@
 .pr-doc-dialog__main .pi-editor-surface { min-height: 50vh; }
 .pr-doc-dialog__side {
   min-height: 0; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px;
-  border-left: 1px solid var(--ds-gray-200); background: var(--ds-gray-50, transparent);
+  border-left: 1px solid var(--ds-gray-200);
 }
 .pr-doc-dialog__side .pr-image-preview { margin-top: 0; max-height: 160px; }
 @media (max-width: 760px) {
@@ -170,4 +168,4 @@
 .pr-publish__frame { width: 100%; height: calc(100dvh - 240px); min-height: 420px; border-radius: var(--ds-radius-lg); }
 /* 프로젝트 변경 요청 줄: 기업 로고 + 이름 + 요청자 */
 .pr-request-head { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pr-request-logo { width: 56px; height: 32px; flex: none; border: 1px solid var(--ds-gray-200); border-radius: var(--ds-radius-sm); background: #fff; object-fit: contain; }
+.pr-request-logo { width: 56px; height: 32px; flex: none; border: 1px solid var(--ds-gray-200); border-radius: var(--ds-radius-sm); background: var(--ds-surface-details); object-fit: contain; }

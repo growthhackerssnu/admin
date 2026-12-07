@@ -164,7 +164,7 @@ export function Index() {
                 className={`index-tile index-tile-${tile.tone}`}
                 style={{
                   background: tile.bg,
-                  color: tile.tone === "dark" ? "#fff" : "var(--ds-brand-100)",
+                  color: tile.tone === "dark" ? "var(--ds-brand-900)" : "var(--ds-brand-100)",
                 }}
               >
                 <div className="index-tile-top">
