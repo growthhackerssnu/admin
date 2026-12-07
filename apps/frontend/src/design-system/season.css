@@ -40,6 +40,20 @@
   --sidebar-accent: color-mix(in oklab, var(--season-base) 18%, transparent);
 }
 
+/* 첫 화면(로그인·앱 고르기) 무대도 테마 램프로. portal.css가 다크에서 파랑 램프를 다시 넣으므로 같은 자리에서 라이트 램프로 덮는다(christmas.css와 같은 방식). */
+:root:is([data-season="spring"], [data-season="summer"], [data-season="autumn"], [data-season="seollal"], [data-season="chuseok"], [data-season="liberation"], [data-season="birthday"]) :is(body.portal-theme-active:has(.auth-stage-vivid), .auth-stage-vivid) {
+  --ds-brand-0: color-mix(in oklab, var(--season-base) 6%, black);
+  --ds-brand-100: color-mix(in oklab, var(--season-base) 20%, black);
+  --ds-brand-200: color-mix(in oklab, var(--season-base) 38%, black);
+  --ds-brand-300: color-mix(in oklab, var(--season-base) 55%, black);
+  --ds-brand-400: color-mix(in oklab, var(--season-base) 75%, black);
+  --ds-brand-500: var(--season-base);
+  --ds-brand-600: color-mix(in oklab, var(--season-base) 75%, white);
+  --ds-brand-700: color-mix(in oklab, var(--season-base) 50%, white);
+  --ds-brand-800: color-mix(in oklab, var(--season-base) 28%, white);
+  --ds-brand-900: color-mix(in oklab, var(--season-base) 9%, white);
+}
+
 /* 사이드바 GH 아이콘도 테마 색으로(sidebar-brand.tsx가 테마가 켜지면 이 아이콘을 그린다): 바탕은 테마 브랜드 색,
    GH 글자는 검정 바탕 GH 아이콘을 밝기 마스크로 써서 흰색으로 남긴다. */
 .ds-season-icon { display: inline-block; width: 32px; height: 32px; background: var(--ds-brand-500); overflow: hidden; }
