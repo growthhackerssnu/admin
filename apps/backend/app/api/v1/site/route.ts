@@ -1,3 +1,4 @@
+import { actorName } from "@/portal/lib/actor";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -9,7 +10,7 @@ import { publicProjectSchema } from "@/hr/lib/publicProjects";
 import { getWhitepaperList } from "@/hr/lib/whitepapers";
 import { sanitizeSiteContent } from "@/pr/sanitize";
 import { getSiteLists, settingsFrom, siteEditAccess } from "@/pr/site";
-import { getLiveVersion, HOME, loadEditable, saveDraft, sitePublishAccess } from "@/pr/sitePublish";
+import { getLiveVersion, HOME, loadEditable, publishProjects, saveDraft, sitePublishAccess } from "@/pr/sitePublish";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // PR팀 홈페이지(/site — ghsnu.com 복제본, apps/frontend/public/site). 보기는 로그인 없이 누구나,
@@ -128,7 +129,9 @@ export const PUT = withApiHandler(
     const current = (await loadEditable()).content as { term?: unknown } | null;
     const next: Record<string, unknown> = current?.term === undefined ? rest : { ...rest, term: current.term };
     // 공개 화면(site.js)도 DOMPurify로 거르지만, 저장할 때도 허용한 태그·속성만 남긴다.
-    await saveDraft(sanitizeSiteContent(next) as object, publicProjects, member.displayName);
+    // 공개 소개는 바로 공개, 페이지 글·사진은 초안으로.
+    if (publicProjects) await publishProjects(() => publicProjects, actorName(member));
+    await saveDraft(sanitizeSiteContent(next) as object, actorName(member));
     return { body: await editorBody(member, requestId) };
   },
   siteEditAccess,

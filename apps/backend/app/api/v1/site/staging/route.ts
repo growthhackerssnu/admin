@@ -1,3 +1,4 @@
+import { actorName } from "@/portal/lib/actor";
 import { withApiHandler } from "@/nut/lib/apiHandler";
 import { successBody } from "@/nut/lib/errors";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
@@ -20,6 +21,6 @@ export const GET = withApiHandler(
 );
 
 export const POST = withApiHandler(async (_req, { member, requestId }) => {
-  const result = await promoteStaging(member.displayName);
+  const result = await promoteStaging(actorName(member));
   return { body: successBody({ ...(await stagingStatus()), canPromote: true, result }, requestId) };
 }, access);
