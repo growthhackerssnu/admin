@@ -11,13 +11,18 @@ const ENDPOINT = `${BASE}/api/v1/me/events`;
 const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 let queue: ActivityEvent[] = [];
 let lastPage = "";
+// 로그인 토큰을 미리 들고 있는다 — 탭을 닫을 때(pagehide) await 없이 바로 보내야 기록이 남는다.
+let token: string | null = null;
+let tokenKnown = false;
+// 이 탭의 첫 조회는 바로 보낸다 — 몇 초 보고 닫아도 접속 기록이 남게(2026-12-08, 4초 방문이 통째로 빠졌다).
+let sentFirst = false;
 // 자동 저장처럼 같은 요청이 잇달아 오면 1분에 한 번만 남긴다.
 let lastAction = { label: "", time: 0 };
 
 function push(event: Omit<ActivityEvent, "at">) {
   if (getViewAs()) return;
   queue.push({ ...event, at: new Date().toISOString() });
-  if (queue.length >= 50) void flush();
+  if (queue.length >= 50 || (!sentFirst && token)) flush();
 }
 
 export function trackPageView(path: string) {
@@ -26,13 +31,16 @@ export function trackPageView(path: string) {
   push({ type: "page_view", path });
 }
 
-async function flush(keepalive = false) {
+function flush(keepalive = false) {
   if (queue.length === 0) return;
+  if (!tokenKnown) return; // 첫 조회는 토큰을 읽을 때까지 들고 있는다.
+  if (!token) {
+    queue = []; // 로그인 전 화면은 버린다.
+    return;
+  }
+  sentFirst = true;
   const events = queue.splice(0, 50);
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) return; // 로그인 전 화면은 버린다.
-  await fetch(ENDPOINT, {
+  void fetch(ENDPOINT, {
     method: "POST",
     keepalive,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -42,6 +50,15 @@ async function flush(keepalive = false) {
 
 // 앱 시작 때 한 번(installViewAsHeader 다음). 우리 API로 가는 쓰기 요청이 성공하면 "동작"으로 남긴다.
 export function installActivityTracking() {
+  void supabase.auth.getSession().then(({ data }) => {
+    token = data.session?.access_token ?? null;
+    tokenKnown = true;
+    flush();
+  });
+  supabase.auth.onAuthStateChange((_event, session) => {
+    token = session?.access_token ?? null;
+    tokenKnown = true;
+  });
   const original = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const res = await original(input, init);
@@ -56,10 +73,11 @@ export function installActivityTracking() {
     }
     return res;
   };
-  setInterval(() => void flush(), 10_000);
+  setInterval(() => flush(), 10_000);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") void flush(true);
+    if (document.visibilityState === "hidden") flush(true);
   });
+  window.addEventListener("pagehide", () => flush(true));
 }
 
 // 페이지 주소 → 사이드바 이름(가장 길게 맞는 앱). 못 찾으면 null.
