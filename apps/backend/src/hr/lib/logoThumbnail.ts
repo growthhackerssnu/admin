@@ -13,6 +13,8 @@ const PHOTO_ENTROPY = 5;
 
 type Rgb = { r: number; g: number; b: number };
 
+const isLight = ({ r, g, b }: Rgb) => Math.min(r, g, b) >= 235;
+
 async function cornerColor(image: Buffer): Promise<Rgb> {
   const px = await sharp(image).extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer();
   return { r: px[0]!, g: px[1]!, b: px[2]! };
@@ -35,17 +37,19 @@ export async function logoThumbnail(source: Buffer, width: number, height: numbe
   const whole = { data: base.data, width: base.info.width, height: base.info.height };
   const trimmed = await trimBy(base.data, background);
   // 잘라낼 바탕이 거의 없으면 이미 칸을 채운 그림(배너·카드형 썸네일)이다 — 그대로 꽉 채운다.
-  if (!trimmed || trimmed.width * trimmed.height > whole.width * whole.height * 0.9)
+  // 단, 흰 바탕에 여백 없이 딱 맞게 자른 로고(GH X GH)는 배너가 아니다 — 아래 로고 길로 보낸다.
+  const tight = !trimmed || trimmed.width * trimmed.height > whole.width * whole.height * 0.9;
+  if (tight && !(isLight(background) && (await sharp(base.data).stats()).entropy <= PHOTO_ENTROPY))
     return sharp(base.data).resize(width, height, { fit: "cover" }).jpeg({ quality }).toBuffer();
-  let content = trimmed;
+  let content = trimmed ?? whole;
 
   const { entropy } = await sharp(content.data).stats();
   if (entropy > PHOTO_ENTROPY) return sharp(content.data).resize(width, height, { fit: "cover" }).jpeg({ quality }).toBuffer();
 
-  // 단색 네모 위 로고: 네모 색을 바탕으로 삼고 안쪽 로고만 남긴다(테두리가 넓게 잘려 나갈 때만).
+  // 단색 네모 위 로고: 네모 색을 바탕으로 삼고 안쪽 로고만 남긴다(테두리가 넓게 잘려 나갈 때만, 여백 없는 로고는 빼고).
   const innerBackground = await cornerColor(content.data);
   const inner = await trimBy(content.data, innerBackground, 40);
-  if (inner && inner.width * inner.height < content.width * content.height * 0.85) {
+  if (!tight && inner && inner.width * inner.height < content.width * content.height * 0.85) {
     // 칠할 색은 모서리 한 점보다 그 네모의 대표색이 이음새가 덜 보인다(JPEG 얼룩·잔무늬).
     const { dominant } = await sharp(content.data).stats();
     background = dominant;
