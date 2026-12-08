@@ -1,5 +1,5 @@
 import { AppButton as Button } from "@/components/ui/app-button";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CircleAlertIcon, CircleCheckIcon, MailIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +25,8 @@ type SignupStep = "form" | "otp" | "done";
 export function Login() {
   const session = useSession();
   const navigate = useNavigate();
+  const [masterAsk, setMasterAsk] = useState(false);
+  const masterTaps = useRef<number[]>([]);
 
   const [mode, setMode] = useState<Mode>("login");
   const [step, setStep] = useState<SignupStep>("form");
@@ -196,12 +198,21 @@ export function Login() {
     );
   }
 
+  function tapForMaster() {
+    const now = Date.now();
+    masterTaps.current = masterTaps.current.filter((t) => now - t < 3000).concat(now);
+    if (masterTaps.current.length >= 5) setMasterAsk(true);
+  }
+
   return (
     <AuthStage>
       <div className="login-layout">
         {/* 왼쪽 브랜드 소개(휴대폰에선 카드 위로 올라온다) */}
         <section className="login-brand">
-          <div className="login-eyebrow">GROWTH HACKERS IN SNU</div>
+          {/* 마스터 키 칸은 숨겨 둔다: 이 줄을 빨리 다섯 번 누르면 열린다(주소창 없는 홈 화면 앱용, MasterLogin). */}
+          <div className="login-eyebrow" onClick={tapForMaster}>
+            GROWTH HACKERS IN SNU
+          </div>
           <h1>
             그로스해커스
             <br />
@@ -263,7 +274,7 @@ export function Login() {
                 >
                   Google로 로그인
                 </Button>
-                <MasterLogin />
+                <MasterLogin forceAsk={masterAsk} />
               </div>
             )}
 
@@ -428,7 +439,8 @@ export function Login() {
 }
 
 // 마스터 계정: 구글 연동 없이 이 기기에 저장한 키(= Supabase 비밀번호)로 로그인한다(core.members.is_master).
-// 키가 저장된 기기에만 버튼이 보이고, 처음 한 번은 /login?master 에서 키를 넣는다. 키는 이 브라우저 localStorage에만 있다.
+// 키가 저장된 기기에만 버튼이 보이고, 처음 한 번은 /login?master 에서 키를 넣는다(주소창 없는 홈 화면 앱은
+// 로그인 화면 위 "GROWTH HACKERS IN SNU"를 빨리 다섯 번 누른다). 키는 이 브라우저 localStorage에만 있다.
 const MASTER_EMAIL = "master@gh.snu";
 const MASTER_KEY = "gh-master-key";
 function readMasterKey() {
@@ -438,11 +450,11 @@ function readMasterKey() {
     return "";
   }
 }
-function MasterLogin() {
+function MasterLogin({ forceAsk = false }: { forceAsk?: boolean }) {
   const [saved, setSaved] = useState(readMasterKey);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const asking = !saved && new URLSearchParams(window.location.search).has("master");
+  const asking = !saved && (forceAsk || new URLSearchParams(window.location.search).has("master"));
   if (!saved && !asking) return null;
   async function login(key: string) {
     setBusy(true);
