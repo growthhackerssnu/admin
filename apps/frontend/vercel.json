@@ -4,6 +4,11 @@
   "installCommand": "echo skip",
   "buildCommand": "rm -rf site-out && mkdir site-out && cp -R public/site site-out/site",
   "outputDirectory": "site-out",
+  "functions": {
+    "api/site-page.js": {
+      "includeFiles": "public/site/*.html"
+    }
+  },
   "redirects": [
     {
       "source": "/(.*)",
@@ -331,6 +336,36 @@
     {
       "source": "/",
       "destination": "/site/index.html"
+    },
+    {
+      "source": "/member-view",
+      "has": [
+        {
+          "type": "query",
+          "key": "id"
+        }
+      ],
+      "destination": "/api/site-page?page=member-view"
+    },
+    {
+      "source": "/project-view",
+      "has": [
+        {
+          "type": "query",
+          "key": "id"
+        }
+      ],
+      "destination": "/api/site-page?page=project-view"
+    },
+    {
+      "source": "/ANNOUNCEMENT",
+      "has": [
+        {
+          "type": "query",
+          "key": "id"
+        }
+      ],
+      "destination": "/api/site-page?page=ANNOUNCEMENT"
     },
     {
       "source": "/:page([A-Za-z0-9-]+)",

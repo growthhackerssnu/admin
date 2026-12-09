@@ -88,7 +88,7 @@
   // ---------- 검색엔진용 제목·설명·대표 주소 ----------
   // 상세 페이지(멤버·프로젝트·공지 글)는 HTML 틀 하나를 ?id로 나눠 쓰므로, 무엇을 보여 주는지 정해진 뒤 여기서 바꾼다.
   // 대표 주소(canonical)는 www·/site/X.html 없이 ghsnu.com의 깔끔한 주소다(vercel.json rewrite).
-  var SITE_NAME = "서울대 그로스해커스";
+  var SITE_NAME = "서울대학교 Growth Hackers"; // 백엔드 src/pr/siteMeta.ts와 같은 규칙(첫 HTML의 <head>는 거기서 정한다)
   function setPageMeta(title, description, canonicalPath) {
     document.title = title;
     var head = document.head;
@@ -531,9 +531,12 @@
       return;
     }
     var person = people[index];
-    // 검색 제목: "홍길동 | 서울대학교 Growth Hackers 19기 PR팀장". 직책이 있으면 직책, 없으면 소속팀, 둘 다 없으면 기수까지.
-    var role = person.position || (person.teams || []).join("·");
-    var affiliation = "서울대학교 Growth Hackers " + person.cohort + "기" + (role ? " " + role : "");
+    // 검색 제목: "홍길동 | 서울대학교 Growth Hackers 19대 PR팀장" / "… 19기 PR팀". 직책이 있으면 "N대 직책"(이름표와 같다),
+    // 없으면 "N기 소속팀", 둘 다 없으면 기수까지. 백엔드 src/pr/siteMeta.ts memberMeta와 같은 규칙.
+    var teams = (person.teams || []).join("·");
+    var affiliation = person.position
+      ? SITE_NAME + " " + person.cohort + "대 " + person.position
+      : SITE_NAME + " " + person.cohort + "기" + (teams ? " " + teams : "");
     setPageMeta(
       person.name + " | " + affiliation,
       clip(
