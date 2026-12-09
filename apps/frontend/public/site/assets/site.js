@@ -489,7 +489,10 @@
       var a = el.querySelector("a");
       if (a) a.href = hrefOf(item);
       var img = el.querySelector("img");
-      if (img) img.src = imageOf(item) || BLANK_PHOTO;
+      if (img) {
+        img.src = imageOf(item) || BLANK_PHOTO;
+        img.alt = labelOf(item); // 이 페이지 주인 사진으로 오인되지 않게 누구 사진인지 적어 둔다.
+      }
       var label = el.querySelector(".over-wrap span");
       if (label) label.textContent = labelOf(item);
       parent.appendChild(el);

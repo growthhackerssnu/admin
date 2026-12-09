@@ -27,3 +27,20 @@ describe("site detail head", () => {
     expect(html).toContain("<title>MEMBERS | Growth Hackers in SNU</title>");
   });
 });
+
+describe("member detail person", () => {
+  it("puts the member's own photo and Person data in the first HTML", () => {
+    const tpl = '<html><head><title>x</title></head><body><div data-linked="member-body"><div><img src="https://a/old.jpg" alt="old.JPG" class="img-responsive"></div></div><img src="https://a/other.jpg" alt="x"></body></html>';
+    const html = injectMeta(
+      tpl,
+      { title: "최서현 | 서울대학교 Growth Hackers 19대 PR팀장", description: "설명</script>", image: "https://p/hr-profile-photos/x.jpg", path: "/member-view?id=m" },
+      "profile",
+    );
+    expect(html).toContain('<img src="https://p/hr-profile-photos/x.jpg" alt="최서현" class="img-responsive">');
+    expect(html).not.toContain("old.jpg");
+    expect(html).toContain('<img src="https://a/other.jpg" alt="x">');
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+    expect(ld).toMatchObject({ "@type": "Person", name: "최서현", image: "https://p/hr-profile-photos/x.jpg", url: "https://ghsnu.com/member-view?id=m" });
+    expect(ld.description).toBe("설명</script>");
+  });
+});
