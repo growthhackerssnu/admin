@@ -6,7 +6,7 @@
   "outputDirectory": "site-out",
   "functions": {
     "api/site-page.js": {
-      "includeFiles": "public/site/{member-view,project-view,ANNOUNCEMENT}.html"
+      "includeFiles": "public/site/*.html"
     }
   },
   "redirects": [
