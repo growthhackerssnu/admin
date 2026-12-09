@@ -30,10 +30,12 @@ export function departmentLines(person: Pick<SitePerson, "department" | "student
   return depts;
 }
 
-// "홍길동 | 서울대학교 Growth Hackers 19기 PR팀장". 직책이 있으면 직책, 없으면 소속팀, 둘 다 없으면 기수까지.
+// "홍길동 | 서울대학교 Growth Hackers 19대 PR팀장" / "… 19기 PR팀". 직책(회장·부회장·총무·팀장 등)이 있으면 "N대 직책"(화면 이름표와 같다),
+// 없으면 "N기 소속팀", 둘 다 없으면 기수까지.
 export function memberMeta(person: SitePerson): SiteMeta {
-  const role = person.position || person.teams.join("·");
-  const affiliation = `${SITE_NAME} ${person.cohort}기${role ? " " + role : ""}`;
+  const affiliation = person.position
+    ? `${SITE_NAME} ${person.cohort}대 ${person.position}`
+    : `${SITE_NAME} ${person.cohort}기${person.teams.length ? " " + person.teams.join("·") : ""}`;
   const depts = departmentLines(person);
   return {
     title: `${person.name} | ${affiliation}`,

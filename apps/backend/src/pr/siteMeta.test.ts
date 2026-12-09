@@ -17,8 +17,9 @@ const person = (over: Partial<SitePerson> = {}): SitePerson => ({
 });
 
 describe("site detail meta", () => {
-  it("names a member's role, else team, else cohort only", () => {
-    expect(memberMeta(person({ position: "PR팀장" })).title).toBe("홍길동 | 서울대학교 Growth Hackers 19기 PR팀장");
+  it("names a member's role as N대, else team as N기, else cohort only", () => {
+    expect(memberMeta(person({ position: "PR팀장" })).title).toBe("홍길동 | 서울대학교 Growth Hackers 19대 PR팀장");
+    expect(memberMeta(person({ position: "회장" })).description).toBe("서울대학교 Growth Hackers 19대 회장 홍길동. 서울대학교 통계학과 21, 경영학과 부전공.");
     expect(memberMeta(person()).title).toBe("홍길동 | 서울대학교 Growth Hackers 19기 PR팀");
     expect(memberMeta(person({ teams: [] })).title).toBe("홍길동 | 서울대학교 Growth Hackers 19기");
     const meta = memberMeta(person());

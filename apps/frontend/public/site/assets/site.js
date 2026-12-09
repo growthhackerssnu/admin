@@ -531,9 +531,12 @@
       return;
     }
     var person = people[index];
-    // 검색 제목: "홍길동 | 서울대학교 Growth Hackers 19기 PR팀장". 직책이 있으면 직책, 없으면 소속팀, 둘 다 없으면 기수까지.
-    var role = person.position || (person.teams || []).join("·");
-    var affiliation = SITE_NAME + " " + person.cohort + "기" + (role ? " " + role : "");
+    // 검색 제목: "홍길동 | 서울대학교 Growth Hackers 19대 PR팀장" / "… 19기 PR팀". 직책이 있으면 "N대 직책"(이름표와 같다),
+    // 없으면 "N기 소속팀", 둘 다 없으면 기수까지. 백엔드 src/pr/siteMeta.ts memberMeta와 같은 규칙.
+    var teams = (person.teams || []).join("·");
+    var affiliation = person.position
+      ? SITE_NAME + " " + person.cohort + "대 " + person.position
+      : SITE_NAME + " " + person.cohort + "기" + (teams ? " " + teams : "");
     setPageMeta(
       person.name + " | " + affiliation,
       clip(
