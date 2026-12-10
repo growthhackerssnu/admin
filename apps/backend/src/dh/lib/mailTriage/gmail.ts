@@ -218,7 +218,7 @@ const unfold = (head: string) => head.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/
  * 보낸 사람 표시는 원래 보낸 사람(주소는 Gmail 규칙상 user), 회신은 원래 보낸 사람에게, 받는 사람은 채널 주소만
  * (원래 To·Cc에 있던 사람에게 다시 가지 않게). 슬랙이 예전 Gmail 필터 전달과 같은 이메일 카드로 보여 준다.
  */
-export function asForward(raw: Buffer, opts: { user: string; to: string; toName?: string; keepRecipients?: boolean }) {
+export function asForward(raw: Buffer, opts: { user: string; to: string; toName?: string; keepRecipients?: boolean; messageId?: string }) {
   const text = raw.toString("latin1"); // 바이트 그대로 다루려고(본문은 건드리지 않는다)
   const split = text.search(/\r?\n\r?\n/);
   const head = split === -1 ? text : text.slice(0, split);
@@ -237,9 +237,33 @@ export function asForward(raw: Buffer, opts: { user: string; to: string; toName?
     `From: ${/^[\x20-\x7e]*$/.test(display) ? `"${display}"` : encodeHeader(display)} <${opts.user}>`,
     `Reply-To: ${from}`,
     ...(opts.keepRecipients ? [] : [`To: ${opts.toName ? `"${opts.toName}" ` : ""}<${opts.to}>`]),
+    // 우리가 정한 Message-ID — 보낸편지함에 남은 사본을 이걸로 찾아 지운다(trashSentCopy).
+    ...(opts.messageId ? [`Message-ID: <${opts.messageId}>`] : []),
     ...kept,
   ].join("\r\n");
   return Buffer.from(newHead + body, "latin1");
+}
+
+/**
+ * SMTP로 보낸 전달본은 Gmail이 user 보낸편지함에도 사본을 남긴다(머리에 없는 채널 주소가 'bcc: x-…'로 보인다).
+ * 그 사본을 휴지통으로 옮긴다(30일 뒤 Gmail이 비운다). 사본이 늦게 잡힐 수 있어 몇 번 다시 찾는다. 옮긴 수를 돌려준다.
+ */
+export async function trashSentCopy(user: string, messageId: string, tries = 5, waitMs = 2000) {
+  const base = `https://gmail.googleapis.com/gmail/v1/users/${encodeURIComponent(user)}/messages`;
+  const headers = { Authorization: `Bearer ${await gmailToken(user, FULL)}` };
+  for (let attempt = 0; attempt < tries; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, waitMs));
+    const res = await fetch(`${base}?q=${encodeURIComponent(`in:sent rfc822msgid:${messageId}`)}`, { headers, signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(`Gmail 보낸 사본 찾기 실패(${res.status}): ${(await res.text()).slice(0, 300)}`);
+    const ids = ((await res.json()) as { messages?: Array<{ id: string }> }).messages?.map((m) => m.id) ?? [];
+    if (!ids.length) continue;
+    for (const id of ids) {
+      const trashed = await fetch(`${base}/${id}/trash`, { method: "POST", headers, signal: AbortSignal.timeout(15000) });
+      if (!trashed.ok) throw new Error(`Gmail 보낸 사본 지우기 실패(${trashed.status}): ${(await trashed.text()).slice(0, 300)}`);
+    }
+    return ids.length;
+  }
+  return 0;
 }
 
 // ---------- SMTP(받는 사람을 머리와 따로 지정) ----------

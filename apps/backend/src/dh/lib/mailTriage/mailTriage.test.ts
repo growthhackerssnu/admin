@@ -68,6 +68,13 @@ describe("mail triage", () => {
     expect(head).not.toContain("x@team.slack.com");
   });
 
+  it("stamps our Message-ID so the Sent copy can be found and trashed", () => {
+    const raw = Buffer.from(["From: A <a@corp.com>", "Message-ID: <orig@corp.com>", "Subject: s", "", "body"].join("\r\n"), "latin1");
+    const head = asForward(raw, { user: "admin@ghsnu.com", to: "x@team.slack.com", keepRecipients: true, messageId: "fwd-1@ghsnu.com" }).toString("latin1").split("\r\n\r\n")[0]!;
+    expect(head).toContain("Message-ID: <fwd-1@ghsnu.com>");
+    expect(head).not.toContain("orig@corp.com");
+  });
+
   it("turns html into readable text", () => {
     expect(htmlToText("<ul><li>a</li><li>b</li></ul><br>c")).toBe("• a\n• b\n\nc");
   });

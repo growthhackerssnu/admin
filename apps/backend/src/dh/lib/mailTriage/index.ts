@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { loadOperatingCohort } from "@/pr/site";
-import { asForward, getMessage, getRaw, listInboxSince, smtpSend } from "./gmail";
+import { randomUUID } from "node:crypto";
+import { asForward, getMessage, getRaw, listInboxSince, smtpSend, trashSentCopy } from "./gmail";
 import { parseMessage, type ParsedMail } from "./parse";
 import { applyReplyToDeal, applySentToDeal } from "./replyToDeal";
 import { FREE_MAIL, isAutomatedSender, ruleVerdict, threadVerdict, type TriageContext } from "./rules";
@@ -59,7 +60,11 @@ async function context(user: string): Promise<TriageContext> {
  */
 export async function forwardMail(mail: ParsedMail, user: string, target: { email: string }) {
   // 원래 To·Cc를 그대로 보여 주고 실제로는 채널 주소에만(SMTP). 원래 Cc에 있던 사람에게는 가지 않는다.
-  await smtpSend(user, target.email, asForward(await getRaw(user, mail.id), { user, to: target.email, keepRecipients: true }));
+  const messageId = `fwd-${randomUUID()}@ghsnu.com`;
+  await smtpSend(user, target.email, asForward(await getRaw(user, mail.id), { user, to: target.email, keepRecipients: true, messageId }));
+  // 보낸편지함에 남는 사본(bcc: x-…)은 지운다. 못 지워도 전달은 된 것이니 기록만 남긴다.
+  const trashed = await trashSentCopy(user, messageId).catch((error) => (console.error("[mail-triage] sent copy trash failed", mail.id, error), -1));
+  if (trashed === 0) console.warn("[mail-triage] sent copy not found", mail.id, messageId);
   return "forwarded";
 }
 
