@@ -309,6 +309,15 @@
   ],
   "headers": [
     {
+      "source": "/site/assets/img/home/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=2592000"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "has": [
         {

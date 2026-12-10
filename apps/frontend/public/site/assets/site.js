@@ -178,6 +178,8 @@
       var name = el.querySelector(".name");
       return { href: "/site/PROJECT.html", src: img && img.getAttribute("src"), name: name ? name.textContent.trim() : "" };
     });
+    // 스냅샷 로고는 위에서 주소만 챙기고 떼어 둔다. 붙여 두면 복제·주소 재설정 때 lazy가 무시돼 곧 버릴 그림을 받는다.
+    $$("img", track).forEach(function (img) { img.removeAttribute("src"); });
     var template = first.cloneNode(true);
     template.className = "item sync-item";
     ["style", "data-slick-index", "aria-hidden", "tabindex"].forEach(function (a) { template.removeAttribute(a); });
@@ -203,6 +205,8 @@
           if (a) a.setAttribute("href", item.href);
           var img = el.querySelector("img");
           if (img) {
+            img.loading = "lazy";
+            img.decoding = "async";
             img.src = item.src || BLANK_PHOTO;
             img.alt = item.name;
           }
@@ -252,9 +256,13 @@
       measure();
       offset = ratio * half;
     });
-    fill(snapshot);
+    // 스냅샷 로고(정적 HTML, lazy)는 API 썸네일로 곧 바뀌므로 처음엔 다시 그리지 않는다.
+    // API가 안 되거나 보여 줄 프로젝트가 없을 때만 스냅샷으로 채운다.
     requestAnimationFrame(frame);
-    return { fill: fill };
+    return {
+      fill: fill,
+      fallback: function () { fill(snapshot); },
+    };
   })();
 
   function renderLogos(projects) {
@@ -265,6 +273,7 @@
         return { href: "/site/project-view.html?id=" + encodeURIComponent(p.id), src: p.thumbnailUrl, name: p.title };
       });
     if (items.length) logoStrip.fill(items);
+    else logoStrip.fallback();
   }
 
   // 멤버: 원본처럼 기수 탭(All·20기·19기…)과 더보기(27명씩)가 있다. All은 acting이 맨 앞.
@@ -1067,7 +1076,11 @@
         applyOverrides(data.content);
         renderLinked(data);
       })
-      .catch(function () { enhanceIntroduction(); /* API가 안 되면 스냅샷 그대로 보여준다 */ })
+      .catch(function () {
+        // API가 안 되면 스냅샷 그대로 보여준다
+        if (logoStrip) logoStrip.fallback();
+        enhanceIntroduction();
+      })
       .then(reveal);
   }
 })();
