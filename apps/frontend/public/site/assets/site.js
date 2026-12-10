@@ -178,12 +178,9 @@
       var name = el.querySelector(".name");
       return { href: "/site/PROJECT.html", src: img && img.getAttribute("src"), name: name ? name.textContent.trim() : "" };
     });
-    // 틀을 복제할 때 src가 붙어 있으면 문서 밖 복제본도 바로 내려받는다(lazy 무시). src를 잠깐 떼고 복제한다.
-    var firstImg = first.querySelector("img");
-    var firstSrc = firstImg && firstImg.getAttribute("src");
-    if (firstImg) firstImg.removeAttribute("src");
+    // 스냅샷 로고는 위에서 주소만 챙기고 떼어 둔다. 붙여 두면 복제·주소 재설정 때 lazy가 무시돼 곧 버릴 그림을 받는다.
+    $$("img", track).forEach(function (img) { img.removeAttribute("src"); });
     var template = first.cloneNode(true);
-    if (firstImg && firstSrc) firstImg.setAttribute("src", firstSrc);
     template.className = "item sync-item";
     ["style", "data-slick-index", "aria-hidden", "tabindex"].forEach(function (a) { template.removeAttribute(a); });
     $$("[tabindex]", template).forEach(function (el) { el.removeAttribute("tabindex"); });
