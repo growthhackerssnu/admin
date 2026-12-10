@@ -171,11 +171,9 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
   );
 }
 
-function Details({ candidate, onClose }: { candidate: Candidate; onClose: () => void }) {
-  const scrollRef = useAlignedScroll();
-  return <aside className="uw-details" aria-label="기업 정보">
-    <header className="uw-pane-head"><h2>기업 정보</h2><WorkspaceIconButton icon="close" label="기업 정보 닫기" onClick={onClose} /></header>
-    <div ref={scrollRef} className="uw-details-scroll">
+/** 기업 조사·출처·관계자·수집 정보. 검토 화면 오른쪽 칸과 대협 설정의 검토 큐 목록 모달이 같이 쓴다. .uw-details 안에 둔다. */
+export function CandidateFacts({ candidate }: { candidate: Candidate }) {
+  return <>
       {candidate.research && <><section><h3>기업 조사</h3>{candidate.research.facts.map((fact) => <div className="uw-fact" key={fact.title}><small>{fact.title}</small>{fact.text.includes("\n")
         ? <ul>{fact.text.split("\n").map((item) => <li key={item}>{item}</li>)}</ul> : <p>{fact.text}</p>}</div>)}
         {candidate.research.ideas.length > 0 && <div className="uw-fact"><small>협업 아이디어</small>{candidate.research.ideas.map((idea) => <p key={idea.title}>{idea.title}</p>)}</div>}</section>
@@ -184,6 +182,15 @@ function Details({ candidate, onClose }: { candidate: Candidate; onClose: () => 
         {candidate.recipient.channel === "linkedin" ? <a href={safeUrl(candidate.recipient.address)} target="_blank" rel="noopener noreferrer">프로필 열기</a> : <p>{candidate.recipient.address}</p>}</section>}
       <section><h3>수집·조사 정보</h3><p>{candidate.source} · {new Date(candidate.discoveredAt).toLocaleDateString("ko-KR")}</p>
         {safeUrl(candidate.sourceUrl) && <a href={safeUrl(candidate.sourceUrl)} target="_blank" rel="noopener noreferrer">발견 원문</a>}</section>
+  </>;
+}
+
+function Details({ candidate, onClose }: { candidate: Candidate; onClose: () => void }) {
+  const scrollRef = useAlignedScroll();
+  return <aside className="uw-details" aria-label="기업 정보">
+    <header className="uw-pane-head"><h2>기업 정보</h2><WorkspaceIconButton icon="close" label="기업 정보 닫기" onClick={onClose} /></header>
+    <div ref={scrollRef} className="uw-details-scroll">
+      <CandidateFacts candidate={candidate} />
     </div>
   </aside>;
 }
