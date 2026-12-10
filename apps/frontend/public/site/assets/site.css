@@ -160,6 +160,8 @@ img[data-external-link] { cursor: pointer; }
 /* 세로 직사각형(3:4)에 모서리는 사이트의 다른 사진처럼 12px(모바일 8px). css_block_gallery.css가 radius를 덮어써서 !important. 지도교수 사진(16994772)도 같은 모서리로 맞춘다. */
 [data-ghs-leader="greeting"] .img-wrapper img { aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 20%; margin-top: 0 !important; }
 [data-ghs-leader="greeting"] .img-wrapper img, .element[data-id="16994772"] .img-wrapper img { border-radius: 12px !important; }
+/* 지도교수 사진도 회장 사진처럼 상자 위로 튀어나오지 않게(원본 템플릿은 -120px로 위로 끌어올려 붕 떠 보였다) — 사진 위쪽이 옆 글 첫 줄과 맞는다. */
+.element[data-id="16994772"] .img-wrapper img { margin-top: 0 !important; }
 @media (max-width: 767px) {
   [data-ghs-leader="greeting"] .img-wrapper img, .element[data-id="16994772"] .img-wrapper img { border-radius: 8px !important; }
 }
