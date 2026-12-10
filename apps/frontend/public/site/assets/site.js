@@ -1041,6 +1041,7 @@
           bindBlocks();
         }
         renderLinked(message);
+        linkifyButtons();
         reveal();
       } else if (message.type === "ghs-image-set") {
         var block = document.querySelector('.element[data-id="' + message.id + '"]');
@@ -1055,6 +1056,31 @@
     });
     post({ type: "ghs-ready", page: PAGE, id: params.get("id") });
   }
+
+  // 원본 편집기의 버튼(fr-custom-button)은 a가 아니라 div·button에 href/data-href만 달려 있어 원본 JS 없이는 눌러도 안 갔다
+  // (메인 ABOUT US의 Read More, PROCESS의 설명회 자료 버튼). 진짜 링크(a)로 바꾼다 — 키보드·가운데 클릭·검색엔진도 링크로 본다.
+  // 블록 HTML을 덮어쓴 뒤에도 다시 부른다. 이미 a인 것은 건너뛴다.
+  function linkifyButtons() {
+    if (EDIT) return;
+    $$(".fr-custom-button").forEach(function (el) {
+      if (el.tagName === "A") return;
+      var url = el.getAttribute("data-href") || el.getAttribute("href");
+      if (!url) return;
+      var a = document.createElement("a");
+      if (el.getAttribute("class")) a.setAttribute("class", el.getAttribute("class"));
+      var style = el.getAttribute("style") || "";
+      if (!/text-decoration/.test(style)) style += (style && !/;\s*$/.test(style) ? ";" : "") + " text-decoration: none;";
+      a.setAttribute("style", style.trim());
+      a.setAttribute("href", url);
+      if (/^https?:\/\//.test(url) && url.indexOf(location.origin) !== 0) {
+        a.setAttribute("target", "_blank");
+        a.setAttribute("rel", "noopener");
+      }
+      while (el.firstChild) a.appendChild(el.firstChild);
+      el.parentNode.replaceChild(a, el);
+    });
+  }
+  linkifyButtons();
 
   // 원본 편집기가 이미지에 단 바깥 링크(푸터 SNS 아이콘 등). 원본 JS가 없어 눌러도 안 열리던 것을 연다.
   if (!EDIT && !PREVIEW)
@@ -1075,11 +1101,13 @@
         var data = (payload && payload.data) || {};
         applyOverrides(data.content);
         renderLinked(data);
+        linkifyButtons();
       })
       .catch(function () {
         // API가 안 되면 스냅샷 그대로 보여준다
         if (logoStrip) logoStrip.fallback();
         enhanceIntroduction();
+        linkifyButtons();
       })
       .then(reveal);
   }
