@@ -208,3 +208,11 @@ img[data-external-link] { cursor: pointer; }
   .userEL18019835 .video-wrap { background-image: url(/site/assets/img/home/hero-bg-960.webp) !important; }
   .userEL18071152, .userEL18028601, .userEL18027245 { background-image: url(/site/assets/img/home/activities-bg-960.webp) !important; }
 }
+
+/* 페이지 스크롤바: 원본 CSS의 굵은 밝은 회색(15px, 네모) 대신 얇고 조용하게. 트랙은 비워 페이지 바탕이 보이게 한다.
+   검은 구간이 많은 메인은 바탕(트랙 뒤)을 머리말과 같은 검정으로. 메뉴 등 다른 스크롤바는 그대로 둔다. */
+html { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, 0.45) transparent; }
+html:has([data-id="18019835"]) { background-color: #080808; }
+html::-webkit-scrollbar { width: 8px; }
+html::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb { background-color: rgba(128, 128, 128, 0.45); border: 2px solid transparent; border-radius: 8px; background-clip: padding-box; }
