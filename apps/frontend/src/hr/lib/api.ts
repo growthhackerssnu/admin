@@ -77,6 +77,8 @@ export interface PersonSummary {
   currentCareerOneLine: string | null;
   linkedin: string | null;
   profileImageUrl: string | null;
+  /** 경력 본문 — 목록 응답엔 검색용으로만 온다(상세 응답엔 늘 있음). */
+  careersText?: string;
 }
 
 // 서버가 옛 형태(직무 계열이 문자열/null)의 캐시를 잠깐 줄 수 있어 배열로 맞춘다.
