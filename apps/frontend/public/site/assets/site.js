@@ -203,6 +203,8 @@
           if (a) a.setAttribute("href", item.href);
           var img = el.querySelector("img");
           if (img) {
+            img.loading = "lazy";
+            img.decoding = "async";
             img.src = item.src || BLANK_PHOTO;
             img.alt = item.name;
           }
@@ -252,9 +254,13 @@
       measure();
       offset = ratio * half;
     });
-    fill(snapshot);
+    // 스냅샷 로고(정적 HTML, lazy)는 API 썸네일로 곧 바뀌므로 처음엔 다시 그리지 않는다.
+    // API가 안 되거나 보여 줄 프로젝트가 없을 때만 스냅샷으로 채운다.
     requestAnimationFrame(frame);
-    return { fill: fill };
+    return {
+      fill: fill,
+      fallback: function () { fill(snapshot); },
+    };
   })();
 
   function renderLogos(projects) {
@@ -265,6 +271,7 @@
         return { href: "/site/project-view.html?id=" + encodeURIComponent(p.id), src: p.thumbnailUrl, name: p.title };
       });
     if (items.length) logoStrip.fill(items);
+    else logoStrip.fallback();
   }
 
   // 멤버: 원본처럼 기수 탭(All·20기·19기…)과 더보기(27명씩)가 있다. All은 acting이 맨 앞.
@@ -1067,7 +1074,11 @@
         applyOverrides(data.content);
         renderLinked(data);
       })
-      .catch(function () { enhanceIntroduction(); /* API가 안 되면 스냅샷 그대로 보여준다 */ })
+      .catch(function () {
+        // API가 안 되면 스냅샷 그대로 보여준다
+        if (logoStrip) logoStrip.fallback();
+        enhanceIntroduction();
+      })
       .then(reveal);
   }
 })();

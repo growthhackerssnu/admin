@@ -188,3 +188,23 @@ img[data-external-link] { cursor: pointer; }
 .head_title > div:has(> img.fr-fil) { display: flow-root; }
 /* 그 빈 줄 밀어내기는 이제 필요 없다 — 빈 줄은 두 줄까지만 보인다(사진과 이름 사이 간격이 사람마다 같게). */
 .head_title > div:has(> br:only-child) + div:has(> br:only-child) + div:has(> br:only-child) { display: none; }
+
+/* 첫 화면 영상(Vimeo, 16:9): iframe 높이가 원본 스냅샷 때의 810px로 굳어 있어 화면이 1440px보다 넓으면 양옆이 비었다.
+   블록 크기를 기준으로 16:9를 덮도록(cover) 키우고 넘치는 부분만 자른다. 767px 이하는 원래대로 영상을 숨기고 배경 그림을 쓴다. */
+@media (min-width: 768px) {
+  .userEL18019835[data-type="video"] .video-wrap { container-type: size; }
+  .userEL18019835[data-type="video"] .video-wrap .bgvid[data-bg-video="true"] { top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
+  .userEL18019835[data-type="video"] .video-wrap .bgvid[data-bg-video="true"] > .fluid-width-video-wrapper {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    aspect-ratio: 16 / 9; width: max(100cqw, 177.78cqh); height: auto;
+  }
+  .userEL18019835[data-type="video"] .video-wrap .bgvid[data-bg-video="true"] > .fluid-width-video-wrapper iframe {
+    top: 0; left: 0; transform: none; width: 100% !important; height: 100% !important;
+  }
+}
+
+/* 큰 배경 그림은 폰 폭에서 작은 파일로 */
+@media (max-width: 767px) {
+  .userEL18019835 .video-wrap { background-image: url(/site/assets/img/home/hero-bg-960.webp) !important; }
+  .userEL18071152, .userEL18028601, .userEL18027245 { background-image: url(/site/assets/img/home/activities-bg-960.webp) !important; }
+}
