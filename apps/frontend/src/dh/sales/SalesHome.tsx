@@ -14,7 +14,7 @@ import { WorkspaceError } from "@/components/ui/workspace-error";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
 import { SeasonPicker, GoalCard, SalesTabs } from "./SalesParts";
 import { meetingLabel, salesPath } from "./salesApi";
-import { useSales } from "./useSales";
+import { useIsExternalLead, useSales } from "./useSales";
 
 // ① 이번 주 — 대외협력 → 수주 관리의 첫 탭(파이프라인·재컨택할 곳과 함께). 시즌 목표와 이번 주 미팅.
 // "할 일"(다음 할 일·완료·메일 보내기 버튼)은 2026-12-03에 없앴다 — 단계는 파이프라인과 컨택 상세에서 옮긴다.
@@ -22,6 +22,7 @@ export function SalesHome() {
   const role = useAppRole();
   const { api, board, error, reload, season, pickSeason, people } = useSales();
   const [adding, setAdding] = useState(false);
+  const canManage = useIsExternalLead();
 
   return (
     <AppShell role={role} current="dhSales">
@@ -44,7 +45,7 @@ export function SalesHome() {
             <GoalCard
               compact
               board={board}
-              onSaveSettings={async (next) => {
+              onSaveSettings={canManage ? async (next) => {
                 try {
                   await api.saveSettings(next);
                   toast.success("목표를 바꿨어요.");
@@ -53,7 +54,7 @@ export function SalesHome() {
                   toast.error(failure instanceof Error ? failure.message : "저장하지 못했어요.");
                   throw failure;
                 }
-              }}
+              } : undefined}
             />
             <section className="sales-card sales-side-card" aria-label="이번 주 미팅">
               <h2>이번 주 미팅</h2>

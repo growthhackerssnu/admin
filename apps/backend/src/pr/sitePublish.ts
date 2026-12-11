@@ -19,7 +19,7 @@ const HISTORY_PREFIX = "history:";
 const HISTORY_SHOWN = 20;
 
 export const sitePublishAccess = {
-  allow: (member: MemberWithOpsRoles) => member.role === "admin" || hasOpsRole(member, "pr_lead"),
+  allow: (member: MemberWithOpsRoles) => member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "pr_lead")),
   message: "홈페이지 공개는 관리자와 PR 팀장만 할 수 있습니다.",
 };
 

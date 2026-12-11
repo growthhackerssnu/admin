@@ -1,12 +1,12 @@
 import { actorName } from "@/portal/lib/actor";
 import { withApiHandler } from "@/hr/lib/apiHandler";
-import { requireReviewer } from "@/hr/lib/auth";
 import { successBody } from "@/hr/lib/errors";
-import { reviewProjectRequest } from "@/pr/projectRequests";
+import { requireProjectReviewer, reviewProjectRequest } from "@/pr/projectRequests";
 
-// 승인하면 공개 소개 초안에 들어간다(공개는 /pr/publish). 응답의 record로 /pr 화면이 편집 중인 목록도 맞춘다.
+// 관리자·PR 팀장만. 승인하면 바로 홈페이지·프로젝트 앱에 공개된다(초안·공개 단계를 거치지 않는다).
+// 응답의 record로 /pr 화면이 편집 중인 목록도 맞춘다.
 export const POST = withApiHandler<{ id: string }>(async (_req, { member, params, requestId }) => {
-  requireReviewer(member);
+  requireProjectReviewer(member);
   const request = await reviewProjectRequest(params.id, "approved", actorName(member));
   return { body: successBody(request, requestId) };
 });

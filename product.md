@@ -160,7 +160,6 @@ claude.ai나 Claude Code에서 GH 어드민 MCP 커넥터를 연결할 때 거�
 
 MCP 도구(읽기 전용): search_people, get_company, list_projects, my_tasks, budget_status, search_notion, fetch_notion_page, search_drive, read_drive_file, list_deals, upcoming_schedule, attendance, list_members, find_similar_projects, get_project_whitepaper. 결과는 호출한 회원 권한 안에서만 나온다.
 
-⚠️ 불일치: 알럼나이도 로그인하면 "허용" 버튼이 보이지만 서버가 403으로 막는다(누른 뒤에야 오류를 본다).
 참고: API 키(ghbot 토큰) 발급 화면은 없앴다(`/admin/ghbot` → `/admin/members`). 이미 발급된 ghbot 토큰은 MCP가 아직 받는다.
 
 ### 슬랙 로그인 콜백 — `/slack/callback`
@@ -216,7 +215,7 @@ MCP 도구(읽기 전용): search_people, get_company, list_projects, my_tasks, 
 
 | 요소 | 하는 일 | 누가 쓸 수 있나 |
 |---|---|---|
-| 버튼 "회원 초대" | 아래 "회원 일괄 초대" 창을 연다 | 화면에선 관리자·회장·부회장(서버는 관리자·HR 팀장) |
+| 버튼 "회원 초대" | 아래 "회원 일괄 초대" 창을 연다 | 관리자·회장·부회장(서버는 HR 팀장도 받는다) |
 | 버튼 "운영 기수 변경" | 아래 "운영 기수 변경" 창을 연다. 액팅 기수가 없으면 꺼진다 | 관리자·회장·부회장 |
 | 토글 "전체 N" / "액팅 N" / "알럼나이 N" | 권한으로 거른다. 비활성(삭제한) 회원은 어디에도 안 보인다 | — |
 | 필터 "기수 전체" | 여러 기수를 고른다. "기수 없음"도 있다. X로 지운다 | — |
@@ -251,8 +250,6 @@ MCP 도구(읽기 전용): search_people, get_company, list_projects, my_tasks, 
 | 버튼 "취소" / "{N}기 M명 초대" | `POST /api/v1/admin/members`(최대 100명). 한 사람마다 노션 People DB 사본 페이지, 회원(alumni)·명단·빈 프로필을 만들고 Supabase 초대 메일을 보낸다. 슬랙에 "관리자 등록" 새 회원 알림 |
 | 결과 목록 "초대 메일 보냄" / "등록됨(메일 안 보냄)" / "이미 회원" / "실패" + "닫기" | 사람마다 결과 |
 
-⚠️ 불일치: "회원 초대" 버튼은 회장·부회장에게도 보이지만 `POST /api/v1/admin/members`는 관리자와 HR 팀장만 받는다. HR 팀장이 아닌 회장·부회장은 누르면 403이다. 반대로 HR 팀장은 이 화면에 못 들어오고 그핵드인 디렉토리의 같은 버튼으로 초대한다.
-⚠️ 불일치: 회장·부회장은 자기 행을 골라 "삭제"를 누를 수 있지만 서버가 "본인 계정은 이 화면에서 비활성화할 수 없습니다."로 막는다.
 참고: 비활성화를 되돌리는 `POST /api/v1/admin/members/reactivate`는 있지만, 화면에 비활성 회원이 안 보여 되돌릴 방법이 없다.
 
 자동 처리: 10분마다 노션 People DB와 명단·운영팀 직책을 양방향으로 맞춘다(노션 "직책"·"소속팀"을 바꾸면 여기에 반영되고, 여기서 바꾸고 노션 쓰기가 실패했으면 다시 쓴다). 여기서 acting 직책을 저장하면 그때 바로 노션에도 쓰고 그핵드인·홈페이지 명단 캐시를 비운다. alumni로 내릴 때는 노션을 건드리지 않는다.
@@ -360,7 +357,6 @@ MCP 도구(읽기 전용): search_people, get_company, list_projects, my_tasks, 
 - 화면 가드: `RequireApp app="nut"`.
 - 백엔드: `GET /api/v1/finance/overview`는 admin·acting 모두 쓸 수 있다. 쓰기는 총무·admin만 할 수 있다.
 - 청구서 계좌번호: 총무·admin과 청구한 본인에게만 내려온다. 청구서에 계좌가 없을 때 환급 계좌 명단에서 찾아 채우는 값은 총무·admin에게만 보인다(`financeRepository.ts` getFinanceOverview).
-- ⚠️ 불일치: 직책이 없는 acting은 사이드바와 화면 가드에서 막힌다. 하지만 백엔드 `GET /api/v1/finance/overview`는 이들도 받아 준다. 백엔드가 더 느슨하다.
 
 #### 요약 탭(`?tab=overview`)
 
@@ -369,11 +365,10 @@ MCP 도구(읽기 전용): search_people, get_company, list_projects, my_tasks, 
 | 지금 통장 잔액 | 현재 잔액을 보여 준다. 아직 시작 전인 반기면 직전 반기 잔액을 보여 주고 "아직 시작 전인 반기라 … 잔액을 보여줘요"라고 적는다 | 모두 |
 | 이번 반기 들어온 돈 / 쓴 돈 / 더 들어올 돈 / 더 나갈 돈 / 지금 기준 예상 잔액 | 거래가 있을 때 숫자를 보여 준다. 예상 잔액은 예산 탭과 같은 계산(서버 projectPeriod)이다. 거래가 없으면 "예산안 기준 반기 말 잔액" 하나만 보여 준다 | 모두 |
 | 처리할 청구서 / 내 청구서 | 총무·admin에게는 검토 중·승인 청구서를, 다른 사람에게는 본인 청구서 중 지급 안 된 것을 최대 6건 보여 준다 | 모두 |
-| `청구서로 가기`, 청구서 줄 | 청구서 탭으로 옮긴다 | 모두(아래 ⚠️) |
+| `청구서로 가기`, 청구서 줄 | 청구서 탭으로 옮긴다 | 총무·admin(다른 사람에게는 링크가 없고 줄은 눌리지 않는다) |
 | 예산 사용 | 지출 대분류마다 "○원 남음" 또는 "○원 초과"와 사용 막대를 보여 준다. 넘긴 항목이 있으면 "예산을 넘긴 항목: …"을 띄운다 | 모두 |
 | `예산 보기` | `/nut/budget?tab=budget`로 옮긴다 | 모두 |
 
-- ⚠️ 불일치: 총무·admin이 아니면 `청구서` 탭이 없다. 그래서 `청구서로 가기`와 청구서 줄을 눌러도 첫 탭(요약)이 그대로 열린다(`App.tsx` current 대체 규칙). 빈 상태 문구는 "진행 중인 청구서가 없어요. 청구는 Slack 청구서 워크플로로 올려요."다.
 
 #### 거래 내역 탭(`?tab=ledger`)
 
@@ -440,7 +435,6 @@ Slack 워크플로로 들어온 청구를 총무가 처리한다. 검토 중·�
 - 사이드바: admin, 그리고 운영팀 직책이 있는 acting.
 - 화면 가드: `/nut/*` 전체를 `RequireApp app="nut"`가 막는다. nutBudget 키로 따로 막지는 않지만 결과는 같다.
 - 백엔드: GET은 admin·acting 모두 쓸 수 있다. 쓰기는 총무·admin만 할 수 있다. 환급 계좌 명단 `GET /api/v1/finance/refund-accounts`는 총무·admin만 쓸 수 있다.
-- ⚠️ 불일치: 직책이 없는 acting도 `GET /api/v1/finance/overview`, `GET /api/v1/finance/budget-export`, `GET /api/v1/finance/contracts/projects`를 받을 수 있다. 화면은 이들을 막는다.
 
 #### 예산 탭(`?tab=budget`)
 
@@ -573,7 +567,6 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 - 화면 가드: `RequireApp app="nut"`. 직책이 있는 acting이면 누구나 통과한다.
 - 백엔드: `GET /api/v1/finance/tax`는 admin·acting 모두 쓸 수 있다. `POST /api/v1/finance/tax`(입력값 저장)는 총무·admin만 쓸 수 있다.
 - 화면 안의 고치기 칸은 `data.viewer.canEdit`(총무·admin)일 때만 켜진다. 회장·부회장은 보기만 한다.
-- ⚠️ 불일치: 사이드바는 회장단·총무만 보여 준다. 하지만 `/nut/tax`는 nutTax가 아닌 nut으로 가드한다. 그래서 다른 운영팀 직책(대협·HR·PR·에듀 팀장·팀원)도 주소를 쳐서 들어올 수 있고, 백엔드 `GET /api/v1/finance/tax`도 막지 않는다.
 
 공통 요소
 
@@ -596,9 +589,8 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 | 거래 줄: `선수금` 체크(수입) | `POST /api/v1/finance/tax` key `deferred:<id>` | 총무·admin(다른 사람은 꺼진 체크) |
 | 거래 줄: 세금 분류 고르기 | `PATCH /api/v1/finance/ledger` taxClass. 다른 사람에게는 칩만 보인다 | 총무·admin |
 | 거래 줄: 증빙 칩, `세금계산서·지출증빙 받음`, `해외 서비스` | 두 체크는 `PATCH /api/v1/finance/claims` taxInvoice·overseas로 저장한다. 해외 서비스는 계정 105/106 지출에만 나온다 | 총무·admin |
-| `청구서 보기` / `거래 내역에서 보기` | `/nut/overview?tab=claims|ledger&period=`로 옮긴다 | 모두 |
+| `거래 내역에서 보기` / `거래 내역에서 보기` | `/nut/overview?tab=claims|ledger&period=`로 옮긴다 | 모두 |
 
-- ⚠️ 확인 필요: 세금 탭 거래는 이미 지급된 거래다. 그런데 `청구서 보기`는 청구서 탭(검토 중·승인만 보임)으로 보낸다. 그래서 그 청구서는 보이지 않는다. 총무·admin이 아니면 청구서 탭 자체가 없다.
 
 #### 부가세 탭(`?tab=vat`)
 
@@ -698,7 +690,7 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 
 ⚠️ 불일치: `capabilitiesFor`·`requireCapability` 권한 표(`src/dh/lib/auth.ts`)는 어느 라우트에도 연결돼 있지 않다. 실제 권한은 위의 세 함수가 정한다.
 
-⚠️ 불일치: 화면이 더는 부르지 않는 예전 API(`/candidates/*`, `/outreaches/*`, `/drafts/*`, `/search-runs*`, `/sends/:id`, `/evidence/:id`, `/company-research/:id`, `GET /companies`, `/field-options`, `/search-options`, `/template-bindings`, `GET·POST /target-quarters`)는 운영팀 직책을 보지 않는다. 대외협력 직책이 없는 acting도 읽을 수 있고, 담당자 본인이면 고칠 수 있다.
+⚠️ 불일치: 화면이 더는 부르지 않는 예전 API(`/candidates/*`, `/outreaches/*`, `/drafts/*`, `/search-runs*`, `/sends/:id`, `/evidence/:id`, `/company-research/:id`, `GET /companies`, `/field-options`, `/search-options`, `/template-bindings`, `GET /target-quarters`)는 운영팀 직책을 보지 않는다. 대외협력 직책이 없는 acting도 읽을 수 있고, 담당자 본인이면 고칠 수 있다.
 
 ### 신규 기업 발굴 — `/dh/discovery`
 
@@ -821,7 +813,6 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 | "첫 연락일"(필수) · "단계" · "목표 분기"("미정" 또는 `GET /api/v1/target-quarters`의 "YYYY년 N분기") · "다음 할 일 기한" · "다음 할 일" · "메모" | 컨택 값. 메모는 첫 활동 기록(메모)으로 남는다. |
 | "취소" · "등록" | "등록"은 `POST /api/v1/engagements`. 새 기업·새 상대 담당자도 함께 만든다. 저장 뒤 노션 "프로젝트 수주 현황"에 행을 만드는 일을 큐에 넣는다(Inngest `dh/engagement.notion-push`). 서버는 담당자가 지금 대외협력 팀원인지 다시 본다. |
 
-⚠️ 불일치: "목표 바꾸기"는 대외협력 팀원 모두에게 보이지만, `PUT /api/v1/sales-settings`는 admin·대외협력 팀장만 받는다(`requireExternalLead`). 팀원이 저장하면 "대외협력 팀장 권한이 필요합니다." 오류가 난다.
 
 자동 처리: 이번 주 미팅·단계 숫자는 아래 "컨택 상세"의 자동 처리(노션 10분 동기화, 메일 자동 분류)로도 바뀐다. 매일 09:00(KST)에 오늘 미팅을 슬랙 #대외협력-수주-메일함에 참석자 태그와 함께 올린다(`src/dh/lib/crm/meetingBrief.ts`).
 
@@ -868,7 +859,6 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 | "담당자"(이름으로 검색, 최대 10명, 첫 사람이 대표) | 지금 대외협력 팀원 중에서 고른다. 예전 팀원이 맡고 있으면 이름은 남아 있다. |
 | "취소" · "배정" | `PATCH /api/v1/engagements/{id}` `{ownerIds}`. 서버는 새로 넣은 사람이 지금 대외협력 팀원인지 본다(`assertExternalTeam`). |
 
-⚠️ 불일치: 확정 카드의 "프로젝트 만들기"는 대외협력 팀원 모두에게 보이지만, `POST /api/v1/whitepapers`는 admin·대외협력 팀장만 받는다("관리자·대외협력 팀장만 프로젝트를 만들 수 있습니다.").
 
 자동 처리: 10분마다 노션 "프로젝트 수주 현황"을 읽어 컨택을 만들거나 고치고, 노션 쓰기에 실패했던 컨택을 다시 민다(Inngest `dh-notion-pipeline-sync`). 메일 자동 분류가 회신을 찾으면 카드가 "회신 받음"으로 옮겨진다(아래 컨택 상세 참고).
 
@@ -901,7 +891,6 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 | "필터 초기화" | 조건에 맞는 기업이 없을 때 보인다. 필터를 처음으로 돌린다. | |
 | 페이지 넘기기 | 15줄씩, 서버 커서로 다음 쪽을 받는다. | |
 
-⚠️ 불일치(확인 필요): "협업 추가" 저장은 `POST /api/v1/dh/projects`로 가는데(`liveHistoryRepository.ts` execute), 백엔드에는 이 경로가 없다. 같은 일을 하는 라우트는 `POST /api/v1/projects`(`requireExternalLead`)다. 지금은 저장이 실패할 가능성이 크다.
 
 자동 처리: 10분마다 노션 수주 현황 동기화(위와 같음)로 기업·컨택이 늘거나 바뀐다.
 
@@ -973,7 +962,6 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 - 화면 안: `GET /api/v1/review-queue/summary`의 canManage(admin 또는 external_lead)가 거짓이면 탭 대신 자동 제외된 기업 목록만 보인다. 지금은 프론트 가드 때문에 이 경우가 생기지 않는다.
 - 백엔드: 읽기는 대부분 `requireExternalReader`, 바꾸기는 `requireExternalLead`.
 
-⚠️ 불일치: 자동 제외된 기업의 목록(`GET /api/v1/review-candidates?autoExcluded=only`)과 복원(`POST /api/v1/review-candidates/:id/auto-exclusion-restores`)은 백엔드가 팀원(external_member)에게도 열어 두었고 코드 주석도 "대협 팀원 누구나 보고 복원한다"고 적는다. 그런데 프론트는 `/dh/settings` 전체를 팀장·관리자에게만 열어서 팀원은 이 탭에 갈 길이 없다. `roleNav.ts`의 `dhExcluded`(팀원 포함)는 사이드바 묶음에 없고 주소가 `/dh/settings?section=excluded`라 같은 가드에 막힌다.
 
 **수주 분기 탭 — `?section=quarter`**
 
@@ -986,7 +974,6 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 | 올리기 / 바꾸기 | PDF를 고르면 `POST /api/v1/dh-brochure`로 업로드 주소를 받아 브라우저가 Supabase 저장소(site-files)에 바로 올리고, `PUT /api/v1/dh-brochure`로 바꾼다. 이전 파일은 지운다. 25MB(Gmail 첨부 한도)까지. 신규 기업 발굴의 메일 보내기가 이 파일을 첨부한다. | 팀장·관리자(`requireExternalLead`) |
 | 빼기 | `DELETE /api/v1/dh-brochure`. 파일도 지운다. | 팀장·관리자 |
 
-⚠️ 불일치: `POST /api/v1/target-quarters`(분기 추가)는 `requireExternalLead`가 없다. 화면에서는 팀장·관리자만 보지만, 대외협력 직책이 없는 acting도 API로 분기를 만들 수 있다.
 
 **검토 큐와 배정 탭 — `?section=queue`** (`QueueAssignmentSettings.tsx`, `PipelineValves.tsx`)
 
@@ -1174,7 +1161,7 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 - 사이드바·들어가기: admin, PR팀(acting + pr_lead/pr_member)(`TEAM_APPS.sitePublish`).
 - `공개`·`되돌리기`(POST `/api/v1/site/publish`, POST `/api/v1/site/staging`): admin, PR 팀장(`sitePublishAccess`). 화면도 응답의 `canPublish`로 버튼을 숨긴다.
 - 공개 기록 보기·초안 버리기(GET·DELETE `/api/v1/site/publish`), 코드 변경 목록(GET `/api/v1/site/staging`): PR팀 전체.
-- 프로필 변경·프로젝트 변경 탭: admin·PR팀(`requireReviewer`).
+- 프로필 변경·프로젝트 변경 탭: admin·PR팀(`requireReviewer`). 프로젝트 변경의 승인·반려는 admin·PR 팀장만(`requireProjectReviewer`), 다른 사람에게는 버튼이 없다. 본인 프로필 요청은 고를 수 없다.
 
 **탭: 페이지 변경 (`?tab=pages`, 기본)**
 
@@ -1210,7 +1197,7 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 | `반려 사유 (선택)` + `반려` | `POST /api/v1/site/project-requests/:id/reject` |
 | `승인` | `POST /api/v1/site/project-requests/:id/approve`. 공개 소개 목록에 바로 넣어 홈페이지와 프로젝트 앱에 보인다(초안을 거치지 않는다). 공개 기록도 남는다 |
 
-Slack 알림의 `승인`·`반려` 버튼도 같은 함수(`reviewProjectRequest`)를 부르고, Slack 계정 이메일로 회원을 찾아 admin·PR팀인지 본다.
+Slack 알림의 `승인`·`반려` 버튼도 같은 함수(`reviewProjectRequest`)를 부르고, Slack 계정 이메일로 회원을 찾아 admin·PR 팀장인지 본다(`requireProjectReviewer`).
 
 **자동 처리**
 - 사이드바 `페이지 변경 승인` 숫자 = 남의 프로필 수정 요청 대기 + 공개 대기 페이지 변경 + 프로젝트 소개 요청 대기(`portal/lib/notifications.ts`).
@@ -1219,12 +1206,6 @@ Slack 알림의 `승인`·`반려` 버튼도 같은 함수(`reviewProjectRequest
 
 ### 권한·동작 불일치
 
-- ⚠️ 불일치: 프로젝트 공개 소개 승인은 바로 공개된다(`publishProjects`). 그런데 Slack `승인` 버튼의 확인 문구는 "공개 초안에 들어갑니다. 홈페이지에는 미리보기·공개에서 *공개*해야 보입니다."이고, approve 라우트 주석도 "초안에 들어간다"라고 적혀 있다.
-- ⚠️ 불일치: 프로필 수정 요청은 본인 승인을 막지만 프로젝트 공개 소개 요청은 막지 않는다. PR 팀원이 자기 프로젝트 소개를 올리고 웹이나 Slack에서 스스로 승인해 바로 공개할 수 있다.
-- ⚠️ 불일치: 공개(`publish`)는 admin·PR 팀장만 할 수 있다. 하지만 PR 팀원도 /pr/edit `저장`으로 공개 소개 목록을 고치거나 지우면 바로 공개된다(초안·승인을 거치지 않는다).
-- ⚠️ 불일치: 프로필 변경 탭에서 본인 요청도 체크하고 `승인`·`선택 일괄 승인`을 누를 수 있다. 서버가 막아서 오류가 나고, 일괄 승인은 거기서 멈춘다.
-- ⚠️ 불일치: `GET /api/v1/site?all=1`(초안, 숨김 목록, 백서 제목 목록, `canPublish`)은 PR팀이 아닌 acting에게도 열려 있다. 화면은 PR팀만 들어간다.
-- ⚠️ 불일치: `canReviewEditRequests`·`sitePublishAccess`는 role을 보지 않고 직책만 본다. alumni에게 PR 직책이 남아 있으면 hr 인증을 쓰는 `/api/v1/admin/edit-requests*`, `/api/v1/site/project-requests*`는 통과한다. 사이드바에는 안 보인다(site·publish API는 NUT 인증이 alumni를 막는다).
 - 참고: `되돌리기`는 페이지 글뿐 아니라 그 시점의 공개 소개 목록도 되살린다. 그 뒤에 승인한 공개 소개가 사라질 수 있는데 확인 문구에는 이 내용이 없다.
 
 ## HR
@@ -1276,7 +1257,7 @@ Slack 알림의 `승인`·`반려` 버튼도 같은 함수(`reviewProjectRequest
 
 **자동 처리**: 10분마다 노션 People DB와 회원·직책을 맞춘다(`portal-sync-notion-members`). 사진 테두리의 생일 모자는 `GET /api/v1/birthdays`(오늘 생일인 acting 회원)로 붙는다. 마스터 계정은 테마 고르기에서 "생일 테마 켜기"로 오늘 하루 한 사람의 생일 테마를 모두에게 켠다(`POST /api/v1/birthdays`, 서버도 `member.master`만 허용).
 
-⚠️ 생일 슬랙 DM(`sendBirthdayDms`, `hr/lib/birthdayDm.ts`, "매일 08:30 KST" 주석)은 어느 Inngest 함수나 라우트에도 연결되어 있지 않다. 지금은 돌지 않는다.
+생일 슬랙 DM(`sendBirthdayDms`, `hr/lib/birthdayDm.ts`)은 일부러 껐다. 어느 스케줄에도 연결하지 않는다.
 
 ---
 
@@ -1333,7 +1314,6 @@ Slack 알림의 `승인`·`반려` 버튼도 같은 함수(`reviewProjectRequest
 - 읽기: 백엔드 `requireQuestAccess`는 alumni만 막는다.
 - 쓰기(새 기수·새 퀘스트·편집·삭제·드라이브 올리기): admin과 HR 팀장·팀원(`requireQuestEditor`). 화면은 `GET /api/v1/quests`가 주는 `canEdit`로 버튼을 보이고 숨긴다.
 
-⚠️ 불일치: 직책 없는 acting(에듀세션 준회원)은 화면에서는 막히지만 백엔드 읽기 API(`/api/v1/quests`, `/quests/files/*`, `/quests/drafts/:id` GET)는 통과한다.
 
 **화면 구성과 동작**
 
@@ -1395,7 +1375,6 @@ recruit@ghsnu.com으로 온 지원 메일을 지원자별로 묶어 두고, 서�
 - 설정·배정·면접 일정·최종 의견·AI 가채점·자료 올리기: admin과 HR 팀장(`requireRecruitSettingsEditor`). 화면은 `board.canEditSettings`.
 - 기록 전체 삭제: admin과 HR 팀장(`canPurgeRecruit`). 화면은 `board.canPurge`.
 
-⚠️ 불일치: 직책 없는 acting은 화면에서 막히지만 읽기 API는 통과한다(지원자 개인정보 포함).
 
 **머리 줄과 탭**
 
@@ -1447,7 +1426,6 @@ recruit@ghsnu.com으로 온 지원 메일을 지원자별로 묶어 두고, 서�
 | 가능 시간(지원자): "구글폼 응답 붙여 넣기" → "읽어 보기" → "N명 넣기", "지원자 고르기", 칠하기 표, "모름으로", "저장" | `PUT /api/v1/recruit/availability`. | HR 팀장·admin |
 | 지원자별 채점: 상세의 "내 면접 점수" 폼 | 항목 점수, "코멘트", "최종 의견"(찬성·보류·반대, 반드시 고름), "저장" → `PUT /api/v1/recruit/applicants/:id`(stage 면접). | 면접관이 안 정해졌으면 HR팀 누구나, 정해졌으면 그 넷과 HR 팀장·admin(서버 같음) |
 
-⚠️ 불일치: 화면의 "가능 시간 > 면접관 > 저장"이 부르는 `PUT /api/v1/recruit/interviewer-pool/:memberId` 라우트가 백엔드에 없다(`apps/backend/app/api/v1/recruit/`에 `interviewer-pool` 폴더 없음). 처리 함수 `savePoolEntry`(`hr/lib/recruit.ts`)는 있지만 연결되지 않아, 누가 눌러도 실패한다.
 
 **검토 작업 화면(지원자 파일 보기)**
 
@@ -1484,28 +1462,5 @@ recruit@ghsnu.com으로 온 지원 메일을 지원자별로 묶어 두고, 서�
 
 화면과 백엔드 권한이 다르거나 동작이 어긋난 곳이다. 고치면 이 목록과 본문의 ⚠️ 줄을 같이 지운다.
 
-- **공통 화면**: ⚠️ 불일치: 알럼나이도 로그인하면 "허용" 버튼이 보이지만 서버가 403으로 막는다(누른 뒤에야 오류를 본다).
-- **관리자**: ⚠️ 불일치: "회원 초대" 버튼은 회장·부회장에게도 보이지만 `POST /api/v1/admin/members`는 관리자와 HR 팀장만 받는다. HR 팀장이 아닌 회장·부회장은 누르면 403이다. 반대로 HR 팀장은 이 화면에 못 들어오고 그핵드인 디렉토리의 같은 버튼으로 초대한다.
-- **관리자**: ⚠️ 불일치: 회장·부회장은 자기 행을 골라 "삭제"를 누를 수 있지만 서버가 "본인 계정은 이 화면에서 비활성화할 수 없습니다."로 막는다.
-- **NUT**: ⚠️ 불일치: 직책이 없는 acting은 사이드바와 화면 가드에서 막힌다. 하지만 백엔드 `GET /api/v1/finance/overview`는 이들도 받아 준다. 백엔드가 더 느슨하다.
-- **NUT**: ⚠️ 불일치: 총무·admin이 아니면 `청구서` 탭이 없다. 그래서 `청구서로 가기`와 청구서 줄을 눌러도 첫 탭(요약)이 그대로 열린다(`App.tsx` current 대체 규칙). 빈 상태 문구는 "진행 중인 청구서가 없어요. 청구는 Slack 청구서 워크플로로 올려요."다.
-- **NUT**: ⚠️ 불일치: 직책이 없는 acting도 `GET /api/v1/finance/overview`, `GET /api/v1/finance/budget-export`, `GET /api/v1/finance/contracts/projects`를 받을 수 있다. 화면은 이들을 막는다.
-- **NUT**: ⚠️ 불일치: 사이드바는 회장단·총무만 보여 준다. 하지만 `/nut/tax`는 nutTax가 아닌 nut으로 가드한다. 그래서 다른 운영팀 직책(대협·HR·PR·에듀 팀장·팀원)도 주소를 쳐서 들어올 수 있고, 백엔드 `GET /api/v1/finance/tax`도 막지 않는다.
-- **NUT**: ⚠️ 확인 필요: 세금 탭 거래는 이미 지급된 거래다. 그런데 `청구서 보기`는 청구서 탭(검토 중·승인만 보임)으로 보낸다. 그래서 그 청구서는 보이지 않는다. 총무·admin이 아니면 청구서 탭 자체가 없다.
 - **DH**: ⚠️ 불일치: `capabilitiesFor`·`requireCapability` 권한 표(`src/dh/lib/auth.ts`)는 어느 라우트에도 연결돼 있지 않다. 실제 권한은 위의 세 함수가 정한다.
-- **DH**: ⚠️ 불일치: 화면이 더는 부르지 않는 예전 API(`/candidates/*`, `/outreaches/*`, `/drafts/*`, `/search-runs*`, `/sends/:id`, `/evidence/:id`, `/company-research/:id`, `GET /companies`, `/field-options`, `/search-options`, `/template-bindings`, `GET·POST /target-quarters`)는 운영팀 직책을 보지 않는다. 대외협력 직책이 없는 acting도 읽을 수 있고, 담당자 본인이면 고칠 수 있다.
-- **DH**: ⚠️ 불일치: "목표 바꾸기"는 대외협력 팀원 모두에게 보이지만, `PUT /api/v1/sales-settings`는 admin·대외협력 팀장만 받는다(`requireExternalLead`). 팀원이 저장하면 "대외협력 팀장 권한이 필요합니다." 오류가 난다.
-- **DH**: ⚠️ 불일치: 확정 카드의 "프로젝트 만들기"는 대외협력 팀원 모두에게 보이지만, `POST /api/v1/whitepapers`는 admin·대외협력 팀장만 받는다("관리자·대외협력 팀장만 프로젝트를 만들 수 있습니다.").
-- **DH**: ⚠️ 불일치(확인 필요): "협업 추가" 저장은 `POST /api/v1/dh/projects`로 가는데(`liveHistoryRepository.ts` execute), 백엔드에는 이 경로가 없다. 같은 일을 하는 라우트는 `POST /api/v1/projects`(`requireExternalLead`)다. 지금은 저장이 실패할 가능성이 크다.
-- **DH**: ⚠️ 불일치: 자동 제외된 기업의 목록(`GET /api/v1/review-candidates?autoExcluded=only`)과 복원(`POST /api/v1/review-candidates/:id/auto-exclusion-restores`)은 백엔드가 팀원(external_member)에게도 열어 두었고 코드 주석도 "대협 팀원 누구나 보고 복원한다"고 적는다. 그런데 프론트는 `/dh/settings` 전체를 팀장·관리자에게만 열어서 팀원은 이 탭에 갈 길이 없다. `roleNav.ts`의 `dhExcluded`(팀원 포함)는 사이드바 묶음에 없고 주소가 `/dh/settings?section=excluded`라 같은 가드에 막힌다.
-- **DH**: ⚠️ 불일치: `POST /api/v1/target-quarters`(분기 추가)는 `requireExternalLead`가 없다. 화면에서는 팀장·관리자만 보지만, 대외협력 직책이 없는 acting도 API로 분기를 만들 수 있다.
-- **PR**: ⚠️ 불일치: 프로젝트 공개 소개 승인은 바로 공개된다(`publishProjects`). 그런데 Slack `승인` 버튼의 확인 문구는 "공개 초안에 들어갑니다. 홈페이지에는 미리보기·공개에서 *공개*해야 보입니다."이고, approve 라우트 주석도 "초안에 들어간다"라고 적혀 있다.
-- **PR**: ⚠️ 불일치: 프로필 수정 요청은 본인 승인을 막지만 프로젝트 공개 소개 요청은 막지 않는다. PR 팀원이 자기 프로젝트 소개를 올리고 웹이나 Slack에서 스스로 승인해 바로 공개할 수 있다.
-- **PR**: ⚠️ 불일치: 공개(`publish`)는 admin·PR 팀장만 할 수 있다. 하지만 PR 팀원도 /pr/edit `저장`으로 공개 소개 목록을 고치거나 지우면 바로 공개된다(초안·승인을 거치지 않는다).
-- **PR**: ⚠️ 불일치: 프로필 변경 탭에서 본인 요청도 체크하고 `승인`·`선택 일괄 승인`을 누를 수 있다. 서버가 막아서 오류가 나고, 일괄 승인은 거기서 멈춘다.
-- **PR**: ⚠️ 불일치: `GET /api/v1/site?all=1`(초안, 숨김 목록, 백서 제목 목록, `canPublish`)은 PR팀이 아닌 acting에게도 열려 있다. 화면은 PR팀만 들어간다.
-- **PR**: ⚠️ 불일치: `canReviewEditRequests`·`sitePublishAccess`는 role을 보지 않고 직책만 본다. alumni에게 PR 직책이 남아 있으면 hr 인증을 쓰는 `/api/v1/admin/edit-requests*`, `/api/v1/site/project-requests*`는 통과한다. 사이드바에는 안 보인다(site·publish API는 NUT 인증이 alumni를 막는다).
-- **HR**: ⚠️ 생일 슬랙 DM(`sendBirthdayDms`, `hr/lib/birthdayDm.ts`, "매일 08:30 KST" 주석)은 어느 Inngest 함수나 라우트에도 연결되어 있지 않다. 지금은 돌지 않는다.
-- **HR**: ⚠️ 불일치: 직책 없는 acting(에듀세션 준회원)은 화면에서는 막히지만 백엔드 읽기 API(`/api/v1/quests`, `/quests/files/*`, `/quests/drafts/:id` GET)는 통과한다.
-- **HR**: ⚠️ 불일치: 직책 없는 acting은 화면에서 막히지만 읽기 API는 통과한다(지원자 개인정보 포함).
-- **HR**: ⚠️ 불일치: 화면의 "가능 시간 > 면접관 > 저장"이 부르는 `PUT /api/v1/recruit/interviewer-pool/:memberId` 라우트가 백엔드에 없다(`apps/backend/app/api/v1/recruit/`에 `interviewer-pool` 폴더 없음). 처리 함수 `savePoolEntry`(`hr/lib/recruit.ts`)는 있지만 연결되지 않아, 누가 눌러도 실패한다.
+- **DH**: ⚠️ 불일치: 화면이 더는 부르지 않는 예전 API(`/candidates/*`, `/outreaches/*`, `/drafts/*`, `/search-runs*`, `/sends/:id`, `/evidence/:id`, `/company-research/:id`, `GET /companies`, `/field-options`, `/search-options`, `/template-bindings`, `GET /target-quarters`)는 운영팀 직책을 보지 않는다. 대외협력 직책이 없는 acting도 읽을 수 있고, 담당자 본인이면 고칠 수 있다.

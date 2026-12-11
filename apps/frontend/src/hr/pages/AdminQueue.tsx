@@ -221,7 +221,9 @@ export function AdminQueue({
     );
   }
 
-  const selectable = filtered.filter((r) => r.status === "pending");
+  // 본인 요청은 서버가 막는다(다른 검토자가 처리) — 고르지도 승인하지도 못하게 한다.
+  const isOwn = (r: { requesterMemberId: string }) => r.requesterMemberId === me.memberId;
+  const selectable = filtered.filter((r) => r.status === "pending" && !isOwn(r));
   const allSelected =
     selectable.length > 0 && selectable.every((r) => selectedIds.includes(r.id));
   const someSelected = selectable.some((r) => selectedIds.includes(r.id));
@@ -326,7 +328,7 @@ export function AdminQueue({
                 <TableCell onClick={(event) => event.stopPropagation()}>
                   <Checkbox
                     aria-label={`${record.requesterName} 선택`}
-                    disabled={record.status !== "pending"}
+                    disabled={record.status !== "pending" || isOwn(record)}
                     checked={selectedIds.includes(record.id)}
                     onCheckedChange={(checked) =>
                       setSelectedIds((prev) =>
@@ -389,7 +391,10 @@ export function AdminQueue({
                 <AlertTitle>{`반려 사유: ${detail.reviewNote}`}</AlertTitle>
               </Alert>
             )}
-            {detail?.status === "pending" && (
+            {detail?.status === "pending" && isOwn(detail) && (
+              <p className="text-muted-foreground text-sm">본인 요청은 다른 검토자가 처리해요.</p>
+            )}
+            {detail?.status === "pending" && !isOwn(detail) && (
               <DialogFooter>
                 <Button
                   danger

@@ -222,10 +222,11 @@ export function markFinal(files: QuestFile[]): QuestFile[] {
 
 // --- 접근 권한 ---
 
-// 리크루팅 자료라 현역(admin·acting)만 본다. hr 인증은 alumni도 통과시키므로 라우트에서 막는다
-// (사이드바의 quest 앱도 ACTING_APPS에만 있다).
+// 리크루팅 자료라 admin과 운영팀 직책이 있는 acting만 본다. hr 인증은 alumni·에듀세션 준회원(직책 없는 acting)도
+// 통과시키므로 라우트에서 막는다(사이드바도 roleNav의 NO_TEAM_HIDDEN으로 같은 사람에게 quest·recruit를 숨긴다).
+export const canAccessQuests = (member: MemberWithOpsRoles) => member.role === "admin" || (member.role === "acting" && member.opsRoles.length > 0);
 export function requireQuestAccess(member: MemberWithOpsRoles): void {
-  if (member.role === "alumni") throw new ApiError("FORBIDDEN", "퀘스트 보관함은 admin과 acting만 볼 수 있습니다.");
+  if (!canAccessQuests(member)) throw new ApiError("FORBIDDEN", "퀘스트 보관함은 관리자와 운영진만 볼 수 있습니다.");
 }
 
 // --- 드라이브 ---

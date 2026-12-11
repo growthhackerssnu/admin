@@ -130,7 +130,11 @@ function DhEntry() {
   const stray = target !== null && !["review", "messages", "collection"].includes(target) && target !== current;
   if (legacy || stray) return <Navigate to={{ pathname: href.split("?")[0], search: href.split("?")[1] ?? "", hash: location.hash }} replace />;
   // 대협 설정은 팀장만(사이드바와 같은 규칙). 다른 권한으로 보기로 바꿔도 주소가 그대로면 여기서 막는다.
-  if (current === "settings") return <RequireApp app="dhSettings"><DhReviewWorkspace /></RequireApp>;
+  // 자동 제외된 기업 탭(?section=excluded)만은 대협 팀원도 연다 — 화면은 팀원에게 그 탭만 보여준다(SettingsPage).
+  if (current === "settings") {
+    const app = new URLSearchParams(location.search).get("section") === "excluded" ? "dhExcluded" : "dhSettings";
+    return <RequireApp app={app}><DhReviewWorkspace /></RequireApp>;
+  }
   return <DhReviewWorkspace />;
 }
 
@@ -249,6 +253,8 @@ function Root() {
                     </RequireApp>
                   }
                 />
+                {/* 세금은 회장단·총무·admin만(roleNav TEAM_APPS.nutTax, 백엔드 nut/lib/auth.ts canSeeTax). */}
+                <Route path="/nut/tax" element={<RequireApp app="nutTax"><Nut /></RequireApp>} />
                 <Route path="/attendance" element={<Navigate to="/nut/attendance" replace />} />
                 <Route
                   path="/nut/attendance"

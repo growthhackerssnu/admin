@@ -677,7 +677,7 @@ export function AdminMembers() {
     return <InlineMenu current={current} items={items} onPick={onPick} disabled={busy} />;
   }
 
-  const selectable = visibleMembers.filter((m) => !m.locked);
+  const selectable = visibleMembers.filter((m) => !m.locked && !m.self);
   const allChecked = selectable.length > 0 && selectable.every((m) => selectedIds.includes(m.id));
   const someChecked = selectable.some((m) => selectedIds.includes(m.id));
   const columns = [
@@ -710,7 +710,7 @@ export function AdminMembers() {
           <Checkbox
             aria-label={`${m.displayName} 선택`}
             checked={selectedIds.includes(m.id)}
-            disabled={m.locked}
+            disabled={m.locked || m.self}
             onCheckedChange={(checked) =>
               setSelectedIds((ids) =>
                 checked === true ? [...ids, m.id] : ids.filter((id) => id !== m.id),

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getAuthenticatedMember } from "./auth";
+import { canReadFinance, getAuthenticatedMember } from "./auth";
 import { Prisma } from "@/generated/prisma";
 import { ApiError, errorBody } from "./errors";
 import { ClaimStateError, FormulaError, ParameterInUseError } from "./financeRepository";
@@ -7,23 +7,28 @@ import { canEditFinance } from "./respond";
 
 type AuthedMember = Awaited<ReturnType<typeof getAuthenticatedMember>>;
 
-// 기본: 보기(GET)는 NUT 회원 전원, 그 밖의 모든 요청은 admin·총무만. 권한은 여기 한 곳에서만 판단한다.
-// 출석체크처럼 보기부터 막아야 하는 라우트는 access로 덮어쓴다.
-const financeAccess = {
-  allow: (member: AuthedMember, method: string) => method === "GET" || canEditFinance(member),
-  message: "NUT 수정은 총무와 관리자만 할 수 있습니다.",
+type Access = { allow: (member: AuthedMember, method: string) => boolean; message: string | ((method: string) => string) };
+
+// 기본(/api/v1/finance/*): 보기(GET)는 admin과 운영팀 직책이 있는 acting, 그 밖의 모든 요청은 admin·총무만.
+// 권한은 여기 한 곳에서만 판단한다. 출석체크·세금처럼 규칙이 다른 라우트는 access로 덮어쓴다.
+export const financeAccess: Access = {
+  allow: (member, method) => (method === "GET" ? canReadFinance(member) : canEditFinance(member)),
+  message: (method) =>
+    method === "GET" ? "NUT 학회비 화면은 운영진만 볼 수 있습니다." : "NUT 수정은 총무와 관리자만 할 수 있습니다.",
 };
 
 export function withApiHandler(
   // 파일 내려받기처럼 JSON이 아닌 응답은 Response를 그대로 돌려준다.
   handler: (req: NextRequest, context: { member: AuthedMember; requestId: string }) => Promise<{ body: unknown; status?: number } | Response>,
-  access = financeAccess,
+  access: Access = financeAccess,
 ) {
   return async (req: NextRequest) => {
     const requestId = crypto.randomUUID();
     try {
       const member = await getAuthenticatedMember(req);
-      if (!access.allow(member, req.method)) throw new ApiError("FORBIDDEN", access.message);
+      if (!access.allow(member, req.method)) {
+        throw new ApiError("FORBIDDEN", typeof access.message === "string" ? access.message : access.message(req.method));
+      }
       const result = await handler(req, { member, requestId });
       if (result instanceof Response) return result;
       return NextResponse.json(result.body, { status: result.status ?? 200 });
