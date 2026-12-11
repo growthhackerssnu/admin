@@ -70,7 +70,7 @@ def __run(code):
     return {"stdout": out.getvalue(), "stderr": err.getvalue(), "images": list(__figs), "outputs": [__render(o) for o in __displayed], "error": error}
 `;
 
-const SRCDOC = `<!doctype html><meta charset="utf-8"><script src="${PYODIDE}pyodide.js"></script><script>
+export const SRCDOC = `<!doctype html><meta charset="utf-8"><script src="${PYODIDE}pyodide.js"></script><script>
 let py;
 const send = (m) => parent.postMessage(m, "*");
 addEventListener("message", async (e) => {
