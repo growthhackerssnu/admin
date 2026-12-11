@@ -15,7 +15,7 @@ import {
   verifySlackSignature,
 } from "@/hr/lib/slack";
 import { prisma } from "@/lib/prisma";
-import { reviewProjectRequest } from "@/pr/projectRequests";
+import { requireProjectReviewer, reviewProjectRequest } from "@/pr/projectRequests";
 import {
   PROJECT_APPROVE_ACTION,
   PROJECT_REJECT_ACTION,
@@ -83,6 +83,14 @@ async function reviewerOf(slackUserId: string) {
   const member = await memberOfSlackUser(slackUserId);
   if (!member) throw new ApiError("FORBIDDEN", "Slack 계정 이메일과 같은 회원을 찾지 못했습니다.");
   if (!canReviewEditRequests(member)) throw new ApiError("FORBIDDEN", "관리자와 PR 팀만 승인·반려할 수 있습니다.");
+  return member;
+}
+
+// 프로젝트 공개 소개는 관리자·PR 팀장만(웹과 같은 requireProjectReviewer).
+async function projectReviewerOf(slackUserId: string) {
+  const member = await memberOfSlackUser(slackUserId);
+  if (!member) throw new ApiError("FORBIDDEN", "Slack 계정 이메일과 같은 회원을 찾지 못했습니다.");
+  requireProjectReviewer(member);
   return member;
 }
 
@@ -165,7 +173,7 @@ async function failProject(payload: Payload, ref: ProjectRef, error: unknown) {
 
 async function approveProject(payload: Payload, ref: ProjectRef) {
   try {
-    const reviewer = await reviewerOf(payload.user.id);
+    const reviewer = await projectReviewerOf(payload.user.id);
     const done = await reviewProjectRequest(ref.projectRequestId, "approved", reviewer.displayName);
     await updateMessage(ref, projectResolvedMessage(done, `<@${payload.user.id}>`));
   } catch (error) {
@@ -175,7 +183,7 @@ async function approveProject(payload: Payload, ref: ProjectRef) {
 
 async function openProjectRejectModal(payload: Payload, ref: ProjectRef) {
   try {
-    await reviewerOf(payload.user.id);
+    await projectReviewerOf(payload.user.id);
     const request = await findProjectRequest(ref.projectRequestId);
     if (!request || request.status !== "pending") throw new ApiError("NOT_FOUND", "대기 중인 요청이 아닙니다.");
     await slackApi("views.open", { trigger_id: payload.trigger_id, view: projectRejectModal(JSON.stringify(ref), request.record.label) });
@@ -188,7 +196,7 @@ async function submitProjectReject(payload: Payload) {
   const ref = JSON.parse(payload.view!.private_metadata) as ProjectRef;
   const note = payload.view!.state.values.reason?.value?.value?.trim() || undefined;
   try {
-    const reviewer = await reviewerOf(payload.user.id);
+    const reviewer = await projectReviewerOf(payload.user.id);
     const done = await reviewProjectRequest(ref.projectRequestId, "rejected", reviewer.displayName, note);
     await updateMessage(ref, projectResolvedMessage(done, `<@${payload.user.id}>`));
     return new NextResponse(null, { status: 200 });

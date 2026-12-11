@@ -10,8 +10,19 @@ export function canWritePublicIntro(member: Pick<MemberWithOpsRoles, "role" | "o
   return isParticipant || member.role === "admin" || hasOpsRole(member, "pr_lead", "pr_member");
 }
 
+// 공개 소개 요청을 승인·반려할 수 있는 사람: 관리자와 PR 팀장. 승인하면 바로 홈페이지에 공개되므로 PR 팀원은 못 한다.
+// 웹(/site/project-requests/:id/approve·reject)과 Slack 승인·반려 버튼이 모두 이 규칙을 쓴다.
+export function canReviewProjectRequests(member: Pick<MemberWithOpsRoles, "role" | "opsRoles">): boolean {
+  return member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "pr_lead"));
+}
+
+export function requireProjectReviewer(member: Pick<MemberWithOpsRoles, "role" | "opsRoles">): void {
+  if (!canReviewProjectRequests(member))
+    throw new ApiError("FORBIDDEN", "프로젝트 공개 소개는 관리자와 PR 팀장만 승인·반려할 수 있습니다.");
+}
+
 // 프로젝트 공개 소개 수정 요청. 관리자·PR팀·그 프로젝트 참여자(canWritePublicIntro)가 프로젝트 앱에서 올리고,
-// PR팀이 /pr에서 승인해야 공개 소개(publicProjects.ts)에 들어가 홈페이지·프로젝트 앱에 보인다.
+// 관리자·PR 팀장이 /pr에서 승인해야 공개 소개(publicProjects.ts)에 들어가 홈페이지·프로젝트 앱에 보인다.
 // 그핵드인 수정 요청(hr.edit_requests)과 같은 흐름이지만 새 테이블 없이 pr.site_content의
 // "project-requests" 키에 목록 하나로 둔다. 프로젝트마다 대기 중인 요청은 하나 — 누가 새로 올리면
 // 이전 대기 요청을 대신한다(이전 것은 지운다).
@@ -78,7 +89,7 @@ export function mergeRecord(records: PublicProjectRecord[], record: PublicProjec
   return index === -1 ? [...records, record] : records.map((r, i) => (i === index ? record : r));
 }
 
-/** PR팀 승인·반려. 승인하면 요청한 소개를 바로 공개한다. */
+/** 관리자·PR 팀장의 승인·반려. 승인하면 요청한 소개를 바로 공개한다. */
 export async function reviewProjectRequest(
   id: string,
   status: "approved" | "rejected",
@@ -92,7 +103,7 @@ export async function reviewProjectRequest(
     note,
   });
   if (!done) throw new ApiError("NOT_FOUND", "대기 중인 요청이 아닙니다. 새로고침해 주세요.");
-  // 승인하면 바로 홈페이지·프로젝트 앱에 보인다(PR팀 승인이 곧 검토라 초안·공개 단계를 다시 거치지 않는다).
+  // 승인하면 바로 홈페이지·프로젝트 앱에 보인다(팀장 승인이 곧 검토라 초안·공개 단계를 다시 거치지 않는다).
   if (status === "approved") await publishProjects((records) => mergeRecord(records, done.request.record), reviewer);
   await saveProjectRequests(done.list, reviewer);
   return done.request;

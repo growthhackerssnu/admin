@@ -85,6 +85,10 @@ export interface MoveInput {
   recontactOn?: string | null;
 }
 
+/** 목표 바꾸기·프로젝트 만들기를 쓸 수 있는지. 백엔드 requireExternalLead·canCreateProject와 같은 규칙(관리자, 활동 중인 대외협력 팀장). */
+export const isExternalLead = (role: string, opsRoles: readonly string[]) =>
+  role === "admin" || (role === "acting" && opsRoles.includes("external_lead"));
+
 export const columnLabels: Record<SalesColumn, string> = {
   contacted: "연락함 · 회신 대기",
   replied: "회신 받음",

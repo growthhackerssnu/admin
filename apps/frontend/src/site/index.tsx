@@ -148,6 +148,7 @@ export default function SiteEditor() {
   const [whitepapers, setWhitepapers] = useState<WhitepaperOption[]>([]);
   // null: 못 받았거나 승인 권한이 없음(관리자·PR팀만) — 그 구역을 안 보여준다.
   const [requests, setRequests] = useState<ProjectRequest[] | null>(null);
+  const [canReviewRequests, setCanReviewRequests] = useState(false);
   const [savedAt, setSavedAt] = useState<string>();
   const [draftPending, setDraftPending] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -192,7 +193,13 @@ export default function SiteEditor() {
       },
       (err: Error) => setError(err.message),
     );
-    fetchProjectRequests().then(setRequests, () => setRequests(null));
+    fetchProjectRequests().then(
+      (data) => {
+        setRequests(data.requests);
+        setCanReviewRequests(data.canReview);
+      },
+      () => setRequests(null),
+    );
   }, [session, navigate]);
 
   // 페이지에 보낼 데이터(저장 전 상태 그대로).
@@ -363,6 +370,7 @@ export default function SiteEditor() {
                   <AccordionContent>
                     <ProjectRequests
                       requests={requests}
+                      canReview={canReviewRequests}
                       onReviewed={(done) =>
                         setRequests(
                           requests.map((r) => (r.id === done.id ? done : r)),
@@ -393,20 +401,27 @@ export default function SiteEditor() {
               <AccordionItem value="projects">
                 <AccordionTrigger>프로젝트 (공개 소개)</AccordionTrigger>
                 <AccordionContent>
-                  <ProjectsEditor
-                    records={records}
-                    whitepapers={whitepapers}
-                    hidden={content.projects.hidden}
-                    onChange={(next) => {
-                      setRecords(next);
-                      setRecordsDirty(true);
-                      setDirty(true);
-                    }}
-                    onHiddenChange={(hidden) => {
-                      setContent({ ...content, projects: { hidden } });
-                      setDirty(true);
-                    }}
-                  />
+                  {!canReviewRequests ? (
+                    <p className="text-sm text-muted-foreground">
+                      공개 소개는 PR 팀장이 고쳐요. 바꿀 내용은 프로젝트
+                      화면에서 승인 요청으로 보내 주세요.
+                    </p>
+                  ) : (
+                    <ProjectsEditor
+                      records={records}
+                      whitepapers={whitepapers}
+                      hidden={content.projects.hidden}
+                      onChange={(next) => {
+                        setRecords(next);
+                        setRecordsDirty(true);
+                        setDirty(true);
+                      }}
+                      onHiddenChange={(hidden) => {
+                        setContent({ ...content, projects: { hidden } });
+                        setDirty(true);
+                      }}
+                    />
+                  )}
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="announcements">

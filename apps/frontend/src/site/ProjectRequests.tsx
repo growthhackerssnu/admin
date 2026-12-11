@@ -25,13 +25,15 @@ import { stamp, type PublicProject } from "./content";
 // 프로젝트 앱에서 참여자가 올린 공개 소개 작성·수정 요청. 프로필 변경 탭(AdminQueue)처럼 상태별로 거르고
 // 요청자 이름으로 찾는다. 승인·반려는 대기 중인 것만. 승인하면 서버가 바로
 // 공개 소개 목록에 넣고, onApproved로 이 화면의 편집 중인 목록에도 같은 레코드를 넣는다
-// (안 그러면 다음 '저장'이 옛 목록으로 승인한 내용을 덮는다).
+// (안 그러면 다음 '저장'이 옛 목록으로 승인한 내용을 덮는다). 승인·반려 버튼은 canReview(관리자·PR 팀장)에게만.
 export function ProjectRequests({
   requests,
+  canReview,
   onReviewed,
   onApproved,
 }: {
   requests: ProjectRequest[];
+  canReview: boolean;
   onReviewed: (request: ProjectRequest) => void;
   onApproved: (record: PublicProject) => void;
 }) {
@@ -163,7 +165,7 @@ export function ProjectRequests({
                       {request.note && ` · ${request.note}`}
                     </p>
                   )}
-                  {request.status === "pending" && (
+                  {request.status === "pending" && canReview && (
                     <>
                       <Input
                         className="h-8"

@@ -47,6 +47,8 @@ async function request<T>(
 
 export interface Me {
   role: "admin" | "acting" | "alumni";
+  /** core.members id. 승인 큐에서 본인 요청을 가린다. */
+  memberId?: string;
   /** 승인 큐를 볼 수 있는지(admin과 PR 팀장·팀원). */
   canReview: boolean;
   notionPageId: string | null;
@@ -521,7 +523,7 @@ export interface RecruitBoard {
   materials: { name: string; path: string; contentType: string; size: number; url: string | null }[];
   /** 퀘스트 데이터(노트북 실행용, 서명 URL). track이 없으면 공통 */
   questData: { name: string; path: string; contentType: string; size: number; url: string | null; track: RecruitTrack | null }[];
-  /** 기록 전체 삭제(HR 팀장만) */
+  /** 기록 전체 삭제(관리자와 HR 팀장만) */
   canPurge: boolean;
   /** 내 할 일: 배정된 서류 문제를 다 안 매긴 지원자, 오늘 내 면접인데 점수를 안 낸 지원자 */
   todo: { document: number; interviewToday: number };
@@ -608,7 +610,7 @@ export function saveRecruitDecision(applicantId: string, decision: RecruitDecisi
   });
 }
 
-/** 그 기수의 지원자·메일·첨부·점수·면접 일정·결정을 모두 지운다(HR 팀장만). */
+/** 그 기수의 지원자·메일·첨부·점수·면접 일정·결정을 모두 지운다(관리자와 HR 팀장만). */
 export function purgeRecruit(cohort: number, token: string) {
   return request<{ applicants: number; files: number }>(`/api/v1/recruit/purge`, { method: "POST", body: JSON.stringify({ cohort }), token });
 }

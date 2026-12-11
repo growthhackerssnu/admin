@@ -12,8 +12,12 @@ export function requireExternalReader(member: Member) {
   ) throw new ApiError("FORBIDDEN", "대외협력 업무 접근 권한이 없습니다.");
 }
 
+// 대외협력 팀장 권한(관리자 포함). 화면의 canManage도 이것 하나로 내려 버튼과 서버 규칙을 맞춘다.
+export const isExternalLead = (member: Member) =>
+  member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "external_lead"));
+
 export function requireExternalLead(member: Member) {
-  if (member.role !== "admin" && (member.role !== "acting" || !hasOpsRole(member, "external_lead")))
+  if (!isExternalLead(member))
     throw new ApiError("FORBIDDEN", "대외협력 팀장 권한이 필요합니다.");
 }
 

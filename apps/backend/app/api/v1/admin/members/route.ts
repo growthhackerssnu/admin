@@ -1,9 +1,9 @@
 import { withApiHandler } from "@/portal/lib/apiHandler";
-import { requireAdmin } from "@/portal/lib/auth";
+import { canInviteMembers, requireAdmin } from "@/portal/lib/auth";
 import { z } from "zod";
 import { ApiError, successBody } from "@/portal/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { hasOpsRole, sortOpsRoles } from "@/portal/lib/opsRoles";
+import { sortOpsRoles } from "@/portal/lib/opsRoles";
 import { inviteMembers } from "@/portal/lib/registerMember";
 import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 
@@ -49,6 +49,8 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
           role: m.role,
           // 관리자 계정은 마스터만 바꿀 수 있다(role·비활성화 API와 같은 규칙).
           locked: m.role === "admin" && !member.master,
+          // 본인 행 — 삭제(비활성화) API가 본인을 막으므로 화면에서 고르지 못하게 한다.
+          self: m.id === member.id,
           opsRoles: sortOpsRoles(m.opsRoles).map((r) => ({ opsRole: r.opsRole, cohort: r.cohort })),
           active: m.active,
           createdAt: m.createdAt.toISOString(),
@@ -78,11 +80,11 @@ const inviteSchema = z.object({
     .max(100, "한 번에 100명까지 초대할 수 있습니다."),
 });
 
-// POST /api/v1/admin/members — 회원 일괄 초대(관리자·HR 팀장). 한 사람마다 그핵드인 프로필(DB 원본 + Notion 사본
+// POST /api/v1/admin/members — 회원 일괄 초대(관리자·회장·부회장·HR 팀장, canInviteMembers). 한 사람마다 그핵드인 프로필(DB 원본 + Notion 사본
 // 페이지)과 회원을 만들고 Supabase 초대 메일을 보낸다(src/portal/lib/registerMember.ts). 결과는 사람마다 돌려준다.
 export const POST = withApiHandler(async (req, { member, requestId }) => {
-  if (member.role !== "admin" && !hasOpsRole(member, "hr_lead"))
-    throw new ApiError("FORBIDDEN", "회원 초대는 관리자와 HR 팀장만 할 수 있습니다.");
+  if (!canInviteMembers(member))
+    throw new ApiError("FORBIDDEN", "회원 초대는 관리자·회장·부회장·HR 팀장만 할 수 있습니다.");
   const parsed = inviteSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) throw new ApiError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "입력값을 확인하세요.");
   const emails = parsed.data.people.map((p) => p.email);
