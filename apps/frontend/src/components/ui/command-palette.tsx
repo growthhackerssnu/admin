@@ -81,9 +81,10 @@ function Palette({ go, icons, onPickApp, ...access }: Props & { go: (path: strin
   const session = useSession();
   const apps = reachableApps(access.role, access);
 
+  // 한글 입력 중이면 key가 "ㅏ"라서 키 자리(code)로 본다.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.isComposing) {
+      if (event.code === "KeyK" && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
         event.preventDefault();
         setOpen((value) => !value);
       }

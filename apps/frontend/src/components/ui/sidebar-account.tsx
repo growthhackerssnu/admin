@@ -202,7 +202,7 @@ export function SidebarAccount({ role }: { role: Role }) {
           <button
             type="button"
             className="ds-account__icon"
-            title={`화면 테마: ${current.label} (눌러서 바꾸기)`}
+            title={`화면 테마: ${current.label} (눌러서 바꾸기, ⌘⇧L)`}
             aria-label={`화면 테마 ${current.label}, 눌러서 ${next.label}로 바꾸기`}
             onClick={() => setPreference(next.value)}
           >
