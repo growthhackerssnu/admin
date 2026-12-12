@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
@@ -88,10 +89,11 @@ export function MemberActivityDialog({
                     <li key={e.id} className="member-activity__row">
                       <span className="member-activity__time tabular-nums">{timeOf(e.at)}</span>
                       <Tag color={e.type === "action" ? "blue" : "default"}>{e.type === "action" ? "동작" : "페이지"}</Tag>
-                      <span className="member-activity__what">
+                      {/* 누르면 그 페이지로(동작이면 그 동작을 한 페이지로) 간다. */}
+                      <Link to={e.path} onClick={onClose} className="member-activity__what">
                         <span>{e.type === "action" ? e.label : (e.title ?? pageLabel(e.path) ?? e.path)}</span>
                         <span className="meta">{e.path}</span>
-                      </span>
+                      </Link>
                     </li>
                   ))}
                 </ol>
