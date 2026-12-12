@@ -9,6 +9,12 @@ const DEFAULT_IMAGE = ORIGIN + "/site/assets/favicon.png";
 export const escapeAttr = (text) =>
   String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// 검색 제목 "A | 서울대학교 Growth Hackers …"의 " | " 앞부분(멤버 이름, "회사 프로젝트 · 한 줄 소개", 공지 제목).
+export const pageHeading = (title) => {
+  const cut = String(title).lastIndexOf(" | ");
+  return cut > 0 ? String(title).slice(0, cut) : String(title);
+};
+
 /**
  * meta: 백엔드 GET /api/v1/site/meta의 data({ title, description, image, path }).
  * meta가 null이면(없는 id·숨긴 항목) 검색에 안 잡히게 noindex만 붙이고 나머지는 틀 그대로.
@@ -33,6 +39,8 @@ export function injectMeta(html, meta, type = "website") {
   if (type === "profile") html = injectPerson(html, meta, url, image);
   return (
     html
+      // 대표 제목(h1, 화면엔 숨김)도 이 항목 것으로. site.js setPageMeta와 같은 규칙.
+      .replace(/(<h1 class="ghs-h1">)[\s\S]*?(<\/h1>)/, (_, open, close) => open + escapeAttr(pageHeading(meta.title)) + close)
       // 틀에 원래 있던 같은 태그는 빼고 새 값 하나만 남긴다.
       .replace(/<title>[\s\S]*?<\/title>\s*/i, "")
       .replace(/<meta\s+name="description"[^>]*>\s*/gi, "")
