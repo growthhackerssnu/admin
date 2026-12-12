@@ -91,3 +91,16 @@ export function pageLabel(path: string): string | null {
   }
   return best?.label ?? null;
 }
+
+// 최신순 기록을 접속(세션) 단위로 묶는다. 30분 넘게 비면 새 세션 — 이벤트에 세션 id가 없어서 공백으로 가른다.
+export const SESSION_GAP_MS = 30 * 60_000;
+export function splitSessions<T extends { at: string }>(items: T[]): T[][] {
+  const sessions: T[][] = [];
+  for (const item of items) {
+    const last = sessions.at(-1);
+    const prev = last?.at(-1);
+    if (last && prev && Date.parse(prev.at) - Date.parse(item.at) <= SESSION_GAP_MS) last.push(item);
+    else sessions.push([item]);
+  }
+  return sessions;
+}
