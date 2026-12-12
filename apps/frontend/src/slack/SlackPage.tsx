@@ -48,8 +48,8 @@ export default function SlackPage() {
   }, [finished]);
   useEffect(() => {
     if (!notice) return;
-    if (notice === "done") toast.success("백업을 마쳤습니다.");
-    else toast.info("백업을 멈췄습니다. 다음에 이어서 할 수 있습니다.");
+    if (notice === "done") toast.success("백업을 마쳤어요.");
+    else toast.info("백업을 멈췄어요. 다음에 이어서 할 수 있어요.");
     backup.clearNotice();
   }, [notice]);
 
@@ -77,7 +77,7 @@ export default function SlackPage() {
         <Alert variant="warning">
           <TriangleAlertIcon />
           <AlertTitle className="line-clamp-none">
-            이 브라우저는 폴더 저장을 지원하지 않습니다.
+            이 브라우저는 폴더 저장을 지원하지 않아요.
           </AlertTitle>
           <AlertDescription>
             크롬·엣지·웨일·아크 같은 크롬 계열 브라우저의 데스크톱 버전에서 열어
@@ -113,8 +113,8 @@ export default function SlackPage() {
 
   async function reopen() {
     if (!remembered) return;
-    if (await ensurePermission(remembered)) await openHandle(remembered).catch(() => setError("폴더를 열지 못했습니다."));
-    else setError("폴더 권한이 없습니다. 폴더를 다시 골라 주세요.");
+    if (await ensurePermission(remembered)) await openHandle(remembered).catch(() => setError("폴더를 열지 못했어요."));
+    else setError("폴더 권한이 없어요. 폴더를 다시 골라 주세요.");
   }
 
   async function openFolder() {
@@ -131,14 +131,14 @@ export default function SlackPage() {
       setFileOptions(loaded?.manifest.fileOptions ?? DEFAULT_FILE_OPTIONS);
     } catch (e) {
       if ((e as DOMException).name !== "AbortError")
-        setError("폴더를 열지 못했습니다.");
+        setError("폴더를 열지 못했어요.");
     }
   }
 
   async function start(full: boolean) {
     if (!session || !folder || !handle) return;
     if (!(await ensurePermission(handle)))
-      return setError("폴더에 쓸 권한이 없습니다. 폴더를 다시 열어 주세요.");
+      return setError("폴더에 쓸 권한이 없어요. 폴더를 다시 열어 주세요.");
     setError(undefined);
     void backup.start({ handle, folder, full, fileOptions });
   }
@@ -182,7 +182,6 @@ export default function SlackPage() {
     <div className="slk-page">
       {!folder ? (
         <section className="slk-card slk-setup" aria-label="시작하기">
-          <p className="slk-setup-lead">슬랙 대화를 내 컴퓨터 폴더에 받아 두고, 여기서 언제든 다시 볼 수 있어요.</p>
           <ol className="slk-steps">
             <li>
               <span className="slk-step-num">1</span>
@@ -366,7 +365,6 @@ export function BackupProgress({ progress, waiting, startedAt, doneAtStart, onSt
         <div><dt>남은 시간</dt><dd>{remaining ? `약 ${minutes(remaining)}` : "계산 중"}</dd></div>
       </dl>
       {waiting > 0 && <p className="slk-progress-wait">슬랙 요청 한도로 {waiting}초 기다리는 중이에요. 멈춘 게 아니에요.</p>}
-      <p className="slk-progress-note">다른 화면으로 가도 계속 받아요. 창을 닫거나 멈춰도 받은 데까지는 저장돼서 다음에 이어서 받을 수 있어요.</p>
     </section>
   );
 }

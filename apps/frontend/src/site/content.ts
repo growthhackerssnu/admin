@@ -71,6 +71,7 @@ export type SitePerson = {
   position: string | null;
   acting: boolean;
   department: string[];
+  teams?: string[];
   photo: string | null;
   hidden: boolean;
 };
@@ -120,6 +121,16 @@ export function visibleLists(content: SiteContent, lists: SiteLists): SiteLists 
   };
 }
 
+// 필드 순서를 무시한 JSON. 초안은 DB(jsonb)가 키 순서를 바꿔 저장하고, 공개본은 처음엔 JSON 파일에서 읽어서
+// 그냥 JSON.stringify로 비교하면 내용이 같아도 전부 '수정'으로 보인다.
+const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+const sorted = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(sorted)
+    : v && typeof v === "object"
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)]))
+      : v;
+
 // 초안과 지금 공개된 것의 차이를 사람이 읽을 줄로(/pr/publish).
 export function describeChanges(
   draft: { content: SiteContent; publicProjects: PublicProject[] },
@@ -139,26 +150,26 @@ export function describeChanges(
     lines.push(`운영 기수 ${live.content.term?.cohort ?? "자동"} → ${draft.content.term?.cohort ?? "자동"}`);
   // 공지·FAQ·내려받기 파일: 글 단위로 센다.
   const boardChanges = (kind: string, a: { id: string; title?: string; question?: string }[], b: typeof a) => {
-    const old = new Map(b.map((x) => [x.id, JSON.stringify(x)]));
+    const old = new Map(b.map((x) => [x.id, x]));
     const ids = new Set(a.map((x) => x.id));
     const name = (x: (typeof a)[number]) => x.title ?? x.question ?? x.id;
     for (const x of a)
       if (!old.has(x.id)) lines.push(`${kind} 추가: ${name(x)}`);
-      else if (old.get(x.id) !== JSON.stringify(x)) lines.push(`${kind} 수정: ${name(x)}`);
+      else if (!same(old.get(x.id), x)) lines.push(`${kind} 수정: ${name(x)}`);
     for (const x of b) if (!ids.has(x.id)) lines.push(`${kind} 삭제: ${name(x)}`);
   };
   boardChanges("공지", draft.content.boards?.announcements ?? [], live.content.boards?.announcements ?? []);
   boardChanges("FAQ", draft.content.boards?.faq ?? [], live.content.boards?.faq ?? []);
   const faqOrder = (c: SiteContent) => (c.boards?.faq ?? []).map((f) => f.id).join();
   if (faqOrder(draft.content) !== faqOrder(live.content) && lines.every((l) => !l.startsWith("FAQ"))) lines.push("FAQ 순서 변경");
-  if (JSON.stringify(draft.content.files ?? {}) !== JSON.stringify(live.content.files ?? {})) lines.push("내려받기 파일 변경");
+  if (!same(draft.content.files ?? {}, live.content.files ?? {})) lines.push("내려받기 파일 변경");
   const byId = (records: PublicProject[]) => new Map(records.map((r) => [r.notionPageId.replace(/-/g, ""), r]));
   const before = byId(live.publicProjects);
   const after = byId(draft.publicProjects);
   for (const [id, record] of after) {
     const old = before.get(id);
     if (!old) lines.push(`공개 소개 추가: ${record.label}`);
-    else if (JSON.stringify(old) !== JSON.stringify(record)) lines.push(`공개 소개 수정: ${record.label}`);
+    else if (!same(old, record)) lines.push(`공개 소개 수정: ${record.label}`);
   }
   for (const [id, record] of before) if (!after.has(id)) lines.push(`공개 소개 삭제: ${record.label}`);
   return lines;

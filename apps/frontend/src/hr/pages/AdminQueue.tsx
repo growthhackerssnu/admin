@@ -101,7 +101,7 @@ export function AdminQueue({
       setError(
         e instanceof ApiClientError
           ? e.message
-          : "승인 큐를 불러오지 못했습니다.",
+          : "승인 큐를 불러오지 못했어요.",
       );
     });
   }, [session]);
@@ -139,13 +139,13 @@ export function AdminQueue({
     setBusy(true);
     try {
       await approveEditRequest(id, reviewNote, session.access_token);
-      toast.success("승인 완료. Notion에 반영됐습니다.");
+      toast.success("승인 완료. Notion에 반영됐어요.");
       setDetail(null);
       setSelectedIds((ids) => ids.filter((i) => i !== id));
       await reload();
     } catch (e) {
       toast.error(
-        e instanceof ApiClientError ? e.message : "승인에 실패했습니다.",
+        e instanceof ApiClientError ? e.message : "승인에 실패했어요.",
       );
     } finally {
       setBusy(false);
@@ -166,13 +166,13 @@ export function AdminQueue({
     setRejecting(true);
     try {
       await rejectEditRequest(rejectId, rejectNote.trim(), session.access_token);
-      toast.success("반려 처리했습니다.");
+      toast.success("반려 처리했어요.");
       setRejectId(null);
       setDetail(null);
       await reload();
     } catch (e) {
       toast.error(
-        e instanceof ApiClientError ? e.message : "반려에 실패했습니다.",
+        e instanceof ApiClientError ? e.message : "반려에 실패했어요.",
       );
     } finally {
       setRejecting(false);
@@ -193,7 +193,7 @@ export function AdminQueue({
       toast.error(
         e instanceof ApiClientError
           ? e.message
-          : "일괄 승인 중 일부가 실패했습니다.",
+          : "일괄 승인 중 일부가 실패했어요.",
       );
     } finally {
       setBusy(false);
@@ -211,7 +211,7 @@ export function AdminQueue({
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "승인 큐를 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "승인 큐를 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Button onClick={() => void signOut()}>로그아웃</Button>
             </AlertDescription>
@@ -221,7 +221,9 @@ export function AdminQueue({
     );
   }
 
-  const selectable = filtered.filter((r) => r.status === "pending");
+  // 본인 요청은 서버가 막는다(다른 검토자가 처리) — 고르지도 승인하지도 못하게 한다.
+  const isOwn = (r: { requesterMemberId: string }) => r.requesterMemberId === me.memberId;
+  const selectable = filtered.filter((r) => r.status === "pending" && !isOwn(r));
   const allSelected =
     selectable.length > 0 && selectable.every((r) => selectedIds.includes(r.id));
   const someSelected = selectable.some((r) => selectedIds.includes(r.id));
@@ -326,7 +328,7 @@ export function AdminQueue({
                 <TableCell onClick={(event) => event.stopPropagation()}>
                   <Checkbox
                     aria-label={`${record.requesterName} 선택`}
-                    disabled={record.status !== "pending"}
+                    disabled={record.status !== "pending" || isOwn(record)}
                     checked={selectedIds.includes(record.id)}
                     onCheckedChange={(checked) =>
                       setSelectedIds((prev) =>
@@ -375,7 +377,7 @@ export function AdminQueue({
               </DialogTitle>
             </DialogHeader>
             {detail?.firstRegistration && (
-              <p className="text-muted-foreground text-sm">승인하면 ghsnu.com 멤버 목록에 처음 보입니다.</p>
+              <p className="text-muted-foreground text-sm">승인하면 ghsnu.com 멤버 목록에 처음 보여요.</p>
             )}
             {detail && (
               <EditRequestDiff
@@ -389,7 +391,10 @@ export function AdminQueue({
                 <AlertTitle>{`반려 사유: ${detail.reviewNote}`}</AlertTitle>
               </Alert>
             )}
-            {detail?.status === "pending" && (
+            {detail?.status === "pending" && isOwn(detail) && (
+              <p className="text-muted-foreground text-sm">본인 요청은 다른 검토자가 처리해요.</p>
+            )}
+            {detail?.status === "pending" && !isOwn(detail) && (
               <DialogFooter>
                 <Button
                   danger

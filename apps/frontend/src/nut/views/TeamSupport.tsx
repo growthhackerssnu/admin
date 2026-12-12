@@ -113,9 +113,7 @@ export function TeamSection({
       </header>
       {project ? (
         <ProjectMeta project={project} />
-      ) : team.pastProjectId ? (
-        projects.length > 0 && <small className="nut-hint">이 반기 분기 밖 프로젝트에 이어져 있습니다.</small>
-      ) : (
+      ) : team.pastProjectId ? null : (
         team.scope === "project" &&
         (data.viewer.canEdit ? (
           <LabelSelect
@@ -138,7 +136,7 @@ export function TeamSection({
                     note: team.note ?? null,
                     pastProjectId,
                   }),
-                `${team.name}을 프로젝트에 이었습니다.`,
+                `${team.name}을 프로젝트에 이었어요.`,
               )
             }
           />
@@ -250,7 +248,7 @@ export function TeamForm({
               technicalBudget: scope === "team" ? 0 : value.technicalBudget,
               ...(scope === "project" && { budgetAuto: value.budgetAuto }),
             }),
-          project ? "팀 지원비를 저장했습니다." : team ? `${value.name} 예산을 고쳤습니다.` : `${value.name}을 추가했습니다.`,
+          project ? "팀 지원비를 저장했어요." : team ? `${value.name} 예산을 고쳤어요.` : `${value.name}을 추가했어요.`,
         );
         if (ok) onDone();
       }}
@@ -278,7 +276,7 @@ export function TeamForm({
           />
           <span>
             예산안 설정으로 자동 계산 (1인당 팀지원비 × 프로젝트 인원, 기술지원비 × 개월 수 · 사이드는 0원)
-            {value.budgetAuto && !team && <small> — 저장하면 계산됩니다</small>}
+            {value.budgetAuto && !team && <small> — 저장하면 계산돼요</small>}
           </span>
         </label>
       )}
@@ -290,7 +288,7 @@ export function TeamForm({
               if (
                 await run(
                   () => accountingApi.removeTeam(team.id),
-                  `${team.name}을 삭제했습니다.`,
+                  `${team.name}을 삭제했어요.`,
                 )
               )
                 onDone();

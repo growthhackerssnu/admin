@@ -7,17 +7,19 @@ import "./person-avatar.css";
 // 사진은 그핵드인 프로필 사진(Profile Image URL)이다. name을 주면 실루엣 대신 이름 첫 글자.
 export const AVATAR_SIZE = 24;
 
-export function RoundAvatar({ src, size = AVATAR_SIZE, name }: { src?: string | null; size?: number; name?: string }) {
+// square: 그핵드인 명단·프로필의 큰 사진은 둥근 사각형.
+export function RoundAvatar({ src, size = AVATAR_SIZE, name, square }: { src?: string | null; size?: number; name?: string; square?: boolean }) {
   const [failed, setFailed] = useState<string | null>(null);
+  const shape = square ? " person-avatar--square" : "";
   const style = { width: size, height: size };
   return src && failed !== src ? (
     <BirthdayHat src={src} size={size}>
-      <span className="person-avatar" style={style}>
+      <span className={`person-avatar${shape}`} style={style}>
         <img className="person-avatar__img" src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
       </span>
     </BirthdayHat>
   ) : (
-    <span className={`person-avatar person-avatar--${name ? "initial" : "blank"}`} style={style} aria-hidden>
+    <span className={`person-avatar person-avatar--${name ? "initial" : "blank"}${shape}`} style={style} aria-hidden>
       {name ? (
         <span style={{ fontSize: Math.max(10, Math.round(size * 0.5)) }}>{name.slice(0, 1)}</span>
       ) : (

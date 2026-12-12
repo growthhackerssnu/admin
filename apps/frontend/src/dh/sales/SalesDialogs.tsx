@@ -48,17 +48,16 @@ export function RecontactDialog({ open, company, initial, onClose, onSubmit }: {
       await onSubmit(date);
       onClose();
     } catch (e) {
-      setError(message(e, "저장하지 못했습니다."));
+      setError(message(e, "저장하지 못했어요."));
     } finally {
       setPending(false);
     }
   };
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !pending && onClose()}>
-      <DialogContent className="ds-workspace crm-dialog">
+      <DialogContent className="ds-workspace crm-dialog" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{company} 재연락 알림</DialogTitle>
-          <DialogDescription>그날까지 재컨택할 곳에 다시 뜨지 않고, 그날 아침 대외협력팀장에게 슬랙으로 알려요.</DialogDescription>
         </DialogHeader>
         <form className="crm-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           {error && <WorkspaceError message={error} />}
@@ -82,79 +81,6 @@ export function RecontactDialog({ open, company, initial, onClose, onSubmit }: {
     </Dialog>
   );
 }
-
-/** 다음 할 일 + 날짜. 완료(지금 할 일을 기록으로 남김)와 다음 할 일 정하기가 같이 쓴다. */
-export function NextActionDialog({
-  open,
-  title,
-  description,
-  initial,
-  withNote,
-  onClose,
-  onSubmit,
-}: {
-  open: boolean;
-  title: string;
-  description?: string;
-  initial: { action: string; dueDate: string };
-  withNote?: boolean;
-  onClose: () => void;
-  onSubmit: (value: { action: string; dueDate: string; note: string }) => Promise<void>;
-}) {
-  const [form, setForm] = useState({ ...initial, note: "" });
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (open) {
-      setForm({ ...initial, note: "" });
-      setError("");
-    }
-  }, [open, initial.action, initial.dueDate]);
-  const submit = async () => {
-    if (pending || !form.action.trim() || !form.dueDate) return;
-    setPending(true);
-    try {
-      await onSubmit({ action: form.action.trim(), dueDate: form.dueDate, note: form.note.trim() });
-      onClose();
-    } catch (e) {
-      setError(message(e, "저장하지 못했습니다."));
-    } finally {
-      setPending(false);
-    }
-  };
-  return (
-    <Dialog open={open} onOpenChange={(v) => !v && !pending && onClose()}>
-      <DialogContent className="ds-workspace crm-dialog">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
-        </DialogHeader>
-        <form className="crm-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          {error && <WorkspaceError message={error} />}
-          {withNote && (
-            <Field>
-              <FieldLabel htmlFor="sales-note">한 일 메모</FieldLabel>
-              <Textarea id="sales-note" rows={2} maxLength={2000} placeholder="예: 2차 메일 보냄, 다음 주 재확인" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-            </Field>
-          )}
-          <Field>
-            <FieldLabel htmlFor="sales-next" required>다음 할 일</FieldLabel>
-            <Input id="sales-next" maxLength={500} value={form.action} onChange={(e) => setForm({ ...form, action: e.target.value })} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="sales-due" required>날짜</FieldLabel>
-            <Input id="sales-due" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
-          </Field>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={pending} onClick={onClose}>취소</Button>
-            <Button type="submit" disabled={pending || !form.action.trim() || !form.dueDate}>저장</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 /** 단계 옮기기(카드 끌어 놓기·무산 처리). 칸에 따라 다음 할 일, 미팅 일시, 무산 사유·재연락 시점을 묻는다. */
 export function MoveDialog({
   open,
@@ -198,7 +124,7 @@ export function MoveDialog({
       );
       onClose();
     } catch (e) {
-      setError(message(e, "단계를 옮기지 못했습니다."));
+      setError(message(e, "단계를 옮기지 못했어요."));
     } finally {
       setPending(false);
     }
@@ -208,15 +134,7 @@ export function MoveDialog({
       <DialogContent className="ds-workspace crm-dialog">
         <DialogHeader>
           <DialogTitle>{company} → {columnLabels[column]}</DialogTitle>
-          <DialogDescription>
-            {lost
-              ? "사유와 재연락 시점을 남기면 다음 기수의 재연락 목록으로 넘어가요. 노션 최근 상태에도 사유가 붙어요."
-              : column === "after" && hasFutureMeeting
-                ? "남아 있던 미팅은 지금 끝난 것으로 기록해요."
-                : column === "meeting"
-                  ? "미팅 일시를 적어 주세요."
-                  : "이 단계로 옮겨요."}
-          </DialogDescription>
+          {!lost && column === "after" && hasFutureMeeting && <DialogDescription>남아 있던 미팅은 지금 끝난 것으로 기록해요.</DialogDescription>}
         </DialogHeader>
         <form className="crm-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           {error && <WorkspaceError message={error} />}
@@ -290,12 +208,9 @@ export function AssignDialog({
   const changed = ids.length > 0 && ids.join() !== currentIds;
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !pending && onClose()}>
-      <DialogContent className="ds-workspace crm-dialog">
+      <DialogContent className="ds-workspace crm-dialog" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{company} {label}</DialogTitle>
-          <DialogDescription>
-            {kind === "owner" ? "이 컨택을 끝까지 챙길 사람들이에요. 여러 명이면 첫 사람이 대표예요." : "미팅 전에 사전조사 템플릿을 채울 사람이에요."} 지금 대외협력 팀원(팀장 포함) 중에서 골라요.
-          </DialogDescription>
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="sales-assignee" required>{label}</FieldLabel>
@@ -323,7 +238,7 @@ export function AssignDialog({
                 await onSubmit(ids);
                 onClose();
               } catch (e) {
-                toast.error(message(e, "배정하지 못했습니다."));
+                toast.error(message(e, "배정하지 못했어요."));
               } finally {
                 setPending(false);
               }
@@ -354,10 +269,9 @@ export function ProjectDialog({
   const m = /^(\d{2})-([1-4])Q$/.exec(quarter);
   return (
     <Dialog open={Boolean(company)} onOpenChange={(v) => !v && !saving && onClose()}>
-      <DialogContent className="ds-workspace crm-dialog sales-project-dialog">
+      <DialogContent className="ds-workspace crm-dialog sales-project-dialog" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>프로젝트 만들기</DialogTitle>
-          <DialogDescription>Notion 백서 페이지와 대협 프로젝트가 함께 생겨요. 만든 뒤 PM에게 인계해 주세요.</DialogDescription>
         </DialogHeader>
         {company && (
           <ProjectCreateForm
@@ -369,11 +283,11 @@ export function ProjectDialog({
               setSaving(true);
               try {
                 const result = await createProject(payload);
-                toast.success(result.templateCopied ? "프로젝트를 만들었습니다." : "프로젝트를 만들었지만 백서 템플릿 본문은 복사하지 못했습니다.");
+                toast.success(result.templateCopied ? "프로젝트를 만들었어요." : "프로젝트를 만들었지만 백서 템플릿 본문은 복사하지 못했어요.");
                 onCreated();
                 onClose();
               } catch (e) {
-                toast.error(message(e, "프로젝트를 만들지 못했습니다."));
+                toast.error(message(e, "프로젝트를 만들지 못했어요."));
               } finally {
                 setSaving(false);
               }

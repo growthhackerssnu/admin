@@ -1,4 +1,5 @@
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { formatStamp } from "@/lib/date";
 import { useDhParams } from "@/dh/dhRoutes";
 import { PersonName } from "@/components/ui/person-avatar";
@@ -99,7 +100,7 @@ export default function ReviewWorkspace({
       } : previous);
     }).catch((failure) => {
       if (!cancelled && active.current)
-        setError(failure instanceof Error ? failure.message : "기업 상세를 불러오지 못했습니다.");
+        setError(failure instanceof Error ? failure.message : "기업 상세를 불러오지 못했어요.");
     });
     return () => { cancelled = true; };
   }, [repository, detailId, data?.actor?.id]);
@@ -150,7 +151,7 @@ export default function ReviewWorkspace({
         setError(
           error instanceof Error
             ? error.message
-            : "자료를 불러오지 못했습니다.",
+            : "자료를 불러오지 못했어요.",
         );
     } finally {
       if (active.current) setLoading(false);
@@ -215,7 +216,7 @@ export default function ReviewWorkspace({
         setError(
           error instanceof Error
             ? error.message
-            : "저장하지 못했습니다. 입력은 유지됩니다.",
+            : "저장하지 못했어요. 입력은 유지돼요.",
         );
       return false;
     } finally {
@@ -265,7 +266,7 @@ export default function ReviewWorkspace({
       const next = repository.refreshRound ? await repository.refreshRound() : await repository.load();
       if (active.current) setData(next);
     } catch (failure) {
-      if (active.current) setError(failure instanceof Error ? failure.message : "수주 분기를 불러오지 못했습니다.");
+      if (active.current) setError(failure instanceof Error ? failure.message : "수주 분기를 불러오지 못했어요.");
     } finally { busy.current = false; if (active.current) setPending(false); }
   };
   const candidates = data?.candidates ?? [];
@@ -417,8 +418,8 @@ export default function ReviewWorkspace({
         </nav>
       )}
       {loading || data?.partial ? (
-        <main className="rv-content" role="status">
-          작업 공간을 불러오는 중…
+        <main className="rv-content">
+          <LoadingScreen inline />
         </main>
       ) : !data ? (
         <main className="rv-content">
@@ -494,8 +495,8 @@ export default function ReviewWorkspace({
               <section className="rv-card">
                 <h2>기업별 조사</h2>
                 <p className="rv-muted">
-                  오류는 검토 결과에 영향을 주지 않습니다. 재시도 후에는 조사
-                  대기로 돌아갑니다.
+                  오류는 검토 결과에 영향을 주지 않아요. 재시도 후에는 조사
+                  대기로 돌아가요.
                 </p>
                 <div className="rv-table-wrap">
                   <table>
@@ -521,8 +522,8 @@ export default function ReviewWorkspace({
                           <td>
                             {c.error?.message ??
                               (c.researchStatus === "ready"
-                                ? "판단 자료가 준비되었습니다."
-                                : "조사 작업을 기다리고 있습니다.")}
+                                ? "판단 자료가 준비되었어요."
+                                : "조사 작업을 기다리고 있어요.")}
                           </td>
                           <td>
                             {c.error?.retryable ? (
@@ -700,7 +701,6 @@ export default function ReviewWorkspace({
                   ) : (
                     <div className="rv-focus-empty">
                       <h2>검토할 기업을 선택하세요</h2>
-                      <p>조사 자료와 연락할 관계자를 확인합니다.</p>
                     </div>
                   )}
                 </div>
@@ -795,10 +795,9 @@ export default function ReviewWorkspace({
                 <div className="rv-empty">
                   <h3>
                     {tab === "messages"
-                      ? "승인한 기업의 메시지를 여기서 준비합니다."
+                      ? "승인한 기업의 메시지를 여기서 준비해요."
                       : "이 조건의 기업이 없어요."}
                   </h3>
-                  <p>필터를 바꾸거나 수집·조사 현황을 확인해주세요.</p>
                 </div>
               )}
               <div className="rv-pagination">

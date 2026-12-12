@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { DownloadIcon } from "lucide-react";
-import { Spinner } from "@/components/ui/spinner";
+import { LoadingScreen } from "../lib/LoadingScreen";
 import type { RecruitApplicantDetail } from "../hr/lib/api";
 import { NotebookView } from "./NotebookView";
 
@@ -32,18 +32,18 @@ function TextView({ url, name }: { url: string; name: string }) {
     fetch(url)
       .then((r) => r.text())
       .then((t) => alive && setText(t))
-      .catch(() => alive && setText("파일을 읽지 못했습니다."));
+      .catch(() => alive && setText("파일을 읽지 못했어요."));
     return () => {
       alive = false;
     };
   }, [url]);
-  if (text === undefined) return <Spinner />;
+  if (text === undefined) return <LoadingScreen inline />;
   const lines = text.split("\n");
   return (
     <>
       {lines.length > MAX_TEXT_LINES && (
         <p className="recruit-sub">
-          {name} — 앞 {MAX_TEXT_LINES}줄만 보여 줍니다(전체 {lines.length.toLocaleString()}줄).
+          {name} — 앞 {MAX_TEXT_LINES}줄만 보여 줘요(전체 {lines.length.toLocaleString()}줄).
         </p>
       )}
       <pre className="quest-cell-code recruit-review__text">{lines.slice(0, MAX_TEXT_LINES).join("\n")}</pre>
@@ -54,7 +54,7 @@ function TextView({ url, name }: { url: string; name: string }) {
 type RunFiles = { name: string; url: string }[];
 
 function FileView({ file, runFiles }: { file: RecruitFile; runFiles?: RunFiles }) {
-  if (!file.url) return <p className="recruit-sub">파일 주소를 만들지 못했습니다. 새로고침해 보세요.</p>;
+  if (!file.url) return <p className="recruit-sub">파일 주소를 만들지 못했어요. 새로고침해 보세요.</p>;
   const e = ext(file.name);
   if (e === "pdf") return <iframe key={file.url} src={file.url} title={file.name} className="recruit-review__pdf" />;
   if (e === "ipynb") return <NotebookView url={file.url} runFiles={runFiles} />;
@@ -62,7 +62,7 @@ function FileView({ file, runFiles }: { file: RecruitFile; runFiles?: RunFiles }
   if (TEXT.has(e)) return <TextView url={file.url} name={file.name} />;
   return (
     <p className="recruit-sub">
-      앱에서 미리 볼 수 없는 형식입니다.{" "}
+      앱에서 미리 볼 수 없는 형식이에요.{" "}
       <a href={file.url} download={file.name}>
         내려받기
       </a>
@@ -82,8 +82,8 @@ export function ReviewWorkspace({
 }: {
   files: RecruitFile[];
   initial?: RecruitFile;
-  /** 오른쪽 채점 패널 */
-  side: ReactNode;
+  /** 오른쪽 채점 패널(없으면 파일만) */
+  side?: ReactNode;
   /** 파일 앞에 붙는 탭(면접 대본 등) */
   extra?: ExtraTab[];
   /** 처음 열 탭(extra의 key) */
@@ -96,7 +96,7 @@ export function ReviewWorkspace({
   const [tab, setTab] = useState<string | undefined>(() => (!initial && initialExtra && extra.some((e) => e.key === initialExtra) ? initialExtra : undefined));
   const shownExtra = extra.find((e) => e.key === tab);
   return (
-    <div className="recruit-review">
+    <div className={side ? "recruit-review" : "recruit-review is-solo"}>
       <section className="recruit-review__viewer">
         <div className="recruit-review__tabs" role="tablist">
           {extra.map((e) => (
@@ -127,7 +127,7 @@ export function ReviewWorkspace({
           {shownExtra ? shownExtra.node : current ? <FileView key={keyOf(current)} file={current} runFiles={runFiles} /> : <p className="recruit-sub">첨부 파일 없음</p>}
         </div>
       </section>
-      <aside className="recruit-review__side">{side}</aside>
+      {side && <aside className="recruit-review__side">{side}</aside>}
     </div>
   );
 }

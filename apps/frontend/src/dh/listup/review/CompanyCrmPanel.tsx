@@ -18,6 +18,7 @@ import { PersonSelect } from "@/components/ui/person-select";
 import { PersonName } from "@/components/ui/person-avatar";
 import { WorkspaceStatus, type WorkspaceTone } from "@/components/ui/workspace-status";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import type { Actor } from "./contracts";
 import { pipelineStageLabel } from "./historyContracts";
 import {
@@ -90,7 +91,7 @@ export function CompanyCrmPanel({
       setCrm(await api.loadCompany(companyId));
       setError("");
     } catch (e) {
-      setError(message(e, "컨택 기록을 불러오지 못했습니다."));
+      setError(message(e, "컨택 기록을 불러오지 못했어요."));
     }
   }, [api, companyId]);
   useEffect(() => {
@@ -107,10 +108,7 @@ export function CompanyCrmPanel({
   if (error && !crm) return <WorkspaceError message={error} onRetry={() => void reload()} />;
   if (!crm)
     return (
-      // 빈 상자 대신 무엇을 불러오는지 한 줄로(이름 없는 파란 상자가 비어 보였다).
-      <section aria-label="기업 정보·컨택 불러오는 중" aria-busy className="hw-muted">
-        기업 정보·컨택 불러오는 중…
-      </section>
+      <LoadingScreen inline />
     );
   // 미팅 참석자 후보는 나도 넣는다. 담당자 후보(members)는 지금 대외협력 팀원(팀장 포함)만이다.
   const team = members.some((m) => m.id === actor.id) ? members : [actor, ...members];
@@ -139,9 +137,9 @@ export function CompanyCrmPanel({
             onCancel={() => setEditingCompany(false)}
             onSave={async (patch) => {
               const { sameName } = await api.updateCompany(companyId, patch);
-              toast.success("기업 정보를 저장했습니다.");
+              toast.success("기업 정보를 저장했어요.");
               if (sameName.length)
-                toast.info(`같은 이름의 기업이 ${sameName.length}곳 더 있습니다. 같은 기업이면 "기업 합치기"로 합쳐주세요.`);
+                toast.info(`같은 이름의 기업이 ${sameName.length}곳 더 있어요. 같은 기업이면 "기업 합치기"로 합쳐주세요.`);
               setEditingCompany(false);
               await changed();
             }}
@@ -168,7 +166,7 @@ export function CompanyCrmPanel({
         </div>
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!crm.engagements.length && (
-          <p className="hw-muted">아직 컨택이 없어요. 기업이 먼저 연락했거나 소개받았다면 컨택을 추가하세요.</p>
+          <p className="hw-muted">아직 컨택이 없어요.</p>
         )}
         <ol className="crm-engagements">
           {crm.engagements.map((e) => (
@@ -209,7 +207,7 @@ export function CompanyCrmPanel({
             onCancel={() => setWriting(false)}
             onSave={async (engagementId, input) => {
               await api.addActivity(engagementId, input);
-              toast.success(`${activityLabels[input.type]} 기록을 남겼습니다.`);
+              toast.success(`${activityLabels[input.type]} 기록을 남겼어요.`);
               setWriting(false);
               await changed();
             }}
@@ -217,7 +215,7 @@ export function CompanyCrmPanel({
         )}
         {!crm.activities.length && !writing && (
           <p className="hw-muted">
-            {crm.engagements.length ? "메모·미팅·통화·메일을 기록해 두면 다음 담당자도 흐름을 알 수 있습니다." : "컨택을 추가하면 활동을 기록할 수 있습니다."}
+            {crm.engagements.length ? "메모·미팅·통화·메일을 기록해 두면 다음 담당자도 흐름을 알 수 있어요." : "컨택을 추가하면 활동을 기록할 수 있어요."}
           </p>
         )}
         <ol className="crm-activities">
@@ -230,12 +228,12 @@ export function CompanyCrmPanel({
                 canEdit={a.type !== "stage_change" && (canManage || a.author.id === actor.id)}
                 onSave={async (input) => {
                   await api.updateActivity(a.id, input);
-                  toast.success("기록을 고쳤습니다.");
+                  toast.success("기록을 고쳤어요.");
                   await reload();
                 }}
                 onDelete={async () => {
                   await api.deleteActivity(a.id);
-                  toast.success("기록을 삭제했습니다.");
+                  toast.success("기록을 삭제했어요.");
                   await reload();
                 }}
               />
@@ -293,7 +291,7 @@ export function CompanyForm({
         try {
           await onSave({ name: name.trim(), aliases: parseAliases(aliases), description: description.trim() || null });
         } catch (err) {
-          setError(message(err, "기업 정보를 저장하지 못했습니다."));
+          setError(message(err, "기업 정보를 저장하지 못했어요."));
         } finally {
           setPending(false);
         }
@@ -365,7 +363,7 @@ function EngagementCard({
       await onSave(patch);
       return true;
     } catch (err) {
-      setError(message(err, "컨택을 저장하지 못했습니다."));
+      setError(message(err, "컨택을 저장하지 못했어요."));
       return false;
     } finally {
       setPending(false);
@@ -377,7 +375,7 @@ function EngagementCard({
     try {
       await onRetryNotion();
     } catch (err) {
-      setError(message(err, "노션에 다시 쓰지 못했습니다."));
+      setError(message(err, "노션에 다시 쓰지 못했어요."));
     } finally {
       setPending(false);
     }
@@ -659,7 +657,7 @@ export function ActivityForm({
             theirAttendeeIds: people ? theirs : [],
           });
         } catch (err) {
-          setError(message(err, "기록을 저장하지 못했습니다."));
+          setError(message(err, "기록을 저장하지 못했어요."));
         } finally {
           setPending(false);
         }
@@ -727,7 +725,7 @@ export function ActivityForm({
                 ))}
               </div>
             ) : (
-              <p className="hw-muted">저장된 상대 담당자가 없어요. 컨택 추가에서 새로 등록할 수 있어요.</p>
+              <p className="hw-muted">저장된 상대 담당자가 없어요.</p>
             )}
           </Field>
         </>
@@ -804,11 +802,11 @@ function ActivityItem({
                 size="icon-xs"
                 aria-label="기록 삭제" title="삭제"
                 onClick={async () => {
-                  if (!(await confirm("이 기록을 삭제합니다. 되돌릴 수 없습니다.", "기록 삭제", "삭제"))) return;
+                  if (!(await confirm("이 기록을 삭제해요. 되돌릴 수 없어요.", "기록 삭제", "삭제"))) return;
                   try {
                     await onDelete();
                   } catch (e) {
-                    setError(message(e, "지우지 못했습니다."));
+                    setError(message(e, "지우지 못했어요."));
                   }
                 }}
               >

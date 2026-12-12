@@ -160,6 +160,8 @@ img[data-external-link] { cursor: pointer; }
 /* 세로 직사각형(3:4)에 모서리는 사이트의 다른 사진처럼 12px(모바일 8px). css_block_gallery.css가 radius를 덮어써서 !important. 지도교수 사진(16994772)도 같은 모서리로 맞춘다. */
 [data-ghs-leader="greeting"] .img-wrapper img { aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 20%; margin-top: 0 !important; }
 [data-ghs-leader="greeting"] .img-wrapper img, .element[data-id="16994772"] .img-wrapper img { border-radius: 12px !important; }
+/* 지도교수 사진도 회장 사진처럼 상자 위로 튀어나오지 않게(원본 템플릿은 -120px로 위로 끌어올려 붕 떠 보였다) — 사진 위쪽이 옆 글 첫 줄과 맞는다. */
+.element[data-id="16994772"] .img-wrapper img { margin-top: 0 !important; }
 @media (max-width: 767px) {
   [data-ghs-leader="greeting"] .img-wrapper img, .element[data-id="16994772"] .img-wrapper img { border-radius: 8px !important; }
 }
@@ -188,3 +190,38 @@ img[data-external-link] { cursor: pointer; }
 .head_title > div:has(> img.fr-fil) { display: flow-root; }
 /* 그 빈 줄 밀어내기는 이제 필요 없다 — 빈 줄은 두 줄까지만 보인다(사진과 이름 사이 간격이 사람마다 같게). */
 .head_title > div:has(> br:only-child) + div:has(> br:only-child) + div:has(> br:only-child) { display: none; }
+
+/* 첫 화면 영상(Vimeo, 16:9): iframe 높이가 원본 스냅샷 때의 810px로 굳어 있어 화면이 1440px보다 넓으면 양옆이 비었다.
+   블록 크기를 기준으로 16:9를 덮도록(cover) 키우고 넘치는 부분만 자른다. 767px 이하는 원래대로 영상을 숨기고 배경 그림을 쓴다. */
+@media (min-width: 768px) {
+  .userEL18019835[data-type="video"] .video-wrap { container-type: size; }
+  .userEL18019835[data-type="video"] .video-wrap .bgvid[data-bg-video="true"] { top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
+  .userEL18019835[data-type="video"] .video-wrap .bgvid[data-bg-video="true"] > .fluid-width-video-wrapper {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    aspect-ratio: 16 / 9; width: max(100cqw, 177.78cqh); height: auto;
+  }
+  .userEL18019835[data-type="video"] .video-wrap .bgvid[data-bg-video="true"] > .fluid-width-video-wrapper iframe {
+    top: 0; left: 0; transform: none; width: 100% !important; height: 100% !important;
+  }
+}
+
+/* 큰 배경 그림은 폰 폭에서 작은 파일로 */
+@media (max-width: 767px) {
+  .userEL18019835 .video-wrap { background-image: url(/site/assets/img/home/hero-bg-960.webp) !important; }
+  .userEL18071152, .userEL18028601, .userEL18027245 { background-image: url(/site/assets/img/home/activities-bg-960.webp) !important; }
+}
+
+/* 페이지 스크롤바: 원본 CSS의 굵은 밝은 회색(15px, 네모) 대신 얇고 조용하게. 트랙은 비워 페이지 바탕이 보이게 한다.
+   메뉴 등 다른 스크롤바는 그대로 둔다. (html에 배경색을 주면 body 흰 바탕이 캔버스로 퍼지지 않아 아래 투명 블록이 검게 비친다 — 주지 않는다.) */
+html { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, 0.45) transparent; }
+html::-webkit-scrollbar { width: 8px; }
+html::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb { background-color: rgba(128, 128, 128, 0.45); border: 2px solid transparent; border-radius: 8px; background-clip: padding-box; }
+
+/* 폰 화면(햄버거 메뉴가 나오는 767px 이하)만:
+   1) 헤더는 60px인데 본문 시작이 63px(데스크톱 헤더 높이)이라 그 3px 틈으로 흰 바탕이 비쳐 첫 화면 위에 흰 줄이 보였다. 본문 시작을 헤더 높이에 맞춘다.
+   2) 햄버거 메뉴를 펼치면 상위 항목(ABOUT US 등)은 왼쪽 정렬인데 하위 항목만 가운데 정렬이라 어색했다. 하위 항목도 왼쪽 정렬, 상위 글자보다 18px 들여쓴다. */
+@media (max-width: 767px) {
+  .dsgn-body.mode-render { padding-top: 60px !important; }
+  header.navbar .navbar-nav .dropdown-menu > li > a { text-align: left !important; padding-left: 43px !important; padding-right: 15px !important; }
+}

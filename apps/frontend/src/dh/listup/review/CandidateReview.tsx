@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import "@/design-system/globals.css";
 import "@/design-system/workspace.css";
 import { useEffect, useRef, useState } from "react";
@@ -149,7 +150,7 @@ export function RecipientEditor({
                     title: value.title.trim(),
                     address: value.address.trim(),
                   });
-                  setNotice("관계자를 저장했습니다.");
+                  setNotice("관계자를 저장했어요.");
                   setEditing(false);
                 }
               }}
@@ -208,14 +209,21 @@ export function CandidateReview({
     onDirty?.(dirty);
     return () => onDirty?.(false);
   }, [dirty, onDirty]);
-  const leave = (action: () => void) => {
+  const { confirm, dialog: confirmDialog } = useConfirmation();
+  const leave = async (action: () => void) => {
+    if (pending) return;
     if (
-      !pending &&
-      (!dirty || window.confirm("저장하지 않은 입력을 버리고 이동할까요?"))
-    ) {
-      onDirty?.(false);
-      action();
-    }
+      dirty &&
+      !(await confirm({
+        title: "저장하지 않은 입력",
+        description: "저장하지 않은 입력을 버리고 이동할까요?",
+        okText: "버리고 이동",
+        container: inline ? undefined : dialog.current,
+      }))
+    )
+      return;
+    onDirty?.(false);
+    action();
   };
   useEffect(() => {
     if (inline && dialog.current) dialog.current.open = true;
@@ -262,7 +270,7 @@ export function CandidateReview({
       aria-label={`${candidate.name} 검토`}
       onCancel={(e) => {
         e.preventDefault();
-        leave(close);
+        void leave(close);
       }}
     >
       <header className="rv-drawer-head">
@@ -283,14 +291,14 @@ export function CandidateReview({
           </p>
         </div>
         <div className="rv-drawer-controls">
-          <Button variant="outline" disabled={pending} onClick={() => leave(next)}>
+          <Button variant="outline" disabled={pending} onClick={() => void leave(next)}>
             다음 기업 →
           </Button>
           <Button variant="outline"
             className="rv-icon"
             aria-label={inline ? "기업 목록으로" : "검토 패널 닫기"}
             disabled={pending}
-            onClick={() => leave(close)}
+            onClick={() => void leave(close)}
           >
             {inline ? "←" : "×"}
           </Button>
@@ -311,7 +319,7 @@ export function CandidateReview({
         </p>
         {candidate.owner && !owned && (
           <p className="rv-callout">
-            {candidate.owner.name}님이 검토 중입니다. 자료를 열람할 수 있습니다.
+            {candidate.owner.name}님이 검토 중이에요. 자료를 열람할 수 있어요.
           </p>
         )}
         {candidate.research ? (
@@ -399,7 +407,7 @@ export function CandidateReview({
             <h3>{researchLabels[candidate.researchStatus]}</h3>
             <p>
               {candidate.error?.message ??
-                "조사가 완료되면 이곳에 판단 자료가 표시됩니다."}
+                "조사가 완료되면 이곳에 판단 자료가 표시돼요."}
             </p>
             {candidate.error?.retryable && (
               <Button variant="default"
@@ -466,7 +474,7 @@ export function CandidateReview({
                 <Button variant={!contactDirty ? "default" : "outline"}
                   className={!contactDirty ? "rv-primary" : ""}
                   disabled={pending || contactDirty}
-                  onClick={() => leave(message)}
+                  onClick={() => void leave(message)}
                 >
                   메시지 작성 →
                 </Button>
@@ -477,15 +485,15 @@ export function CandidateReview({
           <>
             <p className="rv-help">
               {!owned
-                ? "다른 담당자가 검토 중입니다. 자료를 확인할 수 있습니다."
+                ? "다른 담당자가 검토 중이에요. 자료를 확인할 수 있어요."
                 : pending
-                  ? "저장 중입니다. 잠시 기다려주세요."
+                  ? "저장 중이에요. 잠시 기다려주세요."
                   : candidate.researchStatus !== "ready"
-                    ? "조사가 완료되어야 판단할 수 있습니다."
+                    ? "조사가 완료되어야 판단할 수 있어요."
                     : contactDirty
                       ? "입력한 관계자를 저장해주세요."
                       : !candidate.recipient
-                        ? "관계자를 저장하면 승인할 수 있습니다."
+                        ? "관계자를 저장하면 승인할 수 있어요."
                         : "확인한 자료와 연락 경로를 바탕으로 결정해주세요."}
             </p>
             {!locked && (!candidate.recipient || contactDirty) && (
@@ -521,6 +529,7 @@ export function CandidateReview({
           </>
         )}
       </footer>
+      {confirmDialog}
     </dialog>
   );
 }

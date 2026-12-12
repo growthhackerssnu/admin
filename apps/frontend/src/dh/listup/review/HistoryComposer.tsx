@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Field,
-  FieldDescription,
   FieldLabel,
   FieldError,
 } from "@/components/ui/field";
@@ -146,10 +145,10 @@ export function HistoryComposer({
     setCopyError("");
     try {
       await navigator.clipboard.writeText(value);
-      toast.success("복사했습니다.");
+      toast.success("복사했어요.");
     } catch {
       setCopyError(
-        "복사하지 못했습니다. 아래 내용을 직접 선택해 복사해주세요.",
+        "복사하지 못했어요. 아래 내용을 직접 선택해 복사해주세요.",
       );
     }
   };
@@ -208,12 +207,8 @@ export function HistoryComposer({
               maxLength={2000}
               rows={3}
               placeholder="이전 일정 문제로 거절하여 다음 분기 협업을 다시 제안"
-              aria-describedby="hw-purpose-help"
               onChange={(e) => patch({ purpose: e.target.value })}
             />
-            <FieldDescription id="hw-purpose-help">
-              AI가 쓰는 부분에 반영할 의도가 있으면 적으세요.
-            </FieldDescription>
             {purposeDirty && owned && (
               <div className="hw-inline-actions">
                 <Button
@@ -421,7 +416,7 @@ export function HistoryComposer({
         {copyError && <WorkspaceError message={copyError} />}
         {work.draft && !work.draft.contextMatches && !sent && (
           <p className="hw-warning" role="status">
-            연락 목적·수신자·근거가 변경되었습니다. 다시 생성해주세요.
+            연락 목적·수신자·근거가 변경되었어요. 다시 생성해주세요.
           </p>
         )}
         {sent || work.draft ? (
@@ -581,7 +576,7 @@ export function HistoryComposer({
                       if (
                         await confirm(
                           mock
-                            ? "목업을 발송 완료 상태로 변경할까요? 실제 발송 기록에는 반영되지 않습니다."
+                            ? "목업을 발송 완료 상태로 변경할까요? 실제 발송 기록에는 반영되지 않아요."
                             : "외부 채널에서 실제 전송을 마쳤나요?",
                           mock ? "목업 발송 완료 표시" : "발송 완료 기록",
                           "완료 기록",

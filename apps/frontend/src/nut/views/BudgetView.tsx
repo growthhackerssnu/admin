@@ -330,8 +330,7 @@ function ProjectedBalance() {
       )}
       {started && (
         <details className="nut-projection__how">
-          <summary>지금 기준 예상 잔액은 어떻게 셌나요?</summary>
-          <p className="nut-hint">잠근 항목은 쓴 돈 그대로, 정기 지출은 남은 횟수만큼, 나머지 항목은 남은 예산을 다 쓴다고 봅니다.</p>
+          <summary>예상 잔액 내역</summary>
         <dl className="nut-tax__lines nut-projection__lines">
           <div>
             <dt>지금 있는 돈</dt>
@@ -435,7 +434,7 @@ function TreeRow({
     const ids = siblings.map((item) => item.id);
     const [moved] = ids.splice(index, 1);
     ids.splice(index + offset, 0, moved!);
-    void run(() => budgetApi.reorder(ids), "순서를 바꿨습니다.");
+    void run(() => budgetApi.reorder(ids), "순서를 바꿨어요.");
   };
 
   return (
@@ -591,18 +590,18 @@ function TreeRow({
                   aria-label={node.closed ? `${node.name} 잠금 풀기` : `${node.name} 잠그기`}
                   title={
                     node.closed
-                      ? "잠금 풀기 — 다시 남은 예산을 쓴다고 보고 계산합니다."
+                      ? "잠금 풀기 — 다시 남은 예산을 쓴다고 보고 계산해요."
                       : hasChildren
-                        ? "잠그기 — 이번 반기에 이 항목과 아래 항목으로 더 나갈 돈이 없습니다."
-                        : "잠그기 — 이번 반기에 이 항목으로 더 나갈 돈이 없습니다."
+                        ? "잠그기 — 이번 반기에 이 항목과 아래 항목으로 더 나갈 돈이 없어요."
+                        : "잠그기 — 이번 반기에 이 항목으로 더 나갈 돈이 없어요."
                   }
                   onClick={() =>
                     void run(
                       () =>
                         budgetApi.updateNode(node.id, { closed: !node.closed }),
                       node.closed
-                        ? `${node.name} 잠금을 풀었습니다.`
-                        : `${node.name}을 잠갔습니다.`,
+                        ? `${node.name} 잠금을 풀었어요.`
+                        : `${node.name}을 잠갔어요.`,
                     )
                   }
                 >
@@ -718,7 +717,7 @@ function FormulaBuilder({
           />
           <small>
             설정 이름(영문)과 숫자, + − × ÷(* /), 괄호, round·ceil·floor·min·max를
-            쓸 수 있습니다.
+            쓸 수 있어요.
           </small>
         </label>
         {chain && (
@@ -887,19 +886,7 @@ function NodeEditor({
           onChange={(event) => setValue({ ...value, name: event.target.value })}
         />
       </label>
-      {hasChildren ? (
-        <p className="nut-hint">예산은 아래 항목을 더한 값입니다.</p>
-      ) : node.vatLines ? (
-        <p className="nut-hint">
-          부가세 예산은 이 반기에 들어오는 프로젝트 돈의 부가세로 계산합니다. 프로젝트 탭에서 금액이나 입금 반기를 바꾸면
-          따라 바뀝니다.
-        </p>
-      ) : node.payrollLines ? (
-        <p className="nut-hint">
-          인건비 예산은 이 반기에 들어오는 프로젝트 돈 중 팀원 몫(공급가액 − 학회 몫, 원천세 포함)으로 계산합니다. 학회 몫
-          비율은 프로젝트 탭 규칙(정규 100%·방학 50%·사이드 25%)을 따르고, 금액이나 입금 반기를 바꾸면 따라 바뀝니다.
-        </p>
-      ) : (
+      {hasChildren || node.vatLines || node.payrollLines ? null : (
         <div className="nut-node-editor__budget">
           <span className="nut-node-editor__label" id={`mode-${node.id}`}>
             예산 정하는 방법
@@ -977,10 +964,10 @@ function NodeEditor({
             />
             <small>
               {value.billing === "once"
-                ? "새 반기를 시작할 때 복사하지 않습니다."
+                ? "새 반기를 시작할 때 복사하지 않아요."
                 : value.billing === "every"
-                  ? "매 반기 예산에 잡힙니다."
-                  : "다른 반기에는 0원으로 잡히고 금액은 남겨 둡니다."}
+                  ? "매 반기 예산에 잡혀요."
+                  : "다른 반기에는 0원으로 잡히고 금액은 남겨 둬요."}
             </small>
           </label>
       </div>
@@ -1005,10 +992,10 @@ function NodeEditor({
                 onChange={(closed) => setValue({ ...value, closed })}
               >
                 잠금 — 이번 반기에 더 나갈 돈 없음
-                {hasChildren && " (아래 항목도 모두 잠근 것으로 봅니다)"}
+                {hasChildren && " (아래 항목도 모두 잠근 것으로 봐요)"}
               </CheckLabel>
               {node.closedByParent && (
-                <small>상위 항목이 잠겨서 이 항목도 잠근 것으로 봅니다.</small>
+                <small>상위 항목이 잠겨서 이 항목도 잠근 것으로 봐요.</small>
               )}
               {leafExpense && !value.closed && !node.closedByParent && (
                 <>
@@ -1040,14 +1027,14 @@ function NodeEditor({
                   </div>
                   <small>
                     {value.recurringAmount && value.recurringCount
-                      ? `지금까지 ${node.paidCount ?? 0}번 냈으니 ${Math.max(0, value.recurringCount - (node.paidCount ?? 0))}번 더 나간다고 봅니다(이 항목의 지출 건수로 셉니다).`
-                      : "비워 두면 남은 예산을 모두 쓴다고 보고 예상 잔액을 계산합니다."}
+                      ? `지금까지 ${node.paidCount ?? 0}번 냈으니 ${Math.max(0, value.recurringCount - (node.paidCount ?? 0))}번 더 나간다고 봐요(이 항목의 지출 건수로 세요).`
+                      : "비워 두면 남은 예산을 모두 쓴다고 보고 예상 잔액을 계산해요."}
                   </small>
                 </>
               )}
               {value.closed && (
                 <small>
-                  남은 예산은 예상 잔액에 그대로 남고, 넘긴 돈은 확정됩니다.
+                  남은 예산은 예상 잔액에 그대로 남고, 넘긴 돈은 확정돼요.
                 </small>
               )}
             </div>
@@ -1059,15 +1046,15 @@ function NodeEditor({
           title={`'${node.name}'을 예산에서 뺄까요?`}
           description={
             hasChildren
-              ? "하위 항목도 함께 보이지 않게 됩니다."
-              : "이 항목으로 기록된 거래는 그대로 남습니다."
+              ? "하위 항목도 함께 보이지 않게 돼요."
+              : "이 항목으로 기록된 거래는 그대로 남아요."
           }
           okText="빼기"
           onConfirm={async () => {
             if (
               await run(
                 () => budgetApi.removeNode(node.id),
-                `${node.name}을 예산에서 뺐습니다.`,
+                `${node.name}을 예산에서 뺐어요.`,
               )
             )
               onDone();
@@ -1102,7 +1089,7 @@ function NodeEditor({
                       ? { formulaExpression: expression }
                       : { budget: value.budget, formulaExpression: null }),
                 }),
-              "예산을 고쳤습니다.",
+              "예산을 고쳤어요.",
             );
             if (ok) onDone();
           }}
@@ -1144,7 +1131,7 @@ function NodeForm({
               taxClass: parent?.taxClass ?? taxClassFor(kind),
               budget: budget ?? 0,
             }),
-          `${name}을 추가했습니다.`,
+          `${name}을 추가했어요.`,
         );
         if (ok) onDone();
       }}
@@ -1332,8 +1319,8 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
         aria-label={line.closed ? `${line.name} 잠금 풀기` : `${line.name} 잠그기`}
         title={
           line.closed
-            ? "잠금 풀기 — 다시 남은 계획 금액이 들어온다고 보고 계산합니다."
-            : "잠그기 — 이번 반기에 이 항목으로 더 들어올 돈이 없습니다."
+            ? "잠금 풀기 — 다시 남은 계획 금액이 들어온다고 보고 계산해요."
+            : "잠그기 — 이번 반기에 이 항목으로 더 들어올 돈이 없어요."
         }
         onClick={() =>
           void run(
@@ -1346,7 +1333,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                 closed: !line.closed,
                 ...(line.name.includes("잔금") ? { carryAuto: line.carryAuto } : {}),
               }),
-            line.closed ? `${line.name} 잠금을 풀었습니다.` : `${line.name}을 잠갔습니다.`,
+            line.closed ? `${line.name} 잠금을 풀었어요.` : `${line.name}을 잠갔어요.`,
           )
         }
       >
@@ -1563,7 +1550,7 @@ function DummyForm({
               name: value.name.trim(),
               amount: value.amount,
             }),
-          dummy ? "더미 프로젝트를 고쳤습니다." : "더미 프로젝트를 넣었습니다.",
+          dummy ? "더미 프로젝트를 고쳤어요." : "더미 프로젝트를 넣었어요.",
         );
         if (ok) onDone();
       }}
@@ -1591,7 +1578,7 @@ function DummyForm({
             title="삭제"
             icon={<Trash2 size={14} aria-hidden />}
             onClick={async () => {
-              if (await run(() => placeholderApi.remove(dummy.id), `${dummy.name}을 삭제했습니다.`)) onDone();
+              if (await run(() => placeholderApi.remove(dummy.id), `${dummy.name}을 삭제했어요.`)) onDone();
             }}
           />
         )}
@@ -1641,8 +1628,8 @@ function IncomeForm({
               ...(isCarry ? { carryAuto: value.carryAuto } : {}),
             }),
           line
-            ? `${value.name}을 고쳤습니다.`
-            : `${value.name}을 추가했습니다.`,
+            ? `${value.name}을 고쳤어요.`
+            : `${value.name}을 추가했어요.`,
         );
         if (ok) onDone();
       }}
@@ -1655,7 +1642,7 @@ function IncomeForm({
           onChange={(event) => setValue({ ...value, name: event.target.value })}
         />
         {line && (
-          <small>이름을 바꾸면 이 이름으로 기록된 수입도 같이 바뀝니다.</small>
+          <small>이름을 바꾸면 이 이름으로 기록된 수입도 같이 바뀌어요.</small>
         )}
       </label>
       <label>
@@ -1691,19 +1678,19 @@ function IncomeForm({
         onChange={(closed) => setValue({ ...value, closed })}
       >
         잠금 — 이번 반기에 더 들어올 돈 없음(남은 계획 금액을 예상 잔액에 더하지
-        않습니다)
+        않아요)
       </CheckLabel>
       <div className="nut-form-actions">
         {line && (
           <ConfirmDialog danger cancelText="그대로 두기"
             title={`'${line.name}'을 수입 계획에서 삭제할까요?`}
-            description="이 이름으로 기록된 수입 거래는 그대로 남습니다."
+            description="이 이름으로 기록된 수입 거래는 그대로 남아요."
             okText="삭제"
             onConfirm={async () => {
               if (
                 await run(
                   () => incomeApi.remove(line.id),
-                  `${line.name}을 삭제했습니다.`,
+                  `${line.name}을 삭제했어요.`,
                 )
               )
                 onDone();
@@ -1749,8 +1736,8 @@ export function NewPeriod({
   return (
     <div>
       <p className="nut-panel__sub">
-        {data.period.label}의 예산 구조·계산 기준·운영팀 목록을 복사합니다
-        ('이번 반기만' 항목은 빼고). 잔금 줄은 이 반기 예상 잔액과 연동됩니다.
+        {data.period.label}의 예산 구조·계산 기준·운영팀 목록을 복사해요
+        ('이번 반기만' 항목은 빼고). 잔금 줄은 이 반기 예상 잔액과 연동돼요.
       </p>
       {(
         <div className="nut-inline-form">
@@ -1796,12 +1783,12 @@ export function NewPeriod({
             />
             <small>
               {data.period.label} 예상 잔액 <LiveNumber>{money(data.projection.closing)}</LiveNumber>에서
-              가져왔습니다. 새 반기 수입 계획의 잔금 줄이 됩니다.
+              가져왔어요. 새 반기 수입 계획의 잔금 줄이 돼요.
             </small>
           </label>
           {exists && (
             <p className="nut-negative">
-              {value.id} 반기가 이미 있습니다. 위에서 반기를 바꿔 보세요.
+              {value.id} 반기가 이미 있어요. 위에서 반기를 바꿔 보세요.
             </p>
           )}
           <div className="nut-form-actions">
@@ -1812,7 +1799,7 @@ export function NewPeriod({
               onClick={async () => {
                 const ok = await run(
                   () => createPeriod({ ...value, copyFromId: data.period.id }),
-                  `${value.label}을 시작했습니다.`,
+                  `${value.label}을 시작했어요.`,
                 );
                 if (ok) {
                   onClose();

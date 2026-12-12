@@ -78,9 +78,9 @@ export function vatWorkbook(period: VatPeriod, label: string): Sheet[] {
         ["(1) 과세 세금계산서 발급분", period.supply, "10/100", period.outputTax, "과세 수익 입금 기준. 홈택스 발급 목록과 맞추세요."],
         ["(9) 매출세액 합계 ㉮", period.supply, null, period.outputTax, null],
         line("(10) 세금계산서 수취분 일반매입", invoices, "개인카드·계좌이체 중 세금계산서 받은 건. 홈택스 매입 전자세금계산서 합계와 맞추세요."),
-        line("(15) 그 밖의 공제매입세액 (신용카드매출전표등 수령명세서)", cards, "법인카드. 법인 명의 카드는 수령명세서에 합계만 적습니다."),
-        line("   직접 기록(증빙 확인 필요)", unknown, "자동 계산에는 들어 있습니다. 증빙을 확인해 (10)·(15)로 옮기세요."),
-        ["(18) 차감계 (공제 매입세액) ㉯", null, null, period.inputTax, period.inputTaxManual ? "직접 입력한 값" : "건별 합계와 몇 원 다를 수 있습니다(합계에서 한 번에 계산)."],
+        line("(15) 그 밖의 공제매입세액 (신용카드매출전표등 수령명세서)", cards, "법인카드. 법인 명의 카드는 수령명세서에 합계만 적어요."),
+        line("   직접 기록(증빙 확인 필요)", unknown, "자동 계산에는 들어 있어요. 증빙을 확인해 (10)·(15)로 옮기세요."),
+        ["(18) 차감계 (공제 매입세액) ㉯", null, null, period.inputTax, period.inputTaxManual ? "직접 입력한 값" : "건별 합계와 몇 원 다를 수 있어요(합계에서 한 번에 계산)."],
         ["㉰ 납부(환급)세액 (㉮ − ㉯)", null, null, period.payable, period.payable < 0 ? "환급" : "납부"],
         ["(23) 예정신고 미환급세액", null, null, null, "나의홈택스 > 나의세금신고 > 세금신고내역"],
         ["(24) 예정고지세액", null, null, null, "세금신고 > 신고도움 자료 조회 > 예정고지(부과) 세액조회"],
@@ -98,7 +98,7 @@ export function vatWorkbook(period: VatPeriod, label: string): Sheet[] {
     {
       name: "매입 세금계산서합계표",
       rows: [
-        ["기한 안에 전송된 전자세금계산서는 합계만 적고 거래처별 명세는 생략합니다. 종이 세금계산서만 거래처별로 적으세요."],
+        ["기한 안에 전송된 전자세금계산서는 합계만 적고 거래처별 명세는 생략해요. 종이 세금계산서만 거래처별로 적으세요."],
         purchaseHead,         ...invoices.map(purchaseRow),
         ["합계", null, null, null, invoices.length, ...total(invoices), null, null],
       ],
@@ -176,8 +176,8 @@ export function withholdingWorkbook(row: WhMonth, ratePercent: number, semiannua
         ["기타소득 가감계", WH_CODES.otherTotal, null, o.paid, o.national, o.local],
         ["총합계", WH_CODES.total, null, b.paid + o.paid, b.national + o.national, b.local + o.local],
         [],
-        ["인원은 받은 사람 수(한 사람은 한 번)를 적으세요. 프로젝트 금액 예상만 있고 실제 지급액을 안 적었으면 0으로 나옵니다."],
-        ["지방소득세는 홈택스와 별도로 위택스 > 신고하기 > 지방소득세 > 특별징수에서 신고·납부합니다."],
+        ["인원은 받은 사람 수(한 사람은 한 번)를 적으세요. 프로젝트 금액 예상만 있고 실제 지급액을 안 적었으면 0으로 나와요."],
+        ["지방소득세는 홈택스와 별도로 위택스 > 신고하기 > 지방소득세 > 특별징수에서 신고·납부해요."],
       ],
     },
     {
@@ -190,7 +190,7 @@ export function withholdingWorkbook(row: WhMonth, ratePercent: number, semiannua
           return [year!, Number(month), "940909", null, null, "내국인", line.paid, Math.round((ratePercent / 1.1) * 10) / 10, tax.national, tax.local, line.memo];
         }),
         [],
-        ["업종코드: 940909 기타인적용역은 맞는 코드가 없을 때만 씁니다. 940926 소프트웨어 프리랜서, 940600 자문·고문, 940903 학원강사(강사), 940100 저술가, 940200 화가관련(삽화 등) 중 맞는 것으로 바꾸세요."],
+        ["업종코드: 940909 기타인적용역은 맞는 코드가 없을 때만 써요. 940926 소프트웨어 프리랜서, 940600 자문·고문, 940903 학원강사(강사), 940100 저술가, 940200 화가관련(삽화 등) 중 맞는 것으로 바꾸세요."],
       ],
     },
     ...(o.paid > 0
@@ -275,7 +275,7 @@ export function balanceSheet(tax: TaxOverview) {
       label: "미처분이익잉여금(미처리결손금)",
       code: "381",
       amount: retained,
-      note: `지난해까지 ${c.retainedIn.toLocaleString("ko-KR")} + 이번 당기순손익 ${netIncome.toLocaleString("ko-KR")}${retained < 0 ? ", 마이너스로 적습니다" : ""}`,
+      note: `지난해까지 ${c.retainedIn.toLocaleString("ko-KR")} + 이번 당기순손익 ${netIncome.toLocaleString("ko-KR")}${retained < 0 ? ", 마이너스로 적어요" : ""}`,
     },
   );
   return { lines, netIncome, assets, liabilities, equity };

@@ -38,27 +38,26 @@ import { pushEngagementToNotion, syncNotionPipelineCron } from "./notionPipeline
 export const collectStartupRecipeDaily = inngest.createFunction(
   { id: "collect-startup-recipe-daily", retries: 2 },
   { cron: "0 1 * * *" },
-  async ({ step }) => step.run("collect-startup-recipe", collectStartupRecipe),
+  () => collectStartupRecipe(),
 );
 
 // 01:30 UTC — StartupRecipe와 겹치지 않게 30분 띄운다.
 export const collectTipsDaily = inngest.createFunction(
   { id: "collect-tips-daily", retries: 2 },
   { cron: "30 1 * * *" },
-  async ({ step }) => step.run("collect-tips", collectTips),
+  () => collectTips(),
 );
 
 // 매 분기 첫날 00:00 UTC(09:00 KST)에 답장 온 곳의 특징을 다시 계산해 배정 순서·초안 예시를 바꾼다(insights.ts).
 export const quarterlyOutreachInsight = inngest.createFunction(
   { id: "quarterly-outreach-insight", retries: 2 },
   { cron: "0 0 1 1,4,7,10 *" },
-  async ({ step }) =>
-    step.run("compute-insight", async () => {
-      const settings = salesSettingsOf(await prisma.salesSetting.findUnique({ where: { id: "default" } }));
-      const today = formatDate(todayKst(new Date()))!;
-      const row = await computeInsight(currentSeason(today, settings));
-      return { id: row.id, sent: row.sent, replied: row.replied, weights: row.weights };
-    }),
+  async () => {
+    const settings = salesSettingsOf(await prisma.salesSetting.findUnique({ where: { id: "default" } }));
+    const today = formatDate(todayKst(new Date()))!;
+    const row = await computeInsight(currentSeason(today, settings));
+    return { id: row.id, sent: row.sent, replied: row.replied, weights: row.weights };
+  },
 );
 
 export const processListupTask = inngest.createFunction(
@@ -132,38 +131,24 @@ export const progressListupSearchRun = inngest.createFunction(
   },
 );
 
+// 주기 작업은 step.run으로 감싸지 않는다: Inngest는 실행 한 번과 step 하나를 각각 1회로 센다(무료 월 5만 회).
+// 단계가 하나뿐이면 감싸도 얻는 게 없고(재시도는 함수 단위로 된다) 횟수만 두 배가 된다.
 export const reconcileQueuedListupTasks = inngest.createFunction(
   { id: "reconcile-queued-listup-tasks" },
-  { cron: "*/5 * * * *" },
-  async ({ step }) => {
-    const queued = await step.run("find-queued-listup-work", async () => {
-      const [discoveryTaskIds, researchTaskIds, fitTaskIds, contactTaskIds] =
-        await Promise.all([
-          queuedDiscoveryTaskIds(),
-          queuedCompanyResearchTaskIds(),
-          queuedFitAssessmentTaskIds(),
-          queuedContactResearchTaskIds(),
-        ]);
-      return {
-        taskIds: [
-          ...discoveryTaskIds,
-          ...researchTaskIds,
-          ...fitTaskIds,
-          ...contactTaskIds,
-        ],
-        searchRunIds: await progressableSearchRunIds(),
-      };
-    });
-    await step.run("notify-queued-listup-work", () =>
-      Promise.all([
-        ...queued.taskIds.map(notifyWorker),
-        ...queued.searchRunIds.map(notifySearchRun),
-      ]),
-    );
-    return {
-      taskCount: queued.taskIds.length,
-      searchRunCount: queued.searchRunIds.length,
-    };
+  // 작업을 넣을 때 이벤트가 바로 나가므로 이건 놓친 것을 깨우는 안전장치다 — 30분이면 된다(5분일 땐 하루 288회).
+  { cron: "*/30 * * * *" },
+  async () => {
+    const [discoveryTaskIds, researchTaskIds, fitTaskIds, contactTaskIds, searchRunIds] =
+      await Promise.all([
+        queuedDiscoveryTaskIds(),
+        queuedCompanyResearchTaskIds(),
+        queuedFitAssessmentTaskIds(),
+        queuedContactResearchTaskIds(),
+        progressableSearchRunIds(),
+      ]);
+    const taskIds = [...discoveryTaskIds, ...researchTaskIds, ...fitTaskIds, ...contactTaskIds];
+    await Promise.all([...taskIds.map(notifyWorker), ...searchRunIds.map(notifySearchRun)]);
+    return { taskCount: taskIds.length, searchRunCount: searchRunIds.length };
   },
 );
 
@@ -204,14 +189,14 @@ export const queueHumanReviewResearch = inngest.createFunction(
 export const recontactDigestDaily = inngest.createFunction(
   { id: "recontact-digest-daily", retries: 2 },
   { cron: "0 0 * * *" },
-  async ({ step }) => step.run("send-recontact-digest", () => sendRecontactDigest()),
+  () => sendRecontactDigest(),
 );
 
 // 00:00 UTC = 09:00 KST: 오늘 미팅을 #대외협력-수주-메일함에 참석자 태그와 함께 올린다(meetingBrief.ts).
 export const meetingBriefDaily = inngest.createFunction(
   { id: "dh-meeting-brief-daily", retries: 1 },
   { cron: "0 0 * * *" },
-  async ({ step }) => step.run("send-meeting-briefs", () => sendMeetingBriefs()),
+  () => sendMeetingBriefs(),
 );
 
 export const inngestFunctions = [

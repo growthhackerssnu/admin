@@ -85,6 +85,41 @@
     });
   }
 
+  // ---------- 검색엔진용 제목·설명·대표 주소 ----------
+  // 상세 페이지(멤버·프로젝트·공지 글)는 HTML 틀 하나를 ?id로 나눠 쓰므로, 무엇을 보여 주는지 정해진 뒤 여기서 바꾼다.
+  // 대표 주소(canonical)는 www·/site/X.html 없이 ghsnu.com의 깔끔한 주소다(vercel.json rewrite).
+  var SITE_NAME = "서울대학교 Growth Hackers"; // 백엔드 src/pr/siteMeta.ts와 같은 규칙(첫 HTML의 <head>는 거기서 정한다)
+  function setPageMeta(title, description, canonicalPath) {
+    document.title = title;
+    var head = document.head;
+    var tag = function (selector, create) {
+      var el = head.querySelector(selector);
+      if (!el) {
+        el = create();
+        head.appendChild(el);
+      }
+      return el;
+    };
+    if (description) {
+      tag('meta[name="description"]', function () {
+        var m = document.createElement("meta");
+        m.setAttribute("name", "description");
+        return m;
+      }).setAttribute("content", description);
+    }
+    if (canonicalPath) {
+      tag('link[rel="canonical"]', function () {
+        var l = document.createElement("link");
+        l.setAttribute("rel", "canonical");
+        return l;
+      }).setAttribute("href", "https://ghsnu.com" + canonicalPath);
+    }
+  }
+  function clip(text, max) {
+    text = String(text || "").replace(/\s+/g, " ").trim();
+    return text.length > max ? text.slice(0, max - 1).trim() + "…" : text;
+  }
+
   // ---------- 2. 연동 갤러리 ----------
   // 원본 첫 항목을 틀로 복제해서 같은 디자인을 유지한다.
   function fillGallery(kind, items, fill) {
@@ -143,6 +178,8 @@
       var name = el.querySelector(".name");
       return { href: "/site/PROJECT.html", src: img && img.getAttribute("src"), name: name ? name.textContent.trim() : "" };
     });
+    // 스냅샷 로고는 위에서 주소만 챙기고 떼어 둔다. 붙여 두면 복제·주소 재설정 때 lazy가 무시돼 곧 버릴 그림을 받는다.
+    $$("img", track).forEach(function (img) { img.removeAttribute("src"); });
     var template = first.cloneNode(true);
     template.className = "item sync-item";
     ["style", "data-slick-index", "aria-hidden", "tabindex"].forEach(function (a) { template.removeAttribute(a); });
@@ -168,6 +205,8 @@
           if (a) a.setAttribute("href", item.href);
           var img = el.querySelector("img");
           if (img) {
+            img.loading = "lazy";
+            img.decoding = "async";
             img.src = item.src || BLANK_PHOTO;
             img.alt = item.name;
           }
@@ -217,9 +256,13 @@
       measure();
       offset = ratio * half;
     });
-    fill(snapshot);
+    // 스냅샷 로고(정적 HTML, lazy)는 API 썸네일로 곧 바뀌므로 처음엔 다시 그리지 않는다.
+    // API가 안 되거나 보여 줄 프로젝트가 없을 때만 스냅샷으로 채운다.
     requestAnimationFrame(frame);
-    return { fill: fill };
+    return {
+      fill: fill,
+      fallback: function () { fill(snapshot); },
+    };
   })();
 
   function renderLogos(projects) {
@@ -230,6 +273,7 @@
         return { href: "/site/project-view.html?id=" + encodeURIComponent(p.id), src: p.thumbnailUrl, name: p.title };
       });
     if (items.length) logoStrip.fill(items);
+    else logoStrip.fallback();
   }
 
   // 멤버: 원본처럼 기수 탭(All·20기·19기…)과 더보기(27명씩)가 있다. All은 acting이 맨 앞.
@@ -356,9 +400,14 @@
       if (divider) divider.style.display = "none";
       return;
     }
-    document.title = project.title + " | Growth Hackers in SNU";
     var parts = project.title.split("|");
     var company = (parts[1] || parts[0]).trim();
+    var firstText = project.blocks.filter(function (b) { return b.type === "text" && b.text; })[0];
+    setPageMeta(
+      company + " 프로젝트" + (project.headline ? " · " + project.headline : "") + " | " + SITE_NAME,
+      clip((project.headline ? project.headline + ". " : "") + (firstText ? firstText.text : ""), 150),
+      "/project-view?id=" + encodeURIComponent(project.id),
+    );
     if (titleDesc)
       titleDesc.innerHTML =
         '<div style="text-align:center"><span style="color:#000"><span style="font-family:Pretendard;font-weight:700" class="fsize60">' +
@@ -449,7 +498,10 @@
       var a = el.querySelector("a");
       if (a) a.href = hrefOf(item);
       var img = el.querySelector("img");
-      if (img) img.src = imageOf(item) || BLANK_PHOTO;
+      if (img) {
+        img.src = imageOf(item) || BLANK_PHOTO;
+        img.alt = labelOf(item); // 이 페이지 주인 사진으로 오인되지 않게 누구 사진인지 적어 둔다.
+      }
       var label = el.querySelector(".over-wrap span");
       if (label) label.textContent = labelOf(item);
       parent.appendChild(el);
@@ -491,7 +543,21 @@
       return;
     }
     var person = people[index];
-    document.title = person.name + " | Growth Hackers in SNU";
+    // 검색 제목: "홍길동 | 서울대학교 Growth Hackers 19대 PR팀장" / "… 19기 PR팀". 직책이 있으면 "N대 직책"(이름표와 같다),
+    // 없으면 "N기 소속팀", 둘 다 없으면 기수까지. 백엔드 src/pr/siteMeta.ts memberMeta와 같은 규칙.
+    var teams = (person.teams || []).join("·");
+    var affiliation = person.position
+      ? SITE_NAME + " " + person.cohort + "대 " + person.position
+      : SITE_NAME + " " + person.cohort + "기" + (teams ? " " + teams : "");
+    setPageMeta(
+      person.name + " | " + affiliation,
+      clip(
+        affiliation + " " + person.name + "." +
+          (departmentLines(person).length ? " " + departmentLines(person).join(", ") + "." : ""),
+        150,
+      ),
+      "/member-view?id=" + encodeURIComponent(person.id),
+    );
     if (img) setPortrait([img], person);
     if (!caption) return;
     var bold = function (text, size) {
@@ -731,7 +797,12 @@
         view.className = "col-xs-12 ghs-board-view";
         (wrap || table).after(view);
       }
-      if (item) document.title = item.title + " | Growth Hackers in SNU";
+      if (item)
+        setPageMeta(
+          item.title + " | " + SITE_NAME,
+          clip(new DOMParser().parseFromString(String(item.html).replace(/<[^>]*>/g, " "), "text/html").body.textContent, 150),
+          "/ANNOUNCEMENT?id=" + encodeURIComponent(item.id),
+        );
       view.innerHTML = item
         ? '<h3 class="ghs-board-title">' + escapeHtml(item.title) + "</h3>" +
           '<p class="ghs-board-date">' + escapeHtml(item.date.replace(/-/g, ".")) + "</p><hr>" +
@@ -970,6 +1041,7 @@
           bindBlocks();
         }
         renderLinked(message);
+        linkifyButtons();
         reveal();
       } else if (message.type === "ghs-image-set") {
         var block = document.querySelector('.element[data-id="' + message.id + '"]');
@@ -984,6 +1056,31 @@
     });
     post({ type: "ghs-ready", page: PAGE, id: params.get("id") });
   }
+
+  // 원본 편집기의 버튼(fr-custom-button)은 a가 아니라 div·button에 href/data-href만 달려 있어 원본 JS 없이는 눌러도 안 갔다
+  // (메인 ABOUT US의 Read More, PROCESS의 설명회 자료 버튼). 진짜 링크(a)로 바꾼다 — 키보드·가운데 클릭·검색엔진도 링크로 본다.
+  // 블록 HTML을 덮어쓴 뒤에도 다시 부른다. 이미 a인 것은 건너뛴다.
+  function linkifyButtons() {
+    if (EDIT) return;
+    $$(".fr-custom-button").forEach(function (el) {
+      if (el.tagName === "A") return;
+      var url = el.getAttribute("data-href") || el.getAttribute("href");
+      if (!url) return;
+      var a = document.createElement("a");
+      if (el.getAttribute("class")) a.setAttribute("class", el.getAttribute("class"));
+      var style = el.getAttribute("style") || "";
+      if (!/text-decoration/.test(style)) style += (style && !/;\s*$/.test(style) ? ";" : "") + " text-decoration: none;";
+      a.setAttribute("style", style.trim());
+      a.setAttribute("href", url);
+      if (/^https?:\/\//.test(url) && url.indexOf(location.origin) !== 0) {
+        a.setAttribute("target", "_blank");
+        a.setAttribute("rel", "noopener");
+      }
+      while (el.firstChild) a.appendChild(el.firstChild);
+      el.parentNode.replaceChild(a, el);
+    });
+  }
+  linkifyButtons();
 
   // 원본 편집기가 이미지에 단 바깥 링크(푸터 SNS 아이콘 등). 원본 JS가 없어 눌러도 안 열리던 것을 연다.
   if (!EDIT && !PREVIEW)
@@ -1004,8 +1101,14 @@
         var data = (payload && payload.data) || {};
         applyOverrides(data.content);
         renderLinked(data);
+        linkifyButtons();
       })
-      .catch(function () { enhanceIntroduction(); /* API가 안 되면 스냅샷 그대로 보여준다 */ })
+      .catch(function () {
+        // API가 안 되면 스냅샷 그대로 보여준다
+        if (logoStrip) logoStrip.fallback();
+        enhanceIntroduction();
+        linkifyButtons();
+      })
       .then(reveal);
   }
 })();

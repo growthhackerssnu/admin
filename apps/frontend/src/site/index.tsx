@@ -1,19 +1,48 @@
 import { LoadingScreen } from "@/lib/LoadingScreen";
-import { CircleAlertIcon, InfoIcon, Monitor, PanelLeftClose, PanelLeftOpen, Smartphone } from "lucide-react";
+import {
+  CircleAlertIcon,
+  InfoIcon,
+  Monitor,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Smartphone,
+} from "lucide-react";
 import { toast } from "sonner";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { useSession } from "../lib/useSession";
-import { fetchProjectRequests, fetchSite, saveSite, type ProjectRequest } from "./api";
+import {
+  fetchProjectRequests,
+  fetchSite,
+  saveSite,
+  type ProjectRequest,
+} from "./api";
 import {
   EMPTY_CONTENT,
   projectsFromRecords,
@@ -27,7 +56,11 @@ import {
 } from "./content";
 import { AnnouncementsEditor, FaqEditor, FilesEditor } from "./BoardsEditor";
 import { ProjectRequests } from "./ProjectRequests";
-import { ProjectsEditor, useFilePicker, useImageUpload } from "./ProjectsEditor";
+import {
+  ProjectsEditor,
+  useFilePicker,
+  useImageUpload,
+} from "./ProjectsEditor";
 import "./editor.css";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -36,8 +69,8 @@ import { PageHeader } from "@/components/ui/page-header";
 // 페이지 안 스크립트(public/site/assets/site.js)와는 postMessage로 주고받는다:
 //   페이지 → 여기: ghs-ready(떴음) · ghs-edit(블록 HTML이 바뀜) · ghs-image(이 이미지 바꿔 줘)
 //   여기 → 페이지: ghs-data(고친 내용·연동 목록, 저장 전 상태) · ghs-image-set(새 이미지 주소)
-// 프로젝트(공개 소개)·멤버 목록은 왼쪽 패널에서 고친다. '저장'은 초안에만 들어가고, 관리자·PR 팀장이
-// /pr/publish(미리보기·공개)에서 공개해야 ghsnu.com에 보인다. 승인한 공개 소개 요청도 초안에 들어간다.
+// 프로젝트(공개 소개)·멤버 목록은 왼쪽 패널에서 고친다. '저장'하면 공개 소개는 바로 공개되고(DB 내용이라
+// staging을 거칠 필요가 없다), 페이지 글·사진은 초안에 들어가 관리자·PR 팀장이 /pr/publish에서 공개해야 보인다.
 
 // 연동 목록 체크박스(멤버 숨기기).
 function LinkedList({
@@ -54,7 +87,9 @@ function LinkedList({
   return (
     <fieldset className="pr-list">
       <legend>
-        {source} ({items.length - items.filter((i) => hidden.includes(i.id)).length}/{items.length} 보임)
+        {source} (
+        {items.length - items.filter((i) => hidden.includes(i.id)).length}/
+        {items.length} 보임)
       </legend>
       <div className="pr-linked">
         {items.map((item) => (
@@ -62,7 +97,11 @@ function LinkedList({
             <Checkbox
               checked={!hidden.includes(item.id)}
               onCheckedChange={(checked) =>
-                onChange(checked === true ? hidden.filter((id) => id !== item.id) : [...hidden, item.id])
+                onChange(
+                  checked === true
+                    ? hidden.filter((id) => id !== item.id)
+                    : [...hidden, item.id],
+                )
               }
             />
             <span>
@@ -87,7 +126,9 @@ function useFit(width: number) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   useEffect(() => {
     if (!el) return;
-    const observer = new ResizeObserver(([entry]) => setBox({ w: entry!.contentRect.width, h: entry!.contentRect.height }));
+    const observer = new ResizeObserver(([entry]) =>
+      setBox({ w: entry!.contentRect.width, h: entry!.contentRect.height }),
+    );
     observer.observe(el);
     return () => observer.disconnect();
   }, [el]);
@@ -107,6 +148,7 @@ export default function SiteEditor() {
   const [whitepapers, setWhitepapers] = useState<WhitepaperOption[]>([]);
   // null: 못 받았거나 승인 권한이 없음(관리자·PR팀만) — 그 구역을 안 보여준다.
   const [requests, setRequests] = useState<ProjectRequest[] | null>(null);
+  const [canReviewRequests, setCanReviewRequests] = useState(false);
   const [savedAt, setSavedAt] = useState<string>();
   const [draftPending, setDraftPending] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -117,11 +159,20 @@ export default function SiteEditor() {
   const [file, setFile] = useState<string>(SITE_PAGES[0].file);
   const [frameSrc, setFrameSrc] = useState<string>(SITE_PAGES[0].file);
   const [frameKey, setFrameKey] = useState(0);
-  const [image, setImage] = useState<{ id: string; index: number; src: string } | null>(null);
+  const [image, setImage] = useState<{
+    id: string;
+    index: number;
+    src: string;
+  } | null>(null);
   // 이미지 바꾸기 창에서 파일을 바로 올리기(공개 소개 편집기와 같은 업로드).
   const imageUpload = useImageUpload("body");
-  const imagePicker = useFilePicker((file) =>
-    void imageUpload.upload(file).then((src) => src && setImage((current) => current && { ...current, src })),
+  const imagePicker = useFilePicker(
+    (file) =>
+      void imageUpload
+        .upload(file)
+        .then(
+          (src) => src && setImage((current) => current && { ...current, src }),
+        ),
   );
   const frame = useRef<HTMLIFrameElement>(null);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
@@ -142,7 +193,13 @@ export default function SiteEditor() {
       },
       (err: Error) => setError(err.message),
     );
-    fetchProjectRequests().then(setRequests, () => setRequests(null));
+    fetchProjectRequests().then(
+      (data) => {
+        setRequests(data.requests);
+        setCanReviewRequests(data.canReview);
+      },
+      () => setRequests(null),
+    );
   }, [session, navigate]);
 
   // 페이지에 보낼 데이터(저장 전 상태 그대로).
@@ -153,7 +210,13 @@ export default function SiteEditor() {
       projects: projectsFromRecords(records, content.projects.hidden),
     });
     frame.current?.contentWindow?.postMessage(
-      { type: "ghs-data", content, projects: visible.projects, people: visible.people, leaders: visible.leaders },
+      {
+        type: "ghs-data",
+        content,
+        projects: visible.projects,
+        people: visible.people,
+        leaders: visible.leaders,
+      },
       window.location.origin,
     );
   }, [content, lists, records]);
@@ -164,21 +227,43 @@ export default function SiteEditor() {
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
-      const data = event.data as { type?: string; page?: string; id?: string; html?: string; index?: number; src?: string };
+      if (
+        event.origin !== window.location.origin ||
+        event.source !== frame.current?.contentWindow
+      )
+        return;
+      const data = event.data as {
+        type?: string;
+        page?: string;
+        id?: string;
+        html?: string;
+        index?: number;
+        src?: string;
+      };
       if (data.type === "ghs-ready") {
         const shown = SITE_PAGES.find((p) => p.page === data.page);
         if (shown) setFile(shown.file);
         sendData();
-      }
-      else if (data.type === "ghs-edit" && data.page && data.id && typeof data.html === "string") {
+      } else if (
+        data.type === "ghs-edit" &&
+        data.page &&
+        data.id &&
+        typeof data.html === "string"
+      ) {
         const { page, id, html } = data;
         setContent((current) => ({
           ...current,
-          pages: { ...current.pages, [page]: { ...current.pages[page], [id]: html } },
+          pages: {
+            ...current.pages,
+            [page]: { ...current.pages[page], [id]: html },
+          },
         }));
         setDirty(true);
-      } else if (data.type === "ghs-image" && data.id && typeof data.index === "number")
+      } else if (
+        data.type === "ghs-image" &&
+        data.id &&
+        typeof data.index === "number"
+      )
         setImage({ id: data.id, index: data.index, src: data.src ?? "" });
     };
     window.addEventListener("message", onMessage);
@@ -195,9 +280,15 @@ export default function SiteEditor() {
       setRecordsDirty(false);
       setDirty(false);
       setDraftPending(saved.draft.pending);
-      toast.success("초안에 저장했습니다. 페이지 변경 승인에서 공개하면 홈페이지에 반영됩니다.");
+      toast.success(
+        !saved.draft.pending
+          ? "저장했어요. 홈페이지에 바로 반영돼요."
+          : recordsDirty
+            ? "공개 소개는 바로 공개했고, 글·사진은 초안에 저장했어요."
+            : "초안에 저장했어요. 페이지 변경 승인에서 공개하면 홈페이지에 반영돼요.",
+      );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "저장하지 못했습니다.");
+      toast.error(err instanceof Error ? err.message : "저장하지 못했어요.");
     } finally {
       setSaving(false);
     }
@@ -227,16 +318,19 @@ export default function SiteEditor() {
           eyebrow="PR"
           title="홈페이지"
           subtitle={
-            <>
-              {savedAt ? `마지막 저장 ${stamp(savedAt)}` : "아직 저장 안 함"}
-            </>
+            <>{savedAt ? `마지막 저장 ${stamp(savedAt)}` : "아직 저장 안 함"}</>
           }
           actions={
             <>
               <Button href={`/site/${file}`} target="_blank">
                 새 창에서 보기
               </Button>
-              <Button type="primary" loading={saving} disabled={!dirty} onClick={() => void save()}>
+              <Button
+                type="primary"
+                loading={saving}
+                disabled={!dirty}
+                onClick={() => void save()}
+              >
                 저장
               </Button>
             </>
@@ -252,7 +346,8 @@ export default function SiteEditor() {
           <Alert className="flex items-center gap-3">
             <InfoIcon />
             <AlertTitle className="line-clamp-none flex-1">
-              아직 공개하지 않은 변경이 있습니다. 관리자·PR 팀장이 '페이지 변경 승인'에서 확인하고 공개해야 ghsnu.com에 보입니다.
+              아직 공개하지 않은 변경이 있어요. 관리자·PR 팀장이 '페이지 변경
+              승인'에서 확인하고 공개해야 ghsnu.com에 보여요.
             </AlertTitle>
             <Button size="small" onClick={() => navigate("/pr/publish")}>
               페이지 변경 승인
@@ -264,30 +359,54 @@ export default function SiteEditor() {
           !error && <LoadingScreen inline />
         ) : (
           <div className={`pr-editor__body${panelOpen ? "" : " is-wide"}`}>
-            <Accordion type="multiple" className="pr-editor__form" hidden={!panelOpen}>
+            <Accordion
+              type="multiple"
+              className="pr-editor__form"
+              hidden={!panelOpen}
+            >
               {requests && (
-              <AccordionItem value="requests">
-                <AccordionTrigger>{`공개 소개 승인 요청 (${requests.filter((r) => r.status === "pending").length})`}</AccordionTrigger>
-                <AccordionContent>
-                          <ProjectRequests
-                            requests={requests}
-                            onReviewed={(done) => setRequests(requests.map((r) => (r.id === done.id ? done : r)))}
-                            onApproved={(record) => {
-                              // 서버엔 이미 들어갔다. 편집 중인 목록에도 같은 프로젝트를 바꾸거나 붙인다(저장할 게 생긴 건 아님).
-                              const norm = (id: string) => id.replace(/-/g, "");
-                              setRecords((current) =>
-                                current.some((r) => norm(r.notionPageId) === norm(record.notionPageId))
-                                  ? current.map((r) => (norm(r.notionPageId) === norm(record.notionPageId) ? record : r))
-                                  : [...current, record],
-                              );
-                            }}
-                          />
-                </AccordionContent>
-              </AccordionItem>
+                <AccordionItem value="requests">
+                  <AccordionTrigger>{`공개 소개 승인 요청 (${requests.filter((r) => r.status === "pending").length})`}</AccordionTrigger>
+                  <AccordionContent>
+                    <ProjectRequests
+                      requests={requests}
+                      canReview={canReviewRequests}
+                      onReviewed={(done) =>
+                        setRequests(
+                          requests.map((r) => (r.id === done.id ? done : r)),
+                        )
+                      }
+                      onApproved={(record) => {
+                        // 서버엔 이미 들어갔다. 편집 중인 목록에도 같은 프로젝트를 바꾸거나 붙인다(저장할 게 생긴 건 아님).
+                        const norm = (id: string) => id.replace(/-/g, "");
+                        setRecords((current) =>
+                          current.some(
+                            (r) =>
+                              norm(r.notionPageId) ===
+                              norm(record.notionPageId),
+                          )
+                            ? current.map((r) =>
+                                norm(r.notionPageId) ===
+                                norm(record.notionPageId)
+                                  ? record
+                                  : r,
+                              )
+                            : [...current, record],
+                        );
+                      }}
+                    />
+                  </AccordionContent>
+                </AccordionItem>
               )}
               <AccordionItem value="projects">
                 <AccordionTrigger>프로젝트 (공개 소개)</AccordionTrigger>
                 <AccordionContent>
+                  {!canReviewRequests ? (
+                    <p className="text-sm text-muted-foreground">
+                      공개 소개는 PR 팀장이 고쳐요. 바꿀 내용은 프로젝트
+                      화면에서 승인 요청으로 보내 주세요.
+                    </p>
+                  ) : (
                     <ProjectsEditor
                       records={records}
                       whitepapers={whitepapers}
@@ -302,6 +421,7 @@ export default function SiteEditor() {
                         setDirty(true);
                       }}
                     />
+                  )}
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="announcements">
@@ -325,19 +445,19 @@ export default function SiteEditor() {
               <AccordionItem value="members">
                 <AccordionTrigger>멤버 (그핵드인)</AccordionTrigger>
                 <AccordionContent>
-                    <LinkedList
-                      source="그핵드인 명단 — acting이 맨 앞"
-                      items={lists.people.map((p) => ({
-                        id: p.id,
-                        label: p.name,
-                        sub: `${p.cohort}기${p.position ? ` ${p.position}` : ""}${p.acting ? " · acting" : ""}`,
-                      }))}
-                      hidden={content.members.hidden}
-                      onChange={(hidden) => {
-                        setContent({ ...content, members: { hidden } });
-                        setDirty(true);
-                      }}
-                    />
+                  <LinkedList
+                    source="그핵드인 명단 — acting이 맨 앞"
+                    items={lists.people.map((p) => ({
+                      id: p.id,
+                      label: p.name,
+                      sub: `${p.cohort}기${p.position ? ` ${p.position}` : ""}${p.acting ? " · acting" : ""}`,
+                    }))}
+                    hidden={content.members.hidden}
+                    onChange={(hidden) => {
+                      setContent({ ...content, members: { hidden } });
+                      setDirty(true);
+                    }}
+                  />
                 </AccordionContent>
               </AccordionItem>
             </Accordion>
@@ -347,8 +467,16 @@ export default function SiteEditor() {
                   type="text"
                   size="small"
                   aria-label={panelOpen ? "목록 숨기기" : "목록 보이기"}
-                  title={panelOpen ? "목록 숨기고 페이지 넓게 보기" : "목록 보이기"}
-                  icon={panelOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+                  title={
+                    panelOpen ? "목록 숨기고 페이지 넓게 보기" : "목록 보이기"
+                  }
+                  icon={
+                    panelOpen ? (
+                      <PanelLeftClose size={16} />
+                    ) : (
+                      <PanelLeftOpen size={16} />
+                    )
+                  }
                   onClick={() => setPanelOpen((open) => !open)}
                 />
                 <Select
@@ -359,7 +487,10 @@ export default function SiteEditor() {
                     setFrameKey((key) => key + 1);
                   }}
                 >
-                  <SelectTrigger className="pr-editor__page" aria-label="편집할 페이지">
+                  <SelectTrigger
+                    className="pr-editor__page"
+                    aria-label="편집할 페이지"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -371,13 +502,21 @@ export default function SiteEditor() {
                   </SelectContent>
                 </Select>
                 <span className="pr-editor__edited">
-                  {editedBlocks.length ? `이 페이지에서 고친 블록 ${editedBlocks.length}개` : "고친 곳 없음"}
+                  {editedBlocks.length
+                    ? `이 페이지에서 고친 블록 ${editedBlocks.length}개`
+                    : "고친 곳 없음"}
                   {editedBlocks.length > 0 && (
                     <Button
                       size="small"
                       type="link"
                       onClick={async () => {
-                        if (await confirm("이 페이지에서 고친 내용을 모두 원본으로 되돌릴까요? 저장해야 반영됩니다.", "원본으로 되돌리기", "확인"))
+                        if (
+                          await confirm(
+                            "이 페이지에서 고친 내용을 모두 원본으로 되돌릴까요? 저장해야 반영돼요.",
+                            "원본으로 되돌리기",
+                            "확인",
+                          )
+                        )
                           resetPage();
                       }}
                     >
@@ -385,7 +524,11 @@ export default function SiteEditor() {
                     </Button>
                   )}
                 </span>
-                <div className="pr-editor__devices" role="radiogroup" aria-label="미리보기 크기">
+                <div
+                  className="pr-editor__devices"
+                  role="radiogroup"
+                  aria-label="미리보기 크기"
+                >
                   {(
                     [
                       ["desktop", "데스크톱", Monitor],
@@ -416,7 +559,8 @@ export default function SiteEditor() {
                   style={{
                     width: device === "desktop" ? DESKTOP_WIDTH : MOBILE_WIDTH,
                     height: fit.height || undefined,
-                    transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined,
+                    transform:
+                      fit.scale < 1 ? `scale(${fit.scale})` : undefined,
                   }}
                 />
               </div>
@@ -432,9 +576,17 @@ export default function SiteEditor() {
               <Input
                 placeholder="https://…"
                 value={image?.src ?? ""}
-                onChange={(event) => setImage((current) => current && { ...current, src: event.target.value })}
+                onChange={(event) =>
+                  setImage(
+                    (current) =>
+                      current && { ...current, src: event.target.value },
+                  )
+                }
               />
-              <Button onClick={imagePicker.pick} loading={imageUpload.progress !== null}>
+              <Button
+                onClick={imagePicker.pick}
+                loading={imageUpload.progress !== null}
+              >
                 파일 올리기
               </Button>
               {imagePicker.input}
@@ -445,7 +597,9 @@ export default function SiteEditor() {
                 <AlertTitle>{imageUpload.error}</AlertTitle>
               </Alert>
             )}
-            {image?.src && <img className="pr-image-preview" src={image.src} alt="" />}
+            {image?.src && (
+              <img className="pr-image-preview" src={image.src} alt="" />
+            )}
             <DialogFooter>
               <Button onClick={() => setImage(null)}>취소</Button>
               <Button
@@ -453,7 +607,12 @@ export default function SiteEditor() {
                 onClick={() => {
                   if (image)
                     frame.current?.contentWindow?.postMessage(
-                      { type: "ghs-image-set", id: image.id, index: image.index, src: image.src },
+                      {
+                        type: "ghs-image-set",
+                        id: image.id,
+                        index: image.index,
+                        src: image.src,
+                      },
                       window.location.origin,
                     );
                   setImage(null);

@@ -114,7 +114,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
                 <Button
                   type="text"
                   danger
-                  onClick={() => void run(() => claimApi.reject(claim.id), "반려해서 지웠습니다.")}
+                  onClick={() => void run(() => claimApi.reject(claim.id), "반려해서 지웠어요.")}
                 >
                   반려
                 </Button>
@@ -123,7 +123,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
                     onClick={() =>
                       void run(
                         () => claimApi.approve(claim.id),
-                        "승인했습니다.",
+                        "승인했어요.",
                       )
                     }
                   >
@@ -160,8 +160,8 @@ function TaxInvoiceCheck({ claim }: { claim: Claim }) {
           void run(
             () => claimApi.setTaxInvoice(claim.id, checked),
             checked
-              ? "세금계산서·지출증빙을 받은 것으로 표시했습니다."
-              : "세금계산서·지출증빙 표시를 해제했습니다.",
+              ? "세금계산서·지출증빙을 받은 것으로 표시했어요."
+              : "세금계산서·지출증빙 표시를 해제했어요.",
           );
         }}
       />
@@ -187,7 +187,7 @@ function OverseasCheck({ claim }: { claim: Claim }) {
           const checked = value === true;
           void run(
             () => claimApi.setOverseas(claim.id, checked),
-            checked ? "해외 서비스로 표시했습니다." : "국내 서비스로 표시했습니다.",
+            checked ? "해외 서비스로 표시했어요." : "국내 서비스로 표시했어요.",
           );
         }}
       />
@@ -221,7 +221,7 @@ function CardChip({ claim }: { claim: Claim }) {
             if (next !== claim.payMethod)
               void run(
                 () => claimApi.setCard(claim.id, next),
-                `${payMethodLabel[next]}로 바꿨습니다.`,
+                `${payMethodLabel[next]}로 바꿨어요.`,
               );
           }}
         >
@@ -320,8 +320,8 @@ function PayForm({ claim, onDone }: FormProps) {
       )}
       <p className="nut-hint nut-inline-form__wide">
         {claim.prepaid
-          ? `${money(claim.amount)}을 지급 완료로 바꾸고 거래 내역에 지출로 기록합니다.`
-          : `${payMethodLabel[claim.payMethod]}로 냈으니 돌려줄 돈은 없습니다. ${money(claim.amount)}을 거래 내역에 지출로 기록합니다.`}
+          ? `${money(claim.amount)}을 지급 완료로 바꾸고 거래 내역에 지출로 기록해요.`
+          : `${payMethodLabel[claim.payMethod]}로 냈으니 돌려줄 돈은 없어요. ${money(claim.amount)}을 거래 내역에 지출로 기록해요.`}
       </p>
       <div className="nut-form-actions">
         <Button type="text" onClick={onDone}>
@@ -335,8 +335,8 @@ function PayForm({ claim, onDone }: FormProps) {
               await run(
                 () => claimApi.pay(claim.id, date, budgetNodeId, teamId),
                 claim.prepaid
-                  ? `${claim.claimant}님에게 ${money(claim.amount)} 지급을 기록했습니다.`
-                  : `${payMethodLabel[claim.payMethod]} ${money(claim.amount)} 결제를 기록했습니다.`,
+                  ? `${claim.claimant}님에게 ${money(claim.amount)} 지급을 기록했어요.`
+                  : `${payMethodLabel[claim.payMethod]} ${money(claim.amount)} 결제를 기록했어요.`,
               )
             )
               onDone();

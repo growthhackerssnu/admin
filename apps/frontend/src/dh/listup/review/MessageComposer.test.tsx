@@ -120,7 +120,6 @@ describe("message templates on the discovery draft screen", () => {
       templates,
     );
     expect(html).toContain("담당자 의도 (선택)");
-    expect(html).toContain("AI가 쓰는 부분에 반영할 의도가 있으면 적으세요");
     expect(html).toContain("지난 행사 인연");
   });
   it("blocks recording a send while the draft still needs manual input", () => {
@@ -174,7 +173,7 @@ describe("message work inside the company's center pane", () => {
     expect(html).toContain("수주 분기 미설정 · 팀장 설정 필요");
     expect(button(html, "메시지 생성")).toContain('disabled=""');
     expect(html).not.toContain("다시 불러오기");
-    const failed = markup(candidate, null, "수주 분기를 불러오지 못했습니다.");
+    const failed = markup(candidate, null, "수주 분기를 불러오지 못했어요.");
     expect(failed).not.toContain("팀장 설정 필요");
     expect(failed).toContain("다시 불러오기");
     expect(button(failed, "메시지 생성")).toContain('disabled=""');

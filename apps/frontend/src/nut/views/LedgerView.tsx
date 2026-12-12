@@ -156,7 +156,7 @@ export default function LedgerView() {
           amount: draft.amount!,
           taxClass: taxClassFor(draft.type),
         }),
-      `${draft.detail} ${money(draft.amount!)}을 기록했습니다.`,
+      `${draft.detail} ${money(draft.amount!)}을 기록했어요.`,
     );
     setSaving(false);
     if (ok)
@@ -660,12 +660,12 @@ function LedgerEditor({
           title="이 거래를 삭제할까요?"
           description={
             entry.claimId
-              ? "청구서로 지급한 거래입니다. 지우면 청구서는 '승인'으로 돌아갑니다."
-              : "지운 거래는 되돌릴 수 없습니다."
+              ? "청구서로 지급한 거래예요. 지우면 청구서는 '승인'으로 돌아가요."
+              : "지운 거래는 되돌릴 수 없어요."
           }
           onConfirm={async () => {
             if (
-              await run(() => ledgerApi.remove(entry.id), "거래를 삭제했습니다.")
+              await run(() => ledgerApi.remove(entry.id), "거래를 삭제했어요.")
             )
               onDone();
           }}
@@ -686,7 +686,7 @@ function LedgerEditor({
                   ...value,
                   ...(overseas !== undefined && overseas !== entry.overseas && { overseas }),
                 });
-              }, "거래를 고쳤습니다.")
+              }, "거래를 고쳤어요.")
             )
               onDone();
           }}

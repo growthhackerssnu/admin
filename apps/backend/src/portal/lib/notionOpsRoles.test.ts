@@ -18,8 +18,14 @@ describe("노션 직책·소속팀 ↔ 운영팀 직책", () => {
   });
 
   it("노션으로 쓸 때 짝 없는 소속팀은 남긴다", () => {
-    expect(opsRolesToNotion(["hr_lead"], ["NUT", "PR"])).toEqual({ position: "HR팀장", teams: ["NUT", "HR"] });
+    expect(opsRolesToNotion(["hr_lead"], ["기타", "PR"])).toEqual({ position: "HR팀장", teams: ["기타", "HR"] });
     expect(opsRolesToNotion([], ["DH"])).toEqual({ position: null, teams: [] });
+  });
+
+  it("회장·부회장·총무는 NUT 팀이다", () => {
+    expect(opsRolesToNotion(["president", "pr_member"], [])).toEqual({ position: "회장", teams: ["NUT", "PR"] });
+    expect(opsRolesToNotion(["treasurer"], ["NUT"])).toEqual({ position: "총무 / 내부운영팀장", teams: ["NUT"] });
+    expect(opsRolesToNotion(["hr_lead"], ["NUT"])).toEqual({ position: "HR팀장", teams: ["HR"] });
   });
 
   it("왕복하면 그대로다", () => {

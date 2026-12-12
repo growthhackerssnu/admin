@@ -11,7 +11,7 @@ const API = import.meta.env.VITE_API_BASE_URL;
 
 async function token() {
   const { data } = await supabase.auth.getSession();
-  if (!data.session) throw new Error("로그인이 필요합니다.");
+  if (!data.session) throw new Error("로그인이 필요해요.");
   return data.session.access_token;
 }
 
@@ -38,13 +38,13 @@ export function BirthdayPicker({ open, onOpenChange }: { open: boolean; onOpenCh
         body: JSON.stringify({ notionPageId }),
       });
       const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-      if (!res.ok) throw new Error(json?.error?.message ?? "저장하지 못했습니다.");
+      if (!res.ok) throw new Error(json?.error?.message ?? "저장하지 못했어요.");
       await refreshBirthdays();
       if (notionPageId) chooseTheme("birthday");
-      toast.success(notionPageId ? "오늘 하루 생일 테마를 켰습니다." : "지정한 생일 테마를 껐습니다.");
+      toast.success(notionPageId ? "오늘 하루 생일 테마를 켰어요." : "지정한 생일 테마를 껐어요.");
       onOpenChange(false);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "저장하지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "저장하지 못했어요.");
     } finally {
       setBusy(false);
     }

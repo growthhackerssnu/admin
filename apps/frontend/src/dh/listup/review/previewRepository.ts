@@ -28,10 +28,10 @@ export function applyCommand(
 ): ReviewData {
   const next = structuredClone(data);
   const candidate = next.candidates.find((item) => item.id === id);
-  if (!candidate) throw new Error("기업을 찾을 수 없습니다.");
+  if (!candidate) throw new Error("기업을 찾을 수 없어요.");
   if (candidate.version !== version)
     throw new Error(
-      "다른 변경이 저장되었습니다. 새로고침 후 다시 확인해주세요.",
+      "다른 변경이 저장되었어요. 새로고침 후 다시 확인해주세요.",
     );
   // 발송 뒤 상태 기록과 발송 취소는 담당자가 아니어도 팀장·관리자가 할 수 있다.
   const afterSend = command.type === "outcome" || command.type === "cancelSend";
@@ -39,20 +39,20 @@ export function applyCommand(
   if (candidate.owner && candidate.owner.id !== actor.id && !managerOutcome)
     throw new Error(
       command.type === "outcome"
-        ? "담당자와 팀장·관리자만 회신 상태를 기록할 수 있습니다."
+        ? "담당자와 팀장·관리자만 회신 상태를 기록할 수 있어요."
         : command.type === "cancelSend"
-          ? "담당자와 팀장·관리자만 발송을 취소할 수 있습니다."
-          : "다른 담당자가 검토 중입니다.",
+          ? "담당자와 팀장·관리자만 발송을 취소할 수 있어요."
+          : "다른 담당자가 검토 중이에요.",
     );
   if (command.type !== "claim" && command.type !== "retry" && !candidate.owner)
-    throw new Error("배정된 기업만 변경할 수 있습니다.");
+    throw new Error("배정된 기업만 변경할 수 있어요.");
   const invalidate = () => {
     if (candidate.draft) candidate.draft.approvedRevision = null;
   };
   switch (command.type) {
     case "claim":
       if (candidate.researchStatus !== "ready")
-        throw new Error("조사가 완료된 후 검토를 시작할 수 있습니다.");
+        throw new Error("조사가 완료된 후 검토를 시작할 수 있어요.");
       candidate.owner = actor;
       if (candidate.reviewStatus === "unreviewed")
         candidate.reviewStatus = "reviewing";
@@ -82,7 +82,7 @@ export function applyCommand(
       break;
     case "selectContact": {
       const contact = candidate.contacts?.[command.index];
-      if (!contact) throw new Error("선택한 관계자를 찾을 수 없습니다.");
+      if (!contact) throw new Error("선택한 관계자를 찾을 수 없어요.");
       candidate.recipient = contact;
       invalidate();
       break;
@@ -94,7 +94,7 @@ export function applyCommand(
         command.status === "approved" &&
         (!candidate.recipient || !validRecipient(candidate.recipient))
       )
-        throw new Error("관계자를 저장하면 승인할 수 있습니다.");
+        throw new Error("관계자를 저장하면 승인할 수 있어요.");
       candidate.reviewStatus = command.status;
       candidate.decisions.push({
         status: command.status,
@@ -131,7 +131,7 @@ export function applyCommand(
         !candidate.research
       )
         throw new Error(
-          "사람의 승인, 수신자, 수주 분기와 조사 자료가 필요합니다.",
+          "사람의 승인, 수신자, 수주 분기와 조사 자료가 필요해요.",
         );
       if (command.purpose !== undefined)
         candidate.contactPurpose = command.purpose.trim();
@@ -217,9 +217,9 @@ export function applyCommand(
       break;
     case "send":
       if (!canCopy(candidate))
-        throw new Error("현재 조사·분기·수신자와 일치하는 초안이 필요합니다.");
+        throw new Error("현재 조사·분기·수신자와 일치하는 초안이 필요해요.");
       if (candidate.sent.length)
-        throw new Error("이 기업의 첫 발송은 이미 기록됐습니다.");
+        throw new Error("이 기업의 첫 발송은 이미 기록됐어요.");
       candidate.sent.push({
         id: crypto.randomUUID(),
         actor,
@@ -228,9 +228,9 @@ export function applyCommand(
       });
       break;
     case "cancelSend":
-      if (!candidate.sent.length) throw new Error("취소할 발송 기록이 없습니다.");
+      if (!candidate.sent.length) throw new Error("취소할 발송 기록이 없어요.");
       if (!canCancelSend(candidate))
-        throw new Error("회신 상태를 기록한 뒤에는 발송을 취소할 수 없습니다.");
+        throw new Error("회신 상태를 기록한 뒤에는 발송을 취소할 수 없어요.");
       candidate.sent = [];
       candidate.outcomeStatus = null;
       candidate.latestOutcome = null;
@@ -238,7 +238,7 @@ export function applyCommand(
     case "outcome": {
       // 서버와 같은 전이 규칙. 발송된 작업만 기록할 수 있다.
       if (!candidate.sent.length)
-        throw new Error("발송된 작업의 결과만 기록할 수 있습니다.");
+        throw new Error("발송된 작업의 결과만 기록할 수 있어요.");
       const from = candidate.outcomeStatus ?? "pending";
       const problem = replyTransitionError(from, command);
       if (problem) throw new Error(problem);
@@ -265,7 +265,7 @@ export function applyCommand(
       break;
     case "retry":
       if (candidate.researchStatus !== "error" || !candidate.error?.retryable)
-        throw new Error("재시도할 수 있는 오류가 아닙니다.");
+        throw new Error("재시도할 수 있는 오류가 아니에요.");
       candidate.researchStatus = "queued";
       candidate.error = null;
       break;
@@ -289,7 +289,7 @@ function read(): Envelope {
     !stored.operations
   )
     throw new Error(
-      "미리보기 저장 자료를 읽을 수 없습니다. 브라우저의 해당 미리보기 데이터를 확인해주세요.",
+      "미리보기 저장 자료를 읽을 수 없어요. 브라우저의 해당 미리보기 데이터를 확인해주세요.",
     );
   if (stored.data.currentRound === undefined) stored.data.currentRound = initialReviewData().currentRound;
   return stored;
@@ -301,13 +301,13 @@ async function mutate(
 ) {
   if (!navigator.locks)
     throw new Error(
-      "이 브라우저에서는 미리보기 동시 저장을 지원하지 않습니다.",
+      "이 브라우저에서는 미리보기 동시 저장을 지원하지 않아요.",
     );
   return navigator.locks.request(storageKey, () => {
     const envelope = read();
     if (envelope.operations[key]) {
       if (envelope.operations[key] !== signature)
-        throw new Error("다른 작업에 같은 요청 키를 사용할 수 없습니다.");
+        throw new Error("다른 작업에 같은 요청 키를 사용할 수 없어요.");
       return envelope.data;
     }
     const data = update(envelope.data);

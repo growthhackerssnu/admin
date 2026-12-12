@@ -8,7 +8,7 @@ import { Clock } from "lucide-react";
 import { MessageDraftEditor } from "./MessageDraftEditor";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { useAlignedScroll } from "@/design-system/use-aligned-scroll";
@@ -109,20 +109,20 @@ export function MessageComposer({
   const cancelSend = async () => {
     if (
       await confirm(
-        `${candidate.name}의 발송 완료 기록을 취소할까요? 발송 전 상태로 돌아가고, 실제로 보냈다면 다시 발송 완료를 기록해야 합니다.`,
+        `${candidate.name}의 발송 완료 기록을 취소할까요? 발송 전 상태로 돌아가고, 실제로 보냈다면 다시 발송 완료를 기록해야 해요.`,
         "발송 기록 취소",
         "발송 기록 취소",
       )
     )
       if (await change(candidate, { type: "cancelSend" }))
-        setNotice("발송 기록을 취소했습니다. 발송 전 상태로 돌아갔습니다.");
+        setNotice("발송 기록을 취소했어요. 발송 전 상태로 돌아갔어요.");
   };
   const copy = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      setNotice("복사했습니다.");
+      setNotice("복사했어요.");
     } catch {
-      setNotice("복사하지 못했습니다. 내용을 직접 선택해주세요.");
+      setNotice("복사하지 못했어요. 내용을 직접 선택해주세요.");
     }
   };
   const generate = async () => {
@@ -183,7 +183,7 @@ export function MessageComposer({
               </div>}
               {candidate.draft && !current && (
                 <p className="uw-message-warning" role="status">
-                  분기·수신자 또는 조사 자료가 변경되었습니다. 다시
+                  분기·수신자 또는 조사 자료가 변경되었어요. 다시
                   생성해주세요.
                 </p>
               )}
@@ -206,13 +206,8 @@ export function MessageComposer({
                       maxLength={2000}
                       value={intent}
                       readOnly={locked}
-                      aria-describedby="uw-message-intent-help"
                       onChange={(event) => setIntent(event.target.value)}
                     />
-                    <FieldDescription id="uw-message-intent-help">
-                      AI가 쓰는 부분에 반영할 의도가 있으면 적으세요. 메시지를
-                      생성할 때 함께 저장됩니다.
-                    </FieldDescription>
                   </Field>
                 </div>
               )}
@@ -338,7 +333,7 @@ export function MessageComposer({
                       body,
                     })
                   )
-                    setNotice("수정 내용을 저장했습니다.");
+                    setNotice("수정 내용을 저장했어요.");
                 }}
               >
                 수정 저장
@@ -385,7 +380,7 @@ export function MessageComposer({
                   )}
                   {candidate.scheduledSend?.status === "failed" && (
                     <span className="mc-scheduled mc-scheduled--failed" role="alert">
-                      예약 메일을 보내지 않았습니다 · {candidate.scheduledSend.error}
+                      예약 메일을 보내지 않았어요 · {candidate.scheduledSend.error}
                     </span>
                   )}
                   {candidate.recipient?.channel === "email" && (!candidate.scheduledSend || candidate.scheduledSend.status === "failed") && (
@@ -401,7 +396,7 @@ export function MessageComposer({
                       onClick={async () => {
                         if (
                           await confirm(
-                            `${candidate.recipient?.name ?? ""} <${candidate.recipient?.address ?? ""}>에게 admin@ghsnu.com으로 보냅니다. 이번 분기 학회소개서가 올라가 있으면 첨부합니다.`,
+                            `${candidate.recipient?.name ?? ""} <${candidate.recipient?.address ?? ""}>에게 admin@ghsnu.com으로 보내요. 이번 분기 학회소개서가 올라가 있으면 첨부해요.`,
                             "메일 보내기",
                             "보내기",
                           )
@@ -419,7 +414,7 @@ export function MessageComposer({
                     onClick={async () => {
                       if (
                         await confirm(
-                          "외부 채널에서 실제 전송을 마쳤나요? 완료를 기록하면 첫 발송 상태로 저장됩니다.",
+                          "외부 채널에서 실제 전송을 마쳤나요? 완료를 기록하면 첫 발송 상태로 저장돼요.",
                           "발송 완료 기록",
                           "완료 기록",
                         )

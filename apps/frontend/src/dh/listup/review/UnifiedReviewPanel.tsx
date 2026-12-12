@@ -133,8 +133,8 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
             onClick={async () => {
               const prepared = decided || Boolean(candidate.outreachId);
               const text = prepared
-                ? "이 기업을 미배정으로 돌려놓을까요? 준비한 수신자·메시지는 그대로 남고, 다음 배정 때 가장 먼저 다른 팀원에게 넘어갑니다. 예약 발송이 있으면 취소됩니다."
-                : "이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있습니다.";
+                ? "이 기업을 미배정으로 돌려놓을까요? 준비한 수신자·메시지는 그대로 남고, 다음 배정 때 가장 먼저 다른 팀원에게 넘어가요. 예약 발송이 있으면 취소돼요."
+                : "이 기업을 미배정 큐로 돌려놓을까요? 다른 팀원에게 다시 배정될 수 있어요.";
               if (await askUnassign(text, "미배정으로 돌리기", "돌려놓기")) void change(candidate, { type: "unassign" });
             }}>
             미배정으로 돌리기
@@ -171,11 +171,9 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
   );
 }
 
-function Details({ candidate, onClose }: { candidate: Candidate; onClose: () => void }) {
-  const scrollRef = useAlignedScroll();
-  return <aside className="uw-details" aria-label="기업 정보">
-    <header className="uw-pane-head"><h2>기업 정보</h2><WorkspaceIconButton icon="close" label="기업 정보 닫기" onClick={onClose} /></header>
-    <div ref={scrollRef} className="uw-details-scroll">
+/** 기업 조사·출처·관계자·수집 정보. 검토 화면 오른쪽 칸과 대협 설정의 검토 큐 목록 모달이 같이 쓴다. .uw-details 안에 둔다. */
+export function CandidateFacts({ candidate }: { candidate: Candidate }) {
+  return <>
       {candidate.research && <><section><h3>기업 조사</h3>{candidate.research.facts.map((fact) => <div className="uw-fact" key={fact.title}><small>{fact.title}</small>{fact.text.includes("\n")
         ? <ul>{fact.text.split("\n").map((item) => <li key={item}>{item}</li>)}</ul> : <p>{fact.text}</p>}</div>)}
         {candidate.research.ideas.length > 0 && <div className="uw-fact"><small>협업 아이디어</small>{candidate.research.ideas.map((idea) => <p key={idea.title}>{idea.title}</p>)}</div>}</section>
@@ -184,6 +182,15 @@ function Details({ candidate, onClose }: { candidate: Candidate; onClose: () => 
         {candidate.recipient.channel === "linkedin" ? <a href={safeUrl(candidate.recipient.address)} target="_blank" rel="noopener noreferrer">프로필 열기</a> : <p>{candidate.recipient.address}</p>}</section>}
       <section><h3>수집·조사 정보</h3><p>{candidate.source} · {new Date(candidate.discoveredAt).toLocaleDateString("ko-KR")}</p>
         {safeUrl(candidate.sourceUrl) && <a href={safeUrl(candidate.sourceUrl)} target="_blank" rel="noopener noreferrer">발견 원문</a>}</section>
+  </>;
+}
+
+function Details({ candidate, onClose }: { candidate: Candidate; onClose: () => void }) {
+  const scrollRef = useAlignedScroll();
+  return <aside className="uw-details" aria-label="기업 정보">
+    <header className="uw-pane-head"><h2>기업 정보</h2><WorkspaceIconButton icon="close" label="기업 정보 닫기" onClick={onClose} /></header>
+    <div ref={scrollRef} className="uw-details-scroll">
+      <CandidateFacts candidate={candidate} />
     </div>
   </aside>;
 }
@@ -259,17 +266,17 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
               {compact && <WorkspaceIconButton icon="close" label="목록 닫기" onClick={() => setQueueOpen(false)} />}
             </div></div>
               {searchOpen && <InputGroup className="uw-search"><InputGroupAddon><Search size={15} /></InputGroupAddon><InputGroupInput autoFocus aria-label="기업명 또는 설명 검색" placeholder="기업명 또는 설명 검색" value={query} onChange={(e) => { setStickyId(null); setQuery(e.target.value); }} /></InputGroup>}</div>
-            <div ref={queueScrollRef} className="uw-items">{visible.map((candidate) => <button className="uw-item" type="button" key={candidate.id} aria-current={focused?.id === candidate.id} onClick={() => { onSelect(candidate.id); if (compact) setQueueOpen(false); }}>
+            <div ref={queueScrollRef} className="uw-items">{visible.map((candidate) => <button className="uw-item" data-nav-row type="button" key={candidate.id} aria-current={focused?.id === candidate.id} onClick={() => { onSelect(candidate.id); if (compact) setQueueOpen(false); }}>
               <span className="uw-item-head"><strong>{candidate.name}</strong>{candidate.resend && <WorkspaceStatus>재전송</WorkspaceStatus>}<StatusBadge candidate={candidate} /></span>
               <span className="uw-item-meta"><span className="uw-item-summary" title={candidate.summary}>{candidate.summary}</span>
                 {owner === "all" && <small className="uw-item-owner">{candidate.owner ? <PersonName name={candidate.owner.name} photo={candidate.owner.photo} size={16} /> : "미배정"}</small>}</span></button>)}
-              {loadingRest && owner === "all" && <p className="uw-empty" role="status">다른 담당자의 기업을 불러오는 중…</p>}
+              {loadingRest && owner === "all" && <LoadingScreen inline />}
               {!visible.length && !(loadingRest && owner === "all") && <p className="uw-empty">{candidates.length === 0 && !loadingRest
-                ? "아직 수집된 기업이 없어요. 수집·조사가 완료되면 이 목록에 표시돼요."
+                ? "아직 수집된 기업이 없어요."
                 : owner === "mine" && !candidates.some((candidate) => candidate.owner?.id === actor.id)
-                  ? "내게 배정된 기업이 없어요. 전체 담당 필터에서 다른 기업을 볼 수 있어요."
+                  ? "내게 배정된 기업이 없어요."
                   : status === "in_review"
-                    ? "검토 중인 기업이 없어요. 상태 필터를 '전체 단계'로 바꾸면 판단을 마친 기업도 볼 수 있어요."
+                    ? "검토 중인 기업이 없어요."
                     : "조건에 맞는 기업이 없어요."}</p>}</div>
           </aside>
   );

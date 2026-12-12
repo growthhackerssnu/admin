@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import {
   BoldIcon,
   CheckIcon,
@@ -146,7 +147,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
       .catch((e: unknown) => {
         const conflict = e instanceof ApiClientError && e.code === "CONFLICT";
         setSaveState(conflict ? "conflict" : "error");
-        setSaveError(e instanceof ApiClientError ? e.message : "저장하지 못했습니다.");
+        setSaveError(e instanceof ApiClientError ? e.message : "저장하지 못했어요.");
         throw e;
       })
       .finally(() => {
@@ -215,7 +216,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
         const link = att.contentType.startsWith("image/") ? `![${att.name}](att:${att.id})` : `[${att.name}](att:${att.id})`;
         apply(() => ({ text: `${link}\n` }));
       } catch (e) {
-        toast.error(e instanceof ApiClientError ? e.message : `${file.name}을 올리지 못했습니다.`);
+        toast.error(e instanceof ApiClientError ? e.message : `${file.name}을 올리지 못했어요.`);
       } finally {
         setUploading((n) => n - 1);
       }
@@ -230,7 +231,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
       setAttachments((list) => [...list, att]);
       return att;
     } catch (e) {
-      toast.error(e instanceof ApiClientError ? e.message : `${file.name}을 올리지 못했습니다.`);
+      toast.error(e instanceof ApiClientError ? e.message : `${file.name}을 올리지 못했어요.`);
       return null;
     } finally {
       setUploading((n) => n - 1);
@@ -262,7 +263,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
       download(await previewToDocx(title, preview.current), `${filename}.docx`);
     } catch (e) {
       console.error(e);
-      toast.error(".docx를 만들지 못했습니다. .md나 인쇄로 받아 주세요.");
+      toast.error(".docx를 만들지 못했어요. .md나 인쇄로 받아 주세요.");
     } finally {
       setBusy(undefined);
     }
@@ -293,7 +294,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
       const { webViewLink } = await uploadQuestDriveFile(draft.id, token);
       toast.success(
         <span>
-          드라이브에 올렸습니다.{" "}
+          드라이브에 올렸어요.{" "}
           <a href={webViewLink} target="_blank" rel="noreferrer">
             열기
           </a>
@@ -302,7 +303,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
       );
     } catch (e) {
       // 403이면 서버가 "드라이브 편집 권한이 없어 내려받아 직접 올려 주세요."를 준다.
-      toast.warning(e instanceof ApiClientError ? e.message : "드라이브에 올리지 못했습니다. 내려받아 직접 올려 주세요.", { duration: 6000 });
+      toast.warning(e instanceof ApiClientError ? e.message : "드라이브에 올리지 못했어요. 내려받아 직접 올려 주세요.", { duration: 6000 });
     } finally {
       setBusy(undefined);
     }
@@ -313,7 +314,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
       await deleteQuestDraft(draft.id, token);
       onDeleted();
     } catch (e) {
-      toast.error(e instanceof ApiClientError ? e.message : "지우지 못했습니다.");
+      toast.error(e instanceof ApiClientError ? e.message : "지우지 못했어요.");
     }
   }
 
@@ -385,7 +386,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
             </DropdownMenu>
             {canEdit && (
               <>
-                <Tip title="서비스 계정에 HR 폴더 편집 권한이 있을 때만 됩니다. 없으면 내려받아 직접 올려 주세요.">
+                <Tip title="서비스 계정에 HR 폴더 편집 권한이 있을 때만 돼요. 없으면 내려받아 직접 올려 주세요.">
                   <Button icon={<CloudUploadIcon size="1em" />} loading={busy === "drive"} onClick={() => void toDrive()}>
                     {draft.driveFileId ? "드라이브 다시 올리기" : "드라이브에 올리기"}
                   </Button>
@@ -402,7 +403,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
                 </Button>
                 <ConfirmDialog
                   title="이 퀘스트를 삭제할까요?"
-                  description="첨부 파일도 같이 삭제합니다."
+                  description="첨부 파일도 같이 삭제해요."
                   okText="삭제"
                   danger
                   onConfirm={() => remove()}
@@ -439,12 +440,9 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
             <section className="quest-editor-pane" aria-label="본문">
               <div className="quest-editor-toolbar" role="toolbar" aria-label="편집 방식">
                 {modeSwitch}
-                <span className="quest-editor-hint">
-                  <kbd>/</kbd> 블록 메뉴 · <kbd>Tab</kbd> 들여쓰기 · 그림은 붙여넣기·끌어 놓기로도 올라갑니다
-                </span>
               </div>
               <div className="quest-editor-preview">
-                <Suspense fallback={<Spinner />}>
+                <Suspense fallback={<LoadingScreen inline />}>
                   <QuestBodyEditor
                     body={body}
                     version={editorVersion}
@@ -501,14 +499,13 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
                     }}
                   />
                 </label>
-                <span className="quest-editor-hint">그림은 붙여넣기·끌어 놓기로도 올라갑니다</span>
               </div>
               <textarea
                 ref={textarea}
                 className="quest-editor-input"
                 value={body}
                 spellCheck={false}
-                placeholder="마크다운으로 씁니다. # 제목, **굵게**, - 목록, | 표 |, ```코드```"
+                placeholder="마크다운으로 써요. # 제목, **굵게**, - 목록, | 표 |, ```코드```"
                 onChange={(e) => edit({ body: e.target.value })}
                 onPaste={onPaste}
                 onDrop={onDrop}
@@ -545,9 +542,6 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
                 </div>
               </div>
               <div className="quest-editor-preview">
-                {!refSame.length && refAll.length > 0 && (
-                  <p className="quest-ref-hint">같은 트랙·유형 자료가 없어 같은 단계의 이전 기수 자료를 보여 줍니다.</p>
-                )}
                 {refItem ? <QuestMarkdownView item={refItem} token={token} /> : <p className="quest-ref-hint">{draft.stage} 단계의 이전 기수 최종본이 없어요.</p>}
               </div>
             </section>

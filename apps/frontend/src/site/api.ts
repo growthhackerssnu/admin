@@ -39,7 +39,7 @@ async function send(path: string, init?: RequestInit) {
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok)
-    throw new Error(payload?.error?.message ?? "홈페이지 내용을 불러오지 못했습니다.");
+    throw new Error(payload?.error?.message ?? "홈페이지 내용을 불러오지 못했어요.");
   return payload;
 }
 
@@ -99,8 +99,9 @@ export type ProjectRequest = {
   note?: string;
 };
 
-export const fetchProjectRequests = async (): Promise<ProjectRequest[]> =>
-  (await send("/project-requests")).data.requests;
+// canReview: 승인·반려할 수 있는 사람(관리자·PR 팀장)인지. PR 팀원은 목록만 본다.
+export const fetchProjectRequests = async (): Promise<{ requests: ProjectRequest[]; canReview: boolean }> =>
+  (await send("/project-requests")).data;
 export const reviewProjectRequest = async (
   id: string,
   action: "approve" | "reject",
@@ -110,8 +111,8 @@ export const reviewProjectRequest = async (
 
 // /pr 편집기에서 직접 올리는 이미지(백엔드 src/pr/siteImages.ts). 진행률을 보이려고 fetch 대신 XHR.
 export async function uploadSiteImage(file: File, kind: "thumbnail" | "body", onProgress?: (percent: number) => void): Promise<string> {
-  if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) throw new Error("PNG·JPG·WEBP·GIF 이미지만 올릴 수 있습니다.");
-  if (file.size > 10 * 1024 * 1024) throw new Error("이미지는 10MB까지 올릴 수 있습니다.");
+  if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) throw new Error("PNG·JPG·WEBP·GIF 이미지만 올릴 수 있어요.");
+  if (file.size > 10 * 1024 * 1024) throw new Error("이미지는 10MB까지 올릴 수 있어요.");
   const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined;
   const form = new FormData();
   form.append("file", file);
@@ -129,9 +130,9 @@ export async function uploadSiteImage(file: File, kind: "thumbnail" | "body", on
         }
       })();
       if (xhr.status >= 200 && xhr.status < 300 && payload?.data?.url) resolve(payload.data.url);
-      else reject(new Error(payload?.error?.message ?? "이미지를 올리지 못했습니다."));
+      else reject(new Error(payload?.error?.message ?? "이미지를 올리지 못했어요."));
     };
-    xhr.onerror = () => reject(new Error("이미지를 올리지 못했습니다. 연결을 확인하세요."));
+    xhr.onerror = () => reject(new Error("이미지를 올리지 못했어요. 연결을 확인하세요."));
     xhr.send(form);
   });
 }
@@ -139,15 +140,15 @@ export async function uploadSiteImage(file: File, kind: "thumbnail" | "body", on
 // 내려받기 파일(PDF). 서버가 site-files 버킷에 서명된 업로드 주소를 만들고(백엔드 site/files), 파일은 여기서 바로 올린다
 // (50MB짜리가 Cloud Run 요청 크기 제한에 걸리지 않게).
 export async function uploadSiteFile(file: File): Promise<string> {
-  if (file.type !== "application/pdf") throw new Error("PDF 파일만 올릴 수 있습니다.");
-  if (file.size > 50 * 1024 * 1024) throw new Error("파일은 50MB까지 올릴 수 있습니다.");
+  if (file.type !== "application/pdf") throw new Error("PDF 파일만 올릴 수 있어요.");
+  if (file.size > 50 * 1024 * 1024) throw new Error("파일은 50MB까지 올릴 수 있어요.");
   const { data } = await send("/files", {
     method: "POST",
     body: JSON.stringify({ name: file.name, type: file.type, size: file.size }),
   });
   const { bucket, path, token, publicUrl } = data as { bucket: string; path: string; token: string; publicUrl: string };
   const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(path, token, file, { contentType: file.type });
-  if (error) throw new Error(`파일을 올리지 못했습니다: ${error.message}`);
+  if (error) throw new Error(`파일을 올리지 못했어요: ${error.message}`);
   return publicUrl;
 }
 

@@ -36,7 +36,7 @@ export default function OverviewView({
           <strong><LiveNumber>{money(data.carriedCash?.amount ?? data.currentCash)}</LiveNumber></strong>
           {data.carriedCash && (
             <small>
-              아직 시작 전인 반기라 {data.carriedCash.label} 잔액을 보여줍니다
+              아직 시작 전인 반기라 {data.carriedCash.label} 잔액을 보여줘요
             </small>
           )}
         </div>
@@ -81,9 +81,12 @@ export default function OverviewView({
         <section className="nut-panel" aria-labelledby="todo-title">
           <header className="nut-panel__head">
             <h2 id="todo-title">{manage ? "처리할 청구서" : "내 청구서"}</h2>
-            <Button type="link" onClick={() => onOpen("claims")}>
-              청구서로 가기
-            </Button>
+            {/* 청구서 탭은 총무·admin만 있다. 다른 사람에게는 갈 곳이 없어 링크를 숨긴다. */}
+            {manage && (
+              <Button type="link" onClick={() => onOpen("claims")}>
+                청구서로 가기
+              </Button>
+            )}
           </header>
           {pending.length === 0 ? (
             <p className="nut-empty">
@@ -93,13 +96,9 @@ export default function OverviewView({
             </p>
           ) : (
             <ul className="nut-list">
-              {pending.slice(0, 6).map((claim) => (
-                <li key={claim.id}>
-                  <button
-                    type="button"
-                    className="nut-list__row nut-list__link"
-                    onClick={() => onOpen("claims")}
-                  >
+              {pending.slice(0, 6).map((claim) => {
+                const row = (
+                  <>
                     <div>
                       <strong>{claim.detail}</strong>
                       <span>
@@ -113,9 +112,20 @@ export default function OverviewView({
                         {statusLabel[claim.status]}
                       </WorkspaceStatus>
                     </div>
-                  </button>
-                </li>
-              ))}
+                  </>
+                );
+                return (
+                  <li key={claim.id}>
+                    {manage ? (
+                      <button type="button" className="nut-list__row nut-list__link" onClick={() => onOpen("claims")}>
+                        {row}
+                      </button>
+                    ) : (
+                      <div className="nut-list__row">{row}</div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

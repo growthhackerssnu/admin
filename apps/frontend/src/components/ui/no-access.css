@@ -11,9 +11,9 @@
 }
 .no-access h1 {
   margin: 4px 0 0;
-  font-size: 20px;
+  font-size: var(--ds-type-headline-5);
 }
 .no-access p {
   margin: 0 0 8px;
-  color: var(--ds-text-muted, #888);
+  color: var(--ds-gray-600);
 }

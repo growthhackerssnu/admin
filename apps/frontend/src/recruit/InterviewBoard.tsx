@@ -1,12 +1,11 @@
 import { TrackTag } from "@/components/ui/track-tag";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlusIcon, PlusIcon, SparklesIcon, Trash2Icon, XIcon } from "lucide-react";
+import { CalendarPlusIcon, PlusIcon, SparklesIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { PersonName, RoundAvatar } from "@/components/ui/person-avatar";
 import { PersonSelect, type PersonOption } from "@/components/ui/person-select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChipPicker, type ChipOption } from "@/projects/components/ChipPicker";
 import {
@@ -74,7 +73,7 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
       );
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "일정을 옮기지 못했습니다."));
+      toast.error(errorText(e, "일정을 옮기지 못했어요."));
     }
   }
 
@@ -82,9 +81,9 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
     const row = dragging;
     setDragging(undefined);
     if (!row) return;
-    if (row.track && row.track !== track) return void toast.error(`${row.name}님은 ${row.track} 지원자라 ${track} 면접실에 넣을 수 없습니다.`);
+    if (row.track && row.track !== track) return void toast.error(`${row.name}님은 ${row.track} 지원자라 ${track} 면접실에 넣을 수 없어요.`);
     const start = `${day.date}T${hm}`;
-    if (toMin(addMin(start, SLOT_MIN)) > toMin(`${day.date}T${day.to}`)) return void toast.error("그 날 면접 시간대를 넘어갑니다.");
+    if (toMin(addMin(start, SLOT_MIN)) > toMin(`${day.date}T${day.to}`)) return void toast.error("그 날 면접 시간대를 넘어가요.");
     void move(row, start);
   }
 
@@ -97,12 +96,12 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
     try {
       const result = await autoRecruitInterviews(apply, token);
       if (apply) {
-        toast.success(`${result.assigned.length}명을 배정했습니다.`);
+        toast.success(`${result.assigned.length}명을 배정했어요.`);
         setAuto(undefined);
         onSaved();
       } else setAuto(result);
     } catch (e) {
-      toast.error(errorText(e, "자동 배정을 하지 못했습니다."));
+      toast.error(errorText(e, "자동 배정을 하지 못했어요."));
     } finally {
       setBusy(false);
     }
@@ -139,12 +138,11 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
           {tray.map((r) => (
             <Card key={r.id} row={r} draggable onDrag={setDragging} onOpen={() => setOpenId(r.id)} people={people} compact />
           ))}
-          {!tray.length && <span className="recruit-sub">모두 배정했습니다. 카드를 여기로 끌면 일정에서 뺍니다.</span>}
         </div>
       )}
 
       {!days.length ? (
-        <p className="recruit-sub">{editable ? "위에서 면접 날짜와 시간대를 먼저 정하세요." : "HR 팀장이 아직 면접 날짜를 정하지 않았습니다."}</p>
+        <p className="recruit-sub">{editable ? "위에서 면접 날짜와 시간대를 먼저 정하세요." : "HR 팀장이 아직 면접 날짜를 정하지 않았어요."}</p>
       ) : (
         <div className="ib__scroll">
           <div className="ib__grid" style={{ gridTemplateColumns: `48px repeat(${days.length}, minmax(260px, 1fr))` }}>
@@ -216,8 +214,8 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
         </div>
       )}
 
-      <Sheet open={!!open} onOpenChange={(next) => !next && setOpenId(undefined)}>
-        <SheetContent side="right" className="ib-sheet" aria-describedby={undefined}>
+      <Dialog open={!!open} onOpenChange={(next) => !next && setOpenId(undefined)}>
+        <DialogContent className="recruit-review-sheet is-md" aria-describedby={undefined}>
           {open && (
             <CardDetail
               key={open.id}
@@ -230,8 +228,8 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
               onClose={() => setOpenId(undefined)}
             />
           )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!auto} onOpenChange={(next) => !next && setAuto(undefined)}>
         <DialogContent className="ib-auto">
@@ -240,9 +238,6 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
           </DialogHeader>
           {auto && (
             <>
-              <p className="recruit-sub">
-                이미 정한 일정·면접관은 그대로 두고 빈 곳만 채웁니다. 가능한 시간이 좁은 지원자부터, 면접을 적게 맡은 사람부터 넣습니다.
-              </p>
               <ul className="ib-auto__list">
                 {auto.assigned.map((a) => {
                   const r = rows.find((x) => x.id === a.id);
@@ -254,8 +249,8 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
                       </span>{" "}
                       <span className="ib-auto__panel">
                         {ROLES.map((role) => (
-                          <span key={role.key} title={role.label}>
-                            {role.label} {name(a.panel[role.key])}
+                          <span key={role.key} title={`${role.label} ${name(a.panel[role.key])}`}>
+                            {role.label} <PersonName name={name(a.panel[role.key])} photo={people.get(a.panel[role.key])?.photo} size={18} />
                           </span>
                         ))}
                       </span>
@@ -332,7 +327,8 @@ function Card({
       )}
       {!compact && issues.length > 0 && (
         <span className="ib-card__issue">
-          ⚠ {issues[0]}
+          <TriangleAlertIcon className="ai-flag__icon" aria-hidden />
+          {issues[0]}
           {issues.length > 1 ? ` 외 ${issues.length - 1}` : ""}
         </span>
       )}
@@ -386,7 +382,7 @@ function CardDetail({
       await saveRecruitInterview(row.id, { startsAt: row.schedule?.startsAt ?? null, ...panel }, token);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "면접관을 저장하지 못했습니다."));
+      toast.error(errorText(e, "면접관을 저장하지 못했어요."));
     }
   }
   async function setExcluded(ids: string[]) {
@@ -394,7 +390,7 @@ function CardDetail({
       await saveRecruitAvailability([{ applicantId: row.id, excluded: ids }], token);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "저장하지 못했습니다."));
+      toast.error(errorText(e, "저장하지 못했어요."));
     }
   }
   const chipOptions: ChipOption[] = board.interviewers.map((m) => ({
@@ -405,11 +401,11 @@ function CardDetail({
 
   return (
     <>
-      <SheetHeader>
-        <SheetTitle>
+      <DialogHeader>
+        <DialogTitle>
           {row.name} <TrackTag className="ml-2">{row.track ?? "?"}</TrackTag>
-        </SheetTitle>
-      </SheetHeader>
+        </DialogTitle>
+      </DialogHeader>
       <div className="ib-sheet__body">
         <p>
           {start ? (
@@ -422,7 +418,7 @@ function CardDetail({
               </span>
             </>
           ) : (
-            <span className="recruit-sub">아직 일정이 없어요. 미배정 카드를 시간표로 끌어 놓으세요.</span>
+            <span className="recruit-sub">아직 일정이 없어요.</span>
           )}
         </p>
         {issues.length > 0 && (
@@ -452,13 +448,17 @@ function CardDetail({
         {editable ? (
           <ChipPicker options={chipOptions} value={row.excluded} onChange={(ids) => void setExcluded(ids)} placeholder="지원자를 아는 학회원" />
         ) : (
-          <span className="recruit-sub">{row.excluded.map(name).join(", ") || "없음"}</span>
+          <span className="ib-sheet__people">
+            {row.excluded.length
+              ? row.excluded.map((id) => <PersonName key={id} name={name(id)} photo={board.interviewers.find((m) => m.id === id)?.photo} />)
+              : <span className="recruit-sub">없음</span>}
+          </span>
         )}
         <a className="ib-sheet__score" href={`?tab=interview&iview=applicants&a=${row.id}`}>
           면접 채점 열기 →
         </a>
         <p className="recruit-sub">
-          지원자 가능 시간: {row.availability ? `${row.availability.length}칸(30분)` : "모름(아무 때나)"} — "가능 시간" 탭에서 고칩니다.
+          지원자 가능 시간: {row.availability ? `${row.availability.length}칸(30분)` : "모름(아무 때나)"}
         </p>
         {editable && start && (
           <Button
@@ -467,7 +467,7 @@ function CardDetail({
                 row.id,
                 { startsAt: null, lead: row.schedule?.leadId ?? null, da: row.schedule?.daId ?? null, ds: row.schedule?.dsId ?? null, staff: row.schedule?.staffId ?? null },
                 token,
-              ).catch((e) => toast.error(errorText(e, "일정을 빼지 못했습니다.")));
+              ).catch((e) => toast.error(errorText(e, "일정을 빼지 못했어요.")));
               onSaved();
               onClose();
             }}
@@ -488,11 +488,11 @@ function PlanEditor({ days, token, onSaved }: { days: RecruitDay[]; token: strin
   async function save() {
     try {
       await saveRecruitPlan(draft, token);
-      toast.success("면접 날짜를 저장했습니다.");
+      toast.success("면접 날짜를 저장했어요.");
       setOpen(false);
       onSaved();
     } catch (e) {
-      toast.error(errorText(e, "면접 날짜를 저장하지 못했습니다."));
+      toast.error(errorText(e, "면접 날짜를 저장하지 못했어요."));
     }
   }
   if (!open)

@@ -8,12 +8,15 @@ import {
   useLocation,
 } from "react-router-dom";
 import { useTheme } from "./lib/theme";
+import "./lib/shortcuts";
 import { Toaster } from "./components/ui/sonner";
 import { LoadingScreen } from "./lib/LoadingScreen";
 import { RequireApp } from "./portal/components/RequireApp";
 import { dhHref, viewOfPath } from "./dh/dhRoutes";
 import { ViewAsBar } from "./components/ui/view-as";
 import { installViewAsHeader } from "./lib/viewAs";
+import { installActivityTracking, trackPageView } from "./lib/activity";
+import { installNewVersionCheck, reloadIfNewVersion } from "./lib/newVersion";
 import { ScreenBoundary, reloadForNewVersion } from "./components/ui/screen-boundary";
 import "@dhbot/ui-shell/src/app.css";
 import "./design-system/globals.css";
@@ -128,7 +131,11 @@ function DhEntry() {
   const stray = target !== null && !["review", "messages", "collection"].includes(target) && target !== current;
   if (legacy || stray) return <Navigate to={{ pathname: href.split("?")[0], search: href.split("?")[1] ?? "", hash: location.hash }} replace />;
   // 대협 설정은 팀장만(사이드바와 같은 규칙). 다른 권한으로 보기로 바꿔도 주소가 그대로면 여기서 막는다.
-  if (current === "settings") return <RequireApp app="dhSettings"><DhReviewWorkspace /></RequireApp>;
+  // 자동 제외된 기업 탭(?section=excluded)만은 대협 팀원도 연다 — 화면은 팀원에게 그 탭만 보여준다(SettingsPage).
+  if (current === "settings") {
+    const app = new URLSearchParams(location.search).get("section") === "excluded" ? "dhExcluded" : "dhSettings";
+    return <RequireApp app={app}><DhReviewWorkspace /></RequireApp>;
+  }
   return <DhReviewWorkspace />;
 }
 
@@ -138,6 +145,8 @@ function PrefixRedirect({ from, to }: { from: string; to: string }) {
 }
 
 installViewAsHeader();
+installActivityTracking();
+installNewVersionCheck();
 
 // 새로 배포되면 열어 둔 화면이 요청하는 옛 코드 파일이 없다 — 한 번 새로고침해서 새 버전을 받는다(screen-boundary.tsx).
 window.addEventListener("vite:preloadError", (event) => {
@@ -145,7 +154,11 @@ window.addEventListener("vite:preloadError", (event) => {
 });
 
 function RoutesBoundary({ children }: { children: React.ReactNode }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    // 새 배포가 있으면 새로고침한다 — 이 조회는 새 코드가 다시 기록한다.
+    if (!reloadIfNewVersion()) trackPageView(pathname + search);
+  }, [pathname, search]);
   return <ScreenBoundary resetKey={pathname}>{children}</ScreenBoundary>;
 }
 
@@ -241,6 +254,8 @@ function Root() {
                     </RequireApp>
                   }
                 />
+                {/* 세금은 회장단·총무·admin만(roleNav TEAM_APPS.nutTax, 백엔드 nut/lib/auth.ts canSeeTax). */}
+                <Route path="/nut/tax" element={<RequireApp app="nutTax"><Nut /></RequireApp>} />
                 <Route path="/attendance" element={<Navigate to="/nut/attendance" replace />} />
                 <Route
                   path="/nut/attendance"

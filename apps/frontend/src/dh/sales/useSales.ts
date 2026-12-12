@@ -1,8 +1,16 @@
 import { useDhParams } from "@/dh/dhRoutes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useAppRole } from "@/components/ui/app-shell";
+import { useNavAccess } from "@/components/ui/use-nav-access";
 import type { Actor } from "../listup/review/contracts";
-import { SalesApi, type SalesBoard } from "./salesApi";
+import { isExternalLead, SalesApi, type SalesBoard } from "./salesApi";
+
+/** 지금 보는 사람이 관리자·대외협력 팀장인지(사이드바와 같은 /me 직책). 팀장 전용 버튼을 숨기는 데 쓴다. */
+export function useIsExternalLead() {
+  const role = useAppRole();
+  return isExternalLead(role, useNavAccess(role).opsRoles);
+}
 
 /** 수주 관리 화면 공통: 시즌(주소의 season)과 보드 데이터, 회원 목록. */
 // 탭(이번 주·파이프라인·재컨택)을 옮길 때 지난 현황을 먼저 보여주고 뒤에서 새로 받는다(빈 칸 깜빡임 방지).
@@ -30,7 +38,7 @@ export function useSales() {
       boardCache.set(season ?? "", next);
       setBoardState(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "수주 현황을 불러오지 못했습니다.");
+      setError(e instanceof Error ? e.message : "수주 현황을 불러오지 못했어요.");
     }
   }, [api, season]);
   useEffect(() => {

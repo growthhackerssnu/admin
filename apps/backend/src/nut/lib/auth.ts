@@ -1,7 +1,7 @@
 import { createGetAuthenticatedMember, getSupabaseAuthClient } from "@dhbot/auth";
 import { ApiError } from "./errors";
 import { prisma } from "@/lib/prisma";
-import { applyViewAs, memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { applyViewAs, hasOpsRole, memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 export const getAuthenticatedMember = createGetAuthenticatedMember<MemberWithOpsRoles>({
   findByEmail: (email) => prisma.member.findUnique({ where: { email }, include: memberWithOpsRoles }),
@@ -15,3 +15,14 @@ export const getAuthenticatedMember = createGetAuthenticatedMember<MemberWithOps
     deniedRole: "NUT는 admin과 acting 계정만 사용할 수 있습니다.",
   },
 });
+
+// 학회비·예산·청구서·프로젝트(/api/v1/finance/*)는 admin과 운영팀 직책이 있는 acting만 본다.
+// 직책 없는 acting(에듀세션 준회원)은 NUT에서 출석체크만 쓴다(roleNav NO_TEAM_HIDDEN과 같다).
+export function canReadFinance(member: MemberWithOpsRoles) {
+  return member.role === "admin" || member.opsRoles.length > 0;
+}
+
+// 세금(/nut/tax, /api/v1/finance/tax)은 admin·회장·부회장·총무만(roleNav TEAM_APPS.nutTax와 같다).
+export function canSeeTax(member: MemberWithOpsRoles) {
+  return member.role === "admin" || hasOpsRole(member, "president", "vice_president", "treasurer");
+}

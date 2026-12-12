@@ -1,5 +1,5 @@
 import { AppButton as Button } from "@/components/ui/app-button";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CircleAlertIcon, CircleCheckIcon, MailIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +25,8 @@ type SignupStep = "form" | "otp" | "done";
 export function Login() {
   const session = useSession();
   const navigate = useNavigate();
+  const [masterAsk, setMasterAsk] = useState(false);
+  const masterTaps = useRef<number[]>([]);
 
   const [mode, setMode] = useState<Mode>("login");
   const [step, setStep] = useState<SignupStep>("form");
@@ -68,12 +70,12 @@ export function Login() {
         });
       } catch (e) {
         setRedirecting(false);
-        setLoginError(e instanceof ApiClientError ? e.message : "계정 정보를 확인하지 못했습니다. 관리자에게 문의하세요.");
+        setLoginError(e instanceof ApiClientError ? e.message : "계정 정보를 확인하지 못했어요. 관리자에게 문의하세요.");
         // 명단에 없음(403)·서버 연결 실패 등 실제 이유를 보여준다.
         toast.error(
           e instanceof ApiClientError
             ? e.message
-            : "계정 정보를 확인하지 못했습니다. 관리자에게 문의하세요.",
+            : "계정 정보를 확인하지 못했어요. 관리자에게 문의하세요.",
         );
         // 명단에 없거나 인증이 안 될 때만 로그아웃한다. 서버 재시작·네트워크 끊김 같은 일시 오류로 세션을 버리지 않는다.
         if (e instanceof ApiClientError && e.code === "FORBIDDEN") await signOut();
@@ -124,7 +126,7 @@ export function Login() {
       setCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (e) {
       if (e instanceof ApiClientError) toast.error(e.message);
-      else toast.error("가입 신청 중 오류가 발생했습니다.");
+      else toast.error("가입 신청 중 오류가 발생했어요.");
     } finally {
       setBusy(false);
     }
@@ -144,10 +146,10 @@ export function Login() {
       setOtp("");
       setOtpError(undefined);
       setCooldown(RESEND_COOLDOWN_SECONDS);
-      toast.success("인증코드를 다시 보냈습니다.");
+      toast.success("인증코드를 다시 보냈어요.");
     } catch (e) {
       if (e instanceof ApiClientError) toast.error(e.message);
-      else toast.error("재전송 중 오류가 발생했습니다.");
+      else toast.error("재전송 중 오류가 발생했어요.");
     } finally {
       setBusy(false);
     }
@@ -169,7 +171,7 @@ export function Login() {
       } else if (e instanceof ApiClientError) {
         setOtpError(e.message);
       } else {
-        setOtpError("인증 중 오류가 발생했습니다.");
+        setOtpError("인증 중 오류가 발생했어요.");
       }
     } finally {
       setBusy(false);
@@ -182,8 +184,8 @@ export function Login() {
     try {
       await signInWithGoogle();
     } catch {
-      setLoginError("Google 로그인을 시작할 수 없습니다.");
-      toast.error("Google 로그인을 시작할 수 없습니다.");
+      setLoginError("Google 로그인을 시작할 수 없어요.");
+      toast.error("Google 로그인을 시작할 수 없어요.");
       setBusy(false);
     }
   }
@@ -196,12 +198,21 @@ export function Login() {
     );
   }
 
+  function tapForMaster() {
+    const now = Date.now();
+    masterTaps.current = masterTaps.current.filter((t) => now - t < 3000).concat(now);
+    if (masterTaps.current.length >= 5) setMasterAsk(true);
+  }
+
   return (
     <AuthStage>
       <div className="login-layout">
         {/* 왼쪽 브랜드 소개(휴대폰에선 카드 위로 올라온다) */}
         <section className="login-brand">
-          <div className="login-eyebrow">GROWTH HACKERS IN SNU</div>
+          {/* 마스터 키 칸은 숨겨 둔다: 이 줄을 빨리 다섯 번 누르면 열린다(주소창 없는 홈 화면 앱용, MasterLogin). */}
+          <div className="login-eyebrow" onClick={tapForMaster}>
+            GROWTH HACKERS IN SNU
+          </div>
           <h1>
             그로스해커스
             <br />
@@ -209,7 +220,7 @@ export function Login() {
           </h1>
           <p>
             서울대 데이터 분석 학회 Growth Hackers의 운영과 네트워킹을 위한
-            공간입니다. 기수와 이름을 확인한 학회원만 이용할 수 있어요.
+            공간이에요. 기수와 이름을 확인한 학회원만 이용할 수 있어요.
           </p>
         </section>
 
@@ -220,8 +231,8 @@ export function Login() {
             </h2>
             <p className="login-card-sub">
               {mode === "login"
-                ? "가입한 Google 계정으로 입장합니다."
-                : "기수·이름 확인 후 Google 계정으로 가입합니다."}
+                ? "가입한 Google 계정으로 입장해요."
+                : "기수·이름 확인 후 Google 계정으로 가입해요."}
             </p>
 
             <ToggleGroup
@@ -252,7 +263,7 @@ export function Login() {
                   </Alert>
                 )}
                 <p className="text-muted-foreground">
-                  이미 가입한 계정으로 Google 로그인합니다.
+                  이미 가입한 계정으로 Google 로그인해요.
                 </p>
                 <Button
                   type="primary"
@@ -263,7 +274,7 @@ export function Login() {
                 >
                   Google로 로그인
                 </Button>
-                <MasterLogin />
+                <MasterLogin forceAsk={masterAsk} />
               </div>
             )}
 
@@ -319,9 +330,9 @@ export function Login() {
               <div className="stack">
                 <Alert>
                   <MailIcon />
-                  <AlertTitle>인증코드가 발송됐습니다</AlertTitle>
+                  <AlertTitle>인증코드가 발송됐어요</AlertTitle>
                   <AlertDescription>
-                    {`그로스해커스 홈페이지에 등록된 이메일(${sentTo})로 인증코드를 보냈습니다. 메일함을 확인해 6자리 코드를 입력해주세요.`}
+                    {`그로스해커스 홈페이지에 등록된 이메일(${sentTo})로 인증코드를 보냈어요. 메일함을 확인해 6자리 코드를 입력해주세요.`}
                   </AlertDescription>
                 </Alert>
                 <form
@@ -377,7 +388,7 @@ export function Login() {
               <div className="stack">
                 <Alert variant="destructive">
                   <CircleAlertIcon />
-                  <AlertTitle>인증에 실패했습니다</AlertTitle>
+                  <AlertTitle>인증에 실패했어요</AlertTitle>
                   <AlertDescription>관리자에게 문의하세요.</AlertDescription>
                 </Alert>
                 <Button block onClick={resetSignup}>
@@ -390,7 +401,7 @@ export function Login() {
               <div className="stack">
                 <Alert>
                   <CircleCheckIcon />
-                  <AlertTitle>가입이 완료됐습니다</AlertTitle>
+                  <AlertTitle>가입이 완료됐어요</AlertTitle>
                   <AlertDescription>
                     {`${desiredEmail} 계정으로 Google 로그인해주세요.`}
                   </AlertDescription>
@@ -428,7 +439,8 @@ export function Login() {
 }
 
 // 마스터 계정: 구글 연동 없이 이 기기에 저장한 키(= Supabase 비밀번호)로 로그인한다(core.members.is_master).
-// 키가 저장된 기기에만 버튼이 보이고, 처음 한 번은 /login?master 에서 키를 넣는다. 키는 이 브라우저 localStorage에만 있다.
+// 키가 저장된 기기에만 버튼이 보이고, 처음 한 번은 /login?master 에서 키를 넣는다(주소창 없는 홈 화면 앱은
+// 로그인 화면 위 "GROWTH HACKERS IN SNU"를 빨리 다섯 번 누른다). 키는 이 브라우저 localStorage에만 있다.
 const MASTER_EMAIL = "master@gh.snu";
 const MASTER_KEY = "gh-master-key";
 function readMasterKey() {
@@ -438,18 +450,18 @@ function readMasterKey() {
     return "";
   }
 }
-function MasterLogin() {
+function MasterLogin({ forceAsk = false }: { forceAsk?: boolean }) {
   const [saved, setSaved] = useState(readMasterKey);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const asking = !saved && new URLSearchParams(window.location.search).has("master");
+  const asking = !saved && (forceAsk || new URLSearchParams(window.location.search).has("master"));
   if (!saved && !asking) return null;
   async function login(key: string) {
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email: MASTER_EMAIL, password: key });
     setBusy(false);
     if (error) {
-      toast.error("마스터 키가 맞지 않습니다.");
+      toast.error("마스터 키가 맞지 않아요.");
       // 저장된 키가 틀렸으면(키를 바꾼 뒤 등) 지우고 다시 넣게 한다.
       try {
         localStorage.removeItem(MASTER_KEY);

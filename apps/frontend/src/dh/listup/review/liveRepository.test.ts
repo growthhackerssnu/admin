@@ -327,8 +327,8 @@ describe("discovery generation in the fixed acquisition quarter", () => {
     currentFailure = true;
     const data = await repository.refreshRound();
     expect(data.candidates).toHaveLength(1);
-    expect(data.roundError).toContain("불러오지 못했습니다");
-    await expect(repository.execute(row.id, 1, { type: "generate" }, "generate-1")).rejects.toThrow("불러오지 못했습니다");
+    expect(data.roundError).toContain("불러오지 못했어요");
+    await expect(repository.execute(row.id, 1, { type: "generate" }, "generate-1")).rejects.toThrow("불러오지 못했어요");
     expect(preparations).toHaveLength(0);
   });
   it("refreshes read-only flags after a round closes during generation", async () => {

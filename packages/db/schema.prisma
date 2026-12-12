@@ -3,16 +3,15 @@
 // 이 파일이 DB 구조의 유일한 소스다. 마이그레이션도, apps/backend가 쓰는 Prisma
 // Client도 이 파일 하나에서 나온다. 규칙: docs/db/conventions.md §7
 //
-// 스키마 경계 (§2, §3):
-//   core — 세 앱이 공유하는 신원·회원 데이터. 소유자는 portal.
-//   dh   — 대협봇 업무 데이터. 소유자는 dh. 다른 앱은 접근하지 않는다.
-//   ghbot — GH Bot 접근 토큰. 소유자는 portal.
-//   pr   — PR팀 홈페이지(ghsnu.com 복제본) 내용. 소유자는 pr.
-//   geo  — AI 검색(GEO) 노출 측정: AI 답변에 GH가 나오는지. 소유자는 pr. 쓰기는 import 스크립트뿐.
-//   hr   — 그핵드인 업무 데이터. 소유자는 hr. edit_requests/people_cache 2개
-//          (DB_SCHEMA_HR.md 참고). 다른 앱은 접근하지 않는다.
+// 스키마 경계 (§2, §3): 쓰기와 구조 변경은 소유 영역만. 읽기는 어느 영역이든 된다.
+//   core  — 모두가 공유하는 신원·회원 데이터. 소유자는 portal.
+//   dh    — 대협봇 업무 데이터. 소유자는 dh.
+//   hr    — 그핵드인·퀘스트·지원자 검토. 소유자는 hr.
+//   nut   — NUT 재무·출석. 소유자는 nut.
+//   pr    — PR팀 홈페이지(ghsnu.com 복제본) 내용. 소유자는 pr.
+//   geo   — AI 검색(GEO) 노출 측정: AI 답변에 GH가 나오는지. 소유자는 pr. 쓰기는 import 스크립트뿐.
+//   ghbot — MCP 접근 토큰·OAuth 상태. 소유자는 portal.
 //
-// 설계 근거: docs/admin/integration/05_데이터 모델 제안.md (목업 기준 테이블 설계).
 // 사람 검토 파이프라인의 뉴스레터 수집 원문·기업명은 dh에 저장한다.
 // DB 컬럼(snake_case)과 API DTO(camelCase)의 이름 차이는 각 앱의 serializer가 흡수한다.
 
@@ -265,6 +264,7 @@ model Member {
   master         Boolean   @default(false) @map("is_master")
 
   opsRoles MemberOpsRole[]
+  events   MemberEvent[]
 
   quarterChanges                 OutreachTargetQuarterChange[] @relation("QuarterChangedBy")
   confirmedContacts              ContactOptionAssessment[]     @relation("ContactConfirmedBy")
@@ -1102,7 +1102,7 @@ model CoreIdempotencyKey {
 
 // ---------- 리스트업(기업 발견·판단·연락처) ----------
 //
-// 리스트업_데이터스키마_API명세_v0.1.md의 논리 스키마를 물리 테이블로 옮긴 것이다.
+// 리스트업 명세 v0.1(git 이력, v0.4가 이었다)의 논리 스키마를 물리 테이블로 옮긴 것이다.
 // 명세의 workspace_id는 도입하지 않는다 — GH SNU 단일 조직이라 칸막이가 필요 없다.
 //
 // evidence 참조는 join 테이블 대신 String[]로 둔다. 구조가 같은 join 테이블이 다섯 개
@@ -2655,6 +2655,24 @@ model AppSetting {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("app_settings")
+  @@schema("core")
+}
+
+// 회원 활동 기록: 페이지 조회(page_view)와 성공한 저장·제출·삭제 요청(action). 마스터만
+// 회원 관리에서 본다. 매일 180일 지난 행을 지운다(portal/inngest.ts) — 삭제하지 않는다는
+// 일반 규칙(conventions.md §8)의 예외다. append-only.
+model MemberEvent {
+  id       String   @id @default(cuid())
+  memberId String   @map("member_id")
+  member   Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  type     String
+  path     String
+  label    String?
+  at       DateTime @default(now())
+
+  @@index([memberId, at(sort: Desc)])
+  @@index([at])
+  @@map("member_events")
   @@schema("core")
 }
 

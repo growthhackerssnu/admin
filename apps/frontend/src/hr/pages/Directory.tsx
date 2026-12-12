@@ -39,7 +39,7 @@ import {
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { HrNav } from "../components/HrNav";
-import { PersonAvatar } from "../components/PersonAvatar";
+import { RoundAvatar } from "@/components/ui/person-avatar";
 import {
   COMPACT_QUERY,
   PHONE_QUERY,
@@ -127,7 +127,7 @@ export function Directory() {
           setError(
             e instanceof ApiClientError
               ? e.message
-              : "디렉토리 정보를 불러오지 못했습니다.",
+              : "디렉토리 정보를 불러오지 못했어요.",
           );
         }
       }
@@ -240,7 +240,7 @@ export function Directory() {
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "디렉토리 정보를 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "디렉토리 정보를 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Button onClick={() => void signOut()}>로그아웃</Button>
             </AlertDescription>
@@ -277,8 +277,8 @@ export function Directory() {
               <InputGroup className="directory-search">
                 <InputGroupInput
                   type="search"
-                  placeholder="이름으로 검색"
-                  aria-label="이름으로 검색"
+                  placeholder="이름·경력으로 검색"
+                  aria-label="이름·경력으로 검색"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -418,7 +418,7 @@ function PersonCard({
         }
       >
         <div className="person-card-body">
-          <PersonAvatar src={person.profileImageUrl} size={64} />
+          <RoundAvatar square src={person.profileImageUrl} size={64} />
           <div className="person-card-info">
             {/* 내 카드는 이름 옆에 작은 표시(카드 위에 따로 얹으면 사진과 붙어 어색했다). */}
             <div className="person-card-name">

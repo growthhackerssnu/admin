@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "./table";
 import { Empty, EmptyHeader, EmptyTitle } from "./empty";
-import { Skeleton } from "./skeleton";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { cn } from "cn";
 import "./workspace-data.css";
 
@@ -59,25 +59,11 @@ export function WorkspaceTable({
       </TableHeader>
       <TableBody>
         {loading ? (
-          <>
-            <TableRow>
-              <TableCell
-                colSpan={columns.length}
-                className="ds-table-loading-label"
-              >
-                <span role="status">자료 불러오는 중</span>
-              </TableCell>
-            </TableRow>
-            {Array.from({ length: 6 }, (_, row) => (
-              <TableRow key={row} aria-hidden="true">
-                {columns.map((column) => (
-                  <TableCell key={column.key}>
-                    <Skeleton className="h-5 w-3/4" />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </>
+          <TableRow>
+            <TableCell colSpan={columns.length} className="ds-table-empty-cell">
+              <LoadingScreen inline />
+            </TableCell>
+          </TableRow>
         ) : empty ? (
           <TableRow>
             <TableCell colSpan={columns.length} className="ds-table-empty-cell">

@@ -265,6 +265,7 @@ describe("live history API contract", () => {
       type: "project",
       project: { ...p, status: "completed", summary: "수정 요약" },
     });
+    expect(request.mock.calls[0].slice(0, 2)).toEqual([`/projects/${p.id}`, "PATCH"]);
     const body = request.mock.calls[0][2];
     expect(body).toMatchObject({
       expectedVersion: 4,
@@ -472,7 +473,7 @@ describe("live history API contract", () => {
     oldWorkStatus = "won";
     await expect(
       r.execute(company.id, 7, { type: "outcome", outreachId: "old-work", result: "won", note: "사유" }),
-    ).rejects.toThrow("먼저 상태를 바꿨습니다");
+    ).rejects.toThrow("먼저 상태를 바꿨어요");
     expect(request.mock.calls.some(([, method]) => method === "POST")).toBe(false);
   });
   it("records the current reply status with the loaded work version", async () => {
@@ -657,6 +658,8 @@ describe("live history API contract", () => {
     await expect(r.execute(company.id, null, command)).rejects.toBeInstanceOf(
       SavedHistoryRefreshError,
     );
+    // 실제 라우트는 POST /api/v1/projects(예전 /dh/projects는 없는 주소였다).
+    expect(request.mock.calls[0].slice(0, 2)).toEqual(["/projects", "POST"]);
     const body = request.mock.calls[0][2];
     expect(body).toMatchObject({
       company: { id: company.id },

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { LiveNumber } from "@/components/ui/live-number";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -17,6 +17,8 @@ import type {
 import type { SettingsRepository } from "./settingsRepository";
 import { PipelineValves } from "./PipelineValves";
 import { PersonName } from "@/components/ui/person-avatar";
+import type { QueueItemKind } from "./liveRepository";
+import { QueueItemsDialog } from "./QueueItemsDialog";
 
 const dateText = (offsetDays: number) => {
   const day = new Date();
@@ -62,7 +64,7 @@ export function QueueAssignmentSettings({
       await action();
     } catch (failure) {
       setError(
-        failure instanceof Error ? failure.message : "요청에 실패했습니다.",
+        failure instanceof Error ? failure.message : "요청에 실패했어요.",
       );
     } finally {
       setBusy(false);
@@ -72,11 +74,18 @@ export function QueueAssignmentSettings({
   const requestedCount = input.memberIds.length * input.perMemberCount;
   const insufficientQueue = requestedCount > summary.assignable;
   // 흐름 순서: 조사 대기 → 배정 가능 → 이번 분기 발송.
-  const metrics = [
-    { label: "조사 대기", value: summary.researching },
-    { label: "배정 가능", value: summary.assignable },
-    { label: "이번 분기 발송", value: summary.sentThisRound },
+  const metrics: { kind: QueueItemKind; label: string; value: number }[] = [
+    { kind: "researching", label: "조사 대기", value: summary.researching },
+    { kind: "assignable", label: "배정 가능", value: summary.assignable },
+    { kind: "sent", label: "이번 분기 발송", value: summary.sentThisRound },
   ];
+  // 숫자를 누르면 그 목록을 모달로 연다(실서버 저장소만 — 샘플 저장소엔 목록이 없다).
+  const [openKind, setOpenKind] = useState<QueueItemKind | null>(null);
+  // 저장소는 클래스라 메서드를 떼어 넘기면 this가 끊긴다. 모달이 매 렌더 다시 불러오지 않게 저장소마다 한 번만 만든다.
+  const loaders = useMemo(() => repository.loadQueueItems && repository.loadCandidate
+    ? { items: repository.loadQueueItems.bind(repository), candidate: repository.loadCandidate.bind(repository) }
+    : null, [repository]);
+  const canOpen = loaders !== null;
   const photoOf = new Map(members.map((member) => [member.id, member.photo]));
   // 배정 표: 서버가 기수·이름 순으로 준다. 배정 가능한 팀원 목록만 따로 올 때(예전 서버)는 그 사람들을 덧붙인다.
   const listed = summary.members ?? [];
@@ -103,17 +112,31 @@ export function QueueAssignmentSettings({
         <div className="uw-ops-section-head">
           <div>
             <h2 id="uw-ops-queue-title">현재 검토 큐</h2>
-            <p>표에서 팀원을 고르면 배정 가능한 기업을 나눠 맡깁니다.</p>
           </div>
         </div>
         <dl className="uw-ops-metrics">
           {metrics.map((metric) => (
             <div key={metric.label}>
               <dt>{metric.label}</dt>
-              <dd><LiveNumber value={metric.value} /></dd>
+              <dd>
+                {canOpen && metric.value > 0 ? (
+                  <button type="button" className="uw-ops-metric-open" aria-label={`${metric.label} 목록 보기`} onClick={() => setOpenKind(metric.kind)}>
+                    <LiveNumber value={metric.value} />
+                  </button>
+                ) : <LiveNumber value={metric.value} />}
+              </dd>
             </div>
           ))}
         </dl>
+        {loaders && (
+          <QueueItemsDialog
+            kind={openKind}
+            total={metrics.find((metric) => metric.kind === openKind)?.value ?? 0}
+            onClose={() => setOpenKind(null)}
+            loadItems={loaders.items}
+            loadCandidate={loaders.candidate}
+          />
+        )}
         {rows.length > 0 && (
           <div className="uw-ops-member-stats-wrap">
           <WorkspaceTable
@@ -231,7 +254,7 @@ export function QueueAssignmentSettings({
               <h2 id="uw-ops-preview-title">배정 미리보기</h2>
               <p>
                 현재 배정 가능 <LiveNumber value={preview.eligibleCount} unit="건" /> 중{" "}
-                <LiveNumber value={preview.selectedCount} unit="건" />을 선택했습니다.
+                <LiveNumber value={preview.selectedCount} unit="건" />을 선택했어요.
               </p>
             </div>
           </div>
@@ -276,7 +299,7 @@ export function QueueAssignmentSettings({
                   confirmKey.current = null;
                   setPreview(null);
                   await reload();
-                  setNotice(`${preview.selectedCount}건을 배정했습니다.`);
+                  setNotice(`${preview.selectedCount}건을 배정했어요.`);
                 });
               }}
             >

@@ -18,7 +18,7 @@ def __show(*a, **k):
         buf = io.BytesIO(); plt.figure(n).savefig(buf, format="png", bbox_inches="tight"); __figs.append(base64.b64encode(buf.getvalue()).decode())
     plt.close("all")
 plt.show = __show
-colab = types.ModuleType("google.colab"); colab.drive = types.SimpleNamespace(mount=lambda *a, **k: print("(구글 드라이브 연결은 건너뜁니다)"))
+colab = types.ModuleType("google.colab"); colab.drive = types.SimpleNamespace(mount=lambda *a, **k: print("(구글 드라이브 연결은 건너뛰어요)"))
 google = types.ModuleType("google"); google.colab = colab
 sys.modules["google"] = google; sys.modules["google.colab"] = colab
 def __find(p):
@@ -70,7 +70,7 @@ def __run(code):
     return {"stdout": out.getvalue(), "stderr": err.getvalue(), "images": list(__figs), "outputs": [__render(o) for o in __displayed], "error": error}
 `;
 
-const SRCDOC = `<!doctype html><meta charset="utf-8"><script src="${PYODIDE}pyodide.js"></script><script>
+export const SRCDOC = `<!doctype html><meta charset="utf-8"><script src="${PYODIDE}pyodide.js"></script><script>
 let py;
 const send = (m) => parent.postMessage(m, "*");
 addEventListener("message", async (e) => {

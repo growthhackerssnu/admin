@@ -1,6 +1,6 @@
-# DB 공유 규칙 — portal · dh · hr · nut
+# DB 공유 규칙 — portal · dh · hr · nut · pr
 
-기준일: 2026-09-23. `admin.ghsnu.com` 아래 네 앱(portal·dh·hr·nut)이 **Supabase 프로젝트 하나, Postgres 하나**를 같이 쓴다. 이 문서는 그 DB에서 어느 테이블이 누구 것이고, 누가 무엇을 바꿀 수 있고, 바꿀 때 어떤 절차를 밟는지를 정한다.
+기준일: 2026-12-11(처음 2026-09-23). `admin.ghsnu.com`의 업무 영역(portal·dh·hr·nut·pr — 백엔드는 `apps/backend` 하나, 코드는 `src/<영역>`)이 **Supabase 프로젝트 하나, Postgres 하나**를 같이 쓴다. 아래에서 "앱"은 이 영역 하나(화면 + `src/<영역>` 코드)를 뜻한다. 이 문서는 그 DB에서 어느 테이블이 누구 것이고, 누가 무엇을 바꿀 수 있고, 바꿀 때 어떤 절차를 밟는지를 정한다.
 
 앱을 어떻게 나누고 경로로 연결하는지는 [라우팅 구조](../admin/routing.md)에, 업무 정책은 [docs/admin](../admin/README.md)에 있다. 이 문서는 **데이터 계층만** 다룬다.
 
@@ -10,13 +10,13 @@
 
 **아래에 해당하면 작업 전에 이 문서를 끝까지 읽는다.**
 
-- `apps/*-backend`에서 Prisma 스키마나 마이그레이션을 건드리는 사람
+- `packages/db/schema.prisma`나 마이그레이션을 건드리는 사람
 - 테이블·컬럼·enum을 새로 만들거나 이름을 바꾸거나 지우는 사람
 - `members`, `people_directory` 등 **다른 앱과 공유하는 테이블**을 읽거나 쓰는 코드를 짜는 사람
 - **프론트엔드에서 `supabase.from()`으로 테이블을 직접 조회하려는 사람** — §6이 이 경우를 다룬다. 권한 검사가 백엔드에서 DB로 넘어가므로 규칙이 다르다.
 - hr·nut 등 새 도메인을 `apps/backend`에 추가하는 사람 — **특히 이 경우 필수다.** 새로 합류하는 도메인은 이미 정해진 경계를 모르고 시작하면 dh/portal 쪽을 깨뜨리기 쉽다.
 
-**읽었다는 확인 방법**: DB 구조를 바꾸는 PR(= `packages/db/` 또는 `apps/*/prisma/`를 건드리는 PR)에는 설명에 아래 체크리스트를 붙이고, 해당 항목에 체크한다.
+**읽었다는 확인 방법**: DB 구조를 바꾸는 PR(= `packages/db/`를 건드리는 PR)에는 설명에 아래 체크리스트를 붙이고, 해당 항목에 체크한다.
 
 ```markdown
 - [ ] docs/db/conventions.md를 읽었다
@@ -33,15 +33,14 @@
 
 DB를 공유하는 건 **데이터를 공유하려고** 한 선택이다. 회원 명단(`members`)이 앱마다 따로 있으면 누굴 승인했는지가 어긋나고, 로그인 한 번으로 `/dh`와 `/hr`을 오가는 지금 구조 자체가 성립하지 않는다.
 
-문제는 DB를 공유하면 **경계가 눈에 안 보인다**는 점이다. API는 없는 endpoint를 부르면 404가 나지만, DB는 남의 테이블을 SELECT해도 UPDATE해도 아무 일 없이 성공한다. 그래서 다음 세 가지가 조용히 일어난다.
+문제는 DB를 공유하면 **경계가 눈에 안 보인다**는 점이다. API는 없는 endpoint를 부르면 404가 나지만, DB는 남의 테이블을 SELECT해도 UPDATE해도 아무 일 없이 성공한다. 그래서 다음 두 가지가 조용히 일어난다.
 
 | 사고 | 어떻게 생기나 |
 |---|---|
-| 남의 테이블에 의존 | hr이 `dh.outreaches`를 직접 읽다가, dh가 컬럼을 바꾸면서 hr이 깨진다. dh 담당자는 hr이 읽는 줄 몰랐다. |
 | 주인 없는 쓰기 | 두 앱이 같은 테이블을 각자 UPDATE해서, 정책을 바꿀 때 한쪽만 고치고 다른 쪽에 구멍이 남는다. |
 | 정체불명 테이블 | 반년 뒤 `temp_list` 같은 테이블이 나오는데 누가 만들었는지, 지워도 되는지 아무도 모른다. |
 
-이 문서의 규칙은 전부 저 세 가지를 막기 위한 것이다.
+이 문서의 규칙은 전부 저 두 가지를 막기 위한 것이다.
 
 ---
 
@@ -52,29 +51,32 @@ Postgres의 **스키마(schema)**로 앱별 영역을 나눈다. 테이블 이�
 ```
 Supabase Postgres (프로젝트 1개)
 │
-├── core   ← 네 앱이 공유하는 신원·회원 데이터.  소유자: portal
-│           members, people_directory, signup_requests
+├── core   ← 모든 앱이 공유하는 신원·회원 데이터.  소유자: portal
+│           members, member_ops_roles, people_directory, signup_requests, ...
 │           ※ Data API에 노출하지 않는다 (§6.6)
 │
-├── dh     ← 대협봇 업무 데이터.                소유자: dh
-│           companies, outreaches, cycles, ...
-│           ※ 프론트 직접 조회를 위해 Data API에 노출 예정 (§6)
+├── dh     ← 대협봇·수주 관리 업무 데이터.      소유자: dh
+│           companies, outreaches, engagements, past_projects, ...
 │
-├── hr     ← 그핵드인 업무 데이터.              소유자: hr
-│           스키마는 만들어져 있고 테이블은 아직 없다.
-│           hr 담당자가 정의를 가져오면 채운다.
+├── hr     ← 그핵드인·퀘스트·지원자 검토.        소유자: hr
+│           profiles, edit_requests, recruit_*, ...
 │
 ├── geo    ← AI 검색(GEO) 노출 측정 결과.      소유자: pr
 │           AI 답변에 GH가 나오는지 크롤링한 질문·답변·인용
 │           ※ 쓰기는 scripts/geo/import_ghsnu.py뿐. 프론트 직접 조회 안 함
 │
-├── nut    ← NUT 내부 운영팀 재무 데이터.       소유자: nut
-│           예산안, 회계 시트, 프로젝트·운영팀별 회계, 청구·세금
-│           ※ 프론트 직접 조회하지 않고 백엔드 API만 사용
+├── nut    ← NUT 내부 운영팀 재무·출석 데이터.   소유자: nut
+│           예산안, 회계, 계약, 청구·세금, 출석체크
 │
-├── public ← 쓰지 않는다. 새 테이블을 여기 만들지 않는다.
+├── pr     ← 홈페이지(ghsnu.com) 내용.          소유자: pr
+│
+├── ghbot  ← MCP 접근 토큰·OAuth 상태.          소유자: portal
+│
+├── public ← 쓰지 않는다. 새 테이블을 여기 만들지 않는다(`_prisma_migrations`만 예외, §11.2).
 └── auth   ← Supabase가 소유. 직접 건드리지 않는다.
 ```
+
+2026-12-11 현재 Data API에 노출한 스키마는 없다. 모든 접근은 백엔드 API를 거친다.
 
 **접두사가 아니라 스키마를 쓰는 이유**는 세 가지다.
 
@@ -99,26 +101,15 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | 대상 | 규칙 |
 |---|---|
 | **자기 스키마** (dh → `dh.*`) | 읽기·쓰기·구조 변경 전부 자유. 다른 앱에 알릴 필요 없음. |
-| **`core` 스키마** | **읽기는 네 앱 모두 자유.** 쓰기는 §5의 제한을 따른다. 구조 변경은 portal 담당자 리뷰 필수. |
-| **남의 업무 스키마** (dh ↔ hr) | **접근하지 않는다.** 읽기도 안 된다. 필요하면 §3.2를 따른다. |
+| **`core` 스키마** | **읽기는 모든 앱 자유.** 쓰기는 §5의 제한을 따른다. 구조 변경은 portal 담당자 리뷰 필수. |
+| **남의 업무 스키마** (dh ↔ nut 등) | **읽기는 자유.** 쓰기와 구조 변경은 소유 앱만 한다. |
 
-여기서 "앱"은 프론트와 백엔드를 묶은 단위다. dh 화면(`apps/frontend/src/dh`)이 `dh` 스키마를 읽는 건 자기 스키마 접근이라 문제없다 — 다만 브라우저에서 직접 읽는 것은 경로가 달라서 §6의 추가 규칙을 탄다.
+여기서 "앱"은 프론트와 백엔드를 묶은 단위다. 브라우저에서 직접 읽는 것은 경로가 달라서 §6의 추가 규칙을 탄다.
 
-### 3.1 왜 남의 업무 스키마는 읽기도 막나
+### 3.1 남이 읽는 컬럼을 바꿀 때
 
-읽기만 해도 **의존이 생기기 때문**이다. hr이 `dh.outreaches.work_stage`를 읽기 시작하면, dh는 그 컬럼을 자유롭게 못 바꾼다. 그런데 dh 담당자는 자기 스키마라고 생각하고 바꾼다. 읽기 의존은 아무 흔적을 안 남겨서 리뷰로도 안 잡힌다.
-
-`core`가 예외인 이유는, 애초에 **공유하려고 만든 영역**이라 "남이 읽는다"가 전제이고 그래서 변경 시 리뷰를 강제하기 때문이다.
-
-### 3.2 다른 앱의 업무 데이터가 정말 필요하면
-
-억지로 참으라는 뜻은 아니다. 필요하면 아래 순서로 **합의된 통로**를 만든다.
-
-1. **API로 받는다 (기본)** — 소유 앱이 endpoint를 열어준다. 계약이 명시적이고 변경 시 양쪽이 안다.
-2. **읽기 전용 뷰를 소유 앱이 만들어준다** — 대량 조회라 API가 부담될 때. 소유 앱이 자기 스키마에 `dh.v_outreach_summary` 같은 뷰를 만들고, 그 뷰만 상대에게 연다. 내부 컬럼을 바꿔도 뷰만 유지하면 상대는 안 깨진다.
-3. **공유 데이터라면 `core`로 올린다** — 두 앱이 모두 진짜로 필요한 데이터라면 애초에 업무 스키마에 있을 게 아니다. 소유권을 portal로 옮기고 `core`에 둔다.
-
-어느 쪽이든 **상대 테이블을 직접 SELECT하는 것만은 하지 않는다.**
+다른 영역이 내 테이블을 읽을 수 있으니, 컬럼 이름·의미를 바꾸거나 지우기 전에 `git grep`으로 읽는 곳을 찾아 같이 고친다.
+예: `dh.past_projects`는 nut 계약·회계(`past_project_id`)와 MCP가 읽는다.
 
 ---
 
@@ -134,20 +125,28 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | `member_ops_roles` | 운영팀 직책 배정(acting에게만). 한 사람이 직책(임원·팀장) 하나까지 + 팀원 여럿. 직책은 운영팀 기수(`cohort`)와 함께 — 같은 직책은 기수마다 한 명 | portal | portal, dh, hr, nut 백엔드 | — |
 | `people_directory` | 노션 People DB에서 동기화한 "신뢰 이메일" 원장. 가입 시 본인 확인용 | portal | portal, dh, hr 백엔드 | 이메일, 기수, 이름, 전화번호(`phone`. dh가 대외협력 메일의 팀장 연락처로 읽는다) |
 | `signup_requests` | 가입 신청 + OTP 상태. 수명이 짧은 레코드 | portal | portal | 이메일, OTP 해시 |
+| `member_events` | 회원 활동 기록(페이지 조회·성공한 저장 요청). 마스터만 회원 관리에서 본다. 180일 지난 행은 매일 지운다(§8 "삭제하지 않는다"의 예외) | portal | portal(마스터) | 회원별 접속 경로·시각 |
+| `app_settings` | 앱 전체 설정 한 줄씩(key → JSON). 지금은 `birthday-override`(마스터가 켠 생일 테마) | hr(생일 API) | hr | — |
+| `idempotency_keys` | portal 쓰기 API의 멱등성 키 (§4.1) | portal | portal | — |
 
 `core`는 어느 테이블도 브라우저에 직접 노출하지 않는다 (§6.6).
 
-> `core`의 세 테이블을 쓰는 CLI(`members:add` / `members:remove` / `people:import`)는 전부 `apps/backend/scripts/portal/`에 있다 — 소유 도메인과 일치한다.
+> `core`를 쓰는 CLI(`members:add` / `members:remove` / `members:sync` / `people:import`)는 전부 `apps/backend/scripts/portal/`에 있다 — 소유 도메인과 일치한다.
 
 ### dh — 소유자: dh
 
 | 테이블 | 내용 | 프론트 직접 조회 |
 |---|---|---|
-| `quarters` | 수주 분기. 라벨(`2026-Q4`)은 담당자가 정한다 | 미정 |
+| `target_quarters`, `outreach_target_quarter_changes` | 컨택 건의 목표 분기와 발송 전 목표 분기 이동 이력(append-only). 실제 발송 시기가 아니다 | 미정 |
 | `companies`, `contacts`, `contact_endpoints`, `prelaunch_contacts` | 기업과 관계자(화면의 "상대 담당자". 직접 등록한 사람은 `contacts.phone`에 전화번호) | **예정** (§6) |
 | `outreaches` | 컨택 건 (기업·수주 회차당 1건). 회차 연결 전의 과거 행은 `acquisition_round_id`가 NULL이다 | **예정** (§6) |
 | `engagements`, `engagement_activities` | 컨택(기업과의 한 건의 논의)과 그 활동 기록(메모·미팅·통화·메일·단계 변경). 출처는 대협봇·인바운드·소개·재수주·기타. 대협봇 컨택은 발송된 outreach 한 건과 이어지고(`outreach_id` unique) `stage`가 NULL이면 outreach 결과로 단계를 계산한다. 참석자는 id 목록(`text[]`, 회원·상대 담당자)이다 | 아니오 |
 | `acquisition_rounds`, `outreach_outcome_events` | 수주 회차(진행 중은 한 건, 수기 부분 unique 인덱스)와 수주 결과 변경 이력(append-only) | 아니오 |
+| `review_assignment_batches`, `review_assignment_items` | 팀장이 확정한 배정 회차와 그 회차의 기업·담당자 스냅샷 | 아니오 |
+| `outreach_insights` | 분기 회고: 답장이 온 곳의 특징. 배정 순서와 초안 예시에 쓴다 | 아니오 |
+| `sales_settings` | 수주 관리 설정(팔로업 간격, 시즌 목표, 킥오프 날짜). `id="default"` 한 행 | 아니오 |
+| `scheduled_sends` | 메일 보내기 예약(업무 하나에 하나, 보내면 지운다) | 아니오 |
+| `mail_triage` | admin@ghsnu.com 받은편지함에서 수주 메일을 골라 슬랙에 올린 기록 | 아니오 (메일 내용) |
 | `templates`, `message_draft_revisions` | 템플릿과 초안 리비전 | 미정 |
 | `message_templates`, `message_template_versions` | 사람 검토 경로의 메일 양식과 수정 이력(버전은 append-only). 팀장·관리자가 설정 페이지에서 고친다 | 아니오 |
 | `sent_messages`, `responses` | 발송 기록과 응답 확인 | 미정 |
@@ -165,7 +164,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | `candidates` | 탐색별 기업 상태. `effective_fit`·`contact_status`·창구 카운터는 저장 컬럼이다 | 미정 |
 | `fit_assessments`, `intervention_assessments` | 시스템의 적합 판단과 개입 영역별 평가 | 미정 |
 | `human_fit_decisions` | 사람의 판단 이력. append-only | 미정 |
-| `company_persons`, `contact_channels`, `candidate_contacts` | 관계자·연락 창구·후보별 창구 평가 | 아니오 (연락처) |
+| `contact_option_assessments` | 조사 건별 연락 창구(`contacts`·`contact_endpoints`) 사용 가능 평가 | 아니오 (연락처) |
 | `research_tasks` | 비동기 조사 작업. error는 재시도 필터를 위해 세 컬럼으로 펴뒀다 | 미정 |
 | `ai_usage_events` | Gemini 호출별 토큰·검색 사용량(append-only). portal 관리자 비용 화면은 이 표를 직접 읽지 않고 `src/dh/lib/listup/aiUsage.ts`의 합계 함수만 쓴다 | 아니오 |
 | `ai_usage_settings` | LLM 월 사용 한도(USD, NULL이면 제한 없음)와 50% 알림을 보낸 달. `id="dh"` 한 행만 쓴다. 관리자 [비용] 탭이 `aiUsage.ts`의 함수로 읽고 쓴다 | 아니오 |
@@ -183,7 +182,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 
 **`companies`의 컬럼 소유권은 둘로 나뉜다.** 발견 쪽은 `name`, `legal_name`, `aliases`, `website_url`, `canonical_domain`, `created_at`, `updated_at`만 읽고 쓴다. 발송 쪽은 `product`, `domain`, `permanently_excluded*`, `is_prelaunch_only`, `version`, `pipeline_stage*`(기업 관리 보드에서 사람이 옮긴 퍼널 단계와 옮긴 사람·시각, NULL이면 자동 단계)를 쓴다. 서로 상대 영역을 건드리지 않는다. 예외: 기업 관리에서 사람이 기업명·별칭을 고치거나(`PATCH /companies/{id}`) 두 기업을 합칠 때(`POST /companies/{id}/merge`, 관리자·대외협력 팀장)는 `name`·`aliases`도 쓴다. 합치면 없어지는 기업의 이름이 남는 기업의 별칭으로 남는다. `product`·`domain`은 발견 단계에서 채울 수 없어 nullable이다.
 
-**evidence 참조는 FK가 아니라 `text[]`다.** `research_claims.evidence_ids`, `candidates.discovery_evidence_ids`, `intervention_assessments.*_evidence_ids`, `company_persons.employment_evidence_ids`, `contact_channels.evidence_ids`가 그렇다. 구조가 같은 join 테이블 다섯 개를 만들 값이 없고 읽기는 항상 id 목록으로 한 번에 가져오기 때문이며, `evidence`가 append-only라 끊긴 참조가 생기지 않는다. **참조 무결성은 DB가 아니라 앱이 보장한다.**
+**evidence 참조는 FK가 아니라 `text[]`다.** `research_claims.evidence_ids`, `candidates.discovery_evidence_ids`, `intervention_assessments.*_evidence_ids`, `contacts.evidence_ids`, `contact_endpoints.evidence_ids`가 그렇다. 구조가 같은 join 테이블 다섯 개를 만들 값이 없고 읽기는 항상 id 목록으로 한 번에 가져오기 때문이며, `evidence`가 append-only라 끊긴 참조가 생기지 않는다. **참조 무결성은 DB가 아니라 앱이 보장한다.**
 
 `companies.aliases`의 GIN 인덱스(`companies_aliases_idx`)는 Prisma 스키마로 표현할 수 없어 마이그레이션 SQL에 직접 썼다(§7.3). `prisma migrate diff`는 이 인덱스를 지우려 하니 생성문을 그대로 붙여넣지 말 것.
 
@@ -207,8 +206,8 @@ id를 그대로 이 스키마로 옮긴다(다시 돌려도 같은 결과). 앱 
 
 ### nut — 소유자: nut
 
-NUT 내부 운영팀의 재무 데이터. `admin`/`acting` 백엔드 API가 소유하며, 프론트에서
-Supabase Data API로 직접 노출하지 않는다. 현재 11개 테이블은 다음과 같다.
+NUT 내부 운영팀의 재무·출석 데이터. `src/nut` API만 접근하며, 프론트에서
+Supabase Data API로 직접 노출하지 않는다.
 
 | 테이블 | 내용 | 프론트 직접 조회 |
 |---|---|---|
@@ -224,41 +223,57 @@ Supabase Data API로 직접 노출하지 않는다. 현재 11개 테이블은 �
 | `accounting_summaries` | 프로젝트별·운영팀별 요약 회계 | 아니오 |
 | `tax_summaries` | 법인세·원천징수세·부가세 계산 결과 | 아니오 |
 | `claims` | Slack 청구서 요청과 상태 | 아니오 |
+| `project_contracts` | 프로젝트 계약(발생 기준). `past_project_id`로 `dh.past_projects`를 잇는다 | 아니오 |
+| `tax_inputs` | 세금 탭 입력값과 배분 규칙(`rule:*`) | 아니오 |
+| `refund_accounts` | 회원 환급 계좌. 총무·admin만 | 아니오 (계좌) |
+| `attendance_records`, `attendance_resets`, `attendance_settings` | 출석체크 기록, 벌점 초기화, 반기별 벌점·벌금 기준과 쿼터 기간 | 아니오 |
 
-모든 `nut` 테이블은 생성 마이그레이션에서 RLS를 활성화하고, 현재는 백엔드 API만
-접근한다. 프론트 직접 조회를 열게 되면 `v_` 뷰와 `core.current_member_role()` 정책을
-먼저 추가한다.
+RLS는 모든 테이블에 켜져 있고, 정책은 없다.
+프론트 직접 조회를 열게 되면 `v_` 뷰와 `core.current_member_role()` 정책을 먼저 추가한다.
 
 ### hr — 소유자: hr
 
-그핵드인(알럼나이 디렉토리)이 소유하는 테이블(`apps/backend`의 hr API로만 접근.
-`quest_drafts`는 퀘스트 보관함용, `recruit_*`는 지원자 검토용). 나머지 hr 화면 데이터(`core.members`/`core.people_directory`)는
-portal 소유를 읽기만 한다. 상세 스펙은 `DB_SCHEMA_HR.md` 참고.
+그핵드인(알럼나이 디렉토리)과 퀘스트 보관함·지원자 검토가 소유하는 테이블(`src/hr` API로만 접근).
+회원 정보(`core.members`/`core.people_directory`)는 portal 소유를 읽기만 한다.
 
 | 테이블 | 내용 | 프론트 직접 조회 |
 |---|---|---|
+| `profiles` | 그핵드인 프로필 원본(2026-12부터). 키는 Notion 페이지 ID. 승인된 수정은 Notion에 한 방향으로 복사한다 | 아니오 |
 | `edit_requests` | 알럼나이 프로필 수정 승인 대기 큐(diff, 상태, 검토자) | 아니오 |
-| `people_cache` | Notion People DB 조회 결과 TTL 캐시(`"list"` 또는 개별 notionPageId 키) | 아니오 |
+| `people_cache` | Notion 조회 결과 캐시(백서 본문 `whitepaper-body:<id>` 등) | 아니오 |
 | `quest_drafts` | 앱에서 작성한 새 기수 퀘스트(기수·단계·트랙·유형·제목·마크다운 본문·첨부 경로·작성 중/완료). 첨부는 비공개 Storage 버킷 `hr-quest-files`의 `drafts/` 아래. 2026-12-01 추가 | 아니오 |
 | `recruit_settings` | 지원자 검토(/hr/recruit) 기수별 설정: 서류·면접 비중, 단계별 평가 항목(JSON `[{id,name,max}]`). 가장 큰 기수가 지금 기수. 2026-12-03 추가 | 아니오 |
 | `recruit_applicants` | recruit@ghsnu.com으로 지원한 사람(기수·메일 주소·이름). 기수+주소가 유일 | 아니오 |
 | `recruit_mails` | 지원 메일 본문과 첨부 경로(Gmail 메시지 id 기준). 메일함을 지원 기간 뒤 지우므로 복사해 둔다. 첨부는 비공개 Storage 버킷 `hr-recruit-files` | 아니오 |
 | `recruit_scores` | 채점자(`core.members`)별 지원자·단계(서류/면접) 항목 점수 JSON과 코멘트 | 아니오 |
+| `recruit_interviews` | 면접 일정과 면접관(HR 팀장이 지원자마다 배정) | 아니오 |
 
-모든 테이블이 생성 마이그레이션에서 RLS를 활성화했고, 정책은 아직 없다(=`postgres`
-계정 외 전부 거부). 현재는 hr API(`apps/backend/src/hr`)만 접근한다.
+RLS는 모든 테이블에 켜져 있고, 정책은 없다.
+
+### pr — 소유자: pr
+
+| 테이블 | 내용 | 프론트 직접 조회 |
+|---|---|---|
+| `site_content` | 홈페이지(/site) 내용 전체를 JSON 문서 하나로(key `home`). 편집은 `/pr`(admin·acting), 보기는 로그인 없이 API로 | 아니오 |
+
+### ghbot — 소유자: portal
+
+| 테이블 | 내용 | 프론트 직접 조회 |
+|---|---|---|
+| `ghbot_access_tokens` | 예전에 발급한 MCP 접근 키(`ghbot_…`)의 해시. 새로 발급하지 않고, MCP가 기존 키를 대조할 때만 읽는다 | 아니오 |
+| `oauth_entries` | MCP OAuth 상태(클라이언트 등록, 인가 코드, 토큰 해시). 원문 토큰은 저장하지 않는다 | 아니오 |
 
 ### 4.1 `idempotency_keys`는 앱마다 따로 만든다
 
 예전에는 portal과 dh가 **같은 물리 테이블**을 공유했는데, 이건 설계가 아니라 사고에 가까웠다. 이 테이블은 공유 도메인 데이터가 아니라 **각 앱의 내부 구현 디테일**이다(재시도 요청을 걸러내는 용도). 소유자가 없는 테이블이었고, 두 앱의 키가 한 네임스페이스에 섞여서 우연히 같은 `Idempotency-Key`를 받으면 남의 응답을 돌려줄 수 있었다.
 
-지금은 스키마마다 자기 테이블을 갖는다 — **`core.idempotency_keys`(portal용) / `dh.idempotency_keys` / 나중에 `hr.idempotency_keys`**. 물리 테이블 이름은 `idempotency_keys`로 같고 스키마만 다르다(이게 multiSchema의 용도다). 각 앱의 `schema.prisma`에는 자기 것 하나만 `IdempotencyKey`라는 이름으로 선언하므로 앱 코드는 이 분리를 알 필요가 없다.
+지금은 스키마마다 자기 테이블을 갖는다 — **`core.idempotency_keys`(portal용, Prisma 모델 `CoreIdempotencyKey`) / `dh.idempotency_keys`(`IdempotencyKey`)**. 다른 영역이 멱등성 키가 필요해지면 자기 스키마에 새로 만든다. 물리 테이블 이름은 `idempotency_keys`로 같고 스키마만 다르다(이게 multiSchema의 용도다).
 
 ---
 
 ## 5. `members` 특별 규칙
 
-`members`는 네 앱이 모두 만지는 유일한 테이블이라 별도로 정한다.
+`members`는 모든 앱이 만지는 테이블이라 별도로 정한다.
 
 ### 5.1 무엇을 누가 하나
 
@@ -266,10 +281,10 @@ portal 소유를 읽기만 한다. 상세 스펙은 `DB_SCHEMA_HR.md` 참고.
 |---|---|---|
 | **읽기** (`findUnique` 등) | portal, dh, hr, nut **백엔드** 전부 | 요청마다 "이 사람이 명단에 있나"를 확인해야 하므로 직접 읽는다 |
 | `role` 변경, `active` 변경, 행 생성·삭제 | **portal만** | 회원 관리 화면. dh/hr/nut은 이 코드를 아예 갖지 않는다 |
-| `last_login_at`, `supabase_user_id` 갱신 | 네 앱 전부 | 단, **`packages/auth` 공유 코드를 통해서만** (§5.2) |
+| `last_login_at`, `supabase_user_id` 갱신 | 모든 앱 | 단, **`packages/auth` 공유 코드를 통해서만** (§5.2) |
 | 브라우저에서 직접 조회 | **아무도 안 함** | 자기 정보는 `GET /api/v1/me`로 받는다 (§6.6) |
 
-읽기를 막지 않는 이유는, 매 요청마다 portal에 HTTP를 한 번 더 날리면 느려지고 portal이 죽으면 dh·hr·nut도 같이 죽기 때문이다. 4개 앱 규모에서 그 비용은 얻는 것보다 크다.
+읽기를 막지 않는 이유는, 모든 영역이 같은 서버(`apps/backend`)에 있어서 portal을 거쳐 읽을 이득이 없기 때문이다. 대신 읽는 방법은 `packages/auth` 하나로 모은다(§5.2).
 
 ### 5.2 인증 로직은 한 벌만 존재한다
 
@@ -302,7 +317,7 @@ export const getAuthenticatedMember = createGetAuthenticatedMember<Member>({
 
 **지켜야 하는 순서 계약이 하나 있다**: `deny`로 거부되는 계정이라도 최근 접속 기록은 **먼저** 남긴다. 관리자 명단 화면의 "최근 접속일"이 alumni에게도 의미 있으려면 그래야 한다. `packages/auth/src/member.test.ts`가 이 순서를 테스트로 고정해 뒀다.
 
-**엄밀히 말하면 물리적 writer는 여전히 셋이다.** 완전한 "writer 하나"는 매 요청 HTTP 호출을 요구하는데(§5.1), 그 대신 **정책이 사는 곳을 하나로** 만들어서 실무 사고의 대부분을 막는 절충이다. 이 절충을 택했다는 걸 알고 쓴다 — 누군가 `packages/auth`를 우회해서 `prisma.member.update()`를 직접 부르면 규칙이 무너진다.
+**엄밀히 말하면 물리적 writer는 여전히 여럿이다**(영역마다 `auth.ts`가 `markLogin`을 넘긴다). 대신 **정책이 사는 곳을 하나로** 만들어서 실무 사고의 대부분을 막는 절충이다. 이 절충을 택했다는 걸 알고 쓴다 — 누군가 `packages/auth`를 우회해서 `prisma.member.update()`를 직접 부르면 규칙이 무너진다.
 
 프론트가 테이블을 직접 조회하기 시작하면 **같은 권한 판정이 SQL 쪽에도 한 벌 생긴다.** 그쪽도 함수 하나로 모으는 게 §6.3이다.
 
@@ -315,7 +330,7 @@ core.members  ←─ 참조 ─  dh.member_preferences  (dh 소유)
               ←─ 참조 ─  hr.member_profiles     (hr 소유)
 ```
 
-이렇게 하면 dh가 자기 컬럼을 마음대로 추가·삭제해도 portal·hr·nut은 영향받지 않는다. `core.members`는 **네 앱이 모두 의미를 합의한 필드만** 갖는다.
+이렇게 하면 dh가 자기 컬럼을 마음대로 추가·삭제해도 portal·hr·nut은 영향받지 않는다. `core.members`는 **모든 앱이 의미를 합의한 필드만** 갖는다.
 
 FK 방향은 항상 **업무 스키마 → core**다. `core`에서 `dh`나 `hr`을 참조하는 FK는 만들지 않는다 — 공유 영역이 특정 앱에 의존하게 되면 그 앱 없이는 core를 못 고친다.
 
@@ -323,7 +338,7 @@ FK 방향은 항상 **업무 스키마 → core**다. `core`에서 `dh`나 `hr`�
 
 ## 6. 프론트엔드에서 테이블 직접 조회하기
 
-dh 화면(`apps/frontend/src/dh`)이 기업 정보 등을 백엔드 API를 거치지 않고 `supabase.from()`으로 직접 읽는 것을 **예정하고 있다.** 아직 적용 전이지만(§12), 스키마를 나누는 지금 시점에 규칙을 정해둔다. 나중에 붙이면 이미 노출된 테이블을 되돌려야 해서 훨씬 비싸다.
+프론트가 백엔드 API를 거치지 않고 `supabase.from()`으로 테이블을 직접 읽는 것은 **아직 하지 않는다**(§12). 열게 될 때를 위한 규칙이다. 나중에 붙이면 이미 노출된 테이블을 되돌려야 해서 훨씬 비싸다.
 
 ### 6.0 무엇이 달라지나
 
@@ -351,7 +366,7 @@ dh 화면(`apps/frontend/src/dh`)이 기업 정보 등을 백엔드 API를 거�
 | **읽기** (SELECT) | 허용 — 단 §6.2~6.4를 지킨다 | 계속 허용 |
 | **쓰기** (INSERT/UPDATE/DELETE) | **금지** | **필수** |
 
-쓰기에는 업무 규칙이 붙어 있기 때문이다. 동시 수정 방지(`version` 비교), 멱등성 키 처리, 차수 규칙, 워크플로 단계 전이, 발송 스냅샷 기록 — [정책 문서](../admin/policies.md)에 있는 규칙들이다. 이걸 RLS로 옮기는 건 사실상 불가능하고, 옮긴다 해도 업무 로직이 SQL에 흩어져서 아무도 못 고치는 상태가 된다.
+쓰기에는 업무 규칙이 붙어 있기 때문이다. 동시 수정 방지(`version` 비교), 멱등성 키 처리, 차수 규칙, 워크플로 단계 전이, 발송 스냅샷 기록 — 전부 앱 코드에 있는 규칙들이다. 이걸 RLS로 옮기는 건 사실상 불가능하고, 옮긴다 해도 업무 로직이 SQL에 흩어져서 아무도 못 고치는 상태가 된다.
 
 **읽기만 빠른 길을 열고, 쓰기는 지금 구조 그대로 둔다.**
 
@@ -371,11 +386,10 @@ dh 화면(`apps/frontend/src/dh`)이 기업 정보 등을 백엔드 API를 거�
 alter table dh.companies enable row level security;
 ```
 
-**현재 `core`·`dh`의 19개 테이블과 `nut`의 11개 테이블은 전부 RLS가 켜져 있고 정책은 하나도 없다**
-(`packages/db/migrations/20260923052424_enable_rls/` 및 NUT 생성 migration들). 즉 비특권 역할에는 전부
-거부다. 아직 노출한 스키마가 없어서 지금 달라지는 동작은 없지만, 나중에 열 때
-테이블 하나를 빠뜨려 생기는 사고를 미리 막아둔 것이다. 앱은 영향받지 않는다 —
-접속 역할 `postgres`가 `rolbypassrls`이고 모든 테이블의 소유자다.
+**모든 테이블에 RLS가 켜져 있고 정책은 하나도 없다**(`20260923052424_enable_rls`, `20261231170000_enable_rls_rest`와
+이후 테이블 생성 마이그레이션들). 즉 비특권 역할에는 전부 거부다. 아직 노출한
+스키마가 없어서 지금 달라지는 동작은 없지만, 나중에 열 때 테이블 하나를 빠뜨려 생기는 사고를 미리 막는 것이다.
+앱은 영향받지 않는다 — 접속 역할 `postgres`가 `rolbypassrls`이고 모든 테이블의 소유자다.
 
 RLS를 켜면 기본이 **전부 거부**다. 정책(policy)을 명시적으로 추가한 것만 통과한다. 새 테이블이 실수로 열려 있는 상태가 되지 않는 게 핵심이다.
 
@@ -419,7 +433,7 @@ create policy dh_read_for_staff on dh.companies
 
 ### 6.4 프론트가 읽는 건 테이블이 아니라 뷰
 
-프론트에 테이블을 그대로 열지 않고 `v_` 뷰를 만들어 그것만 연다. §3.2의 "뷰 = 계약" 원칙을 프론트에도 똑같이 적용하는 것이다.
+프론트에 테이블을 그대로 열지 않고 `v_` 뷰를 만들어 그것만 연다. 내부 컬럼을 바꿔도 뷰만 유지하면 프론트는 안 깨진다.
 
 ```sql
 create view dh.v_company_list
@@ -441,7 +455,7 @@ as select id, name, product, domain, created_at
 `supabase-js`는 기본적으로 `public` 스키마를 본다. 다른 스키마는 명시해야 한다.
 
 ```ts
-// apps/frontend/src/dh
+// apps/frontend (예시)
 const { data, error } = await supabase
   .schema("dh")
   .from("v_company_list")
@@ -454,7 +468,7 @@ const { data, error } = await supabase
 export const dhDb = createClient(url, anonKey, { db: { schema: "dh" } });
 ```
 
-`apps/frontend/src/dh/services/`의 repository 계층 안에서만 호출한다 — 화면 컴포넌트가 `supabase.from()`을 직접 부르면, 나중에 API 경유로 되돌리거나 뷰 이름을 바꿀 때 전부 뒤져야 한다. 지금 `outreachRepository.ts`가 샘플 데이터 어댑터를 감싸고 있는 구조를 그대로 유지한다.
+repository 계층(예: `apps/frontend/src/dh/listup/review/liveRepository.ts`) 안에서만 호출한다 — 화면 컴포넌트가 `supabase.from()`을 직접 부르면, 나중에 API 경유로 되돌리거나 뷰 이름을 바꿀 때 전부 뒤져야 한다.
 
 ### 6.6 `core`는 노출하지 않는다
 
@@ -488,36 +502,24 @@ export const dhDb = createClient(url, anonKey, { db: { schema: "dh" } });
 
 ## 7. 마이그레이션은 `packages/db`가 소유한다
 
-> **2026-09-30 변경:** 백엔드가 `apps/backend` 하나로 합쳐졌다. 앱별 `prisma/schema.prisma` 사본은 없어졌고, `apps/backend`가 `packages/db/schema.prisma`에서 직접 Prisma Client를 생성한다(`npm run db:generate -w apps/backend`). 아래에서 "각 앱의 `prisma/`"를 언급하는 내용은 이전 구조 기준이다. 마이그레이션은 여전히 `packages/db`에서만 만든다.
-
-### 7.1 지금 구조의 문제
-
-마이그레이션 SQL이 `apps/dh-backend/prisma/migrations/`에 있다. 즉 **DB 전체의 구조가 dh 앱 안에 들어 있다.** hr 담당자가 `hr.interviews` 테이블을 만들려면 `apps/dh-backend/prisma/schema.prisma`를 열어서 거기에 hr 테이블을 추가해야 한다. 앱을 나눈 의미가 사라진다.
-
-### 7.2 바꿀 구조
-
-DB 구조를 앱 밖, 중립 지대로 옮긴다.
+### 7.1 구조
 
 ```
-packages/db/                              ← DB 구조의 유일한 원본
-├── schema.prisma                         core + dh + hr 전부
-├── migrations/                           apps/dh-backend에서 이동
-└── sql/                                  RLS 정책·뷰·함수 (§6)
+packages/db/
+├── schema.prisma     ← DB 구조의 유일한 원본 (모든 스키마)
+└── migrations/       ← 마이그레이션 = DB 이력
 
-apps/portal-backend/prisma/schema.prisma  ← core만 선언
-apps/dh-backend/prisma/schema.prisma      ← core + dh 선언
-apps/hr-backend/prisma/schema.prisma      ← core + hr 선언
+apps/backend          ← schema.prisma에서 Prisma Client만 생성 (src/generated/prisma)
 ```
 
-| 구분 | `packages/db` | 각 앱의 `prisma/` |
+| 구분 | `packages/db` | `apps/backend` |
 |---|---|---|
-| 역할 | 물리 스키마의 원본 | "내가 쓰는 테이블 목록" |
-| 실행하는 명령 | `prisma migrate dev` / `migrate deploy` | **`prisma generate`만** |
+| 실행하는 명령 | `db:status` / `db:deploy` / (리허설에만) `db:migrate` | `prisma generate`만 (`postinstall`, `db:generate`) |
 | 마이그레이션 파일 | 있음 | **없음** |
 
-앱의 `schema.prisma`는 타입 생성용이다. 거기서 `migrate`를 돌리면 Prisma가 **자기가 모르는 테이블을 "지워야 할 것"으로 판단해서** DB를 망가뜨린다. 앱 디렉토리에는 `db:migrate` 스크립트 자체를 두지 않는다.
+### 7.2 앱 디렉토리에서 `migrate`를 돌리지 않는다
 
-이건 새 발명이 아니다 — `apps/portal-backend`가 이미 이 방식으로 동작한다(스키마 파일 상단 주석에 "마이그레이션은 이 앱이 만들지 않는다"고 적혀 있다). 그 규칙을 dh에도 적용하고, 원본을 앱 밖으로 빼는 것뿐이다.
+`apps/backend`에는 `db:migrate` 스크립트가 없다. 마이그레이션은 배포에 묶여 있지 않으므로, 새 컬럼을 읽는 코드를 push하기 **전에** `packages/db`에서 `db:deploy`로 적용한다(`apps/backend/README.md` 끝).
 
 ### 7.3 Prisma가 모르는 것들은 마이그레이션 SQL에 직접 쓴다
 
@@ -525,9 +527,9 @@ RLS 정책, 뷰, 함수, 부분 유니크 인덱스는 Prisma 스키마 문법�
 
 **대시보드에서 손으로 만들지 않는다.** 대시보드 변경은 마이그레이션 파일에 안 남아서, 나중에 DB를 다시 만들면 RLS 정책만 조용히 사라진다. 그 상태가 바로 §6.2의 "전 세계에 공개"다.
 
-### 7.4 이력은 안 날아간다
+### 7.4 이력은 DB에 있다
 
-마이그레이션 폴더는 `git mv`로 옮긴다. 어디까지 적용했는지는 DB 안의 `_prisma_migrations` 테이블이 갖고 있어서 **파일 위치와 무관하다.** 옮긴 뒤 `packages/db`에서 `prisma migrate status`를 돌려 "up to date"가 나오면 정상이다.
+어디까지 적용했는지는 DB 안의 `_prisma_migrations` 테이블이 갖고 있다. `packages/db`에서 `npm run db:status`가 "up to date"면 정상이다.
 
 ### 7.5 리셋 프롬프트가 뜨면 `y`를 누르지 않는다
 
@@ -541,7 +543,7 @@ Do you want to continue? All data will be lost. > (y/N)
 
 **`y`를 누르면 `DROP SCHEMA ... CASCADE`가 실행된다.** 회원·기업·컨택·발송 이력이 전부 사라지고 마이그레이션이 처음부터 다시 실행돼 빈 테이블만 남는다. 개발용 DB를 따로 두지 않기로 했으므로(§12) 이 DB가 곧 운영 데이터다 — 되돌리는 방법은 백업 복원뿐이다.
 
-이 프롬프트는 **레포의 마이그레이션 폴더 목록과 DB의 `_prisma_migrations` 기록이 어긋날 때** 뜬다. 2026-09-27에 실제로 겪었다: `nut` 스키마의 마이그레이션 세 개가 DB에는 적용돼 있는데 `packages/db/migrations`에는 없어서(다른 브랜치에만 있었다) Prisma가 이력이 갈라졌다고 판단했다. 원인은 §7.2를 안 지킨 것이다 — **DB에 적용한 마이그레이션 파일은 반드시 `packages/db`에 있어야 하고, 그 폴더가 곧 DB 이력이다.**
+이 프롬프트는 **레포의 마이그레이션 폴더 목록과 DB의 `_prisma_migrations` 기록이 어긋날 때** 뜬다. 2026-09-27에 실제로 겪었다: `nut` 스키마의 마이그레이션 세 개가 DB에는 적용돼 있는데 `packages/db/migrations`에는 없어서(다른 브랜치에만 있었다) Prisma가 이력이 갈라졌다고 판단했다. 원인은 마이그레이션 파일을 `packages/db`에 두지 않은 것이다 — **DB에 적용한 마이그레이션 파일은 반드시 `packages/db`에 있어야 하고, 그 폴더가 곧 DB 이력이다.**
 
 떴을 때 할 일:
 
@@ -579,7 +581,7 @@ Postgres 쪽 이름은 전부 `snake_case`다. Prisma 모델은 camelCase로 쓰
 ### 9.1 자기 스키마에 테이블을 추가할 때
 
 1. `packages/db/schema.prisma`에 모델 추가, `@@schema("dh")` 명시
-2. `packages/db`에서 `npx prisma migrate dev --name add_xxx`
+2. `packages/db/migrations/<타임스탬프>_add_xxx/migration.sql`을 만든다(로컬 리허설 DB에서 `npm run db:migrate -- --create-only --name add_xxx`로 뽑거나 직접 쓴다, §7.5)
 3. **같은 마이그레이션에 RLS 활성화를 추가한다** (§6.2)
 
    ```sql
@@ -605,7 +607,7 @@ Postgres 쪽 이름은 전부 `snake_case`다. Prisma 모델은 camelCase로 쓰
 5단계 (축소)    display_name 삭제                          → 배포
 ```
 
-번거로워 보이지만, 각 단계 사이에 어떤 앱이 아직 배포 전이어도 안 깨진다는 게 핵심이다. 네 앱이 각각 별도 Vercel 프로젝트로 배포되는 구조([라우팅 구조](../admin/routing.md))에서는 **네 앱이 동시에 새 코드가 되는 순간이 없다.** 한 번에 rename하면 배포 순서에 따라 반드시 누군가는 깨진다.
+번거로워 보이지만, 각 단계 사이에 어떤 코드가 아직 배포 전이어도 안 깨진다는 게 핵심이다. 마이그레이션은 백엔드 배포보다 먼저 적용하고(§7.2), 백엔드(Cloud Run)와 프론트(Vercel)도 따로 배포되며, 열려 있는 브라우저 탭은 옛 코드로 돈다. **DB와 모든 코드가 동시에 새것이 되는 순간이 없다.** 한 번에 rename하면 배포 순서에 따라 반드시 무언가는 깨진다.
 
 - 1·2단계는 portal 담당자 리뷰만 받으면 된다.
 - **5단계(삭제)는 `core.*`를 읽는 모든 앱 담당자의 확인**을 받는다.
@@ -618,7 +620,7 @@ Postgres 쪽 이름은 전부 `snake_case`다. Prisma 모델은 camelCase로 쓰
 
 ### 9.4 `core`를 바꿀 때 누구에게 알리나
 
-`core`를 읽는 앱은 현재 portal·dh·hr·nut이다. **읽는 쪽이 누군지는 §4 딕셔너리의 "읽기" 칸이 정답이다.** 표가 최신이어야 이게 작동하므로 §0의 규칙이 중요하다.
+`core`를 읽는 영역은 현재 portal·dh·hr·nut이다. **읽는 쪽이 누군지는 §4 딕셔너리의 "읽기" 칸이 정답이다.** 표가 최신이어야 이게 작동하므로 §0의 규칙이 중요하다.
 
 `packages/db/`와 `packages/auth/`에는 GitHub `CODEOWNERS`로 리뷰어를 걸어두는 걸 권장한다 — 사람이 기억해서 리뷰를 요청하는 방식은 언젠가 반드시 빠진다.
 
@@ -634,8 +636,7 @@ Postgres 쪽 이름은 전부 `snake_case`다. Prisma 모델은 camelCase로 쓰
 | **프론트에서 직접 INSERT/UPDATE/DELETE** | 버전 검사·멱등성·업무 규칙을 전부 건너뛴다 (§6.1) |
 | RLS 정책·뷰·함수를 대시보드에서 손으로 만들기 | 마이그레이션에 안 남아서 DB를 재생성하면 조용히 사라진다 (§7.3) |
 | `public` 스키마에 새 테이블 만들기 | 소유자가 불분명하고, Data API 기본 노출 대상이다 |
-| 다른 앱의 업무 스키마를 직접 SELECT | 보이지 않는 의존이 생긴다 (§3.1) |
-| `apps/*` 안에서 `prisma migrate` 실행 | 앱 스키마는 DB 전체를 모른다 — 남의 테이블을 삭제 대상으로 판단한다 (§7.2) |
+| `apps/backend` 안에서 `prisma migrate` 실행 | 마이그레이션 이력은 `packages/db`에만 있다 (§7.2) |
 | 드리프트를 `migrate dev`의 리셋으로 "해결" | `All data will be lost` 프롬프트다. `N`을 누르고 §7.5를 따른다 |
 | `prisma db push` | 마이그레이션 이력 없이 DB를 바꾼다. 무엇이 왜 바뀌었는지 기록이 안 남는다 |
 | `packages/auth`를 우회한 `member.update()` | 인증 정책이 다시 여러 벌이 된다 (§5.2) |
@@ -650,20 +651,20 @@ Postgres 쪽 이름은 전부 `snake_case`다. Prisma 모델은 camelCase로 쓰
 
 ### 11.1 Prisma에서 스키마 나누기
 
-Prisma 5에서 `multiSchema`는 preview 기능이라 명시적으로 켜야 한다.
+Prisma 5에서 `multiSchema`는 preview 기능이라 명시적으로 켠다. `packages/db/schema.prisma`가 모든 스키마를 나열한다.
 
 ```prisma
-// packages/db/schema.prisma
 generator client {
   provider        = "prisma-client-js"
   previewFeatures = ["multiSchema"]
+  output          = "../../apps/backend/src/generated/prisma"
 }
 
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
-  schemas   = ["core", "dh", "hr"]
+  schemas   = ["core", "dh", "ghbot", "hr", "nut", "pr"]
 }
 
 model Member {
@@ -682,28 +683,17 @@ enum Role {
 }
 ```
 
-`packages/db/schema.prisma`가 모든 스키마를 나열한다(앱별 사본은 없어졌다).
-
-```prisma
-// packages/db/schema.prisma
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-  schemas  = ["core", "dh", "hr", "nut"]
-}
-```
-
-클라이언트는 `apps/backend/src/generated/prisma` 한 곳에 생성된다(`npm run db:generate -w apps/backend`). 예전엔 앱마다 스키마 사본과 생성 위치가 따로 있었지만, 백엔드가 하나로 합쳐지면서 필요 없어졌다.
+새 스키마를 만들면 `schemas` 목록에도 넣는다.
 
 ### 11.2 접속 문자열
 
 `_prisma_migrations` 테이블은 접속 문자열의 `schema` 파라미터가 가리키는 스키마에 생긴다. `packages/db`는 기본값(`public`)을 쓰고, 이 테이블 하나만 `public`에 남는다 — Prisma가 관리하는 것이라 §10의 "public에 테이블 만들지 않기"의 예외로 둔다. Data API에 `public`을 노출하지 않으므로 외부에서 보이지는 않는다.
 
-기존 `DATABASE_URL`(포트 6543, transaction pooler)과 `DIRECT_URL`(포트 5432, session pooler)의 역할 구분은 그대로다. 각 앱 `.env.example`의 설명을 참고한다.
+`DATABASE_URL`(포트 6543, transaction pooler)은 앱이, `DIRECT_URL`(포트 5432, session pooler)은 `prisma migrate`가 쓴다. `apps/backend/.env.example`, `packages/db/.env.example`의 설명을 참고한다.
 
 ### 11.3 앱별 DB 계정 분리 — 아직 안 함
 
-**백엔드 네 앱은 전부 같은 `postgres` 계정으로 접속한다.** 즉 §3의 소유권 규칙은 백엔드 쪽에서는 **문서로만 지켜지고 권한으로 강제되지 않는다.** hr 백엔드가 `dh.companies`를 SELECT해도 DB는 막지 않는다.
+**백엔드는 `postgres` 계정 하나로 접속한다.** 즉 §3의 소유권 규칙은 백엔드 쪽에서는 **문서로만 지켜지고 권한으로 강제되지 않는다.** `src/hr` 코드가 `dh.companies`를 SELECT해도 DB는 막지 않는다. 앱별 DB 계정을 나누려면 백엔드도 영역별 연결을 따로 가져야 한다.
 
 진짜로 강제하려면 앱별 DB role을 만들고 GRANT를 나눠야 한다.
 
@@ -725,25 +715,17 @@ GRANT SELECT ON ALL TABLES IN SCHEMA core TO hr_app;   -- 읽기만
 
 ## 12. 적용 현황과 남은 과제
 
-**이 문서는 규칙을 먼저 정한 것이고, 코드는 아직 여기 맞춰져 있지 않다.** 지금 저장소를 열어보면 `packages/db`도 `packages/auth`도 없다. 리팩터링 진행에 따라 이 표를 갱신한다.
-
 | 항목 | 상태 |
 |---|---|
-| `packages/db`로 마이그레이션 이전 | ✅ 완료 |
-| `core`/`dh`/`hr` 스키마 분리 | ✅ 완료 (2026-09-23 운영 적용) |
-| `idempotency_keys` 앱별 분리 | ✅ 완료 (2026-09-23 운영 적용) |
-| `seed.ts`의 공유 테이블 파괴 문제 | ✅ 완료 — `members` 전삭제 제거, upsert로 전환 |
-| `packages/auth` 공유 인증 | ✅ 완료 — 정책 1벌 + 테스트 10개 |
-| `core` 쓰기 CLI를 portal로 이전 | ✅ 완료 — `members:add`/`members:remove`/`people:import` |
-| 모든 테이블 RLS 활성화 (§6.2) | ✅ 완료 (2026-09-23) — core 4 + dh 15, 정책 없이 기본 거부 |
+| `packages/db`로 마이그레이션 이전, 스키마 분리 | ✅ 완료 (2026-09-23) |
+| `idempotency_keys` 앱별 분리 | ✅ 완료 (2026-09-23) |
+| `packages/auth` 공유 인증 | ✅ 완료 — 정책 1벌 + 테스트 |
+| `core` 쓰기 CLI를 portal로 이전 | ✅ 완료 — `members:add`/`members:remove`/`members:sync`/`people:import` |
+| 테이블 RLS 활성화 (§6.2) | ✅ 완료 — 앱 스키마의 모든 테이블(2026-12-11, `20261231170000_enable_rls_rest`) |
 | `core.current_member_role()` 함수 (§6.3) | ❌ 프론트 직접 조회 시작 시 필요 |
-| 프론트용 `v_` 뷰 + Data API 노출 (§6.7) | ❌ dh 프론트 실연결 시 |
+| 프론트용 `v_` 뷰 + Data API 노출 (§6.7) | ❌ 하지 않음 |
 | 앱별 DB role 분리 (GRANT) | ❌ 전부 `postgres` 계정 (§11.3 — 당장은 안 함) |
 | `CODEOWNERS`로 리뷰어 강제 | ❌ |
-
-스키마 분리와 `idempotency_keys` 분리는 `packages/db/migrations/20260923043603_split_schemas/`
-한 마이그레이션으로 적용했다. 적용 전 전 테이블을 CSV로 백업했고, 적용 후 17개 테이블의
-행 수가 백업과 모두 일치하는 것을 확인했다(`idempotency_keys`는 의도적으로 비웠다).
 
 ### 개발용 DB를 따로 두지 않는다 (결정)
 
@@ -757,6 +739,4 @@ Supabase 무료 플랜의 프로젝트 한도를 이미 다 써서, **개발과 
 
 ### 미정 사항
 
-- **hr 스키마의 테이블 목록** — hr 구현 시작 시 §4를 채운다.
-- **hr이 dh 데이터를 필요로 하는지** — 지금은 없다고 보고 스키마를 완전히 격리했다. 필요해지면 §3.2의 통로를 만들고 이 문서를 고친다.
-- **프론트 직접 조회의 적용 범위** — 우선 기업 목록 등 읽기 위주 화면부터 연다. 어느 뷰를 여는지는 §4 딕셔너리의 "프론트 직접 조회" 칸으로 관리한다.
+- **프론트 직접 조회의 적용 범위** — 연다면 읽기 위주 화면부터. 어느 뷰를 여는지는 §4 딕셔너리의 "프론트 직접 조회" 칸으로 관리한다.

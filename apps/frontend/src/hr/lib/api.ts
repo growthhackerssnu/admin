@@ -36,7 +36,7 @@ async function request<T>(
     const err = json?.error;
     throw new ApiClientError(
       err?.code ?? "UNKNOWN",
-      err?.message ?? "알 수 없는 오류가 발생했습니다.",
+      err?.message ?? "알 수 없는 오류가 발생했어요.",
       { fieldErrors: err?.fieldErrors, retryable: err?.retryable },
     );
   }
@@ -47,6 +47,8 @@ async function request<T>(
 
 export interface Me {
   role: "admin" | "acting" | "alumni";
+  /** core.members id. 승인 큐에서 본인 요청을 가린다. */
+  memberId?: string;
   /** 승인 큐를 볼 수 있는지(admin과 PR 팀장·팀원). */
   canReview: boolean;
   notionPageId: string | null;
@@ -77,6 +79,8 @@ export interface PersonSummary {
   currentCareerOneLine: string | null;
   linkedin: string | null;
   profileImageUrl: string | null;
+  /** 경력 본문 — 목록 응답엔 검색용으로만 온다(상세 응답엔 늘 있음). */
+  careersText?: string;
 }
 
 // 서버가 옛 형태(직무 계열이 문자열/null)의 캐시를 잠깐 줄 수 있어 배열로 맞춘다.
@@ -135,8 +139,8 @@ export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
 export async function uploadProfilePhoto(notionPageId: string, file: File, token: string): Promise<string | null> {
-  if (!PHOTO_TYPES.includes(file.type)) throw new ApiClientError("VALIDATION_ERROR", "JPG·PNG·WEBP 사진만 올릴 수 있습니다.");
-  if (file.size > PHOTO_MAX_BYTES) throw new ApiClientError("VALIDATION_ERROR", "사진은 5MB까지 올릴 수 있습니다.");
+  if (!PHOTO_TYPES.includes(file.type)) throw new ApiClientError("VALIDATION_ERROR", "JPG·PNG·WEBP 사진만 올릴 수 있어요.");
+  if (file.size > PHOTO_MAX_BYTES) throw new ApiClientError("VALIDATION_ERROR", "사진은 5MB까지 올릴 수 있어요.");
   const form = new FormData();
   form.append("file", file);
   // FormData는 브라우저가 Content-Type(경계 포함)을 정해야 해서 request()를 쓰지 않는다.
@@ -146,7 +150,7 @@ export async function uploadProfilePhoto(notionPageId: string, file: File, token
     body: form,
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "사진을 올리지 못했습니다.");
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "사진을 올리지 못했어요.");
   return (json.data as { profileImageUrl: string | null }).profileImageUrl;
 }
 
@@ -378,7 +382,7 @@ export async function uploadQuestAttachment(id: string, file: File, token: strin
     body: form,
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했어요.");
   return json.data as QuestAttachment;
 }
 
@@ -406,7 +410,7 @@ export async function getQuestFile(id: string, token: string): Promise<Blob> {
   });
   if (!res.ok) {
     const err = (await res.json().catch(() => null))?.error;
-    throw new ApiClientError(err?.code ?? "UNKNOWN", err?.message ?? "파일을 받지 못했습니다.");
+    throw new ApiClientError(err?.code ?? "UNKNOWN", err?.message ?? "파일을 받지 못했어요.");
   }
   return res.blob();
 }
@@ -519,7 +523,7 @@ export interface RecruitBoard {
   materials: { name: string; path: string; contentType: string; size: number; url: string | null }[];
   /** 퀘스트 데이터(노트북 실행용, 서명 URL). track이 없으면 공통 */
   questData: { name: string; path: string; contentType: string; size: number; url: string | null; track: RecruitTrack | null }[];
-  /** 기록 전체 삭제(HR 팀장만) */
+  /** 기록 전체 삭제(관리자와 HR 팀장만) */
   canPurge: boolean;
   /** 내 할 일: 배정된 서류 문제를 다 안 매긴 지원자, 오늘 내 면접인데 점수를 안 낸 지원자 */
   todo: { document: number; interviewToday: number };
@@ -606,7 +610,7 @@ export function saveRecruitDecision(applicantId: string, decision: RecruitDecisi
   });
 }
 
-/** 그 기수의 지원자·메일·첨부·점수·면접 일정·결정을 모두 지운다(HR 팀장만). */
+/** 그 기수의 지원자·메일·첨부·점수·면접 일정·결정을 모두 지운다(관리자와 HR 팀장만). */
 export function purgeRecruit(cohort: number, token: string) {
   return request<{ applicants: number; files: number }>(`/api/v1/recruit/purge`, { method: "POST", body: JSON.stringify({ cohort }), token });
 }
@@ -634,7 +638,7 @@ export async function uploadRecruitInterviewDoc(file: File, token: string): Prom
   form.append("file", file);
   const res = await fetch(`${BASE_URL}/api/v1/recruit/interview-docs`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했어요.");
   return json.data;
 }
 export function saveRecruitInterviewScript(markdown: string, token: string) {
@@ -657,7 +661,7 @@ export async function uploadRecruitQuestData(file: File, track: RecruitTrack | n
   form.append("track", track ?? "");
   const res = await fetch(`${BASE_URL}/api/v1/recruit/quest-data`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했습니다.");
+  if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "파일을 올리지 못했어요.");
   return json.data as { name: string };
 }
 export function removeRecruitQuestData(path: string, token: string) {

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { CircleAlertIcon, Lock } from "lucide-react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
+import { Spinner } from "@/components/ui/spinner";
 import type { Node } from "prosemirror-model";
 import BlockEditor from "@/components/editor/BlockEditor";
 import { getWhitepaperBody, saveWhitepaperBody, type WhitepaperBlock, type WhitepaperBody } from "../api";
@@ -54,7 +55,7 @@ export default function WhitepaperEditor({
     let alive = true;
     getWhitepaperBody(notionPageId)
       .then((b) => alive && setBody(b))
-      .catch((e) => alive && setError(e instanceof Error ? e.message : "백서를 불러오지 못했습니다."));
+      .catch((e) => alive && setError(e instanceof Error ? e.message : "백서를 불러오지 못했어요."));
     return () => {
       alive = false;
     };
@@ -80,10 +81,10 @@ export default function WhitepaperEditor({
     setSaving(true);
     try {
       await saveWhitepaperBody(notionPageId, userId, body.revision, fromDoc(docRef.current));
-      toast.success("저장했어요. Notion 백서에도 반영됐습니다.");
+      toast.success("저장했어요. Notion 백서에도 반영됐어요.");
       onClose(true);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "저장하지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "저장하지 못했어요.");
       setSaving(false);
     }
   }
@@ -100,10 +101,7 @@ export default function WhitepaperEditor({
       <div className="wp-bar" role="toolbar" aria-label="백서 편집">
         <span className="wp-bar-status">
           <span className="wp-bar-dot" aria-hidden />
-          {body ? "편집 중" : "불러오는 중…"}
-          <span className="wp-bar-hint">
-            <kbd>/</kbd> 블록 메뉴 · <kbd>Tab</kbd> 들여쓰기 · 고친 블록만 Notion에 저장돼요
-          </span>
+          {body ? "편집 중" : <Spinner aria-label="불러오는 중" />}
         </span>
         <span className="wp-bar-actions">
           <Button size="small" onClick={cancel} disabled={saving}>
@@ -118,7 +116,7 @@ export default function WhitepaperEditor({
         open={confirmDiscard}
         onOpenChange={setConfirmDiscard}
         title="고친 내용을 버릴까요?"
-        description="저장하지 않은 변경은 사라집니다."
+        description="저장하지 않은 변경은 사라져요."
         okText="버리기"
         cancelText="계속 편집"
         danger
@@ -142,7 +140,7 @@ export default function WhitepaperEditor({
           ) : (
             "Notion 원본"
           )}
-          에서 고쳐 주세요. 마우스를 올리면 이유가 보여요.
+          에서 고쳐 주세요.
         </p>
       )}
       {opened && (

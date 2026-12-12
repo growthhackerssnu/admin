@@ -88,7 +88,7 @@ describe("team acquisition quarter settings contract", () => {
       data: [],
       page: { hasMore: true, nextCursor: "loop" },
     });
-    await expect(api.quarters()).rejects.toThrow("목록을 불러오지 못했습니다");
+    await expect(api.quarters()).rejects.toThrow("목록을 불러오지 못했어요");
   });
   it("exposes a round-change conflict instead of automatically applying again", async () => {
     const { request, api } = setup();

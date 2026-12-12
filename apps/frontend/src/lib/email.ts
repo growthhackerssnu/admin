@@ -3,4 +3,4 @@ export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const isEmail = (value: string) => EMAIL_PATTERN.test(value.trim());
 /** 비워도 되는 칸: 비었거나 이메일이면 true. */
 export const isEmailOrEmpty = (value: string | null | undefined) => !value?.trim() || isEmail(value);
-export const EMAIL_ERROR = "이메일 형식이 아닙니다(예: name@example.com).";
+export const EMAIL_ERROR = "이메일 형식이 아니에요(예: name@example.com).";

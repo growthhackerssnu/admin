@@ -55,7 +55,7 @@ export function MyRequests() {
         setError(
           e instanceof ApiClientError
             ? e.message
-            : "수정 요청 이력을 불러오지 못했습니다.",
+            : "수정 요청 이력을 불러오지 못했어요.",
         );
       }
     })();
@@ -72,7 +72,7 @@ export function MyRequests() {
         <div className="auth-card">
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>{error ?? "수정 요청 이력을 불러오지 못했습니다."}</AlertTitle>
+            <AlertTitle>{error ?? "수정 요청 이력을 불러오지 못했어요."}</AlertTitle>
             <AlertDescription>
               <Button onClick={() => void signOut()}>로그아웃</Button>
             </AlertDescription>

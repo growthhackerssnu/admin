@@ -43,7 +43,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const payload = await response.json().catch(() => null);
   if (!response.ok)
     throw new NutApiError(
-      payload?.error?.message ?? "NUT 데이터를 불러오지 못했습니다.",
+      payload?.error?.message ?? "NUT 데이터를 불러오지 못했어요.",
     );
   return payload.data as T;
 }
@@ -73,7 +73,7 @@ export async function downloadBudgetExcel(periodId: string, filename: string) {
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     throw new NutApiError(
-      payload?.error?.message ?? "엑셀 파일을 만들지 못했습니다.",
+      payload?.error?.message ?? "엑셀 파일을 만들지 못했어요.",
     );
   }
   const url = URL.createObjectURL(await response.blob());

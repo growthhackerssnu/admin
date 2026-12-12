@@ -92,12 +92,12 @@ const initialFilters = (): Filters => ({
   page: 1,
 });
 const savedNotices: Partial<Record<HistoryCommand["type"], string>> = {
-  purpose: "연락 목적을 저장했습니다.",
-  recipient: "수신자를 저장했습니다.",
-  draft: "수정한 메시지를 저장했습니다.",
-  project: "프로젝트를 저장했습니다.",
-  send: "발송 완료를 기록했습니다.",
-  outcome: "회신 상태를 기록했습니다.",
+  purpose: "연락 목적을 저장했어요.",
+  recipient: "수신자를 저장했어요.",
+  draft: "수정한 메시지를 저장했어요.",
+  project: "프로젝트를 저장했어요.",
+  send: "발송 완료를 기록했어요.",
+  outcome: "회신 상태를 기록했어요.",
 };
 export interface HistoryMemory {
   forms: ComposerForms;
@@ -217,11 +217,11 @@ export function HistoryWorkspace({
         r.engagementsLinked && `기존 컨택 ${r.engagementsLinked}건 연결`,
         r.engagementsUpdated && `${r.engagementsUpdated}건 갱신`,
       ].filter(Boolean);
-      toast.success(`노션 ${r.rows}행을 확인했습니다. ${made.length ? made.join(", ") : "바뀐 내용은 없습니다"}.`);
-      if (r.errors.length) toast.error(`노션 ${r.errors.length}행을 가져오지 못했습니다: ${r.errors.map((e) => e.title).join(", ")}`);
+      toast.success(`노션 ${r.rows}행을 확인했어요. ${made.length ? made.join(", ") : "바뀐 내용은 없어요"}.`);
+      if (r.errors.length) toast.error(`노션 ${r.errors.length}행을 가져오지 못했어요: ${r.errors.map((e) => e.title).join(", ")}`);
       setBoardRefresh((n) => n + 1);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "노션에서 가져오지 못했습니다.");
+      toast.error(e instanceof Error ? e.message : "노션에서 가져오지 못했어요.");
     } finally {
       setImportingNotion(false);
     }
@@ -260,7 +260,7 @@ export function HistoryWorkspace({
     setError("");
     try {
       if (!live && scenario === "error")
-        throw new Error("이력 자료를 불러오지 못했습니다.");
+        throw new Error("이력 자료를 불러오지 못했어요.");
       const current = filtersRef.current;
       const result = await repository.load({
         kind,
@@ -288,7 +288,7 @@ export function HistoryWorkspace({
         );
       if (alive.current && request === requestNumber.current)
         setError(
-          e instanceof Error ? e.message : "자료를 불러오지 못했습니다.",
+          e instanceof Error ? e.message : "자료를 불러오지 못했어요.",
         );
       return false;
     } finally {
@@ -325,7 +325,7 @@ export function HistoryWorkspace({
     } catch (e) {
       if (alive.current)
         setDetailError(
-          e instanceof Error ? e.message : "기업 이력을 불러오지 못했습니다.",
+          e instanceof Error ? e.message : "기업 이력을 불러오지 못했어요.",
         );
     } finally {
       if (alive.current) setDetailLoading(false);
@@ -347,7 +347,7 @@ export function HistoryWorkspace({
       .catch((e) => {
         if (active && !cached)
           setDetailError(
-            e instanceof Error ? e.message : "기업 이력을 불러오지 못했습니다.",
+            e instanceof Error ? e.message : "기업 이력을 불러오지 못했어요.",
           );
       })
       .finally(() => {
@@ -433,7 +433,7 @@ export function HistoryWorkspace({
         setError(
           e instanceof Error
             ? e.message
-            : "저장하지 못했습니다. 입력은 유지됩니다.",
+            : "저장하지 못했어요. 입력은 유지돼요.",
         );
       return false;
     } finally {
@@ -647,7 +647,7 @@ export function HistoryWorkspace({
               </EmptyHeader>
               <p>
                 이 화면은 준비되어 있으며, 실제 이력 조회는 API 연결 후 사용할
-                수 있습니다.
+                수 있어요.
               </p>
               <Button variant="outline" onClick={() => onTabChange("review")}>
                 신규 발굴로 이동
@@ -988,7 +988,7 @@ export function HistoryWorkspace({
             <DataTablePagination
               summary={
                 loading || (!live && scenario === "loading")
-                  ? "불러오는 중"
+                  ? ""
                   : filtered.length
                     ? live
                       ? `${(page - 1) * 15 + 1}–${(page - 1) * 15 + rows.length}`
@@ -1280,7 +1280,7 @@ export function HistoryWorkspace({
                         <p><PersonName name={selected.work.owner.name} photo={selected.work.owner.photo} /> 담당</p>
                       </>
                     ) : (
-                      <p className="hw-muted">아직 시작하지 않았습니다.</p>
+                      <p className="hw-muted">아직 시작하지 않았어요.</p>
                     )}
                   </section>
                   <section>

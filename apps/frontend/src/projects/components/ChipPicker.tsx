@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -206,7 +207,7 @@ export function ChipPicker({
               )}
             </li>
           ))}
-          {!rows.length && <li className="chip-picker__empty">{loading ? "불러오는 중…" : emptyText}</li>}
+          {!rows.length && <li className="chip-picker__empty">{loading ? <Spinner aria-label="불러오는 중" /> : emptyText}</li>}
         </ul>
       )}
     </div>
@@ -223,7 +224,7 @@ export function usePeople(): PersonSummary[] | undefined {
   useEffect(() => {
     let alive = true;
     peoplePromise ??= supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) throw new Error("로그인이 필요합니다.");
+      if (!data.session) throw new Error("로그인이 필요해요.");
       return getPeople(data.session.access_token, data.session.user.id);
     });
     peoplePromise.then(
