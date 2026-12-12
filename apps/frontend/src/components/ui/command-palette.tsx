@@ -61,7 +61,29 @@ function match(_value: string, search: string, keywords: string[] = []) {
   return name === q ? 1 : name.startsWith(q) ? 0.8 : name.includes(q) ? 0.6 : 0.4;
 }
 
+type Look = "person" | "project" | "company";
 type Hit = { key: string; label: string; sub?: string; path: string; photo?: string | null };
+type Recent = Hit & { heading: string; look: Look };
+
+// 최근 고른 회원·프로젝트·기업(이 브라우저, 계정마다 따로). 아무것도 안 쳤을 때 맨 위에 보인다.
+const RECENT_MAX = 3;
+const recentKey = (userId: string) => `admin:palette-recent:${userId}`;
+function readRecent(userId: string): Recent[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(recentKey(userId)) ?? "[]");
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
+function saveRecent(userId: string, hit: Recent) {
+  const next = [hit, ...readRecent(userId).filter((r) => r.path !== hit.path)].slice(0, RECENT_MAX);
+  try {
+    localStorage.setItem(recentKey(userId), JSON.stringify(next));
+  } catch {
+    // 저장 못 하면 최근 목록만 안 생긴다.
+  }
+}
 type Found = { people: Hit[]; projects: Hit[]; nutProjects: Hit[] };
 
 /** ⌘K(윈도우는 Ctrl+K): 화면·탭·회원·프로젝트·기업을 이름으로 찾아 옮겨 간다. 무엇이 나오는지는 사이드바와 같은 권한을 따르고, 데이터는 서버가 그 사람에게 주는 것만 쓴다. */
@@ -152,19 +174,32 @@ function Palette({ go, icons, onPickApp, ...access }: Props & { go: (path: strin
     go(path);
   };
   const typed = query.trim().length > 0;
+  // 지금 권한으로 못 가는 곳(다른 권한으로 보기 등)은 최근 목록에서도 뺀다.
+  const recent = userId && open && !typed
+    ? readRecent(userId).filter((r) => (r.heading !== "기업" || canCompanies) && (r.heading !== "NUT 프로젝트" || canNutBudget))
+    : [];
   const tabs = TABS.filter((t) => apps.includes(t.app) && (!t.can || t.can(access)));
-  const hits = (heading: string, list: Hit[] | undefined, look: "person" | "project" | "company") =>
+  const row = (hit: Hit, heading: string, look: Look, prefix = heading) => (
+    <CommandItem
+      key={`${prefix}:${hit.key}`}
+      value={`${prefix}:${hit.key}`}
+      keywords={[hit.label, hit.sub ?? ""]}
+      onSelect={() => {
+        if (userId) saveRecent(userId, { ...hit, heading, look });
+        pick(hit.path);
+      }}
+    >
+      {look === "company" ? <CompanyLogo name={hit.label} size={24} /> : <RoundAvatar src={hit.photo} size={24} name={hit.label} square={look === "project"} />}
+      <span>{hit.label}</span>
+      {hit.sub && <span className="ml-auto text-muted-foreground">{hit.sub}</span>}
+    </CommandItem>
+  );
+  const hits = (heading: string, list: Hit[] | undefined, look: Look) =>
     typed &&
     list &&
     list.length > 0 && (
       <CommandGroup heading={heading}>
-        {list.map((hit) => (
-          <CommandItem key={`${heading}:${hit.key}`} value={`${heading}:${hit.key}`} keywords={[hit.label, hit.sub ?? ""]} onSelect={() => pick(hit.path)}>
-            {look === "company" ? <CompanyLogo name={hit.label} size={24} /> : <RoundAvatar src={hit.photo} size={24} name={hit.label} square={look === "project"} />}
-            <span>{hit.label}</span>
-            {hit.sub && <span className="ml-auto text-muted-foreground">{hit.sub}</span>}
-          </CommandItem>
-        ))}
+        {list.map((hit) => row(hit, heading, look))}
       </CommandGroup>
     );
 
@@ -173,6 +208,7 @@ function Palette({ go, icons, onPickApp, ...access }: Props & { go: (path: strin
       <CommandInput placeholder="화면, 회원, 프로젝트, 기업" value={query} onValueChange={setQuery} />
       <CommandList className="max-h-[60vh]">
         <CommandEmpty>맞는 결과가 없어요.</CommandEmpty>
+        {recent.length > 0 && <CommandGroup heading="최근">{recent.map((r) => row(r, r.heading, r.look, "최근"))}</CommandGroup>}
         {reachableGroups(access.role, access).map((group) => (
           <CommandGroup key={group.key} heading={group.label}>
             {group.apps.map((app) => {

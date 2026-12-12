@@ -266,7 +266,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
               {compact && <WorkspaceIconButton icon="close" label="목록 닫기" onClick={() => setQueueOpen(false)} />}
             </div></div>
               {searchOpen && <InputGroup className="uw-search"><InputGroupAddon><Search size={15} /></InputGroupAddon><InputGroupInput autoFocus aria-label="기업명 또는 설명 검색" placeholder="기업명 또는 설명 검색" value={query} onChange={(e) => { setStickyId(null); setQuery(e.target.value); }} /></InputGroup>}</div>
-            <div ref={queueScrollRef} className="uw-items">{visible.map((candidate) => <button className="uw-item" type="button" key={candidate.id} aria-current={focused?.id === candidate.id} onClick={() => { onSelect(candidate.id); if (compact) setQueueOpen(false); }}>
+            <div ref={queueScrollRef} className="uw-items">{visible.map((candidate) => <button className="uw-item" data-nav-row type="button" key={candidate.id} aria-current={focused?.id === candidate.id} onClick={() => { onSelect(candidate.id); if (compact) setQueueOpen(false); }}>
               <span className="uw-item-head"><strong>{candidate.name}</strong>{candidate.resend && <WorkspaceStatus>재전송</WorkspaceStatus>}<StatusBadge candidate={candidate} /></span>
               <span className="uw-item-meta"><span className="uw-item-summary" title={candidate.summary}>{candidate.summary}</span>
                 {owner === "all" && <small className="uw-item-owner">{candidate.owner ? <PersonName name={candidate.owner.name} photo={candidate.owner.photo} size={16} /> : "미배정"}</small>}</span></button>)}

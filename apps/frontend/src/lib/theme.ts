@@ -83,11 +83,3 @@ export function useTheme() {
 
 // 모듈을 불러오는 순간(첫 렌더 전) 적용해서 밝은 화면이 번쩍이지 않게 한다.
 apply();
-
-// ⌘⇧L(Windows는 Ctrl+Shift+L): 라이트 ↔ 다크. 사이드바 테마 버튼과 같다. 한글 입력 중에도 되게 글자 대신 키 자리(code)로 본다.
-if (typeof window !== "undefined")
-  window.addEventListener("keydown", (event) => {
-    if (event.code !== "KeyL" || !event.shiftKey || !(event.metaKey || event.ctrlKey) || event.altKey) return;
-    event.preventDefault();
-    setThemePreference(resolveTheme() === "dark" ? "light" : "dark");
-  });
