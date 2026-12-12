@@ -1,10 +1,9 @@
 # admin
 
-`admin.ghsnu.com` 통합 어드민 포털(로그인·회원 관리, 대외협력 `/dh`, 그핵드인 `/hr`, NUT `/nut`, 홈페이지 편집 `/pr`, 슬랙 백업 `/slack`)와 그핵 MCP 서버(ghbot)의 모노레포입니다. 배포 단위는 세 개입니다.
+`admin.ghsnu.com` 통합 어드민 포털(로그인·회원 관리, 대외협력 `/dh`, 그핵드인 `/hr`, NUT `/nut`, 홈페이지 편집 `/pr`, 슬랙 백업 `/slack`)의 모노레포입니다. 배포 단위는 두 개입니다.
 
 - **프론트 — `admin.ghsnu.com`, Vercel 프로젝트 하나**(`apps/frontend`, 루트 `vercel.json`). 모든 화면이 라우터 하나를 쓰는 단일 SPA라 화면 간 이동에 새로고침이 없습니다. `main`에 머지하면 자동 배포됩니다.
-- **백엔드 — `admin-backend-ebyvikzkma-du.a.run.app`, Cloud Run 서비스 하나**(`apps/backend`, 루트 `Dockerfile`, `.github/workflows/deploy-backend.yml`). 모든 API가 `/api/...` 아래에 있습니다.
-- **ghbot — Notion·Drive·Slack MCP 서버, Cloud Run 서비스 `ghbot`(asia-northeast1)**(`apps/ghbot`, Python, `.github/workflows/deploy-ghbot.yml`). 매일 03:00 KST 동기화 잡 `ghbot-sync`도 같은 이미지를 씁니다. 원래 `growthhackerssnu/ghbot` 저장소였고 이력은 그대로 옮겨왔습니다.
+- **백엔드 — `admin-backend-ebyvikzkma-du.a.run.app`, Cloud Run 서비스 하나**(`apps/backend`, 루트 `Dockerfile`, `.github/workflows/deploy-backend.yml`). 모든 API가 `/api/...` 아래에 있습니다. 그핵 MCP(예전 ghbot)도 여기서 `/mcp`로 돕니다. Cloud Run `ghbot` 서비스(asia-northeast1)는 이 백엔드로 넘기는 Caddy 프록시일 뿐이라 배포할 코드가 없습니다.
 
 **전체를 지배하는 문서**: [style.md](style.md)(화면·글쓰기), [product.md](product.md)(탭·페이지·버튼별 기능과 권한), [docs/db/conventions.md](docs/db/conventions.md)(DB 규칙). 기능·권한·화면·스키마를 바꾸면 해당 문서를 같은 PR에서 고칩니다.
 
@@ -12,7 +11,6 @@
 
 - [프론트 실행·배포](apps/frontend/README.md)
 - [백엔드 실행·배포](apps/backend/README.md)
-- [ghbot 실행·배포](apps/ghbot/README.md)
 - 백엔드 도메인별 안내: [포털](apps/backend/docs/portal.md) · [대협](apps/backend/docs/dh.md) · [그핵드인](apps/backend/docs/hr.md) · [NUT](apps/backend/docs/nut.md)
 - [공유 UI 패키지](packages/ui-shell/README.md)
 - [DB 패키지(스키마·마이그레이션 원본)](packages/db/README.md)
