@@ -1,24 +1,27 @@
-# main에 push되면 이미지를 빌드해 Cloud Run에 배포한다.
+# main에 apps/ghbot 변경이 push되면 이미지를 빌드해 Cloud Run(ghbot)에 배포한다.
+# ghbot 저장소에서 옮겨왔다. ghbot 서비스·Artifact Registry는 asia-northeast1에 있어 REGION만 고정한다.
 # GCP 인증은 Workload Identity Federation이라 저장소에 키 파일이 없다.
 # 환경변수·시크릿은 Cloud Run 서비스에 직접 설정돼 있고, 여기선 이미지만 바꾼다.
-name: Deploy
+name: Deploy ghbot
 
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "**.md"
+    paths:
+      - apps/ghbot/**
+      - "!apps/ghbot/**.md"
+      - .github/workflows/deploy-ghbot.yml
   workflow_dispatch:
 
 concurrency:
-  group: deploy
+  group: deploy-ghbot
   cancel-in-progress: false
 
 env:
   PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-  REGION: ${{ vars.GCP_REGION }}
+  REGION: asia-northeast1
   SERVICE: ghbot
-  IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/ghbot/ghbot:${{ github.sha }}
+  IMAGE: asia-northeast1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/ghbot/ghbot:${{ github.sha }}
 
 jobs:
   deploy:
@@ -38,7 +41,7 @@ jobs:
 
       - run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
 
-      - run: docker build -t "$IMAGE" . && docker push "$IMAGE"
+      - run: docker build -t "$IMAGE" apps/ghbot && docker push "$IMAGE"
 
       - uses: google-github-actions/deploy-cloudrun@v2
         with:

@@ -1,4 +1,4 @@
-# ghbot MCP 서버 Cloud Run 이미지. 빌드·배포는 .github/workflows/deploy.yml이 한다.
+# ghbot MCP 서버 Cloud Run 이미지. 빌드·배포는 루트 .github/workflows/deploy-ghbot.yml이 한다.
 FROM python:3.11-slim
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1

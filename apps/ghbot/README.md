@@ -94,7 +94,7 @@ on the job.
 ## Deploy on Cloud Run
 
 Pushes to `main` build the image and deploy the `ghbot` Cloud Run service via
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). The server
+[`.github/workflows/deploy-ghbot.yml`](../../.github/workflows/deploy-ghbot.yml). The server
 runs over Streamable HTTP at `/mcp`, with a `/health` check. Environment
 variables are set on the Cloud Run service directly; the workflow only swaps
 the image:
