@@ -8,6 +8,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { useTheme } from "./lib/theme";
+import "./lib/shortcuts";
 import { Toaster } from "./components/ui/sonner";
 import { LoadingScreen } from "./lib/LoadingScreen";
 import { RequireApp } from "./portal/components/RequireApp";

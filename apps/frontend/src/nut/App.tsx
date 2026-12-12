@@ -3,7 +3,7 @@ import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { toast } from "sonner";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { fetchOverview } from "./api";
 import { NutContext, Notice, PlainSelect, today } from "./shared";
@@ -64,6 +64,12 @@ export default function App({ section = "status" }: { section?: NutSection }) {
   useEffect(() => {
     if (data) cached = data;
   }, [data]);
+  // 같은 화면 안에서 주소로 옮겨 올 때(⌘K: 예산 > 환급 계좌) ?tab=을 다시 읽는다. ?project=면 그 프로젝트 편집기를 연다.
+  const location = useLocation();
+  const openProject = new URLSearchParams(location.search).get("project") ?? undefined;
+  useEffect(() => {
+    setView((current) => (current === null ? current : initialView(section)));
+  }, [location.key, section]);
   const [creatingPeriod, setCreatingPeriod] = useState(false);
 
   const load = useCallback(async (periodId?: string) => {
@@ -265,7 +271,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
           {current === "ledger" && <LedgerView />}
           {current === "claims" && <ClaimsView />}
           {current === "budget" && <BudgetView />}
-          {current === "contracts" && <ContractsView />}
+          {current === "contracts" && <ContractsView key={openProject} initialOpen={openProject} />}
           {current === "settings" && <SettingsView />}
           {(current === "corporate" || current === "vat" || current === "withholding") && (
             <TaxView kind={current} />
