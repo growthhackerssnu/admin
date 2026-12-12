@@ -2,7 +2,7 @@ import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { LoadingScreen } from "@/lib/LoadingScreen";
 import { LiveNumber } from "@/components/ui/live-number";
 import { ChevronDown, Lock, Trash2, X } from "lucide-react";
-import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -184,6 +184,13 @@ const companyOf = (contract: ProjectContract) => contract.name.split(" · ")[0]!
 export default function ContractsView({ initialOpen }: { initialOpen?: string } = {}) {
   const { data, run } = useNut();
   const [editing, setEditing] = useState<Editing>(initialOpen ? { projectId: initialOpen } : null);
+  // 주소로 연 프로젝트(⌘K)는 처음 한 번 그 줄이 화면 위에 오게 한다.
+  const scrolled = useRef(false);
+  const scrollToInitial = (row: { project?: { id: string } }) => (el: HTMLDivElement | null) => {
+    if (!el || scrolled.current || !initialOpen || row.project?.id !== initialOpen) return;
+    scrolled.current = true;
+    (el.previousElementSibling ?? el).scrollIntoView({ block: "start" });
+  };
   // 입금 상태를 바꾸면 서버 응답 전까지 바꾼 값을 먼저 보여준다(실패하면 되돌린다).
   const [moved, setMoved] = useState<Record<string, { target: string; receivedOn: string | null }>>({});
   const projects = usePeriodProjects();
@@ -256,7 +263,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
     <Fragment key={row.key}>
       <ProjectRow row={row} status={row.contract && data.viewer.canEdit ? receiptControl(row.contract) : undefined} />
       {isOpen(row) && (
-        <div className="nut-proj-inline">
+        <div className="nut-proj-inline" ref={scrollToInitial(row)}>
           <EditorBody
             project={row.project}
             contract={row.project ? undefined : row.contract}
