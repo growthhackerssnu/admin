@@ -19,7 +19,8 @@ import {
   Wallet,
   ChevronDown,
 } from "lucide-react";
-import { Link, useInRouterContext } from "react-router-dom";
+import { Link, useInRouterContext, useNavigate } from "react-router-dom";
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./command";
 import {
   APP_LABEL,
   APP_PATH,
@@ -298,6 +299,56 @@ function useSideIndicator() {
   return setAnchor;
 }
 
+/** ⌘K(윈도우는 Ctrl+K): 갈 수 있는 화면을 이름으로 찾아 옮겨 간다. 사이드바와 같은 묶음·같은 권한. */
+function CommandPalette(props: { role: Role; slackBackup: boolean; opsRoles: readonly string[] }) {
+  return useInRouterContext() ? <RouterPalette {...props} /> : <Palette {...props} go={(path) => window.location.assign(path)} />;
+}
+function RouterPalette(props: { role: Role; slackBackup: boolean; opsRoles: readonly string[] }) {
+  const navigate = useNavigate();
+  return <Palette {...props} go={navigate} />;
+}
+function Palette({ role, slackBackup, opsRoles, go }: { role: Role; slackBackup: boolean; opsRoles: readonly string[]; go: (path: string) => void }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.isComposing) {
+        event.preventDefault();
+        setOpen((value) => !value);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const pick = (app: AppKey) => {
+    setOpen(false);
+    const path = APP_PATH[app];
+    if (isExternalPath(path)) return void window.open(path, "_blank", "noopener,noreferrer");
+    setPendingApp(app);
+    go(path);
+  };
+  return (
+    <CommandDialog open={open} onOpenChange={setOpen} title="화면 찾기" description="이름으로 화면을 찾아 옮겨 가요">
+      <CommandInput placeholder="화면 이름" />
+      <CommandList className="max-h-[60vh]">
+        <CommandEmpty>맞는 화면이 없어요.</CommandEmpty>
+        {reachableGroups(role, { slackBackup, opsRoles }).map((group) => (
+          <CommandGroup key={group.key} heading={group.label}>
+            {group.apps.map((app) => {
+              const Icon = icons[app];
+              return (
+                <CommandItem key={app} value={`${APP_LABEL[app]} ${group.label} ${app}`} onSelect={() => pick(app)}>
+                  <Icon aria-hidden />
+                  {APP_LABEL[app]}
+                </CommandItem>
+              );
+            })}
+          </CommandGroup>
+        ))}
+      </CommandList>
+    </CommandDialog>
+  );
+}
+
 export function AppSidebar({
   role = "acting",
   current,
@@ -367,6 +418,7 @@ export function AppSidebar({
       aria-label="워크스페이스 탐색"
       className={`dw-sidebar${appearance === "rail" ? " ds-app-rail" : ""}`}
     >
+      <CommandPalette role={role} slackBackup={slackBackup} opsRoles={opsRoles} />
       {appearance === "rail" ? (
         <div className="ds-app-rail-content">{content}</div>
       ) : (
