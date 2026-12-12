@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { injectMeta } from "./_head.js";
 
 const TEMPLATE =
-  '<html><head>\n<title>MEMBERS | Growth Hackers in SNU</title>\n<link rel="canonical" href="https://ghsnu.com/x">\n<link rel="stylesheet" href="a.css">\n</head><body></body></html>';
+  '<html><head>\n<title>MEMBERS | Growth Hackers in SNU</title>\n<link rel="canonical" href="https://ghsnu.com/x">\n<link rel="stylesheet" href="a.css">\n</head><body>\n<h1 class="ghs-h1">Growth Hackers 학회원</h1></body></html>';
 
 describe("site detail head", () => {
   it("replaces the template title and adds description, canonical and OG once", () => {
@@ -42,5 +42,19 @@ describe("member detail person", () => {
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
     expect(ld).toMatchObject({ "@type": "Person", name: "최서현", image: "https://p/hr-profile-photos/x.jpg", url: "https://ghsnu.com/member-view?id=m" });
     expect(ld.description).toBe("설명</script>");
+  });
+
+  it("puts the item's own heading in the hidden h1", () => {
+    const html = injectMeta(
+      TEMPLATE,
+      { title: "A&B | 회사 프로젝트 · 소개 | 서울대학교 Growth Hackers", description: "d", image: null, path: "/project-view?id=p" },
+      "article",
+    );
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(html).toContain('<h1 class="ghs-h1">A&amp;B | 회사 프로젝트 · 소개</h1>');
+  });
+
+  it("keeps the template h1 for a missing item", () => {
+    expect(injectMeta(TEMPLATE, null)).toContain('<h1 class="ghs-h1">Growth Hackers 학회원</h1>');
   });
 });

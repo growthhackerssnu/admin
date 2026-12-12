@@ -91,6 +91,10 @@
   var SITE_NAME = "서울대학교 Growth Hackers"; // 백엔드 src/pr/siteMeta.ts와 같은 규칙(첫 HTML의 <head>는 거기서 정한다)
   function setPageMeta(title, description, canonicalPath) {
     document.title = title;
+    // 대표 제목(h1)은 검색 제목의 " | " 앞부분(멤버 이름, "회사 프로젝트 · 한 줄 소개", 공지 제목). _head.js pageHeading과 같은 규칙.
+    var h1 = document.querySelector("h1.ghs-h1");
+    var cut = title.lastIndexOf(" | ");
+    if (h1) h1.textContent = cut > 0 ? title.slice(0, cut) : title;
     var head = document.head;
     var tag = function (selector, create) {
       var el = head.querySelector(selector);
@@ -804,7 +808,7 @@
           "/ANNOUNCEMENT?id=" + encodeURIComponent(item.id),
         );
       view.innerHTML = item
-        ? '<h3 class="ghs-board-title">' + escapeHtml(item.title) + "</h3>" +
+        ? '<h2 class="ghs-board-title">' + escapeHtml(item.title) + "</h2>" +
           '<p class="ghs-board-date">' + escapeHtml(item.date.replace(/-/g, ".")) + "</p><hr>" +
           '<div class="ghs-board-body">' + boardHtml(item.html) + "</div><hr>" +
           '<p class="ghs-board-back"><a href="' + listHref + '">목록으로</a></p>'
