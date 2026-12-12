@@ -217,3 +217,11 @@ html { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, 0.45) transpa
 html::-webkit-scrollbar { width: 8px; }
 html::-webkit-scrollbar-track { background: transparent; }
 html::-webkit-scrollbar-thumb { background-color: rgba(128, 128, 128, 0.45); border: 2px solid transparent; border-radius: 8px; background-clip: padding-box; }
+
+/* 폰 화면(햄버거 메뉴가 나오는 767px 이하)만:
+   1) 헤더는 60px인데 본문 시작이 63px(데스크톱 헤더 높이)이라 그 3px 틈으로 흰 바탕이 비쳐 첫 화면 위에 흰 줄이 보였다. 본문 시작을 헤더 높이에 맞춘다.
+   2) 햄버거 메뉴를 펼치면 상위 항목(ABOUT US 등)은 왼쪽 정렬인데 하위 항목만 가운데 정렬이라 어색했다. 하위 항목도 왼쪽 정렬, 상위 글자보다 18px 들여쓴다. */
+@media (max-width: 767px) {
+  .dsgn-body.mode-render { padding-top: 60px !important; }
+  header.navbar .navbar-nav .dropdown-menu > li > a { text-align: left !important; padding-left: 43px !important; padding-right: 15px !important; }
+}
