@@ -1,0 +1,8 @@
+.env
+*.json
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+gh_bot.db
+oauth.db
