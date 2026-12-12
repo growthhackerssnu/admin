@@ -4,7 +4,7 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { PersonName } from "@/components/ui/person-avatar";
 import { LoadingScreen } from "../../lib/LoadingScreen";
-import { pageLabel } from "../../lib/activity";
+import { pageLabel, splitSessions } from "../../lib/activity";
 import { ApiClientError, listMemberActivity, type AdminMember, type MemberActivity } from "../lib/api";
 
 const p = (n: number) => String(n).padStart(2, "0");
@@ -53,12 +53,14 @@ export function MemberActivityDialog({
     void load();
   }, [member?.id]);
 
-  const days: { day: string; rows: MemberActivity[] }[] = [];
-  for (const item of items ?? []) {
-    const day = dayOf(item.at);
-    if (days.at(-1)?.day !== day) days.push({ day, rows: [] });
-    days.at(-1)!.rows.push(item);
-  }
+  // 접속 단위(30분 넘게 비면 새 세션). 최신순이라 첫 줄이 끝, 마지막 줄이 시작.
+  const sessions = splitSessions(items ?? []).map((rows) => {
+    const start = rows.at(-1)!.at;
+    const end = rows[0]!.at;
+    const minutes = Math.round((Date.parse(end) - Date.parse(start)) / 60_000);
+    const pages = rows.filter((r) => r.type === "page_view").length;
+    return { key: rows[0]!.id, rows, title: `${dayOf(start)} ${timeOf(start)}–${timeOf(end)}`, meta: `${minutes < 1 ? "1분 미만" : `${minutes}분`} · 페이지 ${pages} · 동작 ${rows.length - pages}` };
+  });
 
   return (
     <Dialog open={member !== null} onOpenChange={(open) => !open && onClose()}>
@@ -76,9 +78,11 @@ export function MemberActivityDialog({
           ) : items.length === 0 ? (
             <p className="text-muted-foreground">최근 180일 동안 기록이 없어요.</p>
           ) : (
-            days.map(({ day, rows }) => (
-              <section key={day}>
-                <h3 className="member-activity__day">{day}</h3>
+            sessions.map(({ key, rows, title, meta }, i) => (
+              <details key={key} open={i === 0}>
+                <summary className="member-activity__day">
+                  {title} <span className="meta">{meta}</span>
+                </summary>
                 <ol>
                   {rows.map((e) => (
                     <li key={e.id} className="member-activity__row">
@@ -91,7 +95,7 @@ export function MemberActivityDialog({
                     </li>
                   ))}
                 </ol>
-              </section>
+              </details>
             ))
           )}
           {nextBefore && (
