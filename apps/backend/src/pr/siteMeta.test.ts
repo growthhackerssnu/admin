@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcementMeta, memberMeta, projectMeta, SITE_NAME } from "./siteMeta";
+import { announcementMeta, faqEntries, memberMeta, projectMeta, SITE_NAME } from "./siteMeta";
 import type { SitePerson, SiteProject } from "./site";
 
 const person = (over: Partial<SitePerson> = {}): SitePerson => ({
@@ -40,6 +40,17 @@ describe("site detail meta", () => {
     const meta = projectMeta(project);
     expect(meta.title).toBe(`코인원 프로젝트 · 거래 데이터로 이탈 예측 | ${SITE_NAME}`);
     expect(meta.description).toBe("거래 데이터로 이탈 예측. 코인원과 함께");
+    expect(meta.project).toEqual({ company: "코인원", year: 2026 });
+    expect(projectMeta({ ...project, title: "코인원" }).project).toEqual({ company: "코인원", year: null });
+  });
+
+  it("strips FAQ category tags and turns answers into plain text", () => {
+    expect(
+      faqEntries([
+        { question: "[지원] 지원 자격이 어떻게 되나요?", html: "<div><span>재적 중인&nbsp;대학(원)생</span></div><div>\u200b휴학생도 됩니다.</div>" },
+        { question: "[기타] 빈 답", html: "<p> </p>" },
+      ]),
+    ).toEqual([{ question: "지원 자격이 어떻게 되나요?", answer: "재적 중인 대학(원)생 휴학생도 됩니다." }]);
   });
 
   it("turns an announcement body into plain text, clipped", () => {

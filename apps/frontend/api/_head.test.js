@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { injectMeta } from "./_head.js";
+import { injectFaq, injectMeta } from "./_head.js";
 
 const TEMPLATE =
   '<html><head>\n<title>MEMBERS | Growth Hackers in SNU</title>\n<link rel="canonical" href="https://ghsnu.com/x">\n<link rel="stylesheet" href="a.css">\n</head><body>\n<h1 class="ghs-h1">Growth Hackers 학회원</h1></body></html>';
@@ -56,5 +56,47 @@ describe("member detail person", () => {
 
   it("keeps the template h1 for a missing item", () => {
     expect(injectMeta(TEMPLATE, null)).toContain('<h1 class="ghs-h1">Growth Hackers 학회원</h1>');
+  });
+});
+
+describe("structured data", () => {
+  const ld = (html) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+
+  it("adds a CreativeWork naming the company to a project page", () => {
+    const html = injectMeta(
+      TEMPLATE,
+      {
+        title: "코인원 프로젝트 · 이탈 예측 | 서울대학교 Growth Hackers",
+        description: "설명",
+        image: "https://p/thumb.jpg",
+        path: "/project-view?id=p",
+        project: { company: "코인원", year: 2026 },
+      },
+      "article",
+    );
+    const [work] = ld(html);
+    expect(work).toMatchObject({
+      "@type": "CreativeWork",
+      name: "코인원 프로젝트 · 이탈 예측",
+      url: "https://ghsnu.com/project-view?id=p",
+      image: "https://p/thumb.jpg",
+      creator: { "@id": "https://ghsnu.com/#organization" },
+      about: { "@type": "Organization", name: "코인원" },
+      dateCreated: "2026",
+    });
+  });
+
+  it("adds no project data to an announcement", () => {
+    const html = injectMeta(TEMPLATE, { title: "공지 | 서울대학교 Growth Hackers", description: "d", image: null, path: "/ANNOUNCEMENT?id=1" }, "article");
+    expect(ld(html)).toHaveLength(0);
+  });
+
+  it("turns the FAQ into FAQPage data and skips an empty list", () => {
+    const html = injectFaq(TEMPLATE, [{ question: "지원 자격은?", answer: "재학생 </script> 휴학생" }]);
+    const [page] = ld(html);
+    expect(page["@type"]).toBe("FAQPage");
+    expect(page.mainEntity).toEqual([{ "@type": "Question", name: "지원 자격은?", acceptedAnswer: { "@type": "Answer", text: "재학생 </script> 휴학생" } }]);
+    expect(injectFaq(TEMPLATE, [])).toBe(TEMPLATE);
+    expect(injectFaq(TEMPLATE, undefined)).toBe(TEMPLATE);
   });
 });
