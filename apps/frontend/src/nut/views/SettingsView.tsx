@@ -25,6 +25,8 @@ const TEAMS = [
   { key: "hr", label: "HR" },
   { key: "pr", label: "PR" },
 ];
+// NUT 인원(회장·부회장·총무 3명)은 바뀌지 않는 값이라 설정 화면에 두지 않는다(값은 서버에 그대로, NUT 지원비 식이 쓴다).
+const FIXED = new Set(["nut-senior", "nut-junior"]);
 // 운영 기수·신입 기수. 열 제목은 반기의 운영팀 기수로 채운다(2026-2 → 19기·20기).
 const COHORTS = ["senior", "junior"] as const;
 
@@ -113,7 +115,7 @@ export default function SettingsView() {
             ? parameter.category
             : "기타") === category,
       )
-      .filter((parameter) => !gridIds.has(parameter.id)),
+      .filter((parameter) => !gridIds.has(parameter.id) && !FIXED.has(parameter.id)),
   }));
 
   return (
