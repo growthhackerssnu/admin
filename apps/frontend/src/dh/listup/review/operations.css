@@ -10,7 +10,8 @@
 .uw-ops-section { padding-block: var(--layout-group-gap); border-top: 1px solid var(--border); }
 .uw-ops-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--layout-group-gap); }
 .uw-ops-section-head p { margin: var(--ds-space-1) 0 0; font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
-.uw-ops-notice { margin: 0 0 var(--layout-field-gap); padding: var(--layout-control-gap) var(--layout-inset); border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); color: var(--ds-gray-800); }
+/* 알림·빈 상태 한 줄은 상자 없이 글자로만 둔다. */
+.uw-ops-notice { margin: 0 0 var(--layout-field-gap); color: var(--ds-gray-800); }
 .uw-ops-error { margin: var(--layout-field-gap) 0 0; color: var(--destructive); }
 .uw-ops-link { margin: var(--layout-field-gap) 0 0; }
 
@@ -53,9 +54,9 @@
 .uw-tpl-item span:not(.dw-status) { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .uw-tpl-add { display: flex; flex-direction: column; gap: var(--layout-label-gap); width: 100%; }
 .uw-tpl-add-actions { display: flex; justify-content: flex-end; gap: var(--layout-label-gap); }
-.uw-tpl-editor { display: flex; flex-direction: column; gap: var(--layout-field-gap); min-width: 0; padding: var(--layout-inset); border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
+/* 편집기는 칸마다 입력 상자가 있어 바깥 카드를 두르지 않는다. */
+.uw-tpl-editor { display: flex; flex-direction: column; gap: var(--layout-field-gap); min-width: 0; }
 .uw-tpl-editor .ds-workspace-error[data-slot="alert"], .uw-tpl-editor .uw-ops-notice { margin: 0; }
-.uw-tpl-editor .uw-ops-notice { background: var(--ds-surface-canvas); }
 .uw-tpl-editor-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--layout-control-gap); }
 .uw-tpl-editor-head p { margin: var(--ds-space-1) 0 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .uw-tpl-editor-actions { display: flex; gap: var(--layout-label-gap); }
@@ -64,7 +65,7 @@
 /* 자리표시자 색칠(TemplateHighlight)의 겹친 글자도 본문 칸과 같은 줄 간격 */
 .uw-tpl-fields .tpl-hl--multi .tpl-hl__backdrop { line-height: 1.75; }
 .uw-tpl-block { display: flex; flex-direction: column; gap: var(--layout-control-gap); padding-top: var(--layout-group-gap); border-top: 1px solid var(--border); }
-.uw-tpl-preview { display: flex; flex-direction: column; gap: var(--layout-control-gap); padding: var(--layout-field-gap); border-radius: var(--radius); background: var(--ds-surface-canvas); overflow-wrap: anywhere; }
+.uw-tpl-preview { display: flex; flex-direction: column; gap: var(--layout-control-gap); padding: var(--layout-field-gap); border-radius: var(--radius); background: var(--background); overflow-wrap: anywhere; }
 .uw-tpl-preview p { margin: 0; color: var(--ds-gray-900); line-height: 1.75; white-space: pre-wrap; }
 .uw-tpl-preview mark { padding: 0 var(--ds-space-1); border-radius: calc(var(--radius) / 2); background: var(--ds-surface-selected); color: var(--ds-info-foreground); font-weight: 500; }
 .uw-tpl-preview mark[data-kind="input"] { background: color-mix(in srgb, var(--ds-warning) 35%, var(--background)); color: var(--ds-warning-foreground); }

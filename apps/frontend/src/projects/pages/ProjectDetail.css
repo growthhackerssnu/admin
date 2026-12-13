@@ -3,16 +3,6 @@
   align-items: center;
   gap: var(--space-lg);
 }
-.project-hero-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-}
-.project-hero .project-hero-action {
-  margin-left: auto;
-  align-self: flex-start;
-}
 .project-hero .project-hero-thumb {
   flex: 0 0 128px;
   border: 1px solid var(--color-border);
@@ -32,12 +22,7 @@
   color: var(--color-muted);
 }
 
-/* 홈페이지 공개 소개 */
-/* 공개 소개·백서 본문은 카드로 감싸지 않는다: 탭 아래 바로 글이 온다. */
-.project-public,
-.project-body {
-  padding: 0;
-}
+/* 홈페이지 공개 소개·백서 본문·잠김 안내: 카드 없이 구역 제목 아래 바로 둔다(글을 상자에 가두지 않는다). */
 .project-public-headline {
   font-weight: 600;
   margin-bottom: var(--ds-space-2);
@@ -48,16 +33,11 @@
   color: var(--color-muted);
 }
 
-
 /* 본문을 볼 수 없을 때의 안내 */
 .project-locked {
   display: flex;
   align-items: flex-start;
   gap: var(--ds-space-3);
-  background: var(--color-surface);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius);
-  padding: var(--ds-space-5) var(--ds-space-6);
 }
 .project-locked-icon {
   font-size: var(--ds-type-headline-6);
@@ -96,9 +76,6 @@
     flex: none;
     width: 112px;
   }
-  .project-locked {
-    padding: var(--ds-space-3) var(--ds-space-4);
-  }
 }
 
 /* 편집 가능한 개요: 칸 안에서 바로 고친다 */
@@ -112,25 +89,4 @@
   display: flex;
   align-items: center;
   white-space: nowrap;
-}
-
-/* 고칠 수 있는 개요: 칸마다 입력 상자가 있어 바깥 카드·줄까지 그으면 상자가 겹친다. 바깥 테두리를 빼고 라벨 | 칸만 둔다. */
-.project-inline.hr-descriptions {
-  border: none;
-  border-radius: 0;
-  overflow: visible;
-  row-gap: var(--ds-space-2);
-}
-.project-inline.hr-descriptions > dt,
-.project-inline.hr-descriptions > dd {
-  border-bottom: none;
-  background: none;
-  padding: 0;
-}
-.project-inline.hr-descriptions > dt {
-  padding-right: var(--ds-space-4);
-}
-@media (max-width: 599px) {
-  .project-inline.hr-descriptions { row-gap: var(--ds-space-1); }
-  .project-inline.hr-descriptions > dd { margin-bottom: var(--ds-space-2); }
 }

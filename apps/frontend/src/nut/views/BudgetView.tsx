@@ -164,7 +164,7 @@ export default function BudgetView() {
     <div className="nut-budget">
       <ProjectedBalance />
 
-      <section className="nut-panel" aria-labelledby="expense-budget">
+      <section className="nut-panel nut-panel--framed" aria-labelledby="expense-budget">
         <header className="nut-panel__head">
           <div>
             <h2 id="expense-budget">지출 예산</h2>
@@ -1372,7 +1372,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
   ];
 
   return (
-    <section className="nut-panel" aria-labelledby="income-plan">
+    <section className="nut-panel nut-panel--framed" aria-labelledby="income-plan">
       <header className="nut-panel__head">
         <div>
           <h2 id="income-plan">수입 계획</h2>

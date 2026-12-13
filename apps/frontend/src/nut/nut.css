@@ -65,10 +65,19 @@
   gap: var(--layout-group-gap);
 }
 .nut-panel {
-  padding: var(--layout-inset);
+  /* 구역은 제목 + 여백으로 나눈다. 안에 목록·표·입력 칸이 이미 선을 가지고 있어 바깥 카드를 두르면 상자가 겹친다. */
+  min-width: 0;
+}
+/* 테두리를 남기는 것: 표·트리·달력처럼 줄과 칸이 촘촘한 것(예산 트리, 출석), 가로로 넘기는 표, 팀별 카드(목록의 한 칸), 끌어 놓는 분기 묶음. */
+.nut-panel--framed,
+.nut-accounts__table-wrap,
+.nut-panel.nut-proj-group {
   border: 1px solid var(--nut-line);
   border-radius: var(--radius);
   background: var(--background);
+}
+.nut-panel--framed {
+  padding: var(--layout-inset);
 }
 
 .nut-panel__head {
@@ -130,7 +139,8 @@
   transition: background-color 150ms ease-out;
 }
 .nut-list__link:hover {
-  background: var(--ds-gray-100);
+  /* 카드 없이 회색 바탕 위에 놓이므로 바탕보다 한 단계 진하게. */
+  background: var(--ds-gray-200);
 }
 .nut-list__link:focus-visible {
   outline: 2px solid var(--ds-focus);
@@ -185,7 +195,8 @@
   height: 6px;
   overflow: hidden;
   border-radius: 3px;
-  background: var(--ds-gray-100);
+  /* 카드 없는 회색 바탕 위에서도 막대 끝(예산)이 보이게 바탕보다 진한 회색. */
+  background: var(--ds-gray-200);
 }
 .nut-meter > span {
   display: block;
@@ -283,10 +294,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ds-space-2);
-  padding: var(--ds-space-4);
-  border: 1px solid var(--nut-line);
-  border-radius: var(--radius);
-  background: var(--ds-surface-canvas);
 }
 
 .nut-quick-add__date {
@@ -955,7 +962,7 @@ button.nut-tree__toggle:hover {
   .nut-toolbar__select--wide {
     width: auto;
   }
-  .nut-panel {
+  .nut-panel--framed {
     padding: var(--ds-space-4);
   }
   .nut-panel__head,
@@ -1835,10 +1842,6 @@ body.nut-dragging * {
   flex-direction: column;
   gap: var(--ds-space-3);
   margin: 0;
-  padding: var(--ds-space-3) var(--ds-space-4);
-  border: 1px solid var(--nut-line);
-  border-radius: var(--radius);
-  background: var(--ds-surface-canvas);
 }
 .nut-receipt__label {
   font-size: var(--ds-type-caption);

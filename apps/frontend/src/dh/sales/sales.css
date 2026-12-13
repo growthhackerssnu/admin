@@ -24,16 +24,22 @@
 
 /* 탭(NUT 화면 탭과 같은 밑줄 탭) */
 
-/* 카드(NUT 패널과 같은 선·모서리) */
+/* 구역(목표·사전조사·타임라인·옆 칸 정보): 카드로 감싸지 않고 제목 + 여백으로 둔다. 옆 칸처럼 구역이 쌓이는 곳은 가는 선 하나로 나눈다. */
 .sales-card {
-  border: 1px solid var(--ds-gray-200);
-  border-radius: var(--radius);
-  background: var(--background);
+  min-width: 0;
+}
+.sales-card > .cp {
+  padding: 0;
+}
+.sales-main > * + *,
+.sales-side > * + * {
+  padding-top: var(--layout-field-gap);
+  border-top: 1px solid var(--ds-gray-200);
 }
 .sales-columns { display: flex; flex-wrap: wrap; gap: var(--layout-field-gap); align-items: flex-start; }
 .sales-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: var(--layout-field-gap); }
 .sales-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: var(--layout-field-gap); }
-.sales-side-card { display: flex; flex-direction: column; gap: var(--layout-label-gap); padding: var(--ds-space-4) var(--ds-space-5); }
+.sales-side-card { display: flex; flex-direction: column; gap: var(--layout-label-gap); }
 /* 앱 셸의 h2·h1 크기(layout.css)보다 이 화면의 크기가 이기도록 셸 선택자를 앞에 붙인다. */
 .app-shell-layout .app-shell-content .sales-page h2 { margin: 0; font-size: var(--ds-type-subtitle-1); font-weight: 600; line-height: 1.4; color: var(--ds-text-strong); }
 .app-shell-layout .app-shell-content .sales-page .sales-column h2 { font-size: var(--ds-type-body-2); font-weight: 600; }
@@ -59,7 +65,7 @@
 .sales-seasons button:focus-visible, .sales-filter:focus-visible, .sales-more:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
 
 /* 목표 */
-.sales-goal { display: flex; flex-wrap: wrap; gap: var(--ds-space-6); align-items: center; padding: var(--ds-space-5) var(--ds-space-6); }
+.sales-goal { display: flex; flex-wrap: wrap; gap: var(--ds-space-6); align-items: center; }
 .sales-goal-meter { flex: 1 1 340px; display: flex; flex-direction: column; gap: var(--layout-label-gap); min-width: 0; }
 .sales-goal-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--layout-label-gap) var(--ds-space-3); }
 .sales-goal-number { font-size: var(--ds-type-headline-5); font-weight: 700; color: var(--ds-text-strong); font-variant-numeric: tabular-nums; }
@@ -262,7 +268,7 @@
 .sales-next-text[data-tone="warning"] { color: var(--sales-warning); }
 .sales-guide-box { display: flex; flex-direction: column; gap: 4px; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--radius-md); background: var(--ds-surface-canvas); color: var(--ds-gray-800); font-size: var(--ds-type-caption); }
 .sales-guide-box strong { color: var(--ds-text-strong); }
-.sales-timeline { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-5); }
+.sales-timeline { display: flex; flex-direction: column; gap: var(--ds-space-3); }
 .sales-tl { display: flex; gap: var(--ds-space-3); }
 .sales-tl > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sales-tl strong { color: var(--ds-text-strong); }
@@ -275,7 +281,7 @@
 
 @media (max-width: 720px) {
   .sales-funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sales-goal { padding: var(--ds-space-4); gap: var(--ds-space-4); }
+  .sales-goal { gap: var(--ds-space-4); }
   .sales-row, .sales-queue-head { padding-inline: var(--ds-space-4); }
   .sales-steps { grid-template-columns: repeat(5, minmax(96px, 1fr)); overflow-x: auto; }
   .sales-board { grid-template-columns: repeat(6, minmax(240px, 82vw)); scroll-snap-type: x mandatory; }
@@ -315,7 +321,9 @@
 .sales-goal-editor__actions { display: flex; gap: var(--ds-space-1); }
 
 /* 재컨택할 곳: 한 줄에 기업 · 접점 · 지난 담당자 · 버튼. */
-.sales-recontact { display: flex; flex-direction: column; gap: 0; padding: var(--ds-space-5) var(--ds-space-6); }
+.sales-recontact { display: flex; flex-direction: column; gap: 0; }
+.sales-recontact > .sales-recontact-group:first-of-type { padding-top: 0; }
+.sales-recontact > .sales-empty { padding-inline: 0; }
 .sales-recontact > p { margin: 0 0 var(--layout-control-gap); }
 .sales-recontact-group { padding-top: var(--ds-space-4); }
 .sales-recontact-group h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--ds-text-strong); font-size: var(--ds-type-body-1, 15px); font-weight: 600; }
@@ -340,5 +348,5 @@
 .sales-pre-body ul { list-style: disc; }
 .sales-pre-body ol { list-style: decimal; }
 .sales-pre-body p { margin: 0; }
-.sales-pre-idea { display: flex; flex-direction: column; gap: 4px; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--radius-md); background: var(--ds-gray-100); }
+.sales-pre-idea { display: flex; flex-direction: column; gap: 4px; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--radius-md); background: color-mix(in srgb, var(--ds-gray-200) 60%, transparent); }
 .sales-recontact-presets { display: flex; gap: 6px; margin-bottom: 6px; }
