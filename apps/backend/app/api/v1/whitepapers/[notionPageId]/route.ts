@@ -6,7 +6,7 @@ import { canWritePublicIntro, getIntroDraft, loadProjectRequests, pendingFor } f
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { ApiError as DhApiError } from "@/dh/lib/errors";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
-import { cancelledProjectPages, canCreateProject, canEditProject, projectFields, updateProject } from "@/dh/lib/projects";
+import { cancelledProjectPages, canCancelProject, canEditProject, projectFields, updateProject } from "@/dh/lib/projects";
 
 // GET /api/v1/whitepapers/:notionPageId — 백서 상세. 본문(blocks)은 canRead일 때만
 // 들어있다(alumni는 본인이 참여한 프로젝트만, whitepapers.ts 머리말 참고).
@@ -25,7 +25,7 @@ export const GET = withApiHandler<{ notionPageId: string }>(async (_req, { membe
   const canWriteIntro = canWritePublicIntro(member, whitepaper.isMine);
   // 무산 여부와 무산 처리 권한(관리자·대외협력 팀장).
   const cancelled = (await cancelledProjectPages()).has(whitepaper.notionPageId.replace(/-/g, ""));
-  const status = { cancelled, canCancel: canCreateProject(member) };
+  const status = { cancelled, canCancel: canCancelProject(member) };
   if (!whitepaper.canRead) return { body: successBody({ ...whitepaper, ...status, publicRequest: null, publicDraft: null, canEdit, canWriteIntro }, requestId) };
   const pending = pendingFor(await loadProjectRequests(), whitepaper.notionPageId);
   const mine = pending?.requestedById === member.id;

@@ -3,6 +3,17 @@
   align-items: center;
   gap: var(--space-lg);
 }
+.project-hero-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+/* 무산 처리: 머리 줄 오른쪽 끝. */
+.project-hero .project-hero-action {
+  margin-left: auto;
+  align-self: flex-start;
+}
 .project-hero .project-hero-thumb {
   flex: 0 0 128px;
   border: 1px solid var(--color-border);
@@ -75,6 +86,9 @@
   .project-hero .project-hero-thumb {
     flex: none;
     width: 112px;
+  }
+  .project-hero .project-hero-action {
+    margin-left: 0;
   }
 }
 
