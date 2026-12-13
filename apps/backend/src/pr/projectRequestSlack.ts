@@ -38,7 +38,7 @@ export function projectPendingMessage(request: ProjectRequest, mention = "") {
             text: { type: "plain_text", text: "승인" },
             confirm: {
               title: { type: "plain_text", text: "공개 소개 승인" },
-              text: { type: "mrkdwn", text: "공개 초안에 들어갑니다. 홈페이지에는 미리보기·공개에서 *공개*해야 보입니다." },
+              text: { type: "mrkdwn", text: "승인하면 바로 홈페이지에 공개됩니다." },
               confirm: { type: "plain_text", text: "승인" },
               deny: { type: "plain_text", text: "취소" },
             },

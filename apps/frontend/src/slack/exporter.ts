@@ -1,7 +1,6 @@
 // 슬랙 백업 본체. 브라우저에서 돌고, 슬랙 클라이언트·폴더·파일 받기를 넘겨받아서 테스트가 쉽다.
 //
-// 폴더 구조와 이어 하기·동기화 규칙은 docs/superpowers/specs/2026-10-11-slack-export-design.md.
-// 요약: 대화 하나를 다 받으면 manifest에 done을 남긴다. 끊긴 실행(finishedAt=null)을 다시 열면 done인
+// 이어 하기·동기화 규칙: 대화 하나를 다 받으면 manifest에 done을 남긴다. 끊긴 실행(finishedAt=null)을 다시 열면 done인
 // 대화는 건너뛴다. 끝난 실행 다음에는 대화마다 마지막 메시지 30일 전부터만 다시 받는다.
 // 그 30일 안의 스레드도 답글 수·마지막 답글이 저장본과 같으면 conversations.replies를 다시 부르지 않는다
 // (replies는 스레드마다 한 번씩이라 분당 50회 제한에 걸려 동기화가 가장 느려지던 곳).

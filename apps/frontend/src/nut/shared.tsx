@@ -138,7 +138,7 @@ const OPS_TEAM_BY_BUCKET: Record<string, string> = {
   "HR팀 지원비": "HR팀",
   "PR팀 지원비": "PR팀",
   "대외협력팀 지원비": "대외협력팀",
-  "회장단 지원비": "회장단",
+  "NUT 지원비": "NUT",
   "운영팀 회의 지원비": "운영진",
 };
 export function teamTarget(

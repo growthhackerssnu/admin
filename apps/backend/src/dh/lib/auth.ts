@@ -13,13 +13,11 @@ import { ApiError } from "./errors";
 // admin과 acting뿐이다.
 //
 // 연결하지 않은 이유: 이 표에서 admin과 acting의 차이는 manage_settings 하나뿐인데,
-// 그걸 필요로 하는 라우트가 없다(템플릿 연결 관리 UI는 policies.md에서 범위 밖으로
+// 그걸 필요로 하는 라우트가 없다(템플릿 연결 관리 UI는 범위 밖으로
 // 뺐다). 지금 라우트마다 requireCapability를 붙여봐야 전부 통과하는 무의미한 검사가
 // 되고, "권한 검사가 있다"는 잘못된 안심만 만든다.
 //
-// 역할별 권한 표 자체가 아직 미확정이다 — api-contract.md §3("권한 이름은 …
-// 제안한다. 실제 역할별 권한 표는 합의한다")와 policies.md의 미정 사항("멤버·PM
-// 권한") 참고. 그 합의가 끝나 admin/acting을 실제로 갈라야 할 때 이 표를 채우고
+// 역할별 권한 표 자체가 아직 미확정이다. 그 합의가 끝나 admin/acting을 실제로 갈라야 할 때 이 표를 채우고
 // 해당 라우트에 requireCapability를 붙인다. 그 전까지는 이 코드가 미사용이다.
 export type Capability = "view" | "review" | "send" | "start_cycle" | "manage_settings";
 

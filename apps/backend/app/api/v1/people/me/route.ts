@@ -37,6 +37,8 @@ export const GET = withApiHandler(async (_req, { member, requestId }) => {
     body: successBody(
       {
         role: member.role,
+        // 승인 큐에서 본인 요청을 고르지 못하게(본인 요청은 다른 검토자가 처리한다).
+        memberId: member.id,
         photo,
         // 사이드바 계정 줄: 그핵드인 이름(가입 때 인증한 항목, 없으면 null)과 운영팀 직책 이름(표시 순서대로).
         name: memberWithProfile.claimedPersonEntry?.name ?? null,

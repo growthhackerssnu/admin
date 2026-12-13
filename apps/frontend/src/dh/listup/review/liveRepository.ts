@@ -118,6 +118,13 @@ export type PipelinePatch = Partial<{
   researchDailyLimit: number | null;
 }>;
 export type AssignmentMember = Actor;
+/** 대협 설정 '현재 검토 큐' 숫자를 누르면 뜨는 목록의 한 줄. sent는 보낸 메일일 때만 있다. */
+export type QueueItemKind = "researching" | "assignable" | "sent";
+export type QueueItem = {
+  candidateId: string | null; name: string; website: string | null; summary: string | null; source: string | null;
+  at: string; researchStatus: string | null;
+  sent: { by: Actor; channel: "email" | "linkedin"; recipient: string; address: string; subject: string; body: string } | null;
+};
 export type AutoExcludedCandidate = {
   id: string; name: string; summary: string; source: string;
   category: string; reason: string; excludedAt: string;
@@ -612,6 +619,10 @@ export class LiveReviewRepository implements ReviewRepository {
       ? (await this.api.request<AssignmentMember[]>("/review-assignment-members")).data
       : [];
     return { summary, members };
+  }
+
+  async loadQueueItems(kind: QueueItemKind): Promise<QueueItem[]> {
+    return (await this.api.request<QueueItem[]>(`/review-queue/items?kind=${kind}`)).data;
   }
 
   // 도메인 자동 제외된 후보만 따로 모아 본다(기본 검토 목록에는 나오지 않는다).

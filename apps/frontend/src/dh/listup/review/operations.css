@@ -148,3 +148,23 @@
 .uw-brochure__file { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 
 
+
+/* 검토 큐 숫자를 누르면 뜨는 목록 모달: 왼쪽 목록, 오른쪽 고른 기업(보낸 메시지·사전조사) */
+.uw-ops-metric-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.uw-ops-metric-open:hover .live-number { color: var(--ds-link); }
+.uw-queue-items { padding-bottom: 0 !important; width: min(1080px, 96vw) !important; max-width: none !important; height: min(760px, 88vh); display: flex !important; flex-direction: column; }
+.uw-queue-items-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); border-top: 1px solid var(--border); }
+.uw-queue-items-list { margin: 0; padding: var(--ds-space-2) 0; list-style: none; overflow-y: auto; border-right: 1px solid var(--border); }
+.uw-queue-items-list button { display: flex; align-items: center; gap: var(--ds-space-3); width: 100%; padding: var(--ds-space-2) var(--ds-space-3); border: 0; background: none; text-align: left; cursor: pointer; border-radius: var(--radius); }
+.uw-queue-items-list button:hover, .uw-queue-items-list button[aria-current] { background: var(--ds-gray-100); }
+.uw-queue-items-list span { display: flex; flex-direction: column; min-width: 0; }
+.uw-queue-items-list strong { overflow: hidden; color: var(--ds-text-strong); font-size: var(--ds-type-body-2); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.uw-queue-items-list small { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.uw-queue-items-detail { --uw-pane-gutter: var(--layout-inset); height: auto; min-height: 0; }
+.uw-queue-items-sent { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-2); color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.uw-queue-items-message { white-space: pre-wrap; }
+
+@media (max-width: 720px) {
+  .uw-queue-items-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 40%) minmax(0, 1fr); }
+  .uw-queue-items-list { border-right: 0; border-bottom: 1px solid var(--border); }
+}

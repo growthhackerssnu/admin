@@ -31,6 +31,10 @@ export const canManageAdmin = (member: Member & { opsRoles?: { opsRole: string }
   member.role === "admin" ||
   (member.role === "acting" && (member.opsRoles ?? []).some((r) => r.opsRole === "president" || r.opsRole === "vice_president"));
 
+// 회원 초대(POST /admin/members): 관리자 화면을 쓰는 사람(관리자·회장·부회장)과 HR 팀장.
+export const canInviteMembers = (member: Member & { opsRoles?: { opsRole: string }[] }) =>
+  canManageAdmin(member) || (member.opsRoles ?? []).some((r) => r.opsRole === "hr_lead");
+
 export function requireAdmin(member: Member & { opsRoles?: { opsRole: string }[] }) {
   if (!canManageAdmin(member)) {
     throw new ApiError("FORBIDDEN", "관리자만 접근할 수 있습니다.");

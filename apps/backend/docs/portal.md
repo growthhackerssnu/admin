@@ -1,12 +1,12 @@
 # portal 도메인 (로그인·가입·회원 관리)
 
-`admin.ghsnu.com` 루트 경험(로그인·가입·OTP 인증, 회원 관리)의 API. 코드는 `src/portal`, 라우트는 `app/api/auth/*`, `app/api/v1/me`, `app/api/v1/admin/members/*`. 화면은 [frontend/docs/portal.md](../../frontend/docs/portal.md). 실행·환경 변수·배포는 [apps/backend/README.md](../README.md).
+`admin.ghsnu.com` 루트 경험(로그인·가입·OTP 인증, 회원 관리)의 API. 코드는 `src/portal`, 라우트는 `app/api/auth/*`, `app/api/v1/me*`, `app/api/v1/admin/*`. MCP 서버(`app/api/mcp`, `src/portal/lib/mcp`)도 portal 코드다. 화면은 [apps/frontend/README.md](../../frontend/README.md). 실행·환경 변수·배포는 [apps/backend/README.md](../README.md).
 
 같은 서버 안의 dh·hr·nut 업무 코드와는 분리돼 있다. portal 코드는 "이 사람이 누구고, 로그인 후 어디로 보내야 하는지", "회원 명단·권한을 누가 관리하는지"만 안다.
 
 ## DB
 
- portal은 `core` 스키마(`members`, `people_directory`, `signup_requests`, `idempotency_keys` — Prisma 모델명 `CoreIdempotencyKey`)를 소유한다. Prisma Client는 서버 전체가 하나를 쓴다(`@/lib/prisma`, `packages/db/schema.prisma`에서 생성). 테이블 구조를 바꾸려면 `packages/db`에서 마이그레이션한다(`docs/db/conventions.md` §7).
+portal은 `core` 스키마(`members`, `member_ops_roles`, `member_events`, `people_directory`, `signup_requests`, `app_settings`, `idempotency_keys` — Prisma 모델명 `CoreIdempotencyKey`)와 `ghbot` 스키마(MCP 토큰·OAuth 상태)를 소유한다. Prisma Client는 서버 전체가 하나를 쓴다(`@/lib/prisma`, `packages/db/schema.prisma`에서 생성). 테이블 구조를 바꾸려면 `packages/db`에서 마이그레이션한다(`docs/db/conventions.md` §7).
 
 도메인마다 `auth.ts`가 따로 있고 의도적으로 다르다: dh는 alumni를 완전히 막고, nut도 alumni를 막지만, portal은 **모든 role을 통과시킨다** — alumni도 로그인해서 `/me`로 자기 role을 알아야 `/hr`로 갈 수 있고, admin 화면 명단에도 나와야 하기 때문이다.
 
@@ -30,8 +30,14 @@
 | API | 설명 |
 |---|---|
 | `GET /api/v1/me` | `{userId, email, displayName, role, redirectPath}`. (hr의 "내 정보"는 별도 경로 `GET /api/v1/people/me`) `redirectPath`는 role로 고정 결정(admin→`/admin`, acting→`/dh`, alumni→`/hr`) — 프론트가 로그인 직후 이 값으로만 리다이렉트하면 된다 |
+| `GET /api/v1/me/notifications` | 사이드바 화면별 알림 개수 |
+| `POST /api/v1/me/events` | 내 활동 기록(페이지 조회·저장 요청)을 쌓는다. 다른 권한으로 보기 중에는 안 쌓는다 |
 | `GET /api/v1/admin/members` | (admin 전용) 전체 명단 — id, displayName, cohort, email, role, opsRoles(`[{opsRole, cohort}]`, 직책 → 팀원 순), active, createdAt, lastLoginAt |
 | `PATCH /api/v1/admin/members/role` | (admin 전용, acting이면 노션 직책·소속팀에도 씀) `{memberIds, role: "acting", teams, office}`(한 명) · `{memberIds, role: "acting", addTeams, removeTeams}`(여럿) · `{memberIds, role: "alumni"}` — role과 운영팀 직책을 함께 변경. 한 명: `teams`로 팀원 목록을 통째로 바꾸고 `office`는 직책 이름(기수는 그 사람의 기수)·`null`(뺀다)·생략(유지). 여럿: 바꾼 팀만 넣고 빼며 각자 직책·다른 팀은 그대로(통째로 바꾸는 `teams`는 거절). admin 대상 포함 시 전체 거부 |
+| `POST /api/v1/admin/members` | (admin·HR 팀장) 일괄 초대 — 사람마다 그핵드인 프로필(DB 원본 + Notion 사본 페이지)과 회원을 만들고 Supabase 초대 메일을 보낸다(`registerMember.ts`) |
+| `POST /api/v1/admin/members/promote` | (마스터 계정만) admin으로 올린다. 직책·팀은 지운다 |
+| `GET /api/v1/admin/members/:memberId/events` | (마스터만) 그 회원의 활동 기록, 최신순 |
+| `GET·PUT /api/v1/admin/costs` | (admin) 그 달 서버(GCP)·LLM 추정 비용, LLM 월 한도 변경(`costs.ts`) |
 | `POST /api/v1/admin/members/deactivate` | (admin 전용) `{memberIds}` — 일괄 비활성화("삭제", 실제 행은 안 지움). admin 대상·본인 계정 거부 |
 | `POST /api/v1/admin/members/reactivate` | (admin 전용) `{memberIds}` — 비활성화를 되돌림 |
 
@@ -71,7 +77,9 @@ Inngest가 10분마다 `syncNotionMembers`(`src/portal/inngest.ts` → `src/port
 
 ## 접근 제어
 
-화이트리스트 방식(`members` 테이블) — Google 로그인 자체는 성공해도 `members`에 이메일이 없거나 `active: false`면 403이다. 등록은 위 가입 흐름으로 자동(`alumni`로) 되거나, `admin`이 관리자 API로 승격하거나, CLI(`npm run members:add -w apps/backend`)로 수동 등록한다(`acting`으로 등록할 때는 운영팀 직책 인자가 필수 — `... acting hr_lead`, 여럿은 쉼표로 `... acting treasurer,external_member`). `admin`으로의 승격은 API로 불가 — CLI로만.
+화이트리스트 방식(`members` 테이블) — Google 로그인 자체는 성공해도 `members`에 이메일이 없거나 `active: false`면 403이다. 등록은 위 가입 흐름으로 자동(`alumni`로) 되거나, 노션 자동 가입, 관리자 일괄 초대, CLI(`npm run members:add -w apps/backend`)로 한다(`acting`으로 등록할 때는 운영팀 직책 인자가 필수 — `... acting hr_lead`, 여럿은 쉼표로 `... acting treasurer,external_member`). `admin`으로 올리는 건 마스터 계정의 `promote` API나 CLI로만 한다.
+
+마스터 계정(`members.is_master`)은 공유 계정 `admin@ghsnu.com`보다 위의 관리자다. role은 admin이고, 회원 목록·다른 회원으로 보기·MCP 명단에 안 나온다. admin은 `X-View-As` 헤더로 다른 권한으로 볼 수 있다(`packages/auth`, 권한을 낮추기만 한다).
 
 ## CORS
 

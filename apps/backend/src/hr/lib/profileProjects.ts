@@ -1,5 +1,5 @@
-// 프로젝트 공개 소개가 홈페이지에 처음 나가면(sitePublish.publishDraft), 그 백서 참여인원의 그핵드인 프로필
-// Projects에 "- 기업 | 한 줄 제목 | 기간" 줄을 붙인다. 프로필 화면은 이 줄을 matchProjectLines로 그 백서에 잇고
+// 프로젝트 공개 소개가 홈페이지에 처음 나가면(sitePublish.publishProjects), 그 백서 참여인원의 그핵드인 프로필
+// Projects 맨 위에 "- 기업 | 한 줄 제목 | 기간" 줄을 붙인다. 프로필 화면은 이 줄을 matchProjectLines로 그 백서에 잇고
 // 링크로 그린다(ProfileDetail ProjectsSection) — 그래서 기업명은 백서 제목의 기업명을 그대로 쓴다.
 // 이미 그 프로젝트로 이어지는 줄이 있으면 건드리지 않는다.
 import { prisma } from "@/lib/prisma";
@@ -19,7 +19,7 @@ export function projectLine(project: MatchableProject, headline: string): string
   return `- ${[companyName(project.title), headline.trim(), period].filter(Boolean).join(" | ")}`;
 }
 
-/** 이 사람의 Projects에 그 프로젝트로 이어지는 줄이 없으면 붙인 새 글, 있으면 null. */
+/** 이 사람의 Projects에 그 프로젝트로 이어지는 줄이 없으면 맨 위에 붙인 새 글, 있으면 null. */
 export function withProjectLine(
   projectsText: string,
   projects: MatchableProject[],
@@ -32,7 +32,8 @@ export function withProjectLine(
   );
   if (linked) return null;
   const line = projectLine(project, headline);
-  return projectsText.trim() ? `${projectsText.replace(/\s+$/, "")}\n${line}` : line;
+  // 최신이 맨 위: 새로 공개된 프로젝트는 첫 줄로.
+  return projectsText.trim() ? `${line}\n${projectsText.replace(/^\s+|\s+$/g, "")}` : line;
 }
 
 export async function addPublishedProjectsToProfiles(records: PublicProjectRecord[]): Promise<void> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardChip, columnOf, dueLabel, seasonOfQuarter, whenOf, type Deal } from "./salesApi";
+import { cardChip, columnOf, dueLabel, isExternalLead, seasonOfQuarter, whenOf, type Deal } from "./salesApi";
 
 const deal = (extra: Partial<Deal> = {}): Deal => ({
   id: "e1", company: { id: "c1", name: "타임퍼센트" }, source: "outbound_bot", stage: "contacted", column: "contacted", priority: "2",
@@ -35,5 +35,14 @@ describe("수주 관리 표시", () => {
   it("turns a target quarter into a season label", () => {
     expect(seasonOfQuarter("2027-Q1")).toBe("27-1Q");
     expect(seasonOfQuarter(null)).toBeUndefined();
+  });
+});
+
+describe("isExternalLead (목표 바꾸기·프로젝트 만들기 버튼)", () => {
+  it("관리자와 활동 중인 대외협력 팀장만", () => {
+    expect(isExternalLead("admin", [])).toBe(true);
+    expect(isExternalLead("acting", ["external_lead"])).toBe(true);
+    expect(isExternalLead("acting", ["external_member"])).toBe(false);
+    expect(isExternalLead("alumni", ["external_lead"])).toBe(false);
   });
 });

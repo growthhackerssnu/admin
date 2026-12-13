@@ -1,3 +1,4 @@
+import { actorName } from "@/portal/lib/actor";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -8,8 +9,9 @@ import { parseBody } from "@/nut/lib/respond";
 import { publicProjectSchema } from "@/hr/lib/publicProjects";
 import { getWhitepaperList } from "@/hr/lib/whitepapers";
 import { sanitizeSiteContent } from "@/pr/sanitize";
+import { canReviewProjectRequests } from "@/pr/projectRequests";
 import { getSiteLists, settingsFrom, siteEditAccess } from "@/pr/site";
-import { getLiveVersion, HOME, loadEditable, saveDraft, sitePublishAccess } from "@/pr/sitePublish";
+import { getLiveVersion, HOME, loadEditable, publishProjects, saveDraft, sitePublishAccess } from "@/pr/sitePublish";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // PR팀 홈페이지(/site — ghsnu.com 복제본, apps/frontend/public/site). 보기는 로그인 없이 누구나,
@@ -91,6 +93,7 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get("all") === "1") {
     try {
       const member = await getAuthenticatedMember(req);
+      if (!siteEditAccess.allow(member)) throw new ApiError("FORBIDDEN", siteEditAccess.message);
       return NextResponse.json(await editorBody(member, requestId), { headers: { "Cache-Control": "private, no-store" } });
     } catch (error) {
       if (error instanceof ApiError) return NextResponse.json(errorBody(error, requestId), { status: error.status });
@@ -118,6 +121,9 @@ export const PUT = withApiHandler(
       z.object({ content: z.record(z.string(), z.unknown()), publicProjects: z.array(publicProjectSchema).optional() }),
     );
     if (JSON.stringify({ content, publicProjects }).length > 2_000_000) throw new ApiError("BAD_REQUEST", "내용이 너무 깁니다.");
+    // 공개 소개는 바로 공개되므로 승인 권한(관리자·PR 팀장)이 있어야 고친다. PR 팀원은 승인 요청으로 보낸다.
+    if (publicProjects && !canReviewProjectRequests(member))
+      throw new ApiError("FORBIDDEN", "공개 소개는 관리자와 PR 팀장만 바꿀 수 있습니다. 승인 요청으로 보내 주세요.");
     if (publicProjects) {
       const ids = publicProjects.map((p) => p.notionPageId.replace(/-/g, ""));
       if (new Set(ids).size !== ids.length) throw new ApiError("BAD_REQUEST", "같은 백서에 공개 소개가 두 개 연결돼 있습니다.");
@@ -128,7 +134,9 @@ export const PUT = withApiHandler(
     const current = (await loadEditable()).content as { term?: unknown } | null;
     const next: Record<string, unknown> = current?.term === undefined ? rest : { ...rest, term: current.term };
     // 공개 화면(site.js)도 DOMPurify로 거르지만, 저장할 때도 허용한 태그·속성만 남긴다.
-    await saveDraft(sanitizeSiteContent(next) as object, publicProjects, member.displayName);
+    // 공개 소개는 바로 공개, 페이지 글·사진은 초안으로.
+    if (publicProjects) await publishProjects(() => publicProjects, actorName(member));
+    await saveDraft(sanitizeSiteContent(next) as object, actorName(member));
     return { body: await editorBody(member, requestId) };
   },
   siteEditAccess,

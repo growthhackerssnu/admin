@@ -16,10 +16,10 @@ describe("withProjectLine", () => {
     expect(withProjectLine(text!, projects, ME, dable, "LP 모델 검증")).toBeNull();
   });
 
-  it("다른 분기 같은 기업 줄만 있으면 새 줄을 끝에 붙인다", () => {
+  it("다른 분기 같은 기업 줄만 있으면 새 줄을 맨 위에 붙인다(최신이 위)", () => {
     const before = "데이블 | 광고 피로도 | 2024.09 ~ 2024.12\n";
     expect(withProjectLine(before, projects, ME, dable, "LP")).toBe(
-      "데이블 | 광고 피로도 | 2024.09 ~ 2024.12\n- 데이블 | LP | 2025.03 ~ 2025.06",
+      "- 데이블 | LP | 2025.03 ~ 2025.06\n데이블 | 광고 피로도 | 2024.09 ~ 2024.12",
     );
   });
 });

@@ -92,8 +92,10 @@ export type DirectoryFilters = {
 // 카테고리 안에서는 OR(체크한 것 중 하나라도 맞으면 포함), 카테고리 사이는
 // AND(전부 만족해야 함) — 패싯 검색의 표준 동작(§12.2).
 export function matchesFilters(person: PersonSummary, filters: DirectoryFilters): boolean {
-  const search = filters.search.trim();
-  if (search && !person.name.includes(search)) return false;
+  // 이름·현재 커리어·경력 글 어디든 들어 있으면 맞다("NH" → 경력에 NH농협 쓴 사람). 대소문자 무시.
+  const search = filters.search.trim().toLowerCase();
+  if (search && ![person.name, person.currentCareerOneLine, person.careersText].some((t) => t?.toLowerCase().includes(search)))
+    return false;
 
   if (filters.cohorts.size > 0 && !filters.cohorts.has(String(person.cohort))) return false;
 

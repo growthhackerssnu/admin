@@ -20,6 +20,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Link, useInRouterContext } from "react-router-dom";
+import { CommandPalette } from "./command-palette";
 import {
   APP_LABEL,
   APP_PATH,
@@ -362,6 +363,9 @@ export function AppSidebar({
     </>
   );
   return (
+    <>
+    {/* 사이드바 밖에 둔다: 휴대폰에서 닫힌 사이드바(시트)는 안을 그리지 않는다. */}
+    <CommandPalette role={role} slackBackup={slackBackup} opsRoles={opsRoles} icons={icons} onPickApp={setPendingApp} />
     <Sidebar
       collapsible={appearance === "rail" ? "none" : "icon"}
       aria-label="워크스페이스 탐색"
@@ -376,5 +380,6 @@ export function AppSidebar({
         </>
       )}
     </Sidebar>
+    </>
   );
 }

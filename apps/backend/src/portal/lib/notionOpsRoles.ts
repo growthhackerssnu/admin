@@ -11,7 +11,8 @@ import { OPS_ROLES, isOfficeOpsRole } from "@/portal/lib/opsRoles";
 // 팀장의 자기 팀: 노션은 팀장도 소속팀에 자기 팀을 넣고(HR팀장 → 소속팀 HR), 어드민은 팀장만 둔다.
 // 그래서 노션에서 읽을 땐 팀장의 자기 팀 팀원을 빼고, 노션에 쓸 땐 넣는다. 비교도 이 기준으로 한다
 // (어드민에 팀장 + 자기 팀 팀원이 같이 있어도 팀장만 있는 것과 같다).
-// 짝이 없는 노션 값(NUT 팀 등)은 무시하고, 어드민에서 노션으로 쓸 때도 건드리지 않고 남긴다.
+// NUT 팀은 회장·부회장·총무다: 노션에 쓸 때 이 직책이면 소속팀에 NUT을 넣고, 아니면 뺀다(읽을 땐 무시 — 직책에서 나온다).
+// 그 밖에 짝이 없는 노션 값은 무시하고, 어드민에서 노션으로 쓸 때도 건드리지 않고 남긴다.
 export const NOTION_POSITION_PROPERTY = "직책";
 export const NOTION_TEAM_PROPERTY = "소속팀";
 
@@ -32,7 +33,10 @@ const NOTION_TEAM: Partial<Record<OpsRole, string>> = {
   edu_member: "EDU",
 };
 
-const TEAM_NAMES = new Set(Object.values(NOTION_TEAM));
+export const NUT_TEAM = "NUT";
+export const NUT_OFFICES: readonly OpsRole[] = ["president", "vice_president", "treasurer"];
+
+const TEAM_NAMES = new Set([...Object.values(NOTION_TEAM), NUT_TEAM]);
 
 const LEAD_TEAM: Partial<Record<OpsRole, OpsRole>> = {
   external_lead: "external_member",
@@ -56,7 +60,7 @@ export function opsRolesFromNotion(position: string | null, teams: readonly stri
   );
 }
 
-// 운영팀 직책을 노션 값으로. 소속팀 중 짝이 없는 값(NUT 등)은 그대로 둔다.
+// 운영팀 직책을 노션 값으로. NUT은 직책에서 정하고, 소속팀 중 짝이 없는 값은 그대로 둔다.
 export function opsRolesToNotion(
   roles: readonly OpsRole[],
   currentTeams: readonly string[],
@@ -68,7 +72,11 @@ export function opsRolesToNotion(
   );
   return {
     position: office ? NOTION_POSITION[office]! : null,
-    teams: [...currentTeams.filter((team) => !TEAM_NAMES.has(team)), ...mapped],
+    teams: [
+      ...currentTeams.filter((team) => !TEAM_NAMES.has(team)),
+      ...(office && NUT_OFFICES.includes(office) ? [NUT_TEAM] : []),
+      ...mapped,
+    ],
   };
 }
 

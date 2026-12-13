@@ -79,8 +79,9 @@ describe("퀘스트 작성 권한", () => {
     expect(canEditQuests(member("acting", "pr_member", "president"))).toBe(false);
   });
 
-  it("alumni는 보기부터 막힌다", () => {
-    expect(() => requireQuestEditor(member("alumni"))).toThrow(/admin과 acting/);
+  it("alumni와 직책 없는 acting(에듀세션 준회원)은 보기부터 막힌다", () => {
+    expect(() => requireQuestEditor(member("alumni"))).toThrow(/관리자와 운영진/);
+    expect(() => requireQuestEditor(member("acting"))).toThrow(/관리자와 운영진/);
     expect(() => requireQuestEditor(member("acting", "external_member"))).toThrow(/HR팀/);
     expect(() => requireQuestEditor(member("acting", "hr_member"))).not.toThrow();
   });

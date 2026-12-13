@@ -126,7 +126,7 @@ describe("기수 단위 alumni 전환 대상", () => {
 });
 
 describe("applyViewAs", () => {
-  const admin = { id: "a", role: "admin", opsRoles: [] } as unknown as Parameters<typeof applyViewAs>[0];
+  const admin = { id: "a", role: "admin", master: true, opsRoles: [] } as unknown as Parameters<typeof applyViewAs>[0];
   it("turns admin into the chosen role and ops roles", async () => {
     const treasurer = (await applyViewAs(admin, "acting:treasurer,pr_member"))!;
     expect(treasurer.role).toBe("acting");
@@ -147,5 +147,9 @@ describe("applyViewAs", () => {
     expect(await applyViewAs(admin, "member:m2")).toBeNull();
     expect(await applyViewAs(admin, "member:m3")).toBeNull();
     expect(await applyViewAs(admin, "member:nobody")).toBeNull();
+  });
+  it("lets only the master account view as a specific member", async () => {
+    expect(await applyViewAs({ ...admin, master: false }, "member:m1")).toBeNull();
+    expect((await applyViewAs({ ...admin, master: false }, "acting"))!.role).toBe("acting");
   });
 });

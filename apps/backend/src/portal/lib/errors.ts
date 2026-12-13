@@ -1,4 +1,4 @@
-// 에러 코드·응답 봉투. docs/admin/api-contract.md §3, §11과 같은 형태(이
+// 에러 코드·응답 봉투. docs/admin/api-contract.md §1·§2와 같은 형태(이
 // 앱이 실제로 쓰는 코드만 선언한다).
 
 export const ErrorCode = {

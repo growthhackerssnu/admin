@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { calibrateInterviews, canScoreInterview, criteriaFor, percent, stageScore, senderName, summarize, trackOf, unzipFiles, type SettingView } from "./recruit";
+import { calibrateInterviews, canScoreInterview, criteriaFor, requireRecruitAccess, savePoolEntry, percent, stageScore, senderName, summarize, trackOf, unzipFiles, type SettingView } from "./recruit";
 
 const setting: SettingView = {
   cohort: 21,
@@ -101,6 +101,21 @@ describe("면접 점수 권한", () => {
     expect(canScoreInterview(who("x", ["hr_member"]), interview)).toBe(false);
     expect(canScoreInterview(who("y", ["hr_lead"]), interview)).toBe(true);
     expect(canScoreInterview(who("x", ["hr_member"]), null)).toBe(true);
+  });
+});
+
+describe("지원자 검토 접근·면접관 가능 시간 권한", () => {
+  const who = (id: string, roles: string[] = [], role = "acting") => ({ id, role, opsRoles: roles.map((opsRole) => ({ opsRole })) }) as never;
+  it("직책 없는 acting(에듀세션 준회원)과 alumni는 못 보고, 직책 있는 acting·admin은 본다", () => {
+    expect(() => requireRecruitAccess(who("a"))).toThrow();
+    expect(() => requireRecruitAccess(who("a", [], "alumni"))).toThrow();
+    expect(() => requireRecruitAccess(who("a", ["pr_member"]))).not.toThrow();
+    expect(() => requireRecruitAccess(who("a", [], "admin"))).not.toThrow();
+  });
+  it("HR 팀장이 아니면 남의 칸도, 역할도 못 바꾼다", async () => {
+    await expect(savePoolEntry(who("me", ["hr_member"]), "other", { unavailable: [] })).rejects.toThrow();
+    await expect(savePoolEntry(who("me", ["hr_member"]), "other", {})).rejects.toThrow();
+    await expect(savePoolEntry(who("me", ["hr_member"]), "me", { roles: ["lead"] })).rejects.toThrow();
   });
 });
 

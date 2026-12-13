@@ -99,8 +99,9 @@ export type ProjectRequest = {
   note?: string;
 };
 
-export const fetchProjectRequests = async (): Promise<ProjectRequest[]> =>
-  (await send("/project-requests")).data.requests;
+// canReview: 승인·반려할 수 있는 사람(관리자·PR 팀장)인지. PR 팀원은 목록만 본다.
+export const fetchProjectRequests = async (): Promise<{ requests: ProjectRequest[]; canReview: boolean }> =>
+  (await send("/project-requests")).data;
 export const reviewProjectRequest = async (
   id: string,
   action: "approve" | "reject",

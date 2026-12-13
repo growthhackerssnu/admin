@@ -128,10 +128,11 @@ export function cohortAlumniTargets(
 
 // admin의 "다른 권한으로 보기"(X-View-As 헤더) 값:
 //   "alumni", "acting", "acting:treasurer,pr_member" — admin 계정 그대로 role·직책만 바꾼다.
-//   "member:<회원 id>" — 그 회원으로 본다(이름·기수·직책·참여 프로젝트까지 그 사람). admin 계정·비활성 계정은 안 된다.
+//   "member:<회원 id>" — 그 회원으로 본다(이름·기수·직책·참여 프로젝트까지 그 사람). 마스터만. admin 계정·비활성 계정은 안 된다.
 // 알 수 없는 값이면 null(그대로 admin). 네 도메인 인증이 모두 이걸 쓴다.
 export async function applyViewAs<M extends MemberWithOpsRoles>(member: M, value: string): Promise<M | null> {
   if (value.startsWith("member:")) {
+    if (!member.master) return null;
     const target = await prisma.member.findUnique({ where: { id: value.slice("member:".length) }, include: memberWithOpsRoles });
     if (!target || !target.active || target.role === "admin") return null;
     return { ...member, ...target };

@@ -18,6 +18,8 @@ import { callNotionRateLimited, extractMultiSelect, extractPropertyText, getNoti
 import {
   NOTION_POSITION_PROPERTY,
   NOTION_TEAM_PROPERTY,
+  NUT_OFFICES,
+  NUT_TEAM,
   opsRolesFromNotion,
   opsRolesToNotion,
   sameOpsRoles,
@@ -69,7 +71,7 @@ export async function pushOpsRolesToNotion(memberIds: string[]): Promise<{ pushe
 
 async function writeNotion(notionPageId: string, roles: OpsRole[]) {
   const notion = getNotionClient();
-  // 소속팀의 짝 없는 값(NUT 등)을 남기려면 지금 값을 먼저 읽어야 한다.
+  // 소속팀의 짝 없는 값을 남기려면 지금 값을 먼저 읽어야 한다.
   const page = (await callNotionRateLimited(() => notion.pages.retrieve({ page_id: notionPageId }))) as unknown as {
     properties: Record<string, unknown>;
   };
@@ -126,6 +128,8 @@ export async function syncOpsRoles(pages: NotionOpsValues[], { dryRun = false } 
     }
 
     const adminRoles = member.opsRoles.map((r) => r.opsRole);
+    // NUT은 직책에서 나온다(회장·부회장·총무). 노션 소속팀이 어긋나 있으면 노션을 고친다.
+    const nutOff = page.teams.includes(NUT_TEAM) !== adminRoles.some((r) => NUT_OFFICES.includes(r));
     if (!sameOpsRoles(notionRoles, baseline)) {
       if (!sameOpsRoles(adminRoles, notionRoles)) {
         if (dryRun) {
@@ -148,8 +152,8 @@ export async function syncOpsRoles(pages: NotionOpsValues[], { dryRun = false } 
           data: { notionOpsRoles: notionRoles, opsRolesSyncedAt: new Date() },
         });
       }
-    } else if (!sameOpsRoles(adminRoles, notionRoles)) {
-      if (dryRun) result.toNotion.push(diffText(who, notionRoles, adminRoles));
+    } else if (!sameOpsRoles(adminRoles, notionRoles) || nutOff) {
+      if (dryRun) result.toNotion.push(diffText(who, notionRoles, adminRoles) + (nutOff ? " (NUT 소속팀)" : ""));
       else toPush.push(member.id);
     } else if (!row.opsRolesSyncedAt && !dryRun) {
       await prisma.peopleDirectory.update({

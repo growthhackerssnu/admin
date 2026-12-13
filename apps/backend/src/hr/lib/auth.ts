@@ -15,7 +15,7 @@ import { ApiError } from "./errors";
 // 개별적으로 체크한다(hr은 role 자체를 막지 않으므로). 직책은 acting에게만 있어서
 // alumni는 여기서 걸린다.
 export function canReviewEditRequests(member: MemberWithOpsRoles): boolean {
-  return member.role === "admin" || hasOpsRole(member, "pr_lead", "pr_member");
+  return member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "pr_lead", "pr_member"));
 }
 
 export function requireReviewer(member: MemberWithOpsRoles): void {

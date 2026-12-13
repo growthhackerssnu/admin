@@ -86,3 +86,18 @@ describe("groupByCohort", () => {
     expect(groupByCohort([])).toEqual([]);
   });
 });
+
+describe("검색어", () => {
+  const people = [
+    person({ notionPageId: "a", name: "김철수" }),
+    person({ notionPageId: "b", name: "이영희", careersText: "NH투자증권 리서치 인턴" }),
+    person({ notionPageId: "c", name: "박민수", currentCareerOneLine: "nh농협은행" }),
+  ];
+  const ids = (search: string) => people.filter((p) => matchesFilters(p, { ...noFilters, search })).map((p) => p.notionPageId);
+
+  it("이름, 현재 커리어, 경력 글에서 대소문자 없이 찾는다", () => {
+    expect(ids("김철")).toEqual(["a"]);
+    expect(ids("NH")).toEqual(["b", "c"]);
+    expect(ids("토스")).toEqual([]);
+  });
+});

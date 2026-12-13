@@ -163,6 +163,8 @@ export interface AdminMember {
   lastLoginAt: string | null;
   /** 관리자 계정이라 이 사람(마스터가 아님)은 바꿀 수 없다. */
   locked: boolean;
+  /** 로그인한 본인 — 삭제(비활성화)할 수 없어 고르지 못한다. */
+  self?: boolean;
 }
 
 // role과 운영팀 직책은 같이 바뀐다 — alumni가 되면 직책은 사라진다.
@@ -179,6 +181,7 @@ export interface MemberActivity {
   type: "page_view" | "action";
   path: string;
   label: string | null;
+  title: string | null; // 상세 페이지면 사람 이름·프로젝트 제목
   at: string;
 }
 

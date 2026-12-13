@@ -21,4 +21,10 @@ describe("describeChanges", () => {
     ]);
     expect(describeChanges(live, live)).toEqual([]);
   });
+
+  it("필드 순서만 다른 공개 소개(DB jsonb vs JSON 파일)는 수정으로 세지 않는다", () => {
+    const { blocks, ...rest } = project("a", "26-3Q | A");
+    const reordered = { blocks, ...rest } as PublicProject;
+    expect(describeChanges({ content: EMPTY_CONTENT, publicProjects: [reordered] }, { content: EMPTY_CONTENT, publicProjects: [project("a", "26-3Q | A")] })).toEqual([]);
+  });
 });

@@ -6,10 +6,13 @@
 
 | 도메인 | 대표 경로 | 코드 | 상세 |
 |---|---|---|---|
-| portal (로그인·가입·회원 관리) | `/api/auth/*`, `/api/v1/me`, `/api/v1/admin/members*` | `src/portal` | [docs/portal.md](docs/portal.md) |
-| dh (대협봇) | `/api/v1/companies`, `/candidates`, `/outreaches`, `/search-runs`…, Inngest `/api/inngest` | `src/dh` | [docs/dh.md](docs/dh.md) |
-| hr (그핵드인) | `/api/v1/people`, `/api/v1/people/me`, `/api/v1/edit-requests`, `/api/v1/admin/edit-requests`, `/api/v1/field-options` | `src/hr` | [docs/hr.md](docs/hr.md) |
-| nut (재무) | `/api/v1/finance/*`, `/api/v1/ping` | `src/nut` | [docs/nut.md](docs/nut.md) |
+| portal (로그인·가입·회원 관리·알림·비용) | `/api/auth/*`, `/api/v1/me*`, `/api/v1/admin/members*`, `/api/v1/admin/costs` | `src/portal` | [docs/portal.md](docs/portal.md) |
+| dh (대협봇·수주 관리) | `/api/v1/companies`, `/review-*`, `/engagements`, `/pipeline`, `/search-runs`…, Inngest `/api/inngest` | `src/dh` | [docs/dh.md](docs/dh.md) |
+| hr (그핵드인·프로젝트·퀘스트·지원자 검토) | `/api/v1/people*`, `/api/v1/edit-requests`, `/api/v1/whitepapers*`, `/api/v1/quests*`, `/api/v1/recruit*` | `src/hr` | [docs/hr.md](docs/hr.md) |
+| nut (재무·출석) | `/api/v1/finance/*`, `/api/v1/attendance*`, `/api/v1/ping`, Slack `/api/slack/events` | `src/nut` | [docs/nut.md](docs/nut.md) |
+| pr (홈페이지) | `/api/v1/site/*` | `src/pr` | |
+| MCP (claude.ai 커넥터) | `/api/mcp`, `/mcp`(예전 주소), `/api/mcp/oauth/*`, `/.well-known/oauth-*` | `src/portal/lib/mcp` | |
+| 슬랙 백업 | `/api/v1/slack-export/*` | `src/slackExport` | |
 | 헬스체크 | `/api/health` (인증 없음, `SELECT 1`로 DB 커넥션도 데운다) | `app/api/health` | |
 
 hr의 "내 정보"는 portal의 `/api/v1/me`와 겹치지 않도록 `/api/v1/people/me`다.
@@ -40,12 +43,16 @@ npm test -w apps/backend
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 같은 화면 → `anon` `public` 키 | 전체(토큰 검증) |
 | `GEMINI_API_KEY` | aistudio.google.com → Get API key | dh 리서치·초안 생성 |
 | `GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` | 선택. `true`, Google Cloud 프로젝트 ID, 지역(기본 `global`) | 켜면 dh AI 호출이 API 키 대신 Vertex AI로 간다. 실행 계정에 `roles/aiplatform.user` 필요 |
-| `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Inngest 대시보드 → 앱 → Event Keys / Signing Key | dh 비동기 작업 |
+| `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Inngest 대시보드 → 앱 → Event Keys / Signing Key | 비동기 작업·정기 작업(노션 동기화 등) |
 | `RESEND_API_KEY` | resend.com → API Keys | portal 가입 OTP 메일 |
+| `SLACK_GHEDIN_BOT_TOKEN`, `SLACK_GHEDIN_SIGNING_SECRET` | 그핵드인 Slack 앱 설정 | 수정 요청·신규 회원 알림, 승인 버튼. 없으면 알림을 보내지 않는다 |
 | `NOTION_API_KEY` | notion.so/my-integrations → integration 토큰 | hr 디렉토리·승인(Notion 읽기/쓰기) |
 | `NOTION_PEOPLE_DATABASE_ID` | Notion People DB의 database ID(integration에 공유 필요) | hr 디렉토리 |
 | `NOTION_PROJECTS_DATABASE_ID` | Notion Projects DB의 database ID(integration에 공유 필요) | 프로젝트 앱(`/projects`)·프로필 Projects 링크 |
 | 선택: `SUPABASE_SERVICE_ROLE_KEY` | Supabase → API → `service_role` | hr 프로필 사진·프로젝트 썸네일 자동 동기화(없으면 건너뜀) |
+| 선택: `MAIL_TRIAGE_USER`, `MAIL_TRIAGE_SERVICE_ACCOUNT`, `DH_SEND_USER` | Gmail 주소와 그 메일함에 접근하는 서비스 계정(기본 `admin-backend-run@…`) | 수주 메일 분류, 대협 메일 발송, 지원 메일 읽기 |
+| 선택: `GITHUB_STAGING_TOKEN` | 이 저장소 contents 읽기·쓰기만 가진 fine-grained 토큰 | `/pr` 운영 반영 버튼(없으면 꺼짐) |
+| 선택: `SLACK_EXPORT_CLIENT_ID`, `SLACK_EXPORT_CLIENT_SECRET` | 슬랙 백업용 Slack 앱 | 슬랙 백업 |
 | 선택: `RESEND_FROM_ADDRESS`, `LISTUP_*`, `ALLOWED_ORIGINS` | `.env.example` 참고. `ALLOWED_ORIGINS` 기본값은 `http://localhost:5173,https://admin.ghsnu.com` | |
 
 **로컬 스크립트에만 필요한 값** (Cloud Run엔 불필요)
@@ -53,20 +60,10 @@ npm test -w apps/backend
 | 이름 | 스크립트 |
 |---|---|
 | `SUPABASE_SERVICE_ROLE_KEY` (Supabase → API → `service_role`, 절대 프론트에 넣지 않음) | `images:migrate`, `public-projects:import` |
-
-### GH Bot 구성원 토큰 연동
-
-관리자 발급 토큰은 `core.ghbot_access_tokens`에 인증용 SHA-256 해시와 관리자 재복사용 암호문을 저장한다.
-백엔드에는 다음 값을 추가한다.
-
-| 변수 | 용도 |
-| --- | --- |
-| `GHBOT_TOKEN_ENCRYPTION_KEY` | base64url 인코딩한 32바이트 키. 토큰 원문을 AES-256-GCM으로 암호화할 때만 사용한다. |
-| `GHBOT_AUTH_SHARED_SECRET` | ghbot MCP 서버와 동일하게 설정하는 서버 간 인증 비밀값. |
-
-ghbot은 `/api/v1/internal/ghbot/authenticate`로 토큰 해시 대조를 요청한다. 이 API는 사용자용 API가 아니며, 공유 비밀값 없이 호출하면 실패한다. ghbot 서비스에 admin DB 접속 문자열이나 Supabase service-role 키를 넣지 않는다.
 | `NOTION_PROJECTS_DATABASE_ID`, `NOTION_PROJECT_*` | `past-projects:import`, `public-projects:import` |
 | `NOTION_COHORT_PROPERTY` 등 | `people:import` |
+
+스크립트 목록은 `package.json`의 `scripts`. 일회성·관리 스크립트는 `dotenv -e .env.local`로 값을 읽는다.
 
 ### 홈페이지 프로젝트 소개 복사 (`public-projects:import`)
 
@@ -80,6 +77,8 @@ ghbot은 `/api/v1/internal/ghbot/authenticate`로 토큰 해시 대조를 요청
 
 `main`에 백엔드 관련 변경(`apps/backend`, `packages/auth`, `packages/db/schema.prisma`, `package-lock.json`, `Dockerfile`)이 push되면 `.github/workflows/deploy-backend.yml`이 저장소 루트의 `Dockerfile`로 이미지를 빌드해 Artifact Registry에 올리고 Cloud Run 서비스 `admin-backend`에 배포한다. GCP 인증은 Workload Identity Federation이다(저장소 변수 `GCP_PROJECT_ID`·`GCP_REGION`·`GCP_WIF_PROVIDER`·`GCP_DEPLOY_SA`). 수동 배포는 Actions에서 `workflow_dispatch`.
 
+`staging` 브랜치에 push하면 같은 서비스에 트래픽 0%·`staging` 태그 리비전으로 올라간다(`https://staging---<서비스 주소>`, staging.ghsnu.com이 본다). 운영 DB·시크릿을 같이 쓴다.
+
 - 환경 변수·시크릿은 Cloud Run 서비스에 직접 넣는다. 워크플로는 이미지만 바꾼다.
 - 시크릿은 Secret Manager 시크릿 하나 `ADMIN_BACKEND_SECRETS`(`{"이름": "값"}` JSON)에 묶여 있고, `scripts/start.mjs`가 시작할 때 풀어 환경 변수로 넣는다. 시크릿 버전마다 월 요금이 붙어서(6개까지 무료) 따로 두지 않는다. 비밀이 아닌 값은 Cloud Run 일반 환경 변수로 둔다. 값을 더하거나 바꿀 때(값이 화면에 안 찍힌다):
 
@@ -92,7 +91,8 @@ ghbot은 `/api/v1/internal/ghbot/authenticate`로 토큰 해시 대조를 요청
   ```
 - `PORT`는 Cloud Run이 주입하고(기본 8080) `next start`가 그대로 쓴다.
 - Inngest 앱 URL은 `https://admin-backend-ebyvikzkma-du.a.run.app/api/inngest`다. 함수를 추가·변경해 배포한 뒤엔 `curl -X PUT https://admin-backend-ebyvikzkma-du.a.run.app/api/inngest`로 다시 등록한다(대시보드의 Sync와 같다). 키(`INNGEST_SIGNING_KEY`·`INNGEST_EVENT_KEY`)는 `ADMIN_BACKEND_SECRETS` 묶음에 있다.
-- `api.ghsnu.com`은 DNS만 Google을 가리키고 Cloud Run 도메인 매핑이 없어 404다. 쓰지 않는다.
+- `api.ghsnu.com`은 ghbot 서비스(Caddy)가 이 서버로 중계한다. 예전 MCP 주소 `https://api.ghsnu.com/mcp`가 `app/mcp`로 와서 `/api/mcp`와 같은 서버를 연다.
+- MCP 인증은 OAuth(claude.ai 커넥터)다. 예전에 발급한 `ghbot_…` 키도 당분간 받는다(`ghbot.ghbot_access_tokens`의 해시 대조). 새 키 발급 화면은 없다.
 
 마이그레이션은 배포에 묶지 않았다. 새 컬럼을 읽는 코드를 push하기 **전에** 적용한다. `packages/db`에는 `.env.local`이 없으니 백엔드 것을 쓴다:
 

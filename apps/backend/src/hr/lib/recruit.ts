@@ -19,7 +19,7 @@ import { requireQuestAccess } from "./quests";
 // 지원자 검토(/hr/recruit). 지원자는 recruit@ghsnu.com으로 지원서·퀘스트를 메일로 보내고, 그 메일이 admin@ghsnu.com으로
 // 자동 전달된다. 서버가 10분마다 admin@ 메일함에서 recruit@ 앞 메일을 찾아 보낸 주소별로 지원자를 묶는다(syncRecruitMail).
 // 지원 기간이 끝나면 메일함을 지우므로, 본문은 DB에, 첨부는 비공개 버킷 hr-recruit-files에 바로 복사한다.
-// 보기는 퀘스트 보관함과 같은 사람(admin·acting), 채점은 admin과 HR팀(canEditQuests), 설정은 admin과 HR 팀장.
+// 보기는 퀘스트 보관함과 같은 사람(admin·직책 있는 acting), 채점은 admin과 HR팀(canEditQuests), 설정은 admin과 HR 팀장.
 
 export const RECRUIT_BUCKET = "hr-recruit-files";
 export const STAGES = ["서류", "면접"] as const;
@@ -52,7 +52,7 @@ export function requireRecruitSettingsEditor(member: MemberWithOpsRoles) {
   requireRecruitAccess(member);
   if (!canEditRecruitSettings(member)) throw new ApiError("FORBIDDEN", "모집 설정은 관리자와 HR 팀장만 바꿀 수 있습니다.");
 }
-// 기록 전체 삭제는 HR 팀장만(관리자 계정도 안 된다).
+// 기록 전체 삭제는 관리자와 HR 팀장만.
 export const canPurgeRecruit = (member: MemberWithOpsRoles) => member.role === "admin" || hasOpsRole(member, "hr_lead");
 
 export function requireRecruitEditor(member: MemberWithOpsRoles) {
@@ -447,7 +447,7 @@ export async function savePoolEntry(member: MemberWithOpsRoles, memberId: string
   const input = parseInput(PoolInput, body);
   const lead = canEditRecruitSettings(member);
   if (input.roles && !lead) throw new ApiError("FORBIDDEN", "면접관 역할은 HR 팀장만 정할 수 있습니다.");
-  if (input.unavailable && !lead && member.id !== memberId) throw new ApiError("FORBIDDEN", "다른 사람의 가능 시간은 HR 팀장만 바꿀 수 있습니다.");
+  if (!lead && member.id !== memberId) throw new ApiError("FORBIDDEN", "다른 사람의 가능 시간은 HR 팀장만 바꿀 수 있습니다.");
   return writePool(memberId, input);
 }
 

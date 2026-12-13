@@ -1,3 +1,4 @@
+import { actorName } from "@/portal/lib/actor";
 import { z } from "zod";
 import { withApiHandler } from "@/nut/lib/apiHandler";
 import { successBody } from "@/nut/lib/errors";
@@ -20,8 +21,8 @@ export const POST = withApiHandler(async (req, { member, requestId }) => {
     req,
     z.union([z.object({ action: z.literal("publish") }), z.object({ action: z.literal("restore"), id: z.string().min(1) })]),
   );
-  if (body.action === "publish") await publishDraft(member.displayName);
-  else await restoreHistory(body.id, member.displayName);
+  if (body.action === "publish") await publishDraft(actorName(member));
+  else await restoreHistory(body.id, actorName(member));
   return { body: successBody({ history: await listHistory() }, requestId) };
 }, access);
 

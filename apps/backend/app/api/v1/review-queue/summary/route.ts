@@ -1,9 +1,8 @@
 import { researchUnitCostUsd } from "@/dh/lib/listup/aiUsage";
 import { humanReviewResearchDailyLimit } from "@/dh/inngest/functions";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
-import { assignableCandidateWhere, requireExternalReader } from "@/dh/lib/humanReview/access";
+import { assignableCandidateWhere, isExternalLead, requireExternalReader } from "@/dh/lib/humanReview/access";
 import { prisma } from "@/lib/prisma";
-import { hasOpsRole } from "@/portal/lib/opsRoles";
 import { memberPeople } from "@/hr/lib/memberPhotos";
 
 export const GET = withListupApiHandler(async (_req, { member }) => {
@@ -93,7 +92,7 @@ export const GET = withListupApiHandler(async (_req, { member }) => {
         researchUnitBasis: { finished: unitCost.finished, days: unitCost.days },
         lastCollectedAt: lastRun?.finishedAt?.toISOString() ?? null,
         intakeVersion: intake?.version ?? 1,
-        canManage: member.role === "admin" || hasOpsRole(member, "external_lead"),
+        canManage: isExternalLead(member),
         pipelineEnabled: process.env.HUMAN_REVIEW_PIPELINE_ENABLED === "true",
       },
     },

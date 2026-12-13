@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AuthLoading, AuthStage } from "../components/AuthStage";
 import { signInWithGoogle } from "../../lib/supabase";
 import { useSession } from "../../lib/useSession";
+import { getMe, type Me } from "../lib/api";
 
 // /mcp/connect — Claude(claude.ai·Claude Code)에 GH 어드민을 연결하는 허용 화면.
 // 백엔드 /api/mcp/oauth/authorize가 여기로 보낸다. 로그인 → "허용" → 인가 코드를 붙여 Claude로 돌아간다.
@@ -14,6 +15,12 @@ export default function McpConnect() {
   const params = new URLSearchParams(window.location.search);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // 서버(/api/mcp/oauth/approve)는 활동 중인 acting·admin만 허용한다 — 다른 사람에겐 허용 버튼 대신 안내.
+  const [me, setMe] = useState<Me | null>();
+  const token = session?.access_token;
+  useEffect(() => {
+    if (token) getMe(token).then(setMe, () => setMe(null));
+  }, [token]);
   const clientName = params.get("client_name") || "Claude";
   let redirectHost = "";
   try {
@@ -22,7 +29,7 @@ export default function McpConnect() {
     /* 아래에서 잘못된 요청으로 보여준다 */
   }
 
-  if (session === undefined)
+  if (session === undefined || (session && me === undefined))
     return (
       <AuthStage>
         <AuthLoading />
@@ -90,7 +97,11 @@ export default function McpConnect() {
                   <br />
                   돌아갈 곳: {redirectHost}
                 </p>
-                {session ? (
+                {session && (!me || (me.role !== "acting" && me.role !== "admin")) ? (
+                  <p className="login-card-sub">
+                    활동 중인 회원만 연결할 수 있어요. ({session.user.email})
+                  </p>
+                ) : session ? (
                   <Button type="primary" loading={busy} onClick={allow}>
                     허용 ({session.user.email})
                   </Button>

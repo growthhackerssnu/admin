@@ -435,7 +435,7 @@ function Overview({
               </tr>
             )}
             {sec.rows.map((row, index) => (
-              <tr key={row.id} className={row.id === selected ? "is-selected" : undefined} onClick={() => onSelect(row.id)}>
+              <tr key={row.id} data-nav-row aria-current={row.id === selected || undefined} className={row.id === selected ? "is-selected" : undefined} onClick={() => onSelect(row.id)}>
                 <td className="overview__rank recruit-sub">{index + 1}</td>
                 <td>
                   <div className="recruit-name">
@@ -827,7 +827,7 @@ function ApplicantsPane({
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={row.id} className={row.id === selected ? "is-selected" : undefined} onClick={() => onSelect(row.id)}>
+            <tr key={row.id} data-nav-row aria-current={row.id === selected || undefined} className={row.id === selected ? "is-selected" : undefined} onClick={() => onSelect(row.id)}>
               <td>
                 <div className="recruit-name">
                   {stage && <span className="recruit-rank">{rankInTrack(row) + 1}</span>}

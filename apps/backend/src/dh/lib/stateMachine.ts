@@ -1,8 +1,7 @@
 import type { InternalDecision, Response, Route, WorkStage } from "@/generated/prisma";
 
 // 조회(#06)와 변경(#16~29) 엔드포인트가 공유하는 단일 판단 지점.
-// 05_데이터 모델 제안.md §3(상태 축)·§3(라우팅 규칙)과 docs/admin/policies.md의
-// 확정 규칙을 인코딩한다. 여기 없는 세부 조건은 각 쓰기 엔드포인트에서 보강하되,
+// 상태 축·경로 규칙(초기 데이터 모델 제안 §3, git 이력)을 인코딩한다. 여기 없는 세부 조건은 각 쓰기 엔드포인트에서 보강하되,
 // "지금 뭘 할 수 있는가"는 항상 이 함수를 거쳐 계산한다 — 엔드포인트마다 따로
 // 판단하면 allowedActions가 서로 어긋날 수 있다.
 

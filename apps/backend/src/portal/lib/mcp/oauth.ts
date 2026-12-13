@@ -34,13 +34,28 @@ async function take<T>(k: string): Promise<T | null> {
   return row && (!row.expires_at || row.expires_at > new Date()) ? (row.data as T) : null;
 }
 
+/**
+ * 돌아갈 주소는 Claude(claude.ai·claude.com)와 로컬 도구(Claude Code의 http://localhost)만.
+ * 아무 주소나 받으면 "Claude"라는 이름으로 등록한 가짜 클라이언트가 회원의 "허용"으로 토큰을 가져간다.
+ */
+export function allowedRedirect(u: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(u);
+  } catch {
+    return false;
+  }
+  if (url.username || url.password) return false;
+  if (url.protocol === "https:") return url.hostname === "claude.ai" || url.hostname === "claude.com";
+  return url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+}
+
 export type McpClient = { client_id: string; client_name?: string; redirect_uris: string[] };
 
 export async function registerClient(body: unknown): Promise<McpClient & Record<string, unknown>> {
   const input = (body ?? {}) as { client_name?: unknown; redirect_uris?: unknown };
   const redirects = Array.isArray(input.redirect_uris) ? input.redirect_uris.filter((u): u is string => typeof u === "string") : [];
-  // https만(로컬 개발 도구용 http://localhost·127.0.0.1은 허용).
-  const ok = redirects.length > 0 && redirects.length <= 5 && redirects.every((u) => /^https:\/\//.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u));
+  const ok = redirects.length > 0 && redirects.length <= 5 && redirects.every(allowedRedirect);
   if (!ok) throw new Error("invalid_redirect_uri");
   const client: McpClient = {
     client_id: "mcp_" + randomBytes(12).toString("base64url"),
@@ -56,7 +71,7 @@ export const getClient = (clientId: string) => get<McpClient>(key("client", clie
 /** 로그인한 회원이 "허용"을 누르면: 인가 코드를 만들고 돌아갈 주소를 준다. */
 export async function approve(memberId: string, p: { clientId: string; redirectUri: string; state?: string; codeChallenge: string }) {
   const client = await getClient(p.clientId);
-  if (!client || !client.redirect_uris.includes(p.redirectUri)) throw new Error("invalid_client");
+  if (!client || !client.redirect_uris.includes(p.redirectUri) || !allowedRedirect(p.redirectUri)) throw new Error("invalid_client");
   if (!/^[A-Za-z0-9_-]{43,128}$/.test(p.codeChallenge)) throw new Error("invalid_request");
   const code = secret("mcpcode_");
   await put(key("code", code), { memberId, clientId: p.clientId, redirectUri: p.redirectUri, codeChallenge: p.codeChallenge }, CODE_TTL);

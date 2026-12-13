@@ -1088,7 +1088,7 @@ function RowMeta({ row }: { row: TaxRow }) {
 }
 
 // 지출 한 줄의 증빙 상태와 바로 고치는 곳. 개인카드·법인계좌이체는 세금계산서·지출증빙을 받았는지
-// 여기서 체크하고(청구서의 같은 칸), 거래 내역·청구서 화면으로 가서 영수증을 붙인다.
+// 여기서 체크하고(청구서의 같은 칸), 거래 내역 화면으로 가서 영수증을 붙인다.
 function EvidenceTools({
   row,
   canEdit,
@@ -1101,7 +1101,6 @@ function EvidenceTools({
   onOverseas: (claimId: string, value: boolean) => void;
 }) {
   const kind = evidenceOf(row);
-  const tab = row.claimId ? "claims" : "ledger";
   return (
     <span className="nut-evidence">
       {/* 증빙이 빠진 건 고쳐야 할 경고라 주황(반려 빨강과 구분). */}
@@ -1125,9 +1124,9 @@ function EvidenceTools({
           해외 서비스
         </CheckLabel>
       )}
-      <a href={`/nut/overview?tab=${tab}&period=${row.periodId}`}>
-        {row.claimId ? "청구서 보기" : "거래 내역에서 보기"}
-      </a>
+      {/* 세금 줄은 모두 거래 내역 한 줄이다. 청구서 탭은 검토 중·승인 건만 보여 지급된 청구가 없으므로,
+          청구에서 온 줄도 거래 내역(청구 스레드 링크가 같이 보인다)으로 보낸다. */}
+      <a href={`/nut/overview?tab=ledger&period=${row.periodId}`}>거래 내역에서 보기</a>
     </span>
   );
 }

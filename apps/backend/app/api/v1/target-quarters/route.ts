@@ -1,4 +1,5 @@
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
+import { requireExternalLead } from "@/dh/lib/humanReview/access";
 import { ApiError, fieldErrorsOf } from "@/dh/lib/errors";
 import { listBody, successBody } from "@/dh/lib/listup/errors";
 import { withIdempotency } from "@/dh/lib/idempotency";
@@ -23,10 +24,10 @@ export const GET = withListupApiHandler(async (req) => {
   return { body: listBody(items.map(serializeTargetQuarter), { nextCursor, hasMore }) };
 });
 
-// 담당자 검사 없음: 분기는 특정 팀원의 업무가 아니라 팀 공용 라벨이다. v0.4도 생성
-// 주체를 제한하지 않는다.
 // POST /target-quarters — 분기 추가. 탐색이나 Cycle을 자동 생성하지 않는다.
+// 분기는 팀 공용 라벨이라 팀장·관리자만 만든다(화면 버튼과 같은 규칙).
 export const POST = withListupApiHandler(async (req, { member }) => {
+  requireExternalLead(member);
   const body = await req.json().catch(() => null);
   const parsed = createTargetQuarterSchema.safeParse(body);
   if (!parsed.success) {

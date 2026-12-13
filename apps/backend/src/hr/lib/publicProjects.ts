@@ -72,7 +72,7 @@ export async function loadPublicProjects(fresh = false): Promise<PublicProjectRe
   return records;
 }
 
-export async function savePublicProjects(records: PublicProjectRecord[], updatedBy: string) {
+export async function savePublicProjects(records: PublicProjectRecord[], updatedBy: string | null) {
   const json = records as unknown as object;
   await prisma.prSiteContent.upsert({
     where: { key: STORE_KEY },

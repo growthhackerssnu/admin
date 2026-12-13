@@ -44,7 +44,7 @@ import {
   ownersOf,
   ownersLabel,
 } from "./salesApi";
-import { useSales } from "./useSales";
+import { useIsExternalLead, useSales } from "./useSales";
 
 const OPEN_COLUMNS: SalesColumn[] = ["contacted", "replied", "meeting", "after", "won"];
 const SHOW = 8;
@@ -60,6 +60,8 @@ const filterLabels: Record<Filter, string> = {
 // 이번 시즌은 영업 단계별 컨택 보드다. 카드를 끌어 옮기면 미팅 예정은 미팅 일시, 무산은 사유·재연락 시점을 묻는다.
 export function SalesPipeline() {
   const role = useAppRole();
+  // 프로젝트 만들기는 관리자·대외협력 팀장만(POST /whitepapers canCreateProject).
+  const canCreateProject = useIsExternalLead();
   const navigate = useNavigate();
   const { api, board, setBoard, error, reload, season, pickSeason, people } = useSales();
   const [assigning, setAssigning] = useState<Deal | null>(null);
@@ -164,7 +166,7 @@ export function SalesPipeline() {
               </WorkspaceStatus>
               <WorkspaceStatus tone={deal.projectCreated ? "success" : "warning"}>{deal.projectCreated ? "프로젝트 만듦" : "프로젝트 아직 안 만듦"}</WorkspaceStatus>
             </div>
-            {!deal.projectCreated && <Button size="sm" onClick={() => setProject(deal)}>프로젝트 만들기</Button>}
+            {!deal.projectCreated && canCreateProject && <Button size="sm" onClick={() => setProject(deal)}>프로젝트 만들기</Button>}
           </>
         ) : deal.column === "lost" ? (
           <span className="sales-deal-line">{deal.lostReason ? lostReasonLabels[deal.lostReason] : "사유 미기록"}{deal.recontactOn ? ` · 재연락 ${deal.recontactOn}` : ""}</span>
