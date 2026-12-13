@@ -205,8 +205,32 @@ async function actingPeopleIds() {
 // INTRODUCTION 숫자. 프로젝트는 PR팀 기준 "25-1학기(25-2Q)까지 64개"에서 출발해
 // 노션 Projects에 그 뒤 분기로 생긴 프로젝트를 더한다(노션엔 그 전 기록이 다 있진 않다).
 const PROJECTS_THROUGH_25_2Q = 64;
-export function siteStats(peopleCount: number, quarters: (string | null)[]) {
-  return { members: peopleCount, projects: PROJECTS_THROUGH_25_2Q + quarters.filter((q) => quarterKey(q) > 2502).length };
+// 협업 기업 수는 노션 Projects 행마다 이어진 기업(dh.past_projects.company_id)을 중복 없이 센 뒤,
+// 노션 이전(2017~2020) 기록이 없어 DB에 없는 기업 수를 더한다. 노션 기록은 21-1Q부터라
+// 25-2Q까지 노션 프로젝트가 53개, PR팀 기준 64개 → 빠진 프로젝트는 11개라 빠진 기업은 많아야 11곳이다.
+// 6은 옛 홈페이지가 함께 적어 둔 "Projects 77 · 기업 57개"가 26-2Q 기록(프로젝트 78, DB 기업 51곳)과
+// 맞도록 잡은 값이다. 숫자를 확인하면 이 값만 고친다(DECISIONS.md).
+const COMPANIES_BEFORE_NOTION = 6;
+// 학회 자체 프로젝트(GH X GH)의 기업 행. 협업 기업이 아니라 세지 않는다.
+const OWN_COMPANY = /^(그로스\s?해커스|growth\s?hackers)$/i;
+
+export function siteStats(peopleCount: number, quarters: (string | null)[], companies: { id: string; name: string }[] = []) {
+  const partners = new Set(companies.filter((c) => !OWN_COMPANY.test(c.name.trim())).map((c) => c.id));
+  return {
+    members: peopleCount,
+    projects: PROJECTS_THROUGH_25_2Q + quarters.filter((q) => quarterKey(q) > 2502).length,
+    companies: COMPANIES_BEFORE_NOTION + partners.size,
+  };
+}
+
+// 노션 Projects 행(백서 목록)에 이어진 기업. 백서 목록에서 빠지는 빈 행은 세지 않는다.
+async function projectCompanies(notionPageIds: string[]) {
+  const ids = new Set(notionPageIds.map(norm));
+  const rows = await prisma.pastProject.findMany({
+    where: { notionPageId: { not: null } },
+    select: { notionPageId: true, company: { select: { id: true, name: true } } },
+  });
+  return rows.filter((r) => ids.has(norm(r.notionPageId!))).map((r) => r.company);
 }
 
 // 초대만 되고 첫 프로필이 아직 승인 전인 사람(hr.profiles.published_at null). 홈페이지엔 안 보인다.
@@ -225,8 +249,9 @@ export async function getSiteLists(settings: SiteSettings, draftRecords?: Public
     unpublishedPeople(),
   ]);
   const people = everyone.filter((p) => !unpublished.has(norm(p.notionPageId)));
+  const companies = await projectCompanies(whitepapers.map((w) => w.notionPageId));
   return {
-    stats: siteStats(people.length, whitepapers.map((w) => w.quarter)),
+    stats: siteStats(people.length, whitepapers.map((w) => w.quarter), companies),
     records,
     projects: toSiteProjects(records, settings),
     people: toSitePeople(people, acting, settings),

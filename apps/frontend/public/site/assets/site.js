@@ -738,11 +738,14 @@
   }
 
   // INTRODUCTION Members·Projects: 화면에 들어올 때마다 0부터 최종 숫자까지 룰렛처럼 돌다가 멈춘다.
+  // 문장 속 숫자(소개 글의 "총 N개의 기업", data-ghs-stat-inline)는 돌리지 않고 숫자만 바꾼다.
   function renderStats(stats) {
     if (!stats) return;
     $$("[data-ghs-stat]").forEach(function (el) {
       var target = stats[el.getAttribute("data-ghs-stat")];
-      if (typeof target === "number") countUp(el, target);
+      if (typeof target !== "number") return;
+      if (el.hasAttribute("data-ghs-stat-inline")) el.textContent = String(target);
+      else countUp(el, target);
     });
   }
 
