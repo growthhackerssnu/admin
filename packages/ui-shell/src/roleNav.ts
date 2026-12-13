@@ -198,9 +198,10 @@ export function reachableApps(
                 (opsRoles.length > 0 || !NO_TEAM_HIDDEN.includes(app)),
             ),
           ]
-        : slackBackup
-          ? ["mypage", "projects", "hr", "slack"]
-          : ["mypage", "projects", "hr"];
+        : // 알럼나이도 PR > 홈페이지(공개 사이트 새 창)는 본다(Jay 2026-12-13). 편집·공개는 PR 팀만.
+          slackBackup
+          ? ["mypage", "projects", "hr", "siteView", "slack"]
+          : ["mypage", "projects", "hr", "siteView"];
   return allowed;
 }
 
