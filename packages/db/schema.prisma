@@ -504,6 +504,8 @@ model Company {
   canonicalDomain           String?        @map("canonical_domain")
   product                   String?
   domain                    String?
+  // 이 기업 사람들이 메일을 보내는 다른 도메인(예: 홈페이지 infocz.ai, 메일 infocz.co.kr). 수주 메일함이 회신을 기업에 잇는 데 쓴다.
+  emailDomains              String[]       @default([]) @map("email_domains")
   version                   Int            @default(1)
   permanentlyExcluded       Boolean        @default(false) @map("permanently_excluded")
   permanentlyExcludedReason String?        @map("permanently_excluded_reason")

@@ -31,6 +31,7 @@ import {
   manualSources,
   overdue,
   parseAliases,
+  parseDomains,
   priorities,
   priorityLabels,
   sourceLabels,
@@ -150,6 +151,8 @@ export function CompanyCrmPanel({
             <dd>{crm.company.name}</dd>
             <dt>별칭</dt>
             <dd>{crm.company.aliases.length ? crm.company.aliases.join(", ") : <span className="hw-muted">없음</span>}</dd>
+            <dt>메일 도메인</dt>
+            <dd>{crm.company.emailDomains?.length ? crm.company.emailDomains.join(", ") : <span className="hw-muted">없음</span>}</dd>
             <dt>설명</dt>
             <dd>{crm.company.description || <span className="hw-muted">없음</span>}</dd>
           </dl>
@@ -272,11 +275,12 @@ export function CompanyForm({
   onCancel,
 }: {
   crm: CompanyCrm;
-  onSave: (patch: { name: string; aliases: string[]; description: string | null }) => Promise<void>;
+  onSave: (patch: { name: string; aliases: string[]; emailDomains: string[]; description: string | null }) => Promise<void>;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(crm.company.name);
   const [aliases, setAliases] = useState(crm.company.aliases.join(", "));
+  const [domains, setDomains] = useState((crm.company.emailDomains ?? []).join(", "));
   const [description, setDescription] = useState(crm.company.description ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -289,7 +293,7 @@ export function CompanyForm({
         setPending(true);
         setError("");
         try {
-          await onSave({ name: name.trim(), aliases: parseAliases(aliases), description: description.trim() || null });
+          await onSave({ name: name.trim(), aliases: parseAliases(aliases), emailDomains: parseDomains(domains), description: description.trim() || null });
         } catch (err) {
           setError(message(err, "기업 정보를 저장하지 못했어요."));
         } finally {
@@ -312,6 +316,16 @@ export function CompanyForm({
           disabled={pending}
           value={aliases}
           onChange={(e) => setAliases(e.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="crm-company-domains">메일 도메인</FieldLabel>
+        <Input
+          id="crm-company-domains"
+          placeholder="쉼표로 구분 (예: infocz.co.kr)"
+          disabled={pending}
+          value={domains}
+          onChange={(e) => setDomains(e.target.value)}
         />
       </Field>
       <Field>

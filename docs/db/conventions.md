@@ -180,11 +180,11 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | `company_name_keys` | 같은 소스에서 재등장한 이름을 이미 저장된 기업에 연결하는 키 | 아니오 |
 | `candidate_review_decisions` | 사람의 리뷰 판단 이력. 이전 결정을 덮어쓰지 않고 이어서 쌓는다 (append-only) | 미정 |
 
-**`companies`의 컬럼 소유권은 둘로 나뉜다.** 발견 쪽은 `name`, `legal_name`, `aliases`, `website_url`, `canonical_domain`, `created_at`, `updated_at`만 읽고 쓴다. 발송 쪽은 `product`, `domain`, `permanently_excluded*`, `is_prelaunch_only`, `version`, `pipeline_stage*`(기업 관리 보드에서 사람이 옮긴 퍼널 단계와 옮긴 사람·시각, NULL이면 자동 단계)를 쓴다. 서로 상대 영역을 건드리지 않는다. 예외: 기업 관리에서 사람이 기업명·별칭을 고치거나(`PATCH /companies/{id}`) 두 기업을 합칠 때(`POST /companies/{id}/merge`, 관리자·대외협력 팀장)는 `name`·`aliases`도 쓴다. 합치면 없어지는 기업의 이름이 남는 기업의 별칭으로 남는다. `product`·`domain`은 발견 단계에서 채울 수 없어 nullable이다.
+**`companies`의 컬럼 소유권은 둘로 나뉜다.** 발견 쪽은 `name`, `legal_name`, `aliases`, `website_url`, `canonical_domain`, `created_at`, `updated_at`만 읽고 쓴다. 발송 쪽은 `product`, `domain`, `email_domains`(이 기업 사람들이 메일에 쓰는 다른 도메인. 수주 메일함이 회신을 기업에 이을 때 쓰고, 처음 보는 도메인으로 이은 회신에서 배운다. 기업 정보 수정에서 사람도 고친다), `permanently_excluded*`, `is_prelaunch_only`, `version`, `pipeline_stage*`(기업 관리 보드에서 사람이 옮긴 퍼널 단계와 옮긴 사람·시각, NULL이면 자동 단계)를 쓴다. 서로 상대 영역을 건드리지 않는다. 예외: 기업 관리에서 사람이 기업명·별칭을 고치거나(`PATCH /companies/{id}`) 두 기업을 합칠 때(`POST /companies/{id}/merge`, 관리자·대외협력 팀장)는 `name`·`aliases`도 쓴다. 합치면 없어지는 기업의 이름이 남는 기업의 별칭으로 남는다. `product`·`domain`은 발견 단계에서 채울 수 없어 nullable이다.
 
 **evidence 참조는 FK가 아니라 `text[]`다.** `research_claims.evidence_ids`, `candidates.discovery_evidence_ids`, `intervention_assessments.*_evidence_ids`, `contacts.evidence_ids`, `contact_endpoints.evidence_ids`가 그렇다. 구조가 같은 join 테이블 다섯 개를 만들 값이 없고 읽기는 항상 id 목록으로 한 번에 가져오기 때문이며, `evidence`가 append-only라 끊긴 참조가 생기지 않는다. **참조 무결성은 DB가 아니라 앱이 보장한다.**
 
-`companies.aliases`의 GIN 인덱스(`companies_aliases_idx`)는 Prisma 스키마로 표현할 수 없어 마이그레이션 SQL에 직접 썼다(§7.3). `prisma migrate diff`는 이 인덱스를 지우려 하니 생성문을 그대로 붙여넣지 말 것.
+`companies.aliases`의 GIN 인덱스(`companies_aliases_idx`)와 `companies.email_domains`의 GIN 인덱스(`companies_email_domains_idx`)는 Prisma 스키마로 표현할 수 없어 마이그레이션 SQL에 직접 썼다(§7.3). `prisma migrate diff`는 이 인덱스들을 지우려 하니 생성문을 그대로 붙여넣지 말 것.
 
 "프론트 직접 조회" 칸은 실제로 열 때 **뷰 이름과 함께** 갱신한다. 프론트가 어느 데이터에 직접 닿는지가 곧 공격 표면이라, 이 칸이 보안 검토의 시작점이 된다.
 

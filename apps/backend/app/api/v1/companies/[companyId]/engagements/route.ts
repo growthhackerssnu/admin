@@ -24,6 +24,7 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (_req, { me
         id: true,
         name: true,
         aliases: true,
+        emailDomains: true,
         product: true,
         websiteUrl: true,
         contacts: {
@@ -61,6 +62,7 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (_req, { me
         id: company.id,
         name: company.name,
         aliases: company.aliases,
+        emailDomains: company.emailDomains,
         description: company.product,
         websiteUrl: company.websiteUrl,
       },
