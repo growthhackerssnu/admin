@@ -37,6 +37,7 @@ export function injectMeta(html, meta, type = "website") {
     `<meta name="twitter:card" content="summary">`,
   ].join("\n");
   if (type === "profile") html = injectPerson(html, meta, url, image);
+  if (meta.project) html = injectProject(html, meta, url, image);
   return (
     html
       // 대표 제목(h1, 화면엔 숨김)도 이 항목 것으로. site.js setPageMeta와 같은 규칙.
@@ -48,6 +49,46 @@ export function injectMeta(html, meta, type = "website") {
       .replace(/<meta\s+(property="og:[^"]*"|name="twitter:[^"]*")[^>]*>\s*/gi, "")
       .replace("</head>", tags + "\n</head>")
   );
+}
+
+const ORGANIZATION = { "@type": "Organization", "@id": ORIGIN + "/#organization", name: "Growth Hackers", url: ORIGIN + "/" };
+// JSON 안의 "</script>"가 태그를 닫지 않도록 <를 이스케이프한다.
+const jsonLd = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>\n</head>`;
+
+// 프로젝트 상세: Growth Hackers가 어느 기업과 한 프로젝트인지 CreativeWork로 알려 준다(meta.project = { company, year }).
+export function injectProject(html, meta, url, image) {
+  const work = {
+    "@context": "https://schema.org",
+    "@type": "CreativeWork",
+    name: pageHeading(meta.title),
+    description: meta.description,
+    url,
+    image,
+    inLanguage: "ko",
+    genre: "산학 협력 프로젝트",
+    creator: ORGANIZATION,
+    about: { "@type": "Organization", name: meta.project.company },
+    ...(meta.project.year ? { dateCreated: String(meta.project.year) } : {}),
+  };
+  return html.replace("</head>", jsonLd(work));
+}
+
+// FAQ 페이지: /pr에서 고친 공개본 질문·답(백엔드 GET /api/v1/site/meta?page=FAQ)을 FAQPage로. 화면은 site.js가 그대로 그린다.
+export function injectFaq(html, faq) {
+  if (!Array.isArray(faq) || !faq.length) return html;
+  const page = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    url: ORIGIN + "/FAQ",
+    inLanguage: "ko",
+    about: ORGANIZATION,
+    mainEntity: faq.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: { "@type": "Answer", text: f.answer },
+    })),
+  };
+  return html.replace("</head>", jsonLd(page));
 }
 
 // 멤버 상세 틀(member-view.html)의 큰 사진 자리엔 원본 사이트 시절 사진(alt="김주형.JPG")이 박혀 있고, site.js가 나중에 바꾼다.
@@ -69,9 +110,7 @@ export function injectPerson(html, meta, url, image) {
     description: meta.description,
     url,
     image,
-    memberOf: { "@type": "Organization", "@id": ORIGIN + "/#organization", name: "Growth Hackers", url: ORIGIN + "/" },
+    memberOf: ORGANIZATION,
   };
-  // JSON 안의 "</script>"가 태그를 닫지 않도록 <를 이스케이프한다.
-  const json = JSON.stringify(person).replace(/</g, "\\u003c");
-  return html.replace("</head>", `<script type="application/ld+json">${json}</script>\n</head>`);
+  return html.replace("</head>", jsonLd(person));
 }

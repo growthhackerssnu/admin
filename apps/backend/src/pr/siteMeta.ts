@@ -5,7 +5,14 @@ import type { SitePerson, SiteProject } from "@/pr/site";
 // 처음 HTML의 <head>에 넣는다 — 검색엔진이 JS를 돌리기 전에 보는 값이다.
 // 화면에서 다른 글로 옮겨 갈 때는 site.js(setPageMeta)가 같은 규칙으로 다시 바꾼다. 문구를 바꾸면 둘 다 바꾼다.
 export const SITE_NAME = "서울대학교 Growth Hackers";
-export type SiteMeta = { title: string; description: string; image: string | null; path: string };
+// project: 프로젝트 상세의 구조화 데이터(CreativeWork)용 — 함께한 기업과 연도("26-3Q"면 2026, 라벨에 없으면 null).
+export type SiteMeta = {
+  title: string;
+  description: string;
+  image: string | null;
+  path: string;
+  project?: { company: string; year: number | null };
+};
 export type Announcement = { id: string; title: string; date: string; html: string };
 
 export function clip(text: string, max: number) {
@@ -49,6 +56,7 @@ export function memberMeta(person: SitePerson): SiteMeta {
 export function projectMeta(project: SiteProject): SiteMeta {
   const parts = project.title.split("|");
   const company = (parts[1] ?? parts[0]!).trim();
+  const yy = /^\s*(\d{2})-\d/.exec(parts[0]!)?.[1];
   const firstText = project.blocks.find((b) => b.type === "text" && b.text);
   return {
     title: `${company} 프로젝트${project.headline ? " · " + project.headline : ""} | ${SITE_NAME}`,
@@ -58,6 +66,7 @@ export function projectMeta(project: SiteProject): SiteMeta {
     ),
     image: project.thumbnailUrl,
     path: `/project-view?id=${encodeURIComponent(project.id)}`,
+    project: { company, year: yy ? 2000 + Number(yy) : null },
   };
 }
 
@@ -68,4 +77,16 @@ export function announcementMeta(item: Announcement): SiteMeta {
     image: null,
     path: `/ANNOUNCEMENT?id=${encodeURIComponent(item.id)}`,
   };
+}
+
+// FAQ 페이지의 구조화 데이터(FAQPage)용 질문·답. /pr에서 고친 공개본 FAQ 그대로 — 질문 앞 "[지원] " 같은 분류 꼬리표만 떼고,
+// 답은 글자만(줄바꿈·폭 없는 공백 정리). 프론트(apps/frontend/api/_head.js injectFaq)가 /FAQ 처음 HTML에 넣는다.
+export type FaqEntry = { question: string; answer: string };
+export function faqEntries(items: { question: string; html: string }[]): FaqEntry[] {
+  return items
+    .map((f) => ({
+      question: f.question.replace(/^\s*\[[^\]]{1,20}\]\s*/, "").trim(),
+      answer: textFromHtml(f.html).replace(/[\u200b\u00a0]/g, " ").replace(/\s+/g, " ").trim(),
+    }))
+    .filter((f) => f.question && f.answer);
 }
