@@ -238,11 +238,9 @@ export default function AttendancePage() {
       </TabBar>
       {tab === "summary" && <Summary data={data} />}
       {tab !== "summary" && (
-      <section className="nut-panel" aria-labelledby="attendance-records">
+      // 탭 이름(캘린더·목록)이 곧 제목이라 구역 제목을 다시 쓰지 않는다.
+      <section className="nut-panel" aria-label={recordView === "calendar" ? "캘린더" : "출석 목록"}>
         <header className="nut-panel__head">
-          <div>
-            <h2 id="attendance-records">{recordView === "calendar" ? "캘린더" : "출석 목록"}</h2>
-          </div>
           <span className="nut-spacer" />
           {canEdit && (
             <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>기록</Button>
@@ -678,10 +676,9 @@ function Summary({
     0,
   );
   return (
-    <section className="nut-panel" aria-labelledby="attendance-summary">
+    <section className="nut-panel" aria-label="벌점·벌금">
       <header className="nut-panel__head">
         <div>
-          <h2 id="attendance-summary">벌점·벌금</h2>
           <p className="nut-panel__sub">
             {data.quarter.key} 합계 · 벌금 총액 <LiveNumber>{money(totalFine)}</LiveNumber>
           </p>
