@@ -14,7 +14,7 @@ const queryInput = z.object({
   query: z.string().trim().max(200).optional(),
   year: z.coerce.number().int().min(2000).max(2100).optional(),
   quarter: z.coerce.number().int().min(1).max(4).optional(),
-  status: z.enum(["won", "in_progress", "completed", "unknown", "won_only"]).optional(),
+  status: z.enum(["won", "in_progress", "completed", "cancelled", "unknown", "won_only"]).optional(),
   ownerId: z.string().min(1).optional(),
   // 수주 관리 기업 목록의 공통 필터(contact-history와 같은 뜻): 우선순위 1–2, 프로젝트 산업 분류.
   priority: z.enum(["top"]).optional(),

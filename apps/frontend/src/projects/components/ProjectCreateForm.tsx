@@ -228,7 +228,8 @@ export function ProjectCreateForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Object.entries(projectStatusLabels).map(([value, label]) => (
+                {/* 무산은 만든 뒤 프로젝트 페이지에서만 고른다. */}
+                {Object.entries(projectStatusLabels).filter(([value]) => value !== "cancelled").map(([value, label]) => (
                   <SelectItem key={value} value={value}>
                     {label}
                   </SelectItem>

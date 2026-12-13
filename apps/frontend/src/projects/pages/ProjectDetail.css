@@ -3,6 +3,16 @@
   align-items: center;
   gap: var(--space-lg);
 }
+.project-hero-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.project-hero .project-hero-action {
+  margin-left: auto;
+  align-self: flex-start;
+}
 .project-hero .project-hero-thumb {
   flex: 0 0 128px;
   border: 1px solid var(--color-border);
@@ -112,4 +122,25 @@
   display: flex;
   align-items: center;
   white-space: nowrap;
+}
+
+/* 고칠 수 있는 개요: 칸마다 입력 상자가 있어 바깥 카드·줄까지 그으면 상자가 겹친다. 바깥 테두리를 빼고 라벨 | 칸만 둔다. */
+.project-inline.hr-descriptions {
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  row-gap: var(--ds-space-2);
+}
+.project-inline.hr-descriptions > dt,
+.project-inline.hr-descriptions > dd {
+  border-bottom: none;
+  background: none;
+  padding: 0;
+}
+.project-inline.hr-descriptions > dt {
+  padding-right: var(--ds-space-4);
+}
+@media (max-width: 599px) {
+  .project-inline.hr-descriptions { row-gap: var(--ds-space-1); }
+  .project-inline.hr-descriptions > dd { margin-bottom: var(--ds-space-2); }
 }

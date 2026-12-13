@@ -57,8 +57,9 @@ export const GET = withListupApiHandler(async (req, { member }) => {
     }),
     prisma.engagement.findMany({ where: { ...visibleEngagementWhere, ...quarterWhere(season) }, include: salesInclude, orderBy: [{ startedAt: "desc" }, { id: "desc" }] }),
     prisma.pastProject.findMany({
+      // 무산된 프로젝트도 읽어서 아래에서 가른다(무산만 있는 기업은 컨택이 확정이어도 확정 기업으로 세지 않는다).
       where: { OR: [parseSeason(season)!, parseSeason(prev)!].map((s) => ({ year: s.year, quarter: s.quarter })) },
-      select: { companyId: true, year: true, quarter: true, company: { select: { name: true } } },
+      select: { companyId: true, year: true, quarter: true, status: true, company: { select: { name: true } } },
     }),
     prisma.engagementActivity.findMany({
       where: { type: "meeting", occurredAt: { gte: week.from, lt: week.to }, engagement: visibleEngagementWhere },
@@ -81,8 +82,13 @@ export const GET = withListupApiHandler(async (req, { member }) => {
 
   const inSeason = (p: { year: number | null; quarter: number | null }, label: string) =>
     p.year !== null && p.quarter !== null && seasonLabel(p.year, p.quarter) === label;
-  const seasonProjects = projects.filter((p) => inSeason(p, season));
+  const thisSeason = projects.filter((p) => inSeason(p, season));
+  const seasonProjects = thisSeason.filter((p) => p.status !== "cancelled");
   const projectCompanies = new Set(seasonProjects.map((p) => p.companyId));
+  // 이 시즌 프로젝트가 모두 무산된 기업: 컨택 단계가 확정이어도 목표의 확정 기업에서 뺀다(PWC 26-4Q).
+  const cancelledOnly = new Set(
+    thisSeason.filter((p) => p.status === "cancelled" && !projectCompanies.has(p.companyId)).map((p) => p.companyId),
+  );
 
   const deals = rows.flatMap((row) => {
     const f = facts(row, now);
@@ -123,10 +129,11 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   });
 
   // 목표·퍼널
-  const won = wonCompanies(deals.map((d) => ({ companyId: d.company.id, stage: d.stage })), seasonProjects);
+  const counted = deals.filter((d) => !cancelledOnly.has(d.company.id));
+  const won = wonCompanies(counted.map((d) => ({ companyId: d.company.id, stage: d.stage })), seasonProjects);
   const wonNames = [
     ...new Set([
-      ...deals.filter((d) => d.column === "won").map((d) => d.company.name),
+      ...counted.filter((d) => d.column === "won").map((d) => d.company.name),
       ...seasonProjects.map((p) => p.company.name),
     ]),
   ];

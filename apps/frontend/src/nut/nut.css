@@ -1687,8 +1687,9 @@ button.nut-tree__toggle:hover {
 .nut-proj-row__amount b {
   font-weight: 700;
 }
+/* 막대는 금액 줄 끝까지 채운다(막대 끝 = 예산). 짧게 끊기면 다 쓴 것처럼 보이지 않는다. */
 .nut-proj-row__team .nut-meter {
-  max-width: 9rem;
+  align-self: stretch;
   margin-top: 2px;
 }
 
@@ -1811,9 +1812,6 @@ body.nut-dragging * {
   .nut-proj-row__receipt .nut-receipt-chip { align-self: flex-end; }
   .nut-proj-row__amount { grid-area: amount; }
   .nut-proj-row__team { grid-area: team; align-items: flex-end; text-align: right; }
-  .nut-proj-row__team .nut-meter {
-    width: 7rem;
-  }
   .nut-proj-group--dnd .nut-proj-row {
     padding-right: var(--ds-space-4);
   }
@@ -2098,6 +2096,6 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 /* 프로젝트 탭: 분기 묶음은 접을 수 있고(summary), 줄을 누르면 그 줄 아래에 편집 칸이 펼쳐진다. */
 .nut-proj-group > summary { list-style: none; cursor: pointer; }
 .nut-proj-group > summary::-webkit-details-marker { display: none; }
-.nut-proj-group__chevron { display: inline-block; margin-right: 4px; vertical-align: -2px; color: var(--nut-muted); transition: rotate 0.15s ease; }
+.nut-proj-group__chevron { display: inline-block; align-self: center; flex: none; margin-right: 4px; color: var(--nut-muted); transition: rotate 0.15s ease; }
 .nut-proj-group:not([open]) .nut-proj-group__chevron { rotate: -90deg; }
 .nut-proj-inline { padding: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); background: color-mix(in srgb, var(--ds-gray-100) 50%, transparent); }
