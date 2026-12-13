@@ -377,6 +377,10 @@
       "destination": "/api/site-page?page=ANNOUNCEMENT"
     },
     {
+      "source": "/FAQ",
+      "destination": "/api/site-page?page=FAQ"
+    },
+    {
       "source": "/:page([A-Za-z0-9-]+)",
       "destination": "/site/:page.html"
     }
