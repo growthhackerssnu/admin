@@ -305,7 +305,7 @@ export function ProjectDetail() {
           ) : (
             <>
               <h2 className="project-section-title">
-                백서 <span className="project-section-note">내부 문서</span>{" "}
+                백서{" "}
                 {project.canEdit && project.canRead && !editingBody && (
                   <Button
                     size="small"
