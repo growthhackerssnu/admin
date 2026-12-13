@@ -47,6 +47,17 @@ export function titleFromGreeting(text: string, name: string): string | null {
   return m && !/^(선생|고객)$/.test(m[1]!) ? m[1]! : null;
 }
 
+/**
+ * 같은 대화·제목으로만 찾은(약한) 기업에 이 도메인을 붙여도 되나: 그 기업이 아는 도메인이 아직 없거나(링크드인으로만 연락한 기업),
+ * 아는 도메인과 같거나 회사 이름 칸이 같을 때만. 대화에 낀 대행사·협력사 도메인을 그 기업 것으로 배우지 않게 한다.
+ */
+async function fitsCompany(companyId: string, domain: string) {
+  if (!learnable(domain)) return false;
+  const domains = await companyDomains(companyId);
+  const brand = brandOf(domain);
+  return domains.size === 0 || domains.has(domain) || (!!brand && [...domains].some((d) => brandOf(d) === brand));
+}
+
 /** 기업 사람으로 볼 도메인: 기업 도메인·메일 도메인·그 기업에 등록된 메일 주소의 도메인(무료 메일 빼고). */
 async function companyDomains(companyId: string) {
   const [company, endpoints] = await Promise.all([
@@ -62,7 +73,8 @@ async function companyDomains(companyId: string) {
 
 /**
  * 메일에 나온 기업 사람(보낸 사람·받는 사람·참조)을 그 기업 관계자로 등록한다. 주소가 이미 있으면 그 사람의 빈 이름·직함·전화만 채운다.
- * 같은 이름의 관계자가 메일 주소 없이 있으면(링크드인으로만 연락한 사람) 그 사람에 주소를 붙인다. 주소 → 관계자 id.
+ * 같은 이름의 관계자가 있으면(링크드인으로만 연락한 사람, 다른 주소로 쓰던 사람) 그 사람에 주소를 붙인다. 회사 대표 메일함은 건너뛴다.
+ * 주소 → 관계자 id.
  */
 export async function rememberPeople(
   companyId: string,
@@ -79,10 +91,11 @@ export async function rememberPeople(
       select: { contactId: true, companyId: true },
     });
     if (existing && existing.companyId !== companyId) continue; // 다른 기업 사람으로 등록된 주소는 건드리지 않는다
+    if (existing && !existing.contactId) continue; // 회사 대표 메일함(contact@ 등)은 사람이 아니다
     let contactId = existing?.contactId ?? null;
     if (!contactId && person.name)
       contactId =
-        (await prisma.contact.findFirst({ where: { companyId, name: person.name, endpoints: { none: { channel: "email" } } }, select: { id: true } }))?.id ?? null;
+        (await prisma.contact.findFirst({ where: { companyId, name: person.name }, orderBy: { createdAt: "asc" }, select: { id: true } }))?.id ?? null;
     if (contactId) {
       const contact = await prisma.contact.findUnique({ where: { id: contactId }, select: { name: true, title: true, phone: true } });
       await prisma.contact.update({
@@ -164,11 +177,14 @@ async function companyFromSubject(subject: string): Promise<string | undefined> 
   return hits.length === 1 ? hits[0]!.id : undefined;
 }
 
+/** 기업 정보 수정(PATCH)이 받는 개수와 같다. */
+export const MAX_EMAIL_DOMAINS = 50;
+
 /** 처음 보는 도메인으로 기업을 찾았으면 그 기업의 메일 도메인으로 기억한다. */
 export async function rememberEmailDomain(companyId: string, domain: string) {
   if (!learnable(domain)) return;
   const company = await prisma.company.findUnique({ where: { id: companyId }, select: { canonicalDomain: true, domain: true, emailDomains: true } });
-  if (!company || [company.canonicalDomain, company.domain, ...company.emailDomains].some((d) => d?.toLowerCase() === domain)) return;
+  if (!company || company.emailDomains.length >= MAX_EMAIL_DOMAINS || [company.canonicalDomain, company.domain, ...company.emailDomains].some((d) => d?.toLowerCase() === domain)) return;
   await prisma.company.update({ where: { id: companyId }, data: { emailDomains: { push: domain } } });
 }
 
@@ -216,17 +232,35 @@ export async function applyReplyToDeal(mail: ParsedMail, user = process.env.MAIL
   const address = emailOf(mail.from);
   const found = await companyOf(address);
   const endpoint = found.endpoint;
-  const fromThread = found.companyId ? undefined : ((await companyFromThread(mail, user)) ?? (await companyFromSubject(mail.subject)));
-  const companyId = found.companyId ?? fromThread;
+  const domain = (address.split("@")[1] ?? "").toLowerCase();
+  let companyId = found.companyId;
+  let learn = found.learn;
+  // 보낸 사람이 그 기업 사람인가: 주소·도메인으로 찾았으면 그렇다. 대화·제목으로만 찾았으면 도메인이 그 기업에 맞을 때만.
+  let senderIsCompany = Boolean(companyId);
+  if (!companyId) {
+    const byThread = await companyFromThread(mail, user);
+    if (byThread) {
+      // 우리가 그 기업에 보낸 대화의 답장이라 메일은 잇는다. 도메인은 맞을 때만 배운다.
+      companyId = byThread;
+      senderIsCompany = await fitsCompany(byThread, domain);
+    } else {
+      // 제목의 [기업명]은 약한 근거라 도메인이 그 기업에 맞을 때만 잇는다.
+      const bySubject = await companyFromSubject(mail.subject);
+      if (bySubject && (await fitsCompany(bySubject, domain))) {
+        companyId = bySubject;
+        senderIsCompany = true;
+      }
+    }
+    if (companyId && senderIsCompany) learn = domain;
+  }
   if (!companyId) return null;
-  const learn = found.learn ?? (fromThread ? address.split("@")[1] : undefined);
   if (learn) await rememberEmailDomain(companyId, learn.toLowerCase()).catch((error) => console.error("[mail-triage] remember domain", companyId, error));
 
-  // 보낸 사람과 참조에 있는 같은 회사 사람을 관계자로(무산된 컨택이어도). 보낸 사람은 무료 메일이어도 받는다.
+  // 보낸 사람과 참조에 있는 같은 회사 사람을 관계자로(무산된 컨택이어도). 보낸 사람은 그 기업 사람이면 무료 메일이어도 받는다.
   const domains = await companyDomains(companyId);
   const phone = phoneIn(mail.text);
   const people = await rememberPeople(companyId, peopleIn(`${mail.from}, ${mail.cc}`), {
-    allow: (a) => a === address || domains.has(a.split("@")[1] ?? ""),
+    allow: (a) => (a === address && senderIsCompany) || domains.has(a.split("@")[1] ?? ""),
     phones: phone ? new Map([[address, phone]]) : undefined,
   });
 
@@ -302,9 +336,10 @@ export async function applySentToDeal(mail: ParsedMail): Promise<string | null> 
     }
   }
   if (!target) {
-    const bySubject = await companyFromSubject(mail.subject);
-    const external = recipients.map((a) => a.split("@")[1] ?? "").find(learnable);
-    if (bySubject) target = { companyId: bySubject, learn: external };
+    // 제목의 [기업명]: 우리 쪽이 아닌 받는 회사 도메인이 딱 하나이고 그 기업에 맞을 때만(팀 내부 메일·여러 회사에 보낸 메일은 건너뛴다).
+    const external = [...new Set(recipients.map((a) => a.split("@")[1] ?? "").filter(learnable))];
+    const bySubject = external.length === 1 ? await companyFromSubject(mail.subject) : undefined;
+    if (bySubject && (await fitsCompany(bySubject, external[0]!))) target = { companyId: bySubject, learn: external[0] };
   }
   if (target) {
     const { companyId, learn } = target;

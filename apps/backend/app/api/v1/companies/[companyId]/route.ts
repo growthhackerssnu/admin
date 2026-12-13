@@ -22,7 +22,7 @@ const patchInput = z
     name: z.string().trim().min(1).max(200).optional(),
     aliases: z.array(z.string().trim().min(1).max(200)).max(30).optional(),
     // 홈페이지와 다른 메일 도메인(수주 메일함이 회신을 이 기업에 잇는다).
-    emailDomains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(20).optional(),
+    emailDomains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(50).optional(),
     description: z.string().trim().max(1000).nullable().optional(),
   })
   .strict()
