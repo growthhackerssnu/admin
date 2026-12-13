@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { waitingRoleMessage, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { getAuthenticatedMember } from "../auth";
 import { ApiError } from "../errors";
 import { errorBody } from "./errors";
@@ -24,9 +24,11 @@ type RouteHandler<P> = (req: NextRequest, ctx: ListupApiContext<P>) => Promise<R
 export function withListupApiHandler<P = Record<string, string>>(handler: RouteHandler<P>) {
   return async (req: NextRequest, routeCtx: { params: P }) => {
     const requestId = crypto.randomUUID();
+    let authed: unknown = null;
     try {
       const start = performance.now();
       const member = await getAuthenticatedMember(req);
+      authed = member;
       const authDone = performance.now();
       const result = await handler(req, { member, requestId, params: routeCtx.params });
       // 브라우저 DevTools > Network > Timing에서 인증과 핸들러 시간을 나눠 볼 수 있다.
@@ -36,6 +38,8 @@ export function withListupApiHandler<P = Record<string, string>>(handler: RouteH
         headers: { "Server-Timing": timing, ...result.headers },
       });
     } catch (err) {
+      // 다음 기수(인수인계 전) 직책 때문에 막힌 것이면 그렇게 알려 준다(opsRoles.ts waitingRoleMessage).
+      if (err instanceof ApiError && err.status === 403) err.message = waitingRoleMessage(authed, err.message) ?? err.message;
       if (err instanceof ApiError) {
         return NextResponse.json(errorBody(err, requestId), { status: err.status });
       }

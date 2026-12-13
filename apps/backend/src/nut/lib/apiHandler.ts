@@ -1,3 +1,4 @@
+import { waitingRoleMessage } from "@/portal/lib/opsRoles";
 import { NextResponse, type NextRequest } from "next/server";
 import { canReadFinance, getAuthenticatedMember } from "./auth";
 import { Prisma } from "@/generated/prisma";
@@ -24,8 +25,10 @@ export function withApiHandler(
 ) {
   return async (req: NextRequest) => {
     const requestId = crypto.randomUUID();
+    let authed: unknown = null;
     try {
       const member = await getAuthenticatedMember(req);
+      authed = member;
       if (!access.allow(member, req.method)) {
         throw new ApiError("FORBIDDEN", typeof access.message === "string" ? access.message : access.message(req.method));
       }
@@ -33,6 +36,8 @@ export function withApiHandler(
       if (result instanceof Response) return result;
       return NextResponse.json(result.body, { status: result.status ?? 200 });
     } catch (error) {
+      // 다음 기수(인수인계 전) 직책 때문에 막힌 것이면 그렇게 알려 준다(opsRoles.ts waitingRoleMessage).
+      if (error instanceof ApiError && error.status === 403) error.message = waitingRoleMessage(authed, error.message) ?? error.message;
       if (error instanceof ApiError) return NextResponse.json(errorBody(error, requestId), { status: error.status });
       // 업무 규칙 위반은 화면에 그대로 보여줄 메시지라 400으로 돌려준다.
       const known =

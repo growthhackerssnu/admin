@@ -353,7 +353,7 @@ export async function cancelledProjectPages(): Promise<Set<string>> {
  * 권한은 프로젝트를 만드는 사람과 같다(관리자·대외협력 팀장): 수주 목표·홈페이지 숫자·NUT에 걸린다.
  */
 export async function setProjectCancelled(notionPageId: string, cancelled: boolean, actor: Actor) {
-  if (!canCancelProject(actor)) throw new ApiError("FORBIDDEN", "대외협력 팀장과 회장만 무산 처리할 수 있습니다.");
+  if (!canCancelProject(actor)) throw new ApiError("FORBIDDEN", "관리자, 대외협력 팀장과 회장만 무산 처리할 수 있습니다.");
   const dashed = notionPageId.includes("-")
     ? notionPageId
     : notionPageId.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
@@ -367,9 +367,9 @@ export async function setProjectCancelled(notionPageId: string, cancelled: boole
 }
 
 // 만들기는 대협 경로와 같은 권한(관리자·대외협력 팀장)이다 — 경로가 하나이니 권한도 하나.
-/** 무산 처리·취소: 대외협력 팀장과 회장만(활동 중 직책). 관리자 계정도 직책이 없으면 못 한다(Jay 2026-12-13). */
+/** 무산 처리·취소: 관리자(마스터 포함)와, 운영 기수의 대외협력 팀장·회장(Jay 2026-12-13). */
 export function canCancelProject(member: Omit<Actor, "id">): boolean {
-  return member.role === "acting" && (hasOpsRole(member, "external_lead") || hasOpsRole(member, "president"));
+  return member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "external_lead", "president"));
 }
 
 export function canCreateProject(member: Omit<Actor, "id">): boolean {

@@ -23,7 +23,7 @@ export const GET = withApiHandler<{ notionPageId: string }>(async (_req, { membe
     memberIds: whitepaper.members.map((m) => m.notionPageId),
   });
   const canWriteIntro = canWritePublicIntro(member, whitepaper.isMine);
-  // 무산 여부와 무산 처리 권한(관리자·대외협력 팀장).
+  // 무산 여부와 무산 처리 권한(관리자, 운영 기수의 대외협력 팀장·회장).
   const cancelled = (await cancelledProjectPages()).has(whitepaper.notionPageId.replace(/-/g, ""));
   const status = { cancelled, canCancel: canCancelProject(member) };
   if (!whitepaper.canRead) return { body: successBody({ ...whitepaper, ...status, publicRequest: null, publicDraft: null, canEdit, canWriteIntro }, requestId) };
