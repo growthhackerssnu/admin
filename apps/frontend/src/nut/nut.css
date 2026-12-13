@@ -1559,6 +1559,17 @@ button.nut-tree__toggle:hover {
   padding-top: var(--ds-space-4);
   border-top: 1px solid var(--nut-line);
 }
+.nut-editor__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-2);
+}
+.nut-editor__head h3 {
+  margin: 0;
+}
 .nut-editor__section h3 {
   margin: 0 0 var(--ds-space-2);
   font-size: var(--ds-type-subtitle-1);

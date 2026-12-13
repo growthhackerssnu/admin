@@ -50,13 +50,11 @@ body.hr-theme-active {
 }
 
 /* ---- 라벨 | 값 표(프로필·프로젝트 개요). 휴대폰에선 라벨 위·값 아래로 쌓는다 ---- */
+/* 상자 없이 라벨 | 값 줄만, 줄 사이는 가는 선(값 칸의 입력 상자가 카드 안 상자가 되지 않게, 2026-12-13). */
 .hr-descriptions {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   margin: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  overflow: hidden;
 }
 .hr-descriptions > dt,
 .hr-descriptions > dd {
@@ -65,11 +63,11 @@ body.hr-theme-active {
   align-items: center;
   min-width: 0;
   margin: 0;
-  padding: var(--ds-space-2) var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-space-3) var(--ds-space-2) 0;
   border-bottom: 1px solid var(--color-border);
 }
 .hr-descriptions > dt {
-  background: var(--color-canvas);
+  padding-right: var(--ds-space-5);
   color: var(--color-muted);
 }
 .hr-descriptions > :nth-last-child(-n + 2) {
