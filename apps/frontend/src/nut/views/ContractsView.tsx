@@ -3,7 +3,10 @@ import { LoadingScreen } from "@/lib/LoadingScreen";
 import { LiveNumber } from "@/components/ui/live-number";
 import { ChevronDown, Lock, Trash2, X } from "lucide-react";
 import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { projectPath } from "../../projects/api";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -183,6 +186,7 @@ const companyOf = (contract: ProjectContract) => contract.name.split(" · ")[0]!
 // 줄을 누르면 편집기(모바일은 아래 시트)가 열린다. 계산은 서버(src/nut/lib/contracts.ts).
 export default function ContractsView({ initialOpen }: { initialOpen?: string } = {}) {
   const { data, run } = useNut();
+  const navigate = useNavigate();
   const [editing, setEditing] = useState<Editing>(initialOpen ? { projectId: initialOpen } : null);
   // 주소로 연 프로젝트(⌘K)는 처음 한 번 그 줄이 화면 위에 오게 한다.
   const scrolled = useRef(false);
@@ -286,7 +290,10 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
       project,
       contract: shown(data.contracts.find((row) => row.pastProjectId === project.id)),
       team: data.accountingSummaries.find((row) => row.pastProjectId === project.id),
-      open: () => setEditing((current) => (current && "projectId" in current && current.projectId === project.id ? null : { projectId: project.id })),
+      // 백서가 있는 프로젝트는 그 프로젝트 페이지의 예산 현황 탭에서 고친다. 백서가 없으면 줄 아래에 펼친다.
+      open: project.notionPageId
+        ? () => navigate(`${projectPath(project.notionPageId!)}?tab=budget`)
+        : () => setEditing((current) => (current && "projectId" in current && current.projectId === project.id ? null : { projectId: project.id })),
     })),
     ...incoming.map((contract) => ({
       key: contract.id,
@@ -502,8 +509,8 @@ function ProjectTable({ title, rows, item }: { title: string; rows: Row[]; item?
 
 const typeChip: Record<ContractType, string> = { regular: "정규", vacation: "방학", side: "사이드" };
 
-// status: 입금 칸에 넣을 조작(ReceiptControl). 없으면 상태 칩만.
-export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
+// status: 입금 칸에 넣을 조작(ReceiptControl). 없으면 상태 칩만. readOnly면 눌러도 열리지 않는다(프로젝트 페이지의 예산 현황).
+export function ProjectRow({ row, status, readOnly }: { row: Row; status?: ReactNode; readOnly?: boolean }) {
   const { data } = useNut();
   const { contract, team, project } = row;
   const canEdit = data.viewer.canEdit;
@@ -520,6 +527,7 @@ export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
           {type && <span className="nut-card-chip">{typeChip[type]}</span>}
           {personal && !contract?.internal && <span className="nut-card-chip nut-card-chip--personal">개인 계약</span>}
           {contract && contract.periodId !== periodId && <span className="nut-card-chip">지난 반기</span>}
+          {project?.status === "cancelled" && <Tag color="red">무산</Tag>}
         </span>
         {row.subtitle && <small>{row.subtitle}</small>}
       </span>
@@ -570,7 +578,7 @@ export function ProjectRow({ row, status }: { row: Row; status?: ReactNode }) {
     .join(" ");
   // 줄 어디를 눌러도 편집기가 열린다(모바일에서 옆으로 밀어 버튼을 찾지 않게).
   // <button>이 아니라 div다: 버튼 안에서는 Safari·Firefox가 끌기를 시작하지 않고, 입금 칸(버튼)을 안에 둘 수 없다.
-  return canEdit ? (
+  return canEdit && !readOnly ? (
     <div
       role="row"
       tabIndex={0}
@@ -623,8 +631,8 @@ function Editor({
   );
 }
 
-// 편집 칸 내용: 금액·입금, 팀 지원비, 쓴 내역.
-function EditorBody({
+// 편집 칸 내용: 금액·입금, 팀 지원비, 쓴 내역. 프로젝트 페이지의 예산 현황 탭도 쓴다.
+export function EditorBody({
   project,
   contract,
   unlinkedTeams,

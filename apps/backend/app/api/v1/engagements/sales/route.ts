@@ -57,7 +57,14 @@ export const GET = withListupApiHandler(async (req, { member }) => {
     }),
     prisma.engagement.findMany({ where: { ...visibleEngagementWhere, ...quarterWhere(season) }, include: salesInclude, orderBy: [{ startedAt: "desc" }, { id: "desc" }] }),
     prisma.pastProject.findMany({
-      where: { OR: [parseSeason(season)!, parseSeason(prev)!].map((s) => ({ year: s.year, quarter: s.quarter })) },
+      // 무산된 프로젝트는 확정 기업으로 세지 않는다(상태 모름 null은 센다).
+      // (NOT만 쓰면 SQL에서 null 행도 빠지므로 null을 따로 넣는다.)
+      where: {
+        AND: [
+          { OR: [parseSeason(season)!, parseSeason(prev)!].map((s) => ({ year: s.year, quarter: s.quarter })) },
+          { OR: [{ status: null }, { status: { not: "cancelled" } }] },
+        ],
+      },
       select: { companyId: true, year: true, quarter: true, company: { select: { name: true } } },
     }),
     prisma.engagementActivity.findMany({

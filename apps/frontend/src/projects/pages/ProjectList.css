@@ -64,6 +64,10 @@
 }
 
 .project-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1);
   font-weight: 600;
 }
 

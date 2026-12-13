@@ -271,7 +271,10 @@ export function ProjectCard({
       >
         <ProjectThumbnail project={project} />
         <div className="project-card-body">
-          <div className="project-card-title">{project.title}</div>
+          <div className="project-card-title">
+            {project.title}
+            {project.cancelled && <Tag color="red">무산</Tag>}
+          </div>
           {(project.oneLiner ?? project.publicTitle) && (
             <div className="project-card-oneliner">
               {project.oneLiner ?? project.publicTitle}

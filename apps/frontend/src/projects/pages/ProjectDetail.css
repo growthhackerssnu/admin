@@ -3,6 +3,16 @@
   align-items: center;
   gap: var(--space-lg);
 }
+.project-hero-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.project-hero .project-hero-action {
+  margin-left: auto;
+  align-self: flex-start;
+}
 .project-hero .project-hero-thumb {
   flex: 0 0 128px;
   border: 1px solid var(--color-border);

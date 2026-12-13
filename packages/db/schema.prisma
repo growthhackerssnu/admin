@@ -167,6 +167,8 @@ enum ProjectStatus {
   won
   in_progress
   completed
+  // 무산: 확정됐다가 진행하지 않게 된 프로젝트. 홈페이지 숫자·수주 목표에서 빠진다.
+  cancelled
 
   @@schema("dh")
 }

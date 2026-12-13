@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { cancelledProjectPages } from "@/dh/lib/projects";
 import { canReviewEditRequests } from "@/hr/lib/auth";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { getPeopleList, getPersonDetail, type PersonSummary } from "@/hr/lib/peopleCache";
@@ -249,9 +250,12 @@ export async function getSiteLists(settings: SiteSettings, draftRecords?: Public
     unpublishedPeople(),
   ]);
   const people = everyone.filter((p) => !unpublished.has(norm(p.notionPageId)));
-  const companies = await projectCompanies(whitepapers.map((w) => w.notionPageId));
+  // 무산된 프로젝트는 프로젝트 수·협업 기업 수에서 뺀다.
+  const cancelled = await cancelledProjectPages();
+  const counted = whitepapers.filter((w) => !cancelled.has(norm(w.notionPageId)));
+  const companies = await projectCompanies(counted.map((w) => w.notionPageId));
   return {
-    stats: siteStats(people.length, whitepapers.map((w) => w.quarter), companies),
+    stats: siteStats(people.length, counted.map((w) => w.quarter), companies),
     records,
     projects: toSiteProjects(records, settings),
     people: toSitePeople(people, acting, settings),
