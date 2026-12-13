@@ -114,7 +114,16 @@ describe("홈페이지 저장 권한", () => {
 
 describe("siteStats", () => {
   it("25-2Q까지 64개에서 출발해 그 뒤 분기 프로젝트만 더한다", () => {
-    expect(siteStats(284, ["25-2Q", "25-3Q", "26-4Q", null, "21-1Q"])).toEqual({ members: 284, projects: 66 });
+    expect(siteStats(284, ["25-2Q", "25-3Q", "26-4Q", null, "21-1Q"]).projects).toBe(66);
+  });
+  it("기업은 같은 기업을 한 번만 세고 학회 자체 프로젝트는 빼고, 노션 이전 기업 수를 더한다", () => {
+    const companies = [
+      { id: "a", name: "데이블" },
+      { id: "a", name: "데이블" },
+      { id: "b", name: "현대백화점" },
+      { id: "gh", name: "그로스해커스" },
+    ];
+    expect(siteStats(284, [], companies)).toEqual({ members: 284, projects: 64, companies: 6 + 2 });
   });
 });
 
