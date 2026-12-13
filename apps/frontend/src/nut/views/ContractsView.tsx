@@ -559,9 +559,20 @@ export function ProjectRow({ row, status, readOnly }: { row: Row; status?: React
               ["기술", team.technicalSpent, team.technicalBudget, "기술 지원비"],
             ] as const).map(([short, used, total, label]) => (
               <span key={short} className="nut-proj-row__fund">
-                <span>
-                  <small className="nut-proj-row__fund-label">{short}</small> <LiveNumber>{money(used)}</LiveNumber>
-                  <small> / {money(total)}</small>
+                {/* 얼마 더 쓸 수 있는지를 크게(운영팀 지원비와 같은 "남음/초과"). 쓴 돈은 막대로, 숫자는 툴팁으로. */}
+                <span title={`쓴 돈 ${money(used)} / 예산 ${money(total)}`}>
+                  <small className="nut-proj-row__fund-label">{short}</small>{" "}
+                  {used > total ? (
+                    <>
+                      <span className="nut-negative"><LiveNumber>{money(used - total)}</LiveNumber></span>
+                      <small> 초과</small>
+                    </>
+                  ) : (
+                    <>
+                      <LiveNumber>{money(total - used)}</LiveNumber>
+                      <small> 남음</small>
+                    </>
+                  )}
                 </span>
                 <Meter used={used} total={total} label={`${row.company} ${label}`} />
               </span>
