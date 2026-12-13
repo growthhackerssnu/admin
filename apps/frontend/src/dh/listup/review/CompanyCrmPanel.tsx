@@ -152,7 +152,7 @@ export function CompanyCrmPanel({
             <dt>별칭</dt>
             <dd>{crm.company.aliases.length ? crm.company.aliases.join(", ") : <span className="hw-muted">없음</span>}</dd>
             <dt>메일 도메인</dt>
-            <dd>{crm.company.emailDomains.length ? crm.company.emailDomains.join(", ") : <span className="hw-muted">없음</span>}</dd>
+            <dd>{crm.company.emailDomains?.length ? crm.company.emailDomains.join(", ") : <span className="hw-muted">없음</span>}</dd>
             <dt>설명</dt>
             <dd>{crm.company.description || <span className="hw-muted">없음</span>}</dd>
           </dl>
@@ -280,7 +280,7 @@ export function CompanyForm({
 }) {
   const [name, setName] = useState(crm.company.name);
   const [aliases, setAliases] = useState(crm.company.aliases.join(", "));
-  const [domains, setDomains] = useState(crm.company.emailDomains.join(", "));
+  const [domains, setDomains] = useState((crm.company.emailDomains ?? []).join(", "));
   const [description, setDescription] = useState(crm.company.description ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
