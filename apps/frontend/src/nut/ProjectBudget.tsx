@@ -23,6 +23,7 @@ export default function ProjectBudget({ notionPageId, quarter, onDenied }: { not
   const periodId = periodOfQuarter(quarter);
   const [data, setData] = useState<FinanceOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [noPeriod, setNoPeriod] = useState(false);
 
   useEffect(() => {
     if (!periodId) return;
@@ -33,6 +34,7 @@ export default function ProjectBudget({ notionPageId, quarter, onDenied }: { not
         if (!alive) return;
         const status = (err as { status?: number }).status;
         if (status === 401 || status === 403) onDenied();
+        else if (status === 404) setNoPeriod(true);
         else setError(err instanceof Error ? err.message : "예산을 불러오지 못했어요.");
       },
     );
@@ -55,6 +57,7 @@ export default function ProjectBudget({ notionPageId, quarter, onDenied }: { not
   const context = useMemo(() => data && { data, run, isPastPeriod: data.period.end < today() }, [data, run]);
 
   if (!periodId) return <p className="nut-empty">분기가 없는 프로젝트라 예산을 볼 수 없어요.</p>;
+  if (noPeriod) return <p className="nut-empty">이 분기는 NUT 기록이 없어요.</p>;
   if (error) return <p className="nut-negative">{error}</p>;
   if (!context) return <LoadingScreen inline />;
   return (
@@ -106,9 +109,12 @@ function Budget({ notionPageId }: { notionPageId: string }) {
           status={contract && data.viewer.canEdit ? <ReceiptControl contract={contract} periodId={data.period.id} onPick={(choice) => setReceipt(contract, choice)} /> : undefined}
         />
       </div>
-      <div className="nut-proj-inline">
-        <EditorBody project={project} unlinkedTeams={unlinkedTeams} onClose={() => {}} shown={(c) => c} onReceipt={setReceipt} />
-      </div>
+      {/* 고치는 칸은 총무·admin만(NUT에서도 줄을 눌러 여는 건 그들뿐이다). */}
+      {data.viewer.canEdit && (
+        <div className="nut-proj-inline">
+          <EditorBody project={project} unlinkedTeams={unlinkedTeams} onClose={() => {}} shown={(c) => c} onReceipt={setReceipt} />
+        </div>
+      )}
     </div>
   );
 }

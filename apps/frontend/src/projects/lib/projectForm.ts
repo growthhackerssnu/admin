@@ -90,11 +90,12 @@ export function sortPeople<T extends { name: string; cohort: number }>(people: T
 
 // --- 만들기 폼 ---
 
-export type ProjectStatus = "won" | "in_progress" | "completed";
+export type ProjectStatus = "won" | "in_progress" | "completed" | "cancelled";
 export const projectStatusLabels: Record<ProjectStatus, string> = {
   won: "수주 완료",
   in_progress: "진행 중",
   completed: "완료",
+  cancelled: "무산",
 };
 
 export const NEW_COMPANY = "new:";

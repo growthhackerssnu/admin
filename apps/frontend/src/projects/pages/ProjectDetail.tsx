@@ -178,7 +178,7 @@ export function ProjectDetail() {
     setCancelling(true);
     try {
       await setProjectCancelled(project.notionPageId, userId, next);
-      setProject({ ...project, cancelled: next });
+      setProject((current) => current && { ...current, cancelled: next });
       toast.success(next ? "무산 처리했어요." : "무산을 취소했어요.", {
         action: { label: "되돌리기", onClick: () => void toggleCancelled(!next) },
       });

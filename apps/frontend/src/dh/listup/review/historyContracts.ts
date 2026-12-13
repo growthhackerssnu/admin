@@ -6,7 +6,7 @@ import type { MessageTemplateHint } from "./messageTemplates";
 import type { ReplyRecord, ReplyRecordInput, ReplyStatus } from "./replyStatus";
 
 export type Outcome = ReplyStatus;
-export type ProjectStatus = "won" | "in_progress" | "completed";
+export type ProjectStatus = "won" | "in_progress" | "completed" | "cancelled";
 export type HistoryKind = "contact-history" | "collaboration-history";
 export interface HistoryRound {
   id: string;
@@ -265,6 +265,7 @@ export const outcomeLabels: Record<Outcome, string> = {
 export const projectLabels: Record<ProjectStatus, string> = {
   won: "수주 완료",
   in_progress: "진행 중",
+  cancelled: "무산",
   completed: "완료",
 };
 export function collaborationCompany(company: HistoryCompany) {
