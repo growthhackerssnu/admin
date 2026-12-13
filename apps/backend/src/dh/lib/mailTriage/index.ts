@@ -7,7 +7,7 @@ import { applyReplyToDeal, applySentToDeal } from "./replyToDeal";
 import { FREE_MAIL, isAutomatedSender, ruleVerdict, threadVerdict, type TriageContext } from "./rules";
 
 // admin@ghsnu.com 받은편지함 → 대외협력 수주와 관련 있는 메일만 #대외협력-수주-메일함에 원문 그대로 올린다.
-// 판단은 규칙(rules.ts, LLM 없음). 근거(지금 대외협력팀 이름, 우리가 연락한 기업 주소·도메인)는 DB에서 그때그때 읽어서
+// 관련 메일 판단은 규칙(rules.ts, LLM 없음). 이어진 컨택의 확정·무산 판단만 Gemini(dealOutcome.ts). 근거(지금 대외협력팀 이름, 우리가 연락한 기업 주소·도메인)는 DB에서 그때그때 읽어서
 // 팀장이 바뀌어도 고칠 일이 없다. MAIL_TRIAGE_USER(읽을 계정, 예: admin@ghsnu.com)가 없으면 아무것도 하지 않는다.
 
 // 그 채널의 이메일 주소(슬랙 채널 설정 > 이메일 보내기). 예전 Gmail 필터도 이 주소로 전달했다.
@@ -127,7 +127,7 @@ export async function triageInbox() {
       },
     });
     judged += 1;
-    // 연락한 기업에서 온 회신이면 수주 관리 컨택을 '회신 받음'으로 옮기고 상대 담당자를 채운다(replyToDeal.ts).
+    // 연락한 기업에서 온 회신이면 수주 관리 컨택을 '회신 받음'(확정·무산을 말하면 그 단계)으로 옮기고 상대 담당자를 채운다(replyToDeal.ts).
     if (verdict.relevant && !isAutomatedSender(mail.from))
       await applyReplyToDeal(mail).catch((error) => console.error("[mail-triage] reply → deal failed", mail.id, error));
   }

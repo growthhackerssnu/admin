@@ -1,10 +1,14 @@
 // 우리가 연락한 기업 담당자에게서 메일이 오면(수주 메일함 판단과 같은 근거) 그 기업의 열린 컨택을
 // '연락함 → 회신 받음(논의 중)'으로 옮기고, 받은 메일을 활동 기록으로 남기고, 상대 담당자를 채운다.
-// 이미 회신 뒤 단계(논의·확정·무산)면 단계는 그대로 두고 기록만 남긴다. 사람이 고친 값(이름·전화)은 덮지 않는다.
+// 메일이 확정·무산을 분명히 말하면 그 단계로 바로 옮긴다(dealOutcome.ts). 확정·완료·무산 뒤에는 단계를 건드리지 않는다.
+// 사람이 고친 값(이름·전화)은 덮지 않는다.
+// 기업 찾기: 주소 → 기업 도메인·메일 도메인(email_domains) → 같은 이름의 다른 도메인(infocz.ai ↔ infocz.co.kr) → 같은 대화.
+// 처음 보는 도메인으로 기업을 찾았으면 그 기업의 메일 도메인에 더해 다음부터는 바로 찾는다.
 import { prisma } from "@/lib/prisma";
 import { changeEngagementStage, engagementInclude, engagementStage, stageInputOf, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
 import { defaultActorId, queueNotionPush } from "@/dh/lib/crm/notionPipeline";
 import { transitionOutcome } from "@/dh/lib/humanReview/outcome";
+import { applyDealOutcome, isOpenStage, judgeDealOutcome, type DealOutcome } from "./dealOutcome";
 import { emailOf, type ParsedMail } from "./parse";
 import { getThreadHeaders } from "./gmail";
 import { FREE_MAIL } from "./rules";
@@ -22,26 +26,69 @@ export function phoneIn(text: string): string | null {
   return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
 
-/** 주소 → 우리가 연락한 기업. 그 주소로 연락했던 담당자, 아니면 같은 회사 도메인(기업 도메인·그 기업에 연락한 다른 주소). */
-async function companyOf(address: string) {
-  const domain = address.split("@")[1] ?? "";
+// 도메인의 회사 이름 칸: "infocz.co.kr" → "infocz", "mail.infocz.ai" → "infocz". 너무 짧으면(4글자 미만) 쓰지 않는다.
+const SECOND_LEVEL = new Set(["co", "or", "ac", "go", "ne", "re", "pe", "com", "net", "org", "gov", "edu"]);
+export function brandOf(domain: string): string | null {
+  const parts = domain.trim().toLowerCase().replace(/^www\./, "").split(".").filter(Boolean);
+  if (parts.length < 2) return null;
+  parts.pop();
+  if (parts.length > 1 && SECOND_LEVEL.has(parts.at(-1)!)) parts.pop();
+  const brand = parts.at(-1)!;
+  return /^[a-z0-9-]{4,}$/.test(brand) ? brand : null;
+}
+
+/** 학교·공공기관·우리 도메인은 기업 메일 도메인으로 배우지 않는다. */
+const learnable = (domain: string) => !!domain && !FREE_MAIL.has(domain) && !/\.(ac|go|or)\.kr$|\.edu$|\.gov$|ghsnu\.com$/.test(domain);
+
+/**
+ * 도메인만 다른 같은 회사(infocz.ai ↔ infocz.co.kr): 우리가 컨택한 기업 중 도메인의 회사 이름 칸이 같은 곳이 딱 하나면 그 기업.
+ * 둘 이상이면 고르지 않는다.
+ */
+async function companyByBrand(domain: string): Promise<string | undefined> {
+  const brand = brandOf(domain);
+  if (!brand) return undefined;
+  const like = `%${brand}%`;
+  const rows = await prisma.$queryRaw<{ id: string; domains: string[] }[]>`
+    select c.id, array_remove(array[c.canonical_domain, c.domain] || c.email_domains, null) as domains
+    from dh.companies c
+    where (c.canonical_domain ilike ${like} or c.domain ilike ${like} or array_to_string(c.email_domains, ' ') ilike ${like})
+      and exists (select 1 from dh.engagements e where e.company_id = c.id)
+    limit 20`;
+  const hits = rows.filter((r) => r.domains.some((d) => brandOf(d) === brand));
+  return hits.length === 1 ? hits[0]!.id : undefined;
+}
+
+/** 처음 보는 도메인으로 기업을 찾았으면 그 기업의 메일 도메인으로 기억한다. */
+export async function rememberEmailDomain(companyId: string, domain: string) {
+  if (!learnable(domain)) return;
+  const company = await prisma.company.findUnique({ where: { id: companyId }, select: { canonicalDomain: true, domain: true, emailDomains: true } });
+  if (!company || [company.canonicalDomain, company.domain, ...company.emailDomains].some((d) => d?.toLowerCase() === domain)) return;
+  await prisma.company.update({ where: { id: companyId }, data: { emailDomains: { push: domain } } });
+}
+
+/**
+ * 주소 → 우리가 연락한 기업. 그 주소로 연락했던 담당자, 아니면 같은 회사 도메인(기업 도메인·메일 도메인·그 기업에 연락한
+ * 다른 주소), 아니면 이름 칸이 같은 다른 도메인(learn: 이 도메인을 그 기업 메일 도메인으로 기억할 것).
+ */
+export async function companyOf(address: string): Promise<{ endpoint: { contactId: string | null; companyId: string } | null; companyId?: string; learn?: string }> {
+  const domain = (address.split("@")[1] ?? "").toLowerCase();
   // 이 주소로 연락했던 담당자 → 그 기업. 없으면 같은 회사 도메인의 기업(새 담당자가 처음 보낸 경우).
   const endpoint = await prisma.contactEndpoint.findFirst({
     where: { channel: "email", address: { equals: address, mode: "insensitive" } },
     select: { contactId: true, companyId: true },
   });
-  // 같은 회사 도메인: 기업 도메인이나, 그 기업에 우리가 연락한 다른 주소(contact@ → lee@)의 도메인.
-  const sameDomain = domain && !FREE_MAIL.has(domain);
+  if (endpoint) return { endpoint, companyId: endpoint.companyId };
+  if (!domain || FREE_MAIL.has(domain)) return { endpoint };
+  // 같은 회사 도메인: 기업 도메인·메일 도메인이나, 그 기업에 우리가 연락한 다른 주소(contact@ → lee@)의 도메인.
   const companyId =
-    endpoint?.companyId ??
-    (sameDomain
-      ? ((await prisma.company.findFirst({ where: { OR: [{ canonicalDomain: domain }, { domain }] }, select: { id: true } }))?.id ??
-        (await prisma.contactEndpoint.findFirst({
-          where: { channel: "email", address: { endsWith: `@${domain}`, mode: "insensitive" } },
-          select: { companyId: true },
-        }))?.companyId)
-      : undefined);
-  return { endpoint, companyId };
+    (await prisma.company.findFirst({ where: { OR: [{ canonicalDomain: domain }, { domain }, { emailDomains: { has: domain } }] }, select: { id: true } }))?.id ??
+    (await prisma.contactEndpoint.findFirst({
+      where: { channel: "email", address: { endsWith: `@${domain}`, mode: "insensitive" } },
+      select: { companyId: true },
+    }))?.companyId;
+  if (companyId) return { endpoint, companyId };
+  const byBrand = await companyByBrand(domain);
+  return byBrand ? { endpoint, companyId: byBrand, learn: domain } : { endpoint };
 }
 
 /**
@@ -63,8 +110,11 @@ export async function applyReplyToDeal(mail: ParsedMail, user = process.env.MAIL
   const address = emailOf(mail.from);
   const found = await companyOf(address);
   const endpoint = found.endpoint;
-  const companyId = found.companyId ?? (await companyFromThread(mail, user));
+  const fromThread = found.companyId ? undefined : await companyFromThread(mail, user);
+  const companyId = found.companyId ?? fromThread;
   if (!companyId) return null;
+  const learn = found.learn ?? (fromThread ? address.split("@")[1] : undefined);
+  if (learn) await rememberEmailDomain(companyId, learn.toLowerCase()).catch((error) => console.error("[mail-triage] remember domain", companyId, error));
 
   const engagement = await prisma.engagement.findFirst({
     where: { AND: [visibleEngagementWhere, { companyId }] },
@@ -76,6 +126,10 @@ export async function applyReplyToDeal(mail: ParsedMail, user = process.env.MAIL
   if (stage === "closed") return null; // 무산된 컨택은 사람이 다시 열게 둔다
 
   const actorId = await defaultActorId(prisma);
+  // 확정·무산을 분명히 말하는 메일이면 그 단계로(열린 컨택만, LLM 호출은 여기서만).
+  const verdict: DealOutcome = isOpenStage(stageInputOf(engagement))
+    ? await judgeDealOutcome(mail, "received", engagement.company.name)
+    : { outcome: "none", lostReason: null, evidence: "" };
   const name = senderName(mail.from);
   const phone = phoneIn(mail.text);
   const moved = await prisma.$transaction(async (tx) => {
@@ -114,6 +168,8 @@ export async function applyReplyToDeal(mail: ParsedMail, user = process.env.MAIL
         authorId: actorId,
       },
     });
+    if (await applyDealOutcome(tx, { ...stageInputOf(engagement), id: engagement.id, outreachId: engagement.outreachId }, verdict, { actorId, at: mail.receivedAt, direction: "received", subject: mail.subject }))
+      return true;
     // 대협봇 컨택이면 수주 진행상황(발송 결과)도 회신 대기 → 논의 중.
     if (engagement.outreachId) {
       const outreach = await tx.outreach.findUnique({ where: { id: engagement.outreachId }, select: { outcomeStatus: true, version: true } });
@@ -146,8 +202,9 @@ export const addressesIn = (header: string) =>
  */
 export async function applySentToDeal(mail: ParsedMail): Promise<string | null> {
   for (const address of addressesIn(mail.to)) {
-    const { companyId } = await companyOf(address);
+    const { companyId, learn } = await companyOf(address);
     if (!companyId) continue;
+    if (learn) await rememberEmailDomain(companyId, learn).catch((error) => console.error("[mail-triage] remember domain", companyId, error));
     const engagement = await prisma.engagement.findFirst({
       where: { AND: [visibleEngagementWhere, { companyId }] },
       include: { ...engagementInclude, counterpartContact: { select: { id: true, name: true, title: true } } },
@@ -163,14 +220,15 @@ export async function applySentToDeal(mail: ParsedMail): Promise<string | null> 
       }))
     )
       return null;
-    await prisma.engagementActivity.create({
-      data: {
-        engagementId: engagement.id,
-        type: "email",
-        body: `보낸 메일: ${mail.subject}`.slice(0, 2000),
-        occurredAt: mail.receivedAt,
-        authorId: await defaultActorId(prisma),
-      },
+    const actorId = await defaultActorId(prisma);
+    // 우리가 확정·거절을 분명히 말한 메일이면 그 단계로(예: "이번에는 함께하기 어렵겠습니다").
+    const verdict = isOpenStage(stageInputOf(engagement)) ? await judgeDealOutcome(mail, "sent", engagement.company.name) : null;
+    await prisma.$transaction(async (tx) => {
+      await tx.engagementActivity.create({
+        data: { engagementId: engagement.id, type: "email", body: `보낸 메일: ${mail.subject}`.slice(0, 2000), occurredAt: mail.receivedAt, authorId: actorId },
+      });
+      if (verdict)
+        await applyDealOutcome(tx, { ...stageInputOf(engagement), id: engagement.id, outreachId: engagement.outreachId }, verdict, { actorId, at: mail.receivedAt, direction: "sent", subject: mail.subject });
     });
     await queueNotionPush(engagement.id).catch((error) => console.error("[mail-triage] notion push", engagement.id, error));
     return engagement.id; // 한 메일은 한 컨택에만

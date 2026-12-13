@@ -111,7 +111,7 @@ export interface Activity {
   updatedAt: string;
 }
 export interface CompanyCrm {
-  company: { id: string; name: string; aliases: string[]; description: string | null; websiteUrl: string | null };
+  company: { id: string; name: string; aliases: string[]; emailDomains: string[]; description: string | null; websiteUrl: string | null };
   contacts: CrmContact[];
   engagements: Engagement[];
   activities: Activity[];
@@ -186,7 +186,7 @@ export interface CrmApi {
   loadQuarters(): Promise<Quarter[]>;
   updateCompany(
     companyId: string,
-    patch: { name?: string; aliases?: string[]; description?: string | null },
+    patch: { name?: string; aliases?: string[]; emailDomains?: string[]; description?: string | null },
   ): Promise<{ sameName: { id: string; name: string }[] }>;
   previewMerge(targetId: string, sourceId: string): Promise<MergePreview>;
   merge(targetId: string, sourceId: string): Promise<void>;
@@ -219,7 +219,7 @@ export class LiveCrmApi implements CrmApi {
   loadQuarters() {
     return this.get<Quarter[]>("/target-quarters?limit=100");
   }
-  updateCompany(companyId: string, patch: { name?: string; aliases?: string[]; description?: string | null }) {
+  updateCompany(companyId: string, patch: { name?: string; aliases?: string[]; emailDomains?: string[]; description?: string | null }) {
     return this.send<{ sameName: { id: string; name: string }[] }>(`/companies/${enc(companyId)}`, "PATCH", patch);
   }
   previewMerge(targetId: string, sourceId: string) {
@@ -290,3 +290,12 @@ export const overdue = (ymd: string | null, today = localDate()) => Boolean(ymd 
 /** "기업명, 별칭1, 별칭2" 입력 → 별칭 목록. 쉼표·줄바꿈으로 나눈다. */
 export const parseAliases = (value: string) =>
   [...new Set(value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean))];
+/** "infocz.co.kr, https://www.infocz.ai/" → ["infocz.co.kr", "infocz.ai"]. 주소(a@b.com)를 넣어도 도메인만 남긴다. */
+export const parseDomains = (value: string) => [
+  ...new Set(
+    value
+      .split(/[,\s]+/)
+      .map((d) => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^.*@/, "").replace(/^www\./, "").replace(/\/.*$/, ""))
+      .filter((d) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)),
+  ),
+];
