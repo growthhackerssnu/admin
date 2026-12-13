@@ -29,7 +29,8 @@
 @media (max-width: 640px) { .slk-steps li { grid-template-columns: 28px minmax(0, 1fr); } .slk-steps li > :last-child { grid-column: 2; justify-self: start; } }
 
 /* 폴더를 연 뒤 위 줄: 폴더·워크스페이스·상태 + 할 일 */
-.slk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px var(--layout-inset); }
+/* 한 줄짜리 상태 줄·진행·빈 상태는 카드 없이 둔다(아래 보기 창만 틀이 있다). */
+.slk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .slk-bar-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; font-size: var(--ds-type-body-2); }
 .slk-folder { display: inline-flex; align-items: center; gap: 6px; color: var(--ds-text-strong); font-weight: 600; }
 .slk-team-name { color: var(--ds-gray-700); }
@@ -41,19 +42,19 @@
 .slk-file-options small { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 
 /* 백업 진행 카드 */
-.slk-progress { display: flex; flex-direction: column; gap: 10px; padding: 16px var(--layout-inset); }
+.slk-progress { display: flex; flex-direction: column; gap: 10px; }
 .slk-progress-head { display: flex; align-items: center; gap: 10px; }
 .slk-progress-head b { color: var(--ds-text-strong); font-size: var(--ds-type-body-1); font-weight: 600; }
 .slk-progress-percent { margin-right: auto; color: var(--ds-text-strong); font-size: var(--ds-type-body-1); font-weight: 600; font-variant-numeric: tabular-nums; }
 .slk-progress-what { margin: 0; color: var(--ds-gray-800); font-size: var(--ds-type-body-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slk-progress-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.slk-progress-stats div { padding: 8px 10px; border-radius: var(--ds-radius-sm); background: var(--ds-surface-canvas); }
+.slk-progress-stats div { padding: 8px 10px; border-radius: var(--ds-radius-sm); background: var(--background); }
 .slk-progress-stats dt { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .slk-progress-stats dd { margin: 2px 0 0; color: var(--ds-text-strong); font-size: var(--ds-type-body-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .slk-progress-wait { margin: 0; color: var(--ds-warning-foreground); font-size: var(--ds-type-caption); }
 @media (max-width: 760px) { .slk-progress-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-.slk-empty { width: 100%; max-width: 640px; margin: 6vh auto 0; padding: var(--layout-inset); color: var(--ds-gray-700); font-size: var(--ds-type-body-2); line-height: 1.7; }
+.slk-empty { width: 100%; max-width: 640px; margin: 6vh auto 0; color: var(--ds-gray-700); font-size: var(--ds-type-body-2); line-height: 1.7; }
 .slk-empty p { margin: 0; }
 
 .slk-viewer {

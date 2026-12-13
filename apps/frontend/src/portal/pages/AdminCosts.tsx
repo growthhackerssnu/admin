@@ -166,7 +166,7 @@ export function AdminCosts() {
             <AlertTitle>일부 항목을 불러오지 못해 합계에서 빠졌어요.</AlertTitle>
           </Alert>
         )}
-        <div className="surface">
+        <div>
           {loading || !summary ? (
             <LoadingScreen inline />
           ) : (

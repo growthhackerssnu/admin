@@ -94,12 +94,10 @@
   color: var(--ds-gray-600);
 }
 
-/* Careers/Activities/Projects: 작은 라벨 제목 + 포인트색 막대, 본문은 흰 카드 */
-.profile-section {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  padding: var(--ds-space-4) var(--ds-space-5);
+/* Careers/Activities/Projects: 작은 라벨 제목 + 포인트색 막대, 본문은 카드 없이 바로 아래에(고칠 때 입력 상자가 카드 안 상자가 되지 않게).
+   회색 바탕 위라 고치기 칸에 올렸을 때의 옅은 배경은 한 단계 진하게. */
+.profile-section .inline-edit-cell:is(:hover, .inline-edit-cell-open) {
+  background: var(--ds-gray-200);
 }
 .profile-section .profile-section-title {
   display: inline-block;
@@ -128,9 +126,6 @@
   }
   .profile-header .hr-page-title {
     font-size: var(--ds-type-headline-5);
-  }
-  .profile-section {
-    padding: var(--ds-space-3) var(--ds-space-4);
   }
 }
 /* 이메일·LinkedIn 옆 작은 아이콘 링크(예전 '메일 보내기' 버튼 대신). 글자 줄 높이 안에 들어가 가운데가 맞는다. */

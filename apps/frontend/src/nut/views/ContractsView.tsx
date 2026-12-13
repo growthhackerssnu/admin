@@ -794,7 +794,7 @@ function UnlinkedContracts({
   const { data, run } = useNut();
   const free = projects.filter((project) => !project.contractId);
   return (
-    <section className="nut-panel nut-accounts__table-wrap" aria-labelledby="unlinked-contracts">
+    <section className="nut-panel" aria-labelledby="unlinked-contracts">
       <header className="nut-panel__head">
         <div>
           <h2 id="unlinked-contracts">프로젝트 연결 필요</h2>
@@ -804,65 +804,67 @@ function UnlinkedContracts({
           </p>
         </div>
       </header>
-      <table className="nut-accounts__table nut-contracts__table">
-        <thead>
-          <tr>
-            <th>이름</th>
-            <th>프로젝트</th>
-            <th>공급가액</th>
-            <th>받은 돈</th>
-            <th>남은 돈</th>
-            <th>원천세 (예상)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {contracts.map((row) => (
-            <tr key={row.id} className={row.status === "cancelled" ? "nut-contracts__cancelled" : undefined}>
-              <th>
-                {data.viewer.canEdit ? (
-                  <button type="button" className="nut-contracts__open" onClick={() => onOpen(row.id)}>
-                    {row.name}
-                  </button>
-                ) : (
-                  row.name
-                )}
-                <small>
-                  {row.personal ? PERSONAL_CHIP : `${contractTypeLabel[row.type]} ${row.share}%`} ·{" "}
-                  {statusLabel[row.status]}
-                </small>
-              </th>
-              <td>
-                {row.pastProjectId && <small>이 반기 분기 밖 프로젝트</small>}
-                {data.viewer.canEdit ? (
-                  <LabelSelect
-                    size="small"
-                    className="min-w-56"
-                    placeholder="프로젝트 고르기"
-                    aria-label={`${row.name} 프로젝트 연결`}
-                    value={null}
-                    options={free.map((project) => ({
-                      value: project.id,
-                      label: `${project.label} ${projectName(project)}`,
-                    }))}
-                    onChange={(pastProjectId) =>
-                      run(
-                        () => contractApi.save(data.period.id, { ...inputOf(row, data.ledger), pastProjectId }),
-                        `'${row.name}'을 프로젝트에 이었어요.`,
-                      )
-                    }
-                  />
-                ) : (
-                  !row.pastProjectId && <span className="nut-hint">연결 안 됨</span>
-                )}
-              </td>
-              <td>{money(row.supply)}</td>
-              <td><LiveNumber>{money(row.received)}</LiveNumber></td>
-              <td><LiveNumber>{money(row.toReceive)}</LiveNumber></td>
-              <td><LiveNumber>{money(row.withholding)}</LiveNumber></td>
+      <div className="nut-accounts__table-wrap">
+        <table className="nut-accounts__table nut-contracts__table">
+          <thead>
+            <tr>
+              <th>이름</th>
+              <th>프로젝트</th>
+              <th>공급가액</th>
+              <th>받은 돈</th>
+              <th>남은 돈</th>
+              <th>원천세 (예상)</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {contracts.map((row) => (
+              <tr key={row.id} className={row.status === "cancelled" ? "nut-contracts__cancelled" : undefined}>
+                <th>
+                  {data.viewer.canEdit ? (
+                    <button type="button" className="nut-contracts__open" onClick={() => onOpen(row.id)}>
+                      {row.name}
+                    </button>
+                  ) : (
+                    row.name
+                  )}
+                  <small>
+                    {row.personal ? PERSONAL_CHIP : `${contractTypeLabel[row.type]} ${row.share}%`} ·{" "}
+                    {statusLabel[row.status]}
+                  </small>
+                </th>
+                <td>
+                  {row.pastProjectId && <small>이 반기 분기 밖 프로젝트</small>}
+                  {data.viewer.canEdit ? (
+                    <LabelSelect
+                      size="small"
+                      className="min-w-56"
+                      placeholder="프로젝트 고르기"
+                      aria-label={`${row.name} 프로젝트 연결`}
+                      value={null}
+                      options={free.map((project) => ({
+                        value: project.id,
+                        label: `${project.label} ${projectName(project)}`,
+                      }))}
+                      onChange={(pastProjectId) =>
+                        run(
+                          () => contractApi.save(data.period.id, { ...inputOf(row, data.ledger), pastProjectId }),
+                          `'${row.name}'을 프로젝트에 이었어요.`,
+                        )
+                      }
+                    />
+                  ) : (
+                    !row.pastProjectId && <span className="nut-hint">연결 안 됨</span>
+                  )}
+                </td>
+                <td>{money(row.supply)}</td>
+                <td><LiveNumber>{money(row.received)}</LiveNumber></td>
+                <td><LiveNumber>{money(row.toReceive)}</LiveNumber></td>
+                <td><LiveNumber>{money(row.withholding)}</LiveNumber></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

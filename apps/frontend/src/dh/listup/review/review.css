@@ -560,12 +560,9 @@
   margin-top: 0 !important;
   margin-bottom: 10px !important;
 }
+/* 수집 탭의 구역: 제목 + 여백. 안의 표·실행 줄이 이미 선을 가지고 있어 카드로 감싸지 않는다. */
 .rv-card {
-  background: var(--background);
-  border: 1px solid var(--rv-line);
-  border-radius: var(--radius);
-  padding: var(--layout-inset);
-  margin-bottom: var(--layout-group-gap);
+  margin-bottom: var(--layout-section-gap);
 }
 .rv-card h2 {
   margin-bottom: 18px;

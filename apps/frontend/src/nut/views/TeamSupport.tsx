@@ -88,7 +88,7 @@ export function TeamSection({
         ] as const);
 
   return (
-    <section className="nut-panel nut-team">
+    <section className="nut-panel nut-panel--framed nut-team">
       <header className="nut-team__head">
         <button
           type="button"

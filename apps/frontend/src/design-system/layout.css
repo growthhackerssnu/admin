@@ -76,12 +76,6 @@ body {
 .app-shell-content .row {
   gap: var(--layout-control-gap);
 }
-.app-shell-content .surface {
-  padding: var(--layout-inset);
-  border-radius: var(--radius);
-  border-color: var(--border);
-  background: var(--background);
-}
 .app-shell-content :is(h1, h2, h3, h4) {
   font-family: var(--ds-font-family);
 }

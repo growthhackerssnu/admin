@@ -864,7 +864,7 @@ export function AdminMembers() {
           </Alert>
         )}
 
-        <div className="surface">
+        <div>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <ToggleGroup
               type="single"

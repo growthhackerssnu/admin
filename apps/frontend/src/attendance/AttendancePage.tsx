@@ -238,7 +238,7 @@ export default function AttendancePage() {
       </TabBar>
       {tab === "summary" && <Summary data={data} />}
       {tab !== "summary" && (
-      <section className="nut-panel" aria-labelledby="attendance-records">
+      <section className="nut-panel nut-panel--framed" aria-labelledby="attendance-records">
         <header className="nut-panel__head">
           <div>
             <h2 id="attendance-records">{recordView === "calendar" ? "캘린더" : "출석 목록"}</h2>
@@ -678,7 +678,7 @@ function Summary({
     0,
   );
   return (
-    <section className="nut-panel" aria-labelledby="attendance-summary">
+    <section className="nut-panel nut-panel--framed" aria-labelledby="attendance-summary">
       <header className="nut-panel__head">
         <div>
           <h2 id="attendance-summary">벌점·벌금</h2>
