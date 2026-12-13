@@ -68,7 +68,7 @@
   /* 구역은 제목 + 여백으로 나눈다. 안에 목록·표·입력 칸이 이미 선을 가지고 있어 바깥 카드를 두르면 상자가 겹친다. */
   min-width: 0;
 }
-/* 테두리를 남기는 것: 표·트리·달력처럼 줄과 칸이 촘촘한 것(예산 트리, 출석), 가로로 넘기는 표, 팀별 카드(목록의 한 칸), 끌어 놓는 분기 묶음. */
+/* 테두리를 남기는 것: 표·트리처럼 줄과 칸이 촘촘한 것(예산 트리. 출석은 2026-12-13 벗김), 가로로 넘기는 표, 팀별 카드(목록의 한 칸), 끌어 놓는 분기 묶음. */
 .nut-panel--framed,
 .nut-accounts__table-wrap,
 .nut-panel.nut-proj-group {
@@ -2113,3 +2113,9 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .nut-proj-group__chevron { display: inline-block; align-self: center; flex: none; margin-right: 4px; color: var(--nut-muted); transition: rotate 0.15s ease; }
 .nut-proj-group:not([open]) .nut-proj-group__chevron { rotate: -90deg; }
 .nut-proj-inline { padding: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); background: color-mix(in srgb, var(--ds-gray-100) 50%, transparent); }
+
+/* 출석체크: 구역·입력 칸을 상자로 감싸지 않는다(기록·요약 표가 이미 줄을 가진다, 2026-12-13). */
+.nut-attendance .nut-inline-form {
+  padding: 0;
+  background: none;
+}

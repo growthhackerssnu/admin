@@ -225,7 +225,7 @@ export function ProjectDetail() {
             )}
           </div>
           {project?.canCancel && (
-            <Button className="project-hero-action" size="small" disabled={cancelling} onClick={() => void toggleCancelled(!cancelled)}>
+            <Button className="project-hero-action" size="small" danger={!cancelled} disabled={cancelling} onClick={() => void toggleCancelled(!cancelled)}>
               {cancelled ? "무산 취소" : "무산 처리"}
             </Button>
           )}

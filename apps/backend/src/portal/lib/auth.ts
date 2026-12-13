@@ -1,7 +1,7 @@
 import type { Member } from "@/generated/prisma";
 import { createGetAuthenticatedMember, getSupabaseAuthClient } from "@dhbot/auth";
 import { prisma } from "@/lib/prisma";
-import { applyViewAs, memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { applyViewAs, memberWithOpsRoles, opsRolesForRequest, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError } from "./errors";
 
 // 인증 정책(검사 순서, 거부 조건, 최근 접속 갱신 시점)은 @dhbot/auth에 한 벌만
@@ -12,7 +12,7 @@ import { ApiError } from "./errors";
 // alumni)를 상대한다 — dh 도메인(src/dh/lib/auth.ts)과 달리 alumni를 막지 않는다(deny 없음).
 // alumni도 로그인해서 /me로 자기 role을 알아야 어디로 갈지(hr) 정할 수 있고,
 // admin 화면의 명단에도 alumni가 나와야 한다.
-export const getAuthenticatedMember = createGetAuthenticatedMember<MemberWithOpsRoles>({
+const authenticate = createGetAuthenticatedMember<MemberWithOpsRoles>({
   findByEmail: (email) => prisma.member.findUnique({ where: { email }, include: memberWithOpsRoles }),
   markLogin: (id, supabaseUserId) =>
     prisma.member.update({ where: { id }, data: { supabaseUserId, lastLoginAt: new Date() }, include: memberWithOpsRoles }),
@@ -23,6 +23,9 @@ export const getAuthenticatedMember = createGetAuthenticatedMember<MemberWithOps
     notMember: "이 계정은 admin.ghsnu.com 접근 권한이 없습니다. 관리자에게 문의하세요.",
   },
 });
+
+// 직책은 보기(GET)엔 모든 기수 것, 바꾸는 요청엔 운영 기수 것만 쓴다(opsRolesForRequest).
+export const getAuthenticatedMember = async (req: Request) => opsRolesForRequest(req, await authenticate(req));
 
 // 회원 명단 조회·role 변경·비활성화는 admin role인지만 직접 확인한다 —
 // acting에게도 열어줄 이유가 없는 완전히 다른 종류의 권한이다.
