@@ -3,7 +3,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/dh/lib/listup/gemini", () => ({ runStructuredOutput: vi.fn() }));
 import type { Prisma } from "@/generated/prisma";
 import { applyDealOutcome, judgeDealOutcome } from "./dealOutcome";
-import { brandOf } from "./replyToDeal";
+import { brandOf, bracketNames } from "./replyToDeal";
 import type { ParsedMail } from "./parse";
 
 const mail = (text: string, subject = "[인포시즈] 겨울 프로젝트 참여 확정 건"): ParsedMail =>
@@ -21,6 +21,14 @@ describe("brandOf", () => {
   it("skips labels too short to tell companies apart", () => {
     expect(brandOf("abc.co.kr")).toBeNull();
     expect(brandOf("localhost")).toBeNull();
+  });
+});
+
+describe("bracketNames", () => {
+  it("takes company names in brackets, not our own", () => {
+    expect(bracketNames("RE: [에이아이지먼트] Growth Hackers 산학협력 제안 회신")).toEqual(["에이아이지먼트"]);
+    expect(bracketNames("[Growth Hackers X Infocz] 미팅 랩업 드립니다.")).toEqual([]);
+    expect(bracketNames("미팅 일정 문의")).toEqual([]);
   });
 });
 

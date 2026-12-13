@@ -2,7 +2,7 @@
 // '연락함 → 회신 받음(논의 중)'으로 옮기고, 받은 메일을 활동 기록으로 남기고, 상대 담당자를 채운다.
 // 메일이 확정·무산을 분명히 말하면 그 단계로 바로 옮긴다(dealOutcome.ts). 확정·완료·무산 뒤에는 단계를 건드리지 않는다.
 // 사람이 고친 값(이름·전화)은 덮지 않는다.
-// 기업 찾기: 주소 → 기업 도메인·메일 도메인(email_domains) → 같은 이름의 다른 도메인(infocz.ai ↔ infocz.co.kr) → 같은 대화.
+// 기업 찾기: 주소 → 기업 도메인·메일 도메인(email_domains) → 같은 이름의 다른 도메인(infocz.ai ↔ infocz.co.kr) → 같은 대화 → 제목의 [기업명].
 // 처음 보는 도메인으로 기업을 찾았으면 그 기업의 메일 도메인에 더해 다음부터는 바로 찾는다.
 import { prisma } from "@/lib/prisma";
 import { changeEngagementStage, engagementInclude, engagementStage, stageInputOf, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
@@ -58,6 +58,28 @@ async function companyByBrand(domain: string): Promise<string | undefined> {
   return hits.length === 1 ? hits[0]!.id : undefined;
 }
 
+/** 제목의 [대괄호] 안 이름들. "[에이아이지먼트] 산학협력 제안 회신" → ["에이아이지먼트"]. 우리 학회 이름은 뺀다. */
+export function bracketNames(subject: string) {
+  return [...subject.matchAll(/\[([^\]]{2,40})\]/g)]
+    .map((m) => m[1]!.trim())
+    .filter((n) => !/growth\s*hackers|그로스\s*해커스|^gh\b|ghsnu/i.test(n));
+}
+
+/**
+ * 주소·대화로 못 찾을 때 제목의 [기업명]: 컨택이 있는 기업 중 이름·별칭이 똑같은 곳이 딱 하나면 그 기업.
+ * 링크드인으로 처음 연락해 메일 도메인을 모르는 기업(에이아이지먼트)이 메일로 답할 때 쓴다.
+ */
+async function companyFromSubject(subject: string): Promise<string | undefined> {
+  const names = bracketNames(subject);
+  if (!names.length) return undefined;
+  const hits = await prisma.company.findMany({
+    where: { engagements: { some: {} }, OR: names.flatMap((n) => [{ name: { equals: n, mode: "insensitive" as const } }, { aliases: { has: n } }]) },
+    select: { id: true },
+    take: 2,
+  });
+  return hits.length === 1 ? hits[0]!.id : undefined;
+}
+
 /** 처음 보는 도메인으로 기업을 찾았으면 그 기업의 메일 도메인으로 기억한다. */
 export async function rememberEmailDomain(companyId: string, domain: string) {
   if (!learnable(domain)) return;
@@ -110,7 +132,7 @@ export async function applyReplyToDeal(mail: ParsedMail, user = process.env.MAIL
   const address = emailOf(mail.from);
   const found = await companyOf(address);
   const endpoint = found.endpoint;
-  const fromThread = found.companyId ? undefined : await companyFromThread(mail, user);
+  const fromThread = found.companyId ? undefined : ((await companyFromThread(mail, user)) ?? (await companyFromSubject(mail.subject)));
   const companyId = found.companyId ?? fromThread;
   if (!companyId) return null;
   const learn = found.learn ?? (fromThread ? address.split("@")[1] : undefined);
@@ -197,13 +219,26 @@ export const addressesIn = (header: string) =>
   [...header.matchAll(/[^\s<>,;"']+@[^\s<>,;"']+/g)].map((m) => m[0]!.toLowerCase());
 
 /**
- * 우리가 admin 계정에서 보낸 메일(회신·후속 메일)을 받는 기업의 열린 컨택 활동으로 남긴다. 단계는 바꾸지 않는다.
- * 대협봇 첫 메일은 발송 기록(sent_messages)에 이미 있으니 그 시각 ±15분 발송이 있으면 건너뛴다.
+ * 우리가 admin 계정에서 보낸 메일(회신·후속 메일)을 받는 기업의 열린 컨택 활동으로 남긴다. 확정·거절을 분명히 말하면 단계도 옮긴다.
+ * 받는 주소로 기업을 못 찾으면 제목의 [기업명]으로 찾는다. 대협봇 첫 메일은 발송 기록(sent_messages)에 이미 있으니 그 시각 ±15분 발송이 있으면 건너뛴다.
  */
 export async function applySentToDeal(mail: ParsedMail): Promise<string | null> {
-  for (const address of addressesIn(mail.to)) {
-    const { companyId, learn } = await companyOf(address);
-    if (!companyId) continue;
+  const recipients = addressesIn(mail.to);
+  let target: { companyId: string; learn?: string } | undefined;
+  for (const address of recipients) {
+    const found = await companyOf(address);
+    if (found.companyId) {
+      target = { companyId: found.companyId, learn: found.learn };
+      break; // 한 메일은 한 컨택에만
+    }
+  }
+  if (!target) {
+    const bySubject = await companyFromSubject(mail.subject);
+    const external = recipients.map((a) => a.split("@")[1] ?? "").find(learnable);
+    if (bySubject) target = { companyId: bySubject, learn: external };
+  }
+  if (target) {
+    const { companyId, learn } = target;
     if (learn) await rememberEmailDomain(companyId, learn).catch((error) => console.error("[mail-triage] remember domain", companyId, error));
     const engagement = await prisma.engagement.findFirst({
       where: { AND: [visibleEngagementWhere, { companyId }] },
@@ -231,7 +266,7 @@ export async function applySentToDeal(mail: ParsedMail): Promise<string | null> 
         await applyDealOutcome(tx, { ...stageInputOf(engagement), id: engagement.id, outreachId: engagement.outreachId }, verdict, { actorId, at: mail.receivedAt, direction: "sent", subject: mail.subject });
     });
     await queueNotionPush(engagement.id).catch((error) => console.error("[mail-triage] notion push", engagement.id, error));
-    return engagement.id; // 한 메일은 한 컨택에만
+    return engagement.id;
   }
   return null;
 }
