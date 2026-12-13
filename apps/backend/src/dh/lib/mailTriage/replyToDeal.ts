@@ -9,14 +9,98 @@ import { changeEngagementStage, engagementInclude, engagementStage, stageInputOf
 import { defaultActorId, queueNotionPush } from "@/dh/lib/crm/notionPipeline";
 import { transitionOutcome } from "@/dh/lib/humanReview/outcome";
 import { applyDealOutcome, isOpenStage, judgeDealOutcome, type DealOutcome } from "./dealOutcome";
-import { emailOf, type ParsedMail } from "./parse";
+import { emailOf, latestReply, type ParsedMail } from "./parse";
 import { getThreadHeaders } from "./gmail";
 import { FREE_MAIL } from "./rules";
 
 /** "이은지 <ceo@plock.co>" → "이은지". 따옴표·주소뿐이면 null. */
 export function senderName(from: string): string | null {
-  const name = from.replace(/<[^>]*>/, "").replace(/["']/g, "").trim();
-  return name && !name.includes("@") ? name.slice(0, 100) : null;
+  return personName(from).name;
+}
+
+/** 이름 칸 → 이름·직함. Outlook식 "조신혁/CEO", "우애화/과장/개발본부"는 첫 칸이 이름, 둘째 칸이 직함. */
+function personName(display: string): { name: string | null; title: string | null } {
+  const raw = display.replace(/<[^>]*>/, "").replace(/["']/g, "").trim();
+  if (!raw || raw.includes("@")) return { name: null, title: null };
+  const [first, title] = raw.split("/").map((s) => s.trim());
+  // 한글 이름의 띄어쓰기("서 윤영")는 붙인다. 사람이 적은 "서윤영"과 같은 사람으로 보게.
+  const name = first && /^[가-힣\s]+$/.test(first) ? first.replace(/\s+/g, "") : first;
+  return { name: name ? name.slice(0, 100) : null, title: title ? title.slice(0, 100) : null };
+}
+
+export type MailPerson = { address: string; name: string | null; title: string | null };
+/** 받는 사람·참조 칸 → 사람들. "이용석 <a@b.com>, '조신혁/CEO' <c@b.com>" */
+export function peopleIn(header: string): MailPerson[] {
+  return header
+    .split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)
+    .map((part) => {
+      const address = addressesIn(part)[0];
+      return address ? { address, ...personName(part) } : null;
+    })
+    .filter((p): p is MailPerson => p !== null);
+}
+
+/** 우리가 보낸 메일 첫인사의 직함: "안녕하세요, 이용석 본부장님." → "본부장". */
+export function titleFromGreeting(text: string, name: string): string | null {
+  const head = text.split("\n").slice(0, 5).join(" ");
+  const m = new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*([가-힣A-Za-z]{2,8})님`).exec(head);
+  return m && !/^(선생|고객)$/.test(m[1]!) ? m[1]! : null;
+}
+
+/** 기업 사람으로 볼 도메인: 기업 도메인·메일 도메인·그 기업에 등록된 메일 주소의 도메인(무료 메일 빼고). */
+async function companyDomains(companyId: string) {
+  const [company, endpoints] = await Promise.all([
+    prisma.company.findUnique({ where: { id: companyId }, select: { canonicalDomain: true, domain: true, emailDomains: true } }),
+    prisma.contactEndpoint.findMany({ where: { companyId, channel: "email" }, select: { address: true } }),
+  ]);
+  return new Set(
+    [company?.canonicalDomain, company?.domain, ...(company?.emailDomains ?? []), ...endpoints.map((e) => e.address.split("@")[1])]
+      .map((d) => (d ?? "").trim().toLowerCase().replace(/^www\./, ""))
+      .filter((d) => d && !FREE_MAIL.has(d)),
+  );
+}
+
+/**
+ * 메일에 나온 기업 사람(보낸 사람·받는 사람·참조)을 그 기업 관계자로 등록한다. 주소가 이미 있으면 그 사람의 빈 이름·직함·전화만 채운다.
+ * 같은 이름의 관계자가 메일 주소 없이 있으면(링크드인으로만 연락한 사람) 그 사람에 주소를 붙인다. 주소 → 관계자 id.
+ */
+export async function rememberPeople(
+  companyId: string,
+  people: MailPerson[],
+  opts: { allow: (address: string) => boolean; phones?: Map<string, string>; greeting?: string },
+) {
+  const ids = new Map<string, string>();
+  for (const person of people) {
+    if (ids.has(person.address) || !opts.allow(person.address)) continue;
+    const title = person.title ?? (person.name && opts.greeting ? titleFromGreeting(opts.greeting, person.name) : null);
+    const phone = opts.phones?.get(person.address) ?? null;
+    const existing = await prisma.contactEndpoint.findFirst({
+      where: { channel: "email", address: { equals: person.address, mode: "insensitive" } },
+      select: { contactId: true, companyId: true },
+    });
+    if (existing && existing.companyId !== companyId) continue; // 다른 기업 사람으로 등록된 주소는 건드리지 않는다
+    let contactId = existing?.contactId ?? null;
+    if (!contactId && person.name)
+      contactId =
+        (await prisma.contact.findFirst({ where: { companyId, name: person.name, endpoints: { none: { channel: "email" } } }, select: { id: true } }))?.id ?? null;
+    if (contactId) {
+      const contact = await prisma.contact.findUnique({ where: { id: contactId }, select: { name: true, title: true, phone: true } });
+      await prisma.contact.update({
+        where: { id: contactId },
+        data: {
+          ...(person.name && (!contact?.name.trim() || contact.name === "담당자") ? { name: person.name } : {}),
+          ...(title && !contact?.title ? { title } : {}),
+          ...(phone && !contact?.phone ? { phone } : {}),
+        },
+      });
+    } else contactId = (await prisma.contact.create({ data: { companyId, name: person.name ?? "담당자", title, phone }, select: { id: true } })).id;
+    if (!existing)
+      await prisma.contactEndpoint.create({
+        data: { companyId, contactId, channel: "email", address: person.address, discoveryMethod: "user_provided", ownershipStatus: "supported" },
+      });
+    ids.set(person.address, contactId);
+  }
+  return ids;
 }
 
 /** 서명의 첫 전화번호(휴대폰·지역번호). 인용된 이전 메일(> 로 시작하는 줄·"On … wrote:" 아래)은 보지 않는다. */
@@ -138,6 +222,14 @@ export async function applyReplyToDeal(mail: ParsedMail, user = process.env.MAIL
   const learn = found.learn ?? (fromThread ? address.split("@")[1] : undefined);
   if (learn) await rememberEmailDomain(companyId, learn.toLowerCase()).catch((error) => console.error("[mail-triage] remember domain", companyId, error));
 
+  // 보낸 사람과 참조에 있는 같은 회사 사람을 관계자로(무산된 컨택이어도). 보낸 사람은 무료 메일이어도 받는다.
+  const domains = await companyDomains(companyId);
+  const phone = phoneIn(mail.text);
+  const people = await rememberPeople(companyId, peopleIn(`${mail.from}, ${mail.cc}`), {
+    allow: (a) => a === address || domains.has(a.split("@")[1] ?? ""),
+    phones: phone ? new Map([[address, phone]]) : undefined,
+  });
+
   const engagement = await prisma.engagement.findFirst({
     where: { AND: [visibleEngagementWhere, { companyId }] },
     include: engagementInclude,
@@ -153,33 +245,10 @@ export async function applyReplyToDeal(mail: ParsedMail, user = process.env.MAIL
     ? await judgeDealOutcome(mail, "received", engagement.company.name)
     : { outcome: "none", lostReason: null, evidence: "" };
   const name = senderName(mail.from);
-  const phone = phoneIn(mail.text);
+  // 상대 담당자: 보낸 사람(위에서 관계자로 등록했다). 비어 있을 때만 채운다.
+  const contactId = people.get(address) ?? endpoint?.contactId ?? null;
   const moved = await prisma.$transaction(async (tx) => {
-    // 상대 담당자: 연락했던 사람이면 그 사람, 아니면 새로 만든다. 이름이 비었거나 자리표시("담당자")일 때만 채운다.
-    // 주소가 처음이어도 사람이 이미 상대 담당자로 같은 이름을 적어 뒀으면 그 사람에 주소를 붙인다(중복 관계자 방지).
-    const sameNamed =
-      !endpoint && name && engagement.counterpartContact?.name.trim() === name ? engagement.counterpartContact.id : null;
-    if (sameNamed)
-      await tx.contactEndpoint.create({
-        data: { companyId, contactId: sameNamed, channel: "email", address, discoveryMethod: "user_provided", ownershipStatus: "supported" },
-      });
-    let contactId = endpoint?.contactId ?? sameNamed;
-    if (contactId) {
-      const contact = await tx.contact.findUnique({ where: { id: contactId }, select: { name: true, phone: true } });
-      await tx.contact.update({
-        where: { id: contactId },
-        data: {
-          ...(name && (!contact?.name.trim() || contact.name === "담당자") ? { name } : {}),
-          ...(phone && !contact?.phone ? { phone } : {}),
-        },
-      });
-    } else {
-      contactId = (await tx.contact.create({ data: { companyId, name: name ?? "담당자", phone }, select: { id: true } })).id;
-      await tx.contactEndpoint.create({
-        data: { companyId, contactId, channel: "email", address, discoveryMethod: "user_provided", ownershipStatus: "supported" },
-      });
-    }
-    if (!engagement.counterpartContactId)
+    if (contactId && !engagement.counterpartContactId)
       await tx.engagement.update({ where: { id: engagement.id }, data: { counterpartContactId: contactId } });
     await tx.engagementActivity.create({
       data: {
@@ -240,6 +309,14 @@ export async function applySentToDeal(mail: ParsedMail): Promise<string | null> 
   if (target) {
     const { companyId, learn } = target;
     if (learn) await rememberEmailDomain(companyId, learn).catch((error) => console.error("[mail-triage] remember domain", companyId, error));
+    // 받는 사람·참조에 있는 그 회사 사람을 관계자로(직함은 우리 인사말 "○○○ 본부장님"에서).
+    const domains = await companyDomains(companyId);
+    const toPeople = peopleIn(mail.to);
+    const people = await rememberPeople(companyId, [...toPeople, ...peopleIn(mail.cc)], {
+      allow: (a) => domains.has(a.split("@")[1] ?? ""),
+      greeting: latestReply(mail.text),
+    });
+    const firstTo = toPeople.map((p) => people.get(p.address)).find(Boolean) ?? null;
     const engagement = await prisma.engagement.findFirst({
       where: { AND: [visibleEngagementWhere, { companyId }] },
       include: { ...engagementInclude, counterpartContact: { select: { id: true, name: true, title: true } } },
@@ -259,6 +336,8 @@ export async function applySentToDeal(mail: ParsedMail): Promise<string | null> 
     // 우리가 확정·거절을 분명히 말한 메일이면 그 단계로(예: "이번에는 함께하기 어렵겠습니다").
     const verdict = isOpenStage(stageInputOf(engagement)) ? await judgeDealOutcome(mail, "sent", engagement.company.name) : null;
     await prisma.$transaction(async (tx) => {
+      if (firstTo && !engagement.counterpartContactId)
+        await tx.engagement.update({ where: { id: engagement.id }, data: { counterpartContactId: firstTo } });
       await tx.engagementActivity.create({
         data: { engagementId: engagement.id, type: "email", body: `보낸 메일: ${mail.subject}`.slice(0, 2000), occurredAt: mail.receivedAt, authorId: actorId },
       });

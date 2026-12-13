@@ -3,7 +3,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/dh/lib/listup/gemini", () => ({ runStructuredOutput: vi.fn() }));
 import type { Prisma } from "@/generated/prisma";
 import { applyDealOutcome, judgeDealOutcome } from "./dealOutcome";
-import { brandOf, bracketNames } from "./replyToDeal";
+import { brandOf, bracketNames, peopleIn, senderName, titleFromGreeting } from "./replyToDeal";
 import type { ParsedMail } from "./parse";
 
 const mail = (text: string, subject = "[인포시즈] 겨울 프로젝트 참여 확정 건"): ParsedMail =>
@@ -29,6 +29,24 @@ describe("bracketNames", () => {
     expect(bracketNames("RE: [에이아이지먼트] Growth Hackers 산학협력 제안 회신")).toEqual(["에이아이지먼트"]);
     expect(bracketNames("[Growth Hackers X Infocz] 미팅 랩업 드립니다.")).toEqual([]);
     expect(bracketNames("미팅 일정 문의")).toEqual([]);
+  });
+});
+
+describe("people in mail headers", () => {
+  it("splits names, Outlook-style titles and addresses", () => {
+    expect(peopleIn(`이용석 <island78@aigement.com>, "조신혁/CEO" <shcho@aigement.com>, 우애화/과장/개발본부 <aiheyu@aigement.com>`)).toEqual([
+      { address: "island78@aigement.com", name: "이용석", title: null },
+      { address: "shcho@aigement.com", name: "조신혁", title: "CEO" },
+      { address: "aiheyu@aigement.com", name: "우애화", title: "과장" },
+    ]);
+    expect(peopleIn("")).toEqual([]);
+    expect(senderName('"서 윤영" <seoyy@infocz.co.kr>')).toBe("서윤영");
+    expect(senderName("Dia Seo <seoyy@infocz.co.kr>")).toBe("Dia Seo");
+  });
+  it("reads the title from our greeting", () => {
+    expect(titleFromGreeting("안녕하세요, 이용석 본부장님.\nGrowth Hackers 여재욱입니다.", "이용석")).toBe("본부장");
+    expect(titleFromGreeting("서윤영 CSO님 안녕하세요", "서윤영")).toBe("CSO");
+    expect(titleFromGreeting("이용석님 안녕하세요", "이용석")).toBeNull();
   });
 });
 

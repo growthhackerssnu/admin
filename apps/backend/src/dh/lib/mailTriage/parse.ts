@@ -8,6 +8,8 @@ export type ParsedMail = {
   receivedAt: Date;
   from: string;
   to: string;
+  /** 참조(Cc). 없으면 빈 글자. */
+  cc: string;
   subject: string;
   text: string;
   attachments: string[];
@@ -68,6 +70,7 @@ export function parseMessage(message: GmailMessage): ParsedMail {
     receivedAt: new Date(Number(message.internalDate)),
     from: header(message.payload, "From"),
     to: header(message.payload, "To"),
+    cc: header(message.payload, "Cc"),
     subject: header(message.payload, "Subject") || "(제목 없음)",
     text: (plain || htmlToText(out.html.join("\n"))).replace(/\r\n/g, "\n"),
     attachments: out.files,
