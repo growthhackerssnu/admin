@@ -10,6 +10,7 @@ import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
 import { accountingApi, contractApi, type ContractInput } from "../api";
 import { LabelSelect, Meter, NumberInput, PlainSelect, ProjectMeta, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
@@ -680,8 +681,8 @@ export function EditorBody({
             />
           </section>
           {project && (
-            <section className="nut-editor__section" aria-label="팀 지원비">
-              <h3>팀 지원비</h3>
+            <section className="nut-editor__section" aria-label="프로젝트 지원비">
+              <h3>프로젝트 지원비</h3>
               {!team && unlinkedTeams.length > 0 && (
                 <LinkExistingTeam project={project} teams={unlinkedTeams} />
               )}
@@ -695,30 +696,45 @@ export function EditorBody({
               />
             </section>
           )}
-          {team && (
-            // 운영팀 지원비처럼 이 프로젝트 팀으로 지정한 거래를 거래 내역 줄 그대로 보여준다. 항목 이름에 '기술'이 있으면 기술 지원비.
-            <section className="nut-editor__section" aria-label="쓴 내역">
-              <h3>쓴 내역</h3>
-              {(
-                [
-                  ["팀 지원비", false],
-                  ["기술 지원비", true],
-                ] as const
-              ).map(([label, technical]) => (
-                <div key={label}>
-                  <h4 className="nut-editor__sub">{label}</h4>
-                  <LedgerDays
-                    entries={data.ledger.filter((entry) => entry.teamId === team.id && entry.bucket.includes("기술") === technical)}
-                    empty={`아직 ${label}로 쓴 거래가 없어요.`}
-                  />
-                </div>
-              ))}
-            </section>
-          )}
+          {team && <SpentSection teamId={team.id} />}
         </div>
   );
 }
 
+
+// 쓴 내역: 운영팀 지원비처럼 이 프로젝트 팀으로 지정한 거래를 거래 내역 줄 그대로 보여준다. 항목 이름에 '기술'이 있으면 기술 지원비.
+// 제목 오른쪽에서 전체 · 팀 지원비 · 기술 지원비로 나눠 본다(전체는 날짜순으로 섞는다).
+type SpentFilter = "all" | "support" | "technical";
+const spentLabels: Record<SpentFilter, string> = { all: "전체", support: "팀 지원비", technical: "기술 지원비" };
+function SpentSection({ teamId }: { teamId: string }) {
+  const { data } = useNut();
+  const [filter, setFilter] = useState<SpentFilter>("all");
+  const entries = data.ledger.filter(
+    (entry) => entry.teamId === teamId && (filter === "all" || entry.bucket.includes("기술") === (filter === "technical")),
+  );
+  return (
+    <section className="nut-editor__section" aria-label="쓴 내역">
+      <div className="nut-editor__head">
+        <h3>쓴 내역</h3>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          aria-label="쓴 내역 나눠 보기"
+          value={filter}
+          onValueChange={(next) => next && setFilter(next as SpentFilter)}
+        >
+          {(Object.keys(spentLabels) as SpentFilter[]).map((key) => (
+            <ToggleGroupItem key={key} value={key}>
+              {spentLabels[key]}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+      <LedgerDays entries={entries} empty={`아직 ${filter === "all" ? "" : `${spentLabels[filter]}로 `}쓴 거래가 없어요.`} />
+    </section>
+  );
+}
 
 // 프로젝트에 이은 팀이 없을 때, 예전에 이름으로만 만든 팀이 있으면 새로 만들기 전에 그 팀을 잇게 한다
 // (볼라: 이름만 있던 '볼라' 팀을 두고 빈 팀을 새로 만들어 예산·사용이 따로 놀았다).
@@ -961,8 +977,6 @@ function FinanceForm({
   const out = financeSave(value, perPerson);
   const personal = Boolean(value.personal);
   const internal = Boolean(value.internal);
-  const share = data.contractRules.share[value.type];
-  const payout = value.supplyAmount - Math.round((value.supplyAmount * share) / 100);
   // 새 금액은 금액을 꼭 적는다(개인 계약은 인당 금액과 인원).
   const needsSupply = !contract && !internal && !out.supplyAmount;
   // 이 금액에 이을 수 있는 거래: 보고 있는 반기의, 다른 금액에 안 이은 것. 수입은 선입금·잔금, 지출은 용역비·원천세·부가세.
@@ -1000,7 +1014,6 @@ function FinanceForm({
       <label className="nut-inline-form__wide nut-inline-form__switch">
         <span>
           내부 프로젝트 · 받는 돈 없음
-          <small>학회 자체 프로젝트라 기업에서 받는 돈이 없어요. 수입·부가세 계산에서 빼요.</small>
         </span>
         <Switch checked={internal} onCheckedChange={(next) => set({ internal: next })} />
       </label>
@@ -1008,7 +1021,6 @@ function FinanceForm({
         <label className="nut-inline-form__wide nut-inline-form__switch">
           <span>
             {PERSONAL_CHIP}
-            <small>기업이 팀원 개인마다 계약하고 3.3%를 떼서 줬어요. 부가세·원천세가 없어요.</small>
           </span>
           <Switch checked={personal} onCheckedChange={(next) => set({ personal: next })} />
         </label>
@@ -1020,9 +1032,6 @@ function FinanceForm({
             <NumberInput {...amountProps} value={perPerson} onChange={(next) => setPerPerson(next ?? 0)} />
           </label>
           {members}
-          <p className="nut-inline-form__wide nut-hint">
-            계약 금액 {money(out.supplyAmount)} · 학회 몫 {money(personalClubShare(out.supplyAmount))}
-          </p>
           {needsSupply && <small className="nut-negative">인당 금액과 참여 인원을 입력하세요.</small>}
         </>
       ) : (
@@ -1035,11 +1044,6 @@ function FinanceForm({
               onChange={(supplyAmount) => set({ supplyAmount: supplyAmount ?? 0 })}
             />
             {needsSupply && <small className="nut-negative">공급가액을 입력하세요.</small>}
-            <small>
-              부가세 {money(Math.round(value.supplyAmount * 0.1))} · 입금액{" "}
-              {money(value.supplyAmount + Math.round(value.supplyAmount * 0.1))}
-              {payout > 0 && ` · 용역비 ${money(payout)}`}
-            </small>
           </label>
           {members}
         </>
