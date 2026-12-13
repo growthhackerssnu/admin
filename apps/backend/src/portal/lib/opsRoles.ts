@@ -79,7 +79,7 @@ export type MemberWithOpsRoles = Prisma.MemberGetPayload<{ include: typeof membe
 
 // 다음 기수 직책(Jay 2026-12-13): 인수인계 전 20기 직책도 화면·버튼은 보이지만 작동하지는 않는다.
 // 그래서 보기 요청(GET·HEAD)은 모든 직책으로, 바꾸는 요청(POST·PUT·PATCH·DELETE)은 운영 기수 직책만으로 판정한다.
-// 운영 기수는 pr/site.ts loadOperatingCohort(/pr에서 정한 값, 없으면 활성 acting 중 가장 오래된 기수).
+// 운영 기수는 pr/site.ts loadOperatingCohort: 활성 acting 중 가장 오래된 기수(관리자 > 회원 관리 "운영 기수 변경"으로 넘긴다).
 // 기수를 모르는 직책(cohort null)은 그대로 둔다. 슬랙 버튼·MCP처럼 요청 종류로 못 가르는 곳은 늘 운영 기수 직책만.
 const COHORT_TTL_MS = 60_000;
 let cohortCache: { value: number; until: number } | null = null;
