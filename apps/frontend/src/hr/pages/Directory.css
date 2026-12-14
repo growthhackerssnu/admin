@@ -30,8 +30,8 @@
   margin-bottom: var(--space-lg);
 }
 .directory-toolbar .directory-search {
+  /* 검색 + 필터가 줄 전체를 채운다(프로젝트 목록·NUT 거래 내역과 같은 모양). */
   flex: 1;
-  max-width: 420px;
 }
 
 /* 사람 카드 그리드: 카드 최소 폭 기준으로 열 수가 정해진다 */

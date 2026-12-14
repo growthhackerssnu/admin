@@ -98,7 +98,7 @@
 
 /* 자동 제외된 기업 */
 .uw-excluded-search { display: flex; align-items: center; gap: var(--layout-control-gap); margin-bottom: var(--layout-group-gap); }
-.uw-excluded-search [data-slot="input"], .uw-excluded-search input { max-width: 320px; }
+.uw-excluded-search [data-slot="input"] { flex: 1; }
 .uw-excluded-search span { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .uw-excluded-list { list-style: none; margin: var(--layout-field-gap) 0 0; padding: 0; border-top: 1px solid var(--border); }
 .uw-excluded-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--layout-inset); padding-block: var(--layout-control-gap); border-bottom: 1px solid var(--border); }

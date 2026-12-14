@@ -305,8 +305,10 @@
   gap: var(--ds-space-2);
 }
 
-.nut-quick-add__date {
+/* 공용 .ds-workspace 입력칸 폭(100%)보다 앞서야 해서 한 단계 더 구체적으로 쓴다. 지출/수입 토글 옆 한 줄에 들어간다. */
+.nut .nut-quick-add > .nut-quick-add__date {
   width: 148px;
+  flex: none;
 }
 .nut-quick-add__category {
   width: 190px;
@@ -329,12 +331,8 @@
   gap: var(--ds-space-2) var(--layout-control-gap);
 }
 .nut-toolbar__search {
+  /* 검색이 남은 폭을 다 쓰고 고르기 칸은 그 오른쪽에(검색 + 필터가 줄 전체를 채운다). */
   flex: 1 1 240px;
-  max-width: 360px;
-}
-/* 툴바에 검색만 있으면 줄 끝까지(환급 계좌). */
-.nut-toolbar__search:only-child {
-  max-width: none;
 }
 .nut-toolbar__select {
   width: 120px;

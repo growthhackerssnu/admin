@@ -10,8 +10,8 @@
   margin-bottom: var(--space-lg);
 }
 .project-toolbar .project-search {
+  /* 검색이 남은 폭을 다 쓰고 필터는 그 오른쪽 끝에(검색 + 필터가 줄 전체를 채운다). */
   flex: 1 1 280px;
-  max-width: 420px;
 }
 .project-search {
   background: var(--color-surface);
