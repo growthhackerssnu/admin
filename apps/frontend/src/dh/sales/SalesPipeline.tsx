@@ -136,7 +136,7 @@ export function SalesPipeline() {
         }}
       >
         <div className="sales-deal-head">
-          <CompanyLogo name={deal.company.name} size={20} />
+          <CompanyLogo name={deal.company.name} domain={deal.company.domain} size={20} />
           <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-deal-name" title={deal.company.name}>{deal.company.name}</Link>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>

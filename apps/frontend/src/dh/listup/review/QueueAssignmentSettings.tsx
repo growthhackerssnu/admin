@@ -267,7 +267,7 @@ export function QueueAssignmentSettings({
             {preview.items.map((item) => (
               <TableRow key={item.candidateId}>
                 <TableCell className="ds-table-primary">
-                  <CompanyName name={item.companyName} />
+                  <CompanyName name={item.companyName} domain={item.companyDomain} />
                 </TableCell>
                 <TableCell>
                   <PersonName name={names.get(item.memberId) ?? "팀원"} photo={photoOf.get(item.memberId)} size={20} />

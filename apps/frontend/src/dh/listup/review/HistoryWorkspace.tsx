@@ -841,7 +841,7 @@ export function HistoryWorkspace({
                         aria-label={`${c.name} 이력 보기`}
                         onClick={() => openCompany(c.id)}
                       >
-                        <strong className="ds-table-primary"><CompanyName name={c.name} /></strong>
+                        <strong className="ds-table-primary"><CompanyName name={c.name} domain={c.domain} /></strong>
                         <span className="ds-table-secondary">
                           {c.description}
                         </span>
@@ -1096,7 +1096,7 @@ export function HistoryWorkspace({
                 key={addingProject ? "new" : (selected?.id ?? "new")}
                 lockedCompany={
                   !addingProject && selected
-                    ? { id: selected.id, name: selected.name }
+                    ? { id: selected.id, name: selected.name, domain: selected.domain }
                     : undefined
                 }
                 sources={addingProject ? undefined : selected?.wonSources}

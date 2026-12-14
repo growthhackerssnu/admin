@@ -16,7 +16,7 @@ export interface SalesSettings {
 }
 export interface Deal {
   id: string;
-  company: { id: string; name: string };
+  company: { id: string; name: string; domain?: string | null };
   source: EngagementSource;
   stage: EngagementStage | "candidate";
   column: SalesColumn;
@@ -54,7 +54,7 @@ export interface SalesBoard {
   funnel: { column: SalesColumn; label: string; count: number; hint: string; warn: boolean }[];
   sections: { key: QueueSection; ids: string[] }[];
   deals: Deal[];
-  meetings: { id: string; engagementId: string; company: { id: string; name: string }; occurredAt: string; attendees: string[]; owner: string | null; researcher: string | null }[];
+  meetings: { id: string; engagementId: string; company: { id: string; name: string; domain?: string | null }; occurredAt: string; attendees: string[]; owner: string | null; researcher: string | null }[];
   /** 재컨택할 곳: 프로젝트·미팅·답장이 있었던 지난 기업 중 이번 시즌 컨택이 없는 곳(지난 담당자와 함께). */
   rehire: {
     company: { id: string; name: string; domain?: string | null };
@@ -293,10 +293,10 @@ export class SalesApi {
   }
   async searchCompanies(query: string) {
     if (!query.trim()) return [];
-    const res = await this.api.request<{ id: string; name: string; description?: string | null }[]>(
+    const res = await this.api.request<{ id: string; name: string; description?: string | null; domain?: string | null }[]>(
       `/company-options?${new URLSearchParams({ query: query.trim(), limit: "20" })}`,
     );
-    return res.data.map((c) => ({ id: c.id, name: c.name, description: c.description ?? undefined }));
+    return res.data.map((c) => ({ id: c.id, name: c.name, description: c.description ?? undefined, domain: c.domain ?? null }));
   }
 }
 

@@ -5,9 +5,12 @@ import { parseSeason, salesColumn } from "./notionPipelineMap";
 import { currentSeason, queueSection, salesSettingsOf, type DealFacts } from "./sales";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { companyLogoSelect } from "@/dh/lib/companyLogo";
 
 export const salesInclude = {
   ...engagementInclude,
+  // 수주 보드 카드·미팅의 기업 로고용 웹 주소(logoDomain).
+  company: { select: { id: true, name: true, ...companyLogoSelect } },
   outreach: {
     select: {
       outcomeStatus: true,

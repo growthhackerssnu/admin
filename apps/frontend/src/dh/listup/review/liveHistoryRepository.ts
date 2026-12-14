@@ -33,7 +33,7 @@ type Round = {
   startedAt: string;
   endedAt: string | null;
 };
-type Company = { id: string; name: string; description: string | null };
+type Company = { id: string; name: string; description: string | null; domain?: string | null };
 type Project = Omit<
   HistoryProject,
   "ownerName" | "contactName" | "summary" | "resultUrl"

@@ -104,6 +104,8 @@ export interface HistoryListSummary {
 export interface HistoryCompany {
   id: string;
   name: string;
+  /** 로고용 웹 주소(서버 logoDomain). */
+  domain?: string | null;
   description: string;
   research: string | null;
   /** 기업 상세 맨 위 "이 기업은"(대협봇 기업 정보·사전조사). 상세를 불러와야 채워진다. */

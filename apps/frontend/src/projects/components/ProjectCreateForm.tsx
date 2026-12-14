@@ -53,12 +53,12 @@ export function ProjectCreateForm({
   footerClassName = "project-create-form__footer",
 }: {
   /** 기업 관리에서 고른 기업. 주면 기업 칸이 고정된다. */
-  lockedCompany?: { id: string; name: string };
+  lockedCompany?: { id: string; name: string; domain?: string | null };
   /** 이 기업의 수주 완료 기록. 고르면 진행 분기가 그 회차로 고정된다. */
   sources?: WonSource[];
   /** "2026-4" */
   defaultQuarter?: string;
-  searchCompanies?: (query: string) => Promise<Pick<CompanyOption, "id" | "name" | "description">[]>;
+  searchCompanies?: (query: string) => Promise<Pick<CompanyOption, "id" | "name" | "description" | "domain">[]>;
   submitting: boolean;
   /** 보내고 닫는 건 부르는 쪽(실패 알림도). */
   onSubmit: (payload: CreateProjectPayload) => Promise<unknown>;
@@ -80,7 +80,7 @@ export function ProjectCreateForm({
 
   // 기업 검색(서버). 고른 기업 이름은 칩이 기억한다.
   const [companyQuery, setCompanyQuery] = useState("");
-  const [companies, setCompanies] = useState<Pick<CompanyOption, "id" | "name" | "description">[]>([]);
+  const [companies, setCompanies] = useState<Pick<CompanyOption, "id" | "name" | "description" | "domain">[]>([]);
   const [searching, setSearching] = useState(false);
   const [companyLabel, setCompanyLabel] = useState("");
   useEffect(() => {
@@ -100,7 +100,7 @@ export function ProjectCreateForm({
     };
   }, [companyQuery, lockedCompany, searchCompanies]);
   const companyOptions = useMemo(
-    () => companies.map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined, avatar: <CompanyLogo name={c.name} size={20} /> })),
+    () => companies.map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined, avatar: <CompanyLogo name={c.name} domain={c.domain} size={20} /> })),
     [companies],
   );
   const isNewCompany = values.company.startsWith(NEW_COMPANY);
@@ -142,7 +142,7 @@ export function ProjectCreateForm({
           {lockedCompany ? (
             <InputGroup data-disabled="true">
               <InputGroupAddon>
-                <CompanyLogo name={lockedCompany.name} size={20} />
+                <CompanyLogo name={lockedCompany.name} domain={lockedCompany.domain} size={20} />
               </InputGroupAddon>
               <InputGroupInput id="pcf-company" value={lockedCompany.name} disabled readOnly />
             </InputGroup>

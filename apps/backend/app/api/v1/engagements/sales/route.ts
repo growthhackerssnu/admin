@@ -29,6 +29,7 @@ import { prisma } from "@/lib/prisma";
 import { awaitingFirstReply, facts, quarterWhere, salesInclude } from "@/dh/lib/crm/salesRows";
 import { recontactList } from "@/dh/lib/crm/recontactList";
 import { engagementInclude as baseInclude } from "@/dh/lib/crm/engagement";
+import { companyLogoSelect, logoDomain } from "@/dh/lib/companyLogo";
 
 const sortKey = (section: string, d: { nextActionDueDate: string | null; nextMeetingAt: string | null; lastMeetingAt: string | null; lastTouchAt: string }) =>
   (section === "today" ? d.nextActionDueDate : section === "prep" ? d.nextMeetingAt : section === "after" ? d.lastMeetingAt : d.lastTouchAt) ?? "";
@@ -67,7 +68,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         id: true,
         occurredAt: true,
         ourAttendeeIds: true,
-        engagement: { select: { id: true, companyId: true, ownerId: true, company: { select: { name: true } }, researcher: { select: { displayName: true } } } },
+        engagement: { select: { id: true, companyId: true, ownerId: true, company: { select: { name: true, ...companyLogoSelect } }, researcher: { select: { displayName: true } } } },
       },
       orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
     }),
@@ -99,7 +100,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
     const past = lastMeeting(f, now);
     return [{
       id: row.id,
-      company: row.company,
+      company: { id: row.company.id, name: row.company.name, domain: logoDomain(row.company) },
       source: row.source,
       stage: f.stage,
       column: f.column,
@@ -189,8 +190,8 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   );
   // 목록에 기업 로고(도메인 파비콘)를 붙인다.
   const domains = new Map(
-    (await prisma.company.findMany({ where: { id: { in: rehire.map((r) => r.company.id) } }, select: { id: true, canonicalDomain: true, websiteUrl: true } }))
-      .map((c) => [c.id, c.canonicalDomain ?? c.websiteUrl ?? null]), // Company.domain은 업종(웹 주소 아님)
+    (await prisma.company.findMany({ where: { id: { in: rehire.map((r) => r.company.id) } }, select: { id: true, ...companyLogoSelect } }))
+      .map((c) => [c.id, logoDomain(c)]),
   );
   for (const r of rehire) r.company.domain = domains.get(r.company.id) ?? null;
 
@@ -234,7 +235,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       meetings: weekMeetings.map((m) => ({
         id: m.id,
         engagementId: m.engagement.id,
-        company: { id: m.engagement.companyId, name: m.engagement.company.name },
+        company: { id: m.engagement.companyId, name: m.engagement.company.name, domain: logoDomain(m.engagement.company) },
         occurredAt: m.occurredAt.toISOString(),
         attendees: m.ourAttendeeIds.map((id) => names.get(id) ?? "알 수 없음"),
         owner: names.get(m.engagement.ownerId) ?? null,

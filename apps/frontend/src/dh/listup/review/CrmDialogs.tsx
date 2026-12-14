@@ -41,7 +41,7 @@ import {
   type Quarter,
 } from "./crm";
 
-export type CompanyOption = { id: string; name: string; description?: string };
+export type CompanyOption = { id: string; name: string; description?: string; domain?: string | null };
 export type SearchCompanies = (query: string) => Promise<CompanyOption[]>;
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -101,7 +101,7 @@ function CompanyPicker({
           value: o.id,
           label: o.name,
           keywords: o.description ? [o.description] : [],
-          icon: <CompanyLogo name={o.name} size={20} />,
+          icon: <CompanyLogo name={o.name} domain={o.domain} size={20} />,
         })),
         ...(allowNew ? [{ value: "new", label: "새 기업 등록" }] : []),
       ]}

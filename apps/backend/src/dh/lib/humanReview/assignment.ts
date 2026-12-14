@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma";
 import { ApiError } from "@/dh/lib/errors";
 import { assignableCandidateWhere } from "./access";
 import { rankForAssignment } from "./insights";
+import { companyLogoSelect, logoDomain } from "@/dh/lib/companyLogo";
 
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const assignmentInput = z.object({
@@ -59,7 +60,7 @@ export async function assignmentPreview(
       id: true,
       createdAt: true,
       returnedAt: true,
-      company: { select: { name: true, industryCodes: true, product: true } },
+      company: { select: { name: true, industryCodes: true, product: true, ...companyLogoSelect } },
       originCollectedCompany: { select: { summary: true, item: { select: { source: { select: { name: true } } } } } },
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -95,6 +96,7 @@ export async function assignmentPreview(
     items: rows.map((row, index) => ({
       candidateId: row.id,
       companyName: row.company.name,
+      companyDomain: logoDomain(row.company),
       memberId: input.memberIds[index % input.memberIds.length],
     })),
   };
