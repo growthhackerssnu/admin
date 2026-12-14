@@ -128,7 +128,9 @@
 .uw-valve-limit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--ds-type-body-2); }
 .uw-valve-limit input { width: 96px; }
 .uw-valve-limit small { color: var(--ds-gray-700); }
-.uw-valve > button { align-self: flex-start; }
+.uw-valve-limit label { white-space: nowrap; }
+.uw-valve-switch { display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: var(--ds-type-caption); color: var(--ds-gray-700); cursor: pointer; }
+.uw-valve[data-paused] .uw-valve-switch span { color: var(--ds-warning-foreground); font-weight: 600; }
 
 /* 검토 큐와 배정: 팀원별 배정 표(다른 표와 같은 WorkspaceTable). 위 숫자들과 띄운다. */
 .uw-ops-member-stats-wrap { margin-top: var(--layout-group-gap); }
@@ -151,7 +153,7 @@
 
 /* 검토 큐 숫자를 누르면 뜨는 목록 모달: 왼쪽 목록, 오른쪽 고른 기업(보낸 메시지·사전조사) */
 .uw-ops-metric-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.uw-ops-metric-open:hover .live-number { color: var(--ds-link); }
+.uw-ops-metric-open:is(:hover, :focus-visible) .live-number { color: var(--ds-link); }
 .uw-queue-items { padding-bottom: 0 !important; width: min(1080px, 96vw) !important; max-width: none !important; height: min(760px, 88vh); display: flex !important; flex-direction: column; }
 .uw-queue-items-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); border-top: 1px solid var(--border); }
 .uw-queue-items-list { margin: 0; padding: var(--ds-space-2) 0; list-style: none; overflow-y: auto; border-right: 1px solid var(--border); }

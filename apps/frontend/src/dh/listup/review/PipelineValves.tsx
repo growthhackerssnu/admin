@@ -1,7 +1,8 @@
 import { formatStamp } from "@/lib/date";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useRef, useState, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import type { OperationsSummary, PipelinePatch } from "./liveRepository";
@@ -67,18 +68,21 @@ export function PipelineValves({
           <strong>{opts.title}</strong>
           <small>{opts.when}</small>
         </div>
-        <WorkspaceStatus tone={opts.paused ? "warning" : "info"}>{opts.paused ? "보류" : "진행"}</WorkspaceStatus>
+        {/* 진행/보류는 머리 오른쪽 스위치 하나로(배지와 버튼을 따로 두지 않는다). 못 바꾸는 사람에겐 배지만. */}
+        {canManage && opts.onToggle ? (
+          <label className="uw-valve-switch">
+            <span>{opts.paused ? "보류" : "진행"}</span>
+            <Switch checked={!opts.paused} disabled={busy} onCheckedChange={opts.onToggle} aria-label={`${opts.title} 진행`} />
+          </label>
+        ) : (
+          <WorkspaceStatus tone={opts.paused ? "warning" : "info"}>{opts.paused ? "보류" : "진행"}</WorkspaceStatus>
+        )}
       </div>
       <div className="uw-valve-body">
         {opts.detail}
         <span className="uw-valve-cost">{opts.cost}</span>
       </div>
       {opts.extra}
-      {canManage && opts.onToggle && (
-        <Button variant="outline" size="sm" disabled={busy} onClick={opts.onToggle}>
-          {opts.paused ? "진행" : "보류"}
-        </Button>
-      )}
     </li>
   );
 
@@ -135,13 +139,8 @@ export function PipelineValves({
                 ),
           onToggle: () => void change({ researchPaused: !summary.researchPaused }),
           extra: canManage && (
-            <form
-              className="uw-valve-limit"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (limitValid) void change({ researchDailyLimit: parsed });
-              }}
-            >
+            // 한도는 칸을 벗어나거나 Enter로 바로 저장(저장 버튼 없음).
+            <div className="uw-valve-limit">
               <label htmlFor="uw-research-limit">하루 조사 한도</label>
               <Input
                 id="uw-research-limit"
@@ -149,14 +148,18 @@ export function PipelineValves({
                 min={0}
                 step={10}
                 value={limit}
+                disabled={busy}
                 onChange={(event) => setLimit(event.target.value)}
+                onBlur={() => {
+                  if (limitValid && parsed !== summary.researchDailyLimit) void change({ researchDailyLimit: parsed });
+                  else if (!limitValid) setLimit(String(summary.researchDailyLimit ?? ""));
+                }}
+                onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
               />
               <span>건</span>
               {limitValid && unit !== null && <small>하루 최대 <LiveNumber>{krw(unit * parsed)}</LiveNumber></small>}
-              <Button type="submit" size="sm" disabled={busy || !limitValid || parsed === summary.researchDailyLimit}>
-                저장
-              </Button>
-            </form>
+              {busy && <Spinner aria-label="저장 중" />}
+            </div>
           ),
         })}
       </ol>
