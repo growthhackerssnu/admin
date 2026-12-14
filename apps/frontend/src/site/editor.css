@@ -105,7 +105,7 @@
 .app-shell-layout .pr-publish h3, .pr-publish h3 { margin: 0 0 8px; font-size: var(--ds-type-body-1); font-weight: 600; color: var(--ds-text-strong); }
 .pr-publish__changes { margin: 0 0 8px; padding-left: 18px; font-size: var(--ds-type-body-2); display: flex; flex-direction: column; gap: 2px; }
 .pr-publish__bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.pr-publish__bar .pr-editor__page { flex: 1 1 240px; }
+.pr-publish__bar .pr-editor__page { flex: 1 1 240px; max-width: none; }
 
 /* 미리보기·공개 탭 이름 옆 대기 수 */
 

@@ -251,7 +251,7 @@ export default function Publish() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Button href={url} target="_blank">
+                <Button type="text" href={url} target="_blank">
                   새 창
                 </Button>
               </div>

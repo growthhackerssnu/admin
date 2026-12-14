@@ -614,12 +614,12 @@ export function HistoryWorkspace({
           actions={
             <div className="sales-actions">
               {repository.crm && data && (
-                <Button variant="outline" onClick={() => setAddingDeal(true)}>
+                <Button variant="ghost" onClick={() => setAddingDeal(true)}>
                   <Plus size={15} /> 컨택 추가
                 </Button>
               )}
               {data?.canManage && repository.crm && (
-                <Button variant="outline" disabled={importingNotion} onClick={() => void importFromNotion()}>
+                <Button variant="ghost" disabled={importingNotion} onClick={() => void importFromNotion()}>
                   {importingNotion ? "노션에서 가져오는 중…" : "노션에서 가져오기"}
                 </Button>
               )}

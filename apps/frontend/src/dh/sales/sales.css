@@ -20,7 +20,7 @@
 .sales-back { color: var(--ds-gray-700) !important; text-decoration: none; }
 .sales-back:hover { color: var(--ds-text-strong) !important; }
 .sales-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap); }
-.sales-danger-button { color: var(--sales-danger); border-color: color-mix(in srgb, var(--sales-danger) 45%, var(--border)); }
+.sales-danger-button { color: var(--sales-danger); }
 
 /* 탭(NUT 화면 탭과 같은 밑줄 탭) */
 

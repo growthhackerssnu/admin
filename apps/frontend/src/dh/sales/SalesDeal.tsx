@@ -199,16 +199,16 @@ export function SalesDeal() {
               }
               actions={
                 <>
-                  <Button variant="outline" onClick={() => setDialog("note")}>메모</Button>
-                  <Button variant="outline" onClick={() => setDialog("log")}>통화·메일 기록</Button>
-                  <Button variant="outline" onClick={() => setDialog("recontact")}>
+                  <Button variant="ghost" onClick={() => setDialog("note")}>메모</Button>
+                  <Button variant="ghost" onClick={() => setDialog("log")}>통화·메일 기록</Button>
+                  <Button variant="ghost" onClick={() => setDialog("recontact")}>
                     {engagement.recontactOn && engagement.recontactOn >= localDate() ? `재연락 ${shortDay(engagement.recontactOn)}` : "재연락 알림"}
                   </Button>
-                  {column !== "lost" && <Button variant="outline" className="sales-danger-button" onClick={() => setDialog("lost")}>무산 처리</Button>}
+                  {column !== "lost" && <Button variant="ghost" className="sales-danger-button" onClick={() => setDialog("lost")}>무산 처리</Button>}
                   {/* 실수로 만든 컨택(기록·노션 행 없음)은 무산 대신 지운다. */}
                   {!engagement.notionUrl && engagement.source !== "outbound_bot" && activities.every((a) => a.type === "stage_change") && (
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       className="sales-danger-button"
                       onClick={async () => {
                         if (!(await confirm({ title: `${crm.company.name} 컨택을 지울까요?`, description: "실수로 만든 컨택일 때만 쓰세요.", okText: "지우기", danger: true }))) return;
