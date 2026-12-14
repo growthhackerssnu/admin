@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNo
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { toast } from "sonner";
-import { CircleAlertIcon, MailIcon, PencilIcon } from "lucide-react";
+import { CircleAlertIcon, MailIcon } from "lucide-react";
 import { APP_PATH } from "@dhbot/ui-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { FieldError } from "@/components/ui/field";
@@ -493,7 +493,6 @@ function InlineField({
     >
       <Box className="profile-editable-value">{children}</Box>
       {pending && <PendingBadge />}
-      <PencilIcon className="profile-editable-pencil" aria-hidden size={14} />
     </Box>
   );
 }
@@ -651,8 +650,7 @@ function CohortField({
       <span className="profile-editable">
         {value === null || value === undefined ? "기수 선택" : `${value}기`}
         {pending && <PendingBadge />}
-        <PencilIcon className="profile-editable-pencil" aria-hidden size={14} />
-      </span>
+        </span>
     </InlineCell>
   );
 }

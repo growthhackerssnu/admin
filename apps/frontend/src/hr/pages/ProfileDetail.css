@@ -63,22 +63,6 @@
   flex: 1;
   min-width: 0;
 }
-.profile-editable-pencil {
-  flex: none;
-  color: var(--ds-gray-600);
-  opacity: 0;
-  transition: opacity 0.12s ease;
-}
-.inline-edit-cell:hover .profile-editable-pencil,
-.inline-edit-cell:focus-visible .profile-editable-pencil {
-  opacity: 1;
-}
-/* 마우스가 없는 기기(휴대폰)는 연필을 늘 옅게 보여준다. */
-@media (hover: none) {
-  .profile-editable-pencil {
-    opacity: 0.5;
-  }
-}
 .profile-pending-badge {
   flex: none;
 }
