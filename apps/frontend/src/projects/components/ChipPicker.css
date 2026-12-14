@@ -27,37 +27,38 @@
   background: var(--ds-gray-200);
   color: var(--ds-text-strong, inherit);
   line-height: 20px;
-  position: relative;
 }
 .chip-picker__chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-picker__chip:not(:has(.person-avatar, .company-logo)) { padding-left: 8px; }
 .chip-picker__chip small,
 .chip-picker__list small { color: var(--ds-gray-600); font-size: var(--ds-type-caption); }
 .chip-picker__remove {
-  /* ×는 그 칩 위에 마우스를 올렸을 때만 칩 끝에 겹쳐 보인다(칩 폭이 바뀌어 줄이 흔들리지 않게). */
-  position: absolute;
-  top: 50%;
-  right: 2px;
-  transform: translateY(-50%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s ease;
+  /* ×는 그 칩 위에 마우스를 올렸을 때만 글자 옆에 나온다(글자 위에 겹치지 않게, 2026-12-14). */
+  flex: none;
   display: inline-grid;
   place-items: center;
-  width: 18px;
+  width: 0;
   height: 18px;
+  margin-left: -6px; /* 숨었을 땐 gap까지 지워 칩 끝 여백이 그대로 */
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--ds-gray-600);
   cursor: pointer;
+  transition: opacity 0.12s ease;
 }
-.chip-picker__chip:is(:hover, :focus-within) .chip-picker__remove { opacity: 1; pointer-events: auto; background: var(--ds-gray-300); }
-.chip-picker__chip .chip-picker__remove:hover { background: var(--ds-gray-400); color: var(--ds-text-strong, inherit); }
+.chip-picker__chip:has(.chip-picker__remove):is(:hover, :focus-within) { padding-right: 3px; }
+.chip-picker__chip:is(:hover, :focus-within) .chip-picker__remove,
+.chip-picker__remove:focus-visible { width: 18px; margin-left: 0; opacity: 1; pointer-events: auto; }
+.chip-picker__chip .chip-picker__remove:hover { background: var(--ds-gray-300); color: var(--ds-text-strong, inherit); }
 /* 마우스가 없는 화면(폰)에선 늘 보인다. */
 @media (hover: none) {
-  .chip-picker__chip:has(.chip-picker__remove) { padding-right: 24px; }
-  .chip-picker__remove { opacity: 1; pointer-events: auto; }
+  .chip-picker__chip:has(.chip-picker__remove) { padding-right: 3px; }
+  .chip-picker__remove { width: 18px; margin-left: 0; opacity: 1; pointer-events: auto; }
 }
 .chip-picker__input {
   flex: 1 0 80px;
