@@ -69,10 +69,6 @@
   font-size: var(--ds-type-body-2);
   cursor: pointer;
 }
-.quest-all-count {
-  font-size: var(--ds-type-caption);
-  color: var(--ds-gray-700);
-}
 
 .quest-stage {
   margin-bottom: var(--ds-space-6);
