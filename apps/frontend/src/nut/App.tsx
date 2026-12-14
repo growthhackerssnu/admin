@@ -1,7 +1,6 @@
 import { LoadingScreen } from "@/lib/LoadingScreen";
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { toast } from "sonner";
-import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -205,12 +204,6 @@ export default function App({ section = "status" }: { section?: NutSection }) {
               <span id="nut-period-slot" />
             ) : (
             <>
-            {/* 기간 날짜는 고른 반기에 따라 바뀐다는 걸 보이게 고르기 바로 옆에 둔다. */}
-            <LiveNumber title="고른 반기의 기간">
-              <span className="nut-header__dates">
-                {data.period.start.replaceAll("-", ".")} – {data.period.end.replaceAll("-", ".")}
-              </span>
-            </LiveNumber>
             <PlainSelect
               className="nut-period-select"
               value={data.period.id}

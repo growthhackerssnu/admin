@@ -41,11 +41,6 @@
 }
 
 /* ---------- 머리·반기·탭 ---------- */
-.nut-header__dates {
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-  font-variant-numeric: tabular-nums;
-}
 /* 기간 고르기(반기·쿼터): 모든 화면에서 제목 줄 오른쪽(PageHeader actions)에 일반 선택 칸으로. 글자 길이만큼 넓어진다. */
 .nut-period-select {
   max-width: none;
@@ -54,16 +49,7 @@
 .nut-period-select .nut-select__trigger {
   width: auto;
 }
-/* 상자 없이 글자 + 화살표로만 보이는 드롭다운. 마우스를 올리거나 열었을 때만 옅은 바탕. */
-.nut-period-select .nut-select__trigger:not(:hover, :focus-visible, [data-state="open"]) {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-.nut-period-select .nut-select__trigger:is(:hover, [data-state="open"]) {
-  border-color: transparent;
-  background: var(--ds-surface-canvas);
-}
+/* 상자 없는 모양은 layout.css .page-header__actions 공용 규칙. */
 .nut-past-banner {
   margin-bottom: var(--ds-space-4);
 }
