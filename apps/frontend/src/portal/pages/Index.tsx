@@ -143,7 +143,8 @@ export function Index() {
           <div>
             <span className="index-role-chip">{ROLE_LABEL[me.role]}</span>
             <h1>어디로 가시겠어요?</h1>
-            <p>{me.displayName}님, 안녕하세요.</p>
+            {/* 마스터 계정(master@)은 이름이 없어 "Master"로 부른다(사이드바 계정 메뉴와 같은 판정). 특정 회원으로 보는 중이면 그 사람 이름. */}
+            <p>{me.email.startsWith("master@") ? "Master" : me.displayName}님, 안녕하세요.</p>
           </div>
           <Button className="index-logout" onClick={() => void signOut()}>
             로그아웃
