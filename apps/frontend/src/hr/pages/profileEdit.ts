@@ -14,6 +14,7 @@ export const DIFF_KEY: Record<keyof EditRequestFormValues, { bucket: "structured
   cohort: { bucket: "structuredFields", key: "기수" },
   jobField: { bucket: "structuredFields", key: "직무 계열" },
   department: { bucket: "structuredFields", key: "학과" },
+  studentId: { bucket: "structuredFields", key: "학번" },
   team: { bucket: "structuredFields", key: "소속팀" },
   careersText: { bucket: "freeTextSections", key: "careers" },
   activitiesText: { bucket: "freeTextSections", key: "activities" },
@@ -34,6 +35,7 @@ export function buildInitialFormValues(person: PersonDetail, pending: EditReques
     cohort: person.cohort,
     jobField: person.jobField,
     department: person.department,
+    studentId: person.studentId ?? null,
     team: person.team,
     careersText: person.careersText,
     activitiesText: person.activitiesText,
@@ -55,6 +57,16 @@ export function validateProfileValues(values: EditRequestFormValues): string | n
   if (!isEmailOrEmpty(values.email)) return EMAIL_ERROR;
   if (values.cohort === undefined || values.cohort === null) return "기수를 선택하세요.";
   return null;
+}
+
+/** 학번 입력 → 두 자리 숫자. "21", "21학번", "2021" 모두 21. 비우면 null, 숫자가 없으면 undefined(잘못된 값). */
+export function parseStudentId(input: string): number | null | undefined {
+  const text = input.trim();
+  if (!text) return null;
+  const digits = text.replace(/\D/g, "");
+  if (digits.length === 2) return Number(digits);
+  if (digits.length === 4) return Number(digits.slice(2));
+  return undefined;
 }
 
 // 쉼표는 Notion 옵션 이름에 쓸 수 없어서 구분자로 처리한다.

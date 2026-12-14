@@ -72,7 +72,7 @@ export interface PersonSummary {
   name: string;
   cohort: number;
   department: string[];
-  /** 노션 "학번"(입학 연도 두 자리, 21 = 21학번). 보여 주기만 하고 수정 요청 항목은 아니다. */
+  /** 노션 "학번"(입학 연도 두 자리, 21 = 21학번). 프로필 수정 요청으로 고친다. */
   studentId?: number | null;
   // 2026-09-30: Notion "직무 계열"이 다중 선택으로 바뀌어 배열이다.
   jobField: string[];
@@ -165,6 +165,7 @@ export interface EditRequestFormValues {
   cohort: number;
   jobField: string[];
   department: string[];
+  studentId: number | null;
   team: string[];
   careersText: string;
   activitiesText: string;

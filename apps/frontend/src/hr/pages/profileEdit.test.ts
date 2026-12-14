@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EMAIL_ERROR } from "@/lib/email";
 import type { EditRequest, PersonDetail } from "../lib/api";
-import { buildInitialFormValues, isPendingField, splitTags, validateProfileValues } from "./profileEdit";
+import { buildInitialFormValues, isPendingField, splitTags, validateProfileValues, parseStudentId } from "./profileEdit";
 
 const person = {
   email: "a@b.com",
@@ -51,5 +51,14 @@ describe("profile in-place edit", () => {
 
   it("splits comma tags", () => {
     expect(splitTags(["a, b", "a", " "])).toEqual(["a", "b"]);
+  });
+
+  it("parses 학번", () => {
+    expect(parseStudentId("21")).toBe(21);
+    expect(parseStudentId("21학번")).toBe(21);
+    expect(parseStudentId("2021")).toBe(21);
+    expect(parseStudentId("05")).toBe(5);
+    expect(parseStudentId(" ")).toBeNull();
+    expect(parseStudentId("abc")).toBeUndefined();
   });
 });
