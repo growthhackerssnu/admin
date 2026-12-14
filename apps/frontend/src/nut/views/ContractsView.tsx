@@ -18,6 +18,7 @@ import type {
   AccountingSummary,
   ContractStatus,
   ContractType,
+  FinanceOverview,
   LedgerEntry,
   ProjectContract,
   ProjectSuggestion,
@@ -368,7 +369,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
 
       <TeamColumn
         title="운영팀 지원비"
-        intro="프로젝트와 상관없는 팀이에요. 쓴 내역은 거래 내역에서 기록할 때 팀을 고르면 여기에 모여요. 팀을 안 고른 지원비 거래는 거래 내역에 ‘팀 미지정’으로 표시돼요."
+        intro="프로젝트와 상관없는 팀이에요. 사용 내역은 거래 내역에서 기록할 때 팀을 고르면 여기에 모여요. 팀을 안 고른 지원비 거래는 거래 내역에 ‘팀 미지정’으로 표시돼요."
         teams={opsTeams}
         projects={[]}
         addable
@@ -644,7 +645,7 @@ function Editor({
   );
 }
 
-// 편집 칸 내용: 금액·입금, 팀 지원비, 쓴 내역. 프로젝트 페이지의 예산 현황 탭도 쓴다.
+// 편집 칸 내용: 금액·입금, 팀 지원비, 사용 내역. 프로젝트 페이지의 예산 현황 탭도 쓴다.
 export function EditorBody({
   project,
   contract,
@@ -679,6 +680,21 @@ export function EditorBody({
               key={finance?.id ?? project?.id}
               contract={finance}
               draft={project?.draft}
+              // 새 금액이 생기면 그 프로젝트 팀 지원비도 자동 계산으로 함께 만든다(따로 저장할 것 없이).
+              ensureTeam={
+                project && !team && unlinkedTeams.length === 0
+                  ? () =>
+                      accountingApi.saveTeam(data.period.id, {
+                        scope: "project",
+                        term: project.team.term,
+                        name: project.team.name,
+                        pastProjectId: project.id,
+                        supportBudget: 0,
+                        technicalBudget: 0,
+                        budgetAuto: true,
+                      })
+                  : undefined
+              }
               onDone={onClose}
               onReceipt={onReceipt}
             />
@@ -705,7 +721,7 @@ export function EditorBody({
 }
 
 
-// 쓴 내역: 운영팀 지원비처럼 이 프로젝트 팀으로 지정한 거래를 거래 내역 줄 그대로 보여준다. 항목 이름에 '기술'이 있으면 기술 지원비.
+// 사용 내역: 운영팀 지원비처럼 이 프로젝트 팀으로 지정한 거래를 거래 내역 줄 그대로 보여준다. 항목 이름에 '기술'이 있으면 기술 지원비.
 // 제목 오른쪽에서 전체 · 팀 지원비 · 기술 지원비로 나눠 본다(전체는 날짜순으로 섞는다).
 type SpentFilter = "all" | "support" | "technical";
 const spentLabels: Record<SpentFilter, string> = { all: "전체", support: "팀 지원비", technical: "기술 지원비" };
@@ -716,14 +732,14 @@ function SpentSection({ teamId }: { teamId: string }) {
     (entry) => entry.teamId === teamId && (filter === "all" || entry.bucket.includes("기술") === (filter === "technical")),
   );
   return (
-    <section className="nut-editor__section" aria-label="쓴 내역">
+    <section className="nut-editor__section" aria-label="사용 내역">
       <div className="nut-editor__head">
-        <h3>쓴 내역</h3>
+        <h3>사용 내역</h3>
         <ToggleGroup
           type="single"
           variant="outline"
           size="sm"
-          aria-label="쓴 내역 나눠 보기"
+          aria-label="사용 내역 나눠 보기"
           value={filter}
           onValueChange={(next) => next && setFilter(next as SpentFilter)}
         >
@@ -767,7 +783,7 @@ function LinkExistingTeam({ project, teams }: { project: ProjectSuggestion; team
             <Button type="text" size="small" aria-label="지우기" title="지우기" icon={<X size={14} aria-hidden />} onClick={() => setPicked(undefined)} />
           )}
         </span>
-        <small>예산과 쓴 내역이 이미 있는 팀이면 새로 만들지 말고 이으세요.</small>
+        <small>예산과 사용 내역이 이미 있는 팀이면 새로 만들지 말고 이으세요.</small>
       </label>
       <div className="nut-form-actions">
         <span className="nut-spacer" />
@@ -939,14 +955,17 @@ function Rules() {
 }
 
 // 프로젝트 금액 폼. 금액이 아직 없으면 프로젝트 초안(draft)에서 이름·유형·상태·인원·개인 계약 여부를 채운다.
-// 위에는 자주 쓰는 칸만(내부 프로젝트·개인 계약·금액·인원·입금 상태), 유형·상태·이은 거래·메모는 '자세히'에 접는다.
+// 저장 버튼 없이 칸을 벗어나거나 스위치를 바꾸면 바로 저장한다(새 금액은 금액이 들어가는 순간 생긴다).
+// 거래는 거래 내역에서 프로젝트를 골라 잇는다(여기서는 잇지 않고, 저장할 때 연결을 건드리지 않는다).
 // 계약일·용역비 지급 달·청구 일정은 뺐다: 부가세 날짜는 입금일(없으면 입금 반기 말), 용역비는 입금 반기 말 달로 정해진다.
 function FinanceForm({
   contract,
   draft,
   onDone,
   onReceipt,
+  ensureTeam,
 }: {
+  ensureTeam?: () => Promise<FinanceOverview>;
   contract?: ProjectContract;
   draft?: ProjectSuggestion["draft"];
   onDone: () => void;
@@ -978,14 +997,21 @@ function FinanceForm({
   );
   const set = (patch: Partial<ContractInput>) => setValue({ ...value, ...patch });
   const out = financeSave(value, perPerson);
+  const save = (patch: Partial<ContractInput> = {}, per = perPerson) => {
+    const next = { ...value, ...patch };
+    setValue(next);
+    const body = financeSave(next, per);
+    if (!body.name || (!contract && !body.internal && !body.supplyAmount) || (!contract && !body.pastProjectId)) return;
+    const { ledgerIds: _linked, ...rest } = body;
+    void run(async () => {
+      const saved = await contractApi.save(data.period.id, rest);
+      return !contract && ensureTeam ? ensureTeam() : saved;
+    }, null);
+  };
   const personal = Boolean(value.personal);
   const internal = Boolean(value.internal);
   // 새 금액은 금액을 꼭 적는다(개인 계약은 인당 금액과 인원).
   const needsSupply = !contract && !internal && !out.supplyAmount;
-  // 이 금액에 이을 수 있는 거래: 보고 있는 반기의, 다른 금액에 안 이은 것. 수입은 선입금·잔금, 지출은 용역비·원천세·부가세.
-  const linkable = data.ledger.filter(
-    (entry) => !entry.contractId || entry.contractId === contract?.id,
-  );
   const periodId = data.period.id;
   const periodName = (id: string) => data.periods.find((item) => item.id === id)?.label ?? shortPeriod(id);
   // 부가세가 잡히는 과세기간: 서버가 계산한 공급시기(입금일 → 입금 반기 말). 새 금액은 규칙 반기 말.
@@ -1002,6 +1028,7 @@ function FinanceForm({
         suffix="명"
         value={value.memberCount}
         onChange={(memberCount) => set({ memberCount: memberCount || null })}
+        onCommit={(memberCount) => save({ memberCount: memberCount || null })}
       />
     </label>
   );
@@ -1011,19 +1038,19 @@ function FinanceForm({
       {contract && !contract.pastProjectId && (
         <label>
           이름
-          <Input value={value.name} onChange={(event) => set({ name: event.target.value })} />
+          <Input value={value.name} onChange={(event) => set({ name: event.target.value })} onBlur={() => save()} />
         </label>
       )}
       {/* 스위치는 이름 바로 옆에(줄 끝으로 밀지 않는다), 둘을 한 줄에. */}
       <div className="nut-inline-form__wide nut-inline-form__toggles">
         <label className="nut-inline-form__switch">
           <span>받는 돈 없는 내부 프로젝트</span>
-          <Switch checked={internal} onCheckedChange={(next) => set({ internal: next })} />
+          <Switch checked={internal} onCheckedChange={(next) => save({ internal: next })} />
         </label>
         {!internal && (
           <label className="nut-inline-form__switch">
             <span>법인화 전 개인 계약</span>
-            <Switch checked={personal} onCheckedChange={(next) => set({ personal: next })} />
+            <Switch checked={personal} onCheckedChange={(next) => save({ personal: next })} />
           </label>
         )}
       </div>
@@ -1031,7 +1058,7 @@ function FinanceForm({
         <>
           <label>
             인당 금액
-            <NumberInput {...amountProps} value={perPerson} onChange={(next) => setPerPerson(next ?? 0)} />
+            <NumberInput {...amountProps} value={perPerson} onChange={(next) => setPerPerson(next ?? 0)} onCommit={(next) => save({}, next ?? 0)} />
           </label>
           {members}
           {needsSupply && <small className="nut-negative">인당 금액과 참여 인원을 입력하세요.</small>}
@@ -1044,6 +1071,7 @@ function FinanceForm({
               {...amountProps}
               value={value.supplyAmount}
               onChange={(supplyAmount) => set({ supplyAmount: supplyAmount ?? 0 })}
+              onCommit={(supplyAmount) => save({ supplyAmount: supplyAmount ?? 0 })}
             />
             {needsSupply && <small className="nut-negative">공급가액을 입력하세요.</small>}
           </label>
@@ -1077,7 +1105,7 @@ function FinanceForm({
                   />
                 </label>
               ) : (
-                <small>입금일 {dateLabel(paidOn)} (이은 거래)</small>
+                <small>입금일 {dateLabel(paidOn)}</small>
               )
             )}
           </div>
@@ -1090,29 +1118,10 @@ function FinanceForm({
         </div>
       )}
 
-      <details className="nut-inline-form__wide nut-editor__more">
-        <summary>자세히 — 이은 거래 · 메모</summary>
-        <div className="nut-inline-form">
-          <label className="nut-inline-form__wide">
-            이은 거래 ({data.period.label})
-            <LabelSelect
-              multiple
-              placeholder={personal ? "학회 몫으로 들어온 거래를 고르세요" : "입금, 용역비·원천세 지급 거래를 고르세요"}
-              value={value.ledgerIds ?? []}
-              options={linkable.map((entry) => ({
-                value: entry.id,
-                label: `${entry.type === "income" ? "입금" : "지급"} ${shortDate(entry.date)} ${entry.detail} ${money(entry.income || entry.expense)}`,
-              }))}
-              onChange={(ledgerIds) => set({ ledgerIds })}
-            />
-            <small>입금을 이으면 받은 돈·입금 반기·부가세 날짜가 그 거래로 정해져요.</small>
-          </label>
-          <label className="nut-inline-form__wide">
-            메모
-            <Input value={value.note ?? ""} onChange={(event) => set({ note: event.target.value || null })} />
-          </label>
-        </div>
-      </details>
+      <label className="nut-inline-form__wide">
+        메모
+        <Input value={value.note ?? ""} onChange={(event) => set({ note: event.target.value || null })} onBlur={() => save()} />
+      </label>
 
       <div className="nut-form-actions">
         {contract && (
@@ -1129,17 +1138,6 @@ function FinanceForm({
             </Button>
           </ConfirmDialog>
         )}
-        <span className="nut-spacer" />
-        <Button onClick={onDone}>닫기</Button>
-        <Button
-          type="primary"
-          disabled={!out.name || needsSupply || (!contract && !value.pastProjectId)}
-          onClick={async () => {
-            if (await run(() => contractApi.save(data.period.id, out), "금액을 저장했어요.")) onDone();
-          }}
-        >
-          저장
-        </Button>
       </div>
     </div>
   );

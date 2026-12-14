@@ -211,9 +211,6 @@ export function ProjectDetail() {
         <div className="project-hero section-gap">
           <ProjectThumbnail project={view} className="project-hero-thumb" />
           <div>
-            <div className="hr-eyebrow">
-              백서{view.quarter ? ` · ${view.quarter}` : ""}
-            </div>
             <h3 className="hr-page-title project-hero-title">
               {view.title}
               {cancelled && <Tag color="red">무산</Tag>}
@@ -244,6 +241,7 @@ export function ProjectDetail() {
         ) : (
           <Overview
             items={[
+              !!view.quarter && { key: "quarter", label: "분기", children: view.quarter },
               view.industry.length > 0 && {
                 key: "industry",
                 label: "산업 분류",
