@@ -16,6 +16,7 @@ import {
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { PersonSelect } from "@/components/ui/person-select";
 import { PersonName } from "@/components/ui/person-avatar";
+import { CompanyName } from "@/components/ui/company-logo";
 import { WorkspaceStatus, type WorkspaceTone } from "@/components/ui/workspace-status";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { LoadingScreen } from "@/lib/LoadingScreen";
@@ -148,7 +149,9 @@ export function CompanyCrmPanel({
         ) : (
           <dl className="crm-facts">
             <dt>기업명</dt>
-            <dd>{crm.company.name}</dd>
+            <dd>
+              <CompanyName name={crm.company.name} domain={crm.company.websiteUrl ?? crm.company.emailDomains?.[0]} />
+            </dd>
             <dt>별칭</dt>
             <dd>{crm.company.aliases.length ? crm.company.aliases.join(", ") : <span className="hw-muted">없음</span>}</dd>
             <dt>메일 도메인</dt>

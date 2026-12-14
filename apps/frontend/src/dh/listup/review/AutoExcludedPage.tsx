@@ -7,6 +7,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { CompanyName } from "@/components/ui/company-logo";
 import { LoadingScreen } from "@/lib/LoadingScreen";
 import type { AutoExcludedCandidate, LiveReviewRepository } from "./liveRepository";
 
@@ -68,7 +69,7 @@ export function AutoExcludedPanel({ repository }: { repository: AutoExcludedRepo
           <ul className="uw-excluded-list">
             {items.map((row) => <li key={row.id}>
               <div>
-                <strong>{row.name}</strong>
+                <strong><CompanyName name={row.name} domain={row.website} /></strong>
                 <span>{row.summary}</span>
                 <small>{[row.source, row.reason].filter(Boolean).join(" · ")}</small>
               </div>

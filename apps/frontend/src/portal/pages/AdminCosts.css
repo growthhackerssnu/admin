@@ -1,0 +1,4 @@
+/* 비용 · LLM 월 한도: 제목, 막대, 숫자, 입력칸 사이를 띄운다(붙어 보이지 않게). */
+.admin-costs-limit { display: flex; flex-direction: column; gap: var(--ds-space-3); margin-bottom: var(--ds-space-8); }
+.admin-costs-limit > h5 { margin: 0 0 var(--ds-space-1); }
+.admin-costs-limit p { margin: 0; }

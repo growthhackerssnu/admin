@@ -128,10 +128,12 @@ export type QueueItem = {
 export type AutoExcludedCandidate = {
   id: string; name: string; summary: string; source: string;
   category: string; reason: string; excludedAt: string;
+  /** 기업 홈페이지(로고용). 없으면 이름 첫 글자. */
+  website?: string | null;
 };
 type AutoExcludedDto = {
   id: string;
-  company: { name: string; summary: string | null };
+  company: { name: string; summary: string | null; websiteUrl?: string | null };
   discovery: { sourceName: string | null };
   autoExclusion: { excludedAt: string; category: string | null; reason: string | null } | null;
 };
@@ -639,6 +641,7 @@ export class LiveReviewRepository implements ReviewRepository {
       id: row.id,
       name: row.company.name,
       summary: row.company.summary ?? "",
+      website: row.company.websiteUrl ?? null,
       source: row.discovery.sourceName ?? "",
       category: row.autoExclusion?.category ?? "기타",
       reason: row.autoExclusion?.reason ?? "",

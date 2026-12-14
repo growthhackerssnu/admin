@@ -40,6 +40,7 @@ import type { HistoryRepository } from "./historyContracts";
 import "./history-workspace.css";
 import "./review.css";
 import { companyListKind } from "../../sales/salesRoutes";
+import { CompanyName } from "@/components/ui/company-logo";
 
 export default function ReviewWorkspace({
   repository = previewRepository,
@@ -512,7 +513,7 @@ export default function ReviewWorkspace({
                       {candidates.map((c) => (
                         <tr key={c.id}>
                           <td>
-                            <strong>{c.name}</strong>
+                            <strong><CompanyName name={c.name} domain={c.website} /></strong>
                           </td>
                           <td>
                             <WorkspaceStatus tone={c.researchStatus === "error" ? "danger" : c.researchStatus === "ready" ? "success" : "info"}>
@@ -651,7 +652,7 @@ export default function ReviewWorkspace({
                         onClick={() => navigate({ candidate: c.id })}
                       >
                         <span className="rv-queue-name">
-                          {c.name}
+                          <CompanyName name={c.name} domain={c.website} />
                           <WorkspaceStatus tone={c.reviewStatus === "approved" ? "success" : c.reviewStatus === "rejected_fit" ? "danger" : c.reviewStatus === "rejected_contact" ? "warning" : c.reviewStatus === "reviewing" ? "info" : "neutral"}>
                             {reviewLabels[c.reviewStatus]}
                           </WorkspaceStatus>
@@ -730,7 +731,7 @@ export default function ReviewWorkspace({
                                 className="rv-company-name"
                                 onClick={() => navigate({ candidate: c.id })}
                               >
-                                {c.name}
+                                <CompanyName name={c.name} domain={c.website} />
                               </Button>
                               <p>{c.summary}</p>
                               <small>

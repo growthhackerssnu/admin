@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { useLocation, useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { fetchOverview } from "./api";
-import { NutContext, Notice, PlainSelect, today } from "./shared";
+import { NutContext, Notice, PlainSelect, prefetchPeriodProjects, today } from "./shared";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { FinanceOverview } from "./types";
 import OverviewView from "./views/OverviewView";
@@ -93,6 +93,12 @@ export default function App({ section = "status" }: { section?: NutSection }) {
     );
   }, [load]);
 
+  // 프로젝트 탭이 있는 화면이면 그 목록을 미리 받아 둔다(탭을 누를 때 로딩·깜빡임 없이).
+  const periodId = data?.period.id;
+  useEffect(() => {
+    if (periodId && SECTION_VIEWS[section].includes("contracts")) prefetchPeriodProjects(periodId);
+  }, [periodId, section]);
+
   // 탭·반기를 주소에 남겨서 새로고침하거나 링크를 공유해도 같은 화면이 열리게 한다.
   useEffect(() => {
     if (!data || !view) return;
@@ -164,9 +170,10 @@ export default function App({ section = "status" }: { section?: NutSection }) {
       ? claim.status === "review" || claim.status === "approved"
       : claim.mine && claim.status === "review",
   ).length;
-  const allTabs: Array<{ id: View; label: string; badge?: number }> = [
+  const allTabs: Array<{ id: View; label: string; badge?: number; total?: number }> = [
     { id: "overview", label: "요약" },
-    { id: "ledger", label: "거래 내역" },
+    // 개수는 그핵드인·프로젝트 탭처럼 탭 이름 옆에(본문에 "이번 반기 거래 N건"을 따로 쓰지 않는다).
+    { id: "ledger", label: "거래 내역", total: data.ledger.length },
     // 청구서·설정·환급 계좌는 총무(와 admin)만 본다. 세금은 사이드바에서 회장단·총무만(roleNav TEAM_APPS.nutTax).
     ...(data.viewer.canEdit ? [{ id: "claims" as const, label: "청구서", badge: waiting || undefined }] : []),
     { id: "budget", label: "예산" },
@@ -254,6 +261,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
             {tabs.map((tab) => (
               <TabBarItem key={tab.id} active={current === tab.id} count={tab.badge || undefined} onClick={() => setView(tab.id)}>
                 {tab.label}
+                {tab.total !== undefined && <span className="ds-tab-bar__total">{tab.total}</span>}
               </TabBarItem>
             ))}
           </TabBar>

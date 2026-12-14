@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { RoundAvatar } from "@/components/ui/person-avatar";
+import { CompanyLogo } from "@/components/ui/company-logo";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
 import type { Priority } from "../listup/review/crm";
 import {
@@ -135,6 +136,7 @@ export function SalesPipeline() {
         }}
       >
         <div className="sales-deal-head">
+          <CompanyLogo name={deal.company.name} size={20} />
           <Link to={salesPath.deal(deal.company.id, deal.id)} className="sales-deal-name" title={deal.company.name}>{deal.company.name}</Link>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>

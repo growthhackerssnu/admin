@@ -60,6 +60,7 @@ import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
 import { useProjectInlineItems } from "../components/ProjectForm";
 import { ChipPicker } from "../components/ChipPicker";
+import { CompanyLogo } from "@/components/ui/company-logo";
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 // 편집기(ProseMirror)는 [편집]을 누를 때만 불러온다 — 보기만 하는 사람의 번들은 그대로.
 const WhitepaperEditor = lazy(() => import("../components/WhitepaperEditor"));
@@ -646,8 +647,10 @@ function CompanyEditor({ link, onPick }: { link: DhCompanyLink | null; onPick: (
     };
   }, [query]);
   const options = [
-    ...(link ? [{ value: link.company.id, label: link.company.name }] : []),
-    ...found.filter((c) => c.id !== link?.company.id).map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined })),
+    ...(link ? [{ value: link.company.id, label: link.company.name, avatar: <CompanyLogo name={link.company.name} size={20} /> }] : []),
+    ...found
+      .filter((c) => c.id !== link?.company.id)
+      .map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined, avatar: <CompanyLogo name={c.name} size={20} /> })),
   ];
   return (
     <ChipPicker

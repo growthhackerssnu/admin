@@ -19,6 +19,7 @@ import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonName } from "@/components/ui/person-avatar";
+import { CompanyName } from "@/components/ui/company-logo";
 import { activityLabels, localDate, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
 import { AssignDialog, MoveDialog, RecontactDialog } from "./SalesDialogs";
@@ -123,6 +124,7 @@ export function SalesDeal() {
   const today = board?.today ?? new Date().toISOString().slice(0, 10);
   const contact = crm?.contacts.find((c) => c.id === engagement?.counterpart?.id) ?? null;
   const lastTouch = deal?.lastTouchAt ?? engagement?.startedAt;
+  const companyDomain = crm?.company.websiteUrl ?? profile?.website ?? crm?.company.emailDomains?.[0];
   const suggestion = deal?.suggestion ?? board?.moveDefaults[column] ?? { action: "", dueDate: addDays(today, 4) };
 
   // 단계 막대의 날짜: 첫 연락 · 논의 시작(회신) · 미팅 · 지난 미팅 · 확정.
@@ -147,7 +149,7 @@ export function SalesDeal() {
         {crm && id && !engagement && <WorkspaceError message="이 컨택을 찾지 못했어요. 합쳐졌거나 지워졌을 수 있어요." />}
         {crm && !id && !crm.engagements.length && (
           <>
-            <PageHeader eyebrow={<Link to={salesPath.home()} className="sales-back">← 수주 관리</Link>} title={crm.company.name} />
+            <PageHeader eyebrow={<Link to={salesPath.home()} className="sales-back">← 수주 관리</Link>} title={<CompanyName className="company-name--title" name={crm.company.name} domain={companyDomain} size={32} />} />
             <div className="sales-columns">
               <div className="sales-main">
                 <section className="sales-card sales-side-card" aria-label="기업 이력">
@@ -175,7 +177,7 @@ export function SalesDeal() {
           <>
             <PageHeader
               eyebrow={<Link to={salesPath.home(seasonOfQuarter(engagement.targetQuarter ?? null))} className="sales-back">← 수주 관리</Link>}
-              title={crm.company.name}
+              title={<CompanyName className="company-name--title" name={crm.company.name} domain={companyDomain} size={32} />}
               subtitle={
                 <div className="sales-deal-meta-line">
                   {engagement.targetQuarter && <WorkspaceStatus tone="info">{seasonOfQuarter(engagement.targetQuarter)}</WorkspaceStatus>}

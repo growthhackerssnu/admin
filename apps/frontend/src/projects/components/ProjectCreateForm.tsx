@@ -3,8 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { CompanyLogo } from "@/components/ui/company-logo";
 import { searchCompanies as searchCompanyOptions, type CompanyOption } from "../api";
 import { quarterChoices } from "../lib/quarters";
 import {
@@ -98,7 +100,7 @@ export function ProjectCreateForm({
     };
   }, [companyQuery, lockedCompany, searchCompanies]);
   const companyOptions = useMemo(
-    () => companies.map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined })),
+    () => companies.map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined, avatar: <CompanyLogo name={c.name} size={20} /> })),
     [companies],
   );
   const isNewCompany = values.company.startsWith(NEW_COMPANY);
@@ -138,7 +140,12 @@ export function ProjectCreateForm({
             기업
           </FieldLabel>
           {lockedCompany ? (
-            <Input id="pcf-company" value={lockedCompany.name} disabled readOnly />
+            <InputGroup data-disabled="true">
+              <InputGroupAddon>
+                <CompanyLogo name={lockedCompany.name} size={20} />
+              </InputGroupAddon>
+              <InputGroupInput id="pcf-company" value={lockedCompany.name} disabled readOnly />
+            </InputGroup>
           ) : (
             <ChipPicker
               id="pcf-company"
