@@ -2,7 +2,6 @@ import {
   CircleAlertIcon,
   InfoIcon,
   LockIcon,
-  Pencil,
   PencilLineIcon,
   TriangleAlertIcon,
 } from "lucide-react";
@@ -303,19 +302,6 @@ export function ProjectDetail() {
             </>
           ) : (
             <>
-              <h2 className="project-section-title">
-                백서{" "}
-                {project.canEdit && project.canRead && !editingBody && (
-                  <Button
-                    size="small"
-                    type="text"
-                    aria-label="백서 편집"
-                    title="편집"
-                    icon={<Pencil size={14} aria-hidden />}
-                    onClick={() => setEditingBody(true)}
-                  />
-                )}
-              </h2>
               {project.canRead ? (
                 <>
                   {editingBody ? (
@@ -331,6 +317,27 @@ export function ProjectDetail() {
                         }}
                       />
                     </Suspense>
+                  ) : project.canEdit ? (
+                    // 탭 이름이 이미 "백서"라 제목·연필 없이, 본문을 누르면 그 자리에서 편집한다(링크·토글은 그대로).
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="백서 편집"
+                      title="눌러서 편집"
+                      className="project-body-editable"
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest("a, button, summary, input")) return;
+                        if (window.getSelection()?.toString()) return; // 글을 긁어 복사하려는 중
+                        setEditingBody(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                        e.preventDefault();
+                        setEditingBody(true);
+                      }}
+                    >
+                      {readBody}
+                    </div>
                   ) : (
                     readBody
                   )}
@@ -372,10 +379,6 @@ export function ProjectDetail() {
 function PublicSection({ info }: { info: PublicInfo }) {
   return (
     <>
-      <h2 className="project-section-title">
-        프로젝트 소개{" "}
-        <span className="project-section-note">홈페이지 공개</span>
-      </h2>
       <section className="project-public notion-body section-gap">
         {info.headline.length > 0 && (
           <div className="project-public-headline">
