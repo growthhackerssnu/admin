@@ -126,6 +126,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 | `people_directory` | 노션 People DB에서 동기화한 "신뢰 이메일" 원장. 가입 시 본인 확인용 | portal | portal, dh, hr 백엔드 | 이메일, 기수, 이름, 전화번호(`phone`. dh가 대외협력 메일의 팀장 연락처로 읽는다) |
 | `signup_requests` | 가입 신청 + OTP 상태. 수명이 짧은 레코드 | portal | portal | 이메일, OTP 해시 |
 | `member_events` | 회원 활동 기록(페이지 조회·성공한 저장 요청). 마스터만 회원 관리에서 본다. 180일 지난 행은 매일 지운다(§8 "삭제하지 않는다"의 예외) | portal | portal(마스터) | 회원별 접속 경로·시각 |
+| `member_preferences` | 회원별 화면 설정 JSON(라이트·다크, 장식 테마). 폰·컴퓨터에서 같게 보이도록 계정에 둔다(`/api/v1/me/preferences`) | portal | portal | — |
 | `app_settings` | 앱 전체 설정 한 줄씩(key → JSON). 지금은 `birthday-override`(마스터가 켠 생일 테마) | hr(생일 API) | hr | — |
 | `idempotency_keys` | portal 쓰기 API의 멱등성 키 (§4.1) | portal | portal | — |
 
