@@ -511,7 +511,8 @@ function ProjectTable({ title, rows, item }: { title: string; rows: Row[]; item?
 const typeChip: Record<ContractType, string> = { regular: "정규", vacation: "방학", side: "사이드" };
 
 // status: 입금 칸에 넣을 조작(ReceiptControl). 없으면 상태 칩만. readOnly면 눌러도 열리지 않는다(프로젝트 페이지의 예산 현황).
-export function ProjectRow({ row, status, readOnly }: { row: Row; status?: ReactNode; readOnly?: boolean }) {
+// noName: 프로젝트 페이지(예산 현황)처럼 제목에 이미 이름·분기·설명이 있는 곳에서는 이름 칸을 뺀다.
+export function ProjectRow({ row, status, readOnly, noName }: { row: Row; status?: ReactNode; readOnly?: boolean; noName?: boolean }) {
   const { data } = useNut();
   const { contract, team, project } = row;
   const canEdit = data.viewer.canEdit;
@@ -521,7 +522,7 @@ export function ProjectRow({ row, status, readOnly }: { row: Row; status?: React
   const type = contract?.type ?? project?.draft?.type;
   const cells = (
     <>
-      <span className="nut-proj-row__name" role="cell">
+      {!noName && <span className="nut-proj-row__name" role="cell">
         <strong>{row.company}</strong>
         <span className="nut-proj-row__chips">
           <span className="nut-card-chip">{row.quarter.replace(/ Side$/i, "")}</span>
@@ -531,7 +532,7 @@ export function ProjectRow({ row, status, readOnly }: { row: Row; status?: React
           {project?.status === "cancelled" && <Tag color="red">무산</Tag>}
         </span>
         {row.subtitle && <small>{row.subtitle}</small>}
-      </span>
+      </span>}
       <span className="nut-proj-row__amount" role="cell">
         {contract && contract.supply > 0 ? (
           <>
@@ -585,7 +586,7 @@ export function ProjectRow({ row, status, readOnly }: { row: Row; status?: React
       </span>
     </>
   );
-  const className = ["nut-proj-row", contract?.status === "cancelled" && "nut-contracts__cancelled"]
+  const className = ["nut-proj-row", noName && "nut-proj-row--noname", contract?.status === "cancelled" && "nut-contracts__cancelled"]
     .filter(Boolean)
     .join(" ");
   // 줄 어디를 눌러도 편집기가 열린다(모바일에서 옆으로 밀어 버튼을 찾지 않게).
@@ -651,7 +652,9 @@ export function EditorBody({
   onClose,
   shown,
   onReceipt,
+  meta = true,
 }: {
+  meta?: boolean;
   project?: ProjectSuggestion;
   contract?: ProjectContract;
   unlinkedTeams: AccountingSummary[];
@@ -664,7 +667,7 @@ export function EditorBody({
   const team = project && data.accountingSummaries.find((row) => row.pastProjectId === project.id);
   return (
         <div className="flex flex-col gap-4">
-          {project && (
+          {project && meta && (
             <p className="nut-editor__meta">
               <ProjectMeta project={project} />
               {projectSubtitle(project) && <small>{projectSubtitle(project)}</small>}
@@ -1011,20 +1014,19 @@ function FinanceForm({
           <Input value={value.name} onChange={(event) => set({ name: event.target.value })} />
         </label>
       )}
-      <label className="nut-inline-form__wide nut-inline-form__switch">
-        <span>
-          내부 프로젝트 · 받는 돈 없음
-        </span>
-        <Switch checked={internal} onCheckedChange={(next) => set({ internal: next })} />
-      </label>
-      {!internal && (
-        <label className="nut-inline-form__wide nut-inline-form__switch">
-          <span>
-            {PERSONAL_CHIP}
-          </span>
-          <Switch checked={personal} onCheckedChange={(next) => set({ personal: next })} />
+      {/* 스위치는 이름 바로 옆에(줄 끝으로 밀지 않는다), 둘을 한 줄에. */}
+      <div className="nut-inline-form__wide nut-inline-form__toggles">
+        <label className="nut-inline-form__switch">
+          <span>받는 돈 없는 내부 프로젝트</span>
+          <Switch checked={internal} onCheckedChange={(next) => set({ internal: next })} />
         </label>
-      )}
+        {!internal && (
+          <label className="nut-inline-form__switch">
+            <span>법인화 전 개인 계약</span>
+            <Switch checked={personal} onCheckedChange={(next) => set({ personal: next })} />
+          </label>
+        )}
+      </div>
       {internal ? null : personal ? (
         <>
           <label>
