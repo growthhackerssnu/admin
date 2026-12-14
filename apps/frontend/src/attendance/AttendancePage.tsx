@@ -166,6 +166,7 @@ export default function AttendancePage() {
               />
             )}
             <Button
+              type="text"
               icon={<Settings size={14} aria-hidden />}
               onClick={() => setRulesOpen(true)}
             >

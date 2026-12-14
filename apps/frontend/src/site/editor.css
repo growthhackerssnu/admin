@@ -132,6 +132,9 @@
 .pr-post__text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ds-type-body-1); font-weight: 600; color: var(--ds-text-strong); }
 .pr-post__text small { font-size: var(--ds-type-caption); color: var(--ds-gray-600); font-variant-numeric: tabular-nums; }
 .pr-post--faq .pr-post__open { padding-block: var(--ds-space-4); }
+/* 공개본과 다른 글: 날짜 옆 작은 글자(배지 상자 없이 브랜드 색 글자만). */
+.pr-post__state { margin-left: var(--ds-space-2); color: var(--ds-link); font-weight: 600; }
+.pr-publish-others { margin: var(--ds-space-2) 0 0; padding-left: 1.2em; }
 .pr-post__action { opacity: 0; transition: opacity 0.15s ease; }
 .pr-post:is(:hover, :focus-within) .pr-post__action { opacity: 1; }
 @media (hover: none) { .pr-post__action { opacity: 1; } }

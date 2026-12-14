@@ -153,13 +153,13 @@ export function QueueAssignmentSettings({
                 onChange={(event) => changeInput({ ...input, perMemberCount: Number(event.target.value) })}
               />
             </Field>
-            <span>
-              {!input.memberIds.length
-                ? "표에서 배정할 팀원을 고르세요"
-                : insufficientQueue
+            {input.memberIds.length > 0 && (
+              <span>
+                {insufficientQueue
                   ? <>배정 가능 <LiveNumber value={summary.assignable} unit="건" /> · 요청 {requestedCount}건</>
                   : `${input.memberIds.length}명 · 총 ${requestedCount}건`}
-            </span>
+              </span>
+            )}
             <Button
               variant={preview ? "outline" : "default"}
               disabled={busy || !input.memberIds.length || input.perMemberCount < 1 || insufficientQueue}

@@ -30,9 +30,11 @@ import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { useSession } from "../lib/useSession";
 import {
   fetchSite,
+  publishSite,
   saveSite,
 } from "./api";
 import {
+  describeChanges,
   EMPTY_CONTENT,
   projectsFromRecords,
   SITE_PAGES,
@@ -101,6 +103,9 @@ export default function SiteEditor() {
   const [whitepapers, setWhitepapers] = useState<WhitepaperOption[]>([]);
   const [savedAt, setSavedAt] = useState<string>();
   const [draftPending, setDraftPending] = useState(false);
+  // 지금 ghsnu.com에 공개된 내용(공지·FAQ 목록의 '공개 전' 표시와 발행 확인에 쓴다)과 바로 공개할 수 있는지(관리자·PR 팀장).
+  const [published, setPublished] = useState<SiteContent | null>(null);
+  const [canPublish, setCanPublish] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -140,6 +145,8 @@ export default function SiteEditor() {
         setWhitepapers(saved.whitepapers);
         setSavedAt(saved.updatedAt);
         setDraftPending(saved.draft.pending);
+        setPublished(saved.published.content);
+        setCanPublish(saved.canPublish);
       },
       (err: Error) => setError(err.message),
     );
@@ -237,6 +244,54 @@ export default function SiteEditor() {
     }
   }
 
+  // 공지·FAQ 글쓰기 화면의 '발행': 이 글을 넣은 내용을 저장하고, 관리자·PR 팀장이면 바로 공개한다.
+  // 다른 사람은 저장까지만 — PR 팀장이 페이지 변경 승인에서 공개한다. 공개는 초안 전체 단위라,
+  // 이 글 말고도 공개 전 변경이 있으면 무엇이 같이 나가는지 보여 주고 묻는다.
+  async function publishPost(next: SiteContent, label: string): Promise<boolean> {
+    if (canPublish && published) {
+      const others = describeChanges({ content: next, publicProjects: records }, { content: published, publicProjects: records }).filter(
+        (line) => !line.endsWith(`: ${label}`),
+      );
+      if (
+        others.length &&
+        !(await confirm({
+          title: "공개 전 변경도 같이 공개돼요",
+          description: (
+            <ul className="pr-publish-others">
+              {others.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          ),
+          okText: "같이 발행",
+        }))
+      )
+        return false;
+    }
+    setContent(next);
+    try {
+      const saved = await saveSite(next, recordsDirty ? records : undefined);
+      setSavedAt(saved.updatedAt);
+      setLists(saved);
+      setRecords(saved.publicProjects);
+      setRecordsDirty(false);
+      setDirty(false);
+      setDraftPending(saved.draft.pending);
+      if (!canPublish) {
+        toast.success("저장했어요. PR 팀장이 승인하면 홈페이지에 올라가요.");
+        return true;
+      }
+      if (saved.draft.pending) await publishSite();
+      setDraftPending(false);
+      setPublished(saved.content);
+      toast.success("발행했어요. ghsnu.com에 올라갔어요.");
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "발행하지 못했어요.");
+      return false;
+    }
+  }
+
   const edit = (next: SiteContent) => {
     setContent(next);
     setDirty(true);
@@ -310,12 +365,12 @@ export default function SiteEditor() {
             </TabBar>
             {tab === "announcements" && (
               <div className="pr-editor__tab">
-                <AnnouncementsEditor content={content} onChange={edit} />
+                <AnnouncementsEditor content={content} onChange={edit} published={published} canPublish={canPublish} onPublish={publishPost} />
               </div>
             )}
             {tab === "faq" && (
               <div className="pr-editor__tab">
-                <FaqEditor content={content} onChange={edit} />
+                <FaqEditor content={content} onChange={edit} published={published} canPublish={canPublish} onPublish={publishPost} />
               </div>
             )}
             {tab === "files" && (

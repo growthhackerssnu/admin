@@ -52,20 +52,24 @@ function BodyField({ html, version, onChange }: { html: string; version: string;
 
 // 공지·FAQ 글쓰기 화면: 블로그 글쓰기처럼 화면 전체를 쓰고, 가운데 한 줄(읽기 좋은 폭)에 커버 · 큰 제목 · 날짜 · 본문만 둔다.
 // 상자·취소/적용 버튼 없이, 쓰는 그대로 목록에 들어간다(닫을 때 반영. 제목이 비어 있으면 새 글은 버린다).
-// 위 줄은 ← 돌아가기와 휴지통뿐. 실제 공개는 페이지 머리의 '저장' → 페이지 변경 승인에서.
+// 위 줄은 ← 돌아가기, 휴지통, 발행. 발행은 관리자·PR 팀장이면 바로 ghsnu.com에 공개하고,
+// 다른 PR팀은 '승인 요청'(저장 → PR 팀장이 페이지 변경 승인에서 공개).
 function Writer({
   open,
   backLabel,
   onClose,
   onDelete,
+  publish,
   children,
 }: {
   open: boolean;
   backLabel: string;
   onClose: () => void;
   onDelete?: () => void;
+  publish: { label: string; disabled: boolean; run: () => Promise<void> };
   children: ReactNode;
 }) {
+  const [publishing, setPublishing] = useState(false);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="pr-writer" showCloseButton={false} aria-describedby={undefined}>
@@ -80,6 +84,17 @@ function Writer({
               <Button type="text" danger aria-label="삭제" title="삭제" icon={<Trash2 size={16} />} />
             </ConfirmDialog>
           )}
+          <Button
+            type="primary"
+            disabled={publish.disabled}
+            loading={publishing}
+            onClick={() => {
+              setPublishing(true);
+              void publish.run().finally(() => setPublishing(false));
+            }}
+          >
+            {publish.label}
+          </Button>
         </header>
         <div className="pr-writer__scroll">
           <article className="pr-writer__page">{children}</article>
@@ -158,9 +173,32 @@ function AnnouncementWriter({ item, setItem }: { item: Announcement; setItem: Di
   );
 }
 
+type PublishProps = {
+  /** 지금 ghsnu.com에 공개된 내용. 목록에서 '공개 전' 표시에 쓴다. */
+  published: SiteContent | null;
+  canPublish: boolean;
+  /** 이 내용을 저장(+ 권한이 있으면 공개)한다. 성공하면 true. label은 이 글 제목(확인 창에서 이 글을 뺀 변경만 보이려고). */
+  onPublish: (next: SiteContent, label: string) => Promise<boolean>;
+};
+
+/** 공개본과 다른 글(새 글·고친 글)에 붙는 작은 표시. */
+function Unpublished({ show }: { show: boolean }) {
+  return show ? <span className="pr-post__state">공개 전</span> : null;
+}
+const sameItem = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 // 공지 목록: 블로그 글 목록처럼 썸네일 · 제목 · 날짜. 줄을 누르면 글쓰기 화면, 휴지통은 마우스를 올릴 때만.
-export function AnnouncementsEditor({ content, onChange }: { content: SiteContent; onChange: (content: SiteContent) => void }) {
+export function AnnouncementsEditor({
+  content,
+  onChange,
+  published,
+  canPublish,
+  onPublish,
+}: { content: SiteContent; onChange: (content: SiteContent) => void } & PublishProps) {
   const boards = content.boards ?? EMPTY_BOARDS;
+  const live = new Map((published?.boards?.announcements ?? []).map((a) => [a.id, a]));
+  const withEditing = (item: Announcement) =>
+    [...boards.announcements.filter((a) => a.id !== item.id), item].sort((a, b) => b.date.localeCompare(a.date));
   const [editing, setEditing] = useState<Announcement | null>(null);
   const set = (announcements: Announcement[]) => onChange({ ...content, boards: { ...boards, announcements } });
   const remove = (id: string) => set(boards.announcements.filter((x) => x.id !== id));
@@ -196,7 +234,10 @@ export function AnnouncementsEditor({ content, onChange }: { content: SiteConten
                 <span className="pr-post__thumb">{a.thumbnail ? <img src={a.thumbnail} alt="" /> : <FileText size={18} aria-hidden />}</span>
                 <span className="pr-post__text">
                   <strong>{a.title || "(제목 없음)"}</strong>
-                  <small>{a.date.replaceAll("-", ".")}</small>
+                  <small>
+                    {a.date.replaceAll("-", ".")}
+                    <Unpublished show={!!published && !sameItem(live.get(a.id), a)} />
+                  </small>
                 </span>
               </button>
               <ConfirmDialog title="이 공지를 지울까요? 저장해야 반영돼요." okText="삭제" danger onConfirm={() => remove(a.id)}>
@@ -210,6 +251,14 @@ export function AnnouncementsEditor({ content, onChange }: { content: SiteConten
         open={!!editing}
         backLabel="공지"
         onClose={close}
+        publish={{
+          label: canPublish ? "발행" : "승인 요청",
+          disabled: !editing?.title.trim() || !editing?.date,
+          run: async () => {
+            if (!editing) return;
+            if (await onPublish({ ...content, boards: { ...boards, announcements: withEditing(editing) } }, editing.title)) setEditing(null);
+          },
+        }}
         onDelete={
           existing
             ? () => {
@@ -226,8 +275,17 @@ export function AnnouncementsEditor({ content, onChange }: { content: SiteConten
 }
 
 // FAQ 목록: 질문 줄. 줄을 누르면 글쓰기 화면, 순서 바꾸기·휴지통은 마우스를 올릴 때만.
-export function FaqEditor({ content, onChange }: { content: SiteContent; onChange: (content: SiteContent) => void }) {
+export function FaqEditor({
+  content,
+  onChange,
+  published,
+  canPublish,
+  onPublish,
+}: { content: SiteContent; onChange: (content: SiteContent) => void } & PublishProps) {
   const boards = content.boards ?? EMPTY_BOARDS;
+  const live = new Map((published?.boards?.faq ?? []).map((f) => [f.id, f]));
+  const withEditing = (item: FaqItem) =>
+    boards.faq.some((f) => f.id === item.id) ? boards.faq.map((f) => (f.id === item.id ? item : f)) : [...boards.faq, item];
   const [editing, setEditing] = useState<FaqItem | null>(null);
   const set = (faq: FaqItem[]) => onChange({ ...content, boards: { ...boards, faq } });
   const remove = (id: string) => set(boards.faq.filter((x) => x.id !== id));
@@ -264,6 +322,11 @@ export function FaqEditor({ content, onChange }: { content: SiteContent; onChang
               <button type="button" className="pr-post__open" onClick={() => setEditing(f)}>
                 <span className="pr-post__text">
                   <strong>{f.question || "(질문 없음)"}</strong>
+                  {published && !sameItem(live.get(f.id), f) && (
+                    <small>
+                      <Unpublished show />
+                    </small>
+                  )}
                 </span>
               </button>
               <Button className="pr-post__action" type="text" aria-label="위로" title="위로" disabled={i === 0} icon={<ArrowUp size={14} />} onClick={() => move(i, -1)} />
@@ -279,6 +342,14 @@ export function FaqEditor({ content, onChange }: { content: SiteContent; onChang
         open={!!editing}
         backLabel="FAQ"
         onClose={close}
+        publish={{
+          label: canPublish ? "발행" : "승인 요청",
+          disabled: !editing?.question.trim(),
+          run: async () => {
+            if (!editing) return;
+            if (await onPublish({ ...content, boards: { ...boards, faq: withEditing(editing) } }, editing.question)) setEditing(null);
+          },
+        }}
         onDelete={
           existing
             ? () => {
