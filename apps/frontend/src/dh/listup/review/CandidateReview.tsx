@@ -1,6 +1,7 @@
 import { formatStamp } from "@/lib/date";
 import { Pencil } from "lucide-react";
 import { PersonName } from "@/components/ui/person-avatar";
+import { CompanyName } from "@/components/ui/company-logo";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -275,7 +276,7 @@ export function CandidateReview({
     >
       <header className="rv-drawer-head">
         <div>
-          <h2>{candidate.name}</h2>
+          <h2><CompanyName className="company-name--title" name={candidate.name} domain={candidate.website} size={28} /></h2>
           <p>{candidate.summary}</p>
           <p className="rv-current-state">
             {reviewLabels[candidate.reviewStatus]} ·{" "}

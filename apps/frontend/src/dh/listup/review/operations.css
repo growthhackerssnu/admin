@@ -13,7 +13,6 @@
 /* 알림·빈 상태 한 줄은 상자 없이 글자로만 둔다. */
 .uw-ops-notice { margin: 0 0 var(--layout-field-gap); color: var(--ds-gray-800); }
 .uw-ops-error { margin: var(--layout-field-gap) 0 0; color: var(--destructive); }
-.uw-ops-link { margin: var(--layout-field-gap) 0 0; }
 
 /* 수주 분기 */
 .uw-ops-current-quarter { margin-block: var(--layout-field-gap); color: var(--ds-text-strong); }
@@ -104,7 +103,7 @@
 .uw-excluded-list { list-style: none; margin: var(--layout-field-gap) 0 0; padding: 0; border-top: 1px solid var(--border); }
 .uw-excluded-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--layout-inset); padding-block: var(--layout-control-gap); border-bottom: 1px solid var(--border); }
 .uw-excluded-list li > div { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; overflow-wrap: anywhere; }
-.uw-excluded-list span { color: var(--ds-text-strong); font-size: var(--ds-type-caption); }
+.uw-excluded-list li > div > span { color: var(--ds-text-strong); font-size: var(--ds-type-caption); }
 .uw-excluded-list small { color: var(--ds-gray-700); }
 
 /* 대협 설정 > 자동 제외된 기업 탭 머리 */
@@ -132,7 +131,7 @@
 .uw-valve > button { align-self: flex-start; }
 
 /* 검토 큐와 배정: 팀원별 배정 표(다른 표와 같은 WorkspaceTable). 위 숫자들과 띄운다. */
-.uw-ops-member-stats-wrap { margin-top: var(--ds-space-8, 32px); }
+.uw-ops-member-stats-wrap { margin-top: var(--layout-group-gap); }
 /* 숫자 칸은 모두 같은 폭에 가운데 정렬 — 긴 머리글(이번 분기 발송)만 튀지 않게. */
 .uw-ops-member-stats table { table-layout: fixed; width: 100%; }
 .uw-ops-member-stats th:has(span.uw-num) { width: 11%; }
@@ -141,7 +140,7 @@
 .uw-ops-member-stats td.uw-num { text-align: center; font-variant-numeric: tabular-nums; }
 .uw-ops-member-stats input[type="checkbox"] { display: block; margin: 0; accent-color: var(--ds-action-primary); width: var(--ds-space-4); height: var(--ds-space-4); cursor: pointer; }
 .uw-ops-cohort { color: var(--ds-gray-700); }
-.uw-ops-assign { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--layout-control-gap) var(--layout-group-gap); margin-top: var(--layout-group-gap); }
+.uw-ops-assign { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--layout-control-gap) var(--layout-group-gap); margin-top: var(--ds-space-8); }
 .uw-ops-assign [data-slot="field"] { width: auto; align-items: center; }
 .uw-ops-assign input[type="number"] { width: 80px; }
 .uw-ops-assign > span { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }

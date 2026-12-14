@@ -11,6 +11,7 @@ import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { WorkspaceError } from "@/components/ui/workspace-error";
+import { CompanyLogo } from "@/components/ui/company-logo";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
 import { SeasonPicker, GoalCard, SalesTabs } from "./SalesParts";
 import { meetingLabel, salesPath } from "./salesApi";
@@ -68,7 +69,10 @@ export function SalesHome() {
                       <strong>{d.getDate()}</strong>
                     </div>
                     <div className="sales-meeting-body">
-                      <strong className="sales-ellipsis" title={m.company.name}>{m.company.name} · {meetingLabel(m.occurredAt).split(" ").pop()}</strong>
+                      <strong className="sales-meeting-company" title={m.company.name}>
+                        <CompanyLogo name={m.company.name} size={20} />
+                        <span className="sales-ellipsis">{m.company.name} · {meetingLabel(m.occurredAt).split(" ").pop()}</span>
+                      </strong>
                       <span className="sales-muted">{m.attendees.length ? `${m.attendees[0]}${m.attendees.length > 1 ? ` 외 ${m.attendees.length - 1}명` : ""}` : (m.owner ?? "참석자 미정")}</span>
                       <span className="sales-when" data-tone={m.researcher ? "success" : "danger"}>{m.researcher ? `사전조사 ${m.researcher}` : "사전조사 담당자 없음"}</span>
                     </div>

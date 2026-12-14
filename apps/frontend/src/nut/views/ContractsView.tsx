@@ -96,7 +96,6 @@ export const rulePeriod = (type: ContractType, periodId: string) =>
 const periodEndOf = (periodId: string) => `${periodId.slice(0, 4)}-${periodId.endsWith("1h") ? "06-30" : "12-31"}`;
 const periodStartOf = (periodId: string) => `${periodId.slice(0, 4)}-${periodId.endsWith("1h") ? "01-01" : "07-01"}`;
 // 부가세 과세기간(1기 1–6월, 2기 7–12월).
-const vatTerm = (date: string) => `${date.slice(0, 4)}년 ${Number(date.slice(5, 7)) <= 6 ? 1 : 2}기`;
 // "2027-1h" → "2027-1"(반기 이름이 없을 때).
 const shortPeriod = (periodId: string) => periodId.replace("h", "");
 
@@ -361,7 +360,6 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
       {unlinkedTeams.length > 0 && (
         <TeamColumn
           title="팀 지원비 · 프로젝트 연결 필요"
-          intro="프로젝트 없이 만들었거나 이 반기 분기 밖 프로젝트에 이은 팀 지원비예요. 프로젝트를 고르면 위 프로젝트 줄로 옮겨져요."
           teams={unlinkedTeams}
           projects={projects.list ?? []}
         />
@@ -369,13 +367,10 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
 
       <TeamColumn
         title="운영팀 지원비"
-        intro="프로젝트와 상관없는 팀이에요. 사용 내역은 거래 내역에서 기록할 때 팀을 고르면 여기에 모여요. 팀을 안 고른 지원비 거래는 거래 내역에 ‘팀 미지정’으로 표시돼요."
         teams={opsTeams}
         projects={[]}
         addable
       />
-
-      <Rules />
 
       {/* 줄이 없는(프로젝트에 안 이은) 금액만 옆 패널로 연다. 줄이 있으면 줄 아래에 펼친다. */}
       <Editor
@@ -538,11 +533,6 @@ export function ProjectRow({ row, status, readOnly, noName }: { row: Row; status
         {contract && contract.supply > 0 ? (
           <>
             <b><LiveNumber>{money(contract.total)}</LiveNumber></b>
-            <small>
-              {contract.personal
-                ? `계약 ${money(contract.supply)}의 학회 몫`
-                : `공급가액 ${money(contract.supply)} + 부가세`}
-            </small>
           </>
         ) : (
           <span className="nut-hint">—</span>
@@ -783,7 +773,6 @@ function LinkExistingTeam({ project, teams }: { project: ProjectSuggestion; team
             <Button type="text" size="small" aria-label="지우기" title="지우기" icon={<X size={14} aria-hidden />} onClick={() => setPicked(undefined)} />
           )}
         </span>
-        <small>예산과 사용 내역이 이미 있는 팀이면 새로 만들지 말고 이으세요.</small>
       </label>
       <div className="nut-form-actions">
         <span className="nut-spacer" />
@@ -833,10 +822,6 @@ function UnlinkedContracts({
       <header className="nut-panel__head">
         <div>
           <h2 id="unlinked-contracts">프로젝트 연결 필요</h2>
-          <p className="nut-panel__sub">
-            프로젝트 없이 적었거나 이 반기 분기 밖 프로젝트에 이은 금액이에요.
-            계산에는 그대로 들어가요. 프로젝트를 고르면 위 목록으로 옮겨져요.
-          </p>
         </div>
       </header>
       <div className="nut-accounts__table-wrap">
@@ -868,7 +853,6 @@ function UnlinkedContracts({
                   </small>
                 </th>
                 <td>
-                  {row.pastProjectId && <small>이 반기 분기 밖 프로젝트</small>}
                   {data.viewer.canEdit ? (
                     <LabelSelect
                       size="small"
@@ -904,8 +888,8 @@ function UnlinkedContracts({
   );
 }
 
-// 학회 몫(%)과 원천징수율. 반기와 상관없이 하나다.
-function Rules() {
+// 학회 몫(%)과 원천징수율. 반기와 상관없이 하나다. NUT 설정 탭에 둔다.
+export function ContractRules() {
   const { data, run } = useNut();
   const rules = data.contractRules;
   const save = (key: string, current: number) => (value: number | null) => {
@@ -935,13 +919,6 @@ function Rules() {
       <header className="nut-panel__head">
         <div>
           <h2 id="contract-rules">배분 규칙</h2>
-          <p className="nut-panel__sub">
-            학회 몫을 뺀 나머지는 팀원 용역비(사업소득)로 주고 원천징수해요.
-            원천징수율은 소득세 3% + 지방소득세 0.3%이고, 2027년 지급분부터
-            2.2%로 내리는 세법 개정안이 있어요 — 통과되면 고치세요.
-            법인화 전(26-3Q까지) 개인 계약은 기업이 팀원마다 3.3%를 떼고 줬고,
-            학회는 남은 돈의 절반을 받았어요(부가세·원천세 없음).
-          </p>
         </div>
       </header>
       <div className="nut-contracts__rules">
@@ -1016,7 +993,6 @@ function FinanceForm({
   const periodName = (id: string) => data.periods.find((item) => item.id === id)?.label ?? shortPeriod(id);
   // 부가세가 잡히는 과세기간: 서버가 계산한 공급시기(입금일 → 입금 반기 말). 새 금액은 규칙 반기 말.
   const landing = contract?.receiptPeriodId ?? rulePeriod(value.type, periodId);
-  const vatDate = contract?.installments[0]?.date ?? periodEndOf(landing);
   const paidOn = contract?.receiptSource === "received" ? contract.installments[0]?.date : contract?.receivedOnInput;
   const can = contract ? movable(contract, periodId) : "no";
   const members = (
@@ -1109,12 +1085,6 @@ function FinanceForm({
               )
             )}
           </div>
-          {!personal && value.supplyAmount > 0 && (
-            <small>
-              부가세 {money(Math.round(value.supplyAmount * 0.1))}은 {vatTerm(vatDate)} 부가세에 잡혀요
-              {contract?.receivedOnInput || contract?.receiptSource === "received" ? "(입금일 기준)" : `(${periodName(landing)} 입금 기준)`}.
-            </small>
-          )}
         </div>
       )}
 

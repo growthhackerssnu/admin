@@ -105,20 +105,26 @@
   white-space: nowrap;
 }
 
-/* 평소에는 읽는 화면처럼(칸 테두리·바탕·×·화살표 없이), 마우스를 올리거나 고치는 중일 때만 편집 칸으로 보인다. */
+/* 평소에는 읽는 화면처럼(칸 테두리·바탕·×·화살표 없이), 그 칸 자체에 마우스를 올리거나 고치는 중일 때만 편집 칸으로 보인다.
+   줄(dd) 전체가 아니라 칸마다 따로: 분기 줄에 마우스만 지나가도 분기·정규/사이드가 한꺼번에 켜지지 않게. */
 .project-inline > dd :is([data-slot="input"], [data-slot="select-trigger"], .chip-picker__box, [data-slot="toggle-group"], [data-slot="toggle-group-item"]) {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-.project-inline > dd:not(:hover, :focus-within, :has(.chip-picker--open, [data-state="open"])) {
-  & :is([data-slot="input"], [data-slot="select-trigger"], .chip-picker__box, [data-slot="toggle-group"]) {
+.project-inline > dd {
+  & [data-slot="input"]:not(:hover, :focus),
+  & [data-slot="select-trigger"]:not(:hover, :focus-visible, [data-state="open"]),
+  & .chip-picker:not(:hover, :focus-within, .chip-picker--open) .chip-picker__box,
+  & [data-slot="toggle-group"]:not(:hover, :focus-within) {
     border-color: transparent;
     background: transparent;
     box-shadow: none;
   }
-  & [data-slot="select-trigger"] > svg,
-  & .chip-picker__remove,
-  & [data-slot="toggle-group-item"][data-state="off"] { display: none; }
-  & [data-slot="toggle-group-item"][data-state="on"] { background: transparent; box-shadow: none; }
-  & :is(input, .chip-picker__input)::placeholder { color: transparent; }
-  & .chip-picker__input { min-width: 0; flex-basis: 0; }
+  & [data-slot="select-trigger"]:not(:hover, :focus-visible, [data-state="open"]) > svg { display: none; }
+  & [data-slot="toggle-group"]:not(:hover, :focus-within) {
+    & [data-slot="toggle-group-item"][data-state="off"] { display: none; }
+    & [data-slot="toggle-group-item"][data-state="on"] { background: transparent; box-shadow: none; }
+  }
+  & [data-slot="input"]:not(:hover, :focus)::placeholder { color: transparent; }
+  & .chip-picker:not(:hover, :focus-within, .chip-picker--open) .chip-picker__input { min-width: 0; flex-basis: 0; }
+  & .chip-picker:not(:hover, :focus-within, .chip-picker--open) .chip-picker__input::placeholder { color: transparent; }
 }

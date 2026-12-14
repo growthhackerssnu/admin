@@ -164,7 +164,7 @@ export default function BudgetView() {
     <div className="nut-budget">
       <ProjectedBalance />
 
-      <section className="nut-panel nut-panel--framed" aria-labelledby="expense-budget">
+      <section className="nut-panel" aria-labelledby="expense-budget">
         <header className="nut-panel__head">
           <div>
             <h2 id="expense-budget">지출 예산</h2>
@@ -289,95 +289,100 @@ function ProjectedBalance() {
           </p>
         </div>
       </header>
-      <dl className="nut-balance__facts nut-projection">
-        <div>
-          <dt>예산안 기준 반기 말 잔액</dt>
-          <dd className={planned < 0 ? "nut-negative" : undefined}>
-            <LiveNumber>{money(planned)}</LiveNumber>
-          </dd>
-        </div>
-        {started && (
+      {/* 큰 숫자 둘은 왼쪽, 두 잔액의 차이·내역 표는 오른쪽(좁은 화면에선 아래). */}
+      <div className="nut-projection-layout">
+        <dl className="nut-balance__facts nut-projection">
           <div>
-            <dt>지금 기준 예상 잔액</dt>
-            <dd className={p.closing < 0 ? "nut-negative" : undefined}>
-              <LiveNumber>{money(p.closing)}</LiveNumber>
+            <dt>예산안 기준 반기 말 잔액</dt>
+            <dd className={planned < 0 ? "nut-negative" : undefined}>
+              <LiveNumber>{money(planned)}</LiveNumber>
             </dd>
           </div>
-        )}
-      </dl>
-      {started && (p.bridge?.length ?? 0) > 0 && (
-        // 두 잔액이 왜 다른지: 예산안 기준에서 출발해 한 줄씩 더하고 빼면 지금 기준 예상 잔액이 된다.
-        <dl className="nut-tax__lines nut-projection__lines" aria-label="두 잔액의 차이">
-          <div>
-            <dt>예산안 기준 잔액</dt>
-            <dd><LiveNumber>{money(planned)}</LiveNumber></dd>
-          </div>
-          {p.bridge!.map((item) => (
-            <div key={item.key}>
-              <dt>{item.amount > 0 ? "+ " : "− "}{item.label}</dt>
-              <dd className={item.amount < 0 ? "nut-negative" : "nut-positive"}>
-                <LiveNumber>{money(Math.abs(item.amount))}</LiveNumber>
+          {started && (
+            <div>
+              <dt>지금 기준 예상 잔액</dt>
+              <dd className={p.closing < 0 ? "nut-negative" : undefined}>
+                <LiveNumber>{money(p.closing)}</LiveNumber>
               </dd>
             </div>
-          ))}
-          <div className="nut-tax__sub">
-            <dt>지금 기준 예상 잔액</dt>
-            <dd className={p.closing < 0 ? "nut-negative" : undefined}>
-              <LiveNumber>{money(p.closing)}</LiveNumber>
-            </dd>
-          </div>
+          )}
         </dl>
-      )}
-      {started && (
-        <details className="nut-projection__how">
-          <summary>예상 잔액 내역</summary>
-        <dl className="nut-tax__lines nut-projection__lines">
-          <div>
-            <dt>지금 있는 돈</dt>
-            <dd><LiveNumber>{money(p.currentCash)}</LiveNumber></dd>
-          </div>
-          <div>
-            <dt>+ 들어올 돈</dt>
-            <dd><LiveNumber>{money(p.incomeToCome)}</LiveNumber></dd>
-          </div>
-          <div>
-            <dt>− 남은 예산</dt>
-            <dd><LiveNumber>{money(p.budgetRest)}</LiveNumber></dd>
-          </div>
-          {p.scheduled > 0 && (
-            <div>
-              <dt>− 정기 지출</dt>
-              <dd><LiveNumber>{money(p.scheduled)}</LiveNumber></dd>
-            </div>
+        <div className="nut-projection-layout__detail">
+          {started && (p.bridge?.length ?? 0) > 0 && (
+            // 두 잔액이 왜 다른지: 예산안 기준에서 출발해 한 줄씩 더하고 빼면 지금 기준 예상 잔액이 된다.
+            <dl className="nut-tax__lines nut-projection__lines" aria-label="두 잔액의 차이">
+              <div>
+                <dt>예산안 기준 잔액</dt>
+                <dd><LiveNumber>{money(planned)}</LiveNumber></dd>
+              </div>
+              {p.bridge!.map((item) => (
+                <div key={item.key}>
+                  <dt>{item.amount > 0 ? "+ " : "− "}{item.label}</dt>
+                  <dd className={item.amount < 0 ? "nut-negative" : "nut-positive"}>
+                    <LiveNumber>{money(Math.abs(item.amount))}</LiveNumber>
+                  </dd>
+                </div>
+              ))}
+              <div className="nut-tax__sub">
+                <dt>지금 기준 예상 잔액</dt>
+                <dd className={p.closing < 0 ? "nut-negative" : undefined}>
+                  <LiveNumber>{money(p.closing)}</LiveNumber>
+                </dd>
+              </div>
+            </dl>
           )}
-          {/* 예산에 부가세·용역비 줄이 있으면 남은 예산으로 이미 빠진다(여기서 또 빼지 않는다). */}
-          {p.contracts.toPay > 0 && !p.contracts.vatInBudget && (
-            <div>
-              <dt>− 프로젝트 부가세</dt>
-              <dd><LiveNumber>{money(p.contracts.vat)}</LiveNumber></dd>
-            </div>
+          {started && (
+            <details className="nut-projection__how">
+              <summary>예상 잔액 내역</summary>
+            <dl className="nut-tax__lines nut-projection__lines">
+              <div>
+                <dt>지금 있는 돈</dt>
+                <dd><LiveNumber>{money(p.currentCash)}</LiveNumber></dd>
+              </div>
+              <div>
+                <dt>+ 들어올 돈</dt>
+                <dd><LiveNumber>{money(p.incomeToCome)}</LiveNumber></dd>
+              </div>
+              <div>
+                <dt>− 남은 예산</dt>
+                <dd><LiveNumber>{money(p.budgetRest)}</LiveNumber></dd>
+              </div>
+              {p.scheduled > 0 && (
+                <div>
+                  <dt>− 정기 지출</dt>
+                  <dd><LiveNumber>{money(p.scheduled)}</LiveNumber></dd>
+                </div>
+              )}
+              {/* 예산에 부가세·용역비 줄이 있으면 남은 예산으로 이미 빠진다(여기서 또 빼지 않는다). */}
+              {p.contracts.toPay > 0 && !p.contracts.vatInBudget && (
+                <div>
+                  <dt>− 프로젝트 부가세</dt>
+                  <dd><LiveNumber>{money(p.contracts.vat)}</LiveNumber></dd>
+                </div>
+              )}
+              {p.contracts.toPay > 0 && !p.contracts.payoutInBudget && (
+                <div>
+                  <dt>− 프로젝트 용역비</dt>
+                  <dd><LiveNumber>{money(p.contracts.payout)}</LiveNumber></dd>
+                </div>
+              )}
+              {p.contracts.toPay > 0 && p.contracts.paidOut > 0 && (
+                <div>
+                  <dt>+ 프로젝트로 이미 나간 돈</dt>
+                  <dd><LiveNumber>{money(p.contracts.paidOut)}</LiveNumber></dd>
+                </div>
+              )}
+              <div className="nut-tax__sub">
+                <dt>예상 잔액</dt>
+                <dd className={p.closing < 0 ? "nut-negative" : undefined}>
+                  <LiveNumber>{money(p.closing)}</LiveNumber>
+                </dd>
+              </div>
+            </dl>
+            </details>
           )}
-          {p.contracts.toPay > 0 && !p.contracts.payoutInBudget && (
-            <div>
-              <dt>− 프로젝트 용역비</dt>
-              <dd><LiveNumber>{money(p.contracts.payout)}</LiveNumber></dd>
-            </div>
-          )}
-          {p.contracts.toPay > 0 && p.contracts.paidOut > 0 && (
-            <div>
-              <dt>+ 프로젝트로 이미 나간 돈</dt>
-              <dd><LiveNumber>{money(p.contracts.paidOut)}</LiveNumber></dd>
-            </div>
-          )}
-          <div className="nut-tax__sub">
-            <dt>예상 잔액</dt>
-            <dd className={p.closing < 0 ? "nut-negative" : undefined}>
-              <LiveNumber>{money(p.closing)}</LiveNumber>
-            </dd>
-          </div>
-        </dl>
-        </details>
-      )}
+        </div>
+      </div>
     </section>
   );
 }
@@ -1195,6 +1200,8 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
   const [dummyFor, setDummyFor] = useState<string | null>(null);
+  // 대분류 줄의 +로 그 밑에 중분류(수입 줄)를 더하는 중인 대분류 키.
+  const [addingTo, setAddingTo] = useState<string | null>(null);
   const lines = data.incomeLines;
   const actualOf = (line?: IncomeLine) => (line ? (actualByName.get(line.name) ?? 0) : 0);
   const sum = (list: IncomeLine[], pick: (line: IncomeLine) => number) => list.reduce((total, line) => total + pick(line), 0);
@@ -1218,11 +1225,12 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
       .filter((line) => !middles.some((middle) => middle.name === line.name))
       .map((line) => ({ name: line.name, label: line.name, line })),
   ];
-  const sections: Array<{ key: string; title: string; lines: IncomeLine[] }> = [
-    { key: "carry", title: "잔금", lines: carry },
+  // keyword: 대분류는 이름으로 나눈다(잔금·벌금·이자). 그 밑에 더할 때 이름에 없으면 뒤에 붙여 같은 대분류에 남게 한다.
+  const sections: Array<{ key: string; title: string; lines: IncomeLine[]; keyword?: string }> = [
+    { key: "carry", title: "잔금", lines: carry, keyword: "잔금" },
     { key: "project", title: "프로젝트 수입", lines: project },
-    { key: "fine", title: "벌금", lines: fine },
-    { key: "interest", title: "이자", lines: interest },
+    { key: "fine", title: "벌금", lines: fine, keyword: "벌금" },
+    { key: "interest", title: "이자", lines: interest, keyword: "이자" },
     { key: "other", title: "기타", lines: other },
   ];
   const toggle = (key: string) =>
@@ -1372,7 +1380,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
   ];
 
   return (
-    <section className="nut-panel nut-panel--framed" aria-labelledby="income-plan">
+    <section className="nut-panel" aria-labelledby="income-plan">
       <header className="nut-panel__head">
         <div>
           <h2 id="income-plan">수입 계획</h2>
@@ -1416,7 +1424,27 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
               actual: sum(section.lines, actualOf),
               toCome: sum(section.lines, toCome),
               toggleKey: section.key,
+              // 프로젝트 수입의 중분류는 학기·방학별로 정해져 있다(그 밑엔 더미 프로젝트를 더한다).
+              actions:
+                section.key !== "project" ? (
+                  <Button
+                    type="text"
+                    size="small"
+                    aria-label={`${section.title}에 중분류 추가`}
+                    title="중분류 추가"
+                    icon={<Plus size={14} aria-hidden />}
+                    onClick={() => {
+                      setAddingTo(section.key);
+                      if (collapsed.has(section.key)) toggle(section.key);
+                    }}
+                  />
+                ) : undefined,
             }),
+            addingTo === section.key && (
+              <div key={`${section.key}-add`} className="nut-tree__editor">
+                <IncomeForm keyword={section.keyword} onDone={() => setAddingTo(null)} />
+              </div>
+            ),
             open &&
               (section.key !== "project"
                 ? section.lines.flatMap((line) => lineRows(line, 1))
@@ -1595,11 +1623,14 @@ function DummyForm({
 function IncomeForm({
   line,
   presetName,
+  keyword,
   onDone,
 }: {
   line?: IncomeLine;
   // 프로젝트 수입 중분류처럼 이름이 정해진 줄을 처음 적을 때.
   presetName?: string;
+  // 대분류(잔금·벌금·이자) 밑에 더할 때: 이름에 이 말이 없으면 뒤에 붙인다.
+  keyword?: string;
   onDone: () => void;
 }) {
   const { data, run } = useNut();
@@ -1610,26 +1641,28 @@ function IncomeForm({
     closed: line?.closed ?? false,
     carryAuto: line?.carryAuto ?? false,
   });
-  const isCarry = value.name.includes("잔금");
+  const isCarry = value.name.includes("잔금") || keyword === "잔금";
   return (
     <form
       className="nut-inline-form"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (!value.name.trim()) return;
+        const typed = value.name.trim();
+        if (!typed) return;
+        const name = keyword && !typed.includes(keyword) ? `${typed} ${keyword}` : typed;
         const ok = await run(
           () =>
             incomeApi.save(data.period.id, {
               id: line?.id,
-              name: value.name.trim(),
+              name,
               budget: value.budget,
               note: value.note || null,
               closed: value.closed,
               ...(isCarry ? { carryAuto: value.carryAuto } : {}),
             }),
           line
-            ? `${value.name}을 고쳤어요.`
-            : `${value.name}을 추가했어요.`,
+            ? `${name}을 고쳤어요.`
+            : `${name}을 추가했어요.`,
         );
         if (ok) onDone();
       }}

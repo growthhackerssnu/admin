@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
@@ -26,7 +26,8 @@ export function WorkspaceCombobox({
 }: {
   id?: string;
   value: string;
-  options: { value: string; label: string; keywords?: string[] }[];
+  /** icon: 이름 앞에 붙는 작은 그림(기업 로고·사람 사진). 목록과 고른 값에 같이 보인다. */
+  options: { value: string; label: string; keywords?: string[]; icon?: ReactNode }[];
   onChange: (value: string) => void;
   disabled?: boolean;
   placeholder?: string;
@@ -50,7 +51,14 @@ export function WorkspaceCombobox({
           disabled={disabled}
           className="ds-combobox-trigger"
         >
-          <span>{selected?.label ?? placeholder}</span>
+          {selected?.icon ? (
+            <span className="ds-combobox-value">
+              {selected.icon}
+              <span>{selected.label}</span>
+            </span>
+          ) : (
+            <span>{selected?.label ?? placeholder}</span>
+          )}
           <ChevronsUpDown />
         </Button>
       </PopoverTrigger>
@@ -79,6 +87,7 @@ export function WorkspaceCombobox({
                     setOpen(false);
                   }}
                 >
+                  {option.icon}
                   <span>{option.label}</span>
                   {value === option.value && (
                     <Check aria-label="선택됨" className="ml-auto" />

@@ -54,6 +54,16 @@
 .nut-period-select .nut-select__trigger {
   width: auto;
 }
+/* 상자 없이 글자 + 화살표로만 보이는 드롭다운. 마우스를 올리거나 열었을 때만 옅은 바탕. */
+.nut-period-select .nut-select__trigger:not(:hover, :focus-visible, [data-state="open"]) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.nut-period-select .nut-select__trigger:is(:hover, [data-state="open"]) {
+  border-color: transparent;
+  background: var(--ds-surface-canvas);
+}
 .nut-past-banner {
   margin-bottom: var(--ds-space-4);
 }
@@ -68,9 +78,8 @@
   /* 구역은 제목 + 여백으로 나눈다. 안에 목록·표·입력 칸이 이미 선을 가지고 있어 바깥 카드를 두르면 상자가 겹친다. */
   min-width: 0;
 }
-/* 테두리를 남기는 것: 표·트리처럼 줄과 칸이 촘촘한 것(예산 트리. 출석은 2026-12-13 벗김), 가로로 넘기는 표, 팀별 카드(목록의 한 칸), 끌어 놓는 분기 묶음. */
+/* 테두리를 남기는 것: 표·트리처럼 줄과 칸이 촘촘한 것(예산 트리. 출석은 2026-12-13, 환급 계좌는 2026-12-14 벗김), 팀별 카드(목록의 한 칸), 끌어 놓는 분기 묶음. */
 .nut-panel--framed,
-.nut-accounts__table-wrap,
 .nut-panel.nut-proj-group {
   border: 1px solid var(--nut-line);
   border-radius: var(--radius);
@@ -322,6 +331,10 @@
 .nut-toolbar__search {
   flex: 1 1 240px;
   max-width: 360px;
+}
+/* 툴바에 검색만 있으면 줄 끝까지(환급 계좌). */
+.nut-toolbar__search:only-child {
+  max-width: none;
 }
 .nut-toolbar__select {
   width: 120px;
@@ -899,6 +912,16 @@ button.nut-tree__toggle:hover {
     flex: 1 1 100% !important;
     width: 100% !important;
   }
+  /* 지출/수입 토글과 날짜는 한 줄에: 토글은 제 폭, 날짜가 나머지. */
+  .nut-quick-add > [data-slot="toggle-group"] {
+    flex: none !important;
+    width: auto !important;
+  }
+  .nut-quick-add > .nut-quick-add__date {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0;
+  }
   .nut-entry-editor__fields,
 .nut-team__meters {
     grid-template-columns: minmax(0, 1fr);
@@ -1267,9 +1290,10 @@ button.nut-tree__toggle:hover {
 
 /* ---------- 환급 계좌 ---------- */
 .nut-accounts__table-wrap {
-  padding: 0;
   overflow-x: auto;
 }
+.nut-accounts__table :is(th, td):first-child { padding-inline-start: 0; }
+.nut-accounts__table :is(th, td):last-child { padding-inline-end: 0; }
 .nut-accounts__table {
   width: 100%;
   border-collapse: collapse;
@@ -1497,9 +1521,19 @@ button.nut-tree__toggle:hover {
   white-space: nowrap;
 }
 
-/* 예산 탭의 예상 잔액 */
+/* 예산 탭의 예상 잔액: 큰 숫자는 왼쪽, 세부 표는 오른쪽. */
 .nut-projection {
   padding-top: var(--ds-space-2);
+}
+.nut-projection-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: var(--layout-group-gap) var(--ds-space-8);
+  align-items: start;
+}
+.nut-projection-layout__detail > .nut-projection__lines:first-child { margin-top: 0; }
+@media (max-width: 899px) {
+  .nut-projection-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- 프로젝트 계약 ---------- */

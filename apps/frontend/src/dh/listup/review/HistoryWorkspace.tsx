@@ -1,4 +1,5 @@
 import { LoadingScreen } from "@/lib/LoadingScreen";
+import { CompanyName } from "@/components/ui/company-logo";
 import { useDhParams } from "@/dh/dhRoutes";
 import { LiveNumber } from "@/components/ui/live-number";
 import { PersonName } from "@/components/ui/person-avatar";
@@ -840,7 +841,7 @@ export function HistoryWorkspace({
                         aria-label={`${c.name} 이력 보기`}
                         onClick={() => openCompany(c.id)}
                       >
-                        <strong className="ds-table-primary">{c.name}</strong>
+                        <strong className="ds-table-primary"><CompanyName name={c.name} /></strong>
                         <span className="ds-table-secondary">
                           {c.description}
                         </span>

@@ -96,9 +96,10 @@ export function SalesRecontact() {
         {board && (
           <section className="sales-card sales-recontact" aria-label="재컨택할 곳">
             {!board.rehire.length && <p className="sales-empty">모두 이번 시즌 컨택이 있어요.</p>}
-            {groupByQuarter(board.rehire).map(([quarter, items]) => (
-              <div key={quarter} className="sales-recontact-group">
-                <h3>{quarter} <span>{items.length}</span></h3>
+            {/* 분기별로 접는다. 처음엔 가장 최근 분기만 펼친다. */}
+            {groupByQuarter(board.rehire).map(([quarter, items], index) => (
+              <details key={quarter} className="sales-recontact-group" open={index === 0}>
+                <summary><h3>{quarter} <span>{items.length}</span></h3></summary>
                 <div className="sales-recontact-grid">
                   {items.map((r) => (
                     <article key={r.company.id} className="sales-recontact-card">
@@ -116,7 +117,7 @@ export function SalesRecontact() {
                     </article>
                   ))}
                 </div>
-              </div>
+              </details>
             ))}
           </section>
         )}

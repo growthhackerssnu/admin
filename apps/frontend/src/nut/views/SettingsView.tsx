@@ -6,6 +6,7 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { budgetApi } from "../api";
 import { NumberInput, PlainSelect, money, useNut } from "../shared";
+import { ContractRules } from "./ContractsView";
 import type { BudgetNode, BudgetParameter, FinanceOverview } from "../types";
 
 // 설정: 예전 시트 '예산안'처럼 인원·단가를 바꾸면 그 값을 쓰는 예산이 바로 다시 계산된다.
@@ -215,6 +216,8 @@ export default function SettingsView() {
             </ul>
           </section>
         ))}
+
+      <ContractRules />
 
       {canEdit &&
         (adding ? (

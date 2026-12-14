@@ -121,6 +121,7 @@
 .sales-rehire__name small { font-size: var(--ds-type-caption); }
 .sales-lost { display: flex; justify-content: space-between; gap: var(--layout-label-gap); }
 .sales-meeting-body strong { max-width: 100%; }
+.sales-meeting-company { display: flex; align-items: center; gap: calc(var(--ds-space-1) * 1.5); min-width: 0; }
 
 .sales-filter { height: 30px; padding: 0 10px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); color: var(--ds-gray-700); font: inherit; font-size: var(--ds-type-caption); cursor: pointer; }
 .sales-filter[aria-pressed="true"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); font-weight: 600; }
@@ -327,6 +328,13 @@
 .sales-recontact > p { margin: 0 0 var(--layout-control-gap); }
 .sales-recontact-group { padding-top: var(--ds-space-4); }
 .sales-recontact-group h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--ds-text-strong); font-size: var(--ds-type-body-1, 15px); font-weight: 600; }
+.sales-recontact-group > summary { display: flex; align-items: center; gap: var(--ds-space-2); list-style: none; cursor: pointer; margin: 0 0 10px; }
+.sales-recontact-group > summary::-webkit-details-marker { display: none; }
+.sales-recontact-group > summary::before { content: ""; width: 0.45em; height: 0.45em; border-right: 2px solid var(--ds-gray-600); border-bottom: 2px solid var(--ds-gray-600); transform: rotate(-45deg); transition: transform 0.15s ease-in-out; }
+.sales-recontact-group[open] > summary::before { transform: rotate(45deg); }
+.sales-recontact-group:not([open]) > summary { margin-bottom: 0; }
+.sales-recontact-group > summary h3 { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .sales-recontact-group > summary::before { transition: none; } }
 .sales-recontact-group h3 span { color: var(--ds-gray-600); font-size: var(--ds-type-caption); font-weight: 500; }
 .sales-recontact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .sales-recontact-card { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius); background: var(--background); transition: border-color 120ms ease-out; }

@@ -19,13 +19,11 @@ type Term = "summer" | "regular";
 // 프로젝트 팀은 여기서 만들지 않는다(프로젝트 줄 편집기에서 적는다).
 export function TeamColumn({
   title,
-  intro,
   teams,
   projects,
   addable = false,
 }: {
   title: string;
-  intro?: string;
   teams: AccountingSummary[];
   // 이 반기 프로젝트 전부(연결 고르기용). 운영팀 칸은 빈 배열.
   projects: ProjectSuggestion[];
@@ -43,7 +41,6 @@ export function TeamColumn({
           </Button>
         )}
       </header>
-      {intro && <p className="nut-claims__intro">{intro}</p>}
       {adding && <TeamForm scope="team" term="" onDone={() => setAdding(false)} />}
       {teams.length === 0 && !adding ? (
         <p className="nut-empty">등록된 팀이 없어요.</p>

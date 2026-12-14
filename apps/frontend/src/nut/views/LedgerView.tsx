@@ -332,8 +332,8 @@ export default function LedgerView() {
       </div>
 
       <p className="nut-summary-line" aria-live="polite">
-        {filtering ? "찾은 거래" : "이번 반기 거래"} <LiveNumber value={filtered.length} unit="건" />{" "}
-        · 수입 <b><LiveNumber>{money(totals.income)}</LiveNumber></b> · 지출{" "}
+        {filtering && <>찾은 거래 <LiveNumber value={filtered.length} unit="건" /> · </>}
+        수입 <b><LiveNumber>{money(totals.income)}</LiveNumber></b> · 지출{" "}
         <b><LiveNumber>{money(totals.expense)}</LiveNumber></b>
         {filtering && (
           <Button

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { CompanyLogo } from "@/components/ui/company-logo";
 import { Textarea } from "@/components/ui/textarea";
 import { PersonSelect } from "@/components/ui/person-select";
 import type { Actor } from "./contracts";
@@ -111,7 +113,14 @@ export function HistoryProjectForm({
       <div className="hw-drawer-scroll">
         <Field>
           <FieldLabel htmlFor="hp-company">기업</FieldLabel>
-          <Input id="hp-company" disabled readOnly value={company?.name ?? ""} />
+          <InputGroup data-disabled="true">
+            {company?.name && (
+              <InputGroupAddon>
+                <CompanyLogo name={company.name} size={20} />
+              </InputGroupAddon>
+            )}
+            <InputGroupInput id="hp-company" disabled readOnly value={company?.name ?? ""} />
+          </InputGroup>
         </Field>
         <Field>
           <FieldLabel htmlFor="hp-title" required>
