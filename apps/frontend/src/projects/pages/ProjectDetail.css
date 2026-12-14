@@ -20,17 +20,17 @@
   border-radius: var(--radius);
 }
 
-/* "프로젝트 소개"·"백서" 구역 제목 */
-.project-section-title {
-  font-size: 1.125rem;
-  font-weight: 600;
-  margin: var(--ds-space-6) 0 var(--ds-space-2);
+/* 백서 본문: 누르면 편집. 평소에는 읽는 화면 그대로, 마우스를 올리면 옅은 바탕만(style.md 5). */
+.project-body-editable {
+  margin: 0 calc(-1 * var(--ds-space-3));
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-radius: var(--radius);
+  cursor: text;
+  transition: background-color 0.12s ease;
 }
-.project-section-note {
-  margin-left: var(--ds-space-2);
-  font-size: var(--ds-type-caption);
-  font-weight: 400;
-  color: var(--color-muted);
+.project-body-editable:hover,
+.project-body-editable:focus-visible {
+  background: color-mix(in srgb, var(--ds-gray-200) 50%, transparent);
 }
 
 /* 홈페이지 공개 소개·백서 본문·잠김 안내: 카드 없이 구역 제목 아래 바로 둔다(글을 상자에 가두지 않는다). */
