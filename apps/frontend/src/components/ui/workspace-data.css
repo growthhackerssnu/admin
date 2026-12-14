@@ -4,8 +4,9 @@
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
-  /* 선이 있는 표는 카드로 감싸지 않는다(style.md 3). 바깥 테두리 없이 줄 사이 가는 선만. */
-  background: var(--background);
+  /* 선이 있는 표는 카드로 감싸지 않는다(style.md 3). 바깥 테두리도 바탕색도 없이 줄 사이 가는 선만.
+     바탕을 깔면 페이지 위에 상자가 생기고, 맨 앞 글자가 그 상자 끝에 딱 붙어 보인다. 글자는 페이지 제목 줄에 맞춘다. */
+  background: transparent;
 }
 .ds-data-table-scroll:focus-visible {
   outline: 2px solid var(--ring);
@@ -62,7 +63,7 @@
   cursor: pointer;
 }
 .ds-data-table [data-slot="table-row"]:hover {
-  background: var(--ds-surface-canvas);
+  background: color-mix(in srgb, var(--ds-gray-200) 50%, transparent);
 }
 .ds-data-table [data-slot="table-row"][data-state="selected"] {
   background: var(--ds-surface-selected);
