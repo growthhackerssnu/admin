@@ -95,15 +95,15 @@ function Budget({ notionPageId }: { notionPageId: string }) {
     open: () => {},
   };
   return (
-    <div className="nut nut-contracts">
+    <div className="nut nut-contracts nut-budget">
       <div className="nut-proj-table" role="table" aria-label="예산 현황">
-        <div className="nut-proj-row nut-proj-row--head" role="row">
-          <span role="columnheader">프로젝트</span>
+        <div className="nut-proj-row nut-proj-row--head nut-proj-row--noname" role="row">
           <span role="columnheader">입금액</span>
           <span role="columnheader">입금</span>
-          <span role="columnheader">팀 지원비 · 기술 지원비</span>
+          <span role="columnheader">남은 지원비</span>
         </div>
         <ProjectRow
+          noName
           row={row}
           readOnly
           status={contract && data.viewer.canEdit ? <ReceiptControl contract={contract} periodId={data.period.id} onPick={(choice) => setReceipt(contract, choice)} /> : undefined}
@@ -112,7 +112,7 @@ function Budget({ notionPageId }: { notionPageId: string }) {
       {/* 고치는 칸은 총무·admin만(NUT에서도 줄을 눌러 여는 건 그들뿐이다). */}
       {data.viewer.canEdit && (
         <div className="nut-proj-inline">
-          <EditorBody project={project} unlinkedTeams={unlinkedTeams} onClose={() => {}} shown={(c) => c} onReceipt={setReceipt} />
+          <EditorBody meta={false} project={project} unlinkedTeams={unlinkedTeams} onClose={() => {}} shown={(c) => c} onReceipt={setReceipt} />
         </div>
       )}
     </div>

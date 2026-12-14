@@ -1585,12 +1585,24 @@ button.nut-tree__toggle:hover {
   flex: 1 1 100%;
   min-width: 0;
 }
+.nut-inline-form__toggles {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3) var(--ds-space-8);
+}
 .nut-inline-form label.nut-inline-form__switch {
+  flex: none;
   flex-direction: row;
   align-items: center;
-  justify-content: space-between;
   gap: var(--ds-space-3);
+  min-width: 0;
+  font-size: var(--ds-type-body-2);
+  font-weight: 500;
 }
+/* 좁은 편집 패널에서는 설정 목록처럼 한 줄에 하나, 스위치는 오른쪽 끝. */
+.nut-editor .nut-inline-form__toggles { flex-direction: column; }
+.nut-editor .nut-inline-form label.nut-inline-form__switch { justify-content: space-between; }
 .nut-inline-form__switch > span {
   display: flex;
   flex-direction: column;
@@ -2113,6 +2125,17 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .nut-proj-group__chevron { display: inline-block; align-self: center; flex: none; margin-right: 4px; color: var(--nut-muted); transition: rotate 0.15s ease; }
 .nut-proj-group:not([open]) .nut-proj-group__chevron { rotate: -90deg; }
 .nut-proj-inline { padding: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); background: color-mix(in srgb, var(--ds-gray-100) 50%, transparent); }
+/* 펼친 편집 칸 안의 양식은 상자로 다시 감싸지 않는다(상자 안 상자). */
+.nut-proj-inline .nut-inline-form { margin: 0; padding: 0; background: none; }
+/* 프로젝트 페이지 예산 현황: 색 바탕·카드 없이, 요약 줄 아래 가는 선 하나로 나눈다. */
+.nut-budget .nut-proj-row { padding-left: 0; padding-right: 0; }
+.nut-budget .nut-proj-row--head { border-top: 0; background: none; }
+.nut-budget .nut-proj-inline { margin-top: var(--layout-group-gap); padding: var(--layout-group-gap) 0 0; border-top: 1px solid var(--nut-line); background: none; }
+.nut-proj-row--noname { grid-template-columns: minmax(9rem, 1.3fr) minmax(8rem, 1fr) minmax(8rem, 1.2fr); }
+@media (max-width: 720px) {
+  .nut-proj-row--noname { grid-template-areas: "amount receipt" "team team"; }
+  .nut-proj-row--noname .nut-proj-row__team { align-items: stretch; text-align: left; }
+}
 
 /* 출석체크: 구역·입력 칸을 상자로 감싸지 않는다(기록·요약 표가 이미 줄을 가진다, 2026-12-13). */
 .nut-attendance .nut-inline-form {
