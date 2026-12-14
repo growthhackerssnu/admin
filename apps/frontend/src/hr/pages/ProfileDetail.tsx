@@ -259,7 +259,7 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
 
         {/* 휴대폰에선 라벨 위·값 아래로 쌓아 좁은 폭에서도 읽히게 한다(hr/theme.css) */}
         <dl className="hr-descriptions section-gap">
-          <dt>학과</dt>
+          <dt>학과/학번</dt>
           <dd>
             <InlineField
               editable={editable}
@@ -276,7 +276,7 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
                 />
               )}
             >
-              {shown.department.join(", ") || "-"}
+              {[shown.department.join(", "), person.studentId != null ? `${String(person.studentId).padStart(2, "0")}학번` : ""].filter(Boolean).join(" ") || "-"}
             </InlineField>
           </dd>
           <dt>직무 계열</dt>
