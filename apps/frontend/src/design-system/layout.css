@@ -70,6 +70,16 @@ body {
   align-items: center;
   gap: var(--layout-control-gap);
 }
+/* 제목 줄 오른쪽의 기간·시즌·기수 고르기는 상자 없이 글자 + 화살표만. 마우스를 올리거나 열었을 때만 옅은 바탕(모든 화면 같은 모양). */
+.app-shell-content .page-header__actions [data-slot="select-trigger"] {
+  width: auto;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.app-shell-content .page-header__actions [data-slot="select-trigger"]:is(:hover, [data-state="open"]) {
+  background: var(--ds-surface-canvas);
+}
 .app-shell-content .section-gap {
   margin-bottom: var(--layout-group-gap);
 }

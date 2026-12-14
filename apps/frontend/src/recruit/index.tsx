@@ -218,7 +218,7 @@ export default function Recruit() {
                 </Select>
               )}
               {board.canEdit && (
-                <Button onClick={sync} disabled={syncing}>
+                <Button type="text" onClick={sync} disabled={syncing}>
                   <RefreshCwIcon className="size-4" aria-hidden /> 메일 가져오기
                 </Button>
               )}

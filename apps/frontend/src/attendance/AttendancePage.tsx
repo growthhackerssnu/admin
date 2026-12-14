@@ -138,11 +138,6 @@ export default function AttendancePage() {
         title="출석체크"
         actions={
           <>
-            <LiveNumber title="고른 쿼터의 기간">
-              <span className="nut-header__dates">
-                {data.quarter.start.replaceAll("-", ".")} – {data.quarter.end.replaceAll("-", ".")}
-              </span>
-            </LiveNumber>
             <PlainSelect
               className="nut-period-select"
               value={data.quarter.key}

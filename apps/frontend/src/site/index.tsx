@@ -29,7 +29,6 @@ import { useNavigate } from "react-router-dom";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { useSession } from "../lib/useSession";
 import {
-  fetchProjectRequests,
   fetchSite,
   saveSite,
 } from "./api";
@@ -46,7 +45,6 @@ import {
 } from "./content";
 import { AnnouncementsEditor, FaqEditor, FilesEditor } from "./BoardsEditor";
 import {
-  ProjectsEditor,
   useFilePicker,
   useImageUpload,
 } from "./ProjectsEditor";
@@ -83,10 +81,9 @@ function useFit(width: number) {
   return { stage, scale, height: box.h ? box.h / scale : 0 };
 }
 
-type EditorTab = "page" | "projects" | "announcements" | "faq" | "files";
-const EDITOR_TABS: { key: EditorTab; label: string; count?: (content: SiteContent, records: PublicProject[]) => number }[] = [
+type EditorTab = "page" | "announcements" | "faq" | "files";
+const EDITOR_TABS: { key: EditorTab; label: string; count?: (content: SiteContent) => number }[] = [
   { key: "page", label: "페이지" },
-  { key: "projects", label: "프로젝트", count: (_, records) => records.length },
   { key: "announcements", label: "공지", count: (content) => content.boards?.announcements.length ?? 0 },
   { key: "faq", label: "FAQ", count: (content) => content.boards?.faq.length ?? 0 },
   { key: "files", label: "내려받기 파일" },
@@ -102,7 +99,6 @@ export default function SiteEditor() {
   const [records, setRecords] = useState<PublicProject[]>([]);
   const [recordsDirty, setRecordsDirty] = useState(false);
   const [whitepapers, setWhitepapers] = useState<WhitepaperOption[]>([]);
-  const [canReviewRequests, setCanReviewRequests] = useState(false);
   const [savedAt, setSavedAt] = useState<string>();
   const [draftPending, setDraftPending] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -146,11 +142,6 @@ export default function SiteEditor() {
         setDraftPending(saved.draft.pending);
       },
       (err: Error) => setError(err.message),
-    );
-    // 공개 소개 승인 요청은 '페이지 변경 승인 > 프로젝트 변경' 탭에서 처리한다. 여기선 고칠 권한만 본다.
-    fetchProjectRequests().then(
-      (data) => setCanReviewRequests(data.canReview),
-      () => setCanReviewRequests(false),
     );
   }, [session, navigate]);
 
@@ -274,9 +265,6 @@ export default function SiteEditor() {
           }
           actions={
             <>
-              <Button href={`/site/${file}`} target="_blank">
-                새 창에서 보기
-              </Button>
               <Button
                 type="primary"
                 loading={saving}
@@ -316,30 +304,10 @@ export default function SiteEditor() {
               {EDITOR_TABS.map((t) => (
                 <TabBarItem key={t.key} active={t.key === tab} onClick={() => setTab(t.key)}>
                   {t.label}
-                  {t.count && <span className="ds-tab-bar__total">{t.count(content, records)}</span>}
+                  {t.count && <span className="ds-tab-bar__total">{t.count(content)}</span>}
                 </TabBarItem>
               ))}
             </TabBar>
-            {tab === "projects" && (
-              <div className="pr-editor__tab">
-                {!canReviewRequests ? (
-                  <p className="text-sm text-muted-foreground">
-                    공개 소개는 PR 팀장이 고쳐요. 바꿀 내용은 프로젝트
-                    화면에서 승인 요청으로 보내 주세요.
-                  </p>
-                ) : (
-                  <ProjectsEditor
-                    records={records}
-                    whitepapers={whitepapers}
-                    onChange={(next) => {
-                      setRecords(next);
-                      setRecordsDirty(true);
-                      setDirty(true);
-                    }}
-                  />
-                )}
-              </div>
-            )}
             {tab === "announcements" && (
               <div className="pr-editor__tab">
                 <AnnouncementsEditor content={content} onChange={edit} />
