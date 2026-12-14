@@ -142,7 +142,7 @@ export type AssignmentInput = {
 };
 export type AssignmentPreview = AssignmentInput & {
   eligibleCount: number; selectedCount: number;
-  items: { candidateId: string; companyName: string; memberId: string }[];
+  items: { candidateId: string; companyName: string; companyDomain?: string | null; memberId: string }[];
 };
 
 const claimLabels: Record<string, string> = {

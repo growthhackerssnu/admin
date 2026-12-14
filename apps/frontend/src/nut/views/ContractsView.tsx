@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
 import { accountingApi, contractApi, type ContractInput } from "../api";
-import { LabelSelect, Meter, NumberInput, PlainSelect, ProjectMeta, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
+import { LabelSelect, Meter, NumberInput, PlainSelect, ProjectMeta, byOpsTeamOrder, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
 import type {
   AccountingSummary,
   ContractStatus,
@@ -212,7 +212,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
         (team) => team.scope === "project" && (!team.pastProjectId || !listed.has(team.pastProjectId)),
       )
     : [];
-  const opsTeams = data.accountingSummaries.filter((team) => team.scope === "team");
+  const opsTeams = data.accountingSummaries.filter((team) => team.scope === "team").sort(byOpsTeamOrder);
   const nextId = nextPeriodId(periodId);
 
   // 바꾸는 중인 계약은 바꾼 상태로 보여준다.

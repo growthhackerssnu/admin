@@ -116,7 +116,7 @@ export function HistoryProjectForm({
           <InputGroup data-disabled="true">
             {company?.name && (
               <InputGroupAddon>
-                <CompanyLogo name={company.name} size={20} />
+                <CompanyLogo name={company.name} domain={company.domain} size={20} />
               </InputGroupAddon>
             )}
             <InputGroupInput id="hp-company" disabled readOnly value={company?.name ?? ""} />

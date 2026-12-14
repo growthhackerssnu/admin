@@ -9,6 +9,7 @@ import { serializeProject } from "@/dh/lib/projects";
 import { getActiveRound, roundInclude, serializeRound } from "@/dh/lib/rounds";
 import { prisma } from "@/lib/prisma";
 import { companyListMeta } from "@/dh/lib/humanReview/recontact";
+import { logoDomain } from "@/dh/lib/companyLogo";
 
 const queryInput = z.object({
   query: z.string().trim().max(200).optional(),
@@ -26,6 +27,9 @@ type Row = {
   company_id: string;
   name: string;
   description: string | null;
+  canonical_domain: string | null;
+  website_url: string | null;
+  email_domains: string[] | null;
   project_id: string | null;
   project_count: number | null;
   won_without_project: number | null;
@@ -114,7 +118,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       WHERE o.outcome_status = 'won'
       ORDER BY o.company_id, r.started_at DESC NULLS LAST, o.id DESC
     )
-    SELECT c.id AS company_id, c.name, c.product AS description,
+    SELECT c.id AS company_id, c.name, c.product AS description, c.canonical_domain, c.website_url, c.email_domains,
            proj.project_id, COALESCE(pc.cnt, 0) AS project_count,
            COALESCE(won.without_project, 0) AS won_without_project,
            won_latest.round_id AS won_round_id,
@@ -168,7 +172,12 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         const wonRound = row.won_round_id ? roundById.get(row.won_round_id) : undefined;
         const work = row.cur_id ? workById.get(row.cur_id) : undefined;
         return {
-          company: { id: row.company_id, name: row.name, description: row.description },
+          company: {
+            id: row.company_id,
+            name: row.name,
+            description: row.description,
+            domain: logoDomain({ canonicalDomain: row.canonical_domain, websiteUrl: row.website_url, emailDomains: row.email_domains }),
+          },
           latestProject: project ? serializeProject(project) : null,
           projectCount: row.project_count ?? 0,
           wonWithoutProjectCount: row.won_without_project ?? 0,

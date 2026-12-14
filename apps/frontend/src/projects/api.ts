@@ -214,6 +214,8 @@ export interface CompanyOption {
   id: string;
   name: string;
   description: string | null;
+  /** 로고용 웹 주소 */
+  domain?: string | null;
 }
 
 /** 대협의 기존 기업 검색(/api/v1/company-options)을 그대로 쓴다. */
@@ -309,7 +311,7 @@ export function projectPath(notionPageId: string): string {
 
 /** 이 백서에 이어진 대협봇 기업과 마지막 연락(대협 권한이 있는 사람만 받는다). */
 export interface DhCompanyLink {
-  company: { id: string; name: string };
+  company: { id: string; name: string; domain?: string | null };
   projectCount: number;
   lastContact: {
     sentAt: string;

@@ -24,7 +24,7 @@ import {
   teamsFor,
   teamTarget,
   contractsFor,
-  useNut, Choice, LabelSelect, NumberInput, PlainSelect, SearchInput } from "../shared";
+  useNut, Choice, LabelSelect, NumberInput, PlainSelect, SearchInput, byOpsTeamOrder } from "../shared";
 import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
 import { SuggestedCategories } from "../shared";
 import type { FinanceOverview, LedgerEntry, PayMethod, ProjectContract, TaxClass } from "../types";
@@ -118,6 +118,7 @@ export default function LedgerView() {
     const option = (scope: "project" | "team") =>
       data.accountingSummaries
         .filter((row) => row.scope === scope && used.has(row.id))
+        .sort((a, b) => (scope === "team" ? byOpsTeamOrder(a, b) : 0))
         .map((row) => ({ value: row.id, label: `${row.name} (${count(row.id)})` }));
     const unassigned = data.ledger.filter((entry) => !entry.teamId && teamTarget(entry.bucket)).length;
     return [

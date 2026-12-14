@@ -647,10 +647,10 @@ function CompanyEditor({ link, onPick }: { link: DhCompanyLink | null; onPick: (
     };
   }, [query]);
   const options = [
-    ...(link ? [{ value: link.company.id, label: link.company.name, avatar: <CompanyLogo name={link.company.name} size={20} /> }] : []),
+    ...(link ? [{ value: link.company.id, label: link.company.name, avatar: <CompanyLogo name={link.company.name} domain={link.company.domain} size={20} /> }] : []),
     ...found
       .filter((c) => c.id !== link?.company.id)
-      .map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined, avatar: <CompanyLogo name={c.name} size={20} /> })),
+      .map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined, avatar: <CompanyLogo name={c.name} domain={c.domain} size={20} /> })),
   ];
   return (
     <ChipPicker

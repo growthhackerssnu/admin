@@ -284,14 +284,14 @@ describe("GET /projects?notionPageId", () => {
   });
 
   it("links the whitepaper to its company by Notion page id and returns the last contact", async () => {
-    mocks.prisma.pastProject.findUnique.mockResolvedValue({ company: { id: "c-1", name: "데이블", _count: { pastProjects: 2 } } });
+    mocks.prisma.pastProject.findUnique.mockResolvedValue({ company: { id: "c-1", name: "데이블", canonicalDomain: "dable.io", websiteUrl: null, emailDomains: [], _count: { pastProjects: 2 } } });
     mocks.prisma.sentMessage.findFirst.mockResolvedValue({
       sentAt: now, outreach: { outcomeStatus: "rejected", owner: { displayName: "김대협" } },
     });
     const result = await get();
     expect(mocks.prisma.pastProject.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { notionPageId: "n-1" } }));
     expect(result.body.data).toEqual({
-      company: { id: "c-1", name: "데이블" },
+      company: { id: "c-1", name: "데이블", domain: "dable.io" },
       projectCount: 2,
       lastContact: { sentAt: now.toISOString(), outcomeStatus: "rejected", ownerName: "김대협" },
     });

@@ -155,14 +155,25 @@ export function teamTarget(
   return teamName ? { scope: "team", teamName } : null;
 }
 
+// 운영팀 지원비 순서: 운영진 → NUT → DH(대외협력) → HR → PR, 그 밖의 팀은 뒤에 이름 순(Jay, 2026-12-14).
+const OPS_TEAM_ORDER = [/운영진/, /NUT/i, /대외협력|DH/i, /HR/i, /PR/i];
+const opsTeamRank = (name: string) => {
+  const index = OPS_TEAM_ORDER.findIndex((pattern) => pattern.test(name));
+  return index < 0 ? OPS_TEAM_ORDER.length : index;
+};
+export function byOpsTeamOrder(a: { name: string }, b: { name: string }) {
+  return opsTeamRank(a.name) - opsTeamRank(b.name) || a.name.localeCompare(b.name, "ko");
+}
+
 export function teamsFor(data: FinanceOverview, bucket: string) {
   const target = teamTarget(bucket);
   if (!target) return [];
-  return data.accountingSummaries.filter((team) =>
+  const teams = data.accountingSummaries.filter((team) =>
     target.scope === "project"
       ? team.scope === "project" && team.term === target.term
       : team.scope === "team",
   );
+  return target.scope === "team" ? [...teams].sort(byOpsTeamOrder) : teams;
 }
 
 // 거래를 이을 프로젝트 금액(계약). 수입: 프로젝트 수입 줄('26-2 정규 프로젝트')이면 그 줄의 계약(받을 돈).
