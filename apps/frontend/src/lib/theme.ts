@@ -19,8 +19,11 @@ function isPreference(value: unknown): value is ThemePreference {
 
 // localStorage를 못 쓰는 브라우저(사생활 보호 모드 등)에서는 이번 화면에만 기억한다.
 let memory: ThemePreference = "system";
+// 마스터가 특정 회원으로 볼 때 그 사람 값(lib/accountPrefs.ts). 이 화면에만 쓰고 저장하지 않는다.
+let override: ThemePreference | null = null;
 
 export function getThemePreference(): ThemePreference {
+  if (override) return override;
   try {
     const saved = localStorage.getItem(KEY);
     return isPreference(saved) ? saved : memory;
@@ -52,6 +55,7 @@ export function hasSavedTheme(): boolean {
 
 export function setThemePreference(preference: string) {
   if (!isPreference(preference)) return;
+  if (override) return setThemeOverride(preference); // 남의 화면을 보는 중: 이 화면에서만 바뀐다.
   store(preference);
   reportPref({ theme: preference });
 }
@@ -60,6 +64,13 @@ export function setThemePreference(preference: string) {
 export function applyRemoteTheme(preference: string) {
   if (!isPreference(preference) || preference === getThemePreference()) return;
   store(preference);
+}
+
+/** 특정 회원으로 보는 동안 그 사람 값을 쓴다(null이면 내 값으로). localStorage·계정에 남기지 않는다. */
+export function setThemeOverride(preference: string | null) {
+  override = isPreference(preference) ? preference : null;
+  apply();
+  window.dispatchEvent(new Event(EVENT));
 }
 
 function store(preference: ThemePreference) {

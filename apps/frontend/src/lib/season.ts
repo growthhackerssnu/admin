@@ -99,7 +99,11 @@ export function themeOptions(today: string): ThemeId[] {
   ];
 }
 
+// 마스터가 특정 회원으로 볼 때 그 사람 값(lib/accountPrefs.ts). 이 화면에만 쓰고 저장하지 않는다.
+let override: { choice: Choice | null; seen: ThemeId[] } | null = null;
+
 function savedChoice(): Choice | null {
+  if (override) return override.choice;
   try {
     const raw = localStorage.getItem(KEY);
     return raw ? (JSON.parse(raw) as Choice) : null;
@@ -115,6 +119,7 @@ let snapshot: { theme: ThemeId | null; people: BirthdayPerson[] } = { theme: nul
 // 이 계정에서 한 번이라도 켜진 테마(저절로든 골라서든). 메뉴엔 이것만 보인다(마스터는 전부).
 const SEEN_KEY = "gh-deco-seen";
 function seenThemes(): ThemeId[] {
+  if (override) return override.seen;
   try {
     return JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]") as ThemeId[];
   } catch {
@@ -124,6 +129,10 @@ function seenThemes(): ThemeId[] {
 function markSeen(theme: ThemeId) {
   const seen = seenThemes();
   if (seen.includes(theme)) return;
+  if (override) {
+    override = { ...override, seen: [...seen, theme] };
+    return;
+  }
   try {
     localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, theme]));
   } catch {
@@ -149,6 +158,12 @@ export function applyRemoteDeco(choice: { theme: string; on: string } | null, se
   notify();
 }
 
+/** 특정 회원으로 보는 동안 그 사람 값을 쓴다(null이면 내 값으로). localStorage·계정에 남기지 않는다. */
+export function setDecoOverride(state: { choice: { theme: string; on: string } | null; seen: string[] } | null) {
+  override = state ? { choice: state.choice as Choice | null, seen: state.seen as ThemeId[] } : null;
+  notify();
+}
+
 function compute() {
   const theme = resolveTheme(kstDate(), savedChoice(), people.length > 0);
   if (theme) markSeen(theme);
@@ -171,6 +186,11 @@ function notify() {
 
 export function chooseTheme(theme: ThemeId | "off") {
   const choice = { theme, on: kstDate() } satisfies Choice;
+  if (override) {
+    // 남의 화면을 보는 중: 이 화면에서만 바뀐다.
+    override = { ...override, choice };
+    return notify();
+  }
   try {
     localStorage.setItem(KEY, JSON.stringify(choice));
   } catch {
