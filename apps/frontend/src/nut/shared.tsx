@@ -197,6 +197,7 @@ type NutContextValue = {
   data: FinanceOverview;
   // 저장 요청을 보내고, 성공하면 화면 데이터를 바꾸고 안내를 띄운다. 성공하면 새 데이터, 실패하면 null.
   // success를 함수로 주면 새 데이터를 보고 안내 문구를 만든다.
+  // null이면 안내 없이 조용히 저장한다(칸을 벗어나면 바로 저장하는 폼).
   run: (
     action: () => Promise<FinanceOverview>,
     success: ReactNode | ((next: FinanceOverview) => ReactNode),

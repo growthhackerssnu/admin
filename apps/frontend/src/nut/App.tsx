@@ -114,9 +114,11 @@ export default function App({ section = "status" }: { section?: NutSection }) {
       try {
         const next = await action();
         setData(next);
-        toast.success(
-          typeof success === "function" ? success(next) : success,
-        );
+        // 바로 저장(칸을 벗어날 때)은 success를 null로 줘 안내를 띄우지 않는다.
+        if (success !== null)
+          toast.success(
+            typeof success === "function" ? success(next) : success,
+          );
         return next;
       } catch (err) {
         toast.error(

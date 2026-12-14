@@ -47,7 +47,7 @@ export default function ProjectBudget({ notionPageId, quarter, onDenied }: { not
     try {
       const next = await action();
       setData(next);
-      toast.success(typeof success === "function" ? success(next) : success);
+      if (success !== null) toast.success(typeof success === "function" ? success(next) : success);
       return next;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "저장하지 못했어요. 다시 시도하세요.");
