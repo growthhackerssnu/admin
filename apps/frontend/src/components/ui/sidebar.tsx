@@ -108,8 +108,14 @@ function SidebarProvider({
       }
     }
 
+    // ⌘S(쓰는 중이 아닐 때)도 사이드바를 접고 편다(lib/shortcuts.ts가 보낸다).
+    const onToggle = () => toggleSidebar()
     window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
+    window.addEventListener("app:toggle-sidebar", onToggle)
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+      window.removeEventListener("app:toggle-sidebar", onToggle)
+    }
   }, [toggleSidebar])
 
   // We add a state so that we can do data-state="expanded" or "collapsed".

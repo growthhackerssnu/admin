@@ -7,9 +7,12 @@ import { resolveTheme, setThemePreference } from "./theme";
  *
  *   ⌘⇧L  라이트 ↔ 다크
  *   /     화면의 검색칸으로
- *   ⌘S    지금 고치는 곳의 "저장" 버튼
+ *   ⌘S    입력칸·창 안에서 쓰는 중이면 그곳의 "저장" 버튼, 아니면 사이드바 접기/펴기(⌘B와 같다)
  *   J / K 검토 목록(data-nav-row)에서 다음 / 이전
  */
+
+/** components/ui/sidebar.tsx가 듣는다. */
+export const TOGGLE_SIDEBAR = "app:toggle-sidebar";
 
 const visible = (el: Element) => (el as HTMLElement).offsetParent !== null && !el.closest("[hidden], [inert]");
 const typing = (el: Element | null) =>
@@ -66,7 +69,8 @@ if (typeof window !== "undefined")
     if (mod && !event.shiftKey && event.code === "KeyS") {
       // 저장할 곳이 없어도 브라우저의 "페이지 저장" 창은 띄우지 않는다.
       event.preventDefault();
-      clickSave();
+      if (typing(document.activeElement) || topDialog()) clickSave();
+      else window.dispatchEvent(new Event(TOGGLE_SIDEBAR));
       return;
     }
     if (mod || event.shiftKey || typing(document.activeElement)) return;

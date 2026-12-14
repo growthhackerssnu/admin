@@ -36,6 +36,8 @@ export const EditRequestInput = z.object({
       .transform((v) => (v ? [v] : [])),
   ]),
   department: z.array(OptionName).max(20),
+  // 학번(입학 연도 두 자리, 21 = 21학번). 학번을 모르는 옛 프론트는 안 보내므로 없으면 안 바꾼다.
+  studentId: z.number().int().min(0, "학번은 두 자리 숫자예요.").max(99, "학번은 두 자리 숫자예요.").nullable().optional(),
   team: z.array(z.string()),
   careersText: z.string(),
   activitiesText: z.string(),
@@ -79,6 +81,7 @@ function computeDiff(baseline: PersonDetail, input: NormalizedInput): EditDiff {
   addIfChanged(structuredFields, "기수", baseline.cohort, input.cohort);
   addArrayIfChanged(structuredFields, "직무 계열", baseline.jobField, input.jobField);
   addArrayIfChanged(structuredFields, "학과", baseline.department, input.department);
+  if (input.studentId !== undefined) addIfChanged(structuredFields, "학번", baseline.studentId ?? null, input.studentId);
   addArrayIfChanged(structuredFields, "소속팀", baseline.team, input.team);
 
   addIfChanged(freeTextSections, "careers", baseline.careersText, input.careersText);

@@ -32,7 +32,7 @@ import {
   type Me,
   type PersonDetail,
 } from "../lib/api";
-import { buildInitialFormValues, isPendingField, splitTags, validateProfileValues } from "./profileEdit";
+import { buildInitialFormValues, isPendingField, splitTags, validateProfileValues, parseStudentId } from "./profileEdit";
 import { projectPath } from "../../projects/api";
 import { LinkMention } from "@/components/ui/link-mention";
 import { useSession } from "../../lib/useSession";
@@ -276,7 +276,29 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
                 />
               )}
             >
-              {[shown.department.join(", "), person.studentId != null ? `${String(person.studentId).padStart(2, "0")}학번` : ""].filter(Boolean).join(" ") || "-"}
+              {shown.department.join(", ") || "-"}
+            </InlineField>{" "}
+            <InlineField
+              editable={editable}
+              label="학번"
+              pending={isPending("studentId")}
+              editor={(close) => (
+                <TextEditor
+                  initial={shown.studentId != null ? String(shown.studentId).padStart(2, "0") : ""}
+                  placeholder="예: 21"
+                  onSave={async (v) => {
+                    const studentId = parseStudentId(v);
+                    return studentId === undefined ? "학번은 두 자리 숫자로 적어 주세요(예: 21)." : saveField({ studentId });
+                  }}
+                  onClose={close}
+                />
+              )}
+            >
+              {shown.studentId != null ? (
+                `${String(shown.studentId).padStart(2, "0")}학번`
+              ) : editable ? (
+                <span className="profile-placeholder">학번 추가</span>
+              ) : null}
             </InlineField>
           </dd>
           <dt>직무 계열</dt>
