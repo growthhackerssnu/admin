@@ -1300,7 +1300,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
         <span role="gridcell" className="nut-tree__num">
           {opts.actual === undefined ? "" : <LiveNumber>{money(opts.toCome ?? 0)}</LiveNumber>}
           {opts.actual !== undefined && extra > 0 && (
-            <small className="nut-tree__projection">계획보다 <LiveNumber>{money(extra)}</LiveNumber> 더 들어옴</small>
+            <small className="nut-tree__projection"><LiveNumber>{money(extra)}</LiveNumber> 초과</small>
           )}
         </span>
         <span role="gridcell" className="nut-tree__actions">{canEdit && opts.actions}</span>
