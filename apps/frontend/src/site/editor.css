@@ -1,27 +1,19 @@
 .pr-editor { display: flex; flex-direction: column; gap: var(--ds-space-4, 16px); }
-/* 편집 화면: 왼쪽은 좁은 목록(공지·FAQ·프로젝트…), 나머지는 실제 페이지. 목록을 숨기면 페이지가 전체 폭을 쓴다. */
+/* 탭(페이지 · 프로젝트 · 공지 · FAQ · 내려받기 파일). 페이지 미리보기는 다른 탭일 때 숨기기만 한다(고친 내용·스크롤 유지). */
+.pr-editor__tab { min-width: 0; }
+.pr-editor__preview-wrap[hidden] { display: none; }
+/* 페이지 변경 승인(Publish): 왼쪽 목록(공개 대기·공개 기록) + 오른쪽 미리보기. */
 .pr-editor__body { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
-.pr-editor__body.is-wide { grid-template-columns: minmax(0, 1fr); }
 .pr-editor__form { position: sticky; top: 16px; max-height: calc(100dvh - 200px); overflow-y: auto; }
-/* 왼쪽 패널(접는 묶음 목록)은 다른 화면 카드와 같은 모양: 카드 바탕·얇은 테두리·10px 모서리 */
-.pr-editor__form[data-slot="accordion"] {
-  padding: 0 16px; border: 1px solid var(--ds-gray-200);
-  background: var(--card); border-radius: var(--radius); box-shadow: none;
+@media (max-width: 960px) {
+  .pr-editor__body { grid-template-columns: 1fr; }
+  .pr-editor__form { position: static; max-height: none; }
 }
 /* 공개 탭 왼쪽(공개 대기·공개 기록)은 제목 + 목록이라 카드 없이 가는 선으로만 나눈다. */
 .pr-publish > .pr-list + .pr-list { padding-top: 16px; border-top: 1px solid var(--ds-gray-200); }
-/* 왼쪽 패널: 묶음 목록(grouped list) — 얇은 구분선, 본문 크기 제목 */
-.pr-editor__form > [data-slot="accordion-item"] { border-color: var(--ds-gray-200); }
-.pr-editor__form > [data-slot="accordion-item"] > h3 > [data-slot="accordion-trigger"] {
-  align-items: center; padding: 13px 0; border-radius: 0;
-  font-size: var(--ds-type-body-1); font-weight: 600; line-height: 1.4; color: var(--ds-text-strong);
-}
-.pr-editor__form > [data-slot="accordion-item"] > h3 > [data-slot="accordion-trigger"]:hover { text-decoration: none; color: var(--ds-action-primary); }
-.pr-editor__form > [data-slot="accordion-item"] > h3 > [data-slot="accordion-trigger"] > svg { translate: none; }
-.pr-editor__form > [data-slot="accordion-item"] > [data-slot="accordion-content"] > div { padding-bottom: 16px; }
 .pr-editor__preview-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pr-editor__page { width: 100%; max-width: 420px; }
-/* 미리보기 위 도구 줄: 목록 숨기기 · 페이지 고르기 · 고친 블록 · 데스크톱/모바일 */
+/* 미리보기 위 도구 줄: 페이지 고르기 · 고친 블록 · 데스크톱/모바일 */
 .pr-editor__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .pr-editor__toolbar .pr-editor__page { width: 220px; }
 .pr-editor__edited { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 4px; font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
@@ -35,7 +27,7 @@
 .pr-editor__devices button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 /* 무대: 높이는 화면에 맞추고, iframe은 데스크톱 폭으로 그린 뒤 배율(useFit)로 줄인다. */
 .pr-editor__stage {
-  position: relative; height: calc(100dvh - 210px); min-height: 480px; overflow: hidden;
+  position: relative; height: calc(100dvh - 260px); min-height: 480px; overflow: hidden;
   border: 1px solid var(--ds-gray-200); border-radius: var(--radius); background: var(--ds-gray-100, var(--muted));
 }
 .pr-editor__preview { display: block; border: 0; background: var(--background); transform-origin: top left; }
@@ -53,15 +45,10 @@
 .pr-list__tools > span { margin-right: auto; font-weight: 700; }
 
 @media (max-width: 960px) {
-  .pr-editor__body { grid-template-columns: 1fr; }
-  .pr-editor__form { position: static; max-height: none; }
   .pr-editor__stage { height: 70vh; }
 }
 
-.pr-linked { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
-.pr-linked small { color: var(--ds-gray-600); }
 .pr-projects { margin: 8px 0; background: var(--background); }
-.pr-projects__hidden { color: var(--ds-gray-500); text-decoration: line-through; }
 .pr-list__tools > span:empty { margin-right: auto; }
 
 .app-shell-content > main.pr-viewer { max-width: none; display: flex; flex-direction: column; gap: 12px; }

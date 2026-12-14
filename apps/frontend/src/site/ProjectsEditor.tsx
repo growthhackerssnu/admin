@@ -548,15 +548,11 @@ export const publicProjectProblems = (record: PublicProject) => introProblems(re
 export function ProjectsEditor({
   records,
   whitepapers,
-  hidden,
   onChange,
-  onHiddenChange,
 }: {
   records: PublicProject[];
   whitepapers: WhitepaperOption[];
-  hidden: string[];
   onChange: (next: PublicProject[]) => void;
-  onHiddenChange: (next: string[]) => void;
 }) {
   const [editing, setEditing] = useState<number | null>(null);
   const set = (index: number, next: PublicProject) => onChange(records.map((r, i) => (i === index ? next : r)));
@@ -564,8 +560,7 @@ export function ProjectsEditor({
   const linkedIds = new Set(records.map((r) => norm(r.notionPageId)));
   const current = editing === null ? undefined : records[editing];
   return (
-    <fieldset className="pr-list">
-      <legend>공개 소개 ({records.length}) · 프로젝트 앱에도 같이 보여요</legend>
+    <div className="pr-list">
       {/* 프로젝트는 프로젝트 탭(관리자·대협 팀장)에서 만든다. 새 공개 소개는 참여자가 프로젝트 상세에서 요청하고 여기 승인 큐로 들어온다. */}
       <Accordion type="multiple" className="pr-projects">
         {records.map((record, index) => {
@@ -573,24 +568,11 @@ export function ProjectsEditor({
           return (
             <AccordionItem key={record.notionPageId} value={record.notionPageId}>
               <AccordionTrigger className="py-2">
-                <span className={hidden.includes(record.notionPageId) ? "pr-projects__hidden" : undefined}>
-                  {record.label || "(이름 없음)"}
-                </span>
+                <span>{record.label || "(이름 없음)"}</span>
               </AccordionTrigger>
               <AccordionContent>
                 <div className="pr-group">
                   <div className="pr-list__tools">
-                    <label className="inline-flex items-center gap-2">
-                      <Checkbox
-                        checked={!hidden.includes(record.notionPageId)}
-                        onCheckedChange={(checked) =>
-                          onHiddenChange(
-                            checked === true ? hidden.filter((id) => id !== record.notionPageId) : [...hidden, record.notionPageId],
-                          )
-                        }
-                      />
-                      홈페이지에 보이기
-                    </label>
                     <span />
                     <Button size="small" type="text" danger onClick={() => onChange(records.filter((_, i) => i !== index))}>
                       삭제
@@ -607,11 +589,7 @@ export function ProjectsEditor({
                         disabled: w.id !== linked?.id && linkedIds.has(norm(w.id)),
                       }))}
                       onChange={(id) => {
-                        const nextId = id ?? `pr-${crypto.randomUUID()}`;
-                        // 숨김 표시도 새 ID로 옮긴다.
-                        if (hidden.includes(record.notionPageId))
-                          onHiddenChange(hidden.map((h) => (h === record.notionPageId ? nextId : h)));
-                        set(index, { ...record, notionPageId: nextId });
+                        set(index, { ...record, notionPageId: id ?? `pr-${crypto.randomUUID()}` });
                       }}
                     />
                   </div>
@@ -640,6 +618,6 @@ export function ProjectsEditor({
           </div>
         </DialogContent>
       </Dialog>
-    </fieldset>
+    </div>
   );
 }
