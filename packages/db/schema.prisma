@@ -265,8 +265,9 @@ model Member {
   // 로그인한다. 회원 목록·다른 회원으로 보기·MCP 명단에 안 나오고, 관리자 계정의 role 변경·비활성화도 할 수 있다. role은 admin.
   master         Boolean   @default(false) @map("is_master")
 
-  opsRoles MemberOpsRole[]
-  events   MemberEvent[]
+  opsRoles    MemberOpsRole[]
+  events      MemberEvent[]
+  preferences MemberPreference?
 
   quarterChanges                 OutreachTargetQuarterChange[] @relation("QuarterChangedBy")
   confirmedContacts              ContactOptionAssessment[]     @relation("ContactConfirmedBy")
@@ -2665,6 +2666,18 @@ model AppSetting {
 // 회원 활동 기록: 페이지 조회(page_view)와 성공한 저장·제출·삭제 요청(action). 마스터만
 // 회원 관리에서 본다. 매일 180일 지난 행을 지운다(portal/inngest.ts) — 삭제하지 않는다는
 // 일반 규칙(conventions.md §8)의 예외다. append-only.
+// 회원별 화면 설정(라이트·다크, 장식 테마). 어느 기기에서 열어도 같게 계정에 둔다.
+// data: { theme?: "light"|"dark"|"system", deco?: {theme, on} | null, decoSeen?: string[] }
+model MemberPreference {
+  memberId  String   @id @map("member_id")
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  data      Json     @default("{}")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("member_preferences")
+  @@schema("core")
+}
+
 model MemberEvent {
   id       String   @id @default(cuid())
   memberId String   @map("member_id")

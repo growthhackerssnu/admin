@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { reportPref } from "./prefSync";
 
-// 화면 테마(라이트/다크/시스템). 고른 값은 이 브라우저 localStorage에 두고,
+// 화면 테마(라이트/다크/시스템). 고른 값은 계정에 두고(lib/accountPrefs.ts) 이 브라우저 localStorage에도 캐시해 둔다.
 // 실제 적용은 <html data-theme="light|dark">로 한다(design-system/tokens.css가 이 값으로 색을 바꾼다).
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
@@ -40,8 +41,28 @@ function apply() {
   document.documentElement.dataset.theme = resolveTheme();
 }
 
+/** 이 브라우저에 직접 고른 값이 있는지(계정으로 처음 옮겨 담을 때). */
+export function hasSavedTheme(): boolean {
+  try {
+    return isPreference(localStorage.getItem(KEY));
+  } catch {
+    return false;
+  }
+}
+
 export function setThemePreference(preference: string) {
   if (!isPreference(preference)) return;
+  store(preference);
+  reportPref({ theme: preference });
+}
+
+/** 계정에서 받은 값을 적용한다(다시 보내지 않는다). */
+export function applyRemoteTheme(preference: string) {
+  if (!isPreference(preference) || preference === getThemePreference()) return;
+  store(preference);
+}
+
+function store(preference: ThemePreference) {
   memory = preference;
   try {
     localStorage.setItem(KEY, preference);
