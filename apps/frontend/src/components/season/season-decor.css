@@ -53,9 +53,12 @@
 .ssn-bday {
   position: absolute;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  translate: -50% 0;
-  display: inline-flex;
+  /* left:50% + translate로 가운데 두면 띠가 화면 반 폭까지만 늘어나서, 휴대폰에서 사진이 눌려 찌그러졌다. 양옆 0 + 자동 여백으로 가운데. */
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin-inline: auto;
+  display: flex;
   align-items: center;
   gap: 8px;
   max-width: calc(100vw - 32px);
@@ -76,8 +79,9 @@
 }
 @keyframes ssn-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.04; } }
 .ssn--stage .ssn-bday { bottom: 32px; font-size: 16px; padding: 7px 18px 7px 8px; }
-.ssn-bday__faces { display: inline-flex; }
-.ssn-bday__faces > * { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; margin-left: -6px; background: #fff3; }
+.ssn-bday__faces { display: inline-flex; flex: none; }
+.ssn-bday__faces + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ssn-bday__faces > * { flex: none; max-width: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; margin-left: -6px; background: #fff3; }
 .ssn-bday__faces > *:first-child { margin-left: 0; }
 .ssn--stage .ssn-bday__faces > * { width: 32px; height: 32px; }
 .ssn-bday__initial { display: inline-grid; place-items: center; font-weight: 700; font-size: 12px; }
