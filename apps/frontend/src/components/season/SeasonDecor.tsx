@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useLocation } from "react-router-dom";
 import type { BirthdayPerson } from "@/components/ui/birthday-hat";
 import type { ThemeId } from "@/lib/season";
+import { BirthdayExtras } from "./BirthdayExtras";
 import { ChristmasDecor } from "./ChristmasDecor";
 import { burst, play } from "./fx";
 import "./season-decor.css";
@@ -175,6 +176,7 @@ export function SeasonDecor({ theme, people }: { theme: ThemeId | null; people: 
       {theme === "birthday" && (
         <>
           <Garland item={PENNANT} colors={["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#c77dff"]} pop={CONFETTIS} />
+          <BirthdayExtras people={people} stage={stage} />
           <BirthdayBanner people={people} />
         </>
       )}
