@@ -951,11 +951,13 @@
   function enhanceIntroduction() {
     // 편집 모드에선 아무것도 붙이지 않는다(저장되는 HTML에 움직임 상태가 섞이지 않게).
     if (PAGE !== "INTRODUCTION" || EDIT) return;
-    // 진로 표: 200+가 화면에 들어올 때마다 0부터 올라간다(칸 확대는 CSS :hover).
+    // 진로 표: 가운데 숫자(200+)가 화면에 들어올 때마다 0부터 올라간다(칸 확대는 CSS :hover).
+    // 숫자는 /pr에서 고칠 수 있어 적힌 글자에서 읽는다. 숫자가 없으면 글자 그대로 둔다.
     $$('[data-ghs-motion="stats-grid"] .ghs-outcomes__total span').forEach(function (el) {
       if (el.hasAttribute("data-ghs-bound")) return;
       el.setAttribute("data-ghs-bound", "");
-      countUp(el, 200, "+");
+      var match = el.textContent.trim().match(/^(\d+)(.*)$/);
+      if (match) countUp(el, Number(match[1]), match[2]);
     });
     revealTaglines();
   }
@@ -998,9 +1000,20 @@
     if (readonly) return;
     editableBlocks().forEach(function (block) {
       // 원본이 "편집 가능한 글자"로 표시해 둔 곳(data-edit)만 연다. 레이아웃은 건드리지 않는다.
-      // 첫 화면 ACTIVITIES 타임라인(EDUCATION 등)은 원본 편집기 밖에서 손으로 만든 HTML이라 data-edit이 없다 —
-      // 제목과 설명 링크의 글자만 연다(링크 자체는 남는다).
-      $$('[data-edit="true"], .timeline-title, .timeline-content > a', block).forEach(function (el) {
+      // 원본 편집기 밖에서 손으로 만든 HTML은 data-edit이 없어 글자 칸을 직접 고른다:
+      //   첫 화면 ACTIVITIES 타임라인(EDUCATION 등) — 제목과 설명 링크의 글자(링크 자체는 남는다)
+      //   첫 화면 Partner Feedback — 후기 문장과 회사 이름
+      //   INTRODUCTION 진로 표 — 칸마다 분야·회사, 가운데 숫자(200+)
+      $$([
+        '[data-edit="true"]',
+        ".timeline-title",
+        ".timeline-content > a",
+        ".feedback-box > p",
+        ".feedback-box strong",
+        ".ghs-outcomes__box > strong",
+        ".ghs-outcomes__box > span",
+        ".ghs-outcomes__total > span",
+      ].join(", "), block).forEach(function (el) {
         el.setAttribute("contenteditable", "true");
       });
       var timer;

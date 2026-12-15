@@ -151,6 +151,7 @@ img[data-external-link] { cursor: pointer; }
 .ghs-outcomes__box:hover { transform: scale(1.05); box-shadow: 0 12px 32px rgba(1, 57, 124, .14); z-index: 1; }
 .ghs-outcomes__total { background: #01397c; color: #fff; font-size: 5.4cqw; font-weight: 800; letter-spacing: -.01em; }
 @media (prefers-reduced-motion: reduce) { .ghs-outcomes__box:hover { transform: none; } }
+html.ghs-editing .ghs-outcomes__box:hover { transform: none; box-shadow: none; } /* /pr에서 글자를 고칠 땐 칸이 움직이지 않게 */
 
 /* INTRODUCTION 큰 글씨 줄: 화면에 들어오면 왼쪽에서 오른쪽으로 쓱 드러난다. */
 .ghs-reveal { clip-path: inset(-10% 100% -10% -2%); transform: translateX(-14px); transition: clip-path .9s cubic-bezier(.2, .7, .2, 1), transform .9s cubic-bezier(.2, .7, .2, 1); }

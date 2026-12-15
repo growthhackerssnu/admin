@@ -1158,7 +1158,7 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 | `페이지` 탭: `편집할 페이지` 선택 | HOME, ABOUT US·INTRODUCTION/GREETINGS, ACTIVITIES·EDUCATION/PROJECT (자동 연동)/INDUSTRIAL COLLABORATION/NETWORKING, OUR PEOPLE·MEMBERS (자동 연동)/ALUMNI MESSAGE, JOIN US·PROCESS/ANNOUNCEMENT/FAQ | 모두 |
 | "이 페이지에서 고친 블록 n개" + `원본으로 되돌리기` | 확인 뒤 이 페이지에서 고친 블록을 모두 지운다(저장해야 반영) | PR팀 |
 | `데스크톱` / `모바일` | 미리보기 폭 | 모두 |
-| 미리보기 안 글자 | 눌러서 바로 고친다 | PR팀 |
+| 미리보기 안 글자 | 눌러서 바로 고친다(점선 테두리가 고칠 수 있는 칸). 손으로 만든 블록도 글자는 고친다: HOME의 ACTIVITIES 타임라인·Partner Feedback(후기 문장·회사 이름), INTRODUCTION 진로 표(칸마다 분야·회사, 가운데 숫자 — 숫자를 바꾸면 0부터 올라가는 숫자도 따라간다) | PR팀 |
 | 미리보기 안 이미지 → "이미지 바꾸기" 창 | 주소 입력 또는 `파일 올리기`(`POST /api/v1/site/images`), `취소`/`바꾸기` | PR팀 |
 
 운영 기수(회장단 인사말·연락처)는 여기서 못 바꾼다. 서버가 보낸 값을 버린다(관리자 회원관리에서 정한다).
