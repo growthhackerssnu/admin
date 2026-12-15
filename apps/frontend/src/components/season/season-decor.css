@@ -16,6 +16,59 @@
 @keyframes ssn-fall { to { transform: translateY(calc(100vh + 48px)) rotate(320deg); } }
 @keyframes ssn-sway { from { margin-left: -18px; } to { margin-left: 18px; } }
 
+/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·땃쥐(성민준)·기린(여재욱). */
+.ssn-dragon, .ssn-sloth, .ssn-shrew, .ssn-giraffe { position: absolute; background: no-repeat center / contain; }
+.ssn-dragon {
+  left: -220px;
+  animation-name: ssn-fly, ssn-bob;
+  animation-timing-function: linear, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: normal, alternate;
+}
+.ssn-dragon--rev { animation-name: ssn-fly-rev, ssn-bob; }
+@keyframes ssn-fly { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 440px)); } }
+@keyframes ssn-fly-rev { from { transform: translateX(calc(100vw + 440px)) scaleX(-1); } to { transform: translateX(0) scaleX(-1); } }
+@keyframes ssn-bob { from { margin-top: -26px; } to { margin-top: 26px; } }
+
+.ssn-sloth {
+  top: -80px;
+  animation-name: ssn-drift, ssn-sway;
+  animation-timing-function: linear, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: normal, alternate;
+}
+@keyframes ssn-drift {
+  0% { transform: translateY(0) rotate(-12deg); }
+  50% { transform: translateY(calc(50vh + 50px)) rotate(12deg); }
+  100% { transform: translateY(calc(100vh + 100px)) rotate(-12deg); }
+}
+
+/* 땃쥐: 왼쪽 위 모서리에 두고 transform으로 네 벽을 돈다. 벽마다 배가 벽 쪽(아래 0° → 오른쪽 -90° → 위 -180° → 왼쪽 -270°). */
+.ssn-shrew {
+  --w: 40px;
+  --h: 19px;
+  top: 0;
+  left: 0;
+  width: var(--w);
+  height: var(--h);
+  animation: ssn-crawl linear infinite;
+}
+@keyframes ssn-crawl {
+  0% { transform: translate(0, calc(100dvh - var(--h))) rotate(0deg); }
+  22% { transform: translate(calc(100vw - var(--w)), calc(100dvh - var(--h))) rotate(0deg); }
+  25% { transform: translate(calc(100vw - var(--w) / 2 - var(--h) / 2), calc(100dvh - var(--w) / 2 - var(--h) / 2)) rotate(-90deg); }
+  47% { transform: translate(calc(100vw - var(--w) / 2 - var(--h) / 2), calc(var(--w) / 2 - var(--h) / 2)) rotate(-90deg); }
+  50% { transform: translate(calc(100vw - var(--w)), 0) rotate(-180deg); }
+  72% { transform: translate(0, 0) rotate(-180deg); }
+  75% { transform: translate(calc(var(--h) / 2 - var(--w) / 2), calc(var(--w) / 2 - var(--h) / 2)) rotate(-270deg); }
+  97% { transform: translate(calc(var(--h) / 2 - var(--w) / 2), calc(100dvh - var(--w) / 2 - var(--h) / 2)) rotate(-270deg); }
+  100% { transform: translate(0, calc(100dvh - var(--h))) rotate(-360deg); }
+}
+
+.ssn-giraffe { left: 8px; bottom: 0; width: 104px; height: 128px; }
+.ssn-giraffe--rev { left: auto; right: 8px; scale: -1 1; }
+.ssn--stage .ssn-giraffe { width: 136px; height: 167px; }
+
 /* 누른 자리에서 터지는 조각. */
 .ssn-burst {
   position: fixed;
