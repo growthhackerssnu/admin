@@ -3,7 +3,7 @@ import { useDhParams } from "@/dh/dhRoutes";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ListFilter } from "@/components/ui/list-filter";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -44,14 +44,8 @@ export function SalesTabs({ current, season, count }: { current: "home" | "pipel
  * 지금·다음 시즌을 최신순으로 준다) 고정 탭 대신 목록으로 둔다.
  */
 export function SeasonPicker({ seasons, value, onChange }: { seasons: string[]; value: string; onChange: (season: string) => void }) {
-  const i = seasons.indexOf(value);
-  const older = i >= 0 ? seasons[i + 1] : undefined;
-  const newer = i > 0 ? seasons[i - 1] : undefined;
   return (
     <div className="sales-season-picker" role="group" aria-label="수주 시즌">
-      <Button variant="outline" size="icon-sm" aria-label="이전 시즌" disabled={!older} onClick={() => older && onChange(older)}>
-        <ChevronLeft size={15} />
-      </Button>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger size="sm" className="sales-season-trigger" aria-label="시즌 선택">
           <SelectValue />
@@ -62,9 +56,6 @@ export function SeasonPicker({ seasons, value, onChange }: { seasons: string[]; 
           ))}
         </SelectContent>
       </Select>
-      <Button variant="outline" size="icon-sm" aria-label="다음 시즌" disabled={!newer} onClick={() => newer && onChange(newer)}>
-        <ChevronRight size={15} />
-      </Button>
     </div>
   );
 }

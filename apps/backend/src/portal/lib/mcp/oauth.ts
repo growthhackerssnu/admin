@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { hashGhbotToken } from "@/portal/lib/ghbotTokenCrypto";
-import { memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { memberWithOpsRoles, withCurrentOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // admin MCP의 OAuth(claude.ai·Claude Code 커넥터용). 상태는 ghbot이 쓰던 ghbot.oauth_entries에
 // "mcp:" 접두로 둔다(키에는 원문 대신 SHA-256만). 로그인은 admin 구글 로그인 + "허용"(프론트 /mcp/connect).
@@ -138,7 +138,7 @@ async function lookupBearer(token: string): Promise<MemberWithOpsRoles | null> {
   if (token.startsWith("mcpat_")) {
     const row = await get<{ memberId: string }>(key("access", token));
     if (!row) return null;
-    return prisma.member.findFirst({ where: { id: row.memberId, ...usable }, include: memberWithOpsRoles });
+    return withCurrentOpsRoles(await prisma.member.findFirst({ where: { id: row.memberId, ...usable }, include: memberWithOpsRoles }));
   }
   const issued = await prisma.ghbotAccessToken.findFirst({
     where: { tokenHash: hashGhbotToken(token), revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }], member: { is: usable } },

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { reportPref } from "./prefSync";
 
-// 화면 테마(라이트/다크/시스템). 고른 값은 이 브라우저 localStorage에 두고,
+// 화면 테마(라이트/다크/시스템). 고른 값은 계정에 두고(lib/accountPrefs.ts) 이 브라우저 localStorage에도 캐시해 둔다.
 // 실제 적용은 <html data-theme="light|dark">로 한다(design-system/tokens.css가 이 값으로 색을 바꾼다).
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
@@ -18,8 +19,11 @@ function isPreference(value: unknown): value is ThemePreference {
 
 // localStorage를 못 쓰는 브라우저(사생활 보호 모드 등)에서는 이번 화면에만 기억한다.
 let memory: ThemePreference = "system";
+// 마스터가 특정 회원으로 볼 때 그 사람 값(lib/accountPrefs.ts). 이 화면에만 쓰고 저장하지 않는다.
+let override: ThemePreference | null = null;
 
 export function getThemePreference(): ThemePreference {
+  if (override) return override;
   try {
     const saved = localStorage.getItem(KEY);
     return isPreference(saved) ? saved : memory;
@@ -40,8 +44,36 @@ function apply() {
   document.documentElement.dataset.theme = resolveTheme();
 }
 
+/** 이 브라우저에 직접 고른 값이 있는지(계정으로 처음 옮겨 담을 때). */
+export function hasSavedTheme(): boolean {
+  try {
+    return isPreference(localStorage.getItem(KEY));
+  } catch {
+    return false;
+  }
+}
+
 export function setThemePreference(preference: string) {
   if (!isPreference(preference)) return;
+  if (override) return setThemeOverride(preference); // 남의 화면을 보는 중: 이 화면에서만 바뀐다.
+  store(preference);
+  reportPref({ theme: preference });
+}
+
+/** 계정에서 받은 값을 적용한다(다시 보내지 않는다). */
+export function applyRemoteTheme(preference: string) {
+  if (!isPreference(preference) || preference === getThemePreference()) return;
+  store(preference);
+}
+
+/** 특정 회원으로 보는 동안 그 사람 값을 쓴다(null이면 내 값으로). localStorage·계정에 남기지 않는다. */
+export function setThemeOverride(preference: string | null) {
+  override = isPreference(preference) ? preference : null;
+  apply();
+  window.dispatchEvent(new Event(EVENT));
+}
+
+function store(preference: ThemePreference) {
   memory = preference;
   try {
     localStorage.setItem(KEY, preference);

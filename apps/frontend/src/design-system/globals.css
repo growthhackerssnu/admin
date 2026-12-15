@@ -138,7 +138,7 @@ a,
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 
-/* 카드는 한 가지 모양: 그림자 없이 얇은 테두리 + 10px 모서리(NUT·수주 관리 패널과 같다). */
+/* 카드는 한 가지 모양: 그림자 없이 얇은 테두리 + 10px 모서리. 목록의 한 칸(사람·프로젝트 카드)에만 쓰고, 구역을 감싸는 데는 쓰지 않는다(style.md 3. 모양). */
 [data-slot="card"] {
   border: 1px solid var(--ds-gray-200);
   border-radius: var(--radius);
@@ -214,6 +214,11 @@ a,
   background: color-mix(in srgb, var(--background) 82%, transparent);
   backdrop-filter: saturate(180%) blur(16px);
   -webkit-backdrop-filter: saturate(180%) blur(16px);
+}
+
+/* 표는 바탕 없이 페이지 위에 놓인다(workspace-data.css). 머리도 색을 깔지 않고 흐림만 둬서, 어느 바탕에서도 띠가 생기지 않는다. */
+.ds-data-table [data-slot="table-head"] {
+  background: transparent;
 }
 
 @media (prefers-reduced-motion: no-preference) {

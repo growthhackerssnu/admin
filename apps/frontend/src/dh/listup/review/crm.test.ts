@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { LiveCrmApi, overdue, parseAliases } from "./crm";
+import { LiveCrmApi, overdue, parseAliases, parseDomains } from "./crm";
 
 describe("LiveCrmApi", () => {
   it("calls the engagement endpoints and sends a fresh idempotency key on every write", async () => {
@@ -43,5 +43,11 @@ describe("helpers", () => {
   });
   it("splits aliases on commas and new lines and drops blanks and repeats", () => {
     expect(parseAliases(" 에쓰오일, S-Oil ,\nS-Oil,, ")).toEqual(["에쓰오일", "S-Oil"]);
+  });
+});
+
+describe("parseDomains", () => {
+  it("keeps only domains, from urls or addresses too", () => {
+    expect(parseDomains("infocz.co.kr, https://www.infocz.ai/about seoyy@infocz.co.kr, 아무말")).toEqual(["infocz.co.kr", "infocz.ai"]);
   });
 });

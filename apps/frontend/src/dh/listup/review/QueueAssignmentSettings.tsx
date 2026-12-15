@@ -17,6 +17,7 @@ import type {
 import type { SettingsRepository } from "./settingsRepository";
 import { PipelineValves } from "./PipelineValves";
 import { PersonName } from "@/components/ui/person-avatar";
+import { CompanyName } from "@/components/ui/company-logo";
 import type { QueueItemKind } from "./liveRepository";
 import { QueueItemsDialog } from "./QueueItemsDialog";
 
@@ -26,7 +27,7 @@ const dateText = (offsetDays: number) => {
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 };
 
-/** 검토 큐 지표·팀원별 배정 표(여기서 바로 배정), 대협봇 파이프라인(수집·자동 제외·조사). 권한 확인은 설정 페이지가 먼저 한다. */
+/** 대협봇 파이프라인(수집·자동 제외·조사), 검토 큐 지표, 배정 줄과 팀원별 배정 표(여기서 바로 배정). 권한 확인은 설정 페이지가 먼저 한다. */
 export function QueueAssignmentSettings({
   repository,
   summary,
@@ -108,6 +109,7 @@ export function QueueAssignmentSettings({
           {notice}
         </p>
       )}
+      <PipelineValves repository={repository} summary={summary} reload={reload} onError={setError} />
       <section className="uw-ops-section" aria-labelledby="uw-ops-queue-title">
         <div className="uw-ops-section-head">
           <div>
@@ -136,6 +138,42 @@ export function QueueAssignmentSettings({
             loadItems={loaders.items}
             loadCandidate={loaders.candidate}
           />
+        )}
+        {canAssign && (
+          <div className="uw-ops-assign">
+            <Field orientation="horizontal">
+              <FieldLabel htmlFor="ops-count">팀원당 기업 수</FieldLabel>
+              <Input
+                id="ops-count"
+                type="number"
+                min={1}
+                max={100}
+                value={input.perMemberCount}
+                disabled={busy}
+                onChange={(event) => changeInput({ ...input, perMemberCount: Number(event.target.value) })}
+              />
+            </Field>
+            {input.memberIds.length > 0 && (
+              <span>
+                {insufficientQueue
+                  ? <>배정 가능 <LiveNumber value={summary.assignable} unit="건" /> · 요청 {requestedCount}건</>
+                  : `${input.memberIds.length}명 · 총 ${requestedCount}건`}
+              </span>
+            )}
+            <Button
+              variant={preview ? "outline" : "default"}
+              disabled={busy || !input.memberIds.length || input.perMemberCount < 1 || insufficientQueue}
+              onClick={() =>
+                void act(async () => {
+                  const result = await repository.previewAssignment(input);
+                  setPreview(result);
+                  confirmKey.current = crypto.randomUUID();
+                })
+              }
+            >
+              {busy && <Spinner />} 배정 미리보기
+            </Button>
+          </div>
         )}
         {rows.length > 0 && (
           <div className="uw-ops-member-stats-wrap">
@@ -201,49 +239,7 @@ export function QueueAssignmentSettings({
           </WorkspaceTable>
           </div>
         )}
-        {canAssign && (
-          <div className="uw-ops-assign">
-            <Field orientation="horizontal">
-              <FieldLabel htmlFor="ops-count">팀원당 기업 수</FieldLabel>
-              <Input
-                id="ops-count"
-                type="number"
-                min={1}
-                max={100}
-                value={input.perMemberCount}
-                disabled={busy}
-                onChange={(event) => changeInput({ ...input, perMemberCount: Number(event.target.value) })}
-              />
-            </Field>
-            <span>
-              {!input.memberIds.length
-                ? "표에서 배정할 팀원을 고르세요"
-                : insufficientQueue
-                  ? <>배정 가능 <LiveNumber value={summary.assignable} unit="건" /> · 요청 {requestedCount}건</>
-                  : `${input.memberIds.length}명 · 총 ${requestedCount}건`}
-            </span>
-            <Button
-              variant={preview ? "outline" : "default"}
-              disabled={busy || !input.memberIds.length || input.perMemberCount < 1 || insufficientQueue}
-              onClick={() =>
-                void act(async () => {
-                  const result = await repository.previewAssignment(input);
-                  setPreview(result);
-                  confirmKey.current = crypto.randomUUID();
-                })
-              }
-            >
-              {busy && <Spinner />} 배정 미리보기
-            </Button>
-          </div>
-        )}
-        <p className="uw-ops-link">
-          <a href="/dh/settings?section=excluded">
-            도메인 자동 제외 {summary.autoExcluded}건 보기
-          </a>
-        </p>
       </section>
-      <PipelineValves repository={repository} summary={summary} reload={reload} onError={setError} />
       {preview && (
         <section
           className="uw-ops-section"
@@ -271,9 +267,11 @@ export function QueueAssignmentSettings({
             {preview.items.map((item) => (
               <TableRow key={item.candidateId}>
                 <TableCell className="ds-table-primary">
-                  {item.companyName}
+                  <CompanyName name={item.companyName} domain={item.companyDomain} />
                 </TableCell>
-                <TableCell>{names.get(item.memberId) ?? "팀원"}</TableCell>
+                <TableCell>
+                  <PersonName name={names.get(item.memberId) ?? "팀원"} photo={photoOf.get(item.memberId)} size={20} />
+                </TableCell>
               </TableRow>
             ))}
           </WorkspaceTable>

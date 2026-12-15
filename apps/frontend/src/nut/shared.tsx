@@ -155,14 +155,25 @@ export function teamTarget(
   return teamName ? { scope: "team", teamName } : null;
 }
 
+// 운영팀 지원비 순서: 운영진 → NUT → DH(대외협력) → HR → PR, 그 밖의 팀은 뒤에 이름 순(Jay, 2026-12-14).
+const OPS_TEAM_ORDER = [/운영진/, /NUT/i, /대외협력|DH/i, /HR/i, /PR/i];
+const opsTeamRank = (name: string) => {
+  const index = OPS_TEAM_ORDER.findIndex((pattern) => pattern.test(name));
+  return index < 0 ? OPS_TEAM_ORDER.length : index;
+};
+export function byOpsTeamOrder(a: { name: string }, b: { name: string }) {
+  return opsTeamRank(a.name) - opsTeamRank(b.name) || a.name.localeCompare(b.name, "ko");
+}
+
 export function teamsFor(data: FinanceOverview, bucket: string) {
   const target = teamTarget(bucket);
   if (!target) return [];
-  return data.accountingSummaries.filter((team) =>
+  const teams = data.accountingSummaries.filter((team) =>
     target.scope === "project"
       ? team.scope === "project" && team.term === target.term
       : team.scope === "team",
   );
+  return target.scope === "team" ? [...teams].sort(byOpsTeamOrder) : teams;
 }
 
 // 거래를 이을 프로젝트 금액(계약). 수입: 프로젝트 수입 줄('26-2 정규 프로젝트')이면 그 줄의 계약(받을 돈).
@@ -197,6 +208,7 @@ type NutContextValue = {
   data: FinanceOverview;
   // 저장 요청을 보내고, 성공하면 화면 데이터를 바꾸고 안내를 띄운다. 성공하면 새 데이터, 실패하면 null.
   // success를 함수로 주면 새 데이터를 보고 안내 문구를 만든다.
+  // null이면 안내 없이 조용히 저장한다(칸을 벗어나면 바로 저장하는 폼).
   run: (
     action: () => Promise<FinanceOverview>,
     success: ReactNode | ((next: FinanceOverview) => ReactNode),
@@ -214,13 +226,39 @@ export function useNut() {
 
 // 이 반기 분기(하반기면 3Q·4Q)의 DH 프로젝트와, 거기 붙은 금액·팀 지원비 id. 프로젝트 화면이 쓴다.
 // 금액·팀이 바뀔 때마다 다시 읽는다.
+// 반기별로 마지막에 받은 프로젝트 목록. 탭을 다시 열 때 로딩 화면 없이 바로 그리고, 뒤에서 새로 받는다
+// (예산 → 프로젝트로 옮길 때마다 빈 화면이 떴다 채워지며 깜빡이던 것).
+const periodProjectsCache = new Map<string, ProjectSuggestion[]>();
+const periodProjectsInflight = new Map<string, Promise<ProjectSuggestion[]>>();
+
+function fetchPeriodProjects(periodId: string) {
+  const running = periodProjectsInflight.get(periodId);
+  if (running) return running;
+  const next = contractApi
+    .projects(periodId)
+    .then((list) => {
+      periodProjectsCache.set(periodId, list);
+      return list;
+    })
+    .finally(() => periodProjectsInflight.delete(periodId));
+  periodProjectsInflight.set(periodId, next);
+  return next;
+}
+
+/** NUT 화면이 뜨면 프로젝트 탭 목록을 미리 받아 둔다(처음 열 때도 기다리지 않게). */
+export function prefetchPeriodProjects(periodId: string) {
+  if (!periodProjectsCache.has(periodId)) void fetchPeriodProjects(periodId).catch(() => {});
+}
+
 export function usePeriodProjects() {
   const { data } = useNut();
-  const [list, setList] = useState<ProjectSuggestion[] | null>(null);
+  const [list, setList] = useState<ProjectSuggestion[] | null>(() => periodProjectsCache.get(data.period.id) ?? null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    contractApi.projects(data.period.id).then(
+    const cached = periodProjectsCache.get(data.period.id);
+    if (cached) setList(cached);
+    fetchPeriodProjects(data.period.id).then(
       (next) => {
         if (!alive) return;
         setList(next);

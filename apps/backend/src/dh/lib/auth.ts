@@ -1,7 +1,7 @@
 import type { Member, Role } from "@/generated/prisma";
 import { createGetAuthenticatedMember, getSupabaseAuthClient } from "@dhbot/auth";
 import { prisma } from "@/lib/prisma";
-import { applyViewAs, memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { applyViewAs, memberWithOpsRoles, opsRolesForRequest, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError } from "./errors";
 
 // ⚠️ 이 capability 시스템은 **아직 어떤 라우트에도 연결돼 있지 않다.**
@@ -43,7 +43,7 @@ export function capabilitiesFor(role: Role): Capability[] {
 //
 // alumni는 admin.ghsnu.com/hr만 볼 수 있고 /dh(대협봇)는 접근 자체가 안 된다 —
 // 이 백엔드는 /dh 전용이므로 deny로 완전히 막는다.
-export const getAuthenticatedMember = createGetAuthenticatedMember<MemberWithOpsRoles>({
+const authenticate = createGetAuthenticatedMember<MemberWithOpsRoles>({
   findByEmail: (email) => prisma.member.findUnique({ where: { email }, include: memberWithOpsRoles }),
   markLogin: (id, supabaseUserId) =>
     prisma.member.update({ where: { id }, data: { supabaseUserId, lastLoginAt: new Date() }, include: memberWithOpsRoles }),
@@ -56,6 +56,9 @@ export const getAuthenticatedMember = createGetAuthenticatedMember<MemberWithOps
     deniedRole: "알럼나이 계정은 대협봇에 접근할 수 없습니다. admin.ghsnu.com/hr/directory를 이용하세요.",
   },
 });
+
+// 직책은 보기(GET)엔 모든 기수 것, 바꾸는 요청엔 운영 기수 것만 쓴다(opsRolesForRequest).
+export const getAuthenticatedMember = async (req: Request) => opsRolesForRequest(req, await authenticate(req));
 
 export function requireCapability(member: Member, capability: Capability) {
   if (!capabilitiesFor(member.role).includes(capability)) {

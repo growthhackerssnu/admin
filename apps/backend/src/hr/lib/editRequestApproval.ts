@@ -87,6 +87,7 @@ export function profilePatch(diff: EditDiff): Prisma.ProfileUpdateInput {
     if (key === "기수" && after != null) patch.cohort = Number(after);
     if (key === "직무 계열") patch.jobField = asList(after);
     if (key === "학과") patch.department = asList(after);
+    if (key === "학번") patch.studentId = after == null || after === "" ? null : Number(after);
     if (key === "소속팀") patch.team = asList(after);
   }
   for (const [key, { after }] of Object.entries(diff.freeTextSections)) {
@@ -114,13 +115,14 @@ export async function mirrorToNotion(notionPageId: string, diff: EditDiff): Prom
   }
 }
 
-const PROPERTY_NAME_TO_TYPE: Record<string, "email" | "url" | "rich_text" | "select" | "multi_select"> = {
+const PROPERTY_NAME_TO_TYPE: Record<string, "email" | "url" | "rich_text" | "select" | "multi_select" | "number"> = {
   이메일: "email",
   LinkedIn: "url",
   "현재 커리어": "rich_text",
   기수: "select",
   "직무 계열": "multi_select", // 2026-09-30: select → multi_select로 변경됨
   학과: "multi_select",
+  학번: "number",
   소속팀: "multi_select",
 };
 
@@ -150,6 +152,9 @@ async function writeStructuredFields(
         break;
       case "rich_text":
         properties[key] = { rich_text: after ? [{ text: { content: String(after) } }] : [] };
+        break;
+      case "number":
+        properties[key] = { number: after == null || after === "" ? null : Number(after) };
         break;
       case "select":
         // 기수는 숫자로 diff에 들어있지만 Notion select는 문자열 옵션이다.

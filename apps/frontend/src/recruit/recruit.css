@@ -31,7 +31,8 @@
 .recruit-files a { text-decoration: underline; }
 
 .recruit-score { display: flex; flex-direction: column; gap: var(--ds-space-3); }
-.recruit-score__form { display: flex; flex-direction: column; gap: 8px; padding: var(--ds-space-3); border: 1px solid var(--ds-gray-200); border-radius: 8px; }
+/* 채점 칸: 입력 상자가 이미 있어 바깥 카드를 두르지 않는다. 아래 가능 시간 붙여 넣기, 면접 날짜, AI 가채점, 평가 항목도 같다. */
+.recruit-score__form { display: flex; flex-direction: column; gap: 8px; }
 .recruit-score__row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 48px; align-items: center; gap: 8px; }
 .recruit-score__total { font-weight: 600; text-align: right; }
 .recruit-grades__comment { white-space: pre-wrap; max-width: 280px; }
@@ -203,7 +204,8 @@
 /* 평가 항목 트리 편집 */
 .crit { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
 .crit__legend { font-weight: 600; margin-bottom: 8px; font-size: var(--ds-type-body-1); }
-.crit__cat { border: 1px solid var(--ds-gray-200); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.crit__cat { display: flex; flex-direction: column; gap: 10px; }
+.crit__cat + .crit__cat { padding-top: 12px; border-top: 1px solid var(--ds-gray-200); }
 .crit__cat-head, .crit__grp-head { display: flex; align-items: center; gap: 8px; }
 .crit__cat-name { font-weight: 700; font-size: var(--ds-type-body-1) !important; }
 .crit__grp { border-left: 2px solid var(--ds-gray-200); padding-left: 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -232,9 +234,9 @@
 .ib { display: flex; flex-direction: column; gap: 10px; margin-top: var(--ds-space-4); }
 .ib__bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ib__bar-actions { display: flex; align-items: center; gap: 12px; }
-.ib-plan { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--ds-gray-200); border-radius: 10px; }
-.ib-plan.is-closed { flex-direction: row; justify-content: space-between; align-items: center; padding: 8px 12px; font-size: var(--ds-type-subtitle-2); }
-.ib-plan__chip { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: var(--ds-gray-100); }
+.ib-plan { display: flex; flex-direction: column; gap: 6px; }
+.ib-plan.is-closed { flex-direction: row; justify-content: space-between; align-items: center; font-size: var(--ds-type-subtitle-2); }
+.ib-plan__chip { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: var(--ds-gray-200); }
 .ib-plan__row { display: flex; align-items: center; gap: 6px; }
 .ib-plan__row input { width: auto !important; }
 .ib-plan__actions { display: flex; gap: 6px; justify-content: flex-end; }
@@ -288,7 +290,7 @@
 .av__head-actions { display: flex; gap: 6px; }
 .av__who { width: 280px; }
 .av__roles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--ds-type-subtitle-2); }
-.av__paste { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--ds-gray-200); border-radius: 10px; }
+.av__paste { display: flex; flex-direction: column; gap: 6px; }
 .av__paste-actions { display: flex; gap: 6px; }
 .av__preview { list-style: none; margin: 0; padding: 0; font-size: var(--ds-type-subtitle-2); display: flex; flex-direction: column; gap: 2px; }
 .bg { overflow-x: auto; user-select: none; }
@@ -395,7 +397,7 @@
 .ai-box { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 8px; background: color-mix(in srgb, var(--ds-action-primary) 6%, transparent); font-size: var(--ds-type-subtitle-2); }
 .ai-box p { margin: 0; }
 .ai-box blockquote { margin: 0; padding-left: 8px; border-left: 3px solid var(--ds-gray-300); font-family: ui-monospace, monospace; font-size: var(--ds-type-caption); white-space: pre-wrap; }
-.ai-panel { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--ds-gray-200); border-radius: 10px; }
+.ai-panel { display: flex; flex-direction: column; gap: 6px; }
 .ai-panel__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ai-panel__actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .ai-panel__fails { margin: 0; padding-left: 18px; font-size: var(--ds-type-caption); color: var(--ds-danger-foreground); list-style: disc; }

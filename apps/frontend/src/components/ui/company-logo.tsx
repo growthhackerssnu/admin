@@ -15,3 +15,13 @@ export function CompanyLogo({ name, domain, size = 32 }: { name: string; domain?
     </span>
   );
 }
+
+/** 기업 로고 + 이름. 사람의 PersonName과 같은 자리·같은 모양으로 쓴다. */
+export function CompanyName({ name, domain, size = 20, className }: { name: string; domain?: string | null; size?: number; className?: string }) {
+  return (
+    <span className={className ? `company-name ${className}` : "company-name"}>
+      <CompanyLogo name={name} domain={domain} size={size} />
+      <span className="company-name__text">{name}</span>
+    </span>
+  );
+}

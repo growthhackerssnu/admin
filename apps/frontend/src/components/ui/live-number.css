@@ -1,5 +1,5 @@
 /* LiveNumber: 데이터에서 세는 숫자 — 눈에 띄게 꾸미지 않고 힌트만 준다(애플 화면처럼 글자는 그대로).
-   고정폭 숫자 + 아주 옅은 점선 밑줄. 마우스를 올리면 '지금 데이터 기준' 설명이 뜬다. 줄 높이·기준선은 주변 글자 그대로. */
+   고정폭 숫자 + 아주 옅은 점선 밑줄. 마우스를 올리면 링크 색이 되고 '지금 데이터 기준' 설명이 뜬다. 줄 높이·기준선은 주변 글자 그대로. */
 .live-number {
   font-variant-numeric: tabular-nums;
   text-decoration-line: underline;
@@ -8,4 +8,8 @@
   text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
   text-underline-offset: 0.22em;
   cursor: help;
+  transition: color 0.15s ease;
 }
+/* 마우스를 올리면 링크 색으로(검토 큐 숫자와 같게, 모든 밑줄 숫자에). */
+.live-number:hover { color: var(--ds-link); }
+@media (prefers-reduced-motion: reduce) { .live-number { transition: none; } }

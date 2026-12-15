@@ -62,6 +62,8 @@ export interface Project {
   isMine: boolean;
   /** 백서 본문을 볼 수 있는지(admin·acting은 전부, alumni는 참여한 것만) */
   canRead: boolean;
+  /** 무산된 프로젝트(dh.past_projects.status) */
+  cancelled?: boolean;
 }
 
 export interface RichTextSpan {
@@ -118,6 +120,8 @@ export interface ProjectDetail extends Project {
   canEdit?: boolean;
   /** 공개 소개를 쓰고 요청할 수 있는지(관리자·PR팀·이 프로젝트 참여자) */
   canWriteIntro?: boolean;
+  /** 무산 처리·되돌리기를 할 수 있는지(관리자·대외협력 팀장) */
+  canCancel?: boolean;
   notionUrl?: string;
   blocks?: WhitepaperBlock[];
 }
@@ -210,6 +214,8 @@ export interface CompanyOption {
   id: string;
   name: string;
   description: string | null;
+  /** 로고용 웹 주소 */
+  domain?: string | null;
 }
 
 /** 대협의 기존 기업 검색(/api/v1/company-options)을 그대로 쓴다. */
@@ -264,6 +270,16 @@ export async function updateProject(
   lastLists.clear();
 }
 
+/** 무산 처리(cancelled true)와 되돌리기(false). */
+export async function setProjectCancelled(notionPageId: string, userId: string, cancelled: boolean): Promise<void> {
+  await request(`/api/v1/whitepapers/${notionPageId}/cancellation`, {
+    method: "PUT",
+    body: JSON.stringify({ cancelled }),
+  });
+  details.delete(`${userId}:${notionPageId}`);
+  lastLists.clear();
+}
+
 /** 백서 본문 편집 단위(서버 whitepaperBody.ts의 EditUnit — 모양은 lib/whitepaperDoc.ts). revision은 편집 시작 시점 표시 —
  *  저장할 때 base로 돌려줘 그 사이 Notion에서 바뀌었는지 서버가 본다. */
 export interface WhitepaperBody {
@@ -295,7 +311,7 @@ export function projectPath(notionPageId: string): string {
 
 /** 이 백서에 이어진 대협봇 기업과 마지막 연락(대협 권한이 있는 사람만 받는다). */
 export interface DhCompanyLink {
-  company: { id: string; name: string };
+  company: { id: string; name: string; domain?: string | null };
   projectCount: number;
   lastContact: {
     sentAt: string;

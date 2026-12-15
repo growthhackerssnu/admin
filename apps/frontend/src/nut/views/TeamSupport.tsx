@@ -3,7 +3,6 @@ import { LiveNumber } from "@/components/ui/live-number";
 import { ChevronDown, ChevronRight, Plus, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { accountingApi } from "../api";
 import { LabelSelect, Meter, NumberInput, ProjectMeta, money, projectName, useNut } from "../shared";
@@ -20,13 +19,11 @@ type Term = "summer" | "regular";
 // 프로젝트 팀은 여기서 만들지 않는다(프로젝트 줄 편집기에서 적는다).
 export function TeamColumn({
   title,
-  intro,
   teams,
   projects,
   addable = false,
 }: {
   title: string;
-  intro?: string;
   teams: AccountingSummary[];
   // 이 반기 프로젝트 전부(연결 고르기용). 운영팀 칸은 빈 배열.
   projects: ProjectSuggestion[];
@@ -44,7 +41,6 @@ export function TeamColumn({
           </Button>
         )}
       </header>
-      {intro && <p className="nut-claims__intro">{intro}</p>}
       {adding && <TeamForm scope="team" term="" onDone={() => setAdding(false)} />}
       {teams.length === 0 && !adding ? (
         <p className="nut-empty">등록된 팀이 없어요.</p>
@@ -88,7 +84,7 @@ export function TeamSection({
         ] as const);
 
   return (
-    <section className="nut-panel nut-team">
+    <section className="nut-panel nut-panel--framed nut-team">
       <header className="nut-team__head">
         <button
           type="button"
@@ -186,7 +182,7 @@ export function TeamSection({
           );
         })}
       </div>
-      {/* 쓴 내역은 거래 내역 탭과 같은 줄(같은 컴포넌트)로 보여준다 — 사진·항목·금액·잔액까지 같다. */}
+      {/* 사용 내역은 거래 내역 탭과 같은 줄(같은 컴포넌트)로 보여준다 — 사진·항목·금액·잔액까지 같다. */}
       {open && (
         <div className="nut-team__body">
           <LedgerDays entries={entries} empty="아직 이 팀으로 지정된 거래가 없어요." />
@@ -196,7 +192,10 @@ export function TeamSection({
   );
 }
 
-// 팀 예산 폼. project를 주면 '이 프로젝트 팀 지원비 만들기' — 이름·학기는 프로젝트에서 온다.
+// 팀 예산 폼. project를 주면 '이 프로젝트 팀 지원비' — 이름·학기는 프로젝트에서 온다.
+// 있는 팀(또는 프로젝트 팀)은 저장 버튼 없이 칸을 벗어나면 바로 저장한다. 새 운영팀만 '추가'로 만든다.
+// 프로젝트 팀 예산: 비워 두면 예산안 설정으로 계산(흐린 글씨로 그 값을 보여 준다), 적으면 적은 값, 둘 다 지우면 다시 자동.
+type Budgets = { supportBudget: number | null; technicalBudget: number | null };
 export function TeamForm({
   scope,
   term,
@@ -211,14 +210,38 @@ export function TeamForm({
   onDone: () => void;
 }) {
   const { data, run } = useNut();
-  const [value, setValue] = useState({
-    name: team?.name ?? (project ? project.team.name : ""),
-    supportBudget: team?.supportBudget ?? 0,
-    technicalBudget: team?.technicalBudget ?? 0,
-    // 프로젝트 팀은 기본으로 예산안 설정에서 계산한다(새 팀도).
-    budgetAuto: scope === "project" && (team ? Boolean(team.budgetAuto) : true),
+  const isProject = scope === "project";
+  const auto = isProject && (team ? Boolean(team.budgetAuto) : true);
+  const autosave = Boolean(team || project);
+  const [name, setName] = useState(team?.name ?? (project ? project.team.name : ""));
+  const [value, setValue] = useState<Budgets>({
+    supportBudget: auto ? null : (team?.supportBudget ?? null),
+    technicalBudget: auto ? null : (team?.technicalBudget ?? null),
   });
-  const amount = (key: "supportBudget" | "technicalBudget", label: string) => (
+  const request = (budgets: Budgets, teamName = name) => {
+    const budgetAuto = isProject && budgets.supportBudget === null && budgets.technicalBudget === null;
+    return accountingApi.saveTeam(data.period.id, {
+      id: team?.id,
+      scope,
+      term: project ? project.team.term : term,
+      name: teamName.trim(),
+      ...(project && { pastProjectId: project.id }),
+      supportBudget: budgetAuto ? 0 : (budgets.supportBudget ?? 0),
+      technicalBudget: scope === "team" || budgetAuto ? 0 : (budgets.technicalBudget ?? 0),
+      ...(isProject && { budgetAuto }),
+    });
+  };
+  const commit = (key: keyof Budgets, input: number | null) => {
+    if (input === value[key]) return;
+    const other: keyof Budgets = key === "supportBudget" ? "technicalBudget" : "supportBudget";
+    const next = { ...value, [key]: input };
+    // 자동에서 한 칸을 고치면 다른 칸은 지금 계산된 값으로 굳힌다.
+    if (value.supportBudget === null && value.technicalBudget === null && input !== null && team?.budgetAuto)
+      next[other] = team[other];
+    setValue(next);
+    if (autosave && name.trim()) void run(() => request(next), null);
+  };
+  const amount = (key: keyof Budgets, label: string) => (
     <label>
       {label}
       <NumberInput
@@ -226,8 +249,13 @@ export function TeamForm({
         min={0}
         suffix="원"
         value={value[key]}
-        disabled={value.budgetAuto}
-        onChange={(input) => setValue({ ...value, [key]: input ?? 0 })}
+        placeholder={
+          value.supportBudget === null && value.technicalBudget === null && isProject
+            ? team?.budgetAuto ? money(team[key]).replace(/원$/, "") : "자동 계산"
+            : "0"
+        }
+        onChange={(input) => setValue({ ...value, [key]: input })}
+        onCommit={(input) => commit(key, input)}
       />
     </label>
   );
@@ -236,21 +264,8 @@ export function TeamForm({
       className="nut-inline-form"
       onSubmit={async (event) => {
         event.preventDefault();
-        const ok = await run(
-          () =>
-            accountingApi.saveTeam(data.period.id, {
-              id: team?.id,
-              scope,
-              term: project ? project.team.term : term,
-              name: value.name.trim(),
-              ...(project && { pastProjectId: project.id }),
-              supportBudget: value.supportBudget,
-              technicalBudget: scope === "team" ? 0 : value.technicalBudget,
-              ...(scope === "project" && { budgetAuto: value.budgetAuto }),
-            }),
-          project ? "팀 지원비를 저장했어요." : team ? `${value.name} 예산을 고쳤어요.` : `${value.name}을 추가했어요.`,
-        );
-        if (ok) onDone();
+        if (autosave) return;
+        if (await run(() => request(value), `${name.trim()}을 추가했어요.`)) onDone();
       }}
     >
       {/* 프로젝트 팀 이름은 프로젝트 이름이라 따로 적지 않는다. */}
@@ -258,28 +273,19 @@ export function TeamForm({
         <label>
           팀 이름
           <Input
-            autoFocus
-            value={value.name}
-            onChange={(event) => setValue({ ...value, name: event.target.value })}
+            autoFocus={!team}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onBlur={() => {
+              if (team && name.trim() && name.trim() !== team.name) void run(() => request(value), null);
+            }}
           />
         </label>
       )}
       {scope === "team"
         ? amount("supportBudget", "지원비 예산")
         : amount("supportBudget", "팀지원비 예산")}
-      {scope === "project" && amount("technicalBudget", "기술지원비 예산")}
-      {scope === "project" && (
-        <label className="nut-inline-form__wide nut-check">
-          <Checkbox
-            checked={value.budgetAuto}
-            onCheckedChange={(checked) => setValue({ ...value, budgetAuto: checked === true })}
-          />
-          <span>
-            예산안 설정으로 자동 계산 (1인당 팀지원비 × 프로젝트 인원, 기술지원비 × 개월 수 · 사이드는 0원)
-            {value.budgetAuto && !team && <small> — 저장하면 계산돼요</small>}
-          </span>
-        </label>
-      )}
+      {isProject && amount("technicalBudget", "기술지원비 예산")}
       <div className="nut-form-actions">
         {team && team.entryCount === 0 && (
           <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
@@ -299,11 +305,15 @@ export function TeamForm({
             </Button>
           </ConfirmDialog>
         )}
-        <span className="nut-spacer" />
-        <Button onClick={onDone}>취소</Button>
-        <Button type="primary" htmlType="submit" disabled={!value.name.trim()}>
-          {team || project ? "저장" : "추가"}
-        </Button>
+        {!autosave && (
+          <>
+            <span className="nut-spacer" />
+            <Button onClick={onDone}>취소</Button>
+            <Button type="primary" htmlType="submit" disabled={!name.trim()}>
+              추가
+            </Button>
+          </>
+        )}
       </div>
     </form>
   );

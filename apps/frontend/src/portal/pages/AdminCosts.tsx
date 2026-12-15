@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Progress } from "@/components/ui/progress";
+import { Spinner } from "@/components/ui/spinner";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { WorkspaceTable } from "@/components/ui/workspace-table";
 import { AppShell } from "@/components/ui/app-shell";
@@ -24,6 +25,7 @@ import { useIsAdmin } from "../lib/useIsAdmin";
 import { useSession } from "../../lib/useSession";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { PageHeader } from "@/components/ui/page-header";
+import "./AdminCosts.css";
 
 function usd(value: number | null) {
   if (value === null) return "—";
@@ -166,7 +168,7 @@ export function AdminCosts() {
             <AlertTitle>일부 항목을 불러오지 못해 합계에서 빠졌어요.</AlertTitle>
           </Alert>
         )}
-        <div className="surface">
+        <div>
           {loading || !summary ? (
             <LoadingScreen inline />
           ) : (
@@ -236,7 +238,7 @@ function LlmLimitPanel({
         ? 100
         : 0;
   return (
-    <div style={{ marginBottom: 24 }}>
+    <section className="admin-costs-limit">
       <h5 className="ds-headline-6">LLM 월 한도</h5>
       {limit.limitUsd === null ? (
         <p className="text-muted-foreground">
@@ -273,12 +275,13 @@ function LlmLimitPanel({
               const next = event.target.valueAsNumber;
               onChange(Number.isFinite(next) ? Math.max(0, next) : null);
             }}
+            // 저장 버튼 없이: 칸을 벗어나거나 Enter를 누르면 바로 저장(바뀌었을 때만).
+            onBlur={() => value !== limit.limitUsd && onSave()}
+            onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
           />
         </InputGroup>
-        <Button type="primary" loading={saving} onClick={onSave}>
-          저장
-        </Button>
+        {saving && <Spinner aria-label="저장 중" />}
       </div>
-    </div>
+    </section>
   );
 }

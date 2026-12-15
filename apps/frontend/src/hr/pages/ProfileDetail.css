@@ -5,19 +5,31 @@
 }
 
 /* 사진 아래 작은 "사진 바꾸기" 글자 버튼(본인·관리자·PR 팀장) */
+/* 사진 바꾸기는 평소엔 숨기고, 사진에 마우스를 올리면 사진 아래쪽에 겹쳐 보인다(휴대폰은 늘). */
 .profile-photo {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--ds-space-1);
+  align-self: flex-start;
+  overflow: hidden;
+  border-radius: var(--radius);
 }
 .profile-photo-upload {
+  position: absolute;
+  inset: auto 0 0;
+  padding: var(--ds-space-1) 0;
+  background: color-mix(in srgb, black 55%, transparent);
+  color: white;
   font-size: var(--ds-type-caption, 12px);
-  color: var(--ds-gray-600);
+  text-align: center;
   cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
 }
-.profile-photo-upload:hover {
-  text-decoration: underline;
+.profile-photo:is(:hover, :focus-within) .profile-photo-upload { opacity: 1; }
+@media (hover: none) {
+  .profile-photo-upload { opacity: 1; }
 }
 
 /* 이름은 크고 굵게, 기수·커리어는 보조색 */
@@ -51,22 +63,6 @@
   flex: 1;
   min-width: 0;
 }
-.profile-editable-pencil {
-  flex: none;
-  color: var(--ds-gray-600);
-  opacity: 0;
-  transition: opacity 0.12s ease;
-}
-.inline-edit-cell:hover .profile-editable-pencil,
-.inline-edit-cell:focus-visible .profile-editable-pencil {
-  opacity: 1;
-}
-/* 마우스가 없는 기기(휴대폰)는 연필을 늘 옅게 보여준다. */
-@media (hover: none) {
-  .profile-editable-pencil {
-    opacity: 0.5;
-  }
-}
 .profile-pending-badge {
   flex: none;
 }
@@ -84,22 +80,10 @@
 .profile-section .profile-inline-editor {
   max-width: none;
 }
-.profile-edit-hint {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-space-2);
-  margin: 0 0 var(--ds-space-3);
-  font-size: var(--ds-type-caption, 12px);
-  color: var(--ds-gray-600);
-}
-
-/* Careers/Activities/Projects: 작은 라벨 제목 + 포인트색 막대, 본문은 흰 카드 */
-.profile-section {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  padding: var(--ds-space-4) var(--ds-space-5);
+/* Careers/Activities/Projects: 작은 라벨 제목 + 포인트색 막대, 본문은 카드 없이 바로 아래에(고칠 때 입력 상자가 카드 안 상자가 되지 않게).
+   회색 바탕 위라 고치기 칸에 올렸을 때의 옅은 배경은 한 단계 진하게. */
+.profile-section .inline-edit-cell:is(:hover, .inline-edit-cell-open) {
+  background: var(--ds-gray-200);
 }
 .profile-section .profile-section-title {
   display: inline-block;
@@ -128,9 +112,6 @@
   }
   .profile-header .hr-page-title {
     font-size: var(--ds-type-headline-5);
-  }
-  .profile-section {
-    padding: var(--ds-space-3) var(--ds-space-4);
   }
 }
 /* 이메일·LinkedIn 옆 작은 아이콘 링크(예전 '메일 보내기' 버튼 대신). 글자 줄 높이 안에 들어가 가운데가 맞는다. */

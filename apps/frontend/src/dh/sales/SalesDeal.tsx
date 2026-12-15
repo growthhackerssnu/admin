@@ -19,6 +19,7 @@ import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonName } from "@/components/ui/person-avatar";
+import { CompanyName } from "@/components/ui/company-logo";
 import { activityLabels, localDate, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
 import { AssignDialog, MoveDialog, RecontactDialog } from "./SalesDialogs";
@@ -123,6 +124,7 @@ export function SalesDeal() {
   const today = board?.today ?? new Date().toISOString().slice(0, 10);
   const contact = crm?.contacts.find((c) => c.id === engagement?.counterpart?.id) ?? null;
   const lastTouch = deal?.lastTouchAt ?? engagement?.startedAt;
+  const companyDomain = crm?.company.websiteUrl ?? profile?.website ?? crm?.company.emailDomains?.[0];
   const suggestion = deal?.suggestion ?? board?.moveDefaults[column] ?? { action: "", dueDate: addDays(today, 4) };
 
   // 단계 막대의 날짜: 첫 연락 · 논의 시작(회신) · 미팅 · 지난 미팅 · 확정.
@@ -147,7 +149,7 @@ export function SalesDeal() {
         {crm && id && !engagement && <WorkspaceError message="이 컨택을 찾지 못했어요. 합쳐졌거나 지워졌을 수 있어요." />}
         {crm && !id && !crm.engagements.length && (
           <>
-            <PageHeader eyebrow={<Link to={salesPath.home()} className="sales-back">← 수주 관리</Link>} title={crm.company.name} />
+            <PageHeader eyebrow={<Link to={salesPath.home()} className="sales-back">← 수주 관리</Link>} title={<CompanyName className="company-name--title" name={crm.company.name} domain={companyDomain} size={32} />} />
             <div className="sales-columns">
               <div className="sales-main">
                 <section className="sales-card sales-side-card" aria-label="기업 이력">
@@ -175,7 +177,7 @@ export function SalesDeal() {
           <>
             <PageHeader
               eyebrow={<Link to={salesPath.home(seasonOfQuarter(engagement.targetQuarter ?? null))} className="sales-back">← 수주 관리</Link>}
-              title={crm.company.name}
+              title={<CompanyName className="company-name--title" name={crm.company.name} domain={companyDomain} size={32} />}
               subtitle={
                 <div className="sales-deal-meta-line">
                   {engagement.targetQuarter && <WorkspaceStatus tone="info">{seasonOfQuarter(engagement.targetQuarter)}</WorkspaceStatus>}
@@ -197,16 +199,16 @@ export function SalesDeal() {
               }
               actions={
                 <>
-                  <Button variant="outline" onClick={() => setDialog("note")}>메모</Button>
-                  <Button variant="outline" onClick={() => setDialog("log")}>통화·메일 기록</Button>
-                  <Button variant="outline" onClick={() => setDialog("recontact")}>
+                  <Button variant="ghost" onClick={() => setDialog("note")}>메모</Button>
+                  <Button variant="ghost" onClick={() => setDialog("log")}>통화·메일 기록</Button>
+                  <Button variant="ghost" onClick={() => setDialog("recontact")}>
                     {engagement.recontactOn && engagement.recontactOn >= localDate() ? `재연락 ${shortDay(engagement.recontactOn)}` : "재연락 알림"}
                   </Button>
-                  {column !== "lost" && <Button variant="outline" className="sales-danger-button" onClick={() => setDialog("lost")}>무산 처리</Button>}
+                  {column !== "lost" && <Button variant="ghost" className="sales-danger-button" onClick={() => setDialog("lost")}>무산 처리</Button>}
                   {/* 실수로 만든 컨택(기록·노션 행 없음)은 무산 대신 지운다. */}
                   {!engagement.notionUrl && engagement.source !== "outbound_bot" && activities.every((a) => a.type === "stage_change") && (
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       className="sales-danger-button"
                       onClick={async () => {
                         if (!(await confirm({ title: `${crm.company.name} 컨택을 지울까요?`, description: "실수로 만든 컨택일 때만 쓰세요.", okText: "지우기", danger: true }))) return;

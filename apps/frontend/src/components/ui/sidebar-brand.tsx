@@ -5,7 +5,7 @@ import { SidebarHeader, useSidebar } from "./sidebar";
 import "./sidebar-brand.css";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-const SHORTCUT = isMac ? "⌘B" : "Ctrl+B";
+const SHORTCUT = isMac ? "⌘S" : "Ctrl+S";
 
 // 관리자 사이드바 머리: GH 앱 아이콘 + "GH 어드민" + 접기 버튼.
 // 접히면 아이콘만 남고, 아이콘에 올리면 펼치기 버튼으로 바뀐다(macOS 사이드바 방식).

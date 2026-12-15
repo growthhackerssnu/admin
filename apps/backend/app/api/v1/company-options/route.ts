@@ -4,6 +4,7 @@ import { requireExternalReader } from "@/dh/lib/humanReview/access";
 import { ApiError } from "@/dh/lib/errors";
 import { decodeSortCursor, encodeSortCursor, parseLimit } from "@/dh/lib/pagination";
 import { prisma } from "@/lib/prisma";
+import { companyLogoSelect, logoDomain } from "@/dh/lib/companyLogo";
 
 const cursorShape = z.object({ k: z.string(), id: z.string().min(1) });
 
@@ -27,7 +28,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         ...(cursor ? [{ OR: [{ name: { gt: cursor.k } }, { name: cursor.k, id: { gt: cursor.id } }] }] : []),
       ],
     },
-    select: { id: true, name: true, product: true },
+    select: { id: true, name: true, product: true, ...companyLogoSelect },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     take: limit + 1,
   });
@@ -36,7 +37,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const last = page[page.length - 1];
   return {
     body: {
-      data: page.map((company) => ({ id: company.id, name: company.name, description: company.product })),
+      data: page.map((company) => ({ id: company.id, name: company.name, description: company.product, domain: logoDomain(company) })),
       page: { nextCursor: hasMore && last ? encodeSortCursor({ k: last.name, id: last.id }) : null, hasMore },
     },
   };

@@ -3,6 +3,7 @@ import { WorkspaceTable } from "@/components/ui/workspace-table";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { DataTablePagination } from "@/components/ui/data-table-pagination";
 import { WorkspaceCombobox } from "@/components/ui/workspace-combobox";
+import { CompanyLogo } from "@/components/ui/company-logo";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceDisclosure } from "@/components/ui/workspace-disclosure";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
@@ -129,6 +130,7 @@ export function DataPreview() {
                   className="ds-table-primary"
                   onClick={() => setSelected(company.id)}
                 >
+                  <CompanyLogo name={company.name} size={20} />
                   {company.name}
                 </Button>
               </TableCell>
@@ -179,6 +181,7 @@ export function DataPreview() {
                 value: company.id,
                 label: company.name,
                 keywords: [company.description],
+                icon: <CompanyLogo name={company.name} size={20} />,
               }))}
               placeholder="기업 선택"
               searchLabel="기업 검색 예시"

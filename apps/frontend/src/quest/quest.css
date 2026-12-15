@@ -69,10 +69,6 @@
   font-size: var(--ds-type-body-2);
   cursor: pointer;
 }
-.quest-all-count {
-  font-size: var(--ds-type-caption);
-  color: var(--ds-gray-700);
-}
 
 .quest-stage {
   margin-bottom: var(--ds-space-6);
@@ -90,12 +86,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--ds-space-4);
 }
+/* 트랙: 제목 + 줄 목록. 목록에 이미 줄이 있어 카드로 감싸지 않는다. */
 .quest-track {
-  margin-bottom: var(--ds-space-4);
-  padding: var(--ds-space-3) var(--ds-space-4);
-  border: 1px solid var(--ds-gray-200);
-  border-radius: var(--radius);
-  background: var(--background);
+  margin-bottom: var(--ds-space-5);
 }
 .quest-track-head {
   margin-bottom: var(--ds-space-2);
@@ -164,7 +157,8 @@
 .quest-row:hover,
 .quest-row:focus-visible,
 .quest-row.is-active {
-  background: var(--ds-gray-100);
+  /* 트랙에 카드 바탕이 없어(회색 바탕 위) 바탕보다 한 단계 진하게. */
+  background: var(--ds-gray-200);
 }
 .quest-row-main {
   display: flex;

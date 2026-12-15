@@ -139,9 +139,6 @@
   font-weight: 600;
 }
 .crm-merge-preview {
-  padding: var(--layout-control-gap);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
   font-size: var(--ds-type-body-2);
 }
 .crm-merge-preview ul {

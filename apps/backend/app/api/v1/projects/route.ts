@@ -4,6 +4,7 @@ import { readIdempotentResult, withIdempotency } from "@/dh/lib/idempotency";
 import { createProject, createProjectBody, httpUrl, serializeProject } from "@/dh/lib/projects";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { companyLogoSelect, logoDomain } from "@/dh/lib/companyLogo";
 
 // GET /projects?notionPageId= — Projects 앱 백서(Notion Projects DB 행)에 이어진 대협 기업과
 // 그 기업의 마지막 연락. 가져온 프로젝트 행의 notionPageId로만 잇고 이름으로 추측하지 않는다.
@@ -14,7 +15,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   if (!notionPageId) throw new ApiError("VALIDATION_ERROR", "notionPageId가 필요합니다.");
   const project = await prisma.pastProject.findUnique({
     where: { notionPageId },
-    select: { company: { select: { id: true, name: true, _count: { select: { pastProjects: true } } } } },
+    select: { company: { select: { id: true, name: true, ...companyLogoSelect, _count: { select: { pastProjects: true } } } } },
   });
   if (!project) return { body: { data: null } };
   const { company } = project;
@@ -26,7 +27,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   return {
     body: {
       data: {
-        company: { id: company.id, name: company.name },
+        company: { id: company.id, name: company.name, domain: logoDomain(company) },
         projectCount: company._count.pastProjects,
         lastContact: last
           ? {

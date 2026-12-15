@@ -91,8 +91,6 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
     return g ? shown(g).length : 0;
   };
   const current = groups.filter((g) => g.cohort === cohort);
-  const finalCount = current.reduce((n, g) => n + g.files.filter(isShownByDefault).length, 0);
-  const allCount = current.reduce((n, g) => n + g.files.length, 0);
 
   // 컴포넌트가 아니라 함수로 그린다 — 렌더마다 새 컴포넌트가 되어 줄이 다시 마운트되지 않게.
   function row(item: QuestItem) {
@@ -226,10 +224,6 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
           <label className="quest-all-toggle">
             <Switch checked={showAll} onCheckedChange={setShowAll} />
             전체 파일 보기
-            <span className="quest-all-count">
-              {showAll ? `전체 ${allCount}개` : `최종본 ${finalCount}개`}
-              {!showAll && allCount > finalCount && ` (작업본 등 ${allCount - finalCount}개 숨김)`}
-            </span>
           </label>
         </header>
         <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>

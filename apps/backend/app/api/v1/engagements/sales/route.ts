@@ -29,6 +29,7 @@ import { prisma } from "@/lib/prisma";
 import { awaitingFirstReply, facts, quarterWhere, salesInclude } from "@/dh/lib/crm/salesRows";
 import { recontactList } from "@/dh/lib/crm/recontactList";
 import { engagementInclude as baseInclude } from "@/dh/lib/crm/engagement";
+import { companyLogoSelect, logoDomain } from "@/dh/lib/companyLogo";
 
 const sortKey = (section: string, d: { nextActionDueDate: string | null; nextMeetingAt: string | null; lastMeetingAt: string | null; lastTouchAt: string }) =>
   (section === "today" ? d.nextActionDueDate : section === "prep" ? d.nextMeetingAt : section === "after" ? d.lastMeetingAt : d.lastTouchAt) ?? "";
@@ -57,8 +58,9 @@ export const GET = withListupApiHandler(async (req, { member }) => {
     }),
     prisma.engagement.findMany({ where: { ...visibleEngagementWhere, ...quarterWhere(season) }, include: salesInclude, orderBy: [{ startedAt: "desc" }, { id: "desc" }] }),
     prisma.pastProject.findMany({
+      // 무산된 프로젝트도 읽어서 아래에서 가른다(무산만 있는 기업은 컨택이 확정이어도 확정 기업으로 세지 않는다).
       where: { OR: [parseSeason(season)!, parseSeason(prev)!].map((s) => ({ year: s.year, quarter: s.quarter })) },
-      select: { companyId: true, year: true, quarter: true, company: { select: { name: true } } },
+      select: { companyId: true, year: true, quarter: true, status: true, company: { select: { name: true } } },
     }),
     prisma.engagementActivity.findMany({
       where: { type: "meeting", occurredAt: { gte: week.from, lt: week.to }, engagement: visibleEngagementWhere },
@@ -66,7 +68,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         id: true,
         occurredAt: true,
         ourAttendeeIds: true,
-        engagement: { select: { id: true, companyId: true, ownerId: true, company: { select: { name: true } }, researcher: { select: { displayName: true } } } },
+        engagement: { select: { id: true, companyId: true, ownerId: true, company: { select: { name: true, ...companyLogoSelect } }, researcher: { select: { displayName: true } } } },
       },
       orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
     }),
@@ -81,8 +83,13 @@ export const GET = withListupApiHandler(async (req, { member }) => {
 
   const inSeason = (p: { year: number | null; quarter: number | null }, label: string) =>
     p.year !== null && p.quarter !== null && seasonLabel(p.year, p.quarter) === label;
-  const seasonProjects = projects.filter((p) => inSeason(p, season));
+  const thisSeason = projects.filter((p) => inSeason(p, season));
+  const seasonProjects = thisSeason.filter((p) => p.status !== "cancelled");
   const projectCompanies = new Set(seasonProjects.map((p) => p.companyId));
+  // 이 시즌 프로젝트가 모두 무산된 기업: 컨택 단계가 확정이어도 목표의 확정 기업에서 뺀다(PWC 26-4Q).
+  const cancelledOnly = new Set(
+    thisSeason.filter((p) => p.status === "cancelled" && !projectCompanies.has(p.companyId)).map((p) => p.companyId),
+  );
 
   const deals = rows.flatMap((row) => {
     const f = facts(row, now);
@@ -93,7 +100,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
     const past = lastMeeting(f, now);
     return [{
       id: row.id,
-      company: row.company,
+      company: { id: row.company.id, name: row.company.name, domain: logoDomain(row.company) },
       source: row.source,
       stage: f.stage,
       column: f.column,
@@ -123,10 +130,11 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   });
 
   // 목표·퍼널
-  const won = wonCompanies(deals.map((d) => ({ companyId: d.company.id, stage: d.stage })), seasonProjects);
+  const counted = deals.filter((d) => !cancelledOnly.has(d.company.id));
+  const won = wonCompanies(counted.map((d) => ({ companyId: d.company.id, stage: d.stage })), seasonProjects);
   const wonNames = [
     ...new Set([
-      ...deals.filter((d) => d.column === "won").map((d) => d.company.name),
+      ...counted.filter((d) => d.column === "won").map((d) => d.company.name),
       ...seasonProjects.map((p) => p.company.name),
     ]),
   ];
@@ -182,8 +190,8 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   );
   // 목록에 기업 로고(도메인 파비콘)를 붙인다.
   const domains = new Map(
-    (await prisma.company.findMany({ where: { id: { in: rehire.map((r) => r.company.id) } }, select: { id: true, canonicalDomain: true, websiteUrl: true } }))
-      .map((c) => [c.id, c.canonicalDomain ?? c.websiteUrl ?? null]), // Company.domain은 업종(웹 주소 아님)
+    (await prisma.company.findMany({ where: { id: { in: rehire.map((r) => r.company.id) } }, select: { id: true, ...companyLogoSelect } }))
+      .map((c) => [c.id, logoDomain(c)]),
   );
   for (const r of rehire) r.company.domain = domains.get(r.company.id) ?? null;
 
@@ -227,7 +235,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       meetings: weekMeetings.map((m) => ({
         id: m.id,
         engagementId: m.engagement.id,
-        company: { id: m.engagement.companyId, name: m.engagement.company.name },
+        company: { id: m.engagement.companyId, name: m.engagement.company.name, domain: logoDomain(m.engagement.company) },
         occurredAt: m.occurredAt.toISOString(),
         attendees: m.ourAttendeeIds.map((id) => names.get(id) ?? "알 수 없음"),
         owner: names.get(m.engagement.ownerId) ?? null,

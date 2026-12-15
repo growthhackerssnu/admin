@@ -1,5 +1,6 @@
 import { LoadingScreen } from "@/lib/LoadingScreen";
 import { PersonName } from "@/components/ui/person-avatar";
+import { CompanyName } from "@/components/ui/company-logo";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, Plus, UserRound, Pencil } from "lucide-react";
@@ -124,7 +125,7 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
   return (
     <section className="uw-focus" aria-label={`${candidate.name} 검토`}>
       <header className="uw-pane-head">
-        <div className="uw-head-copy"><h1>{candidate.name}</h1><p>{candidate.summary}</p></div>
+        <div className="uw-head-copy"><h1><CompanyName className="company-name--title" name={candidate.name} domain={candidate.website} size={28} /></h1><p>{candidate.summary}</p></div>
         {candidate.owner && !owned && <span className="uw-readonly"><PersonName name={candidate.owner.name} photo={candidate.owner.photo} /> · 조회 전용</span>}
         {unassignDialog}
         {/* 보내기 전이면 미배정 큐로 돌려놓을 수 있다(제외로 끝낸 기업 빼고). 준비한 메시지는 그대로 다음 담당자에게 가고, 다음 배정 때 가장 먼저 나간다. */}
@@ -267,7 +268,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
             </div></div>
               {searchOpen && <InputGroup className="uw-search"><InputGroupAddon><Search size={15} /></InputGroupAddon><InputGroupInput autoFocus aria-label="기업명 또는 설명 검색" placeholder="기업명 또는 설명 검색" value={query} onChange={(e) => { setStickyId(null); setQuery(e.target.value); }} /></InputGroup>}</div>
             <div ref={queueScrollRef} className="uw-items">{visible.map((candidate) => <button className="uw-item" data-nav-row type="button" key={candidate.id} aria-current={focused?.id === candidate.id} onClick={() => { onSelect(candidate.id); if (compact) setQueueOpen(false); }}>
-              <span className="uw-item-head"><strong>{candidate.name}</strong>{candidate.resend && <WorkspaceStatus>재전송</WorkspaceStatus>}<StatusBadge candidate={candidate} /></span>
+              <span className="uw-item-head"><strong><CompanyName name={candidate.name} domain={candidate.website} /></strong>{candidate.resend && <WorkspaceStatus>재전송</WorkspaceStatus>}<StatusBadge candidate={candidate} /></span>
               <span className="uw-item-meta"><span className="uw-item-summary" title={candidate.summary}>{candidate.summary}</span>
                 {owner === "all" && <small className="uw-item-owner">{candidate.owner ? <PersonName name={candidate.owner.name} photo={candidate.owner.photo} size={16} /> : "미배정"}</small>}</span></button>)}
               {loadingRest && owner === "all" && <LoadingScreen inline />}

@@ -22,7 +22,7 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
-export const projectStatus = z.enum(["won", "in_progress", "completed"]);
+export const projectStatus = z.enum(["won", "in_progress", "completed", "cancelled"]);
 
 const text = (max: number) => z.string().trim().max(max);
 
@@ -342,7 +342,36 @@ export function canEditProject(member: Omit<Actor, "id">, viewerPersonId: string
   return Boolean(viewerPersonId && [...page.pmIds, ...page.memberIds].some((id) => sameIdKey(id) === sameIdKey(viewerPersonId)));
 }
 
+/** 무산된 프로젝트의 Notion 페이지 id(하이픈 뺀 모양). 홈페이지 숫자·수주 목표·목록 표시에 쓴다. */
+export async function cancelledProjectPages(): Promise<Set<string>> {
+  const rows = await prisma.pastProject.findMany({ where: { status: "cancelled", notionPageId: { not: null } }, select: { notionPageId: true } });
+  return new Set(rows.map((r) => r.notionPageId!.replace(/-/g, "")));
+}
+
+/**
+ * 무산 처리·되돌리기. 무산을 풀면 상태를 비운다(예전 값을 모르니 '상태 모름' = 진행으로 본다).
+ * 권한은 프로젝트를 만드는 사람과 같다(관리자·대외협력 팀장): 수주 목표·홈페이지 숫자·NUT에 걸린다.
+ */
+export async function setProjectCancelled(notionPageId: string, cancelled: boolean, actor: Actor) {
+  if (!canCancelProject(actor)) throw new ApiError("FORBIDDEN", "관리자, 대외협력 팀장과 회장만 무산 처리할 수 있습니다.");
+  const dashed = notionPageId.includes("-")
+    ? notionPageId
+    : notionPageId.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  const row = await prisma.pastProject.findFirst({ where: { notionPageId: { in: [notionPageId, dashed] } }, select: { id: true, status: true } });
+  if (!row) throw new ApiError("NOT_FOUND", "대협 프로젝트 행이 없어 무산 처리할 수 없습니다.");
+  if ((row.status === "cancelled") === cancelled) return;
+  await prisma.pastProject.update({
+    where: { id: row.id },
+    data: { status: cancelled ? "cancelled" : null, updatedById: actor.id, version: { increment: 1 } },
+  });
+}
+
 // 만들기는 대협 경로와 같은 권한(관리자·대외협력 팀장)이다 — 경로가 하나이니 권한도 하나.
+/** 무산 처리·취소: 관리자(마스터 포함)와, 운영 기수의 대외협력 팀장·회장(Jay 2026-12-13). */
+export function canCancelProject(member: Omit<Actor, "id">): boolean {
+  return member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "external_lead", "president"));
+}
+
 export function canCreateProject(member: Omit<Actor, "id">): boolean {
   return member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "external_lead"));
 }

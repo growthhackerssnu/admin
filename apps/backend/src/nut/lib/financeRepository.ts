@@ -30,7 +30,7 @@ export type FinanceViewer = { memberId: string; canEdit: boolean };
 export async function resolvePeriodId(requested?: string | null, db: DbClient = prisma) {
   if (requested) {
     const found = await db.nutFinancePeriod.findUnique({ where: { id: requested }, select: { id: true } });
-    if (!found) throw new Error(`반기 '${requested}'를 찾을 수 없습니다.`);
+    if (!found) throw new ApiError("NOT_FOUND", `반기 '${requested}'를 찾을 수 없습니다.`);
     return found.id;
   }
   const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");

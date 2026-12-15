@@ -20,7 +20,7 @@ const baseUrl = (
 ).replace(/\/$/, "");
 
 export class NutApiError extends Error {
-  constructor(message: string) {
+  constructor(message: string, readonly status?: number) {
     super(message);
     this.name = "NutApiError";
   }
@@ -44,6 +44,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok)
     throw new NutApiError(
       payload?.error?.message ?? "NUT 데이터를 불러오지 못했어요.",
+      response.status,
     );
   return payload.data as T;
 }

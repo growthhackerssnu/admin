@@ -1,9 +1,10 @@
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { toast } from "sonner";
-import { CircleAlertIcon, MailIcon, PencilIcon } from "lucide-react";
+import { CircleAlertIcon, MailIcon } from "lucide-react";
 import { APP_PATH } from "@dhbot/ui-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { FieldError } from "@/components/ui/field";
@@ -31,7 +32,7 @@ import {
   type Me,
   type PersonDetail,
 } from "../lib/api";
-import { buildInitialFormValues, isPendingField, splitTags, validateProfileValues } from "./profileEdit";
+import { buildInitialFormValues, isPendingField, splitTags, validateProfileValues, parseStudentId } from "./profileEdit";
 import { projectPath } from "../../projects/api";
 import { LinkMention } from "@/components/ui/link-mention";
 import { useSession } from "../../lib/useSession";
@@ -44,9 +45,12 @@ type SaveField = (patch: Partial<EditRequestFormValues>) => Promise<string | nul
 // 프로필 상세(/hr/people/:notionPageId) — 본인 프로필이면 보이는 자리에서 바로 고친다(칸을 누르면 입력칸,
 // Enter·바깥 클릭으로 제출, Esc로 취소). 고친 값은 예전 수정 폼과 같은 "수정 요청"으로 올라가 관리자
 // 승인 후 반영된다(ARCHITECTURE.md §12.3, §12.3.1). 승인 전까지는 고친 값에 "승인 대기"를 붙여 보여준다.
-// mine이면 주소 대신 로그인한 사람의 프로필을 연다(마이페이지 /mypage). aside(me)는 프로필 아래에 붙는다.
-export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?: (me: Me) => ReactNode } = {}) {
+// mine이면 주소 대신 로그인한 사람의 프로필을 연다(마이페이지 /mypage).
+// tabs(me)를 주면 이름 아래에 `프로필` 탭과 그 탭들을 둔다(?tab=키, 처음엔 프로필).
+export type ProfileTab = { key: string; label: string; count?: number; node: ReactNode };
+export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (me: Me) => ProfileTab[] } = {}) {
   const params = useParams<{ notionPageId: string }>();
+  const [search, setSearch] = useSearchParams();
   const session = useSession();
   const navigate = useNavigate();
 
@@ -171,6 +175,9 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
   // 본인 프로필은 승인 대기 중인 값을 보여준다(고친 대로 보이게).
   const shown: PersonDetail = values ? { ...person, ...values } : person;
   const isPending = (field: keyof EditRequestFormValues) => editable && isPendingField(pending, field);
+  const extra = tabs?.(me) ?? [];
+  const asked = search.get("tab");
+  const tab = asked && extra.some((t) => t.key === asked) ? asked : "profile";
 
   return (
     <AppShell role={me.role} current={mine ? "mypage" : "hr"}>
@@ -239,15 +246,20 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
           </div>
         </div>
 
-        {editable && pending && (
-          <p className="profile-edit-hint">
-            <Link to="/hr/requests">내 수정 요청 보기</Link>
-          </p>
+        {extra.length > 0 && (
+          <TabBar indicator={tab} label="마이페이지" className="section-gap">
+            {[{ key: "profile", label: "프로필" } as Pick<ProfileTab, "key" | "label" | "count">, ...extra].map((t) => (
+              <TabBarItem key={t.key} active={t.key === tab} count={t.count} onClick={() => setSearch(t.key === "profile" ? {} : { tab: t.key }, { replace: true })}>
+                {t.label}
+              </TabBarItem>
+            ))}
+          </TabBar>
         )}
+        {tab !== "profile" ? extra.find((t) => t.key === tab)?.node : (<>
 
         {/* 휴대폰에선 라벨 위·값 아래로 쌓아 좁은 폭에서도 읽히게 한다(hr/theme.css) */}
         <dl className="hr-descriptions section-gap">
-          <dt>학과</dt>
+          <dt>학과/학번</dt>
           <dd>
             <InlineField
               editable={editable}
@@ -265,6 +277,28 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
               )}
             >
               {shown.department.join(", ") || "-"}
+            </InlineField>{" "}
+            <InlineField
+              editable={editable}
+              label="학번"
+              pending={isPending("studentId")}
+              editor={(close) => (
+                <TextEditor
+                  initial={shown.studentId != null ? String(shown.studentId).padStart(2, "0") : ""}
+                  placeholder="예: 21"
+                  onSave={async (v) => {
+                    const studentId = parseStudentId(v);
+                    return studentId === undefined ? "학번은 두 자리 숫자로 적어 주세요(예: 21)." : saveField({ studentId });
+                  }}
+                  onClose={close}
+                />
+              )}
+            >
+              {shown.studentId != null ? (
+                `${String(shown.studentId).padStart(2, "0")}학번`
+              ) : editable ? (
+                <span className="profile-placeholder">학번 추가</span>
+              ) : null}
             </InlineField>
           </dd>
           <dt>직무 계열</dt>
@@ -414,7 +448,7 @@ export function ProfileDetail({ mine = false, aside }: { mine?: boolean; aside?:
           {/* 승인 대기 중인 Projects 글에는 서버의 줄별 프로젝트 링크가 안 맞으므로 글만 보여준다. */}
           {!isPending("projectsText") && person.projectsText && <ProjectsText person={person} />}
         </ProfileSection>
-        {aside?.(me)}
+        </>)}
       </main>
     </AppShell>
   );
@@ -459,7 +493,6 @@ function InlineField({
     >
       <Box className="profile-editable-value">{children}</Box>
       {pending && <PendingBadge />}
-      <PencilIcon className="profile-editable-pencil" aria-hidden size={14} />
     </Box>
   );
 }
@@ -617,8 +650,7 @@ function CohortField({
       <span className="profile-editable">
         {value === null || value === undefined ? "기수 선택" : `${value}기`}
         {pending && <PendingBadge />}
-        <PencilIcon className="profile-editable-pencil" aria-hidden size={14} />
-      </span>
+        </span>
     </InlineCell>
   );
 }

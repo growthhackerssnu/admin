@@ -8,7 +8,10 @@
 .ds-workspace h3 { font-size: var(--ds-type-subtitle-2); line-height: 1.4; font-weight: 600; margin: 0; }
 .ds-workspace [data-slot="field"] { min-width: 0; gap: var(--layout-label-gap); }
 .ds-workspace [data-slot="field-label"] { font-size: var(--ds-type-caption); }
-.ds-workspace :is([data-slot="input"],[data-slot="textarea"],[data-slot="select-trigger"]) { width: 100%; min-width: 0; color: var(--ds-text-strong); background: var(--background); font: inherit; font-size: var(--ds-type-body-2); }
+/* 입력칸·글상자의 기본 폭(100%)은 가장 약한 층에 둔다. 화면이 정한 폭(w-[…], .nut-quick-add__date 등)이 이겨야 한다. */
+@layer base { .ds-workspace :is([data-slot="input"],[data-slot="textarea"]) { width: 100%; } }
+.ds-workspace [data-slot="select-trigger"] { width: 100%; }
+.ds-workspace :is([data-slot="input"],[data-slot="textarea"],[data-slot="select-trigger"]) { min-width: 0; color: var(--ds-text-strong); background: var(--background); font: inherit; font-size: var(--ds-type-body-2); }
 .ds-workspace [data-slot="textarea"] { resize: vertical; }
 .ds-workspace [data-slot="button"] { font-family: var(--ds-font-family); font-size: var(--ds-type-button); }
 .ds-workspace .ds-button[data-variant="default"] { background: var(--ds-action-primary); color: var(--primary-foreground); }

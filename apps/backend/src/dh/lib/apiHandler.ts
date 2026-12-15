@@ -1,3 +1,4 @@
+import { waitingRoleMessage } from "@/portal/lib/opsRoles";
 import { NextResponse, type NextRequest } from "next/server";
 import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { getAuthenticatedMember } from "./auth";
@@ -21,8 +22,10 @@ type RouteHandler<P> = (req: NextRequest, ctx: ApiContext<P>) => Promise<RouteRe
 export function withApiHandler<P = Record<string, string>>(handler: RouteHandler<P>) {
   return async (req: NextRequest, routeCtx: { params: P }) => {
     const requestId = crypto.randomUUID();
+    let authed: unknown = null;
     try {
       const member = await getAuthenticatedMember(req);
+      authed = member;
       const result = await handler(req, { member, requestId, params: routeCtx.params });
       // 성공 봉투의 requestId는 여기서 붙인다 (v0.3 §7.1). 오류 봉투는 errorBody가 담는다.
       return NextResponse.json(
@@ -33,6 +36,8 @@ export function withApiHandler<P = Record<string, string>>(handler: RouteHandler
         },
       );
     } catch (err) {
+      // 다음 기수(인수인계 전) 직책 때문에 막힌 것이면 그렇게 알려 준다(opsRoles.ts waitingRoleMessage).
+      if (err instanceof ApiError && err.status === 403) err.message = waitingRoleMessage(authed, err.message) ?? err.message;
       if (err instanceof ApiError) {
         return NextResponse.json(errorBody(err, requestId), { status: err.status });
       }

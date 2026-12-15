@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { WorkspaceCombobox } from "@/components/ui/workspace-combobox";
+import { CompanyLogo, CompanyName } from "@/components/ui/company-logo";
 import { PersonSelect } from "@/components/ui/person-select";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import type { Actor } from "./contracts";
@@ -40,7 +41,7 @@ import {
   type Quarter,
 } from "./crm";
 
-export type CompanyOption = { id: string; name: string; description?: string };
+export type CompanyOption = { id: string; name: string; description?: string; domain?: string | null };
 export type SearchCompanies = (query: string) => Promise<CompanyOption[]>;
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -100,6 +101,7 @@ function CompanyPicker({
           value: o.id,
           label: o.name,
           keywords: o.description ? [o.description] : [],
+          icon: <CompanyLogo name={o.name} domain={o.domain} size={20} />,
         })),
         ...(allowNew ? [{ value: "new", label: "새 기업 등록" }] : []),
       ]}
@@ -484,7 +486,7 @@ export function MergeDialog({
           {preview && (
             <div className="crm-merge-preview" aria-live="polite">
               <p>
-                <strong>{preview.source.name}</strong> → <strong>{preview.target.name}</strong>
+                <strong><CompanyName name={preview.source.name} /></strong> → <strong><CompanyName name={preview.target.name} /></strong>
               </p>
               {moved.length ? (
                 <ul>

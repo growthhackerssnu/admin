@@ -24,7 +24,7 @@ import {
   teamsFor,
   teamTarget,
   contractsFor,
-  useNut, Choice, LabelSelect, NumberInput, PlainSelect, SearchInput } from "../shared";
+  useNut, Choice, LabelSelect, NumberInput, PlainSelect, SearchInput, byOpsTeamOrder } from "../shared";
 import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
 import { SuggestedCategories } from "../shared";
 import type { FinanceOverview, LedgerEntry, PayMethod, ProjectContract, TaxClass } from "../types";
@@ -118,6 +118,7 @@ export default function LedgerView() {
     const option = (scope: "project" | "team") =>
       data.accountingSummaries
         .filter((row) => row.scope === scope && used.has(row.id))
+        .sort((a, b) => (scope === "team" ? byOpsTeamOrder(a, b) : 0))
         .map((row) => ({ value: row.id, label: `${row.name} (${count(row.id)})` }));
     const unassigned = data.ledger.filter((entry) => !entry.teamId && teamTarget(entry.bucket)).length;
     return [
@@ -332,8 +333,8 @@ export default function LedgerView() {
       </div>
 
       <p className="nut-summary-line" aria-live="polite">
-        {filtering ? "찾은 거래" : "이번 반기 거래"} <LiveNumber value={filtered.length} unit="건" />{" "}
-        · 수입 <b><LiveNumber>{money(totals.income)}</LiveNumber></b> · 지출{" "}
+        {filtering && <>찾은 거래 <LiveNumber value={filtered.length} unit="건" /> · </>}
+        수입 <b><LiveNumber>{money(totals.income)}</LiveNumber></b> · 지출{" "}
         <b><LiveNumber>{money(totals.expense)}</LiveNumber></b>
         {filtering && (
           <Button

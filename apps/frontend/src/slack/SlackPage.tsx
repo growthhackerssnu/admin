@@ -217,7 +217,7 @@ export default function SlackPage() {
           </ol>
         </section>
       ) : (
-        <section className="slk-card slk-bar" aria-label="백업 상태">
+        <section className="slk-bar" aria-label="백업 상태">
           <div className="slk-bar-info">
             <span className="slk-folder"><FolderOpenIcon size={16} /> {handle?.name}</span>
             {manifest && <span className="slk-team-name">{manifest.team.name}</span>}
@@ -315,7 +315,7 @@ export default function SlackPage() {
       )}
 
       {folder && (data ? <Viewer data={data} /> : !running && (
-        <div className="slk-card slk-empty">
+        <div className="slk-empty">
           <p>이 폴더에는 백업이 없어요. 슬랙으로 로그인한 뒤 백업 시작을 누르세요.</p>
         </div>
       ))}
@@ -349,7 +349,7 @@ export function BackupProgress({ progress, waiting, startedAt, doneAtStart, onSt
         ? "마무리하는 중"
         : `${progress.name} — ${progress.step ?? "메시지"} 받는 중`;
   return (
-    <section className="slk-card slk-progress" aria-label="백업 진행" aria-live="polite">
+    <section className="slk-progress" aria-label="백업 진행" aria-live="polite">
       <div className="slk-progress-head">
         <b>백업하는 중</b>
         <span className="slk-progress-percent">{percent}%</span>

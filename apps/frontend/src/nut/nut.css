@@ -41,11 +41,6 @@
 }
 
 /* ---------- 머리·반기·탭 ---------- */
-.nut-header__dates {
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-  font-variant-numeric: tabular-nums;
-}
 /* 기간 고르기(반기·쿼터): 모든 화면에서 제목 줄 오른쪽(PageHeader actions)에 일반 선택 칸으로. 글자 길이만큼 넓어진다. */
 .nut-period-select {
   max-width: none;
@@ -54,6 +49,7 @@
 .nut-period-select .nut-select__trigger {
   width: auto;
 }
+/* 상자 없는 모양은 layout.css .page-header__actions 공용 규칙. */
 .nut-past-banner {
   margin-bottom: var(--ds-space-4);
 }
@@ -65,10 +61,18 @@
   gap: var(--layout-group-gap);
 }
 .nut-panel {
-  padding: var(--layout-inset);
+  /* 구역은 제목 + 여백으로 나눈다. 안에 목록·표·입력 칸이 이미 선을 가지고 있어 바깥 카드를 두르면 상자가 겹친다. */
+  min-width: 0;
+}
+/* 테두리를 남기는 것: 표·트리처럼 줄과 칸이 촘촘한 것(예산 트리. 출석은 2026-12-13, 환급 계좌는 2026-12-14 벗김), 팀별 카드(목록의 한 칸), 끌어 놓는 분기 묶음. */
+.nut-panel--framed,
+.nut-panel.nut-proj-group {
   border: 1px solid var(--nut-line);
   border-radius: var(--radius);
   background: var(--background);
+}
+.nut-panel--framed {
+  padding: var(--layout-inset);
 }
 
 .nut-panel__head {
@@ -130,7 +134,8 @@
   transition: background-color 150ms ease-out;
 }
 .nut-list__link:hover {
-  background: var(--ds-gray-100);
+  /* 카드 없이 회색 바탕 위에 놓이므로 바탕보다 한 단계 진하게. */
+  background: var(--ds-gray-200);
 }
 .nut-list__link:focus-visible {
   outline: 2px solid var(--ds-focus);
@@ -185,7 +190,8 @@
   height: 6px;
   overflow: hidden;
   border-radius: 3px;
-  background: var(--ds-gray-100);
+  /* 카드 없는 회색 바탕 위에서도 막대 끝(예산)이 보이게 바탕보다 진한 회색. */
+  background: var(--ds-gray-200);
 }
 .nut-meter > span {
   display: block;
@@ -283,14 +289,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ds-space-2);
-  padding: var(--ds-space-4);
-  border: 1px solid var(--nut-line);
-  border-radius: var(--radius);
-  background: var(--ds-surface-canvas);
 }
 
-.nut-quick-add__date {
+/* 공용 .ds-workspace 입력칸 폭(100%)보다 앞서야 해서 한 단계 더 구체적으로 쓴다. 지출/수입 토글 옆 한 줄에 들어간다. */
+.nut .nut-quick-add > .nut-quick-add__date {
   width: 148px;
+  flex: none;
 }
 .nut-quick-add__category {
   width: 190px;
@@ -313,8 +317,8 @@
   gap: var(--ds-space-2) var(--layout-control-gap);
 }
 .nut-toolbar__search {
+  /* 검색이 남은 폭을 다 쓰고 고르기 칸은 그 오른쪽에(검색 + 필터가 줄 전체를 채운다). */
   flex: 1 1 240px;
-  max-width: 360px;
 }
 .nut-toolbar__select {
   width: 120px;
@@ -892,6 +896,16 @@ button.nut-tree__toggle:hover {
     flex: 1 1 100% !important;
     width: 100% !important;
   }
+  /* 지출/수입 토글과 날짜는 한 줄에: 토글은 제 폭, 날짜가 나머지. */
+  .nut-quick-add > [data-slot="toggle-group"] {
+    flex: none !important;
+    width: auto !important;
+  }
+  .nut-quick-add > .nut-quick-add__date {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0;
+  }
   .nut-entry-editor__fields,
 .nut-team__meters {
     grid-template-columns: minmax(0, 1fr);
@@ -955,7 +969,7 @@ button.nut-tree__toggle:hover {
   .nut-toolbar__select--wide {
     width: auto;
   }
-  .nut-panel {
+  .nut-panel--framed {
     padding: var(--ds-space-4);
   }
   .nut-panel__head,
@@ -1260,9 +1274,10 @@ button.nut-tree__toggle:hover {
 
 /* ---------- 환급 계좌 ---------- */
 .nut-accounts__table-wrap {
-  padding: 0;
   overflow-x: auto;
 }
+.nut-accounts__table :is(th, td):first-child { padding-inline-start: 0; }
+.nut-accounts__table :is(th, td):last-child { padding-inline-end: 0; }
 .nut-accounts__table {
   width: 100%;
   border-collapse: collapse;
@@ -1490,9 +1505,19 @@ button.nut-tree__toggle:hover {
   white-space: nowrap;
 }
 
-/* 예산 탭의 예상 잔액 */
+/* 예산 탭의 예상 잔액: 큰 숫자는 왼쪽, 세부 표는 오른쪽. */
 .nut-projection {
   padding-top: var(--ds-space-2);
+}
+.nut-projection-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: var(--layout-group-gap) var(--ds-space-8);
+  align-items: start;
+}
+.nut-projection-layout__detail > .nut-projection__lines:first-child { margin-top: 0; }
+@media (max-width: 899px) {
+  .nut-projection-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- 프로젝트 계약 ---------- */
@@ -1552,6 +1577,17 @@ button.nut-tree__toggle:hover {
   padding-top: var(--ds-space-4);
   border-top: 1px solid var(--nut-line);
 }
+.nut-editor__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-2);
+}
+.nut-editor__head h3 {
+  margin: 0;
+}
 .nut-editor__section h3 {
   margin: 0 0 var(--ds-space-2);
   font-size: var(--ds-type-subtitle-1);
@@ -1567,12 +1603,24 @@ button.nut-tree__toggle:hover {
   flex: 1 1 100%;
   min-width: 0;
 }
+.nut-inline-form__toggles {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3) var(--ds-space-8);
+}
 .nut-inline-form label.nut-inline-form__switch {
+  flex: none;
   flex-direction: row;
   align-items: center;
-  justify-content: space-between;
   gap: var(--ds-space-3);
+  min-width: 0;
+  font-size: var(--ds-type-body-2);
+  font-weight: 500;
 }
+/* 좁은 편집 패널에서는 설정 목록처럼 한 줄에 하나, 스위치는 오른쪽 끝. */
+.nut-editor .nut-inline-form__toggles { flex-direction: column; }
+.nut-editor .nut-inline-form label.nut-inline-form__switch { justify-content: space-between; }
 .nut-inline-form__switch > span {
   display: flex;
   flex-direction: column;
@@ -1687,8 +1735,9 @@ button.nut-tree__toggle:hover {
 .nut-proj-row__amount b {
   font-weight: 700;
 }
+/* 막대는 금액 줄 끝까지 채운다(막대 끝 = 예산). 짧게 끊기면 다 쓴 것처럼 보이지 않는다. */
 .nut-proj-row__team .nut-meter {
-  max-width: 9rem;
+  align-self: stretch;
   margin-top: 2px;
 }
 
@@ -1811,9 +1860,6 @@ body.nut-dragging * {
   .nut-proj-row__receipt .nut-receipt-chip { align-self: flex-end; }
   .nut-proj-row__amount { grid-area: amount; }
   .nut-proj-row__team { grid-area: team; align-items: flex-end; text-align: right; }
-  .nut-proj-row__team .nut-meter {
-    width: 7rem;
-  }
   .nut-proj-group--dnd .nut-proj-row {
     padding-right: var(--ds-space-4);
   }
@@ -1837,10 +1883,6 @@ body.nut-dragging * {
   flex-direction: column;
   gap: var(--ds-space-3);
   margin: 0;
-  padding: var(--ds-space-3) var(--ds-space-4);
-  border: 1px solid var(--nut-line);
-  border-radius: var(--radius);
-  background: var(--ds-surface-canvas);
 }
 .nut-receipt__label {
   font-size: var(--ds-type-caption);
@@ -2098,6 +2140,23 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 /* 프로젝트 탭: 분기 묶음은 접을 수 있고(summary), 줄을 누르면 그 줄 아래에 편집 칸이 펼쳐진다. */
 .nut-proj-group > summary { list-style: none; cursor: pointer; }
 .nut-proj-group > summary::-webkit-details-marker { display: none; }
-.nut-proj-group__chevron { display: inline-block; margin-right: 4px; vertical-align: -2px; color: var(--nut-muted); transition: rotate 0.15s ease; }
+.nut-proj-group__chevron { display: inline-block; align-self: center; flex: none; margin-right: 4px; color: var(--nut-muted); transition: rotate 0.15s ease; }
 .nut-proj-group:not([open]) .nut-proj-group__chevron { rotate: -90deg; }
 .nut-proj-inline { padding: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); background: color-mix(in srgb, var(--ds-gray-100) 50%, transparent); }
+/* 펼친 편집 칸 안의 양식은 상자로 다시 감싸지 않는다(상자 안 상자). */
+.nut-proj-inline .nut-inline-form { margin: 0; padding: 0; background: none; }
+/* 프로젝트 페이지 예산 현황: 색 바탕·카드 없이, 요약 줄 아래 가는 선 하나로 나눈다. */
+.nut-budget .nut-proj-row { padding-left: 0; padding-right: 0; }
+.nut-budget .nut-proj-row--head { border-top: 0; background: none; }
+.nut-budget .nut-proj-inline { margin-top: var(--layout-group-gap); padding: var(--layout-group-gap) 0 0; border-top: 1px solid var(--nut-line); background: none; }
+.nut-proj-row--noname { grid-template-columns: minmax(9rem, 1.3fr) minmax(8rem, 1fr) minmax(8rem, 1.2fr); }
+@media (max-width: 720px) {
+  .nut-proj-row--noname { grid-template-areas: "amount receipt" "team team"; }
+  .nut-proj-row--noname .nut-proj-row__team { align-items: stretch; text-align: left; }
+}
+
+/* 출석체크: 구역·입력 칸을 상자로 감싸지 않는다(기록·요약 표가 이미 줄을 가진다, 2026-12-13). */
+.nut-attendance .nut-inline-form {
+  padding: 0;
+  background: none;
+}

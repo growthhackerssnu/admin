@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { loadBirthdayPeople, reloadBirthdayPeople, type BirthdayPerson } from "@/components/ui/birthday-hat";
 import { applyThemeFavicon } from "./favicon";
+import { reportPref } from "./prefSync";
 
 // 화면 테마(장식): <html data-season="...">. 색은 design-system/season.css·christmas.css, 장식은 components/season.
 // 우선순위: 생일 > 명절 > 계절.
@@ -8,7 +9,8 @@ import { applyThemeFavicon } from "./favicon";
 //   명절: 설(음력 1/1)·추석(음력 8/15)·광복절(8/15) 당일에만 저절로 켜진다.
 //   계절: 봄 3/1·여름 6/1·가을 9/1·겨울(크리스마스) 12/1에 한 번 켜지고, 고르면 그 계절 끝까지 이어진다.
 //         크리스마스는 12/1~12/26 내내 켜지고 12/26이 지나면 꺼진다.
-// 사이드바 아래 테마 버튼에서 아무 때나 고르거나 끌 수 있다(이 브라우저에만, localStorage "gh-deco". "gh-theme"은 라이트·다크 설정이라 겹치면 안 된다).
+// 사이드바 아래 테마 버튼에서 아무 때나 고르거나 끌 수 있다. 고른 값은 계정에 두고(lib/accountPrefs.ts),
+// 이 브라우저 localStorage "gh-deco"에 캐시한다("gh-theme"은 라이트·다크 설정이라 겹치면 안 된다).
 // 고른 값은 그 계절이 끝날 때까지 간다. 생일·명절 당일엔 그날 직접 고른 게 아니면 생일·명절이 먼저다.
 export type ThemeId = "spring" | "summer" | "autumn" | "christmas" | "seollal" | "chuseok" | "liberation" | "birthday";
 export type Choice = { theme: ThemeId | "off"; on: string };
@@ -97,7 +99,11 @@ export function themeOptions(today: string): ThemeId[] {
   ];
 }
 
+// 마스터가 특정 회원으로 볼 때 그 사람 값(lib/accountPrefs.ts). 이 화면에만 쓰고 저장하지 않는다.
+let override: { choice: Choice | null; seen: ThemeId[] } | null = null;
+
 function savedChoice(): Choice | null {
+  if (override) return override.choice;
   try {
     const raw = localStorage.getItem(KEY);
     return raw ? (JSON.parse(raw) as Choice) : null;
@@ -110,9 +116,10 @@ function savedChoice(): Choice | null {
 let people: BirthdayPerson[] = [];
 let snapshot: { theme: ThemeId | null; people: BirthdayPerson[] } = { theme: null, people };
 
-// 이 브라우저에서 한 번이라도 켜진 테마(저절로든 골라서든). 메뉴엔 이것만 보인다(마스터는 전부).
+// 이 계정에서 한 번이라도 켜진 테마(저절로든 골라서든). 메뉴엔 이것만 보인다(마스터는 전부).
 const SEEN_KEY = "gh-deco-seen";
 function seenThemes(): ThemeId[] {
+  if (override) return override.seen;
   try {
     return JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]") as ThemeId[];
   } catch {
@@ -122,11 +129,39 @@ function seenThemes(): ThemeId[] {
 function markSeen(theme: ThemeId) {
   const seen = seenThemes();
   if (seen.includes(theme)) return;
+  if (override) {
+    override = { ...override, seen: [...seen, theme] };
+    return;
+  }
   try {
     localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, theme]));
   } catch {
     // 저장이 막혀도 테마는 그대로 켜진다.
   }
+  reportPref({ decoSeen: [...seen, theme] });
+}
+
+/** 이 브라우저에 캐시된 고른 테마와 켜졌던 테마(계정으로 처음 옮겨 담을 때). */
+export function getDecoState(): { choice: Choice | null; seen: ThemeId[] } {
+  return { choice: savedChoice(), seen: seenThemes() };
+}
+
+/** 계정에서 받은 값을 적용한다(다시 보내지 않는다). */
+export function applyRemoteDeco(choice: { theme: string; on: string } | null, seen: string[]) {
+  try {
+    if (choice) localStorage.setItem(KEY, JSON.stringify(choice));
+    else localStorage.removeItem(KEY);
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+  } catch {
+    return;
+  }
+  notify();
+}
+
+/** 특정 회원으로 보는 동안 그 사람 값을 쓴다(null이면 내 값으로). localStorage·계정에 남기지 않는다. */
+export function setDecoOverride(state: { choice: { theme: string; on: string } | null; seen: string[] } | null) {
+  override = state ? { choice: state.choice as Choice | null, seen: state.seen as ThemeId[] } : null;
+  notify();
 }
 
 function compute() {
@@ -150,11 +185,18 @@ function notify() {
 }
 
 export function chooseTheme(theme: ThemeId | "off") {
+  const choice = { theme, on: kstDate() } satisfies Choice;
+  if (override) {
+    // 남의 화면을 보는 중: 이 화면에서만 바뀐다.
+    override = { ...override, choice };
+    return notify();
+  }
   try {
-    localStorage.setItem(KEY, JSON.stringify({ theme, on: kstDate() } satisfies Choice));
+    localStorage.setItem(KEY, JSON.stringify(choice));
   } catch {
     // 저장이 막힌 브라우저면 이번 화면에서만 바뀌지 않는다.
   }
+  reportPref({ deco: choice });
   notify();
 }
 

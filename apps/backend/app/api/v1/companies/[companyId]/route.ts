@@ -21,12 +21,14 @@ const patchInput = z
   .object({
     name: z.string().trim().min(1).max(200).optional(),
     aliases: z.array(z.string().trim().min(1).max(200)).max(30).optional(),
+    // 홈페이지와 다른 메일 도메인(수주 메일함이 회신을 이 기업에 잇는다).
+    emailDomains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(50).optional(),
     description: z.string().trim().max(1000).nullable().optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0);
 
-// PATCH /companies/{id} — 기업 관리에서 기업명·별칭·한 줄 설명을 고친다. 대외협력 팀원 누구나 고칠 수 있다.
+// PATCH /companies/{id} — 기업 관리에서 기업명·별칭·메일 도메인·한 줄 설명을 고친다. 대외협력 팀원 누구나 고칠 수 있다.
 // 별칭은 기업명과 같거나 겹치는 값을 빼고 저장한다. 같은 이름의 다른 기업이 있으면 sameName으로 알려
 // 화면이 합치기를 권하게 한다(막지는 않는다).
 export const PATCH = withListupApiHandler<{ companyId: string }>(async (req, { member, params }) => {
@@ -44,6 +46,7 @@ export const PATCH = withListupApiHandler<{ companyId: string }>(async (req, { m
     data: {
       name,
       ...(aliases ? { aliases } : {}),
+      ...(input.emailDomains ? { emailDomains: [...new Set(input.emailDomains)] } : {}),
       ...(input.description !== undefined ? { product: input.description || null } : {}),
       version: { increment: 1 },
     },

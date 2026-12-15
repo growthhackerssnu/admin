@@ -77,6 +77,50 @@ export function opsRoleTitle(role: { opsRole: OpsRole; cohort: number | null }):
 export const memberWithOpsRoles = { opsRoles: true } satisfies Prisma.MemberInclude;
 export type MemberWithOpsRoles = Prisma.MemberGetPayload<{ include: typeof memberWithOpsRoles }>;
 
+// 다음 기수 직책(Jay 2026-12-13): 인수인계 전 20기 직책도 화면·버튼은 보이지만 작동하지는 않는다.
+// 그래서 보기 요청(GET·HEAD)은 모든 직책으로, 바꾸는 요청(POST·PUT·PATCH·DELETE)은 운영 기수 직책만으로 판정한다.
+// 운영 기수는 pr/site.ts loadOperatingCohort: 활성 acting 중 가장 오래된 기수(관리자 > 회원 관리 "운영 기수 변경"으로 넘긴다).
+// 기수를 모르는 직책(cohort null)은 그대로 둔다. 슬랙 버튼·MCP처럼 요청 종류로 못 가르는 곳은 늘 운영 기수 직책만.
+const COHORT_TTL_MS = 60_000;
+let cohortCache: { value: number; until: number } | null = null;
+async function operatingCohort(): Promise<number> {
+  if (cohortCache && cohortCache.until > Date.now()) return cohortCache.value;
+  // pr/site.ts가 이 파일을 (auth를 거쳐) 불러오므로 정적 import면 순환이 된다.
+  const { loadOperatingCohort } = await import("@/pr/site");
+  const value = await loadOperatingCohort();
+  cohortCache = { value, until: Date.now() + COHORT_TTL_MS };
+  return value;
+}
+
+export function currentOpsRoles<R extends { cohort: number | null }>(roles: readonly R[], cohort: number): R[] {
+  return roles.filter((r) => r.cohort == null || r.cohort === cohort);
+}
+
+// 거른 직책(다른 기수)은 waitingOpsRoles에 남긴다: 권한이 없다는 오류에 "인수인계 뒤부터 작동"을 붙이는 데 쓴다.
+export async function withCurrentOpsRoles<M extends { opsRoles: { cohort: number | null }[] }>(
+  member: M | null,
+): Promise<(M & { waitingOpsRoles?: M["opsRoles"] }) | null> {
+  // 기수가 적힌 직책이 없으면 거를 것도 없다(운영 기수를 읽지 않는다).
+  if (!member || !member.opsRoles.some((r) => r.cohort != null)) return member;
+  const current = currentOpsRoles(member.opsRoles, await operatingCohort());
+  if (current.length === member.opsRoles.length) return member;
+  return { ...member, opsRoles: current, waitingOpsRoles: member.opsRoles.filter((r) => !current.includes(r)) };
+}
+
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+export async function opsRolesForRequest<M extends { opsRoles: { cohort: number | null }[] }>(req: Request, member: M): Promise<M> {
+  if (READ_METHODS.has(req.method.toUpperCase())) return member;
+  return (await withCurrentOpsRoles(member))!;
+}
+
+/** 권한 거절(FORBIDDEN)이 다음 기수 직책 때문일 수 있으면 그 사실을 덧붙인 메시지. 아니면 null. */
+export function waitingRoleMessage(member: unknown, message: string): string | null {
+  const waiting = (member as { waitingOpsRoles?: { cohort: number | null }[] } | null)?.waitingOpsRoles;
+  if (!waiting?.length) return null;
+  const cohort = waiting.find((r) => r.cohort)?.cohort;
+  return `${message} (${cohort ? `${cohort}기 ` : ""}직책은 인수인계 뒤부터 작동해요.)`;
+}
+
 // 권한 판정은 이 함수로만 한다. 직책을 여럿 가질 수 있어서 member.opsRole 같은 단일 값은 없다.
 export function hasOpsRole(member: { opsRoles: readonly { opsRole: OpsRole }[] }, ...roles: OpsRole[]): boolean {
   return member.opsRoles.some((r) => roles.includes(r.opsRole));

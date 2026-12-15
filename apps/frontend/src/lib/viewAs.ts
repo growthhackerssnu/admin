@@ -9,6 +9,8 @@ const LABEL_KEY = "admin:view-as-label";
 const PHOTO_KEY = "admin:view-as-photo";
 // 이 보기를 켠 계정. 다른 계정으로 바뀌면 보기를 끈다(계정 전환·로그아웃).
 const OWNER_KEY = "admin:view-as-owner";
+// "member:<id>"로 볼 때 그 사람 화면 설정(라이트·다크, 장식) 캐시. 새로고침 때 내 설정이 번쩍이지 않게(lib/accountPrefs.ts).
+const PREFS_KEY = "admin:view-as-prefs";
 
 // 권한이 실제로 갈리는 조합만(직책 없이 이름만 다른 에듀 팀장·팀원은 액팅 회원과 같아서 뺐다).
 // 판정 위치는 apps/backend의 hasOpsRole 호출부와 packages/ui-shell TEAM_APPS.
@@ -39,6 +41,7 @@ export function setViewAs(value: string | null, label?: string, photo?: string |
   try {
     if (value) localStorage.setItem(KEY, value);
     else for (const key of [KEY, OWNER_KEY]) localStorage.removeItem(key);
+    localStorage.removeItem(PREFS_KEY);
     if (value && label) localStorage.setItem(LABEL_KEY, label);
     else localStorage.removeItem(LABEL_KEY);
     if (value && photo) localStorage.setItem(PHOTO_KEY, photo);
@@ -69,10 +72,32 @@ export function viewAsPhoto(): string | null {
   }
 }
 
+/** 특정 회원으로 볼 때 그 사람 화면 설정 캐시(지금 보는 회원 것일 때만). */
+export function getViewAsPrefs<T>(): T | null {
+  try {
+    const viewAs = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!viewAs || !raw) return null;
+    const cached = JSON.parse(raw) as { for?: string; prefs?: T };
+    return cached.for === viewAs ? (cached.prefs ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setViewAsPrefs(prefs: unknown) {
+  try {
+    const viewAs = localStorage.getItem(KEY);
+    if (viewAs) localStorage.setItem(PREFS_KEY, JSON.stringify({ for: viewAs, prefs }));
+  } catch {
+    /* 캐시를 못 하면 새로고침 때 잠깐 내 설정이 보일 뿐이다 */
+  }
+}
+
 /** 보기를 끈다(새로고침 없이). 계정을 바꾸거나 로그아웃할 때 부른다. */
 export function clearViewAs() {
   try {
-    for (const key of [KEY, LABEL_KEY, PHOTO_KEY, OWNER_KEY]) localStorage.removeItem(key);
+    for (const key of [KEY, LABEL_KEY, PHOTO_KEY, OWNER_KEY, PREFS_KEY]) localStorage.removeItem(key);
   } catch {
     /* 저장소를 못 쓰면 보기도 원래 없다 */
   }

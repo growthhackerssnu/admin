@@ -55,6 +55,7 @@ const companySelect = {
   canonicalDomain: true,
   product: true,
   domain: true,
+  emailDomains: true,
   industryCodes: true,
   pipelineStage: true,
   pipelineStageSetAt: true,
@@ -62,6 +63,14 @@ const companySelect = {
 } as const;
 
 const normalize = (name: string) => name.replace(/\s+/g, "").toLocaleLowerCase();
+
+type DomainsOf = { canonicalDomain: string | null; domain: string | null; emailDomains: string[] };
+const domainsOf = (c: DomainsOf) => [c.canonicalDomain, c.domain, ...c.emailDomains].map((d) => (d ?? "").trim().toLowerCase()).filter(Boolean);
+/** 합친 뒤 메일 도메인: 남는 기업의 것 + 없어지는 기업의 모든 도메인. 남는 기업의 대표 도메인과 같은 것은 뺀다. */
+export function mergedEmailDomains(target: DomainsOf, source: DomainsOf) {
+  const primary = new Set([target.canonicalDomain, target.domain].map((d) => (d ?? "").trim().toLowerCase()));
+  return [...new Set([...target.emailDomains, ...domainsOf(source)].map((d) => d.trim().toLowerCase()))].filter((d) => d && !primary.has(d));
+}
 
 /** 대상의 별칭에 원래 기업 이름·별칭을 더한다. 대상 이름과 같거나 이미 있는 이름(공백·대소문자 무시)은 뺀다. */
 export function mergedAliases(target: { name: string; aliases: string[] }, source: { name: string; aliases: string[] }) {
@@ -179,6 +188,8 @@ export async function mergeCompanies(tx: Tx, targetId: string, sourceId: string)
       canonicalDomain: target.canonicalDomain ?? source.canonicalDomain,
       product: target.product ?? source.product,
       domain: target.domain ?? source.domain,
+      // 없어지는 기업의 도메인도 메일 도메인으로 남겨, 그쪽 주소로 오는 회신이 남는 기업에 이어지게 한다.
+      emailDomains: mergedEmailDomains(target, source),
       industryCodes: [...new Set([...target.industryCodes, ...source.industryCodes])],
       ...(takeSourceStage
         ? {

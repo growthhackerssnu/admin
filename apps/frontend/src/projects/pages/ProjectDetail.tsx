@@ -2,14 +2,13 @@ import {
   CircleAlertIcon,
   InfoIcon,
   LockIcon,
-  Pencil,
   PencilLineIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { Fragment, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -40,6 +39,7 @@ import {
   type CompanyOption,
   ProjectsApiError,
   saveIntroDraft,
+  setProjectCancelled,
   submitPublicIntro,
   type Project,
   type DhCompanyLink,
@@ -59,8 +59,14 @@ import "./ProjectDetail.css";
 import { MemberChips } from "../components/MemberAvatars";
 import { useProjectInlineItems } from "../components/ProjectForm";
 import { ChipPicker } from "../components/ChipPicker";
+import { CompanyLogo } from "@/components/ui/company-logo";
+import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 // 편집기(ProseMirror)는 [편집]을 누를 때만 불러온다 — 보기만 하는 사람의 번들은 그대로.
 const WhitepaperEditor = lazy(() => import("../components/WhitepaperEditor"));
+// 예산 현황(NUT)도 그 탭을 열 때만 불러온다.
+const ProjectBudget = lazy(() => import("../../nut/ProjectBudget"));
+
+type DetailTab = "whitepaper" | "intro" | "budget";
 
 // 프로젝트 상세(/projects/:notionPageId) — 개요(분기·산업·기술·PM·참여인원)와 홈페이지
 // 공개 소개는 누구나, 백서(내부 문서) 본문은 볼 수 있는 사람(canRead)에게만 보여준다. 못 보는 경우 서버가 본문을
@@ -85,6 +91,12 @@ export function ProjectDetail() {
   const [dhReload, setDhReload] = useState(0);
   const [editingBody, setEditingBody] = useState(false);
   const [reload, setReload] = useState(0);
+  // 탭은 주소(?tab=)에 남긴다. NUT > 프로젝트에서 줄을 누르면 ?tab=budget으로 들어온다.
+  const [params, setParams] = useSearchParams();
+  // 예산 현황은 NUT를 볼 수 있는 사람에게만(서버가 거절하면 탭을 숨긴다).
+  const [budgetDenied, setBudgetDenied] = useState(false);
+  const denyBudget = useCallback(() => setBudgetDenied(true), []);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     if (session === undefined) return;
@@ -151,6 +163,32 @@ export function ProjectDetail() {
     );
   }
 
+  const tabs: { key: DetailTab; label: string }[] = [
+    { key: "whitepaper", label: "백서" },
+    { key: "intro", label: "공개 소개" },
+    ...(me.role !== "alumni" && !budgetDenied ? [{ key: "budget" as const, label: "예산 현황" }] : []),
+  ];
+  const asked = params.get("tab");
+  const tab: DetailTab = tabs.find((t) => t.key === asked)?.key ?? "whitepaper";
+  const openTab = (next: DetailTab) => setParams(next === "whitepaper" ? {} : { tab: next }, { replace: true });
+  // 무산 처리·되돌리기. 되돌릴 수 있어 확인 창 없이 바로 하고, 안내에 '되돌리기'를 단다.
+  const cancelled = Boolean(project?.cancelled ?? view.cancelled);
+  const toggleCancelled = async (next: boolean) => {
+    if (!project || !userId) return;
+    setCancelling(true);
+    try {
+      await setProjectCancelled(project.notionPageId, userId, next);
+      setProject((current) => current && { ...current, cancelled: next });
+      toast.success(next ? "무산 처리했어요." : "무산을 취소했어요.", {
+        action: { label: "되돌리기", onClick: () => void toggleCancelled(!next) },
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "무산 처리하지 못했어요.");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   const pms = view.members.filter((m) => m.isPm);
   const members = view.members.filter((m) => !m.isPm);
   const readBody = (
@@ -173,16 +211,21 @@ export function ProjectDetail() {
         <div className="project-hero section-gap">
           <ProjectThumbnail project={view} className="project-hero-thumb" />
           <div>
-            <div className="hr-eyebrow">
-              백서{view.quarter ? ` · ${view.quarter}` : ""}
-            </div>
-            <h3 className="hr-page-title">{view.title}</h3>
+            <h3 className="hr-page-title project-hero-title">
+              {view.title}
+              {cancelled && <Tag color="red">무산</Tag>}
+            </h3>
             {(view.oneLiner ?? view.publicTitle) && (
               <span className="text-muted-foreground">
                 {view.oneLiner ?? view.publicTitle}
               </span>
             )}
           </div>
+          {project?.canCancel && (
+            <Button className="project-hero-action" size="small" danger={!cancelled} disabled={cancelling} onClick={() => void toggleCancelled(!cancelled)}>
+              {cancelled ? "무산 취소" : "무산 처리"}
+            </Button>
+          )}
         </div>
         {project?.canEdit ? (
           <InlineOverview
@@ -198,6 +241,7 @@ export function ProjectDetail() {
         ) : (
           <Overview
             items={[
+              !!view.quarter && { key: "quarter", label: "분기", children: view.quarter },
               view.industry.length > 0 && {
                 key: "industry",
                 label: "산업 분류",
@@ -227,74 +271,102 @@ export function ProjectDetail() {
           />
         )}
 
-        {project ? (
-          <>
-            {project.publicInfo && <PublicSection info={project.publicInfo} />}
-            {project.canWriteIntro && userId && (
-              <PublicIntroRequest
-                project={project}
-                userId={userId}
-                companyKo={dh?.company.name ?? null}
-                onChange={(patch) => setProject({ ...project, ...patch })}
-              />
-            )}
+        <TabBar indicator={tab} label="프로젝트" className="section-gap">
+          {tabs.map((t) => (
+            <TabBarItem key={t.key} active={t.key === tab} onClick={() => openTab(t.key)}>
+              {t.label}
+            </TabBarItem>
+          ))}
+        </TabBar>
 
-            <h2 className="project-section-title">
-              백서 <span className="project-section-note">내부 문서</span>{" "}
-              {project.canEdit && project.canRead && !editingBody && (
-                <Button
-                  size="small"
-                  type="text"
-                  aria-label="백서 편집"
-                  title="편집"
-                  icon={<Pencil size={14} aria-hidden />}
-                  onClick={() => setEditingBody(true)}
+        {tab === "budget" ? (
+          <Suspense fallback={<LoadingScreen inline />}>
+            <ProjectBudget notionPageId={view.notionPageId} quarter={view.quarter} onDenied={denyBudget} />
+          </Suspense>
+        ) : project ? (
+          tab === "intro" ? (
+            <>
+              {project.publicInfo ? (
+                <PublicSection info={project.publicInfo} />
+              ) : (
+                <p className="text-muted-foreground section-gap">아직 홈페이지에 공개된 소개가 없어요.</p>
+              )}
+              {project.canWriteIntro && userId && (
+                <PublicIntroRequest
+                  project={project}
+                  userId={userId}
+                  companyKo={dh?.company.name ?? null}
+                  onChange={(patch) => setProject({ ...project, ...patch })}
                 />
               )}
-            </h2>
-            {project.canRead ? (
-              <>
-                {editingBody ? (
-                  <Suspense fallback={readBody}>
-                    <WhitepaperEditor
-                      notionPageId={project.notionPageId}
-                      userId={session.user.id}
-                      notionUrl={project.notionUrl}
-                      readView={readBody}
-                      onClose={(saved) => {
-                        setEditingBody(false);
-                        if (saved) setReload((n) => n + 1);
+            </>
+          ) : (
+            <>
+              {project.canRead ? (
+                <>
+                  {editingBody ? (
+                    <Suspense fallback={readBody}>
+                      <WhitepaperEditor
+                        notionPageId={project.notionPageId}
+                        userId={session.user.id}
+                        notionUrl={project.notionUrl}
+                        readView={readBody}
+                        onClose={(saved) => {
+                          setEditingBody(false);
+                          if (saved) setReload((n) => n + 1);
+                        }}
+                      />
+                    </Suspense>
+                  ) : project.canEdit ? (
+                    // 탭 이름이 이미 "백서"라 제목·연필 없이, 본문을 누르면 그 자리에서 편집한다(링크·토글은 그대로).
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="백서 편집"
+                      title="눌러서 편집"
+                      className="project-body-editable"
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest("a, button, summary, input")) return;
+                        if (window.getSelection()?.toString()) return; // 글을 긁어 복사하려는 중
+                        setEditingBody(true);
                       }}
-                    />
-                  </Suspense>
-                ) : (
-                  readBody
-                )}
-                {project.notionUrl && (
-                  <a href={project.notionUrl} target="_blank" rel="noreferrer">
-                    Notion 원본에서 보기 ↗
-                  </a>
-                )}
-              </>
-            ) : (
-              <div className="project-locked section-gap">
-                <LockIcon size="1em" className="project-locked-icon" />
-                <div>
-                  <div className="project-locked-title">
-                    백서는 참여자만 볼 수 있어요
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                        e.preventDefault();
+                        setEditingBody(true);
+                      }}
+                    >
+                      {readBody}
+                    </div>
+                  ) : (
+                    readBody
+                  )}
+                  {project.notionUrl && (
+                    <a href={project.notionUrl} target="_blank" rel="noreferrer">
+                      Notion 원본에서 보기 ↗
+                    </a>
+                  )}
+                </>
+              ) : (
+                <div className="project-locked section-gap">
+                  <LockIcon size="1em" className="project-locked-icon" />
+                  <div>
+                    <div className="project-locked-title">
+                      백서는 참여자만 볼 수 있어요
+                    </div>
+                    <span className="text-muted-foreground">
+                      내가 참여한 프로젝트는 백서 전체를 볼 수 있어요.
+                      {project.publicInfo
+                        ? " 공개 소개 탭을 참고하거나 참여자에게 물어보세요."
+                        : " 궁금한 점은 위 참여자에게 물어보세요."}
+                    </span>
                   </div>
-                  <span className="text-muted-foreground">
-                    내가 참여한 프로젝트는 백서 전체를 볼 수 있어요.
-                    {project.publicInfo
-                      ? " 위 공개 소개를 참고하거나 참여자에게 물어보세요."
-                      : " 궁금한 점은 위 참여자에게 물어보세요."}
-                  </span>
                 </div>
-              </div>
-            )}
-          </>
+              )}
+            </>
+          )
         ) : (
-          // 개요는 목록에서 받아 둔 것으로 먼저 그리고, 공개 소개·백서 자리는 받을 때까지 뼈대.
+          // 개요는 목록에서 받아 둔 것으로 먼저 그리고, 탭 내용은 받을 때까지 뼈대.
           <LoadingScreen inline />
         )}
       </main>
@@ -307,10 +379,6 @@ export function ProjectDetail() {
 function PublicSection({ info }: { info: PublicInfo }) {
   return (
     <>
-      <h2 className="project-section-title">
-        프로젝트 소개{" "}
-        <span className="project-section-note">홈페이지 공개</span>
-      </h2>
       <section className="project-public notion-body section-gap">
         {info.headline.length > 0 && (
           <div className="project-public-headline">
@@ -582,8 +650,10 @@ function CompanyEditor({ link, onPick }: { link: DhCompanyLink | null; onPick: (
     };
   }, [query]);
   const options = [
-    ...(link ? [{ value: link.company.id, label: link.company.name }] : []),
-    ...found.filter((c) => c.id !== link?.company.id).map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined })),
+    ...(link ? [{ value: link.company.id, label: link.company.name, avatar: <CompanyLogo name={link.company.name} domain={link.company.domain} size={20} /> }] : []),
+    ...found
+      .filter((c) => c.id !== link?.company.id)
+      .map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined, avatar: <CompanyLogo name={c.name} domain={c.domain} size={20} /> })),
   ];
   return (
     <ChipPicker

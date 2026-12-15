@@ -4,9 +4,9 @@
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
-  border: 1px solid var(--ds-gray-200);
-  border-radius: var(--radius-md);
-  background: var(--background);
+  /* 선이 있는 표는 카드로 감싸지 않는다(style.md 3). 바깥 테두리도 바탕색도 없이 줄 사이 가는 선만.
+     바탕을 깔면 페이지 위에 상자가 생기고, 맨 앞 글자가 그 상자 끝에 딱 붙어 보인다. 글자는 페이지 제목 줄에 맞춘다. */
+  background: transparent;
 }
 .ds-data-table-scroll:focus-visible {
   outline: 2px solid var(--ring);
@@ -42,6 +42,11 @@
   line-height: 1.5;
   white-space: normal;
 }
+.ds-data-table :is([data-slot="table-head"], [data-slot="table-cell"]):first-child { padding-inline-start: 0; }
+.ds-data-table :is([data-slot="table-head"], [data-slot="table-cell"]):last-child { padding-inline-end: 0; }
+/* 맨 앞·맨 뒤 칸이 체크박스면 표 끝선에 붙지 않게(그리고 포커스 테두리가 잘리지 않게) 조금 띄운다. */
+.ds-data-table :is([data-slot="table-head"], [data-slot="table-cell"]):first-child:has([data-slot="checkbox"], input[type="checkbox"]) { padding-inline-start: var(--ds-space-3); }
+.ds-data-table :is([data-slot="table-head"], [data-slot="table-cell"]):last-child:has([data-slot="checkbox"], input[type="checkbox"]) { padding-inline-end: var(--ds-space-3); }
 .ds-data-table .ds-table-primary {
   font-size: var(--ds-type-body-2);
   font-weight: 600;
@@ -58,7 +63,7 @@
   cursor: pointer;
 }
 .ds-data-table [data-slot="table-row"]:hover {
-  background: var(--ds-surface-canvas);
+  background: color-mix(in srgb, var(--ds-gray-200) 50%, transparent);
 }
 .ds-data-table [data-slot="table-row"][data-state="selected"] {
   background: var(--ds-surface-selected);
@@ -109,6 +114,16 @@
   font-weight: 400;
 }
 .ds-combobox-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ds-combobox-value {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--ds-space-1) * 1.5);
+}
+.ds-combobox-value > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

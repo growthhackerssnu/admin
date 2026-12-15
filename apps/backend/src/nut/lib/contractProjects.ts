@@ -137,18 +137,21 @@ export async function periodProjects(periodId: string) {
     period.periodStart.toISOString().slice(0, 10),
     period.periodEnd.toISOString().slice(0, 10),
   );
-  const rows = quarters.length
-    ? await prisma.pastProject.findMany({
-        where: { OR: quarters },
-        include: { company: { select: { name: true } } },
-        orderBy: [{ quarter: "asc" }, { title: "asc" }],
-      })
-    : [];
-  // 백서 목록은 캐시를 읽는다. Notion이 안 되면 분기 표기·인원 없이 보여준다.
-  const whitepapers = await getWhitepaperList().catch((error) => {
-    console.error("[nut] 백서 목록을 읽지 못했습니다", error);
-    return [];
-  });
+  // 프로젝트 행과 백서 목록은 서로 기다릴 필요가 없어 함께 읽는다(프로젝트 탭이 늦게 뜨던 원인 하나).
+  const [rows, whitepapers] = await Promise.all([
+    quarters.length
+      ? prisma.pastProject.findMany({
+          where: { OR: quarters },
+          include: { company: { select: { name: true } } },
+          orderBy: [{ quarter: "asc" }, { title: "asc" }],
+        })
+      : Promise.resolve([]),
+    // 백서 목록은 캐시를 읽는다. Notion이 안 되면 분기 표기·인원 없이 보여준다.
+    getWhitepaperList().catch((error) => {
+      console.error("[nut] 백서 목록을 읽지 못했습니다", error);
+      return [];
+    }),
+  ]);
   const projects = enrich(
     rows.map((row) => ({ ...row, year: row.year!, quarter: row.quarter! })),
     whitepapers,

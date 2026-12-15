@@ -10,7 +10,7 @@ Object.assign(globalThis, {
     clear: () => store.clear(),
   },
 });
-import { getViewAs, syncViewAsOwner } from "./viewAs";
+import { clearViewAs, getViewAs, getViewAsPrefs, setViewAsPrefs, syncViewAsOwner } from "./viewAs";
 
 describe("view-as follows the account that turned it on", () => {
   beforeEach(() => {
@@ -30,5 +30,19 @@ describe("view-as follows the account that turned it on", () => {
     syncViewAsOwner("admin-a");
     expect(syncViewAsOwner(null)).toBe(true);
     expect(getViewAs()).toBeNull();
+  });
+});
+
+describe("view-as member prefs cache", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("only returns the cache for the member being viewed, and clears with the view", () => {
+    localStorage.setItem("admin:view-as", "member:a");
+    setViewAsPrefs({ theme: "dark" });
+    expect(getViewAsPrefs()).toEqual({ theme: "dark" });
+    localStorage.setItem("admin:view-as", "member:b");
+    expect(getViewAsPrefs()).toBeNull();
+    clearViewAs();
+    expect(localStorage.getItem("admin:view-as-prefs")).toBeNull();
   });
 });

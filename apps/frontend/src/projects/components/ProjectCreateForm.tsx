@@ -3,8 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { CompanyLogo } from "@/components/ui/company-logo";
 import { searchCompanies as searchCompanyOptions, type CompanyOption } from "../api";
 import { quarterChoices } from "../lib/quarters";
 import {
@@ -51,12 +53,12 @@ export function ProjectCreateForm({
   footerClassName = "project-create-form__footer",
 }: {
   /** 기업 관리에서 고른 기업. 주면 기업 칸이 고정된다. */
-  lockedCompany?: { id: string; name: string };
+  lockedCompany?: { id: string; name: string; domain?: string | null };
   /** 이 기업의 수주 완료 기록. 고르면 진행 분기가 그 회차로 고정된다. */
   sources?: WonSource[];
   /** "2026-4" */
   defaultQuarter?: string;
-  searchCompanies?: (query: string) => Promise<Pick<CompanyOption, "id" | "name" | "description">[]>;
+  searchCompanies?: (query: string) => Promise<Pick<CompanyOption, "id" | "name" | "description" | "domain">[]>;
   submitting: boolean;
   /** 보내고 닫는 건 부르는 쪽(실패 알림도). */
   onSubmit: (payload: CreateProjectPayload) => Promise<unknown>;
@@ -78,7 +80,7 @@ export function ProjectCreateForm({
 
   // 기업 검색(서버). 고른 기업 이름은 칩이 기억한다.
   const [companyQuery, setCompanyQuery] = useState("");
-  const [companies, setCompanies] = useState<Pick<CompanyOption, "id" | "name" | "description">[]>([]);
+  const [companies, setCompanies] = useState<Pick<CompanyOption, "id" | "name" | "description" | "domain">[]>([]);
   const [searching, setSearching] = useState(false);
   const [companyLabel, setCompanyLabel] = useState("");
   useEffect(() => {
@@ -98,7 +100,7 @@ export function ProjectCreateForm({
     };
   }, [companyQuery, lockedCompany, searchCompanies]);
   const companyOptions = useMemo(
-    () => companies.map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined })),
+    () => companies.map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined, avatar: <CompanyLogo name={c.name} domain={c.domain} size={20} /> })),
     [companies],
   );
   const isNewCompany = values.company.startsWith(NEW_COMPANY);
@@ -138,7 +140,12 @@ export function ProjectCreateForm({
             기업
           </FieldLabel>
           {lockedCompany ? (
-            <Input id="pcf-company" value={lockedCompany.name} disabled readOnly />
+            <InputGroup data-disabled="true">
+              <InputGroupAddon>
+                <CompanyLogo name={lockedCompany.name} domain={lockedCompany.domain} size={20} />
+              </InputGroupAddon>
+              <InputGroupInput id="pcf-company" value={lockedCompany.name} disabled readOnly />
+            </InputGroup>
           ) : (
             <ChipPicker
               id="pcf-company"
@@ -228,7 +235,8 @@ export function ProjectCreateForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Object.entries(projectStatusLabels).map(([value, label]) => (
+                {/* 무산은 만든 뒤 프로젝트 페이지에서만 고른다. */}
+                {Object.entries(projectStatusLabels).filter(([value]) => value !== "cancelled").map(([value, label]) => (
                   <SelectItem key={value} value={value}>
                     {label}
                   </SelectItem>
