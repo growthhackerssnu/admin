@@ -77,7 +77,7 @@
 @keyframes ssn-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.04; } }
 .ssn--stage .ssn-bday { bottom: 32px; font-size: 16px; padding: 7px 18px 7px 8px; }
 .ssn-bday__faces { display: inline-flex; }
-.ssn-bday__faces > * { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; margin-left: -6px; background: #fff3; }
+.ssn-bday__faces > * { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; margin-left: -6px; background: #fff3; }
 .ssn-bday__faces > *:first-child { margin-left: 0; }
 .ssn--stage .ssn-bday__faces > * { width: 32px; height: 32px; }
 .ssn-bday__initial { display: inline-grid; place-items: center; font-weight: 700; font-size: 12px; }

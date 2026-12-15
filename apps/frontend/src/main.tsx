@@ -17,6 +17,7 @@ import { ViewAsBar } from "./components/ui/view-as";
 import { installViewAsHeader } from "./lib/viewAs";
 import { installActivityTracking, trackPageView } from "./lib/activity";
 import { installAccountPrefs } from "./lib/accountPrefs";
+import { installStatusBarColor } from "./lib/statusBar";
 import { installNewVersionCheck, reloadIfNewVersion } from "./lib/newVersion";
 import { ScreenBoundary, reloadForNewVersion } from "./components/ui/screen-boundary";
 import "@dhbot/ui-shell/src/app.css";
@@ -148,6 +149,7 @@ function PrefixRedirect({ from, to }: { from: string; to: string }) {
 installViewAsHeader();
 installActivityTracking();
 installAccountPrefs();
+installStatusBarColor();
 installNewVersionCheck();
 
 // 새로 배포되면 열어 둔 화면이 요청하는 옛 코드 파일이 없다 — 한 번 새로고침해서 새 버전을 받는다(screen-boundary.tsx).
