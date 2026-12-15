@@ -240,5 +240,31 @@ export function useSeason() {
   };
 }
 
+// 자정(한국 시간)이 지나면 생일인 사람을 다시 받고 테마를 다시 고른다. 화면을 켜 둔 채 자정을 넘겨도
+// 생일·명절 테마가 저절로 켜지게. 휴대폰은 백그라운드에서 타이머가 멈추니 화면으로 돌아올 때도 날짜를 본다.
+let day = kstDate();
+function checkDay() {
+  const today = kstDate();
+  if (today === day) return;
+  day = today;
+  void refreshBirthdays();
+}
+function scheduleMidnight() {
+  const now = Date.now();
+  const kstNow = now + 9 * 3_600_000;
+  const next = Math.ceil((kstNow + 1) / 86_400_000) * 86_400_000 - 9 * 3_600_000;
+  // 서버 시계와 몇 초 어긋나도 새 날짜로 받게 자정 5초 뒤에.
+  setTimeout(() => {
+    checkDay();
+    scheduleMidnight();
+  }, next - now + 5_000);
+}
+if (typeof window !== "undefined") {
+  scheduleMidnight();
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkDay());
+  window.addEventListener("focus", checkDay);
+  window.addEventListener("pageshow", checkDay);
+}
+
 // 첫 렌더 전에 적용한다.
 compute();

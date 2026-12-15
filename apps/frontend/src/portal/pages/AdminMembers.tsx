@@ -880,8 +880,10 @@ export function AdminMembers() {
               <ToggleGroupItem value="acting">액팅 <LiveNumber value={viewCounts.acting} /></ToggleGroupItem>
               <ToggleGroupItem value="alumni">알럼나이 <LiveNumber value={viewCounts.alumni} /></ToggleGroupItem>
             </ToggleGroup>
+            {/* 기수·운영팀은 휴대폰에서도 한 줄에 반씩. */}
+            <div className="flex min-w-0 flex-1 gap-2 sm:flex-none">
             <MultiFilter
-              className="min-w-[180px]"
+              className="min-w-0 flex-1 sm:min-w-[180px] sm:flex-none"
               placeholder="기수 전체"
               value={cohortFilter}
               onChange={(next) => {
@@ -891,7 +893,7 @@ export function AdminMembers() {
               groups={[{ options: cohortOptions }]}
             />
             <MultiFilter
-              className="min-w-[200px]"
+              className="min-w-0 flex-1 sm:min-w-[200px] sm:flex-none"
               placeholder="운영팀 전체"
               value={opsFilter}
               onChange={(next) => {
@@ -900,6 +902,7 @@ export function AdminMembers() {
               }}
               groups={opsFilterOptions}
             />
+            </div>
           </div>
 
 

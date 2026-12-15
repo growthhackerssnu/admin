@@ -43,6 +43,7 @@ import {
   SidebarHeader,
   SidebarFooter,
   SidebarRail,
+  useSidebar,
 } from "./sidebar";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SidebarAccount, useAccount } from "./sidebar-account";
@@ -99,7 +100,7 @@ function usePendingApp(current: AppKey) {
 export function AppNavigationLinks({
   role,
   current,
-  onNavigate,
+  onNavigate: onNavigateProp,
   iconOnly = false,
   slackBackup = false,
   opsRoles = [],
@@ -122,6 +123,12 @@ export function AppNavigationLinks({
   // 마이페이지 항목은 사람 아이콘 대신 내 프로필 사진(있으면).
   const account = useAccount();
   const shown = usePendingApp(current);
+  // 휴대폰: 사이드바(시트)에서 화면을 고르면 사이드바를 닫는다.
+  const { isMobile, setOpenMobile } = useSidebar();
+  const onNavigate = () => {
+    onNavigateProp?.();
+    if (isMobile) setOpenMobile(false);
+  };
   return (
     <SidebarMenu>
       {(apps ?? reachableApps(role, { slackBackup, opsRoles })).map((app) => {
@@ -163,7 +170,7 @@ export function AppNavigationLinks({
                     if (onAppClick?.(app) === false) event.preventDefault();
                     else {
                       if (app !== current) setPendingApp(app);
-                      onNavigate?.();
+                      onNavigate();
                     }
                   }}
                 >
