@@ -607,13 +607,25 @@
         var contacts = [];
         if (detail.email)
           contacts.push('<a href="mailto:' + escapeHtml(detail.email) + '">' + escapeHtml(detail.email) + "</a>");
-        // LinkedIn은 주소를 그대로 보이지 않고 "LinkedIn" 글자를 새 창 링크로.
-        if (detail.linkedin)
+        // LinkedIn은 주소 대신 "LinkedIn | {프로필 이름}"을 새 창 링크로.
+        // 프로필 이름은 주소의 /in/ 뒤 부분(예: etharthinas). 없으면 "LinkedIn"만.
+        if (detail.linkedin) {
+          var linkedinUrl = detail.linkedin.indexOf("http") === 0 ? detail.linkedin : "https://" + detail.linkedin;
+          var linkedinHandle = "";
+          var handleMatch = /\/in\/([^\/?#]+)/.exec(linkedinUrl);
+          if (handleMatch) {
+            try {
+              linkedinHandle = decodeURIComponent(handleMatch[1]);
+            } catch (e) {
+              linkedinHandle = handleMatch[1];
+            }
+          }
           contacts.push(
-            '<a href="' +
-              escapeHtml(detail.linkedin.indexOf("http") === 0 ? detail.linkedin : "https://" + detail.linkedin) +
-              '" target="_blank" rel="noopener noreferrer">LinkedIn</a>',
+            '<a href="' + escapeHtml(linkedinUrl) + '" target="_blank" rel="noopener noreferrer">' +
+              (linkedinHandle ? "LinkedIn | " + escapeHtml(linkedinHandle) : "LinkedIn") +
+              "</a>",
           );
+        }
         var contactsHtml = contacts.length
           ? "<div>Contacts</div>" + contacts.map(function (c) { return "<div>&nbsp;• " + c + "</div>"; }).join("")
           : "";
