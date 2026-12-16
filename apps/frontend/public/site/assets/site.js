@@ -607,9 +607,14 @@
         var contacts = [];
         if (detail.email)
           contacts.push('<a href="mailto:' + escapeHtml(detail.email) + '">' + escapeHtml(detail.email) + "</a>");
+        // LinkedIn은 주소를 그대로 보이지 않고 "LinkedIn | 멤버 이름" 글자를 새 창 링크로.
+        // (주소 /in/ 뒤 아이디는 "수정-이-97002a30b"처럼 지저분할 때가 있어 쓰지 않는다.)
         if (detail.linkedin)
           contacts.push(
-            "LinkedIn: " + escapeHtml(detail.linkedin.indexOf("http") === 0 ? detail.linkedin : "https://" + detail.linkedin),
+            '<a href="' +
+              escapeHtml(detail.linkedin.indexOf("http") === 0 ? detail.linkedin : "https://" + detail.linkedin) +
+              '" target="_blank" rel="noopener noreferrer">LinkedIn' +
+              (person.name ? " | " + escapeHtml(person.name) : "") + "</a>",
           );
         var contactsHtml = contacts.length
           ? "<div>Contacts</div>" + contacts.map(function (c) { return "<div>&nbsp;• " + c + "</div>"; }).join("")
