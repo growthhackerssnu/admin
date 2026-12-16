@@ -607,9 +607,12 @@
         var contacts = [];
         if (detail.email)
           contacts.push('<a href="mailto:' + escapeHtml(detail.email) + '">' + escapeHtml(detail.email) + "</a>");
+        // LinkedIn은 주소를 그대로 보이지 않고 "LinkedIn" 글자를 새 창 링크로.
         if (detail.linkedin)
           contacts.push(
-            "LinkedIn: " + escapeHtml(detail.linkedin.indexOf("http") === 0 ? detail.linkedin : "https://" + detail.linkedin),
+            '<a href="' +
+              escapeHtml(detail.linkedin.indexOf("http") === 0 ? detail.linkedin : "https://" + detail.linkedin) +
+              '" target="_blank" rel="noopener noreferrer">LinkedIn</a>',
           );
         var contactsHtml = contacts.length
           ? "<div>Contacts</div>" + contacts.map(function (c) { return "<div>&nbsp;• " + c + "</div>"; }).join("")
