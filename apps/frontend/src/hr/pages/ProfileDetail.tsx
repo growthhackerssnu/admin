@@ -267,6 +267,8 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
         <dl className="hr-descriptions section-gap">
           <dt>학과/학번</dt>
           <dd>
+            {/* dd가 flex라 사이 공백이 사라진다: 한 span 안에서 글줄로 흐르게(학과와 학번 사이 띄어쓰기). */}
+            <span>
             <InlineField
               editable={editable}
               label="학과"
@@ -306,6 +308,7 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
                 <span className="profile-placeholder">학번 추가</span>
               ) : null}
             </InlineField>
+            </span>
           </dd>
           <dt>직무 계열</dt>
           <dd>
