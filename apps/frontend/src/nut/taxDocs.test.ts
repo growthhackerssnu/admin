@@ -107,7 +107,6 @@ describe("withholding workbook", () => {
       { name: "가나다", project: "인포시즈 (26.4Q-S)", paid: 7_500_000, tax: 247_500 },
       { name: "라마바", paid: 2_500_000, tax: 82_500 },
     ],
-    other: { paid: 0, national: 0, local: 0 },
     forecast: { paid: 0, tax: 0, names: [], lines: [] },
   };
 
@@ -153,7 +152,7 @@ describe("corporate workbook", () => {
         total: 44_000,
       },
       vat: [period],
-      withholding: { rate: 3.3, semiannual: false, months: [], years: [], legacy: null },
+      withholding: { rate: 3.3, semiannual: false, months: [], years: [] },
       entries: [
         { id: "a", periodId: "p", date: "2026-10-20", type: "income", bucket: "프로젝트", detail: "A", amount: 1_100_000, taxClass: "taxable_gain", account: { code: "025", name: "국내기타매출(용역매출)" }, vatEligible: false },
         { id: "b", periodId: "p", date: "2026-11-20", type: "income", bucket: "프로젝트", detail: "B", amount: 500_000, taxClass: "taxable_gain", deferred: "out", account: { code: "025", name: "국내기타매출(용역매출)" }, vatEligible: false },
@@ -189,8 +188,8 @@ describe("corporate workbook", () => {
       corporate: { deferredOut: 500_000, total: 0, outputVat: 0, inputVat: 100_000, cashEnd: 2_000_000, vatOwed: -100_000, retainedIn: -300_000 },
       withholding: {
         months: [
-          { month: "2027-10", due: "2027-11-10", business: wh(30_000), other: wh(0) },
-          { month: "2027-11", due: "2027-12-10", business: wh(20_000), other: wh(0) },
+          { month: "2027-10", due: "2027-11-10", business: wh(30_000) },
+          { month: "2027-11", due: "2027-12-10", business: wh(20_000) },
         ],
       },
     } as unknown as TaxOverview;
