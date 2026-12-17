@@ -16,7 +16,7 @@
 @keyframes ssn-fall { to { transform: translateY(calc(100vh + 48px)) rotate(320deg); } }
 @keyframes ssn-sway { from { margin-left: -18px; } to { margin-left: 18px; } }
 
-/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·농구하는 땃쥐(성민준)·기린(여재욱)·바나나(양기서)·토끼(최한결)·보라 젤리(박지윤)·나무 인형(송태수)·칼(김민주). */
+/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·농구하는 땃쥐(성민준)·기린(여재욱)·바나나(양기서)·토끼(최한결)·마자용(박지윤)·나무 인형(송태수)·칼(김민주). */
 .ssn-dragon, .ssn-sloth, .ssn-shrew, .ssn-giraffe, .ssn-banana, .ssn-rabbit, .ssn-jelly, .ssn-puppet { position: absolute; background: no-repeat center / contain; }
 .ssn-dragon {
   left: -220px;
@@ -75,9 +75,9 @@
 /* 토끼: 땃쥐처럼 아래를 오간다(뛰는 건 SVG 안). */
 .ssn-rabbit { --w: 56px; left: 0; bottom: 0; width: var(--w); height: 60px; animation: ssn-pace linear infinite; }
 
-/* 보라 젤리: 오른쪽 아래에서 바닥을 축으로 오뚝이처럼 흔들린다. */
-.ssn-jelly { right: 16px; bottom: 0; width: 72px; height: 90px; transform-origin: 50% 100%; animation: ssn-wobble 1.4s ease-in-out infinite alternate; }
-.ssn--stage .ssn-jelly { width: 96px; height: 120px; }
+/* 마자용(박지윤, 슬랙 이모지 그림): 오른쪽 아래에서 바닥을 축으로 오뚝이처럼 흔들린다. */
+.ssn-jelly { right: 16px; bottom: 0; width: 80px; height: 80px; transform-origin: 50% 100%; animation: ssn-wobble 1.4s ease-in-out infinite alternate; }
+.ssn--stage .ssn-jelly { width: 110px; height: 110px; }
 @keyframes ssn-wobble { from { rotate: -10deg; } to { rotate: 10deg; } }
 
 /* 나무 인형: 왼쪽 아래에 선다(코는 SVG 안). */

@@ -5,7 +5,7 @@ import type { BirthdayPerson } from "@/components/ui/birthday-hat";
 //   조용은: 하늘을 나는 용   이예성: 통나무째 자면서 떨어지는 나무늘보
 //   성민준: 아래를 오가며 농구공을 튀기는 땃쥐   여재욱: 아래에서 풀을 뜯어 먹는 기린
 //   양기서: 빙글빙글 떨어지는 바나나   최한결: 아래를 깡총깡총 오가는 토끼
-//   박지윤: 오른쪽 아래에서 오뚝이처럼 흔들리는 보라 젤리   송태수: 왼쪽 아래에서 코가 자랐다 줄었다 하는 나무 인형
+//   박지윤: 오른쪽 아래에서 오뚝이처럼 흔들리는 마자용(슬랙 :jiyun-mazayong: 이모지 그림, public/bday)   송태수: 왼쪽 아래에서 코가 자랐다 줄었다 하는 나무 인형
 //   김민주: 빙글빙글 떨어지는 칼(슬랙 :hocho: 🔪 이모지 글자)
 // 그림은 굵은 검은 테두리의 카툰체(나무늘보 레퍼런스에 맞춤). 몸의 움직임은 SVG 안의 SMIL이라 배경 그림으로도 돈다.
 type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet" | "hocho";
@@ -143,23 +143,6 @@ export const RABBIT = svg(
     `<circle cx='45' cy='40' r='2.3' fill='${PINK}' opacity='.7'/>` +
     `<path d='M50 39.5 q-1.5 2 -3 1' stroke='${INK}' stroke-width='1.1' fill='none' stroke-linecap='round'/>` +
     `</g>`,
-);
-
-// 보라 젤리: 아래가 둥근 오뚝이 몸, 웃는 눈, 머리에 새싹. 짧은 팔을 번갈아 흔든다. 몸 전체의 흔들림은 CSS.
-const wave2 = (cx: number, cy: number, from: number, to: number) =>
-  `<animateTransform attributeName='transform' type='rotate' dur='.9s' repeatCount='indefinite' values='${from} ${cx} ${cy};${to} ${cx} ${cy};${from} ${cx} ${cy}'/>`;
-export const JELLY = svg(
-  "0 0 72 90",
-  `<g>${wave2(14, 52, 0, 30)}<path d='M14 52 Q4 48 3 40' stroke='${INK}' stroke-width='7' fill='none' stroke-linecap='round'/><path d='M14 52 Q4 48 3 40' stroke='#a993ec' stroke-width='3.6' fill='none' stroke-linecap='round'/></g>` +
-    `<g>${wave2(58, 52, 0, -30)}<path d='M58 52 Q68 48 69 40' stroke='${INK}' stroke-width='7' fill='none' stroke-linecap='round'/><path d='M58 52 Q68 48 69 40' stroke='#a993ec' stroke-width='3.6' fill='none' stroke-linecap='round'/></g>` +
-    `<path d='M36 10 C53 10 58 32 60 50 C63 72 53 87 36 87 C19 87 9 72 12 50 C14 32 19 10 36 10 Z' fill='#b9a6f2' stroke='${INK}' stroke-width='2.6'/>` +
-    `<ellipse cx='36' cy='65' rx='16' ry='15' fill='#e6deff'/>` +
-    `<path d='M24 22 Q26 17 30 16' stroke='#fff' stroke-width='2.4' fill='none' stroke-linecap='round' opacity='.8'/>` +
-    `<path d='M25 38 q4 -4.5 8 0 M39 38 q4 -4.5 8 0' stroke='${INK}' stroke-width='2.2' fill='none' stroke-linecap='round'/>` +
-    `<path d='M31 46 q5 5 10 0' stroke='${INK}' stroke-width='2' fill='#e8796b' stroke-linejoin='round'/>` +
-    `<ellipse cx='23' cy='45' rx='3.5' ry='2.2' fill='#f4a7b5'/><ellipse cx='49' cy='45' rx='3.5' ry='2.2' fill='#f4a7b5'/>` +
-    `<path d='M36 10 Q36 5 36 3' stroke='${INK}' stroke-width='1.8' stroke-linecap='round'/>` +
-    `<path d='M36 4 Q29 -1 26 4 Q31 7 36 4 Z M36 4 Q43 -1 46 4 Q41 7 36 4 Z' fill='#6bcb77' stroke='${INK}' stroke-width='1.4' stroke-linejoin='round'/>`,
 );
 
 // 나무 인형: 오른쪽을 보고 선 관절 인형(초록 고깔모자, 줄무늬 셔츠). 코가 길어졌다 줄어들고, 길 때 끝에 잎이 돋는다.
@@ -375,7 +358,7 @@ export function BirthdayExtras({ people, stage }: { people: BirthdayPerson[]; st
       {extras.has("banana") && <Bananas count={stage ? 14 : 8} />}
       {extras.has("rabbit") && <Rabbits count={stage ? 4 : 3} />}
       {extras.has("hocho") && <Hochos count={stage ? 14 : 8} />}
-      {extras.has("jelly") && <span className="ssn-jelly" style={{ backgroundImage: JELLY }} aria-hidden />}
+      {extras.has("jelly") && <span className="ssn-jelly" style={{ backgroundImage: "url(/bday/jiyun-mazayong.png)" }} aria-hidden />}
       {extras.has("puppet") && <span className="ssn-puppet" style={{ backgroundImage: PUPPET }} aria-hidden />}
     </>
   );
