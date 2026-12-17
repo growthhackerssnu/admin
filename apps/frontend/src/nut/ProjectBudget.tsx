@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { toast } from "sonner";
 import { LoadingScreen } from "@/lib/LoadingScreen";
 import { contractApi, fetchOverview } from "./api";
-import { NutContext, today, usePeriodProjects, useNut, projectName, projectSubtitle } from "./shared";
+import { NutContext, today, usePeriodProjects, useNut, projectName } from "./shared";
 import type { FinanceOverview, ProjectContract } from "./types";
 import { EditorBody, ProjectRow, ReceiptControl, receiptRequest, type ReceiptChoice, type Row } from "./views/ContractsView";
 import "./nut.css";
@@ -86,8 +86,7 @@ function Budget({ notionPageId }: { notionPageId: string }) {
   };
   const row: Row = {
     key: project.id,
-    company: projectName(project),
-    subtitle: projectSubtitle(project),
+    name: projectName(project),
     quarter: project.label,
     project,
     contract,

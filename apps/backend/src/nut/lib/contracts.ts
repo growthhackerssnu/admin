@@ -211,6 +211,13 @@ export function linkedSums(entries: Array<{ contractId: string | null; income: b
   return sums;
 }
 
+// 계약 이름은 프로젝트 이름만 쓴다. 예전에는 '기업 · 프로젝트'로 저장했으므로 앞의 기업 이름을 떼고 내보낸다
+// (편집기에서 저장하면 뗀 이름으로 다시 저장된다).
+export const projectOnlyName = (name: string) => {
+  const at = name.indexOf(" · ");
+  return at >= 0 ? name.slice(at + 3).trim() || name : name;
+};
+
 // 모든 반기의 계약(세금 탭은 회계연도·과세기간 단위라 반기를 가로지른다).
 export async function allContractNumbers() {
   const book = await contractBook();
@@ -358,7 +365,7 @@ export function periodVat(
 ) {
   const lines = [
     // 청구 일정이 없는 계약(취소·개인·내부)은 부가세가 없다.
-    ...landing.filter((row) => row.numbers.vat > 0 && row.numbers.installments.length > 0).map((row) => ({ name: row.name.split(" · ")[0]!, vat: row.numbers.vat })),
+    ...landing.filter((row) => row.numbers.vat > 0 && row.numbers.installments.length > 0).map((row) => ({ name: row.name, vat: row.numbers.vat })),
     ...incomeLines.flatMap((line) => {
       const quarter = line.contracts ? null : groupQuarter(line.name);
       return quarter && !personalByDefault(quarter.year, quarter.quarter) && line.budget > 0
@@ -381,7 +388,7 @@ export function periodPayout(
   const typeOf = (name: string): ContractType | null =>
     name.includes("비정규") ? "side" : name.includes("방학") ? "vacation" : name.includes("정규") ? "regular" : null;
   const lines = [
-    ...landing.filter((row) => row.numbers.payout > 0 && row.numbers.installments.length > 0).map((row) => ({ name: row.name.split(" · ")[0]!, payout: row.numbers.payout })),
+    ...landing.filter((row) => row.numbers.payout > 0 && row.numbers.installments.length > 0).map((row) => ({ name: row.name, payout: row.numbers.payout })),
     ...incomeLines.flatMap((line) => {
       const quarter = line.contracts ? null : groupQuarter(line.name);
       const type = typeOf(line.name);
@@ -445,7 +452,7 @@ export async function contractBook(db: Db = prisma) {
     const quarter = contractQuarter(input.type, contract.periodId, contract.pastProjectId ? projectById.get(contract.pastProjectId) : null);
     return {
       id: contract.id,
-      name: contract.name,
+      name: projectOnlyName(contract.name),
       periodId: contract.periodId,
       pastProjectId: contract.pastProjectId,
       quarter,

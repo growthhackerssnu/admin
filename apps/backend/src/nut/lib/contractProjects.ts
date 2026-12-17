@@ -105,7 +105,8 @@ export function suggestions(
   const linkedTeams = byProject(teams);
   return projects.map((project) => {
     const contractId = linked.get(project.id) ?? null;
-    const name = `${project.company} · ${project.title}`;
+    // 이름은 프로젝트 이름(제목)만. 기업 이름을 앞에 붙이지 않는다.
+    const name = project.title;
     return {
       ...project,
       label: project.quarterLabel ?? quarterLabel(project.year, project.quarter),

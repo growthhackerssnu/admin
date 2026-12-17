@@ -7,7 +7,7 @@ describe("인건비(periodPayout)", () => {
   it("계약은 용역비 그대로, 계약 없는 프로젝트 줄은 공급가액 − 학회 몫", () => {
     // 사이드 650만(학회 25%) → 487.5만. 이전 수동 메모 '인포 650 * 0.75'와 같다.
     const result = periodPayout(
-      [contract("인포시즈 · 26-2 비정규", 4_875_000), contract("취소", 0)],
+      [contract("인포시즈 (26.4Q-S)", 4_875_000), contract("취소", 0)],
       [
         { name: "26-W 방학 프로젝트", budget: 11_000_000 }, // 공급 1000만, 학회 50% → 500만
         { name: "26-2 정규 프로젝트", budget: 11_000_000 }, // 정규는 전부 학회
@@ -17,7 +17,7 @@ describe("인건비(periodPayout)", () => {
       DEFAULT_RULES,
     );
     expect(result.lines).toEqual([
-      { name: "인포시즈", payout: 4_875_000 },
+      { name: "인포시즈 (26.4Q-S)", payout: 4_875_000 },
       { name: "26-W 방학 프로젝트", payout: 5_000_000 },
     ]);
     expect(result.total).toBe(9_875_000);
@@ -27,5 +27,13 @@ describe("인건비(periodPayout)", () => {
     expect(projectContracts([row]).toPay).toBe(1_500_000);
     expect(projectContracts([row], { vatInBudget: true }).toPay).toBe(1_000_000);
     expect(projectContracts([row], { vatInBudget: true, payoutInBudget: true }).toPay).toBe(0);
+  });
+});
+
+describe("projectOnlyName", () => {
+  it("예전 '기업 · 프로젝트' 이름에서 기업 이름을 뗀다", async () => {
+    const { projectOnlyName } = await import("./contracts");
+    expect(projectOnlyName("NNT컨설팅 · NNT (26.4Q)")).toBe("NNT (26.4Q)");
+    expect(projectOnlyName("NNT (26.4Q)")).toBe("NNT (26.4Q)");
   });
 });

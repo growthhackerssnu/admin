@@ -48,11 +48,11 @@ function emptyDraft(date: string): Draft {
   };
 }
 
-// 프로젝트 금액 고르기 칸: "볼라 · 5,500,000원 (남은 돈 …)".
+// 프로젝트 금액 고르기 칸: "볼라 (26.4Q) · 받을 돈 5,500,000원 (남은 돈 …)".
 function contractOptions(contracts: ProjectContract[], type: "income" | "expense") {
   return contracts.map((contract) => ({
     value: contract.id,
-    label: `${contract.name.split(" · ")[0]} · ${
+    label: `${contract.name} · ${
       type === "income"
         ? `받을 돈 ${money(contract.toReceive)}`
         : `용역비 ${money(Math.max(0, contract.payout - contract.paidOut))} 남음`

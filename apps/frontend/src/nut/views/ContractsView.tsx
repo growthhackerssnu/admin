@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
 import { accountingApi, contractApi, type ContractInput } from "../api";
-import { LabelSelect, Meter, NumberInput, PlainSelect, ProjectMeta, byOpsTeamOrder, dateLabel, defaultDate, money, projectName, projectSubtitle, shortDate, useNut, usePeriodProjects } from "../shared";
+import { LabelSelect, Meter, NumberInput, PlainSelect, ProjectMeta, byOpsTeamOrder, dateLabel, defaultDate, money, projectName, shortDate, useNut, usePeriodProjects } from "../shared";
 import type {
   AccountingSummary,
   ContractStatus,
@@ -131,8 +131,7 @@ export function nextTask(
 
 export type Row = {
   key: string;
-  company: string;
-  subtitle?: string;
+  name: string;
   quarter: string;
   project?: ProjectSuggestion;
   contract?: ProjectContract;
@@ -179,7 +178,7 @@ export const objectParticle = (word: string) => {
 
 const quarterOf = (contract: ProjectContract) =>
   `${String(contract.quarter.year % 100).padStart(2, "0")}-${contract.quarter.quarter}Q`;
-const companyOf = (contract: ProjectContract) => contract.name.split(" · ")[0]!;
+const nameOf = (contract: ProjectContract) => contract.name;
 
 // 프로젝트: 프로젝트(기업)마다 금액·입금 상태·팀 지원비를 한 줄에 보고, 분기(쿼터)로 묶는다. 입금 반기는 줄의 입금 칸에 보인다.
 // 프로젝트 수입은 여기 금액이 원천이다 — 수입 계획의 프로젝트 줄('26-2 정규 프로젝트')과 예산의 부가세 줄은 이 금액에서 계산된다.
@@ -236,15 +235,15 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   const setReceipt = async (contract: ProjectContract, choice: ReceiptChoice, date?: string, undo?: { target: string; receivedOn: string | null }) => {
     const request = undo ?? receiptRequest(choice, periodId, data.period, date);
     const before = { target: contract.receiptPeriodId, receivedOn: contract.receivedOnInput ?? null };
-    const company = companyOf(contract);
+    const name = nameOf(contract);
     setMoved((current) => ({ ...current, [contract.id]: request }));
     await run(
       () => contractApi.moveReceipt(periodId, contract.id, request.target, request.receivedOn),
       undo ? (
-        `${company}${objectParticle(company)} 원래대로 되돌렸어요.`
+        `${name}${objectParticle(name)} 원래대로 되돌렸어요.`
       ) : (
         <span className="nut-move-toast">
-          {company} · {choice === "done" && date ? `입금일 ${dateLabel(date)}` : receiptChoiceLabel[choice]}
+          {name} · {choice === "done" && date ? `입금일 ${dateLabel(date)}` : receiptChoiceLabel[choice]}
           {choice === "done" && !date && request.receivedOn ? ` (${dateLabel(request.receivedOn)})` : ""} ·{" "}
           <button
             type="button"
@@ -285,8 +284,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   const rows: Row[] = [
     ...(projects.list ?? []).map((project) => ({
       key: project.id,
-      company: projectName(project),
-      subtitle: projectSubtitle(project),
+      name: projectName(project),
       quarter: project.label,
       project,
       contract: shown(data.contracts.find((row) => row.pastProjectId === project.id)),
@@ -298,7 +296,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
     })),
     ...incoming.map((contract) => ({
       key: contract.id,
-      company: companyOf(contract),
+      name: nameOf(contract),
       quarter: quarterOf(contract),
       contract: shown(contract),
       open: () => setEditing((current) => (current && "contractId" in current && current.contractId === contract.id ? null : { contractId: contract.id })),
@@ -413,7 +411,7 @@ export function ReceiptControl({
       editable
       open={open}
       onOpenChange={setOpen}
-      label={`${companyOf(contract)} 입금 상태 바꾸기`}
+      label={`${nameOf(contract)} 입금 상태 바꾸기`}
       content={
         <InlineMenu
           current={current}
@@ -519,7 +517,7 @@ export function ProjectRow({ row, status, readOnly, noName }: { row: Row; status
   const cells = (
     <>
       {!noName && <span className="nut-proj-row__name" role="cell">
-        <strong>{row.company}</strong>
+        <strong>{row.name}</strong>
         <span className="nut-proj-row__chips">
           <span className="nut-card-chip">{row.quarter.replace(/ Side$/i, "")}</span>
           {type && <span className="nut-card-chip">{typeChip[type]}</span>}
@@ -527,7 +525,6 @@ export function ProjectRow({ row, status, readOnly, noName }: { row: Row; status
           {contract && contract.periodId !== periodId && <span className="nut-card-chip">지난 반기</span>}
           {project?.status === "cancelled" && <Tag color="red">무산</Tag>}
         </span>
-        {row.subtitle && <small>{row.subtitle}</small>}
       </span>}
       <span className="nut-proj-row__amount" role="cell">
         {contract && contract.supply > 0 ? (
@@ -567,7 +564,7 @@ export function ProjectRow({ row, status, readOnly, noName }: { row: Row; status
                     </>
                   )}
                 </span>
-                <Meter used={used} total={total} label={`${row.company} ${label}`} />
+                <Meter used={used} total={total} label={`${row.name} ${label}`} />
               </span>
             ))}
           </>
@@ -587,7 +584,7 @@ export function ProjectRow({ row, status, readOnly, noName }: { row: Row; status
       role="row"
       tabIndex={0}
       className={`${className} nut-proj-row--editable`}
-      aria-label={`${row.company} 편집`}
+      aria-label={`${row.name} 편집`}
       onClick={row.open}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
@@ -627,7 +624,7 @@ function Editor({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="nut-editor max-h-[calc(100dvh-32px)] overflow-y-auto sm:max-w-[640px]" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>{project ? projectName(project) : contract && companyOf(contract)}</DialogTitle>
+          <DialogTitle>{project ? projectName(project) : contract && nameOf(contract)}</DialogTitle>
         </DialogHeader>
         <EditorBody project={project} contract={contract} unlinkedTeams={unlinkedTeams} onClose={onClose} shown={shown} onReceipt={onReceipt} />
       </DialogContent>
@@ -661,7 +658,6 @@ export function EditorBody({
           {project && meta && (
             <p className="nut-editor__meta">
               <ProjectMeta project={project} />
-              {projectSubtitle(project) && <small>{projectSubtitle(project)}</small>}
             </p>
           )}
           <section className="nut-editor__section" aria-label="금액">
@@ -793,7 +789,7 @@ function LinkExistingTeam({ project, teams }: { project: ProjectSuggestion; team
                   note: team.note ?? null,
                   pastProjectId: project.id,
                 }),
-              `${team.name}을 ${project.company}에 이었어요.`,
+              `${team.name}을 ${project.title}에 이었어요.`,
             )
           }
         >
