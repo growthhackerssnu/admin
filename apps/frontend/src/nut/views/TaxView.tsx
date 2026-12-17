@@ -479,16 +479,10 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   <strong>
                     {entry.detail}
                     {entry.deferred === "in" && (
-                      <>
-                        {" "}
-                        <WorkspaceStatus>지난 회계연도 선수금</WorkspaceStatus>
-                      </>
+                      <WorkspaceStatus className="ml-2">지난 회계연도 선수금</WorkspaceStatus>
                     )}
                     {entry.deferred === "out" && (
-                      <>
-                        {" "}
-                        <WorkspaceStatus>다음 회계연도로 넘김</WorkspaceStatus>
-                      </>
+                      <WorkspaceStatus className="ml-2">다음 회계연도로 넘김</WorkspaceStatus>
                     )}
                   </strong>
                   <RowMeta row={entry} />

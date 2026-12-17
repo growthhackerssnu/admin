@@ -3,6 +3,7 @@ import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Lock, LockOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type ReactNode, type CSSProperties } from "react";
 import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -431,6 +432,7 @@ function TreeRow({
   onAddDone: () => void;
 }) {
   const { data, run } = useNut();
+  const navigate = useNavigate();
   const canEdit = data.viewer.canEdit;
   const [editing, setEditing] = useState(false);
   const [showFormula, setShowFormula] = useState(false);
@@ -479,7 +481,15 @@ function TreeRow({
           )}
           <span>
             <strong>
-              {node.name}
+              {/* 누르면 이 항목(하위 항목 포함)으로 기록된 거래만 거래 내역 탭에서 본다. */}
+              <button
+                type="button"
+                className="nut-tree__link"
+                title={`${node.name} 거래 내역 보기`}
+                onClick={() => navigate(`/nut/overview?tab=ledger&period=${data.period.id}&node=${node.id}`)}
+              >
+                {node.name}
+              </button>
               {node.closed && <WorkspaceStatus className="ml-2">잠금</WorkspaceStatus>}
               {node.closedByParent && (
                 <WorkspaceStatus className="ml-2">상위 잠금</WorkspaceStatus>
@@ -1558,8 +1568,9 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                                   depth: 2,
                                   name: (
                                     <>
-                                      {dummy.name}
-                                      <WorkspaceStatus>더미</WorkspaceStatus>
+                                      {/* 칩이 '더미'라고 하니 이름 끝의 '(더미)'는 뗀다. */}
+                                      {dummy.name.replace(/\s*\(더미\)\s*$/, "")}
+                                      <WorkspaceStatus className="ml-2">더미</WorkspaceStatus>
                                     </>
                                   ),
                                   budget: dummy.amount,
