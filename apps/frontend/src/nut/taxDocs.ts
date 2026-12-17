@@ -156,12 +156,8 @@ export function withholdingWorkbook(row: WhMonth, ratePercent: number, semiannua
   const [year, month] = row.month.split("-");
   const b = row.business;
   const o = row.other;
-  // 간이지급명세서 줄: 계약별 용역비 + 계약으로 설명되지 않는 나머지 지급액.
-  const contractPaid = sum(row.forecast.lines, (line) => line.paid);
-  const lines = [
-    ...row.forecast.lines.map((line) => ({ paid: line.paid, memo: `프로젝트 '${line.name}' 용역비 — 받는 사람별로 나눠 적으세요` })),
-    ...(b.paid > contractPaid ? [{ paid: b.paid - contractPaid, memo: "직접 적은 사업소득 지급액" }] : []),
-  ];
+  // 간이지급명세서 줄: 회계 내역의 용역비 지급에서 계산한 받는 사람별 세전 지급액.
+  const lines = row.lines.map((line) => ({ name: line.name, paid: line.paid, memo: line.project ? `${line.project} 용역비` : "" }));
   return [
     {
       name: "이행상황신고서",
@@ -170,13 +166,13 @@ export function withholdingWorkbook(row: WhMonth, ratePercent: number, semiannua
         ["귀속연월", row.month, "지급연월", row.month, "신고 기한", row.due],
         [],
         ["소득 구분", "코드", "④ 인원", "⑤ 총지급액", "⑥ 소득세 등", "지방소득세(위택스)"],
-        ["사업소득 매월징수", WH_CODES.business, null, b.paid, b.national, b.local],
-        ["사업소득 가감계", WH_CODES.businessTotal, null, b.paid, b.national, b.local],
+        ["사업소득 매월징수", WH_CODES.business, row.people || null, b.paid, b.national, b.local],
+        ["사업소득 가감계", WH_CODES.businessTotal, row.people || null, b.paid, b.national, b.local],
         ["기타소득 인적용역", WH_CODES.other, null, o.paid, o.national, o.local],
         ["기타소득 가감계", WH_CODES.otherTotal, null, o.paid, o.national, o.local],
         ["총합계", WH_CODES.total, null, b.paid + o.paid, b.national + o.national, b.local + o.local],
         [],
-        ["인원은 받은 사람 수(한 사람은 한 번)를 적으세요. 프로젝트 금액 예상만 있고 실제 지급액을 안 적었으면 0으로 나와요."],
+        ["사업소득은 회계 내역의 용역비 지급(팀원이 받은 돈)을 세전으로 되돌린 값이에요. 기타소득 인원은 받은 사람 수를 적으세요."],
         ["지방소득세는 홈택스와 별도로 위택스 > 신고하기 > 지방소득세 > 특별징수에서 신고·납부해요."],
       ],
     },
@@ -187,7 +183,7 @@ export function withholdingWorkbook(row: WhMonth, ratePercent: number, semiannua
         ["⑧ 귀속연도", "⑨ 귀속월", "⑩ 업종코드", "⑪ 성명", "⑫ 주민등록번호", "⑬ 외국인 여부", "⑭ 지급액", "⑮ 세율(%)", "⑯ 소득세", "⑰ 지방소득세", "메모"],
         ...lines.map((line) => {
           const tax = withheld(line.paid, ratePercent);
-          return [year!, Number(month), "940909", null, null, "내국인", line.paid, Math.round((ratePercent / 1.1) * 10) / 10, tax.national, tax.local, line.memo];
+          return [year!, Number(month), "940909", line.name, null, "내국인", line.paid, Math.round((ratePercent / 1.1) * 10) / 10, tax.national, tax.local, line.memo];
         }),
         [],
         ["업종코드: 940909 기타인적용역은 맞는 코드가 없을 때만 써요. 940926 소프트웨어 프리랜서, 940600 자문·고문, 940903 학원강사(강사), 940100 저술가, 940200 화가관련(삽화 등) 중 맞는 것으로 바꾸세요."],

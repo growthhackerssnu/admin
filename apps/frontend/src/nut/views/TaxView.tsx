@@ -884,7 +884,17 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                     <div key={key}>
                       <dt>
                         {label}
-                        {canEdit ? (
+                        {key === "business" ? (
+                          // 사업소득 지급액은 회계 내역의 용역비 지급에서 계산한다(세전으로 되돌린 값).
+                          <>
+                            {" "}지급액 <LiveNumber>{money(row.business.paid)}</LiveNumber>
+                            {row.people > 0 && (
+                              <>
+                                , <LiveNumber value={row.people} unit="명" />
+                              </>
+                            )}
+                          </>
+                        ) : canEdit ? (
                           <NumberInput
                             key={`${row.month}:${key}:${row[key].paid}`}
                             {...amountProps}

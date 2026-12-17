@@ -125,9 +125,19 @@ describe("NUT tax", () => {
   it("computes withholding per payment month from wh:<month> inputs", () => {
     expect(monthsBetween("2026-10-11", "2026-11-30")).toEqual(["2026-10", "2026-11"]);
     expect(monthsBetween("2026-12-01", "2027-11-30")).toHaveLength(12);
-    const rows = withholdingByMonth(new Map([["wh:2026-11:business-paid", 1_000_000], ["wh:2026-11:other-paid", 500_000]]), ["2026-10", "2026-11"], false);
+    // 사업소득은 회계 내역에서 계산한 사람별 지급액(직접 적은 business-paid는 쓰지 않는다), 기타소득은 직접 적은 값.
+    const business = new Map([
+      ["2026-11", { paid: 1_000_005, people: 2, lines: [{ name: "가", paid: 500_005, tax: 0 }, { name: "나", paid: 500_000, tax: 0 }] }],
+    ]);
+    const rows = withholdingByMonth(
+      new Map([["wh:2026-11:business-paid", 9_999_999], ["wh:2026-11:other-paid", 500_000]]),
+      ["2026-10", "2026-11"],
+      false,
+      business,
+    );
     expect(rows[0]!.business.national).toBe(0);
-    expect(rows[1]).toMatchObject({ month: "2026-11", due: "2026-12-10", business: { national: 30_000, local: 3_000 }, other: { national: 40_000, local: 4_000 } });
+    // 원천세는 사람마다 10원 미만을 버리고 더한다: 15,000 + 15,000.
+    expect(rows[1]).toMatchObject({ month: "2026-11", due: "2026-12-10", people: 2, business: { paid: 1_000_005, national: 30_000, local: 3_000 }, other: { national: 40_000, local: 4_000 } });
   });
 
   it("원천세는 회계연도와 상관없이 기한이 이번 달·다음 달인 지급분만", () => {

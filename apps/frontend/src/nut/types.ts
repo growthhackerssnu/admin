@@ -485,7 +485,11 @@ export interface TaxOverview {
       month: string;
       due: string;
       simpleDue: string;
+      // 사업소득: 회계 내역의 용역비 지급(인건비 항목)에서 계산한 세전 지급액. 손으로 적지 않는다.
       business: WithheldTax;
+      // 받는 사람 수와 사람별 지급액(간이지급명세서 줄). 이름은 거래 내용 끝의 '(박지윤, 2)'에서 읽는다.
+      people: number;
+      lines: Array<{ name: string; project?: string; paid: number; tax: number }>;
       other: WithheldTax;
       // 방학·사이드 계약의 용역비를 이 달에 준다고 본 예상.
       forecast: {

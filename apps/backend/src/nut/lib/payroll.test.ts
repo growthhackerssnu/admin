@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RULES, periodPayout, projectContracts, projectLineSpend, UNLINKED_PROJECT, withholdingOf, type ContractNumbers } from "./contracts";
+import { businessPayments, DEFAULT_RULES, periodPayout, projectContracts, projectLineSpend, UNLINKED_PROJECT, withholdingOf, type ContractNumbers } from "./contracts";
 
 const contract = (name: string, payout: number, id?: string) => ({
   id,
@@ -68,5 +68,35 @@ describe("프로젝트별 하위 줄(projectLineSpend)", () => {
       [{ contractId: null, detail: "AB 용역비", expense: 100 }],
     );
     expect(result.at(-1)).toEqual({ name: UNLINKED_PROJECT, budget: 0, spent: 100 });
+  });
+});
+
+describe("원천세 탭 사업소득 지급액(businessPayments)", () => {
+  // 사이드 용역비 4,875,000, 원천세 160,870 → 팀원 4명이 1,178,532.5씩 받는다.
+  const contracts = [{ id: "c1", name: "인포시즈 (26.4Q-S)", payout: 4_875_000, withholding: 160_870 }];
+  it("거래(실수령액)를 세전으로 되돌리고, 받는 사람별로 합친다", () => {
+    const months = businessPayments(
+      [
+        { date: "2026-12-15", contractId: null, detail: "인포시즈 용역비 (가나다, 1)", expense: 850_000 },
+        { date: "2026-12-16", contractId: null, detail: "인포시즈 용역비 (가나다, 2)", expense: 328_531 },
+        { date: "2026-12-16", contractId: "c1", detail: "용역비 (라마바)", expense: 1_178_531 },
+        { date: "2027-01-05", contractId: null, detail: "강의료 (사아자)", expense: 96_700 },
+      ],
+      contracts,
+      3.3,
+    );
+    const dec = months.get("2026-12")!;
+    expect(dec.people).toBe(2);
+    expect(dec.lines).toEqual([
+      { name: "가나다", project: "인포시즈 (26.4Q-S)", paid: 1_218_748, tax: 40_210 },
+      { name: "라마바", project: "인포시즈 (26.4Q-S)", paid: 1_218_748, tax: 40_210 },
+    ]);
+    // 프로젝트를 못 찾으면 원천징수율로 되돌린다: 96,700 ÷ 0.967.
+    expect(months.get("2027-01")!.lines).toEqual([{ name: "사아자", project: undefined, paid: 100_000, tax: 3_300 }]);
+  });
+  it("한 프로젝트 용역비를 다 주면 세전 합계가 용역비와 같다", () => {
+    const net = 4_875_000 - 160_870;
+    const months = businessPayments([{ date: "2026-12-20", contractId: "c1", detail: "용역비 일괄", expense: net }], contracts, 3.3);
+    expect(months.get("2026-12")!.paid).toBe(4_875_000);
   });
 });

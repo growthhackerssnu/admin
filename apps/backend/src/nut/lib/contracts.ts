@@ -221,7 +221,7 @@ export const projectOnlyName = (name: string) => {
 // 모든 반기의 계약(세금 탭은 회계연도·과세기간 단위라 반기를 가로지른다).
 export async function allContractNumbers() {
   const book = await contractBook();
-  return { rules: book.rules, rows: book.rows.map((row) => ({ name: row.name, ...row.numbers })) };
+  return { rules: book.rules, rows: book.rows.map((row) => ({ id: row.id, name: row.name, ...row.numbers })) };
 }
 
 // ---------- 입금 반기와 수입 계획 ----------
@@ -415,6 +415,11 @@ export function periodPayout(
 // 그 프로젝트 돈. 거래에 이은 계약이 있으면 그 계약, 없으면 내용(detail)에 프로젝트 이름(분기 표시 뺀)이 하나만 들어 있을 때 그 프로젝트로 센다
 // ('인포시즈 용역비 (박지윤, 2)'). 어느 쪽도 아니면 '프로젝트 미연결' 줄로 모은다 — 하위 줄의 쓴 돈 합이 항목의 쓴 돈과 맞는다.
 export const UNLINKED_PROJECT = "프로젝트 미연결";
+// 거래 내용에 프로젝트 이름이 들어 있는지. 이름 끝의 분기 표시('인포시즈 (26.4Q-S)')는 거래 내용에 없으니 떼고 찾는다.
+const mentions = (detail: string | null, projectName: string) => {
+  const base = projectName.replace(/\s*\([^)]*\)\s*$/, "").trim();
+  return Boolean(base) && (detail ?? "").includes(base);
+};
 export function projectLineSpend(
   lines: Array<{ name: string; contractId?: string; budget: number }>,
   entries: Array<{ contractId: string | null; detail: string | null; expense: number }>,
@@ -425,11 +430,7 @@ export function projectLineSpend(
     if (!entry.expense) continue;
     let index = entry.contractId ? lines.findIndex((line) => line.contractId === entry.contractId) : -1;
     if (index < 0) {
-      // 프로젝트 이름 끝의 분기 표시('인포시즈 (26.4Q-S)')는 거래 내용에 없으니 떼고 찾는다.
-      const hits = lines.flatMap((line, i) => {
-        const base = line.name.replace(/\s*\([^)]*\)\s*$/, "").trim();
-        return base && (entry.detail ?? "").includes(base) ? [i] : [];
-      });
+      const hits = lines.flatMap((line, i) => (mentions(entry.detail, line.name) ? [i] : []));
       if (hits.length === 1) index = hits[0]!;
     }
     if (index < 0) other += entry.expense;
@@ -656,4 +657,48 @@ export function teamBudget(type: ContractType, memberCount: number | null, value
     support: Math.round(value("support-per-person") * memberCount),
     technical: Math.round(value("tech-per-month") * value("tech-months")),
   };
+}
+
+// 원천세 탭의 사업소득 지급액(세전). 손으로 적지 않고 회계 내역의 용역비 지급(인건비 항목 거래)에서 계산한다.
+// 거래 금액은 팀원이 받은 돈(3.3%를 뗀 돈)이라 세전으로 되돌린다: 그 프로젝트의 용역비 ÷ (용역비 − 원천세).
+// 프로젝트는 이은 계약, 없으면 내용 속 프로젝트 이름(하나만 맞을 때)으로 찾고, 못 찾으면 원천징수율로 되돌린다.
+// 받는 사람은 내용 끝의 '(박지윤, 2)'에서 읽는다(간이지급명세서는 사람별). 같은 달·같은 사람·같은 프로젝트는 합쳐서 되돌린다
+// — 한 프로젝트의 용역비를 다 주면 세전 합계가 그 용역비와 맞는다.
+export function businessPayments(
+  entries: Array<{ date: string; contractId: string | null; detail: string | null; expense: number }>,
+  contracts: Array<{ id: string; name: string; payout: number; withholding: number }>,
+  ratePercent: number,
+) {
+  const paying = contracts.filter((contract) => contract.payout > contract.withholding);
+  const groups = new Map<string, { month: string; name: string; project?: string; net: number; ratio: number }>();
+  for (const entry of entries) {
+    if (entry.expense <= 0) continue;
+    let contract = entry.contractId ? paying.find((item) => item.id === entry.contractId) : undefined;
+    if (!contract) {
+      const hits = paying.filter((item) => mentions(entry.detail, item.name));
+      if (hits.length === 1) contract = hits[0];
+    }
+    const name = /\(([^,()]+?)(?:,\s*\d+)?\)\s*$/.exec(entry.detail ?? "")?.[1]?.trim() || entry.detail?.trim() || "이름 없음";
+    const month = entry.date.slice(0, 7);
+    const key = [month, name, contract?.id ?? ""].join("|");
+    const group = groups.get(key) ?? {
+      month,
+      name,
+      project: contract?.name,
+      net: 0,
+      ratio: contract ? contract.payout / (contract.payout - contract.withholding) : 100 / (100 - ratePercent),
+    };
+    group.net += entry.expense;
+    groups.set(key, group);
+  }
+  const months = new Map<string, { paid: number; people: number; lines: Array<{ name: string; project?: string; paid: number; tax: number }> }>();
+  for (const group of groups.values()) {
+    const paid = Math.round(group.net * group.ratio);
+    const row = months.get(group.month) ?? { paid: 0, people: 0, lines: [] };
+    row.paid += paid;
+    row.lines.push({ name: group.name, project: group.project, paid, tax: withholdingOf(paid, ratePercent) });
+    months.set(group.month, row);
+  }
+  for (const row of months.values()) row.people = new Set(row.lines.map((line) => line.name)).size;
+  return months;
 }
