@@ -36,11 +36,11 @@ describe("인건비(periodPayout)", () => {
   });
 });
 
-describe("projectOnlyName", () => {
-  it("예전 '기업 · 프로젝트' 이름에서 기업 이름을 뗀다", async () => {
-    const { projectOnlyName } = await import("./contracts");
-    expect(projectOnlyName("NNT컨설팅 · NNT (26.4Q)")).toBe("NNT (26.4Q)");
-    expect(projectOnlyName("NNT (26.4Q)")).toBe("NNT (26.4Q)");
+describe("companyOnlyName", () => {
+  it("예전 '기업 · 프로젝트' 이름에서 기업 이름만 쓴다", async () => {
+    const { companyOnlyName } = await import("./contracts");
+    expect(companyOnlyName("NNT컨설팅 · NNT (26.4Q)")).toBe("NNT컨설팅");
+    expect(companyOnlyName("사운독")).toBe("사운독");
   });
 });
 

@@ -61,7 +61,7 @@ describe("suggestions", () => {
     expect(first).toMatchObject({
       label: "26-3Q Side",
       contractId: null,
-      draft: { name: "추천 모델", type: "side", status: "done", memberCount: 1, personal: true, pastProjectId: "p1" },
+      draft: { name: "가나", type: "side", status: "done", memberCount: 1, personal: true, pastProjectId: "p1" },
     });
     expect(second).toMatchObject({ label: "26-4Q", contractId: "c1", draft: null, memberCount: null });
     // 법인화 전(26-3Q까지)만 개인 계약이 기본이다.
@@ -73,8 +73,8 @@ describe("suggestions", () => {
       { id: "t1", pastProjectId: "p1" },
       { id: "ops", pastProjectId: null },
     ]);
-    expect(first).toMatchObject({ teamId: "t1", team: { name: "추천 모델", term: "summer" } });
-    expect(second).toMatchObject({ teamId: null, team: { name: "대시보드", term: "regular" } });
+    expect(first).toMatchObject({ teamId: "t1", team: { name: "가나", term: "summer" } });
+    expect(second).toMatchObject({ teamId: null, team: { name: "다라", term: "regular" } });
   });
 });
 
