@@ -211,12 +211,8 @@ export function linkedSums(entries: Array<{ contractId: string | null; income: b
   return sums;
 }
 
-// 계약 이름은 프로젝트 이름만 쓴다. 예전에는 '기업 · 프로젝트'로 저장했으므로 앞의 기업 이름을 떼고 내보낸다
-// (편집기에서 저장하면 뗀 이름으로 다시 저장된다).
-export const projectOnlyName = (name: string) => {
-  const at = name.indexOf(" · ");
-  return at >= 0 ? name.slice(at + 3).trim() || name : name;
-};
+// 프로젝트를 잇지 않은 계약의 저장된 이름. 예전에는 '기업 · 프로젝트'로 저장했으므로 ' · ' 앞(기업 이름)만 쓴다.
+export const companyOnlyName = (name: string) => name.split(" · ")[0]!.trim() || name;
 
 // 모든 반기의 계약(세금 탭은 회계연도·과세기간 단위라 반기를 가로지른다).
 export async function allContractNumbers() {
@@ -466,7 +462,7 @@ export async function contractBook(db: Db = prisma) {
     }),
     db.pastProject.findMany({
       where: { id: { in: contracts.flatMap((contract) => (contract.pastProjectId ? [contract.pastProjectId] : [])) } },
-      select: { id: true, year: true, quarter: true },
+      select: { id: true, year: true, quarter: true, company: { select: { name: true } } },
     }),
   ]);
   const linked = linkedSums(entries);
@@ -493,7 +489,8 @@ export async function contractBook(db: Db = prisma) {
     const quarter = contractQuarter(input.type, contract.periodId, contract.pastProjectId ? projectById.get(contract.pastProjectId) : null);
     return {
       id: contract.id,
-      name: projectOnlyName(contract.name),
+      // 화면에 보일 이름: 이은 프로젝트의 기업 이름. 프로젝트를 잇지 않은 계약만 저장된 이름을 쓴다.
+      name: (contract.pastProjectId && projectById.get(contract.pastProjectId)?.company.name) || companyOnlyName(contract.name),
       periodId: contract.periodId,
       pastProjectId: contract.pastProjectId,
       quarter,

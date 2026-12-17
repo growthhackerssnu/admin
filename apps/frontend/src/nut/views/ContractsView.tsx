@@ -789,7 +789,7 @@ function LinkExistingTeam({ project, teams }: { project: ProjectSuggestion; team
                   note: team.note ?? null,
                   pastProjectId: project.id,
                 }),
-              `${team.name}을 ${project.title}에 이었어요.`,
+              `${team.name}을 ${projectName(project)}에 이었어요.`,
             )
           }
         >

@@ -278,10 +278,10 @@ export function usePeriodProjects() {
   return { list, error };
 }
 
-// 프로젝트는 어디서나 프로젝트 이름(제목)으로만 부른다. 기업 이름을 앞에 붙이지 않는다(style.md '이름 하나에는 이름 하나만').
-export const projectName = (project: Pick<ProjectSuggestion, "title">) => project.title;
+// 프로젝트는 어디서나 기업 이름으로 부른다. 기업마다 분기에 하나라 기업 이름이 곧 프로젝트 이름이다(분기·유형은 칩으로).
+export const projectName = (project: Pick<ProjectSuggestion, "company">) => project.company;
 
-// 분기 · 인원 · 백서 한 줄(프로젝트 이름은 제목에 있다).
+// 분기 · 인원 · 백서 한 줄(기업 이름은 제목에 있다).
 export function ProjectMeta({ project }: { project: ProjectSuggestion }) {
   return (
     <small>
