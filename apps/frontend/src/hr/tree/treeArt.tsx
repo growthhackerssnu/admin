@@ -19,7 +19,9 @@ export function TreeScene() {
           <circle key={i} cx={x} cy={y} r={1.4 + (i % 3) * 0.5} />
         ))}
       </g>
-      <path d="M0 600 Q100 572 195 590 T390 580 V720 H0 Z" fill="#f6f1e7" stroke={INK} strokeWidth="3" />
+      <path d="M0 590 Q100 568 195 590 T390 590 V720 H0 Z" fill="#f6f1e7" />
+      {/* 테두리는 언덕 윗선에만(데스크톱에서 양옆 바닥과 이어지게). */}
+      <path d="M0 590 Q100 568 195 590 T390 590" fill="none" stroke={INK} strokeWidth="3" />
       <rect x="178" y="548" width="34" height="56" rx="4" fill="#8a5a3b" stroke={INK} strokeWidth="3" />
       <path d="M195 120 L310 340 Q195 358 80 340 Z" fill="#2f8a5c" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
       <path d="M195 220 L340 450 Q195 472 50 450 Z" fill="#2f8a5c" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
@@ -132,23 +134,24 @@ export function ClassicArt({ k, size = 40 }: { k: string; size?: number }) {
   );
 }
 
-/** 슬랙 커스텀 이모지 15개(Jay 큐레이션, 2026-12-17). 그림은 public/tree/emoji/<key>.png(슬랙 이모지 그대로). */
+/** 슬랙 커스텀 이모지 15개(Jay 큐레이션, 2026-12-17). 순서는 ghsnu.com 19기 순서(임원 → 이름순)대로 그 사람 이모지.
+ *  그림은 public/tree/emoji/<key>.png(슬랙 이모지 그대로). */
 export const EMOJIS: { key: string; label: string }[] = [
-  { key: "jiyun-mazayong", label: "jiyun-mazayong" },
-  { key: "tired-shrew", label: "피곤땃쥐" },
-  { key: "yoyo-seohyun", label: "yoyo-서현" },
-  { key: "rabbit-giseo", label: "토끼서" },
-  { key: "ming-mole", label: "밍두더지" },
-  { key: "jaewook-princess", label: "재욱공주" },
-  { key: "haircut-minseong", label: "돈받고머리자른민성" },
-  { key: "ignore-taesu", label: "외면태수" },
-  { key: "miffy", label: "miffy" },
-  { key: "waang-jiwon", label: "와앙지원" },
-  { key: "awaken-yongeun", label: "각성용은" },
-  { key: "sloth-yeseong", label: "늘보예성" },
-  { key: "happy-sujeong", label: "해피-수정" },
-  { key: "juicy-yonggeol", label: "과즙-용걸" },
-  { key: "celeb-juhyung", label: "셀럽주형" },
+  { key: "waang-jiwon", label: "와앙지원" }, // 한지원
+  { key: "rabbit-giseo", label: "토끼서" }, // 양기서
+  { key: "celeb-juhyung", label: "셀럽주형" }, // 김주형
+  { key: "jaewook-princess", label: "재욱공주" }, // 여재욱
+  { key: "haircut-minseong", label: "돈받고머리자른민성" }, // 조민성
+  { key: "ming-mole", label: "밍두더지" }, // 김민주
+  { key: "yoyo-seohyun", label: "yoyo-서현" }, // 최서현
+  { key: "juicy-yonggeol", label: "과즙-용걸" }, // 김용걸
+  { key: "jiyun-mazayong", label: "jiyun-mazayong" }, // 박지윤
+  { key: "tired-shrew", label: "피곤땃쥐" }, // 성민준
+  { key: "ignore-taesu", label: "외면태수" }, // 송태수
+  { key: "happy-sujeong", label: "해피-수정" }, // 이수정
+  { key: "sloth-yeseong", label: "늘보예성" }, // 이예성
+  { key: "awaken-yongeun", label: "각성용은" }, // 조용은
+  { key: "miffy", label: "miffy" }, // 최한결
 ];
 export const emojiSrc = (key: string) => `/tree/emoji/${key}.png`;
 

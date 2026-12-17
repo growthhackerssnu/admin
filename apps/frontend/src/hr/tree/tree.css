@@ -17,6 +17,12 @@
 .tree-scene--placing { cursor: crosshair; }
 .tree-scene__art { position: absolute; inset: 0; width: 100%; height: 100%; }
 
+.tree-scene__back {
+  position: absolute; z-index: 2; left: 14px; top: 14px;
+  display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 0 12px 0 6px;
+  border-radius: 18px; color: #fff; font-size: 14px; text-decoration: none; background: rgba(255, 255, 255, 0.1);
+}
+.tree-scene__back:hover { background: rgba(255, 255, 255, 0.2); }
 .tree-scene__head { position: absolute; left: 0; right: 0; top: 4%; text-align: center; color: #fff; pointer-events: none; }
 .tree-scene__name { pointer-events: auto; font-family: "Jua", var(--font-sans); font-size: clamp(22px, 6.4vw, 30px); color: #fff; text-decoration: none; }
 .tree-scene__head p { margin: 4px 0 0; font-size: 14px; opacity: 0.82; }
@@ -71,14 +77,14 @@
 
 .tree-wraps { display: flex; gap: 10px; }
 .tree-wraps__opt { all: unset; cursor: pointer; flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border-radius: 14px; border: 2px solid var(--border); font-size: 15px; }
-.tree-wraps__opt.is-on { border: 3px solid #2b2522; background: #fff7df; }
+.tree-wraps__opt.is-on { border: 3px solid #2b2522; background: #fff7df; color: #2b2522; }
 
 .tree-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); }
 .tree-tabs button { all: unset; cursor: pointer; padding: 6px 0 10px; font-family: "Jua", var(--font-sans); font-size: 17px; color: var(--muted-foreground); margin-bottom: -1px; }
 .tree-tabs button.is-on { color: var(--foreground); border-bottom: 3px solid #2b2522; }
 .tree-stickers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .tree-stickers__item { all: unset; cursor: pointer; display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; }
-.tree-stickers__item:hover, .tree-stickers__item:focus-visible { background: #f4efe6; }
+.tree-stickers__item:hover, .tree-stickers__item:focus-visible { background: var(--muted); }
 .tree-stickers__item .tree-emoji { width: 52px; height: 52px; }
 
 /* 편지지 */
@@ -87,7 +93,8 @@
 .tree-paper__inner { position: relative; flex: 1; display: flex; flex-direction: column; padding: 22px; }
 .tree-paper__body { margin: 0; flex: 1; white-space: pre-wrap; word-break: break-word; }
 .tree-paper__sign { margin: 12px 0 0; text-align: right; font-size: 22px; }
-.tree-paper__input { all: unset; flex: 1; min-height: 260px; white-space: pre-wrap; word-break: break-word; }
+/* all: unset이 글자색을 창(다크 모드면 흰색)에서 물려받게 하므로 종이 글자색을 다시 준다. */
+.tree-paper__input { all: unset; flex: 1; min-height: 260px; white-space: pre-wrap; word-break: break-word; font-family: "Nanum Pen Script", cursive; font-size: 24px; line-height: 32px; color: #2b2522; caret-color: #2b2522; }
 .tree-paper__input::placeholder { color: rgba(43, 37, 34, 0.4); }
 .tree-paper__corner { position: absolute; right: 12px; bottom: 10px; pointer-events: none; }
 
@@ -118,7 +125,8 @@
 .tree-paper__holly { position: absolute; left: 10px; top: 8px; }
 
 .tree-paper--starry, .tree-swatch--starry { background: #1d2b52; }
-.tree-paper--starry .tree-pen, .tree-paper--starry .tree-paper__input::placeholder { color: #fdf3d8; }
+.tree-paper--starry .tree-pen, .tree-paper--starry .tree-paper__input { color: #fdf3d8; caret-color: #fdf3d8; }
+.tree-paper--starry .tree-paper__input::placeholder { color: #fdf3d8; }
 .tree-paper--starry .tree-paper__input::placeholder { opacity: 0.5; }
 .tree-paper__sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
@@ -136,6 +144,27 @@
 .tree-swatch--knit { background: linear-gradient(#2f8a5c 0 34%, #dff1ea 34%); }
 .tree-paper__knit { position: absolute; left: 0; right: 0; top: 0; height: 64px; background: #2f8a5c; border-bottom: 3px solid #2b2522; }
 .tree-paper--knit .tree-paper__inner { padding-top: 82px; }
+
+/* 데스크톱: 화면 전체. 트리 부분(.tree-scene)은 비율 그대로 높이에 맞추고(달린 자리가 어긋나지 않게),
+   남색 하늘과 눈 바닥은 양옆 끝까지 이어 그린다. 바닥선 높이 590/720 = 81.94%는 TreeScene의 언덕 끝과 같다. */
+@media (min-width: 768px) {
+  .app-shell-content > main.tree-page {
+    max-width: none;
+    height: 100dvh;
+    padding: 0;
+    align-items: flex-end;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.85) 0 1.5px, transparent 2.5px),
+      radial-gradient(circle at 22% 48%, rgba(255, 255, 255, 0.7) 0 1.2px, transparent 2px),
+      radial-gradient(circle at 8% 66%, rgba(255, 255, 255, 0.8) 0 1.6px, transparent 2.6px),
+      radial-gradient(circle at 84% 14%, rgba(255, 255, 255, 0.85) 0 1.5px, transparent 2.5px),
+      radial-gradient(circle at 92% 40%, rgba(255, 255, 255, 0.7) 0 1.2px, transparent 2px),
+      radial-gradient(circle at 78% 62%, rgba(255, 255, 255, 0.8) 0 1.6px, transparent 2.6px),
+      linear-gradient(#13203d 0 calc(81.94% - 1.5px), #2b2522 calc(81.94% - 1.5px) calc(81.94% + 1.5px), #f6f1e7 calc(81.94% + 1.5px));
+  }
+  .tree-page .tree-scene { width: auto; height: 100%; max-width: 100%; border: 0; border-radius: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .tree-item--letter { animation: none; }
