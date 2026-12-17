@@ -16,7 +16,7 @@
 @keyframes ssn-fall { to { transform: translateY(calc(100vh + 48px)) rotate(320deg); } }
 @keyframes ssn-sway { from { margin-left: -18px; } to { margin-left: 18px; } }
 
-/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·농구하는 땃쥐(성민준)·기린(여재욱)·바나나(양기서)·토끼(최한결)·보라 젤리(박지윤)·나무 인형(송태수). */
+/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·농구하는 땃쥐(성민준)·기린(여재욱)·바나나(양기서)·토끼(최한결)·보라 젤리(박지윤)·나무 인형(송태수)·칼(김민주). */
 .ssn-dragon, .ssn-sloth, .ssn-shrew, .ssn-giraffe, .ssn-banana, .ssn-rabbit, .ssn-jelly, .ssn-puppet { position: absolute; background: no-repeat center / contain; }
 .ssn-dragon {
   left: -220px;
@@ -68,6 +68,9 @@
   animation-iteration-count: infinite, infinite;
   animation-direction: normal, alternate;
 }
+
+/* 칼(김민주): 바나나와 같이 떨어지는 🔪 글자. */
+.ssn-hocho { line-height: 1; }
 
 /* 토끼: 땃쥐처럼 아래를 오간다(뛰는 건 SVG 안). */
 .ssn-rabbit { --w: 56px; left: 0; bottom: 0; width: var(--w); height: 60px; animation: ssn-pace linear infinite; }
