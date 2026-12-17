@@ -301,6 +301,8 @@
 }
 .hw-drawer .cp { padding: 0 0 var(--ds-space-4); border-bottom: 1px solid var(--ds-gray-200); }
 .hw-page .sales-toolbar { margin-bottom: var(--layout-field-gap); }
+/* 이전·다음(작은 꼴)이 들어 있으면 남은 폭을 채워 그것을 줄 오른쪽 끝에 붙인다. */
+.sales-toolbar-own:has(> .ds-data-pagination--compact) { flex: 1 1 auto; }
 
 /* 오늘 할 일 줄: 기업 이름이 먼저 보이게 크게(한 줄을 차지), 할 일 문구는 작게 */
 .sales-row .sales-company { flex-basis: 100%; font-size: 1.0625rem; font-weight: 700; }
