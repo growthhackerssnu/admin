@@ -163,7 +163,7 @@ export async function projectThumbnails(): Promise<Map<string, string>> {
 
 export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Promise<WhitepaperView | null> {
   const [list, thumbnails, publics, withPhotos] = await Promise.all([
-    getWhitepaperList(),
+    getAllWhitepapers(),
     getThumbnailUrls(),
     loadPublicProjects(),
     memberPhotos(),
@@ -234,8 +234,20 @@ export function projectsDatabaseId(): string {
 
 const LIST_KEY = "whitepapers";
 
+// 무산된 프로젝트(dh.past_projects.status = cancelled)는 뺀다. 목록·검색·프로필·홈페이지·MCP 어디에도 보이지 않는다.
+// 무산 프로젝트 상세(주소로 들어가 무산을 취소할 때)와 캐시 데우기는 getAllWhitepapers를 쓴다.
 export async function getWhitepaperList(): Promise<WhitepaperSummary[]> {
+  const [list, cancelled] = await Promise.all([getAllWhitepapers(), cancelledPageKeys()]);
+  return list.filter((w) => !cancelled.has(sameIdKey(w.notionPageId)));
+}
+
+export async function getAllWhitepapers(): Promise<WhitepaperSummary[]> {
   return (await readThrough(LIST_KEY, buildWhitepaperList)) ?? [];
+}
+
+async function cancelledPageKeys(): Promise<Set<string>> {
+  const rows = await prisma.pastProject.findMany({ where: { status: "cancelled", notionPageId: { not: null } }, select: { notionPageId: true } });
+  return new Set(rows.map((row) => sameIdKey(row.notionPageId!)));
 }
 
 // 앱에서 프로젝트를 만들거나 고친 직후 부른다. 다음 요청이 Notion에서 목록을 다시 만든다
@@ -326,7 +338,7 @@ function rebuildDetail(notionPageId: string): Promise<DetailRecord | null> {
 // 상세를 한꺼번에 미리 만든다(scripts/hr/warmWhitepapers.ts). 이미 최신인 것은 건너뛴다.
 export async function warmAllWhitepaperDetails(onEach?: (title: string, built: boolean) => void): Promise<number> {
   let built = 0;
-  for (const summary of await getWhitepaperList()) {
+  for (const summary of await getAllWhitepapers()) {
     const record = await loadDetailRecord(summary.notionPageId);
     const fresh = Boolean(record && isUpToDate(record, summary));
     if (!fresh) {

@@ -6,7 +6,6 @@ import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from "
 import { useNavigate } from "react-router-dom";
 import { projectPath } from "../../projects/api";
 import { AppButton as Button } from "@/components/ui/app-button";
-import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -282,7 +281,8 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   );
 
   const rows: Row[] = [
-    ...(projects.list ?? []).map((project) => ({
+    // 무산 프로젝트는 줄을 두지 않는다(금액은 무산 처리 때 함께 취소된다). listed에는 남겨 '연결 필요'로도 안 뜨게 한다.
+    ...(projects.list ?? []).filter((project) => project.status !== "cancelled").map((project) => ({
       key: project.id,
       name: projectName(project),
       quarter: project.label,
@@ -523,7 +523,6 @@ export function ProjectRow({ row, status, readOnly, noName }: { row: Row; status
           {type && <span className="nut-card-chip">{typeChip[type]}</span>}
           {personal && !contract?.internal && <span className="nut-card-chip nut-card-chip--personal">개인 계약</span>}
           {contract && contract.periodId !== periodId && <span className="nut-card-chip">지난 반기</span>}
-          {project?.status === "cancelled" && <Tag color="red">무산</Tag>}
         </span>
       </span>}
       <span className="nut-proj-row__amount" role="cell">
@@ -812,7 +811,7 @@ function UnlinkedContracts({
   onOpen: (contractId: string) => void;
 }) {
   const { data, run } = useNut();
-  const free = projects.filter((project) => !project.contractId);
+  const free = projects.filter((project) => !project.contractId && project.status !== "cancelled");
   return (
     <section className="nut-panel" aria-labelledby="unlinked-contracts">
       <header className="nut-panel__head">

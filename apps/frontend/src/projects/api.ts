@@ -62,7 +62,7 @@ export interface Project {
   isMine: boolean;
   /** 백서 본문을 볼 수 있는지(admin·acting은 전부, alumni는 참여한 것만) */
   canRead: boolean;
-  /** 무산된 프로젝트(dh.past_projects.status) */
+  /** 무산된 프로젝트(dh.past_projects.status). 상세에만 온다 — 목록에는 무산 프로젝트가 없다. */
   cancelled?: boolean;
 }
 
