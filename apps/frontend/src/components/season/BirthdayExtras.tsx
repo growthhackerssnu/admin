@@ -8,8 +8,9 @@ import type { BirthdayPerson } from "@/components/ui/birthday-hat";
 //   박지윤: 오른쪽 아래에서 오뚝이처럼 흔들리는 마자용(슬랙 :jiyun-mazayong: 이모지 그림, public/bday)   송태수: 왼쪽 아래에서 코가 자랐다 줄었다 하는 나무 인형
 //   김민주: 빙글빙글 떨어지는 칼(슬랙 :hocho: 🔪 이모지 글자)   한지원: 오른쪽 아래에서 바벨을 머리 위로 들어 올리는 역도 선수(여자)
 //   조민성: 아래를 아장아장 오가는 정규분포 곡선 캐릭터(안경, 가운데 평균선)
+//   김용걸: 아래를 폴짝폴짝 뛰어다니는 무지(Jay가 준 이모티콘 그림, public/bday/yonggeol-muzi.png)
 // 그림은 굵은 검은 테두리의 카툰체(나무늘보 레퍼런스에 맞춤). 몸의 움직임은 SVG 안의 SMIL이라 배경 그림으로도 돈다.
-type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet" | "hocho" | "lifter" | "stat";
+type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet" | "hocho" | "lifter" | "stat" | "muzi";
 export const BIRTHDAY_EXTRA: Record<string, Extra> = {
   조용은: "dragon",
   이예성: "sloth",
@@ -22,6 +23,7 @@ export const BIRTHDAY_EXTRA: Record<string, Extra> = {
   김민주: "hocho",
   한지원: "lifter",
   조민성: "stat",
+  김용걸: "muzi",
 };
 
 const INK = "#2b2522";
@@ -485,6 +487,26 @@ function Stats({ count }: { count: number }) {
   );
 }
 
+const MUZI = "url(/bday/yonggeol-muzi.png)";
+/** 무지(Jay가 준 이모티콘 그림): 화면 아래를 폴짝거리며 오간다. 그림이 왼쪽을 보고 있어 방향을 뒤집어 쓴다. */
+function Muzis({ count }: { count: number }) {
+  const items = useMemo(
+    () => Array.from({ length: count }, (_, i) => ({ duration: 15 + ((i * 6) % 8), delay: -((i * 6.1) % 20) })),
+    [count],
+  );
+  return (
+    <div aria-hidden>
+      {items.map((p, i) => (
+        <span
+          key={i}
+          className="ssn-muzi"
+          style={{ backgroundImage: MUZI, animationDuration: `${p.duration}s, .5s`, animationDelay: `${p.delay}s, ${p.delay}s` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** 기린: 아래 왼쪽에서 풀을 뜯는다. 첫 화면엔 오른쪽에 한 마리 더(마주 보게). */
 function Giraffes({ stage }: { stage: boolean }) {
   return (
@@ -507,6 +529,7 @@ export function BirthdayExtras({ people, stage }: { people: BirthdayPerson[]; st
       {extras.has("rabbit") && <Rabbits count={stage ? 4 : 3} />}
       {extras.has("hocho") && <Hochos count={stage ? 14 : 8} />}
       {extras.has("jelly") && <Mazayongs stage={stage} />}
+      {extras.has("muzi") && <Muzis count={stage ? 3 : 2} />}
       {extras.has("stat") && <Stats count={stage ? 4 : 3} />}
       {extras.has("lifter") && <span className="ssn-lifter" style={{ backgroundImage: LIFTER }} aria-hidden />}
       {extras.has("puppet") && <span className="ssn-puppet" style={{ backgroundImage: PUPPET }} aria-hidden />}
