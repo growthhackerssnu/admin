@@ -46,7 +46,8 @@
   cursor: pointer;
   font: inherit;
 }
-.hw-company-button span {
+.hw-company-button > span {
+  /* 설명 줄만 두 줄로 자른다(> 없이 쓰면 이름 칸의 로고·이름 span까지 세로로 쌓인다). */
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
