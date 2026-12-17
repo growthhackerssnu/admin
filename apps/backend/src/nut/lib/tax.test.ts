@@ -18,6 +18,7 @@ import {
   vatToExclude,
   withholding,
   withholdingByMonth,
+  withholdingWindow,
   withholdingDue,
 } from "./taxRepository";
 
@@ -127,6 +128,17 @@ describe("NUT tax", () => {
     const rows = withholdingByMonth(new Map([["wh:2026-11:business-paid", 1_000_000], ["wh:2026-11:other-paid", 500_000]]), ["2026-10", "2026-11"], false);
     expect(rows[0]!.business.national).toBe(0);
     expect(rows[1]).toMatchObject({ month: "2026-11", due: "2026-12-10", business: { national: 30_000, local: 3_000 }, other: { national: 40_000, local: 4_000 } });
+  });
+
+  it("원천세는 회계연도와 상관없이 기한이 이번 달·다음 달인 지급분만", () => {
+    // 매달 신고: 지난달 지급분(이번 달 10일), 이번 달 지급분(다음 달 10일). 회계연도(12.1 시작)를 넘어도 같다.
+    expect(withholdingWindow("2026-12-18", false)).toEqual(["2026-11", "2026-12"]);
+    expect(withholdingWindow("2027-03-02", false)).toEqual(["2027-02", "2027-03"]);
+    // 세금 계산 시작(2026-10-11) 전 달은 없다.
+    expect(withholdingWindow("2026-10-20", false)).toEqual(["2026-10"]);
+    // 반기별 납부: 다음 달 1.10에 낼 하반기 지급분.
+    expect(withholdingWindow("2026-12-18", true)).toEqual(["2026-10", "2026-11", "2026-12"]);
+    expect(withholdingWindow("2027-05-03", true)).toEqual([]);
   });
 
   it("accepts only known tax input keys", () => {

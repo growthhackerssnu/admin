@@ -235,6 +235,18 @@ export function withholdingByMonth(stored: Map<string, number>, months: string[]
   }));
 }
 
+// 원천세 탭은 회계연도와 상관없이, 신고·납부 기한이 이번 달이나 다음 달인 지급분만 보여준다.
+// 매달 신고면 지난달·이번 달 지급분, 반기별 납부 승인이면 다가오는 7.10·1.10에 낼 반기 지급분. 세금 계산 시작 전 달은 뺀다.
+export function withholdingWindow(today: string, semiannual: boolean) {
+  const [year, mon] = today.split("-").map(Number) as [number, number];
+  const thisMonth = today.slice(0, 7);
+  const nextMonth = mon === 12 ? `${year + 1}-01` : `${year}-${pad(mon + 1)}`;
+  return monthsBetween(`${year - 1}-${pad(mon)}-01`, today).filter((month) => {
+    const due = withholdingDue(month, semiannual).slice(0, 7);
+    return month >= TAX_START.slice(0, 7) && (due === thisMonth || due === nextMonth);
+  });
+}
+
 // 세금 탭에서 저장할 수 있는 키.
 export const TAX_INPUT_KEY =
   /^(fy:\d{4}:(business-paid|other-paid)|vat:\d{4}-[12]:(input-tax|vat-included)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
@@ -478,15 +490,17 @@ export async function getTaxOverview(requestedFy?: number | null) {
   const corporate = corporateTax(taxBase, range.start);
   const corporateLocal = Math.floor(corporate.tax * 0.1 / 10) * 10;
 
-  // 원천세는 지급한 달마다. 예전에 회계연도 합계로 적은 값(fy:<FY>:business-paid)은 달별로 다시 나눠 적도록 보여만 준다.
+  // 원천세는 지급한 달마다(회계연도와 상관없이 기한이 이번 달·다음 달인 달). 예전에 회계연도 합계로 적은 값(fy:<FY>:business-paid)은 달별로 다시 나눠 적도록 보여만 준다.
   const semiannual = extra.get("wh:semiannual") === 1;
-  const months = withholdingByMonth(extra, monthsBetween(range.start, range.end), semiannual).map((row) => ({
+  // 한국 시간 기준 오늘(달이 바뀌는 밤 9시~자정에 지난달로 보이지 않게).
+  const todayKst = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  const months = withholdingByMonth(extra, withholdingWindow(todayKst, semiannual), semiannual).map((row) => ({
     ...row,
     // 방학·사이드 계약의 용역비를 줄 달 기준 예상(사업소득). 실제 지급액은 위 business.paid에 적는다.
     forecast: withholdingForecast(contracts.rows, row.month),
   }));
   const legacy = { business: stored.get(`fy:${fy}:business-paid`) ?? 0, other: stored.get(`fy:${fy}:other-paid`) ?? 0 };
-  // 지급명세서는 지급한 해(1~12월) 단위다. 이 회계연도에 걸친 해마다 저장된 모든 달을 모은다.
+  // 지급명세서는 지급한 해(1~12월) 단위다. 위 달들이 걸친 해마다 저장된 모든 달을 모은다.
   const statementYears = [...new Set(months.map((row) => Number(row.month.slice(0, 4))))].map((year) => {
     const paid = (kind: string) =>
       extraRows
