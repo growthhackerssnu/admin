@@ -59,8 +59,9 @@ const FUNCTIONS: Record<string, string> = { round: "반올림", ceil: "올림", 
 // 산출식 함수 → 엑셀 함수(여는 글자, 닫는 글자). round는 정수로 반올림한다.
 const EXCEL_FUNCTIONS: Record<string, [string, string]> = {
   round: ["ROUND(", ",0)"],
-  floor: ["FLOOR.MATH(", ")"],
-  ceil: ["CEILING.MATH(", ")"],
+  // FLOOR.MATH·CEILING.MATH는 파일 안에서 _xlfn. 접두사가 없으면 엑셀이 #NAME?으로 깨뜨린다. INT는 어디서나 된다.
+  floor: ["INT(", ")"],
+  ceil: ["-INT(-(", "))"],
   abs: ["ABS(", ")"],
   min: ["MIN(", ")"],
   max: ["MAX(", ")"],
@@ -152,7 +153,7 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
   // ---- 왼쪽: 수입
   row += 3;
   put(`B${row}`, "수 입", "section");
-  merges.push(`B${row}:D${row}`);
+  merges.push(`B${row}:E${row}`);
   row++;
   ["No.", "내 역", "금 액 (원)", "비고"].forEach((label, i) => put(`${"BCDE"[i]}${row}`, label, "head"));
   const incomeRows: number[] = [];
@@ -172,12 +173,13 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
   put(`B${row}`, "총 수 입", "sumLabel");
   merges.push(`B${row}:C${row}`);
   put(`D${row}`, f(incomeRows.length ? `SUM(D${incomeRows[0]}:D${incomeRows.at(-1)})` : "0", income), "incomeSum");
+  put(`E${row}`, null, "sumLabel"); // 비고 칸 테두리가 끊기지 않게
   const settlementTop = row + 3;
 
   // ---- 오른쪽: 지출. 대분류 블록 = [중분류 블록(항목들 + 소계)]… + 합계, 맨 끝 누계.
   row = 5;
   put(`H${row}`, settle ? "지 출" : "지 출 ( 예 상 )", "section");
-  merges.push(`H${row}:M${row}`);
+  merges.push(`H${row}:${settle ? "N" : "M"}${row}`);
   row++;
   ["No.", "대분류", "중분류", "소분류", "금 액 (원)", "비고", ...(settle ? ["잔액"] : [])].forEach((label, i) =>
     put(`${"HIJKLMN"[i]}${row}`, label, "head"),
@@ -227,6 +229,7 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
     put(`K${row}`, "소계", "subLabel");
     const total = leaves.reduce((s, n) => s + amount(n), 0);
     put(`L${row}`, f(rows.length > 1 ? `SUM(L${rows[0]}:L${rows.at(-1)})` : `SUM(L${rows[0]})`, total), "subMoney"); // 항목은 늘 붙어 있다
+    put(`M${row}`, null, "subLabel"); // 비고 칸도 채워야 테두리가 끊기지 않는다
     remaining(row, leaves.reduce((s, n) => s + n.budget - n.actual, 0));
     put(`J${start}`, name, "text");
     if (row > start) merges.push(`J${start}:J${row}`);
@@ -259,6 +262,7 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
     put(`J${row}`, "합계", "totalLabel");
     merges.push(`J${row}:K${row}`);
     put(`L${row}`, f(sumOf("L", subtotals), amount(major)), "totalMoney");
+    put(`M${row}`, null, "totalLabel");
     remaining(row, major.budget - major.actual);
     put(`I${start}`, major.name, "text");
     merges.push(`I${start}:I${row}`);
@@ -271,6 +275,7 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
   put(`H${row}`, "누계", "grandLabel");
   merges.push(`H${row}:K${row}`);
   put(`L${row}`, f(totals.length ? sumOf("L", totals) : "0", spend), "grandMoney");
+  put(`M${row}`, null, "grandLabel");
   remaining(row, majors.reduce((s, n) => s + n.budget - n.actual, 0));
 
   // ---- 왼쪽 아래: 결산 (수입 − 지출)
@@ -295,7 +300,7 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
   return { cells, merges, lastRow: Math.max(row, grand) };
 }
 
-// ---------- 스타일 (옛 시트: 나눔고딕, 회색 머리글 D9D9D9, 합계 434343, 누계 검정) ----------
+// ---------- 스타일 (나눔고딕, 그핵 블루 톤: 머리글 옅은 남색, 합계 남색, 누계 짙은 남색) ----------
 const FONT = "Nanum Gothic";
 // 음수는 빨강. 잔액·결산 합계처럼 부호가 뜻을 가진 칸은 +초록 / −빨강. 수입은 초록, 지출 합계는 빨강 글자.
 const KRW = "#,##0;[Red]-#,##0";
@@ -303,28 +308,33 @@ const SIGNED_KRW = "[Color10]+#,##0;[Red]-#,##0;0";
 const GREEN = "FF1E7B34";
 const RED = "FFC00000";
 const LEDGER_KRW = '_([$₩-412]* #,##0_);[Red]_([$₩-412]* -#,##0_);_([$₩-412]* "-"??_);_(@_)';
-const thin = { style: "thin" as const };
+// 그핵 블루(#01397C) 톤: 머리글은 옅은 남색, 합계는 남색, 누계는 짙은 남색, 테두리는 옅은 남색 선.
+const NAVY = "FF01397C";
+const NAVY_DEEP = "FF00244F";
+const NAVY_TINT = "FFE6ECF2";
+const NAVY_HEAD = "FFCCD8E5";
+const thin = { style: "thin" as const, color: { argb: "FF9FB3CC" } };
 const box: Partial<ExcelJS.Borders> = { top: thin, bottom: thin, left: thin, right: thin };
 const fill = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
 const center: Partial<ExcelJS.Alignment> = { horizontal: "center", vertical: "middle", wrapText: true };
 const right: Partial<ExcelJS.Alignment> = { horizontal: "right", vertical: "middle" };
 const STYLES: Record<Style, { size: number; bold?: boolean; color?: string; bg?: string; money?: boolean; signed?: boolean; border?: boolean }> = {
-  title: { size: 18, bold: true, bg: "FFD9D9D9" },
-  section: { size: 14, bold: true, bg: "FFD9D9D9", border: true },
-  head: { size: 12, bold: true, bg: "FFD9D9D9", border: true },
+  title: { size: 18, bold: true, bg: NAVY_TINT, color: NAVY },
+  section: { size: 14, bold: true, bg: NAVY_HEAD, color: NAVY, border: true },
+  head: { size: 12, bold: true, bg: NAVY_HEAD, color: NAVY, border: true },
   no: { size: 12, border: true },
   text: { size: 11, border: true },
   money: { size: 11, money: true, border: true },
-  subLabel: { size: 11, bold: true, bg: "FFD9D9D9", border: true },
-  subMoney: { size: 12, bold: true, bg: "FFD9D9D9", money: true, border: true },
-  totalLabel: { size: 12, bold: true, bg: "FF434343", color: "FFFFFFFF", border: true },
-  totalMoney: { size: 12, bold: true, bg: "FF434343", color: "FFFFFFFF", money: true, border: true },
-  grandLabel: { size: 12, bold: true, bg: "FF000000", color: "FFFFFFFF", border: true },
-  grandMoney: { size: 12, bold: true, bg: "FF000000", color: "FFFFFFFF", money: true, border: true },
-  paramHead: { size: 11, bold: true, bg: "FF000000", color: "FFFFFFFF", border: true },
-  paramLabel: { size: 11, bold: true, bg: "FFD9D9D9", border: true },
+  subLabel: { size: 11, bold: true, bg: NAVY_TINT, border: true },
+  subMoney: { size: 12, bold: true, bg: NAVY_TINT, money: true, border: true },
+  totalLabel: { size: 12, bold: true, bg: NAVY, color: "FFFFFFFF", border: true },
+  totalMoney: { size: 12, bold: true, bg: NAVY, color: "FFFFFFFF", money: true, border: true },
+  grandLabel: { size: 12, bold: true, bg: NAVY_DEEP, color: "FFFFFFFF", border: true },
+  grandMoney: { size: 12, bold: true, bg: NAVY_DEEP, color: "FFFFFFFF", money: true, border: true },
+  paramHead: { size: 11, bold: true, bg: NAVY, color: "FFFFFFFF", border: true },
+  paramLabel: { size: 11, bold: true, bg: NAVY_TINT, border: true },
   paramValue: { size: 11, bold: true, border: true },
-  sumLabel: { size: 12, bold: true, bg: "FFD9D9D9", border: true },
+  sumLabel: { size: 12, bold: true, bg: NAVY_TINT, border: true },
   sumMoney: { size: 12, bold: true, money: true, border: true },
   diffMoney: { size: 11, bold: true, money: true, signed: true, border: true },
   incomeMoney: { size: 11, color: GREEN, money: true, border: true },
@@ -389,8 +399,8 @@ export async function budgetWorkbook(input: BudgetExportInput): Promise<Buffer> 
   const font = { name: FONT, size: 11 };
   const title = lw.getCell("B2");
   title.value = `${titleOf(input.period)} GH 회계`;
-  title.font = { name: FONT, size: 17, bold: true };
-  title.fill = fill("FFCCCCCC");
+  title.font = { name: FONT, size: 17, bold: true, color: { argb: NAVY } };
+  title.fill = fill(NAVY_TINT);
   title.alignment = center;
   lw.mergeCells("B2:J3");
   const head = lw.getRow(5);
@@ -398,8 +408,8 @@ export async function budgetWorkbook(input: BudgetExportInput): Promise<Buffer> 
   ["월", "일시", "내역", "상세 내역", "수입 (원)", "지출 (원)", "잔액 (원)", "비고", "선결제 후지급"].forEach((label, i) => {
     const cell = head.getCell(i + 2);
     cell.value = label;
-    cell.font = font;
-    cell.fill = fill("FFCCCCCC");
+    cell.font = { ...font, bold: true, color: { argb: NAVY } };
+    cell.fill = fill(NAVY_HEAD);
     cell.alignment = center;
   });
   let balance = input.openingCash;

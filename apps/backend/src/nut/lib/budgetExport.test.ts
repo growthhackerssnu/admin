@@ -53,8 +53,10 @@ describe("산출식", () => {
   });
   it("엑셀 수식으로 옮긴다(함수·괄호 포함), 모르는 이름이면 null", () => {
     expect(excelFormula("round(dues * people) + ceil((people + 1) / 2)", refs)).toBe(
-      "ROUND($D$6*$D$9,0)+CEILING.MATH(($D$9+1)/2)",
+      "ROUND($D$6*$D$9,0)+-INT(-(($D$9+1)/2))",
     );
+    // FLOOR.MATH·CEILING.MATH는 _xlfn. 없이 쓰면 엑셀에서 #NAME?이 된다 — 어디서나 되는 INT로.
+    expect(excelFormula("floor(people / 3)", refs)).toBe("INT($D$9/3)");
     expect(excelFormula("dues * nobody", refs)).toBeNull();
   });
 });
@@ -148,5 +150,14 @@ describe("프로젝트에서 계산한 줄", () => {
       [...budgetGrid(input, mode).cells.entries()].find(([, cell]) => typeof cell.value === "string" && cell.value.startsWith("인포시즈"))?.[1].value;
     expect(note("budget")).toBe("인포시즈 4,000,000원");
     expect(note("settlement")).toBe("인포시즈 990,000원, 프로젝트 미연결 10,000원");
+  });
+  it("소계·합계·누계 줄에도 비고 칸이 있어 테두리가 끊기지 않는다", () => {
+    const grid = budgetGrid(fixture, "budget");
+    const labels = ["소계", "합계", "누계"];
+    const rows = [...grid.cells.entries()]
+      .filter(([, cell]) => labels.includes(String(cell.value)))
+      .map(([address]) => Number(address.replace(/[A-Z]+/, "")));
+    expect(rows.length).toBeGreaterThan(2);
+    for (const row of rows) expect(grid.cells.has(`M${row}`), `M${row}`).toBe(true);
   });
 });
