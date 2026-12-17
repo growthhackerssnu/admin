@@ -10,6 +10,7 @@ import {
   incomeGroups,
   mergeIncomeLines,
   periodPayout,
+  projectLineSpend,
   periodVat,
   placeholderLines,
   projectContracts,
@@ -755,7 +756,44 @@ export async function getFinanceOverview(
       (node.name.trim() === "인건비" || (node.parentId !== null && nameOf.get(node.parentId) === "인건비")),
   );
   const payroll = payrollNode ? periodPayout(landing, estimateLines, book.rules) : null;
-  const computed = (id: string) => (id === vatNode?.id && vat ? vat.total : id === payrollNode?.id && payroll ? payroll.total : null);
+  // '세금' 아래 '원천징수세'(또는 '원천세') 줄이 있으면 원천세는 그 줄로 빼고, 인건비 줄은 팀원 통장으로 가는 돈(용역비 − 원천세)만 센다.
+  const withholdingNode = payroll
+    ? rawNodes.find(
+        (node) =>
+          node.kind === "expense" &&
+          !parentIdSet.has(node.id) &&
+          ["원천징수세", "원천세"].includes(node.name.trim()) &&
+          (node.parentId === null || nameOf.get(node.parentId) === "세금"),
+      )
+    : undefined;
+  // 노드별 프로젝트 하위 줄(예산만, 쓴 돈은 아래에서 붙인다).
+  const projectBudgets = new Map<string, Array<{ name: string; contractId?: string; budget: number }>>();
+  if (vatNode && vat) projectBudgets.set(vatNode.id, vat.lines.map((line) => ({ name: line.name, contractId: line.contractId, budget: line.vat })));
+  if (payrollNode && payroll)
+    projectBudgets.set(
+      payrollNode.id,
+      payroll.lines.map((line) => ({
+        name: line.name,
+        contractId: line.contractId,
+        budget: withholdingNode ? line.payout - line.withholding : line.payout,
+      })),
+    );
+  if (withholdingNode && payroll)
+    projectBudgets.set(withholdingNode.id, payroll.lines.map((line) => ({ name: line.name, contractId: line.contractId, budget: line.withholding })));
+  const computed = (id: string) => {
+    const lines = projectBudgets.get(id);
+    return lines ? lines.reduce((sum, line) => sum + line.budget, 0) : null;
+  };
+  // 하위 줄의 쓴 돈: 그 항목으로 기록된 거래(spendingByNode와 같은 규칙: id로 이었으면 그 항목, 아니면 같은 이름).
+  const projectLines = new Map(
+    [...projectBudgets].map(([id, lines]) => {
+      const name = nameOf.get(id);
+      const entries = rawLedger
+        .filter((entry) => (entry.budgetNodeId ? entry.budgetNodeId === id : entry.bucket === name))
+        .map((entry) => ({ contractId: entry.contractId, detail: entry.detail, expense: toNumber(entry.expense) }));
+      return [id, projectLineSpend(lines, entries)];
+    }),
+  );
   const nodeSnapshots: NodeSnapshot[] = rawNodes.map((node) => ({
     id: node.id,
     name: node.name,
@@ -767,7 +805,7 @@ export async function getFinanceOverview(
     spent: node.kind === "expense" ? (spending.get(node.id)?.spent ?? 0) : 0,
     sortOrder: node.sortOrder,
     formula: node.formula,
-    // 부가세·인건비 줄은 계산식이 있어도 쓰지 않는다(위 금액이 이긴다).
+    // 부가세·인건비·원천징수세 줄은 계산식이 있어도 쓰지 않는다(위 금액이 이긴다).
     formulaKey: computed(node.id) !== null ? null : node.formulaKey,
     formulaExpression: computed(node.id) !== null ? null : node.formulaExpression,
     note: node.note,
@@ -798,10 +836,8 @@ export async function getFinanceOverview(
     const raw = rawById.get(node.id)!;
     return {
       ...serializeNode(node),
-      // 예산의 부가세 줄: 금액은 이 반기에 들어오는 프로젝트의 부가세(계약별 내역).
-      ...(vat && node.id === vatNode?.id && { vatLines: vat.lines }),
-      // 예산의 인건비 줄: 금액은 이 반기에 들어오는 프로젝트의 팀원 용역비(계약별 내역).
-      ...(payroll && node.id === payrollNode?.id && { payrollLines: payroll.lines }),
+      // 부가세·인건비·원천징수세 줄: 금액은 이 반기에 들어오는 프로젝트에서 계산하고, 프로젝트별 하위 줄을 같이 준다.
+      ...(projectLines.has(node.id) && { projectLines: projectLines.get(node.id) }),
       // 종료는 어느 단계의 지출 항목에나 둘 수 있다. closed는 자기 표시, closedByParent는 상위 항목이 종료돼서 종료로 보는지.
       ...(node.kind === "expense" && { closed: raw.closed, closedByParent: inheritedClosed.has(node.id) }),
       // 아래 값은 가장 아래 지출 항목에만 있다(상위 항목은 합계라 정기 지출을 따로 두지 않는다).

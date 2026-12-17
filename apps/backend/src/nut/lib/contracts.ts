@@ -360,12 +360,14 @@ export function mergeIncomeLines<T extends { id: string; name: string; budget: n
 // 계약이 있는 돈은 계약의 부가세, 계약이 아직 없는 프로젝트 수입 줄(예: 다음 겨울 방학 예상)은 계획 금액(부가세 포함)의 1/11.
 // 법인화 전(26-3Q까지) 분기의 줄은 개인 계약이라 부가세가 없다.
 export function periodVat(
-  landing: Array<{ name: string; numbers: Pick<ContractNumbers, "vat" | "installments"> }>,
+  landing: Array<{ id?: string; name: string; numbers: Pick<ContractNumbers, "vat" | "installments"> }>,
   incomeLines: Array<{ name: string; budget: number; contracts?: unknown }>,
 ) {
-  const lines = [
+  const lines: Array<{ name: string; contractId?: string; vat: number }> = [
     // 청구 일정이 없는 계약(취소·개인·내부)은 부가세가 없다.
-    ...landing.filter((row) => row.numbers.vat > 0 && row.numbers.installments.length > 0).map((row) => ({ name: row.name, vat: row.numbers.vat })),
+    ...landing
+      .filter((row) => row.numbers.vat > 0 && row.numbers.installments.length > 0)
+      .map((row) => ({ name: row.name, contractId: row.id, vat: row.numbers.vat })),
     ...incomeLines.flatMap((line) => {
       const quarter = line.contracts ? null : groupQuarter(line.name);
       return quarter && !personalByDefault(quarter.year, quarter.quarter) && line.budget > 0
@@ -376,29 +378,67 @@ export function periodVat(
   return { total: lines.reduce((sum, line) => sum + line.vat, 0), lines };
 }
 
-// 예산의 '인건비' 대분류(그 아래 첫 항목): 이 반기에 들어오는 프로젝트 돈 중 팀원 몫(용역비, 원천세 포함 — 통장에서 나가는 돈 전액).
-// 부가세 줄처럼 손으로 적지 않는다. 규칙은 계약과 같다: 공급가액 − 학회 몫(정규 100%·방학 50%·사이드 25%, 프로젝트 탭 규칙).
+// 예산의 '인건비' 대분류(그 아래 첫 항목): 이 반기에 들어오는 프로젝트 돈 중 팀원 몫(용역비 = 공급가액 − 학회 몫).
+// 부가세 줄처럼 손으로 적지 않는다. 규칙은 계약과 같다: 정규 100%·방학 50%·사이드 25%(설정 탭 규칙).
 // 계약이 있는 돈은 계약의 용역비, 계약이 아직 없는 프로젝트 수입 줄은 계획 금액(부가세 포함)에서 공급가액(10/11)을 구해 같은 비율로.
+// withholding은 용역비에서 떼어 세무서로 내는 원천세. 예산에 '세금 > 원천징수세' 줄이 있으면 인건비 줄은 용역비 − 원천세
+// (팀원 통장으로 가는 돈), 원천징수세 줄은 원천세가 된다. 둘을 더하면 용역비 전액이다.
 // 개인 계약(법인화 전)·내부·취소 계약은 학회가 팀원에게 줄 돈이 없다.
 export function periodPayout(
-  landing: Array<{ name: string; numbers: Pick<ContractNumbers, "payout" | "installments"> }>,
+  landing: Array<{ id?: string; name: string; numbers: Pick<ContractNumbers, "payout" | "withholding" | "installments"> }>,
   incomeLines: Array<{ name: string; budget: number; contracts?: unknown }>,
   rules: ContractRules,
 ) {
   const typeOf = (name: string): ContractType | null =>
     name.includes("비정규") ? "side" : name.includes("방학") ? "vacation" : name.includes("정규") ? "regular" : null;
-  const lines = [
-    ...landing.filter((row) => row.numbers.payout > 0 && row.numbers.installments.length > 0).map((row) => ({ name: row.name, payout: row.numbers.payout })),
+  const lines: Array<{ name: string; contractId?: string; payout: number; withholding: number }> = [
+    ...landing
+      .filter((row) => row.numbers.payout > 0 && row.numbers.installments.length > 0)
+      .map((row) => ({ name: row.name, contractId: row.id, payout: row.numbers.payout, withholding: row.numbers.withholding })),
     ...incomeLines.flatMap((line) => {
       const quarter = line.contracts ? null : groupQuarter(line.name);
       const type = typeOf(line.name);
       if (!quarter || !type || personalByDefault(quarter.year, quarter.quarter) || line.budget <= 0) return [];
       const supply = Math.round((line.budget * 10) / 11);
       const payout = supply - Math.round((supply * rules.share[type]) / 100);
-      return payout > 0 ? [{ name: line.name, payout }] : [];
+      return payout > 0 ? [{ name: line.name, payout, withholding: withholdingOf(payout, rules.withholdingRate) }] : [];
     }),
   ];
-  return { total: lines.reduce((sum, line) => sum + line.payout, 0), lines };
+  return {
+    total: lines.reduce((sum, line) => sum + line.payout, 0),
+    withholding: lines.reduce((sum, line) => sum + line.withholding, 0),
+    lines,
+  };
+}
+
+// 예산의 프로젝트 계산 줄(부가세·인건비·원천징수세) 아래 프로젝트별 하위 줄: 예산은 그 프로젝트 몫, 쓴 돈은 그 줄의 거래 중
+// 그 프로젝트 돈. 거래에 이은 계약이 있으면 그 계약, 없으면 내용(detail)에 프로젝트 이름(분기 표시 뺀)이 하나만 들어 있을 때 그 프로젝트로 센다
+// ('인포시즈 용역비 (박지윤, 2)'). 어느 쪽도 아니면 '프로젝트 미연결' 줄로 모은다 — 하위 줄의 쓴 돈 합이 항목의 쓴 돈과 맞는다.
+export const UNLINKED_PROJECT = "프로젝트 미연결";
+export function projectLineSpend(
+  lines: Array<{ name: string; contractId?: string; budget: number }>,
+  entries: Array<{ contractId: string | null; detail: string | null; expense: number }>,
+) {
+  const spent = lines.map(() => 0);
+  let other = 0;
+  for (const entry of entries) {
+    if (!entry.expense) continue;
+    let index = entry.contractId ? lines.findIndex((line) => line.contractId === entry.contractId) : -1;
+    if (index < 0) {
+      // 프로젝트 이름 끝의 분기 표시('인포시즈 (26.4Q-S)')는 거래 내용에 없으니 떼고 찾는다.
+      const hits = lines.flatMap((line, i) => {
+        const base = line.name.replace(/\s*\([^)]*\)\s*$/, "").trim();
+        return base && (entry.detail ?? "").includes(base) ? [i] : [];
+      });
+      if (hits.length === 1) index = hits[0]!;
+    }
+    if (index < 0) other += entry.expense;
+    else spent[index]! += entry.expense;
+  }
+  return [
+    ...lines.map((line, i) => ({ ...line, spent: spent[i]! })),
+    ...(other ? [{ name: UNLINKED_PROJECT, budget: 0, spent: other }] : []),
+  ];
 }
 
 // incomeGroupName의 반대: '26-2 정규 프로젝트' → 2026 4Q, '26-W 방학 프로젝트' → 2027 1Q. 프로젝트 줄이 아니면 null.

@@ -1,7 +1,7 @@
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Lock, LockOpen, Pencil, Plus, Trash2 } from "lucide-react";
-import { Fragment, useState, type ReactNode, type CSSProperties } from "react";
+import { useState, type ReactNode, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
@@ -442,6 +442,13 @@ function TreeRow({
     void run(() => budgetApi.reorder(ids), "순서를 바꿨어요.");
   };
 
+  // 부가세·인건비·원천징수세 줄은 프로젝트별 하위 줄을 접고 편다(손으로 만든 하위 항목처럼).
+  const projectLines = node.projectLines ?? [];
+  const foldable = hasChildren || projectLines.length > 0;
+  const thumbnails = new Map(
+    data.incomeLines.flatMap((line) => line.contracts ?? []).map((item) => [item.id, item.thumbnailUrl ?? null]),
+  );
+
   return (
     <>
       <div
@@ -457,7 +464,7 @@ function TreeRow({
           role="gridcell"
           style={{ "--depth": depth } as CSSProperties}
         >
-          {hasChildren ? (
+          {foldable ? (
             <button
               type="button"
               className="nut-tree__toggle"
@@ -487,35 +494,7 @@ function TreeRow({
             {node.formulaExpression && (
               <small>{formulaWithValues(data, node.formulaExpression)}</small>
             )}
-            {node.vatLines ? (
-              // 부가세 줄은 프로젝트 탭의 금액·입금 상태에서 계산한다(손으로 적은 메모 대신 내역을 보여준다).
-              <small className="nut-billing">
-                프로젝트에서 계산 ·{" "}
-                {node.vatLines.length
-                  ? node.vatLines.map((line, i) => (
-                      <Fragment key={line.name + i}>
-                        {i ? " + " : ""}
-                        {line.name} <LiveNumber>{money(line.vat)}</LiveNumber>
-                      </Fragment>
-                    ))
-                  : "이 반기에 들어올 프로젝트 돈이 없어요"}
-              </small>
-            ) : node.payrollLines ? (
-              // 인건비 줄도 프로젝트 탭에서 계산한다: 공급가액 − 학회 몫(정규 100%·방학 50%·사이드 25%).
-              <small className="nut-billing">
-                프로젝트에서 계산(팀원 용역비) ·{" "}
-                {node.payrollLines.length
-                  ? node.payrollLines.map((line, i) => (
-                      <Fragment key={line.name + i}>
-                        {i ? " + " : ""}
-                        {line.name} <LiveNumber>{money(line.payout)}</LiveNumber>
-                      </Fragment>
-                    ))
-                  : "이 반기에 팀원에게 줄 프로젝트 용역비가 없어요"}
-              </small>
-            ) : (
-              node.note && <small>{node.note}</small>
-            )}
+            {!node.projectLines && node.note && <small>{node.note}</small>}
             {node.formulaExpression && (
               <button
                 type="button"
@@ -532,7 +511,7 @@ function TreeRow({
         </span>
         <span role="gridcell" className="nut-tree__num" data-label="예산">
           {/* 하위 합계·계산식·프로젝트 연동 예산은 데이터에서 나오고, 직접 적은 예산은 그대로다. */}
-          {hasChildren || node.formulaExpression || node.vatLines || node.payrollLines ? (
+          {hasChildren || node.formulaExpression || node.projectLines ? (
             <LiveNumber>{money(node.budget)}</LiveNumber>
           ) : (
             money(node.budget)
@@ -625,6 +604,58 @@ function TreeRow({
           )}
         </span>
       </div>
+      {!collapsed &&
+        projectLines.map((line) => (
+          <div
+            key={line.contractId ?? line.name}
+            className={
+              "nut-tree__row nut-tree__row--minor" +
+              (node.closed || node.closedByParent ? " nut-tree__row--dim" : "")
+            }
+            role="row"
+          >
+            <span
+              className="nut-tree__name"
+              role="gridcell"
+              style={{ "--depth": depth + 1 } as CSSProperties}
+            >
+              <span className="nut-tree__toggle" aria-hidden />
+              <span>
+                <strong>
+                  {line.contractId ? (
+                    <span className="nut-income-project">
+                      <ProjectThumbnail
+                        className="nut-income-thumb"
+                        project={{ title: line.name, thumbnailUrl: thumbnails.get(line.contractId) ?? null }}
+                      />
+                      {line.name}
+                    </span>
+                  ) : (
+                    line.name
+                  )}
+                </strong>
+              </span>
+            </span>
+            <span role="gridcell" className="nut-tree__num" data-label="예산">
+              <LiveNumber>{money(line.budget)}</LiveNumber>
+            </span>
+            <span role="gridcell" className="nut-tree__num" data-label="쓴 돈">
+              <LiveNumber>{money(line.spent)}</LiveNumber>
+              <Meter used={line.spent} total={line.budget} label={`${node.name} ${line.name} 예산 사용`} />
+            </span>
+            <span role="gridcell" className="nut-tree__num" data-label="남은 돈">
+              {/* 프로젝트 미연결 줄은 예산이 없다 — 남은 돈 대신 비워 둔다. */}
+              {!line.contractId && line.budget === 0 ? null : line.budget - line.spent < 0 ? (
+                <span>
+                  <span className="nut-negative"><LiveNumber>{money(line.spent - line.budget)}</LiveNumber></span> 초과
+                </span>
+              ) : (
+                <LiveNumber>{money(line.budget - line.spent)}</LiveNumber>
+              )}
+            </span>
+            <span role="gridcell" className="nut-tree__actions" />
+          </div>
+        ))}
       {editing && (
         <NodeEditor
           node={node}
@@ -891,7 +922,7 @@ function NodeEditor({
           onChange={(event) => setValue({ ...value, name: event.target.value })}
         />
       </label>
-      {hasChildren || node.vatLines || node.payrollLines ? null : (
+      {hasChildren || node.projectLines ? null : (
         <div className="nut-node-editor__budget">
           <span className="nut-node-editor__label" id={`mode-${node.id}`}>
             예산 정하는 방법
@@ -1088,7 +1119,7 @@ function NodeEditor({
                         recurringCount: value.recurringCount || null,
                       }
                     : {}),
-                  ...(hasChildren || node.vatLines || node.payrollLines
+                  ...(hasChildren || node.projectLines
                     ? {}
                     : expression !== null
                       ? { formulaExpression: expression }
