@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { allContractNumbers, vatForecast, withholdingForecast } from "./contracts";
+import { allContractNumbers, businessPayments, vatForecast, withholdingForecast } from "./contracts";
 import { toPayMethod, type PayMethod } from "./payMethod";
 import { guessOverseas, SERVICE_BUCKET, withCurrentBucket } from "./financeRepository";
 
@@ -139,14 +139,10 @@ export function corporateTax(taxBase: number, fyStart: string) {
   return { tax, lines, rates: brackets.map((bracket) => bracket.rate) };
 }
 
-// 원천징수: 사업소득 3%(+지방 0.3%), 기타소득은 필요경비 60% 뒤 20%(+지방 2%) = 지급액의 8.8%.
-export function withholding(businessPaid: number, otherPaid: number) {
-  const businessNational = Math.floor((businessPaid * 0.03) / 10) * 10;
-  const otherNational = Math.floor((otherPaid * 0.4 * 0.2) / 10) * 10;
-  return {
-    business: { paid: businessPaid, national: businessNational, local: Math.floor(businessNational * 0.1 / 10) * 10 },
-    other: { paid: otherPaid, national: otherNational, local: Math.floor(otherNational * 0.1 / 10) * 10 },
-  };
+// 원천징수: 사업소득 3%(+지방 0.3%). 학회는 기타소득을 주지 않는다.
+export function withholding(businessPaid: number) {
+  const national = Math.floor((businessPaid * 0.03) / 10) * 10;
+  return { paid: businessPaid, national, local: Math.floor(national * 0.1 / 10) * 10 };
 }
 
 // ── 신고·납부 기한 ──
@@ -205,13 +201,10 @@ export function simpleStatementDue(month: string) {
   const [year, mon] = month.split("-").map(Number) as [number, number];
   return nextBusinessDay(monthDay(year, mon + 1, "last"));
 }
-// 지급명세서(소득세법 제164조): 지급한 해의 다음 해 — 사업소득 3월 10일, 기타소득 2월 말일.
-// 사업소득은 간이지급명세서를 매월 모두 냈으면 지급명세서를 따로 내지 않는다.
+// 지급명세서(소득세법 제164조): 사업소득은 지급한 해의 다음 해 3월 10일.
+// 간이지급명세서를 매월 모두 냈으면 지급명세서를 따로 내지 않는다.
 export function annualStatementDue(year: number) {
-  return {
-    business: nextBusinessDay(`${year + 1}-03-10`),
-    other: nextBusinessDay(monthDay(year + 1, 2, "last")),
-  };
+  return { business: nextBusinessDay(`${year + 1}-03-10`) };
 }
 
 // 회계연도에 들어가는 달(YYYY-MM). 원천세는 지급한 달 단위로 신고한다.
@@ -225,14 +218,46 @@ export function monthsBetween(start: string, end: string) {
   return months;
 }
 
-// 달마다 적은 지급액(wh:<YYYY-MM>:business-paid / other-paid)으로 그 달 원천세와 기한을 낸다.
-export function withholdingByMonth(stored: Map<string, number>, months: string[], semiannual: boolean) {
-  return months.map((month) => ({
-    month,
-    due: withholdingDue(month, semiannual),
-    simpleDue: simpleStatementDue(month),
-    ...withholding(stored.get(`wh:${month}:business-paid`) ?? 0, stored.get(`wh:${month}:other-paid`) ?? 0),
-  }));
+// 달마다 그 달 원천세와 기한을 낸다. 사업소득은 회계 내역의 용역비 지급에서 계산한 받는 사람별 지급액(business).
+// 원천세는 사람마다 떼므로 사람별 세액을 더한다.
+export type BusinessMonth = { paid: number; people: number; lines: Array<{ name: string; project?: string; paid: number; tax: number }> };
+export function withholdingByMonth(months: string[], semiannual: boolean, business: Map<string, BusinessMonth> = new Map()) {
+  return months.map((month) => {
+    const lines = business.get(month)?.lines ?? [];
+    const perLine = lines.map((line) => withholding(line.paid));
+    return {
+      month,
+      due: withholdingDue(month, semiannual),
+      simpleDue: simpleStatementDue(month),
+      business: {
+        paid: perLine.reduce((total, line) => total + line.paid, 0),
+        national: perLine.reduce((total, line) => total + line.national, 0),
+        local: perLine.reduce((total, line) => total + line.local, 0),
+      },
+      people: business.get(month)?.people ?? 0,
+      lines,
+    };
+  });
+}
+
+// 원천세 탭의 사업소득: 인건비 항목(이름이 '인건비'이거나 '인건비' 아래인 가장 아래 지출 항목, 모든 반기)의 지출 거래.
+async function payrollEntries(start: string, end: string) {
+  const nodes = await prisma.nutBudgetNode.findMany({ where: { kind: "expense" }, select: { id: true, name: true, parentId: true } });
+  const nameOf = new Map(nodes.map((node) => [node.id, node.name.trim()]));
+  const parents = new Set(nodes.map((node) => node.parentId));
+  const ids = nodes
+    .filter((node) => !parents.has(node.id) && (node.name.trim() === "인건비" || (node.parentId !== null && nameOf.get(node.parentId) === "인건비")))
+    .map((node) => node.id);
+  const names = [...new Set(ids.map((id) => nameOf.get(id)!))];
+  const rows = await prisma.nutLedgerEntry.findMany({
+    where: {
+      transactionDate: { gte: utc(start), lte: utc(end) },
+      expense: { gt: 0 },
+      OR: [{ budgetNodeId: { in: ids } }, { budgetNodeId: null, bucket: { in: names } }],
+    },
+    select: { transactionDate: true, contractId: true, detail: true, expense: true },
+  });
+  return rows.map((row) => ({ date: dateOnly(row.transactionDate), contractId: row.contractId, detail: row.detail, expense: toNumber(row.expense) }));
 }
 
 // 원천세 탭은 회계연도와 상관없이, 신고·납부 기한이 이번 달이나 다음 달인 지급분만 보여준다.
@@ -249,7 +274,7 @@ export function withholdingWindow(today: string, semiannual: boolean) {
 
 // 세금 탭에서 저장할 수 있는 키.
 export const TAX_INPUT_KEY =
-  /^(fy:\d{4}:(business-paid|other-paid)|vat:\d{4}-[12]:(input-tax|vat-included)|wh:\d{4}-(0[1-9]|1[0-2]):(business-paid|other-paid)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
+  /^(vat:\d{4}-[12]:(input-tax|vat-included)|wh:semiannual|deferred:[A-Za-z0-9_-]+)$/;
 
 async function inputs(keys: string[]) {
   const rows = await prisma.nutTaxInput.findMany({ where: { key: { in: keys } } });
@@ -369,12 +394,10 @@ export async function getTaxOverview(requestedFy?: number | null) {
       : { key: `${year}-1`, start: `${year}-01-01`, end: `${year}-06-30` };
   };
   const keys = [
-    `fy:${fy}:business-paid`,
-    `fy:${fy}:other-paid`,
     ...vatPeriods.flatMap((period) => [period.key, previousPeriod(period.key).key]).flatMap((key) => [`vat:${key}:input-tax`, `vat:${key}:vat-included`]),
   ];
   const stored = await inputs(keys);
-  // 원천세 달별 지급액·반기별 납부 승인. 표가 작아서 한 번에 읽는다.
+  // 원천세 반기별 납부 승인. 표가 작아서 한 번에 읽는다.
   const extraRows = await prisma.nutTaxInput.findMany({ where: { key: { startsWith: "wh:" } } });
   const extra = new Map(extraRows.map((row) => [row.key, row.value]));
   // 프로젝트 계약에서 낸 예상(발생 기준). 회계 기준 숫자 옆에 비교로 보여준다.
@@ -490,23 +513,27 @@ export async function getTaxOverview(requestedFy?: number | null) {
   const corporate = corporateTax(taxBase, range.start);
   const corporateLocal = Math.floor(corporate.tax * 0.1 / 10) * 10;
 
-  // 원천세는 지급한 달마다(회계연도와 상관없이 기한이 이번 달·다음 달인 달). 예전에 회계연도 합계로 적은 값(fy:<FY>:business-paid)은 달별로 다시 나눠 적도록 보여만 준다.
+  // 원천세는 지급한 달마다(회계연도와 상관없이 기한이 이번 달·다음 달인 달).
   const semiannual = extra.get("wh:semiannual") === 1;
   // 한국 시간 기준 오늘(달이 바뀌는 밤 9시~자정에 지난달로 보이지 않게).
   const todayKst = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-  const months = withholdingByMonth(extra, withholdingWindow(todayKst, semiannual), semiannual).map((row) => ({
+  const window = withholdingWindow(todayKst, semiannual);
+  // 사업소득 지급액은 회계 내역에서 계산한다(지급명세서용으로 위 달들이 걸친 해 전체).
+  const firstYear = window.length ? window[0]!.slice(0, 4) : todayKst.slice(0, 4);
+  const business = businessPayments(
+    await payrollEntries(`${firstYear}-01-01`, `${todayKst.slice(0, 4)}-12-31`),
+    contracts.rows,
+    contracts.rules.withholdingRate,
+  );
+  const months = withholdingByMonth(window, semiannual, business).map((row) => ({
     ...row,
-    // 방학·사이드 계약의 용역비를 줄 달 기준 예상(사업소득). 실제 지급액은 위 business.paid에 적는다.
+    // 방학·사이드 계약의 용역비를 줄 달 기준 예상(사업소득). 실제 지급액(business.paid)은 회계 내역에서 계산한다.
     forecast: withholdingForecast(contracts.rows, row.month),
   }));
-  const legacy = { business: stored.get(`fy:${fy}:business-paid`) ?? 0, other: stored.get(`fy:${fy}:other-paid`) ?? 0 };
-  // 지급명세서는 지급한 해(1~12월) 단위다. 위 달들이 걸친 해마다 저장된 모든 달을 모은다.
+  // 지급명세서는 지급한 해(1~12월) 단위다. 위 달들이 걸친 해마다 그 해 사업소득 지급 합계.
   const statementYears = [...new Set(months.map((row) => Number(row.month.slice(0, 4))))].map((year) => {
-    const paid = (kind: string) =>
-      extraRows
-        .filter((row) => row.key.startsWith(`wh:${year}-`) && row.key.endsWith(`:${kind}-paid`))
-        .reduce((total, row) => total + row.value, 0);
-    return { year, businessPaid: paid("business"), otherPaid: paid("other"), ...annualStatementDue(year) };
+    const businessPaid = [...business].filter(([month]) => month.startsWith(`${year}-`)).reduce((total, [, row]) => total + row.paid, 0);
+    return { year, businessPaid, ...annualStatementDue(year) };
   });
 
   return {
@@ -547,7 +574,6 @@ export async function getTaxOverview(requestedFy?: number | null) {
       semiannual,
       months,
       years: statementYears,
-      legacy: legacy.business || legacy.other ? legacy : null,
     },
     entries: [...inFy, ...deferredOut].sort((a, b) => +a.transactionDate - +b.transactionDate).map((entry) => ({
       ...cardOf(claimByLedger.get(entry.id)),

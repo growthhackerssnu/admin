@@ -102,19 +102,23 @@ describe("withholding workbook", () => {
     due: "2027-01-11",
     simpleDue: "2027-01-31",
     business: { paid: 10_000_000, national: 300_000, local: 30_000 },
-    other: { paid: 0, national: 0, local: 0 },
-    forecast: { paid: 7_500_000, tax: 247_500, names: ["사이드"], lines: [{ name: "사이드", paid: 7_500_000, tax: 247_500 }] },
+    people: 2,
+    lines: [
+      { name: "가나다", project: "인포시즈 (26.4Q-S)", paid: 7_500_000, tax: 247_500 },
+      { name: "라마바", paid: 2_500_000, tax: 82_500 },
+    ],
+    forecast: { paid: 0, tax: 0, names: [], lines: [] },
   };
 
-  it("writes the A25 row and one statement line per contract plus the rest", () => {
+  it("writes the A25 row with the head count and one statement line per person", () => {
     const sheets = withholdingWorkbook(month, 3.3, false);
     const report = sheets[0]!.rows;
-    expect(report.find((r) => r[1] === "A25")?.slice(3)).toEqual([10_000_000, 300_000, 30_000]);
+    expect(report.find((r) => r[1] === "A25")?.slice(2)).toEqual([2, 10_000_000, 300_000, 30_000]);
     expect(report.find((r) => r[1] === "A99")?.slice(3)).toEqual([10_000_000, 300_000, 30_000]);
     const lines = sheets[1]!.rows.slice(1).filter((r) => typeof r[6] === "number");
-    expect(lines.map((r) => [r[6], r[7], r[8], r[9]])).toEqual([
-      [7_500_000, 3, 225_000, 22_500],
-      [2_500_000, 3, 75_000, 7_500],
+    expect(lines.map((r) => [r[3], r[6], r[7], r[8], r[9], r[10]])).toEqual([
+      ["가나다", 7_500_000, 3, 225_000, 22_500, "인포시즈 (26.4Q-S) 용역비"],
+      ["라마바", 2_500_000, 3, 75_000, 7_500, ""],
     ]);
     expect(sheets).toHaveLength(2); // 기타소득이 없으면 그 시트는 없다
   });
@@ -148,7 +152,7 @@ describe("corporate workbook", () => {
         total: 44_000,
       },
       vat: [period],
-      withholding: { rate: 3.3, semiannual: false, months: [], years: [], legacy: null },
+      withholding: { rate: 3.3, semiannual: false, months: [], years: [] },
       entries: [
         { id: "a", periodId: "p", date: "2026-10-20", type: "income", bucket: "프로젝트", detail: "A", amount: 1_100_000, taxClass: "taxable_gain", account: { code: "025", name: "국내기타매출(용역매출)" }, vatEligible: false },
         { id: "b", periodId: "p", date: "2026-11-20", type: "income", bucket: "프로젝트", detail: "B", amount: 500_000, taxClass: "taxable_gain", deferred: "out", account: { code: "025", name: "국내기타매출(용역매출)" }, vatEligible: false },
@@ -184,8 +188,8 @@ describe("corporate workbook", () => {
       corporate: { deferredOut: 500_000, total: 0, outputVat: 0, inputVat: 100_000, cashEnd: 2_000_000, vatOwed: -100_000, retainedIn: -300_000 },
       withholding: {
         months: [
-          { month: "2027-10", due: "2027-11-10", business: wh(30_000), other: wh(0) },
-          { month: "2027-11", due: "2027-12-10", business: wh(20_000), other: wh(0) },
+          { month: "2027-10", due: "2027-11-10", business: wh(30_000) },
+          { month: "2027-11", due: "2027-12-10", business: wh(20_000) },
         ],
       },
     } as unknown as TaxOverview;

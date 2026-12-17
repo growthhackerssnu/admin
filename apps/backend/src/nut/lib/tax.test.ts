@@ -54,10 +54,9 @@ describe("NUT tax", () => {
     expect(countsWithDeferral("2026-12-05", 2027, false, false)).toBe(true);
   });
 
-  it("withholds 3.3% for business income and 8.8% for other income", () => {
-    const result = withholding(1_000_000, 1_000_000);
-    expect(result.business.national + result.business.local).toBe(33_000);
-    expect(result.other.national + result.other.local).toBe(88_000);
+  it("withholds 3.3% for business income", () => {
+    const result = withholding(1_000_000);
+    expect(result.national + result.local).toBe(33_000);
   });
 
   it("estimates input VAT as 10/110 of deductible spending; card-less claims need a tax invoice", () => {
@@ -119,15 +118,20 @@ describe("NUT tax", () => {
     expect(withholdingDue("2027-03", true)).toBe("2027-07-12"); // 7/10 토요일
     expect(withholdingDue("2026-11", true)).toBe("2027-01-11");
     expect(simpleStatementDue("2026-11")).toBe("2026-12-31");
-    expect(annualStatementDue(2026)).toEqual({ business: "2027-03-10", other: "2027-03-02" });
+    expect(annualStatementDue(2026)).toEqual({ business: "2027-03-10" });
   });
 
-  it("computes withholding per payment month from wh:<month> inputs", () => {
+  it("computes withholding per payment month from ledger payments", () => {
     expect(monthsBetween("2026-10-11", "2026-11-30")).toEqual(["2026-10", "2026-11"]);
     expect(monthsBetween("2026-12-01", "2027-11-30")).toHaveLength(12);
-    const rows = withholdingByMonth(new Map([["wh:2026-11:business-paid", 1_000_000], ["wh:2026-11:other-paid", 500_000]]), ["2026-10", "2026-11"], false);
+    // 사업소득은 회계 내역에서 계산한 사람별 지급액.
+    const business = new Map([
+      ["2026-11", { paid: 1_000_005, people: 2, lines: [{ name: "가", paid: 500_005, tax: 0 }, { name: "나", paid: 500_000, tax: 0 }] }],
+    ]);
+    const rows = withholdingByMonth(["2026-10", "2026-11"], false, business);
     expect(rows[0]!.business.national).toBe(0);
-    expect(rows[1]).toMatchObject({ month: "2026-11", due: "2026-12-10", business: { national: 30_000, local: 3_000 }, other: { national: 40_000, local: 4_000 } });
+    // 원천세는 사람마다 10원 미만을 버리고 더한다: 15,000 + 15,000.
+    expect(rows[1]).toMatchObject({ month: "2026-11", due: "2026-12-10", people: 2, business: { paid: 1_000_005, national: 30_000, local: 3_000 } });
   });
 
   it("원천세는 회계연도와 상관없이 기한이 이번 달·다음 달인 지급분만", () => {
@@ -142,9 +146,10 @@ describe("NUT tax", () => {
   });
 
   it("accepts only known tax input keys", () => {
-    for (const key of ["fy:2026:business-paid", "vat:2026-2:input-tax", "wh:2026-11:business-paid", "wh:semiannual", "deferred:abc_1"])
+    for (const key of ["vat:2026-2:input-tax", "wh:semiannual", "deferred:abc_1"])
       expect(TAX_INPUT_KEY.test(key), key).toBe(true);
-    for (const key of ["wh:2026-13:business-paid", "vat:2026-3:input-tax", "fy:2026:corp:step:filed", "wh:2026-11:step:paid", "other"])
+    // 원천세 지급액은 회계 내역에서 계산하므로 더 적지 않는다.
+    for (const key of ["wh:2026-11:business-paid", "wh:2026-11:other-paid", "fy:2026:business-paid", "vat:2026-3:input-tax", "fy:2026:corp:step:filed", "other"])
       expect(TAX_INPUT_KEY.test(key), key).toBe(false);
   });
 });

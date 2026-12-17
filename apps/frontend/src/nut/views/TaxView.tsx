@@ -2,14 +2,14 @@ import { LoadingScreen } from "@/lib/LoadingScreen";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { createPortal } from "react-dom";
 import { LiveNumber } from "@/components/ui/live-number";
-import { CircleAlert, Trash2, TriangleAlert } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import {
   useCallback,
   useEffect,
   useState,
 } from "react";
 import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -792,9 +792,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
   // ── 원천징수세 ──
   function withholdingPage(tax: TaxOverview) {
     const w = tax.withholding;
-    const paidMonths = w.months.filter(
-      (row) => row.business.paid + row.other.paid > 0,
-    );
+    const paidMonths = w.months.filter((row) => row.business.paid > 0);
     const deadlines: TaxDeadline[] = [
       ...paidMonths.flatMap((row) => [
         { label: `${monthLabel(row.month)} 지급분 원천세 신고·납부`, date: row.due },
@@ -803,9 +801,6 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
       ...w.years.flatMap((year) => [
         ...(year.businessPaid
           ? [{ label: `${year.year}년 사업소득 지급명세서`, date: year.business, note: "간이지급명세서를 매월 모두 냈으면 면제" }]
-          : []),
-        ...(year.otherPaid
-          ? [{ label: `${year.year}년 기타소득 지급명세서`, date: year.other }]
           : []),
       ]),
     ];
@@ -836,35 +831,12 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           </header>
         </section>
 
-        {w.legacy && (
-          <Alert variant="warning" className="pr-12">
-            <TriangleAlert aria-hidden />
-            <AlertTitle>예전에 회계연도 합계로 적은 지급액이 있어요</AlertTitle>
-            <AlertDescription>
-              사업소득 <LiveNumber>{money(w.legacy.business)}</LiveNumber>, 기타소득 <LiveNumber>{money(w.legacy.other)}</LiveNumber>. 원천세는 지급한 달마다 신고하므로 아래 달별로 나눠 적은 뒤 지우세요.
-            </AlertDescription>
-            {canEdit && (
-              <Button
-                size="small"
-                className="absolute top-2 right-2"
-                aria-label="삭제"
-                title="삭제"
-                icon={<Trash2 size={14} aria-hidden />}
-                onClick={async () => {
-                  await saveInput(`fy:${tax.fiscalYear}:business-paid`, null);
-                  await saveInput(`fy:${tax.fiscalYear}:other-paid`, null);
-                }}
-              />
-            )}
-          </Alert>
-        )}
 
         <div className="nut-vat-grid">
-          {[...w.months].reverse().map((row) => {
-            const total =
-              row.business.national + row.business.local +
-              row.other.national + row.other.local;
-            const paid = row.business.paid + row.other.paid + row.forecast.paid > 0;
+          {/* 지난달, 이번 달 순서(왼쪽부터 지급한 달 순). */}
+          {w.months.map((row) => {
+            const total = row.business.national + row.business.local;
+            const paid = row.business.paid + row.forecast.paid > 0;
             return (
               <section key={row.month} className="nut-panel nut-vat">
                 <div className="nut-vat__head">
@@ -875,46 +847,23 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   </span>
                 </div>
                 <dl className="nut-tax__lines">
-                  {(
-                    [
-                      ["business", "사업소득 (3.3%)"],
-                      ["other", "기타소득 (8.8%)"],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <div key={key}>
-                      <dt>
-                        {label}
-                        {canEdit ? (
-                          <NumberInput
-                            key={`${row.month}:${key}:${row[key].paid}`}
-                            {...amountProps}
-                            prefix="지급액"
-                            value={row[key].paid}
-                            onCommit={(typed) => {
-                              const value = typed ?? 0;
-                              if (value !== row[key].paid)
-                                void saveInput(
-                                  `wh:${row.month}:${key}-paid`,
-                                  value || null,
-                                );
-                            }}
-                          />
-                        ) : (
-                          ` 지급액 ${money(row[key].paid)}`
-                        )}
-                      </dt>
-                      <dd>
-                        <LiveNumber>{money(row[key].national + row[key].local)}</LiveNumber>
-                        <small>
-                          국세 <LiveNumber>{money(row[key].national)}</LiveNumber> + 지방{" "}
-                          <LiveNumber>{money(row[key].local)}</LiveNumber>
-                        </small>
-                      </dd>
-                    </div>
-                  ))}
+                  {/* 사업소득 지급액은 회계 내역의 용역비 지급에서 계산한다(세전으로 되돌린 값). 학회는 기타소득을 주지 않는다. */}
                   <div className="nut-tax__sub">
-                    <dt>낼 원천세</dt>
-                    <dd><LiveNumber>{money(total)}</LiveNumber></dd>
+                    <dt>
+                      사업소득 (3.3%) 지급액 <LiveNumber>{money(row.business.paid)}</LiveNumber>
+                      {row.people > 0 && (
+                        <>
+                          , <LiveNumber value={row.people} unit="명" />
+                        </>
+                      )}
+                    </dt>
+                    <dd>
+                      <LiveNumber>{money(total)}</LiveNumber>
+                      <small>
+                        국세 <LiveNumber>{money(row.business.national)}</LiveNumber> + 지방{" "}
+                        <LiveNumber>{money(row.business.local)}</LiveNumber>
+                      </small>
+                    </dd>
                   </div>
                   {row.forecast.paid > 0 && (
                     <div className="nut-tax__detail">
@@ -957,14 +906,10 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <div key={year.year}>
                 <dt>
                   {year.year}년 지급분
-                  <small>
-                    사업소득 {dotted(year.business)}까지 · 기타소득{" "}
-                    {dotted(year.other)}까지
-                  </small>
+                  <small>{dotted(year.business)}까지</small>
                 </dt>
                 <dd>
-                  사업 <LiveNumber>{money(year.businessPaid)}</LiveNumber>
-                  <small>기타 <LiveNumber>{money(year.otherPaid)}</LiveNumber></small>
+                  <LiveNumber>{money(year.businessPaid)}</LiveNumber>
                 </dd>
               </div>
             ))}
@@ -991,14 +936,12 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
       {/* 회계연도 고르기는 다른 화면의 기간 고르기처럼 제목 줄 오른쪽(App의 nut-period-slot)에. 자리가 없으면 여기. */}
       {/* 원천세는 회계연도와 상관없이 이번 달·다음 달에 낼 것만 보여서 회계연도를 고르지 않는다. */}
       {periodSlot && kind !== "withholding" ? createPortal(fySelect, periodSlot) : null}
-      <div className="nut-toolbar">
-        {!periodSlot && kind !== "withholding" && fySelect}
-        <p className="nut-summary-line">
-          {kind === "withholding"
-            ? "이번 달·다음 달에 신고·납부할 원천세"
-            : `${dotted(tax.range.start)} – ${dotted(tax.range.end)}`}
-        </p>
-      </div>
+      {kind !== "withholding" && (
+        <div className="nut-toolbar">
+          {!periodSlot && fySelect}
+          <p className="nut-summary-line">{`${dotted(tax.range.start)} – ${dotted(tax.range.end)}`}</p>
+        </div>
+      )}
       {kind === "corporate" && corporatePage(tax)}
       {kind === "vat" && vatPage(tax)}
       {kind === "withholding" && withholdingPage(tax)}
