@@ -7,8 +7,9 @@ import type { BirthdayPerson } from "@/components/ui/birthday-hat";
 //   양기서: 빙글빙글 떨어지는 바나나   최한결: 아래를 깡총깡총 오가는 토끼
 //   박지윤: 오른쪽 아래에서 오뚝이처럼 흔들리는 마자용(슬랙 :jiyun-mazayong: 이모지 그림, public/bday)   송태수: 왼쪽 아래에서 코가 자랐다 줄었다 하는 나무 인형
 //   김민주: 빙글빙글 떨어지는 칼(슬랙 :hocho: 🔪 이모지 글자)   한지원: 오른쪽 아래에서 바벨을 머리 위로 들어 올리는 역도 선수(여자)
+//   조민성: 아래를 아장아장 오가는 정규분포 곡선 캐릭터(안경, 가운데 평균선)
 // 그림은 굵은 검은 테두리의 카툰체(나무늘보 레퍼런스에 맞춤). 몸의 움직임은 SVG 안의 SMIL이라 배경 그림으로도 돈다.
-type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet" | "hocho" | "lifter";
+type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet" | "hocho" | "lifter" | "stat";
 export const BIRTHDAY_EXTRA: Record<string, Extra> = {
   조용은: "dragon",
   이예성: "sloth",
@@ -20,6 +21,7 @@ export const BIRTHDAY_EXTRA: Record<string, Extra> = {
   송태수: "puppet",
   김민주: "hocho",
   한지원: "lifter",
+  조민성: "stat",
 };
 
 const INK = "#2b2522";
@@ -218,6 +220,23 @@ export const LIFTER = svg(
     `<rect x='9' y='39' width='9' height='32' rx='2.5' fill='#d9453b' stroke='${INK}' stroke-width='2'/><rect x='18' y='44' width='6' height='22' rx='2' fill='#f2c94c' stroke='${INK}' stroke-width='1.8'/>` +
     `<rect x='102' y='39' width='9' height='32' rx='2.5' fill='#d9453b' stroke='${INK}' stroke-width='2'/><rect x='96' y='44' width='6' height='22' rx='2' fill='#f2c94c' stroke='${INK}' stroke-width='1.8'/>` +
     `<circle cx='41' cy='55' r='3.4' fill='${SKIN}' stroke='${INK}' stroke-width='1.8'/><circle cx='79' cy='55' r='3.4' fill='${SKIN}' stroke='${INK}' stroke-width='1.8'/>` +
+    `</g>`,
+);
+
+// 정규분포 곡선 캐릭터: 종 모양 몸에 가운데 평균선(점선), 동그란 안경. 통통 튀며 발을 종종거린다.
+const STAT_BOB = `<animateTransform attributeName='transform' type='translate' dur='.44s' repeatCount='indefinite' calcMode='spline' keyTimes='0;.5;1' keySplines='.4 0 .6 1;.4 0 .6 1' values='0 0;0 -3;0 0'/>`;
+export const STAT = svg(
+  "0 0 64 54",
+  `<ellipse cx='32' cy='51' rx='24' ry='2.4' fill='${INK}' opacity='.18'/>` +
+    `<g stroke='${INK}' stroke-width='2.2' stroke-linecap='round'><g>${step(-1.5, 1.5)}<path d='M24 43 v6'/></g><g>${step(1.5, -1.5)}<path d='M40 43 v6'/></g></g>` +
+    `<g>${STAT_BOB}` +
+    `<path d='M3 45 C14 45 19 7 32 7 C45 7 50 45 61 45 Z' fill='#79c2d0' stroke='${INK}' stroke-width='2.4' stroke-linejoin='round'/>` +
+    `<path d='M32 9 V44' stroke='#fff' stroke-width='1.6' stroke-dasharray='2.4 2.6' stroke-linecap='round'/>` +
+    `<circle cx='26' cy='25' r='4.6' fill='#fff' stroke='${INK}' stroke-width='1.8'/><circle cx='38' cy='25' r='4.6' fill='#fff' stroke='${INK}' stroke-width='1.8'/>` +
+    `<path d='M30.6 25 h2.8' stroke='${INK}' stroke-width='1.6'/>` +
+    `<circle cx='26.6' cy='25.6' r='1.6' fill='${INK}'/><circle cx='38.6' cy='25.6' r='1.6' fill='${INK}'/>` +
+    `<circle cx='21' cy='32' r='2.2' fill='#e8796b' opacity='.6'/><circle cx='43' cy='32' r='2.2' fill='#e8796b' opacity='.6'/>` +
+    `<path d='M29 33 q3 2.4 6 0' stroke='${INK}' stroke-width='1.5' fill='none' stroke-linecap='round'/>` +
     `</g>`,
 );
 
@@ -447,6 +466,25 @@ function Rabbits({ count }: { count: number }) {
   );
 }
 
+/** 정규분포 캐릭터들이 화면 아래를 오간다(끝에 닿으면 돌아선다). */
+function Stats({ count }: { count: number }) {
+  const items = useMemo(
+    () => Array.from({ length: count }, (_, i) => ({ duration: 18 + ((i * 7) % 9), delay: -((i * 5.7) % 24) })),
+    [count],
+  );
+  return (
+    <div aria-hidden>
+      {items.map((p, i) => (
+        <span
+          key={i}
+          className="ssn-stat"
+          style={{ backgroundImage: STAT, animationDuration: `${p.duration}s`, animationDelay: `${p.delay}s` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** 기린: 아래 왼쪽에서 풀을 뜯는다. 첫 화면엔 오른쪽에 한 마리 더(마주 보게). */
 function Giraffes({ stage }: { stage: boolean }) {
   return (
@@ -469,6 +507,7 @@ export function BirthdayExtras({ people, stage }: { people: BirthdayPerson[]; st
       {extras.has("rabbit") && <Rabbits count={stage ? 4 : 3} />}
       {extras.has("hocho") && <Hochos count={stage ? 14 : 8} />}
       {extras.has("jelly") && <Mazayongs stage={stage} />}
+      {extras.has("stat") && <Stats count={stage ? 4 : 3} />}
       {extras.has("lifter") && <span className="ssn-lifter" style={{ backgroundImage: LIFTER }} aria-hidden />}
       {extras.has("puppet") && <span className="ssn-puppet" style={{ backgroundImage: PUPPET }} aria-hidden />}
     </>
