@@ -114,13 +114,14 @@ export const GIRAFFE = svg(
     tuft(116, 1.6),
 );
 
-// 바나나: 초승달 모양, 꼭지와 끝은 갈색.
+// 바나나: 통통한 초승달 모양, 꼭지와 끝은 갈색.
 export const BANANA = svg(
   "0 0 40 40",
-  `<path d='M9 9 Q5 27 21 34 Q31 38 36 32 Q26 32 19 26 Q12 19 13 9 Z' fill='#f6d34a' stroke='${INK}' stroke-width='2.2' stroke-linejoin='round'/>` +
-    `<path d='M11 14 Q12 26 24 31' stroke='#d9a92c' stroke-width='1.8' fill='none' stroke-linecap='round'/>` +
-    `<path d='M9 9 L8 4 L13 4 L13 9 Z' fill='#8a6a48' stroke='${INK}' stroke-width='1.8' stroke-linejoin='round'/>` +
-    `<circle cx='35.5' cy='32' r='1.6' fill='#6b5036'/>`,
+  `<path d='M8 9 Q1 31 20 37 Q32 40 37.5 31 Q27 29.5 22.5 24 Q18.5 18 19.5 9 Z' fill='#f6d34a' stroke='${INK}' stroke-width='2.2' stroke-linejoin='round'/>` +
+    `<path d='M12 15 Q12 29 26 33.5' stroke='#d9a92c' stroke-width='2' fill='none' stroke-linecap='round'/>` +
+    `<path d='M15 13 Q16 22 21 27' stroke='#fff3b0' stroke-width='1.6' fill='none' stroke-linecap='round'/>` +
+    `<path d='M9 9 L9 4 L16 4 L18.5 9 Z' fill='#8a6a48' stroke='${INK}' stroke-width='1.8' stroke-linejoin='round'/>` +
+    `<circle cx='37' cy='31' r='1.8' fill='#6b5036'/>`,
 );
 
 // 토끼: 오른쪽을 보고 깡총 뛴다(몸 전체가 오르내리고, 그림자가 줄었다 커진다).
@@ -318,6 +319,65 @@ function Hochos({ count }: { count: number }) {
   );
 }
 
+const MAZAYONG = "url(/bday/jiyun-mazayong.png)";
+/** 마자용(슬랙 이모지 그림): 아래 줄에 여러 마리가 제각각 흔들리고, 위에서도 몇 마리가 돌며 떨어진다. */
+function Mazayongs({ stage }: { stage: boolean }) {
+  const row = useMemo(
+    () =>
+      Array.from({ length: stage ? 9 : 6 }, (_, i) => ({
+        left: `${(i / ((stage ? 9 : 6) - 1)) * 90 + ((i * 13) % 5) - 2}%`,
+        size: 56 + ((i * 17) % 34),
+        duration: 1.1 + ((i * 3) % 5) * 0.15,
+        delay: -((i * 0.37) % 1.4),
+      })),
+    [stage],
+  );
+  const falling = useMemo(
+    () =>
+      Array.from({ length: stage ? 10 : 6 }, (_, i) => ({
+        left: `${(i * 37 + 9) % 92}%`,
+        size: 34 + ((i * 11) % 22),
+        duration: 9 + ((i * 5) % 7),
+        delay: -((i * 2.3) % 14),
+      })),
+    [stage],
+  );
+  return (
+    <div aria-hidden>
+      {falling.map((p, i) => (
+        <span
+          key={`f${i}`}
+          className="ssn-banana"
+          style={{
+            left: p.left,
+            width: p.size,
+            height: p.size,
+            backgroundImage: MAZAYONG,
+            animationDuration: `${p.duration}s, ${p.duration / 3}s`,
+            animationDelay: `${p.delay}s, ${p.delay}s`,
+          }}
+        />
+      ))}
+      {row.map((p, i) => (
+        <span
+          key={`r${i}`}
+          className="ssn-jelly"
+          style={{
+            left: p.left,
+            right: "auto",
+            width: p.size,
+            height: p.size,
+            backgroundImage: MAZAYONG,
+            animationDuration: `${p.duration}s`,
+            animationDelay: `${p.delay}s`,
+            scale: i % 2 ? "-1 1" : undefined,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** 토끼들이 화면 아래를 깡총깡총 오간다(끝에 닿으면 돌아선다). */
 function Rabbits({ count }: { count: number }) {
   const items = useMemo(
@@ -358,7 +418,7 @@ export function BirthdayExtras({ people, stage }: { people: BirthdayPerson[]; st
       {extras.has("banana") && <Bananas count={stage ? 14 : 8} />}
       {extras.has("rabbit") && <Rabbits count={stage ? 4 : 3} />}
       {extras.has("hocho") && <Hochos count={stage ? 14 : 8} />}
-      {extras.has("jelly") && <span className="ssn-jelly" style={{ backgroundImage: "url(/bday/jiyun-mazayong.png)" }} aria-hidden />}
+      {extras.has("jelly") && <Mazayongs stage={stage} />}
       {extras.has("puppet") && <span className="ssn-puppet" style={{ backgroundImage: PUPPET }} aria-hidden />}
     </>
   );
