@@ -161,6 +161,14 @@ export function TreePage() {
   return (
     <AppShell role={me.role} current="hr">
       <main className="tree-page">
+        <Link
+          to={`/hr/people/${tree.owner.notionPageId}`}
+          className="tree-scene__back"
+          aria-label={`${tree.owner.name} 프로필로 돌아가기`}
+        >
+          <ChevronLeftIcon size={20} aria-hidden />
+          뒤로가기
+        </Link>
         <div
           ref={sceneRef}
           className={`tree-scene${placing ? " tree-scene--placing" : ""}`}
@@ -169,15 +177,6 @@ export function TreePage() {
           aria-label={placing ? "트리에서 달 자리 고르기" : undefined}
         >
           <TreeScene />
-          <Link
-            to={`/hr/people/${tree.owner.notionPageId}`}
-            className="tree-scene__back"
-            aria-label={`${tree.owner.name} 프로필로 돌아가기`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ChevronLeftIcon size={20} aria-hidden />
-            뒤로가기
-          </Link>
           <header className="tree-scene__head">
             <Link to={`/hr/people/${tree.owner.notionPageId}`} className="tree-scene__name">
               {tree.owner.name}의 트리
@@ -319,7 +318,7 @@ function Composer({
   const ready = draft.body.trim().length > 0;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="tree-dialog sm:max-w-[460px]">
+      <DialogContent className="tree-dialog w-full sm:max-w-[460px]">
         <DialogTitle className="tree-dialog__title">{ownerName}님에게 편지</DialogTitle>
         <div className="tree-papers" role="radiogroup" aria-label="편지지">
           {PAPERS.map((p) => (
@@ -336,7 +335,7 @@ function Composer({
             </button>
           ))}
         </div>
-        <Paper paper={draft.paper} className="tree-paper--large">
+        <Paper paper={draft.paper} className="tree-paper--large tree-paper--compose">
           <textarea
             className="tree-pen tree-paper__input"
             value={draft.body}
