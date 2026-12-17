@@ -21,7 +21,8 @@ export const GET = withApiHandler(async (_req, { member, requestId }) => {
     prisma.appSetting.findUnique({ where: { key: OVERRIDE } }),
     prisma.peopleDirectory.findUnique({ where: { claimedByMemberId: member.id }, select: { cohortNormalized: true } }),
   ]);
-  const born = visibleBirthdays(all, mine?.cohortNormalized ?? null);
+  // 마스터 계정은 19기로 본다(Jay 2026-12-17). 특정 회원으로 볼 땐 그 회원의 기수.
+  const born = visibleBirthdays(all, mine?.cohortNormalized ?? (member.master ? "19" : null));
   const override = setting?.data as { date?: string; notionPageId?: string; name?: string } | undefined;
   const forced =
     override?.date === kstToday() && override.notionPageId && override.name
