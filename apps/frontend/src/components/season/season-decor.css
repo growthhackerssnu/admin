@@ -16,8 +16,8 @@
 @keyframes ssn-fall { to { transform: translateY(calc(100vh + 48px)) rotate(320deg); } }
 @keyframes ssn-sway { from { margin-left: -18px; } to { margin-left: 18px; } }
 
-/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·농구하는 땃쥐(성민준)·기린(여재욱)·바나나(양기서)·토끼(최한결)·마자용(박지윤)·나무 인형(송태수)·칼(김민주). */
-.ssn-dragon, .ssn-sloth, .ssn-shrew, .ssn-giraffe, .ssn-banana, .ssn-rabbit, .ssn-jelly, .ssn-puppet { position: absolute; background: no-repeat center / contain; }
+/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·농구하는 땃쥐(성민준)·기린(여재욱)·바나나(양기서)·토끼(최한결)·마자용(박지윤)·나무 인형(송태수)·칼(김민주)·역도 선수(한지원). */
+.ssn-dragon, .ssn-sloth, .ssn-shrew, .ssn-giraffe, .ssn-banana, .ssn-rabbit, .ssn-jelly, .ssn-puppet, .ssn-lifter { position: absolute; background: no-repeat center / contain; }
 .ssn-dragon {
   left: -220px;
   animation-name: ssn-fly, ssn-bob;
@@ -82,6 +82,10 @@
 /* 나무 인형: 왼쪽 아래에 선다(코는 SVG 안). */
 .ssn-puppet { left: 12px; bottom: 0; width: 100px; height: 110px; }
 .ssn--stage .ssn-puppet { width: 130px; height: 143px; }
+
+/* 역도 선수(한지원): 오른쪽 아래에 선다(들어 올리는 건 SVG 안). */
+.ssn-lifter { right: 16px; bottom: 0; width: 110px; height: 128px; }
+.ssn--stage .ssn-lifter { width: 145px; height: 169px; }
 
 .ssn-giraffe { left: 8px; bottom: 0; width: 104px; height: 128px; }
 .ssn-giraffe--rev { left: auto; right: 8px; scale: -1 1; }
