@@ -6,8 +6,9 @@ import type { BirthdayPerson } from "@/components/ui/birthday-hat";
 //   성민준: 아래를 오가며 농구공을 튀기는 땃쥐   여재욱: 아래에서 풀을 뜯어 먹는 기린
 //   양기서: 빙글빙글 떨어지는 바나나   최한결: 아래를 깡총깡총 오가는 토끼
 //   박지윤: 오른쪽 아래에서 오뚝이처럼 흔들리는 보라 젤리   송태수: 왼쪽 아래에서 코가 자랐다 줄었다 하는 나무 인형
+//   김민주: 빙글빙글 떨어지는 칼(슬랙 :hocho: 🔪 이모지 글자)
 // 그림은 굵은 검은 테두리의 카툰체(나무늘보 레퍼런스에 맞춤). 몸의 움직임은 SVG 안의 SMIL이라 배경 그림으로도 돈다.
-type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet";
+type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet" | "hocho";
 export const BIRTHDAY_EXTRA: Record<string, Extra> = {
   조용은: "dragon",
   이예성: "sloth",
@@ -17,6 +18,7 @@ export const BIRTHDAY_EXTRA: Record<string, Extra> = {
   최한결: "rabbit",
   박지윤: "jelly",
   송태수: "puppet",
+  김민주: "hocho",
 };
 
 const INK = "#2b2522";
@@ -301,6 +303,38 @@ function Bananas({ count }: { count: number }) {
   );
 }
 
+/** 칼(🔪)이 빙글빙글 돌며 떨어진다. 바나나와 같은 움직임. */
+function Hochos({ count }: { count: number }) {
+  const items = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        left: `${(i * 53 + 11) % 94}%`,
+        size: 26 + ((i * 7) % 14),
+        duration: 8 + ((i * 5) % 7),
+        delay: -((i * 2.9) % 13),
+      })),
+    [count],
+  );
+  return (
+    <div aria-hidden>
+      {items.map((p, i) => (
+        <span
+          key={i}
+          className="ssn-banana ssn-hocho"
+          style={{
+            left: p.left,
+            fontSize: p.size,
+            animationDuration: `${p.duration}s, ${p.duration / 3}s`,
+            animationDelay: `${p.delay}s, ${p.delay}s`,
+          }}
+        >
+          🔪
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** 토끼들이 화면 아래를 깡총깡총 오간다(끝에 닿으면 돌아선다). */
 function Rabbits({ count }: { count: number }) {
   const items = useMemo(
@@ -340,6 +374,7 @@ export function BirthdayExtras({ people, stage }: { people: BirthdayPerson[]; st
       {extras.has("shrew") && <Shrews count={stage ? 4 : 3} />}
       {extras.has("banana") && <Bananas count={stage ? 14 : 8} />}
       {extras.has("rabbit") && <Rabbits count={stage ? 4 : 3} />}
+      {extras.has("hocho") && <Hochos count={stage ? 14 : 8} />}
       {extras.has("jelly") && <span className="ssn-jelly" style={{ backgroundImage: JELLY }} aria-hidden />}
       {extras.has("puppet") && <span className="ssn-puppet" style={{ backgroundImage: PUPPET }} aria-hidden />}
     </>
