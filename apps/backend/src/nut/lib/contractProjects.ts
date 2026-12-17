@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getWhitepaperList, type WhitepaperSummary } from "@/hr/lib/whitepapers";
+import { getAllWhitepapers, type WhitepaperSummary } from "@/hr/lib/whitepapers";
 import type { ContractStatus, ContractType } from "./contracts";
 import { ApiError } from "./errors";
 
@@ -148,7 +148,8 @@ export async function periodProjects(periodId: string) {
         })
       : Promise.resolve([]),
     // 백서 목록은 캐시를 읽는다. Notion이 안 되면 분기 표기·인원 없이 보여준다.
-    getWhitepaperList().catch((error) => {
+    // 무산 프로젝트도 프로젝트 상세(예산 현황)가 찾을 수 있게 전체 목록을 쓴다. 프로젝트 탭은 화면에서 뺀다.
+    getAllWhitepapers().catch((error) => {
       console.error("[nut] 백서 목록을 읽지 못했습니다", error);
       return [];
     }),

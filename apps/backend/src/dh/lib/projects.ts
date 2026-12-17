@@ -349,7 +349,8 @@ export async function cancelledProjectPages(): Promise<Set<string>> {
 }
 
 /**
- * 무산 처리·되돌리기. 무산을 풀면 상태를 비운다(예전 값을 모르니 '상태 모름' = 진행으로 본다).
+ * 무산 처리·되돌리기. 무산 프로젝트는 상세 페이지(주소) 말고는 어디에도 보이지 않는다(getWhitepaperList).
+ * 무산을 풀면 상태를 비운다(예전 값을 모르니 '상태 모름' = 진행으로 본다).
  * 권한은 프로젝트를 만드는 사람과 같다(관리자·대외협력 팀장): 수주 목표·홈페이지 숫자·NUT에 걸린다.
  */
 export async function setProjectCancelled(notionPageId: string, cancelled: boolean, actor: Actor) {
@@ -360,10 +361,15 @@ export async function setProjectCancelled(notionPageId: string, cancelled: boole
   const row = await prisma.pastProject.findFirst({ where: { notionPageId: { in: [notionPageId, dashed] } }, select: { id: true, status: true } });
   if (!row) throw new ApiError("NOT_FOUND", "대협 프로젝트 행이 없어 무산 처리할 수 없습니다.");
   if ((row.status === "cancelled") === cancelled) return;
-  await prisma.pastProject.update({
-    where: { id: row.id },
-    data: { status: cancelled ? "cancelled" : null, updatedById: actor.id, version: { increment: 1 } },
-  });
+  // NUT 금액(계약)도 같이 취소한다: 무산 프로젝트는 프로젝트 탭에서 빠지니 총무가 따로 정리할 곳이 없다.
+  // 무산을 풀면 프로젝트 상태 '모름'에 맞는 계약 상태(진행)로 돌린다.
+  await prisma.$transaction([
+    prisma.pastProject.update({
+      where: { id: row.id },
+      data: { status: cancelled ? "cancelled" : null, updatedById: actor.id, version: { increment: 1 } },
+    }),
+    prisma.nutProjectContract.updateMany({ where: { pastProjectId: row.id }, data: { status: cancelled ? "cancelled" : "active" } }),
+  ]);
 }
 
 // 만들기는 대협 경로와 같은 권한(관리자·대외협력 팀장)이다 — 경로가 하나이니 권한도 하나.

@@ -140,7 +140,7 @@ function Palette({ go, icons, onPickApp, ...access }: Props & { go: (path: strin
         ? import("@/nut/api")
             .then(({ contractApi }) => contractApi.projects(""))
             .then((list) =>
-              list.map((p) => ({ key: p.id, label: p.company, sub: p.label, path: `/nut/budget?tab=contracts&project=${encodeURIComponent(p.id)}` })),
+              list.filter((p) => p.status !== "cancelled").map((p) => ({ key: p.id, label: p.company, sub: p.label, path: `/nut/budget?tab=contracts&project=${encodeURIComponent(p.id)}` })),
             )
             .catch(none)
         : none(),
