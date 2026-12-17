@@ -1568,8 +1568,9 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                                   depth: 2,
                                   name: (
                                     <>
-                                      {dummy.name}
-                                      <WorkspaceStatus>더미</WorkspaceStatus>
+                                      {/* 칩이 '더미'라고 하니 이름 끝의 '(더미)'는 뗀다. */}
+                                      {dummy.name.replace(/\s*\(더미\)\s*$/, "")}
+                                      <WorkspaceStatus className="ml-2">더미</WorkspaceStatus>
                                     </>
                                   ),
                                   budget: dummy.amount,
