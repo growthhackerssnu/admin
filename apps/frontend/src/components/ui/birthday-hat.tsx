@@ -8,12 +8,35 @@ import "./birthday-hat.css";
 
 export type BirthdayPerson = { notionPageId: string; name: string; photo: string | null };
 
+// 받은 목록을 날짜와 함께 이 브라우저에 둔다. 다음에 열 때 받기 전부터 오늘 목록으로 그려서,
+// 생일인 날 크리스마스 같은 다른 테마가 잠깐 보였다가 바뀌지 않게(lib/season.ts).
+const CACHE_KEY = "gh-birthdays";
+const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+
+/** 이 브라우저에 오늘 날짜로 받아 둔 생일자 목록. 없거나 다른 날 것이면 null. */
+export function cachedBirthdayPeople(): BirthdayPerson[] | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    const saved = raw ? (JSON.parse(raw) as { date?: string; people?: BirthdayPerson[] }) : null;
+    return saved?.date === kstToday() && Array.isArray(saved.people) ? saved.people : null;
+  } catch {
+    return null;
+  }
+}
+function saveBirthdayPeople(people: BirthdayPerson[]) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ date: kstToday(), people }));
+  } catch {
+    // 저장이 막혀도 이번 화면엔 그대로 쓴다.
+  }
+}
+
 // 받은 생일자 목록과 받은 시각. 10분이 지나면 다시 받는다(마스터가 생일 지정을 켜고 끈 게 다른 화면에도 반영되게).
 // 바뀌면 모자를 쓴 사진·생일 테마(lib/season.ts)가 함께 다시 그려진다.
 const TTL = 10 * 60 * 1000;
 let birthdays: Promise<BirthdayPerson[]> | null = null;
 let fetchedAt = 0;
-let current: BirthdayPerson[] = [];
+let current: BirthdayPerson[] = (typeof window !== "undefined" && cachedBirthdayPeople()) || [];
 const listeners = new Set<() => void>();
 
 /** 오늘 생일인 사람들. 받은 지 10분이 안 됐으면 받아 둔 걸 쓴다. 생일 테마(lib/season.ts)도 쓴다. */
@@ -33,6 +56,7 @@ export function loadBirthdayPeople(): Promise<BirthdayPerson[]> {
       if (!res.ok) return current;
       const json = (await res.json()) as { data?: BirthdayPerson[] };
       const next = json.data ?? [];
+      saveBirthdayPeople(next);
       // 사람이 바뀌었을 때만 새 배열로 바꾸고 알린다(그대로면 다시 그리지 않는다).
       if (next.map((p) => p.notionPageId).join() !== current.map((p) => p.notionPageId).join()) {
         current = next;

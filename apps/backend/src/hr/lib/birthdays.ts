@@ -1,5 +1,6 @@
 // 오늘(한국 시간) 생일인 acting 회원. 생일은 Notion People "생일"(date)에만 있다(DB엔 저장하지 않는다).
 // 사이드바·목록의 사진에 파티 모자를 씌우는 데만 쓴다 — 날짜(연도)는 내보내지 않는다.
+// 19기는 졸업(alumni)한 뒤에도 생일 테마가 켜진다. 그때는 19기에게만 보인다(onlyCohort, Jay 2026-12-17).
 import { prisma } from "@/lib/prisma";
 import { memoryGet, memorySet } from "./memoryCache";
 import { callNotionRateLimited, getNotionClient } from "./notion";
@@ -14,7 +15,15 @@ export const isBirthday = (date: string, now: Date) => date.slice(5, 10) === kst
 
 const norm = (id: string) => id.replace(/-/g, "");
 
-export type BirthdayPerson = { notionPageId: string; name: string };
+/** 졸업한 뒤에도 생일을 챙기는 기수. 그 기수 회원에게만 보인다. */
+export const ALUMNI_BIRTHDAY_COHORTS = ["19"];
+
+/** onlyCohort가 있으면 그 기수 회원에게만 보인다(졸업한 19기). */
+export type BirthdayPerson = { notionPageId: string; name: string; onlyCohort?: string };
+
+/** 이 기수(모르면 null)의 회원에게 보일 생일자. */
+export const visibleBirthdays = <P extends BirthdayPerson>(people: P[], viewerCohort: string | null) =>
+  people.filter((p) => !p.onlyCohort || p.onlyCohort === viewerCohort);
 
 export async function todaysBirthdays(now = new Date()): Promise<BirthdayPerson[]> {
   const key = `birthdays:${kstMonthDay(now)}`;
@@ -46,13 +55,19 @@ export async function todaysBirthdays(now = new Date()): Promise<BirthdayPerson[
     cursor = page.has_more ? (page.next_cursor ?? undefined) : undefined;
   } while (cursor);
 
-  // acting 회원(가입 때 인증한 그핵드인 페이지)만.
-  const acting = await prisma.member.findMany({
-    where: { role: "acting", active: true, claimedPersonEntry: { isNot: null } },
-    select: { claimedPersonEntry: { select: { notionPageId: true } } },
+  // acting 회원(가입 때 인증한 그핵드인 페이지)만. 졸업한 19기(alumni)는 19기에게만 보이게 표시해 둔다.
+  const members = await prisma.member.findMany({
+    where: { role: { in: ["acting", "alumni"] }, active: true, claimedPersonEntry: { isNot: null } },
+    select: { role: true, claimedPersonEntry: { select: { notionPageId: true, cohortNormalized: true } } },
   });
-  const actingIds = new Set(acting.map((m) => norm(m.claimedPersonEntry!.notionPageId)));
-  const result = born.filter((p) => actingIds.has(norm(p.notionPageId)));
+  const byPage = new Map(members.map((m) => [norm(m.claimedPersonEntry!.notionPageId), m]));
+  const result: BirthdayPerson[] = [];
+  for (const p of born) {
+    const m = byPage.get(norm(p.notionPageId));
+    if (m?.role === "acting") result.push(p);
+    else if (m && ALUMNI_BIRTHDAY_COHORTS.includes(m.claimedPersonEntry!.cohortNormalized))
+      result.push({ ...p, onlyCohort: m.claimedPersonEntry!.cohortNormalized });
+  }
   memorySet(key, result);
   return result;
 }
