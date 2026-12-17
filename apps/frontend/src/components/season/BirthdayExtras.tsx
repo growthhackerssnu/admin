@@ -4,9 +4,20 @@ import type { BirthdayPerson } from "@/components/ui/birthday-hat";
 // 생일 테마에서 그날 생일인 사람마다 덧붙는 장식(이름으로 고른다). 모양·움직임은 season-decor.css의 "생일 덧붙임".
 //   조용은: 하늘을 나는 용   이예성: 통나무째 자면서 떨어지는 나무늘보
 //   성민준: 아래를 오가며 농구공을 튀기는 땃쥐   여재욱: 아래에서 풀을 뜯어 먹는 기린
+//   양기서: 빙글빙글 떨어지는 바나나   최한결: 아래를 깡총깡총 오가는 토끼
+//   박지윤: 오른쪽 아래에서 오뚝이처럼 흔들리는 보라 젤리   송태수: 왼쪽 아래에서 코가 자랐다 줄었다 하는 나무 인형
 // 그림은 굵은 검은 테두리의 카툰체(나무늘보 레퍼런스에 맞춤). 몸의 움직임은 SVG 안의 SMIL이라 배경 그림으로도 돈다.
-type Extra = "dragon" | "sloth" | "shrew" | "giraffe";
-export const BIRTHDAY_EXTRA: Record<string, Extra> = { 조용은: "dragon", 이예성: "sloth", 성민준: "shrew", 여재욱: "giraffe" };
+type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet";
+export const BIRTHDAY_EXTRA: Record<string, Extra> = {
+  조용은: "dragon",
+  이예성: "sloth",
+  성민준: "shrew",
+  여재욱: "giraffe",
+  양기서: "banana",
+  최한결: "rabbit",
+  박지윤: "jelly",
+  송태수: "puppet",
+};
 
 const INK = "#2b2522";
 const url = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
@@ -101,6 +112,79 @@ export const GIRAFFE = svg(
     tuft(116, 1.6),
 );
 
+// 바나나: 초승달 모양, 꼭지와 끝은 갈색.
+export const BANANA = svg(
+  "0 0 40 40",
+  `<path d='M9 9 Q5 27 21 34 Q31 38 36 32 Q26 32 19 26 Q12 19 13 9 Z' fill='#f6d34a' stroke='${INK}' stroke-width='2.2' stroke-linejoin='round'/>` +
+    `<path d='M11 14 Q12 26 24 31' stroke='#d9a92c' stroke-width='1.8' fill='none' stroke-linecap='round'/>` +
+    `<path d='M9 9 L8 4 L13 4 L13 9 Z' fill='#8a6a48' stroke='${INK}' stroke-width='1.8' stroke-linejoin='round'/>` +
+    `<circle cx='35.5' cy='32' r='1.6' fill='#6b5036'/>`,
+);
+
+// 토끼: 오른쪽을 보고 깡총 뛴다(몸 전체가 오르내리고, 그림자가 줄었다 커진다).
+const HOP = `dur='.62s' repeatCount='indefinite' calcMode='spline' keyTimes='0;.5;1' keySplines='0 0 .5 1;.5 0 1 1'`;
+const PINK = "#f4a7b5";
+export const RABBIT = svg(
+  "0 0 60 64",
+  `<ellipse cx='30' cy='61' rx='16' ry='2.4' fill='${INK}' opacity='.18'><animate attributeName='rx' ${HOP} values='16;10;16'/></ellipse>` +
+    `<g><animateTransform attributeName='transform' type='translate' ${HOP} values='0 0;0 -12;0 0'/>` +
+    `<circle cx='10' cy='42' r='5' fill='#fbf7f0' stroke='${INK}' stroke-width='2'/>` +
+    `<ellipse cx='26' cy='46' rx='16' ry='12' fill='#fbf7f0' stroke='${INK}' stroke-width='2.2'/>` +
+    `<ellipse cx='23' cy='56' rx='9' ry='3.5' fill='#fbf7f0' stroke='${INK}' stroke-width='2'/>` +
+    `<ellipse cx='40' cy='56' rx='4' ry='3' fill='#fbf7f0' stroke='${INK}' stroke-width='2'/>` +
+    `<ellipse cx='37' cy='17' rx='4.2' ry='11' fill='#fbf7f0' stroke='${INK}' stroke-width='2' transform='rotate(-16 37 17)'/>` +
+    `<ellipse cx='37' cy='18' rx='1.8' ry='7' fill='${PINK}' transform='rotate(-16 37 18)'/>` +
+    `<ellipse cx='45' cy='17' rx='4.2' ry='11' fill='#fbf7f0' stroke='${INK}' stroke-width='2' transform='rotate(12 45 17)'/>` +
+    `<ellipse cx='45' cy='18' rx='1.8' ry='7' fill='${PINK}' transform='rotate(12 45 18)'/>` +
+    `<circle cx='42' cy='36' r='10.5' fill='#fbf7f0' stroke='${INK}' stroke-width='2.2'/>` +
+    `<circle cx='45.5' cy='34' r='1.7' fill='${INK}'/><circle cx='52' cy='37.5' r='1.5' fill='${PINK}' stroke='${INK}' stroke-width='.8'/>` +
+    `<circle cx='45' cy='40' r='2.3' fill='${PINK}' opacity='.7'/>` +
+    `<path d='M50 39.5 q-1.5 2 -3 1' stroke='${INK}' stroke-width='1.1' fill='none' stroke-linecap='round'/>` +
+    `</g>`,
+);
+
+// 보라 젤리: 아래가 둥근 오뚝이 몸, 웃는 눈, 머리에 새싹. 짧은 팔을 번갈아 흔든다. 몸 전체의 흔들림은 CSS.
+const wave2 = (cx: number, cy: number, from: number, to: number) =>
+  `<animateTransform attributeName='transform' type='rotate' dur='.9s' repeatCount='indefinite' values='${from} ${cx} ${cy};${to} ${cx} ${cy};${from} ${cx} ${cy}'/>`;
+export const JELLY = svg(
+  "0 0 72 90",
+  `<g>${wave2(14, 52, 0, 30)}<path d='M14 52 Q4 48 3 40' stroke='${INK}' stroke-width='7' fill='none' stroke-linecap='round'/><path d='M14 52 Q4 48 3 40' stroke='#a993ec' stroke-width='3.6' fill='none' stroke-linecap='round'/></g>` +
+    `<g>${wave2(58, 52, 0, -30)}<path d='M58 52 Q68 48 69 40' stroke='${INK}' stroke-width='7' fill='none' stroke-linecap='round'/><path d='M58 52 Q68 48 69 40' stroke='#a993ec' stroke-width='3.6' fill='none' stroke-linecap='round'/></g>` +
+    `<path d='M36 10 C53 10 58 32 60 50 C63 72 53 87 36 87 C19 87 9 72 12 50 C14 32 19 10 36 10 Z' fill='#b9a6f2' stroke='${INK}' stroke-width='2.6'/>` +
+    `<ellipse cx='36' cy='65' rx='16' ry='15' fill='#e6deff'/>` +
+    `<path d='M24 22 Q26 17 30 16' stroke='#fff' stroke-width='2.4' fill='none' stroke-linecap='round' opacity='.8'/>` +
+    `<path d='M25 38 q4 -4.5 8 0 M39 38 q4 -4.5 8 0' stroke='${INK}' stroke-width='2.2' fill='none' stroke-linecap='round'/>` +
+    `<path d='M31 46 q5 5 10 0' stroke='${INK}' stroke-width='2' fill='#e8796b' stroke-linejoin='round'/>` +
+    `<ellipse cx='23' cy='45' rx='3.5' ry='2.2' fill='#f4a7b5'/><ellipse cx='49' cy='45' rx='3.5' ry='2.2' fill='#f4a7b5'/>` +
+    `<path d='M36 10 Q36 5 36 3' stroke='${INK}' stroke-width='1.8' stroke-linecap='round'/>` +
+    `<path d='M36 4 Q29 -1 26 4 Q31 7 36 4 Z M36 4 Q43 -1 46 4 Q41 7 36 4 Z' fill='#6bcb77' stroke='${INK}' stroke-width='1.4' stroke-linejoin='round'/>`,
+);
+
+// 나무 인형: 오른쪽을 보고 선 관절 인형(초록 고깔모자, 줄무늬 셔츠). 코가 길어졌다 줄어들고, 길 때 끝에 잎이 돋는다.
+const NOSE_S = "M54 30 L60 31.5 L54 33.5 Z";
+const NOSE_L = "M54 30 L90 31.5 L54 33.5 Z";
+const NOSE_T = `dur='6s' repeatCount='indefinite' keyTimes='0;.35;.5;.85;1'`;
+const WOOD = "#e2a86e";
+export const PUPPET = svg(
+  "0 0 100 110",
+  `<rect x='34' y='80' width='7' height='22' rx='3' fill='${WOOD}' stroke='${INK}' stroke-width='2'/><rect x='46' y='80' width='7' height='22' rx='3' fill='${WOOD}' stroke='${INK}' stroke-width='2'/>` +
+    `<ellipse cx='37' cy='104' rx='7' ry='3.5' fill='#5a3d2b' stroke='${INK}' stroke-width='1.8'/><ellipse cx='52' cy='104' rx='7' ry='3.5' fill='#5a3d2b' stroke='${INK}' stroke-width='1.8'/>` +
+    `<rect x='31' y='68' width='26' height='16' rx='3' fill='#8a5a3b' stroke='${INK}' stroke-width='2'/>` +
+    `<rect x='30' y='45' width='28' height='27' rx='7' fill='#fff' stroke='${INK}' stroke-width='2.2'/>` +
+    `<path d='M31 53 h26 M31 60 h26 M31 67 h26' stroke='#5b8fd9' stroke-width='2.4'/>` +
+    `<rect x='22' y='48' width='7' height='24' rx='3' fill='${WOOD}' stroke='${INK}' stroke-width='2'/><circle cx='25.5' cy='60' r='1.6' fill='${INK}'/>` +
+    `<path d='M58 50 L67 60 L60 68' stroke='${INK}' stroke-width='8' fill='none' stroke-linecap='round' stroke-linejoin='round'/><path d='M58 50 L67 60 L60 68' stroke='${WOOD}' stroke-width='4.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/><circle cx='67' cy='60' r='1.6' fill='${INK}'/>` +
+    `<rect x='39' y='40' width='10' height='7' fill='${WOOD}' stroke='${INK}' stroke-width='2'/>` +
+    `<circle cx='44' cy='29' r='13' fill='${WOOD}' stroke='${INK}' stroke-width='2.4'/>` +
+    `<path d='M36 33 q2 3 0 6 M50 20 q3 1 4 4' stroke='#b9824c' stroke-width='1.3' fill='none' stroke-linecap='round'/>` +
+    `<path d='M30 24 Q38 4 64 6 Q54 12 57 21 Q44 16 30 24 Z' fill='#4f9a5a' stroke='${INK}' stroke-width='2.2' stroke-linejoin='round'/><circle cx='64' cy='6' r='3' fill='#e8796b' stroke='${INK}' stroke-width='1.6'/>` +
+    `<circle cx='49' cy='26' r='1.9' fill='${INK}'/><path d='M46 22 q3 -1.5 5 0' stroke='${INK}' stroke-width='1.3' fill='none' stroke-linecap='round'/>` +
+    `<circle cx='47' cy='35' r='2.6' fill='#e8796b' opacity='.75'/><path d='M43 38 q4 3 8 0' stroke='${INK}' stroke-width='1.6' fill='none' stroke-linecap='round'/>` +
+    `<path d='${NOSE_S}' fill='${WOOD}' stroke='${INK}' stroke-width='1.8' stroke-linejoin='round'><animate attributeName='d' ${NOSE_T} values='${NOSE_S};${NOSE_S};${NOSE_L};${NOSE_L};${NOSE_S}'/></path>` +
+    `<g opacity='0'><animate attributeName='opacity' ${NOSE_T} values='0;0;1;1;0'/><animateTransform attributeName='transform' type='translate' ${NOSE_T} values='0 0;0 0;30 0;30 0;0 0'/>` +
+    `<path d='M58 31 Q57 25 61 22 Q63 27 58 31 Z' fill='#6bcb77' stroke='${INK}' stroke-width='1.3' stroke-linejoin='round'/></g>`,
+);
+
 /** 용들이 화면을 가로질러 난다(반은 왼쪽으로). 높이·속도는 처음 한 번만 정한다. */
 function Dragons({ count }: { count: number }) {
   const items = useMemo(
@@ -185,6 +269,57 @@ function Shrews({ count }: { count: number }) {
   );
 }
 
+/** 바나나가 빙글빙글 돌며 떨어진다. */
+function Bananas({ count }: { count: number }) {
+  const items = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        left: `${(i * 47 + 5) % 94}%`,
+        size: 30 + ((i * 7) % 16),
+        duration: 9 + ((i * 5) % 7),
+        delay: -((i * 2.7) % 14),
+      })),
+    [count],
+  );
+  return (
+    <div aria-hidden>
+      {items.map((p, i) => (
+        <span
+          key={i}
+          className="ssn-banana"
+          style={{
+            left: p.left,
+            width: p.size,
+            height: p.size,
+            backgroundImage: BANANA,
+            animationDuration: `${p.duration}s, ${p.duration / 3}s`,
+            animationDelay: `${p.delay}s, ${p.delay}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** 토끼들이 화면 아래를 깡총깡총 오간다(끝에 닿으면 돌아선다). */
+function Rabbits({ count }: { count: number }) {
+  const items = useMemo(
+    () => Array.from({ length: count }, (_, i) => ({ duration: 16 + ((i * 6) % 9), delay: -((i * 6.3) % 22) })),
+    [count],
+  );
+  return (
+    <div aria-hidden>
+      {items.map((p, i) => (
+        <span
+          key={i}
+          className="ssn-rabbit"
+          style={{ backgroundImage: RABBIT, animationDuration: `${p.duration}s`, animationDelay: `${p.delay}s` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** 기린: 아래 왼쪽에서 풀을 뜯는다. 첫 화면엔 오른쪽에 한 마리 더(마주 보게). */
 function Giraffes({ stage }: { stage: boolean }) {
   return (
@@ -203,6 +338,10 @@ export function BirthdayExtras({ people, stage }: { people: BirthdayPerson[]; st
       {extras.has("dragon") && <Dragons count={stage ? 5 : 3} />}
       {extras.has("sloth") && <Sloths count={stage ? 9 : 6} />}
       {extras.has("shrew") && <Shrews count={stage ? 4 : 3} />}
+      {extras.has("banana") && <Bananas count={stage ? 14 : 8} />}
+      {extras.has("rabbit") && <Rabbits count={stage ? 4 : 3} />}
+      {extras.has("jelly") && <span className="ssn-jelly" style={{ backgroundImage: JELLY }} aria-hidden />}
+      {extras.has("puppet") && <span className="ssn-puppet" style={{ backgroundImage: PUPPET }} aria-hidden />}
     </>
   );
 }
