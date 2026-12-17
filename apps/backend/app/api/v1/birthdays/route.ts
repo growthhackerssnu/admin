@@ -1,31 +1,34 @@
 import { z } from "zod";
 import { withApiHandler } from "@/hr/lib/apiHandler";
 import { ApiError, successBody } from "@/hr/lib/errors";
-import { todaysBirthdays } from "@/hr/lib/birthdays";
+import { todaysBirthdays, visibleBirthdays } from "@/hr/lib/birthdays";
 import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 import { getPeopleList } from "@/hr/lib/peopleCache";
 import { prisma } from "@/lib/prisma";
 
 // GET /api/v1/birthdays — 오늘(한국 시간) 생일인 acting 회원 [{ notionPageId, name, photo }].
+// 졸업한 19기의 생일은 19기 회원에게만 준다(보는 사람의 그핵드인 기수로 가른다).
 // 사진에 파티 모자를 씌우고, 생일 테마(그날 모두에게 켜진다)가 이름·사진을 띄운다.
 // 마스터가 오늘 누군가의 생일 테마를 켰으면(POST) 그 사람이 맨 앞에 온다.
 const OVERRIDE = "birthday-override";
 const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 const norm = (id: string) => id.replace(/-/g, "");
 
-export const GET = withApiHandler(async (_req, { requestId }) => {
-  const [born, photo, setting] = await Promise.all([
+export const GET = withApiHandler(async (_req, { member, requestId }) => {
+  const [all, photo, setting, mine] = await Promise.all([
     todaysBirthdays(),
     loadPhotoFinder(),
     prisma.appSetting.findUnique({ where: { key: OVERRIDE } }),
+    prisma.peopleDirectory.findUnique({ where: { claimedByMemberId: member.id }, select: { cohortNormalized: true } }),
   ]);
+  const born = visibleBirthdays(all, mine?.cohortNormalized ?? null);
   const override = setting?.data as { date?: string; notionPageId?: string; name?: string } | undefined;
   const forced =
     override?.date === kstToday() && override.notionPageId && override.name
       ? [{ notionPageId: override.notionPageId, name: override.name }]
       : [];
   const people = [...forced, ...born.filter((p) => !forced.some((f) => norm(f.notionPageId) === norm(p.notionPageId)))];
-  return { body: successBody(people.map((p) => ({ ...p, photo: photo(p.notionPageId) ?? null })), requestId) };
+  return { body: successBody(people.map((p) => ({ notionPageId: p.notionPageId, name: p.name, photo: photo(p.notionPageId) ?? null })), requestId) };
 });
 
 // POST /api/v1/birthdays { notionPageId | null } — 마스터 계정만: 오늘 하루 그 사람의 생일 테마를 모두에게 켠다(null이면 끈다).

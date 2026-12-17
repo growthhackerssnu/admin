@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { loadBirthdayPeople, reloadBirthdayPeople, type BirthdayPerson } from "@/components/ui/birthday-hat";
+import { cachedBirthdayPeople, loadBirthdayPeople, reloadBirthdayPeople, type BirthdayPerson } from "@/components/ui/birthday-hat";
 import { applyThemeFavicon } from "./favicon";
 import { reportPref } from "./prefSync";
 
@@ -112,8 +112,11 @@ function savedChoice(): Choice | null {
   }
 }
 
-// 오늘 생일인 사람(서버에서 한 번 받는다). 받기 전엔 없음으로 본다.
-let people: BirthdayPerson[] = [];
+// 오늘 생일인 사람(서버에서 한 번 받는다). 이 브라우저에 오늘 받아 둔 목록이 있으면 그걸로 먼저 그린다.
+// 둘 다 없으면(그날 처음 열 때) 받을 때까지 테마를 미룬다 — 크리스마스가 잠깐 보였다가 생일로 바뀌지 않게.
+const cached = typeof window !== "undefined" ? cachedBirthdayPeople() : null;
+let people: BirthdayPerson[] = cached ?? [];
+let peopleKnown = cached !== null;
 let snapshot: { theme: ThemeId | null; people: BirthdayPerson[] } = { theme: null, people };
 
 // 이 계정에서 한 번이라도 켜진 테마(저절로든 골라서든). 메뉴엔 이것만 보인다(마스터는 전부).
@@ -164,8 +167,17 @@ export function setDecoOverride(state: { choice: { theme: string; on: string } |
   notify();
 }
 
+/** 생일자를 아직 모르면: 오늘 직접 고른 테마만 켜고, 나머지는 받을 때까지 미룬다. */
+function currentTheme(): ThemeId | null {
+  const today = kstDate();
+  const choice = savedChoice();
+  if (peopleKnown) return resolveTheme(today, choice, people.length > 0);
+  if (choice?.on === today && choice.theme !== "birthday") return choice.theme === "off" ? null : choice.theme;
+  return null;
+}
+
 function compute() {
-  const theme = resolveTheme(kstDate(), savedChoice(), people.length > 0);
+  const theme = currentTheme();
   if (theme) markSeen(theme);
   if (theme !== snapshot.theme || people !== snapshot.people) {
     // 탭 아이콘도 테마 색으로(lib/favicon.ts). data-season을 바꾼 뒤 색을 읽어야 해서 다음 틱에.
@@ -216,6 +228,7 @@ function subscribe(onChange: () => void) {
 /** 생일인 사람을 다시 받는다(마스터가 누군가의 생일 테마를 켜거나 끈 뒤). */
 export async function refreshBirthdays() {
   people = await reloadBirthdayPeople();
+  peopleKnown = true;
   notify();
 }
 
@@ -224,8 +237,9 @@ export function useSeason() {
   const state = useSyncExternalStore(subscribe, () => snapshot, () => snapshot);
   useEffect(() => {
     void loadBirthdayPeople().then((list) => {
-      if (list !== people) {
+      if (list !== people || !peopleKnown) {
         people = list;
+        peopleKnown = true;
         notify();
       }
     });
