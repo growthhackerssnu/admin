@@ -6,9 +6,9 @@ import type { BirthdayPerson } from "@/components/ui/birthday-hat";
 //   성민준: 아래를 오가며 농구공을 튀기는 땃쥐   여재욱: 아래에서 풀을 뜯어 먹는 기린
 //   양기서: 빙글빙글 떨어지는 바나나   최한결: 아래를 깡총깡총 오가는 토끼
 //   박지윤: 오른쪽 아래에서 오뚝이처럼 흔들리는 마자용(슬랙 :jiyun-mazayong: 이모지 그림, public/bday)   송태수: 왼쪽 아래에서 코가 자랐다 줄었다 하는 나무 인형
-//   김민주: 빙글빙글 떨어지는 칼(슬랙 :hocho: 🔪 이모지 글자)
+//   김민주: 빙글빙글 떨어지는 칼(슬랙 :hocho: 🔪 이모지 글자)   한지원: 오른쪽 아래에서 바벨을 머리 위로 들어 올리는 역도 선수(여자)
 // 그림은 굵은 검은 테두리의 카툰체(나무늘보 레퍼런스에 맞춤). 몸의 움직임은 SVG 안의 SMIL이라 배경 그림으로도 돈다.
-type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet" | "hocho";
+type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet" | "hocho" | "lifter";
 export const BIRTHDAY_EXTRA: Record<string, Extra> = {
   조용은: "dragon",
   이예성: "sloth",
@@ -19,6 +19,7 @@ export const BIRTHDAY_EXTRA: Record<string, Extra> = {
   박지윤: "jelly",
   송태수: "puppet",
   김민주: "hocho",
+  한지원: "lifter",
 };
 
 const INK = "#2b2522";
@@ -169,6 +170,55 @@ export const PUPPET = svg(
     `<path d='${NOSE_S}' fill='${WOOD}' stroke='${INK}' stroke-width='1.8' stroke-linejoin='round'><animate attributeName='d' ${NOSE_T} values='${NOSE_S};${NOSE_S};${NOSE_L};${NOSE_L};${NOSE_S}'/></path>` +
     `<g opacity='0'><animate attributeName='opacity' ${NOSE_T} values='0;0;1;1;0'/><animateTransform attributeName='transform' type='translate' ${NOSE_T} values='0 0;0 0;30 0;30 0;0 0'/>` +
     `<path d='M58 31 Q57 25 61 22 Q63 27 58 31 Z' fill='#6bcb77' stroke='${INK}' stroke-width='1.3' stroke-linejoin='round'/></g>`,
+);
+
+// 역도 선수(여자): 앞을 보고 서서 바벨을 어깨(랙)에서 머리 위로 들어 올리고, 잠깐 버틴 뒤 내린다.
+// 들고 있는 동안은 눈을 질끈 감는다(><). 빨간 머리띠, 올림머리, 파란 싱글렛, 갈색 벨트.
+const LIFT = `dur='3.4s' repeatCount='indefinite' keyTimes='0;.22;.36;.72;.88;1'`;
+const SKIN = "#f3c9a8";
+const HAIR = "#3b2a22";
+const SUIT = "#5b8fd9";
+const ARM_L_RACK = "M50 60 L37 68 L41 55";
+const ARM_L_UP = "M50 60 L41 36 L41 12";
+const ARM_R_RACK = "M70 60 L83 68 L79 55";
+const ARM_R_UP = "M70 60 L79 36 L79 12";
+const lift = (rack: string, up: string) => `<animate attributeName='d' ${LIFT} values='${rack};${rack};${up};${up};${rack};${rack}'/>`;
+const arm = (rack: string, up: string) =>
+  `<path d='${rack}' stroke='${INK}' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'>${lift(rack, up)}</path>` +
+  `<path d='${rack}' stroke='${SKIN}' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'>${lift(rack, up)}</path>`;
+export const LIFTER = svg(
+  "0 -8 120 140",
+  `<ellipse cx='60' cy='128' rx='30' ry='3' fill='${INK}' opacity='.18'/>` +
+    // 다리(벌리고 선 자세)와 신발
+    `<path d='M53 92 L46 124 M67 92 L74 124' stroke='${INK}' stroke-width='10' stroke-linecap='round'/>` +
+    `<path d='M53 92 L46 124 M67 92 L74 124' stroke='${SKIN}' stroke-width='6' stroke-linecap='round'/>` +
+    `<path d='M38 127 Q39 121 46 121 Q51 122 51 127 Z M69 127 Q69 122 74 121 Q81 121 82 127 Z' fill='#d9453b' stroke='${INK}' stroke-width='1.8' stroke-linejoin='round'/>` +
+    // 몸통: 싱글렛과 벨트
+    `<path d='M50 58 Q60 54 70 58 L69 84 Q72 92 68 98 L52 98 Q48 92 51 84 Z' fill='${SUIT}' stroke='${INK}' stroke-width='2.2' stroke-linejoin='round'/>` +
+    `<path d='M54 58 Q60 64 66 58' stroke='${SKIN}' stroke-width='3' fill='none'/>` +
+    `<rect x='49' y='80' width='22' height='7' rx='2' fill='#8a5a3b' stroke='${INK}' stroke-width='1.8'/><rect x='57' y='81.5' width='6' height='4' fill='#f2c94c'/>` +
+    // 목과 머리
+    `<rect x='56' y='48' width='8' height='9' fill='${SKIN}' stroke='${INK}' stroke-width='1.8'/>` +
+    `<circle cx='60' cy='22' r='5' fill='${HAIR}' stroke='${INK}' stroke-width='1.8'><animate attributeName='cy' ${LIFT} values='22;22;24;24;22;22'/></circle>` +
+    `<circle cx='60' cy='38' r='11' fill='${SKIN}' stroke='${INK}' stroke-width='2.2'/>` +
+    `<path d='M49 37 Q49 26 60 26 Q71 26 71 37 Q66 31 60 31 Q54 31 49 37 Z' fill='${HAIR}' stroke='${INK}' stroke-width='1.6' stroke-linejoin='round'/>` +
+    `<path d='M49.5 33 Q60 27.5 70.5 33' stroke='#d9453b' stroke-width='2.6' fill='none' stroke-linecap='round'/>` +
+    `<circle cx='53.5' cy='42' r='2.2' fill='#e8796b' opacity='.7'/><circle cx='66.5' cy='42' r='2.2' fill='#e8796b' opacity='.7'/>` +
+    `<g><animate attributeName='opacity' ${LIFT} values='1;1;0;0;1;1'/><circle cx='56' cy='38' r='1.5' fill='${INK}'/><circle cx='64' cy='38' r='1.5' fill='${INK}'/>` +
+    `<path d='M57 43.5 q3 2 6 0' stroke='${INK}' stroke-width='1.4' fill='none' stroke-linecap='round'/></g>` +
+    `<g opacity='0'><animate attributeName='opacity' ${LIFT} values='0;0;1;1;0;0'/>` +
+    `<path d='M54 36.5 l2.6 1.6 l-2.6 1.6 M66 36.5 l-2.6 1.6 l2.6 1.6' stroke='${INK}' stroke-width='1.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/>` +
+    `<path d='M56.5 43 h7' stroke='${INK}' stroke-width='1.6' stroke-linecap='round'/>` +
+    `<path d='M73 30 q2 3 0 5 q-2 -2 0 -5 Z' fill='#8fd0ff' stroke='${INK}' stroke-width='1'/></g>` +
+    // 팔과 바벨(함께 오르내린다)
+    arm(ARM_L_RACK, ARM_L_UP) +
+    arm(ARM_R_RACK, ARM_R_UP) +
+    `<g><animateTransform attributeName='transform' type='translate' ${LIFT} values='0 0;0 0;0 -43;0 -43;0 0;0 0'/>` +
+    `<path d='M3 55 H117' stroke='${INK}' stroke-width='4.4' stroke-linecap='round'/><path d='M3 55 H117' stroke='#b9c0c8' stroke-width='2' stroke-linecap='round'/>` +
+    `<rect x='9' y='39' width='9' height='32' rx='2.5' fill='#d9453b' stroke='${INK}' stroke-width='2'/><rect x='18' y='44' width='6' height='22' rx='2' fill='#f2c94c' stroke='${INK}' stroke-width='1.8'/>` +
+    `<rect x='102' y='39' width='9' height='32' rx='2.5' fill='#d9453b' stroke='${INK}' stroke-width='2'/><rect x='96' y='44' width='6' height='22' rx='2' fill='#f2c94c' stroke='${INK}' stroke-width='1.8'/>` +
+    `<circle cx='41' cy='55' r='3.4' fill='${SKIN}' stroke='${INK}' stroke-width='1.8'/><circle cx='79' cy='55' r='3.4' fill='${SKIN}' stroke='${INK}' stroke-width='1.8'/>` +
+    `</g>`,
 );
 
 /** 용들이 화면을 가로질러 난다(반은 왼쪽으로). 높이·속도는 처음 한 번만 정한다. */
@@ -419,6 +469,7 @@ export function BirthdayExtras({ people, stage }: { people: BirthdayPerson[]; st
       {extras.has("rabbit") && <Rabbits count={stage ? 4 : 3} />}
       {extras.has("hocho") && <Hochos count={stage ? 14 : 8} />}
       {extras.has("jelly") && <Mazayongs stage={stage} />}
+      {extras.has("lifter") && <span className="ssn-lifter" style={{ backgroundImage: LIFTER }} aria-hidden />}
       {extras.has("puppet") && <span className="ssn-puppet" style={{ backgroundImage: PUPPET }} aria-hidden />}
     </>
   );
