@@ -16,8 +16,8 @@
 @keyframes ssn-fall { to { transform: translateY(calc(100vh + 48px)) rotate(320deg); } }
 @keyframes ssn-sway { from { margin-left: -18px; } to { margin-left: 18px; } }
 
-/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·농구하는 땃쥐(성민준)·기린(여재욱)·바나나(양기서)·토끼(최한결)·마자용(박지윤)·나무 인형(송태수)·칼(김민주)·역도 선수(한지원)·정규분포 캐릭터(조민성). */
-.ssn-dragon, .ssn-sloth, .ssn-shrew, .ssn-giraffe, .ssn-banana, .ssn-rabbit, .ssn-jelly, .ssn-puppet, .ssn-lifter, .ssn-stat { position: absolute; background: no-repeat center / contain; }
+/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·농구하는 땃쥐(성민준)·기린(여재욱)·바나나(양기서)·토끼(최한결)·마자용(박지윤)·나무 인형(송태수)·칼(김민주)·역도 선수(한지원)·정규분포 캐릭터(조민성)·무지(김용걸). */
+.ssn-dragon, .ssn-sloth, .ssn-shrew, .ssn-giraffe, .ssn-banana, .ssn-rabbit, .ssn-jelly, .ssn-puppet, .ssn-lifter, .ssn-stat, .ssn-muzi { position: absolute; background: no-repeat center / contain; }
 .ssn-dragon {
   left: -220px;
   animation-name: ssn-fly, ssn-bob;
@@ -85,6 +85,28 @@
 
 /* 정규분포 캐릭터(조민성): 땃쥐처럼 아래를 오간다(통통 튀는 건 SVG 안). */
 .ssn-stat { --w: 80px; left: 0; bottom: 0; width: var(--w); height: 68px; animation: ssn-pace linear infinite; }
+
+/* 무지(김용걸, Jay가 준 이모티콘 그림): 아래를 폴짝거리며 오간다. 그림이 왼쪽을 보고 있어 오른쪽으로 갈 때 뒤집는다. */
+.ssn-muzi {
+  --w: 92px;
+  left: 0;
+  bottom: 0;
+  width: var(--w);
+  height: 91px;
+  animation-name: ssn-pace-flip, ssn-hop;
+  animation-timing-function: linear, ease-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: normal, alternate;
+}
+.ssn--stage .ssn-muzi { --w: 120px; height: 119px; }
+@keyframes ssn-pace-flip {
+  0% { transform: translateX(0) scaleX(-1); }
+  49.9% { transform: translateX(calc(100vw - var(--w))) scaleX(-1); }
+  50% { transform: translateX(calc(100vw - var(--w))) scaleX(1); }
+  99.9% { transform: translateX(0) scaleX(1); }
+  100% { transform: translateX(0) scaleX(-1); }
+}
+@keyframes ssn-hop { from { bottom: 0; } to { bottom: 14px; } }
 
 /* 역도 선수(한지원): 오른쪽 아래에 선다(들어 올리는 건 SVG 안). */
 .ssn-lifter { right: 16px; bottom: 0; width: 110px; height: 128px; }
