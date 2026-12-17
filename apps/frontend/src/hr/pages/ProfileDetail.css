@@ -118,3 +118,21 @@
 .profile-icon-link { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--ds-gray-800); vertical-align: middle; }
 .profile-icon-link:hover { background: var(--ds-gray-100); color: var(--ds-brand-500); }
 .profile-icon-link svg { width: 16px; height: 16px; }
+
+/* 19기 트리 꾸미기 버튼(이름·기수 아래). 트리 장면과 같은 노랑·굵은 테두리. */
+.profile-tree-link {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  height: 36px;
+  margin-top: 10px;
+  padding: 0 16px;
+  border-radius: 18px;
+  border: 2px solid #2b2522;
+  background: #ffd166;
+  color: #2b2522;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.profile-tree-link:hover { background: #ffc940; }

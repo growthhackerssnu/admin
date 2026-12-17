@@ -1,0 +1,387 @@
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
+import { AppShell } from "@/components/ui/app-shell";
+import { NoAccess } from "@/components/ui/no-access";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { LoadingScreen } from "../../lib/LoadingScreen";
+import { useSession } from "../../lib/useSession";
+import {
+  addTreeDecoration,
+  addTreeLetter,
+  ApiClientError,
+  deleteTreeDecoration,
+  deleteTreeLetter,
+  getMe,
+  getTree,
+  updateTreeLetter,
+  type Me,
+  type Tree,
+  type TreeLetter,
+  type TreePaper,
+  type TreeWrap,
+} from "../lib/api";
+import { CLASSICS, ClassicArt, EMOJIS, emojiSrc, Paper, PAPERS, TreeScene, WrapArt } from "./treeArt";
+import "./tree.css";
+
+// 19기 트리 꾸미기(/hr/people/:notionPageId/tree). 19기·마스터만 연다(서버도 막는다, hr/lib/trees.ts).
+// 편지는 편지봉투·선물상자 모양으로 트리에 달리고, 이모지·크리스마스 장식은 편지 없이 붙이는 스티커다.
+// 편지 내용은 2027-01-16 0시(KST) 전엔 받는 사람과 쓴 사람만 읽는다.
+
+type Draft = { wrap: TreeWrap; paper: TreePaper; body: string };
+type Placing = { type: "letter"; draft: Draft } | { type: "sticker"; kind: "emoji" | "classic"; key: string };
+
+const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.message : fallback);
+
+export function TreePage() {
+  const { notionPageId = "" } = useParams<{ notionPageId: string }>();
+  const session = useSession();
+  const navigate = useNavigate();
+  const [me, setMe] = useState<Me>();
+  const [tree, setTree] = useState<Tree>();
+  const [error, setError] = useState<string>();
+  const [placing, setPlacing] = useState<Placing | null>(null);
+  const [composer, setComposer] = useState<{ editing?: TreeLetter } | null>(null);
+  const [picker, setPicker] = useState(false);
+  const [reading, setReading] = useState<TreeLetter | null>(null);
+  const [busy, setBusy] = useState(false);
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const token = session?.access_token ?? "";
+
+  const reload = useCallback(async () => {
+    if (!token) return;
+    setTree(await getTree(notionPageId, token));
+  }, [notionPageId, token]);
+
+  useEffect(() => {
+    if (session === undefined) return;
+    if (session === null) {
+      navigate("/login", { replace: true });
+      return;
+    }
+    (async () => {
+      try {
+        const meResult = await getMe(session.access_token, session.user.id);
+        setMe(meResult);
+        if (meResult.treeAccess) setTree(await getTree(notionPageId, session.access_token));
+      } catch (e) {
+        setError(errorText(e, "트리를 불러오지 못했어요."));
+      }
+    })();
+  }, [session, notionPageId]);
+
+  if (error) {
+    return (
+      <AppShell role={me?.role ?? "alumni"} current="hr">
+        <main className="tree-page tree-page--message">
+          <p>{error}</p>
+        </main>
+      </AppShell>
+    );
+  }
+  if (!me) return <LoadingScreen />;
+  if (!me.treeAccess) {
+    return (
+      <AppShell role={me.role} current="hr">
+        <NoAccess what="트리 꾸미기" audience="19기" />
+      </AppShell>
+    );
+  }
+  if (!tree) return <LoadingScreen />;
+
+  const isOwner = me.notionPageId?.replace(/-/g, "") === tree.owner.notionPageId.replace(/-/g, "");
+
+  async function place(event: MouseEvent<HTMLDivElement>) {
+    if (!placing || busy || !sceneRef.current) return;
+    const box = sceneRef.current.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    const y = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
+    setBusy(true);
+    try {
+      if (placing.type === "letter") {
+        await addTreeLetter(notionPageId, { ...placing.draft, x, y }, token);
+        toast.success(isOwner ? "편지를 달았어요." : `${tree!.owner.name}님 트리에 편지를 달았어요.`);
+      } else {
+        await addTreeDecoration(notionPageId, { kind: placing.kind, key: placing.key, x, y }, token);
+      }
+      setPlacing(null);
+      await reload();
+    } catch (e) {
+      toast.error(errorText(e, "달지 못했어요."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openLetter(letter: TreeLetter) {
+    if (placing) return;
+    if (letter.readable) setReading(letter);
+    else toast(`1월 16일에 열려요. ${tree!.owner.name}님과 쓴 사람만 먼저 읽을 수 있어요.`);
+  }
+
+  function tapSticker(id: string, mine: boolean) {
+    if (placing || !mine) return;
+    toast("붙인 스티커를 뗄까요?", {
+      action: {
+        label: "떼기",
+        onClick: () => deleteTreeDecoration(notionPageId, id, token).then(reload, (e) => toast.error(errorText(e, "떼지 못했어요."))),
+      },
+    });
+  }
+
+  async function saveEdit(letter: TreeLetter, draft: Draft) {
+    try {
+      await updateTreeLetter(notionPageId, letter.id, draft, token);
+      setComposer(null);
+      setReading(null);
+      await reload();
+      toast.success("편지를 고쳤어요.");
+    } catch (e) {
+      toast.error(errorText(e, "고치지 못했어요."));
+    }
+  }
+
+  async function removeLetter(letter: TreeLetter) {
+    try {
+      await deleteTreeLetter(notionPageId, letter.id, token);
+      setReading(null);
+      await reload();
+      toast.success("편지를 뗐어요.");
+    } catch (e) {
+      toast.error(errorText(e, "떼지 못했어요."));
+    }
+  }
+
+  const count = tree.letters.length;
+  return (
+    <AppShell role={me.role} current="hr">
+      <main className="tree-page">
+        <div
+          ref={sceneRef}
+          className={`tree-scene${placing ? " tree-scene--placing" : ""}`}
+          onClick={place}
+          role={placing ? "button" : undefined}
+          aria-label={placing ? "트리에서 달 자리 고르기" : undefined}
+        >
+          <TreeScene />
+          <header className="tree-scene__head">
+            <Link to={`/hr/people/${tree.owner.notionPageId}`} className="tree-scene__name">
+              {tree.owner.name}의 트리
+            </Link>
+            <p>{tree.revealed ? `편지 ${count}통이 열렸어요` : count ? `편지 ${count}통, 1월 16일에 열려요` : "첫 편지를 달아 주세요"}</p>
+          </header>
+
+          {tree.decorations.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              className="tree-item tree-item--sticker"
+              style={{ left: `${d.x * 100}%`, top: `${d.y * 100}%` }}
+              onClick={(e) => {
+                e.stopPropagation();
+                tapSticker(d.id, d.mine);
+              }}
+              aria-label={d.mine ? "내가 붙인 스티커" : "스티커"}
+            >
+              {d.kind === "emoji" ? <img src={emojiSrc(d.key)} alt="" className="tree-emoji" /> : <ClassicArt k={d.key} size={38} />}
+            </button>
+          ))}
+          {tree.letters.map((l, i) => (
+            <button
+              key={l.id}
+              type="button"
+              className={`tree-item tree-item--letter${l.readable ? " tree-item--readable" : ""}`}
+              style={{ left: `${l.x * 100}%`, top: `${l.y * 100}%`, animationDelay: `${(i * 0.37) % 2}s` }}
+              onClick={(e) => {
+                e.stopPropagation();
+                openLetter(l);
+              }}
+              aria-label={l.readable ? `${l.author}의 편지 읽기` : "편지(1월 16일에 열려요)"}
+            >
+              <span className="tree-item__string" aria-hidden="true" />
+              <WrapArt wrap={l.wrap} seed={l.id} />
+            </button>
+          ))}
+
+          {placing && (
+            <div className="tree-scene__hint" onClick={(e) => e.stopPropagation()}>
+              <span>트리에서 달 자리를 눌러요</span>
+              <button type="button" onClick={() => setPlacing(null)}>
+                그만두기
+              </button>
+            </div>
+          )}
+
+          {!placing && !tree.revealed && (
+            <div className="tree-scene__actions" onClick={(e) => e.stopPropagation()}>
+              <button type="button" className="tree-btn tree-btn--primary" onClick={() => setComposer({})}>
+                편지 쓰기
+              </button>
+              <button type="button" className="tree-btn" onClick={() => setPicker(true)}>
+                스티커 붙이기
+              </button>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {composer && (
+        <Composer
+          editing={composer.editing}
+          ownerName={tree.owner.name}
+          onClose={() => setComposer(null)}
+          onDone={(draft) => {
+            if (composer.editing) return void saveEdit(composer.editing, draft);
+            setComposer(null);
+            setPlacing({ type: "letter", draft });
+          }}
+        />
+      )}
+
+      <StickerPicker
+        open={picker}
+        onClose={() => setPicker(false)}
+        onPick={(kind, key) => {
+          setPicker(false);
+          setPlacing({ type: "sticker", kind, key });
+        }}
+      />
+
+      <Dialog open={reading !== null} onOpenChange={(open) => !open && setReading(null)}>
+        <DialogContent className="tree-dialog sm:max-w-[420px]">
+          <DialogTitle className="sr-only">편지</DialogTitle>
+          {reading?.paper && (
+            <>
+              <Paper paper={reading.paper} className="tree-paper--large">
+                <p className="tree-pen tree-paper__body">{reading.body}</p>
+                <p className="tree-pen tree-paper__sign">{reading.author}</p>
+              </Paper>
+              {reading.mine && !tree.revealed && (
+                <div className="tree-dialog__row">
+                  <button type="button" className="tree-text-btn" onClick={() => setComposer({ editing: reading })}>
+                    고치기
+                  </button>
+                  <button type="button" className="tree-text-btn tree-text-btn--danger" onClick={() => removeLetter(reading)}>
+                    떼기
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </AppShell>
+  );
+}
+
+/** 편지 쓰기: 편지지 고르기 → 그 종이 위에 쓰기 → 편지봉투·선물상자 고르기. */
+function Composer({
+  editing,
+  ownerName,
+  onClose,
+  onDone,
+}: {
+  editing?: TreeLetter;
+  ownerName: string;
+  onClose: () => void;
+  onDone: (draft: Draft) => void;
+}) {
+  const [draft, setDraft] = useState<Draft>({
+    wrap: editing?.wrap ?? "envelope",
+    paper: editing?.paper ?? "snowman",
+    body: editing?.body ?? "",
+  });
+  const ready = draft.body.trim().length > 0;
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="tree-dialog sm:max-w-[460px]">
+        <DialogTitle className="tree-dialog__title">{ownerName}님에게 편지</DialogTitle>
+        <div className="tree-papers" role="radiogroup" aria-label="편지지">
+          {PAPERS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={draft.paper === p.id}
+              className={`tree-papers__chip tree-paper--${p.id}-chip${draft.paper === p.id ? " is-on" : ""}`}
+              onClick={() => setDraft({ ...draft, paper: p.id })}
+            >
+              <span className={`tree-papers__swatch tree-swatch--${p.id}`} aria-hidden="true" />
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <Paper paper={draft.paper} className="tree-paper--large">
+          <textarea
+            className="tree-pen tree-paper__input"
+            value={draft.body}
+            maxLength={1000}
+            autoFocus
+            placeholder="하고 싶은 말을 적어요"
+            aria-label="편지 내용"
+            onChange={(e) => setDraft({ ...draft, body: e.target.value })}
+          />
+        </Paper>
+        <div className="tree-wraps" role="radiogroup" aria-label="트리에 달 모양">
+          {(["envelope", "gift"] as const).map((w) => (
+            <button
+              key={w}
+              type="button"
+              role="radio"
+              aria-checked={draft.wrap === w}
+              className={`tree-wraps__opt${draft.wrap === w ? " is-on" : ""}`}
+              onClick={() => setDraft({ ...draft, wrap: w })}
+            >
+              <WrapArt wrap={w} seed={editing?.id ?? "new-letter"} size={34} />
+              {w === "envelope" ? "편지봉투" : "선물상자"}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="tree-btn tree-btn--primary tree-btn--block" disabled={!ready} onClick={() => onDone(draft)}>
+          {editing ? "고친 편지 저장" : "트리에 달 자리 고르기"}
+        </button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** 스티커 고르기: 우리 이모지(슬랙 커스텀 이모지) / 크리스마스 장식. */
+function StickerPicker({
+  open,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onPick: (kind: "emoji" | "classic", key: string) => void;
+}) {
+  const [tab, setTab] = useState<"emoji" | "classic">("emoji");
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="tree-dialog sm:max-w-[440px]">
+        <DialogTitle className="sr-only">스티커 고르기</DialogTitle>
+        <div className="tree-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "emoji"} className={tab === "emoji" ? "is-on" : ""} onClick={() => setTab("emoji")}>
+            우리 이모지
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "classic"} className={tab === "classic" ? "is-on" : ""} onClick={() => setTab("classic")}>
+            크리스마스 장식
+          </button>
+        </div>
+        <div className="tree-stickers">
+          {tab === "emoji"
+            ? EMOJIS.map((e) => (
+                <button key={e.key} type="button" className="tree-stickers__item" title={e.label} aria-label={e.label} onClick={() => onPick("emoji", e.key)}>
+                  <img src={emojiSrc(e.key)} alt="" className="tree-emoji" />
+                </button>
+              ))
+            : CLASSICS.map((c) => (
+                <button key={c.key} type="button" className="tree-stickers__item" title={c.label} aria-label={c.label} onClick={() => onPick("classic", c.key)}>
+                  <ClassicArt k={c.key} size={44} />
+                </button>
+              ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

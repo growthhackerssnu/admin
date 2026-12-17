@@ -1,0 +1,142 @@
+/* 19기 트리 꾸미기(TreePage). 남색 밤하늘 장면, 굵은 테두리 카툰체. 글씨: 제목 Jua, 편지 나눔펜. */
+@import url("https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Pen+Script&display=swap");
+
+.tree-page { display: flex; justify-content: center; padding: 16px 12px 32px; }
+.tree-page--message { color: var(--muted-foreground); padding-top: 64px; }
+
+.tree-scene {
+  position: relative;
+  width: min(100%, 460px);
+  aspect-ratio: 390 / 720;
+  border: 3px solid #2b2522;
+  border-radius: 32px;
+  overflow: hidden;
+  background: #13203d;
+  user-select: none;
+}
+.tree-scene--placing { cursor: crosshair; }
+.tree-scene__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.tree-scene__head { position: absolute; left: 0; right: 0; top: 4%; text-align: center; color: #fff; pointer-events: none; }
+.tree-scene__name { pointer-events: auto; font-family: "Jua", var(--font-sans); font-size: clamp(22px, 6.4vw, 30px); color: #fff; text-decoration: none; }
+.tree-scene__head p { margin: 4px 0 0; font-size: 14px; opacity: 0.82; }
+
+.tree-item {
+  all: unset;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  line-height: 0;
+}
+.tree-item:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; border-radius: 8px; }
+.tree-item--letter { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: tree-sway 2.6s ease-in-out infinite alternate; translate: -50% -50%; transform: none; }
+.tree-item__string { width: 2px; height: 10px; background: #f6f1e7; }
+.tree-item--readable svg { filter: drop-shadow(0 0 6px rgba(255, 209, 102, 0.75)); }
+@keyframes tree-sway { from { rotate: -6deg; } to { rotate: 6deg; } }
+.tree-emoji { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; box-shadow: 0 0 0 2.5px #2b2522; background: #fff; }
+.tree-scene--placing .tree-item { pointer-events: none; }
+
+.tree-scene__hint {
+  position: absolute; left: 12px; right: 12px; top: 16%;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 16px; border-radius: 999px; background: #fffaf0; border: 3px solid #2b2522;
+  font-family: "Jua", var(--font-sans); font-size: 16px; color: #2b2522;
+}
+.tree-scene__hint button { all: unset; cursor: pointer; font-size: 14px; color: #8a7f72; }
+
+.tree-scene__actions { position: absolute; left: 16px; right: 16px; bottom: 3.5%; display: flex; gap: 10px; }
+.tree-btn {
+  flex: 1; height: 52px; border-radius: 26px; border: 3px solid #2b2522; background: #fffaf0; color: #2b2522;
+  font-family: "Jua", var(--font-sans); font-size: 17px; cursor: pointer;
+}
+.tree-btn--primary { background: #ffd166; }
+.tree-btn--block { width: 100%; flex: none; }
+.tree-btn:disabled { opacity: 0.45; cursor: default; }
+.tree-btn:focus-visible { outline: 3px solid #5b8fd9; outline-offset: 2px; }
+
+/* 창 */
+.tree-dialog { display: flex; flex-direction: column; gap: 14px; }
+.tree-dialog__title { font-family: "Jua", var(--font-sans); font-size: 20px; font-weight: 400; }
+.tree-dialog__row { display: flex; justify-content: flex-end; gap: 16px; }
+.tree-text-btn { all: unset; cursor: pointer; font-size: 14px; color: var(--muted-foreground); }
+.tree-text-btn:hover { color: var(--foreground); }
+.tree-text-btn--danger:hover { color: #c0392b; }
+.tree-pen { font-family: "Nanum Pen Script", cursive; font-size: 24px; line-height: 32px; color: #2b2522; }
+
+.tree-papers { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.tree-papers__chip { all: unset; cursor: pointer; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted-foreground); }
+.tree-papers__chip.is-on { color: var(--foreground); font-weight: 600; }
+.tree-papers__swatch { width: 44px; height: 54px; border-radius: 8px; border: 2.5px solid #2b2522; box-sizing: border-box; }
+.tree-papers__chip.is-on .tree-papers__swatch { box-shadow: 0 0 0 3px #ffd166; }
+
+.tree-wraps { display: flex; gap: 10px; }
+.tree-wraps__opt { all: unset; cursor: pointer; flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border-radius: 14px; border: 2px solid var(--border); font-size: 15px; }
+.tree-wraps__opt.is-on { border: 3px solid #2b2522; background: #fff7df; }
+
+.tree-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); }
+.tree-tabs button { all: unset; cursor: pointer; padding: 6px 0 10px; font-family: "Jua", var(--font-sans); font-size: 17px; color: var(--muted-foreground); margin-bottom: -1px; }
+.tree-tabs button.is-on { color: var(--foreground); border-bottom: 3px solid #2b2522; }
+.tree-stickers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.tree-stickers__item { all: unset; cursor: pointer; display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; }
+.tree-stickers__item:hover, .tree-stickers__item:focus-visible { background: #f4efe6; }
+.tree-stickers__item .tree-emoji { width: 52px; height: 52px; }
+
+/* 편지지 */
+.tree-paper { position: relative; border: 3px solid #2b2522; border-radius: 16px; overflow: hidden; background: #fffaf0; box-sizing: border-box; }
+.tree-paper--large { min-height: 340px; display: flex; }
+.tree-paper__inner { position: relative; flex: 1; display: flex; flex-direction: column; padding: 22px; }
+.tree-paper__body { margin: 0; flex: 1; white-space: pre-wrap; word-break: break-word; }
+.tree-paper__sign { margin: 12px 0 0; text-align: right; font-size: 22px; }
+.tree-paper__input { all: unset; flex: 1; min-height: 260px; white-space: pre-wrap; word-break: break-word; }
+.tree-paper__input::placeholder { color: rgba(43, 37, 34, 0.4); }
+.tree-paper__corner { position: absolute; right: 12px; bottom: 10px; pointer-events: none; }
+
+.tree-paper--snowman .tree-paper__band,
+.tree-swatch--snowman {
+  background-color: #fff;
+  background-image: linear-gradient(90deg, rgba(214, 69, 65, 0.55) 50%, transparent 50%), linear-gradient(rgba(214, 69, 65, 0.55) 50%, transparent 50%);
+  background-size: 16px 16px;
+}
+.tree-paper--snowman .tree-paper__band { position: absolute; left: 0; right: 0; top: 0; height: 52px; border-bottom: 3px solid #2b2522; }
+.tree-paper--snowman .tree-paper__inner { padding-top: 70px; padding-bottom: 80px; }
+
+.tree-paper--candy, .tree-swatch--candy { background: repeating-linear-gradient(45deg, #e0453f 0 10px, #fff 10px 20px); }
+.tree-paper--candy .tree-paper__inner { margin: 14px; background: #fff; border: 3px solid #2b2522; border-radius: 8px; }
+
+.tree-paper--ginger, .tree-swatch--ginger { background: #b8794a; }
+.tree-paper--ginger .tree-paper__inner { margin: 16px; background: #fff7ec; border: 4px dashed #fff; outline: 3px solid #2b2522; border-radius: 10px; padding-bottom: 76px; }
+.tree-paper--ginger .tree-paper__corner { right: 30px; bottom: 28px; }
+
+.tree-paper--airmail, .tree-swatch--airmail { background: repeating-linear-gradient(-45deg, #d64541 0 12px, #fff 12px 18px, #2f5fa8 18px 30px, #fff 30px 36px); }
+.tree-paper--airmail .tree-paper__inner { margin: 12px; background: #fdfbf6; padding-top: 86px; }
+.tree-paper__stamp { position: absolute; z-index: 1; right: 26px; top: 26px; width: 50px; height: 60px; background: #fff; border: 2px dashed #2b2522; display: grid; place-items: center; }
+.tree-paper__postmark { position: absolute; z-index: 1; right: 74px; top: 26px; width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(47, 95, 168, 0.6); color: rgba(47, 95, 168, 0.85); font: 13px "Jua", sans-serif; display: grid; place-items: center; rotate: -14deg; }
+
+.tree-paper--holly, .tree-swatch--holly { background-color: #d8b98c; background-image: repeating-linear-gradient(transparent 0 31px, rgba(110, 80, 40, 0.35) 31px 32px); }
+.tree-paper--holly { background-position: 0 70px; }
+.tree-paper--holly .tree-paper__inner { padding-top: 76px; }
+.tree-paper__holly { position: absolute; left: 10px; top: 8px; }
+
+.tree-paper--starry, .tree-swatch--starry { background: #1d2b52; }
+.tree-paper--starry .tree-pen, .tree-paper--starry .tree-paper__input::placeholder { color: #fdf3d8; }
+.tree-paper--starry .tree-paper__input::placeholder { opacity: 0.5; }
+.tree-paper__sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.tree-paper--manuscript, .tree-swatch--manuscript {
+  background-color: #fffdf8;
+  background-image: linear-gradient(90deg, rgba(214, 69, 65, 0.32) 1px, transparent 1px), linear-gradient(rgba(214, 69, 65, 0.32) 1px, transparent 1px);
+  background-size: 30px 32px;
+}
+.tree-paper--manuscript { background-position: 14px 58px; }
+.tree-paper--manuscript .tree-paper__inner { padding-top: 60px; }
+.tree-paper--manuscript .tree-pen { letter-spacing: 6px; }
+.tree-paper__title { position: absolute; left: 22px; top: 18px; font: 18px "Jua", sans-serif; color: #d64541; }
+
+.tree-paper--knit, .tree-swatch--knit { background: #dff1ea; }
+.tree-swatch--knit { background: linear-gradient(#2f8a5c 0 34%, #dff1ea 34%); }
+.tree-paper__knit { position: absolute; left: 0; right: 0; top: 0; height: 64px; background: #2f8a5c; border-bottom: 3px solid #2b2522; }
+.tree-paper--knit .tree-paper__inner { padding-top: 82px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-item--letter { animation: none; }
+}

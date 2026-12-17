@@ -58,6 +58,8 @@ export interface Me {
   name?: string | null;
   /** 운영팀 직책 이름, 표시 순서대로(예: ["총무", "PR 팀원"]) */
   opsRoles?: string[];
+  /** 19기 트리 꾸미기를 쓸 수 있는지(19기·마스터) */
+  treeAccess?: boolean;
 }
 
 export async function getMe(token: string, userId?: string): Promise<Me> {
@@ -677,3 +679,50 @@ export function startRecruitAiGrading(input: { force?: boolean; applicantIds?: s
 export function saveRecruitAiModel(model: string, token: string) {
   return request<{ model: string }>("/api/v1/recruit/ai-grade", { method: "PUT", body: JSON.stringify({ model }), token });
 }
+
+// --- 19기 트리 꾸미기(/hr/people/:id/tree, 19기·마스터만) ---
+
+export type TreeWrap = "envelope" | "gift";
+export type TreePaper = "snowman" | "candy" | "ginger" | "airmail" | "holly" | "starry" | "manuscript" | "knit";
+export interface TreeLetter {
+  id: string;
+  wrap: TreeWrap;
+  x: number;
+  y: number;
+  mine: boolean;
+  /** 내용을 읽을 수 있는지(1월 16일 뒤, 받는 사람, 쓴 사람). false면 아래 셋이 없다. */
+  readable: boolean;
+  paper?: TreePaper;
+  body?: string;
+  author?: string;
+  createdAt?: string;
+}
+export interface TreeDecoration {
+  id: string;
+  kind: "emoji" | "classic";
+  key: string;
+  x: number;
+  y: number;
+  mine: boolean;
+}
+export interface Tree {
+  owner: { notionPageId: string; name: string };
+  revealAt: string;
+  revealed: boolean;
+  letters: TreeLetter[];
+  decorations: TreeDecoration[];
+}
+export type LetterInput = { wrap: TreeWrap; paper: TreePaper; body: string; x: number; y: number };
+
+const treePath = (owner: string) => `/api/v1/trees/${owner}`;
+export const getTree = (owner: string, token: string) => request<Tree>(treePath(owner), { token });
+export const addTreeLetter = (owner: string, input: LetterInput, token: string) =>
+  request<{ id: string }>(`${treePath(owner)}/letters`, { method: "POST", body: JSON.stringify(input), token });
+export const updateTreeLetter = (owner: string, id: string, patch: Partial<LetterInput>, token: string) =>
+  request<{ ok: true }>(`${treePath(owner)}/letters/${id}`, { method: "PATCH", body: JSON.stringify(patch), token });
+export const deleteTreeLetter = (owner: string, id: string, token: string) =>
+  request<{ ok: true }>(`${treePath(owner)}/letters/${id}`, { method: "DELETE", token });
+export const addTreeDecoration = (owner: string, input: { kind: "emoji" | "classic"; key: string; x: number; y: number }, token: string) =>
+  request<{ id: string }>(`${treePath(owner)}/decorations`, { method: "POST", body: JSON.stringify(input), token });
+export const deleteTreeDecoration = (owner: string, id: string, token: string) =>
+  request<{ ok: true }>(`${treePath(owner)}/decorations/${id}`, { method: "DELETE", token });

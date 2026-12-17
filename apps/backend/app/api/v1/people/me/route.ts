@@ -2,6 +2,7 @@ import { withApiHandler } from "@/hr/lib/apiHandler";
 import { successBody } from "@/hr/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { canReviewEditRequests } from "@/hr/lib/auth";
+import { TREE_COHORT } from "@/hr/lib/trees";
 import { getPeopleList } from "@/hr/lib/peopleCache";
 import { opsRoleLabel, sortOpsRoles, withoutLedTeamMember } from "@/portal/lib/opsRoles";
 
@@ -51,6 +52,8 @@ export const GET = withApiHandler(async (_req, { member, requestId }) => {
         // 안 보여주면 된다(ARCHITECTURE.md §5의 optional 설명과 같은 이유).
         notionPageId:
           memberWithProfile.claimedPersonEntry?.notionPageId ?? null,
+        // 19기 트리 꾸미기를 쓸 수 있는지(19기·마스터). 서버도 hr/lib/trees.ts로 막는다.
+        treeAccess: member.master || memberWithProfile.claimedPersonEntry?.cohortNormalized === TREE_COHORT,
       },
       requestId,
     ),

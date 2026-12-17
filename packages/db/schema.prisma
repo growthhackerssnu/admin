@@ -312,6 +312,8 @@ model Member {
   questDraftsUpdated    QuestDraft[]  @relation("QuestDraftUpdater")
   // hr — 지원자 검토(/hr/recruit) 채점
   recruitScores         RecruitScore[]
+  treeLetters           TreeLetter[]
+  treeDecorations       TreeDecoration[]
 
   @@map("members")
   @@schema("core")
@@ -2816,4 +2818,46 @@ model GeoResponseMention {
   @@id([responseId, entityId])
   @@map("response_mentions")
   @@schema("geo")
+}
+
+// 19기 트리 꾸미기(/hr/people/:id/tree). 트리 주인은 그핵드인 프로필(Notion 페이지 ID).
+// 편지는 편지봉투·선물상자로 달린다. 2027-01-16 0시(KST) 전엔 받는 사람과 쓴 사람만 읽는다.
+model TreeLetter {
+  id             String    @id @default(cuid())
+  ownerPageId    String    @map("owner_page_id")
+  authorMemberId String    @map("author_member_id")
+  author         Member    @relation(fields: [authorMemberId], references: [id])
+  // envelope | gift
+  wrap           String
+  // 편지지: snowman | candy | ginger | airmail | holly | starry | manuscript | knit
+  paper          String
+  body           String
+  // 트리 그림 위 자리(0~1, 왼쪽 위 기준)
+  posX           Float     @map("pos_x")
+  posY           Float     @map("pos_y")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  @@index([ownerPageId])
+  @@map("tree_letters")
+  @@schema("hr")
+}
+
+// 트리에 편지 없이 붙이는 스티커: 슬랙 커스텀 이모지(emoji) 또는 크리스마스 장식(classic).
+model TreeDecoration {
+  id             String    @id @default(cuid())
+  ownerPageId    String    @map("owner_page_id")
+  authorMemberId String    @map("author_member_id")
+  author         Member    @relation(fields: [authorMemberId], references: [id])
+  kind           String
+  key            String
+  posX           Float     @map("pos_x")
+  posY           Float     @map("pos_y")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  @@index([ownerPageId])
+  @@map("tree_decorations")
+  @@schema("hr")
 }
