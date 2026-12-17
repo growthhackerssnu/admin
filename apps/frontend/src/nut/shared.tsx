@@ -768,3 +768,22 @@ export function Notice({
     </Alert>
   );
 }
+
+// 예산의 프로젝트 하위 줄 중 이 거래가 속한 줄(서버 projectLineSpend와 같은 규칙). 이은 계약이 있으면 그 계약,
+// 없으면 내용에 프로젝트 이름(끝의 분기 표시 뺀)이 하나만 들어 있을 때 그 줄. 못 찾으면 null('프로젝트 미연결').
+// lines에는 '프로젝트 미연결' 줄을 넣지 않는다(서버도 그 줄은 나중에 붙인다).
+export function projectLineOf<L extends { name: string; contractId?: string }>(
+  entry: { contractId?: string; detail: string },
+  lines: L[],
+): L | null {
+  const own = entry.contractId ? lines.find((line) => line.contractId && line.contractId === entry.contractId) : undefined;
+  if (own) return own;
+  const hits = lines.filter((line) => {
+    const base = line.name.replace(/\s*\([^)]*\)\s*$/, "").trim();
+    return Boolean(base) && entry.detail.includes(base);
+  });
+  return hits.length === 1 ? hits[0]! : null;
+}
+export const UNLINKED_PROJECT = "프로젝트 미연결";
+// 하위 줄의 열쇠: 계약이 있으면 계약 id, 없으면 이름(계약 없는 예상 줄, '프로젝트 미연결').
+export const projectLineKey = (line: { name: string; contractId?: string }) => line.contractId ?? line.name;

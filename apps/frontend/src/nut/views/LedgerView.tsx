@@ -26,7 +26,7 @@ import {
   contractsFor,
   useNut, Choice, LabelSelect, NumberInput, PlainSelect, SearchInput, byOpsTeamOrder } from "../shared";
 import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
-import { SuggestedCategories } from "../shared";
+import { SuggestedCategories, UNLINKED_PROJECT, projectLineKey, projectLineOf } from "../shared";
 import type { FinanceOverview, LedgerEntry, PayMethod, ProjectContract, TaxClass } from "../types";
 
 type Draft = Omit<LedgerInput, "taxClass" | "amount"> & {
@@ -75,10 +75,15 @@ export default function LedgerView() {
     const id = new URLSearchParams(window.location.search).get("node");
     return id && data.budgetTree.some((item) => item.id === id) ? id : null;
   });
+  // 예산의 프로젝트 하위 줄(?line=)이나 인건비 묶음(?group=)을 눌러 왔으면 그 항목 거래 중 그 프로젝트 것만.
+  const [linePick] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return { line: params.get("line"), group: params.get("group") };
+  });
   const clearNode = () => {
     setNode(null);
     const params = new URLSearchParams(window.location.search);
-    params.delete("node");
+    ["node", "line", "group"].forEach((key) => params.delete(key));
     window.history.replaceState(null, "", `${window.location.pathname}?${params}`);
   };
   const nodeScope = useMemo(() => {
@@ -90,8 +95,22 @@ export default function LedgerView() {
       data.budgetTree.forEach((item) => item.parentId && ids.has(item.parentId) && ids.add(item.id));
     }
     const names = new Set(data.budgetTree.filter((item) => ids.has(item.id)).map((item) => item.name));
-    return { ids, names, name: data.budgetTree.find((item) => item.id === node)!.name };
-  }, [data.budgetTree, node]);
+    const picked = data.budgetTree.find((item) => item.id === node)!;
+    // 프로젝트 하위 줄로 좁히기: 미연결 줄은 후보에서 빼고 서버와 같은 규칙으로 거래의 줄을 찾는다.
+    const all = picked.projectLines ?? [];
+    const lines = all.filter((line) => line.contractId || line.name !== UNLINKED_PROJECT);
+    const line = linePick.line ? all.find((item) => projectLineKey(item) === linePick.line) : undefined;
+    const group = linePick.group && all.some((item) => item.group === linePick.group) ? linePick.group : null;
+    const inLine =
+      line || group
+        ? (entry: { contractId?: string; detail: string }) => {
+            const own = projectLineOf(entry, lines);
+            if (group) return own?.group === group;
+            return line!.contractId || line!.name !== UNLINKED_PROJECT ? own === line : own === null;
+          }
+        : null;
+    return { ids, names, name: line ? line.name : group ?? picked.name, inLine };
+  }, [data.budgetTree, node, linePick]);
   // 팀 지원비·기술 지원비·운영팀 지원비를 팀별로 본다. "none" = 팀을 안 고른 지원비 거래.
   const [team, setTeam] = useState<string | null>(null);
   const [month, setMonth] = useState<number | null>(null);
@@ -123,7 +142,9 @@ export default function LedgerView() {
         (type === "all" || entry.type === type) &&
         (!category || entry.bucket === category) &&
         // 예산 항목의 쓴 돈과 같은 규칙: 항목을 이은 거래는 그 항목으로, 잇지 않은 거래는 같은 이름으로 센다.
-        (!nodeScope || (entry.budgetNodeId ? nodeScope.ids.has(entry.budgetNodeId) : nodeScope.names.has(entry.bucket))) &&
+        (!nodeScope ||
+          ((entry.budgetNodeId ? nodeScope.ids.has(entry.budgetNodeId) : nodeScope.names.has(entry.bucket)) &&
+            (!nodeScope.inLine || nodeScope.inLine(entry)))) &&
         (!month || entry.month === month) &&
         (!team ||
           (team === "none"

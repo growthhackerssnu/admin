@@ -26,7 +26,7 @@ import {
   type Op,
   type Term,
 } from "../formula";
-import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, money, taxClassFor, useNut } from "../shared";
+import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, money, projectLineKey, taxClassFor, useNut } from "../shared";
 import { LiveNumber } from "@/components/ui/live-number";
 import type {
   Billing,
@@ -437,6 +437,7 @@ function ComputedRow({
   spent,
   noRemaining,
   toggle,
+  onOpen,
 }: {
   level: BudgetNode["level"];
   depth: number;
@@ -447,6 +448,8 @@ function ComputedRow({
   spent: number;
   noRemaining?: boolean;
   toggle?: { open: boolean; onToggle: () => void };
+  // 누르면 그 줄의 거래 내역으로 간다(예산 항목 이름과 같다).
+  onOpen?: () => void;
 }) {
   return (
     <div className={`nut-tree__row nut-tree__row--${level}${dim ? " nut-tree__row--dim" : ""}`} role="row">
@@ -465,7 +468,15 @@ function ComputedRow({
           <span className="nut-tree__toggle" aria-hidden />
         )}
         <span>
-          <strong>{name}</strong>
+          <strong>
+            {onOpen ? (
+              <button type="button" className="nut-tree__link" title={`${label} 거래 내역 보기`} onClick={onOpen}>
+                {name}
+              </button>
+            ) : (
+              name
+            )}
+          </strong>
         </span>
       </span>
       <span role="gridcell" className="nut-tree__num" data-label="예산">
@@ -539,6 +550,8 @@ function TreeRow({
   );
 
   const dim = Boolean(node.closed || node.closedByParent);
+  // 이 항목(과 하위)의 거래 내역 탭. extra로 프로젝트 줄(&line=)·인건비 묶음(&group=)까지 좁힌다.
+  const openLedger = (extra = "") => navigate(`/nut/overview?tab=ledger&period=${data.period.id}&node=${node.id}${extra}`);
   const lineRow = (line: ProjectLine, lineDepth: number) => (
     <ComputedRow
       key={line.contractId ?? line.name}
@@ -563,6 +576,7 @@ function TreeRow({
       spent={line.spent}
       // 프로젝트 미연결 줄은 예산이 없다 — 남은 돈 대신 비워 둔다.
       noRemaining={!line.contractId && line.budget === 0}
+      onOpen={() => openLedger(`&line=${encodeURIComponent(projectLineKey(line))}`)}
     />
   );
 
@@ -586,6 +600,7 @@ function TreeRow({
                 budget={lines.reduce((sum, line) => sum + line.budget, 0)}
                 spent={lines.reduce((sum, line) => sum + line.spent, 0)}
                 toggle={{ open: !closedGroups.has(name), onToggle: () => toggleGroup(name) }}
+                onOpen={() => openLedger(`&group=${encodeURIComponent(name)}`)}
               />
               {!closedGroups.has(name) && lines.map((line) => lineRow(line, depth + 1))}
             </Fragment>
@@ -630,7 +645,7 @@ function TreeRow({
                 type="button"
                 className="nut-tree__link"
                 title={`${node.name} 거래 내역 보기`}
-                onClick={() => navigate(`/nut/overview?tab=ledger&period=${data.period.id}&node=${node.id}`)}
+                onClick={() => openLedger()}
               >
                 {node.name}
               </button>
