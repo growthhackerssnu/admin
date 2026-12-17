@@ -67,6 +67,7 @@ const HrProfileDetail = lazy(() =>
   })),
 );
 const MyPage = lazy(() => import("./portal/pages/MyPage"));
+const HrTree = lazy(() => import("./hr/tree/TreePage").then((m) => ({ default: m.TreePage })));
 const HrMyRequests = lazy(() =>
   import("./hr/pages/MyRequests").then((m) => ({ default: m.MyRequests })),
 );
@@ -203,6 +204,7 @@ function Root() {
                   path="/hr/people/:notionPageId"
                   element={<HrProfileDetail />}
                 />
+                <Route path="/hr/people/:notionPageId/tree" element={<HrTree />} />
                 <Route path="/hr/requests" element={<HrMyRequests />} />
                 {/* 옛 승인 큐 주소는 PR '승인 요청'으로 옮겼다. */}
                 <Route path="/hr/admin" element={<Navigate to="/pr/publish?tab=profiles" replace />} />

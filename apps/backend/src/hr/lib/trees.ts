@@ -1,0 +1,83 @@
+// 19기 트리 꾸미기(Jay 2026-12-17). 19기 회원과 마스터 계정만 트리를 열고, 19기 프로필에만 트리가 있다.
+// 편지는 2027-01-16 0시(KST) 전엔 받는 사람(트리 주인)과 쓴 사람만 읽고, 그 뒤엔 트리를 여는 모두가 읽는다.
+// 장식(편지봉투·선물상자 모양의 편지, 스티커)은 언제나 모두에게 보인다.
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { ApiError } from "./errors";
+
+export const TREE_COHORT = "19";
+export const TREE_REVEAL_AT = new Date("2027-01-16T00:00:00+09:00");
+
+export const TREE_WRAPS = ["envelope", "gift"] as const;
+export const TREE_PAPERS = ["snowman", "candy", "ginger", "airmail", "holly", "starry", "manuscript", "knit"] as const;
+// 슬랙 커스텀 이모지 15개(Jay 큐레이션). 그림은 apps/frontend/public/tree/emoji/<key>.png.
+export const TREE_EMOJIS = [
+  "jiyun-mazayong", "tired-shrew", "yoyo-seohyun", "rabbit-giseo", "ming-mole", "jaewook-princess", "haircut-minseong",
+  "ignore-taesu", "miffy", "waang-jiwon", "awaken-yongeun", "sloth-yeseong", "happy-sujeong", "juicy-yonggeol", "celeb-juhyung",
+] as const;
+export const TREE_CLASSICS = ["bauble", "star", "candycane", "bell", "gift", "stocking", "pinecone", "snowflake"] as const;
+
+const norm = (id: string) => id.replace(/-/g, "");
+
+export type TreeViewer = { memberId: string; pageId: string | null; master: boolean };
+
+/** 트리를 열 수 있는 사람인지(19기 또는 마스터). 아니면 403. */
+export async function treeViewer(member: MemberWithOpsRoles): Promise<TreeViewer> {
+  const entry = await prisma.peopleDirectory.findUnique({
+    where: { claimedByMemberId: member.id },
+    select: { notionPageId: true, cohortNormalized: true },
+  });
+  if (!member.master && entry?.cohortNormalized !== TREE_COHORT)
+    throw new ApiError("FORBIDDEN", "트리 꾸미기는 19기만 쓸 수 있어요.");
+  return { memberId: member.id, pageId: entry?.notionPageId ?? null, master: member.master };
+}
+
+/** 트리가 있는 프로필(19기)인지. 없으면 404. Notion 페이지 ID 원래 모양(하이픈 포함)을 돌려준다. */
+export async function treeOwner(ownerPageId: string): Promise<{ notionPageId: string; name: string; profileImageUrl: string | null }> {
+  const candidates = await prisma.profile.findMany({
+    where: { cohort: Number(TREE_COHORT) },
+    select: { notionPageId: true, name: true, profileImageUrl: true },
+  });
+  const owner = candidates.find((p) => norm(p.notionPageId) === norm(ownerPageId));
+  if (!owner) throw new ApiError("NOT_FOUND", "19기 트리를 찾지 못했어요.");
+  return owner;
+}
+
+export const isRevealed = (now = new Date()) => now >= TREE_REVEAL_AT;
+
+/** 이 편지 내용을 읽을 수 있는지: 공개 뒤, 받는 사람, 쓴 사람. */
+export function canRead(letter: { ownerPageId: string; authorMemberId: string }, viewer: TreeViewer, now = new Date()) {
+  return (
+    isRevealed(now) ||
+    letter.authorMemberId === viewer.memberId ||
+    (viewer.pageId !== null && norm(viewer.pageId) === norm(letter.ownerPageId))
+  );
+}
+
+const pos = z.number().min(0).max(1);
+export const letterInput = z.object({
+  wrap: z.enum(TREE_WRAPS),
+  paper: z.enum(TREE_PAPERS),
+  body: z.string().trim().min(1, "편지를 써 주세요.").max(1000, "편지는 1000자까지 쓸 수 있어요."),
+  x: pos,
+  y: pos,
+});
+export const letterPatch = letterInput.partial();
+export const decorationInput = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("emoji"), key: z.enum(TREE_EMOJIS), x: pos, y: pos }),
+  z.object({ kind: z.literal("classic"), key: z.enum(TREE_CLASSICS), x: pos, y: pos }),
+]);
+
+export function parseOr400<T>(schema: z.ZodType<T>, raw: unknown): T {
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) throw new ApiError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "입력을 확인하세요.");
+  return parsed.data;
+}
+
+/** 공개 전 고치기·지우기는 쓴 사람만. 공개 뒤엔 그대로 둔다. */
+export function assertEditable(row: { authorMemberId: string } | null, viewer: TreeViewer, now = new Date()) {
+  if (!row) throw new ApiError("NOT_FOUND", "찾지 못했어요.");
+  if (row.authorMemberId !== viewer.memberId) throw new ApiError("FORBIDDEN", "내가 단 것만 고칠 수 있어요.");
+  if (isRevealed(now)) throw new ApiError("FORBIDDEN", "1월 16일에 편지가 열린 뒤엔 고칠 수 없어요.");
+}
