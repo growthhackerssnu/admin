@@ -989,11 +989,14 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
   return (
     <div className="nut-tax">
       {/* 회계연도 고르기는 다른 화면의 기간 고르기처럼 제목 줄 오른쪽(App의 nut-period-slot)에. 자리가 없으면 여기. */}
-      {periodSlot ? createPortal(fySelect, periodSlot) : null}
+      {/* 원천세는 회계연도와 상관없이 이번 달·다음 달에 낼 것만 보여서 회계연도를 고르지 않는다. */}
+      {periodSlot && kind !== "withholding" ? createPortal(fySelect, periodSlot) : null}
       <div className="nut-toolbar">
-        {!periodSlot && fySelect}
+        {!periodSlot && kind !== "withholding" && fySelect}
         <p className="nut-summary-line">
-          {dotted(tax.range.start)} – {dotted(tax.range.end)}
+          {kind === "withholding"
+            ? "이번 달·다음 달에 신고·납부할 원천세"
+            : `${dotted(tax.range.start)} – ${dotted(tax.range.end)}`}
         </p>
       </div>
       {kind === "corporate" && corporatePage(tax)}
