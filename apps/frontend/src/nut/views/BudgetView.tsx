@@ -1507,9 +1507,9 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                                   <span className="nut-income-project">
                                     <ProjectThumbnail
                                       className="nut-income-thumb"
-                                      project={{ title: item.name.split(" · ")[0]!, thumbnailUrl: item.thumbnailUrl ?? null }}
+                                      project={{ title: item.name, thumbnailUrl: item.thumbnailUrl ?? null }}
                                     />
-                                    {item.name.split(" · ")[0]}
+                                    {item.name}
                                   </span>
                                 ),
                                 budget: item.amount,

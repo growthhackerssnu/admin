@@ -23,11 +23,11 @@ import { LedgerDays, LedgerRow } from "./views/LedgerView";
 
 const project: ProjectSuggestion = {
   id: "p1", notionPageId: null, title: "리텐션", company: "가나", year: 2026, quarter: 3, label: "26-3Q",
-  memberCount: 5, contractId: null, teamId: null, team: { name: "가나 · 리텐션", term: "summer" },
-  draft: { name: "가나 · 리텐션", type: "vacation", status: "active", memberCount: 5, personal: true, pastProjectId: "p1" },
+  memberCount: 5, contractId: null, teamId: null, team: { name: "리텐션", term: "summer" },
+  draft: { name: "리텐션", type: "vacation", status: "active", memberCount: 5, personal: true, pastProjectId: "p1" },
 };
 const contract = (overrides: Partial<ProjectContract>): ProjectContract => ({
-  id: "c1", periodId: "2026-2h", name: "볼라 · 볼라 (26.4Q)", type: "regular", status: "active", schedule: [],
+  id: "c1", periodId: "2026-2h", name: "볼라 (26.4Q)", type: "regular", status: "active", schedule: [],
   quarter: { year: 2026, quarter: 4 }, incomeGroup: "26-2 정규 프로젝트", receiptPeriodId: "2027-1h",
   receiptPeriodLabel: "2027-1 · 20기 운영팀 임기", receiptSource: "rule", landingHere: 0, personal: false,
   supply: 5_000_000, vat: 500_000, total: 5_500_000, share: 100, clubShare: 5_000_000, payout: 0, withholding: 0,
@@ -46,7 +46,7 @@ const render = (row: Row, canEdit = true) =>
       <ProjectRow row={row} />
     </NutContext.Provider>,
   );
-const baseRow: Row = { key: "p1", company: "가나", subtitle: "리텐션", quarter: "26-3Q", project, open: () => undefined };
+const baseRow: Row = { key: "p1", name: "리텐션", quarter: "26-3Q", project, open: () => undefined };
 
 describe("프로젝트 줄", () => {
   it("편집 권한이 있으면 금액이 없는 줄도 눌러서 편집기를 연다(만들기 단계 없음)", () => {
@@ -60,12 +60,12 @@ describe("프로젝트 줄", () => {
     expect(render(baseRow, false)).not.toContain("<button");
   });
 
-  it("제목은 기업 이름 하나, 입금 반기 상태 칩과 입금액(부가세 포함)을 보여준다", () => {
-    const html = render({ key: "c1", company: "볼라", quarter: "26-4Q", contract: contract({}), open: () => undefined });
+  it("제목은 프로젝트 이름 하나, 입금 반기 상태 칩과 입금액(부가세 포함)을 보여준다", () => {
+    const html = render({ key: "c1", name: "볼라 (26.4Q)", quarter: "26-4Q", contract: contract({}), open: () => undefined });
     expect(html).not.toContain("볼라 · 볼라");
     expect(html).toContain("다음 반기 · 2027-1");
     expect(html).toContain("5,500,000원");
-    expect(render({ key: "c1", company: "볼라", quarter: "26-4Q", contract: contract({ receiptPeriodId: "2026-2h", receiptSource: "override" }), open: () => undefined }))
+    expect(render({ key: "c1", name: "볼라 (26.4Q)", quarter: "26-4Q", contract: contract({ receiptPeriodId: "2026-2h", receiptSource: "override" }), open: () => undefined }))
       .toContain("이번 반기 입금 예정");
   });
 });
@@ -91,7 +91,7 @@ describe("입금 상태와 남은 일", () => {
     const internal = contract({ internal: true, supply: 0, total: 0, toReceive: 0, personal: true, type: "side" });
     expect(receiptState(internal, "2026-2h")).toBe("internal");
     expect(nextTask(internal, { id: "t" } as never, "2026-2h")).toBeUndefined();
-    const html = render({ key: "c1", company: "그로스해커스", quarter: "26-3Q", contract: internal, open: () => undefined });
+    const html = render({ key: "c1", name: "그로스해커스의 자료 정리 및 AX", quarter: "26-3Q", contract: internal, open: () => undefined });
     expect(html).toContain("내부 프로젝트 · 받는 돈 없음");
     expect(html).not.toContain("금액 입력 전");
     expect(html).not.toContain("개인 계약");
@@ -100,7 +100,7 @@ describe("입금 상태와 남은 일", () => {
   it("입금일만 적은(이은 거래 없는) 계약은 '입금 완료 · 날짜'", () => {
     const done = contract({ receivedWithoutRecord: true, receivedOnInput: "2026-11-30", toReceive: 0, receiptPeriodId: "2026-2h", receiptSource: "override" });
     expect(receiptState(done, "2026-2h")).toBe("done");
-    const html = render({ key: "c1", company: "트이다", quarter: "26-3Q", contract: done, open: () => undefined });
+    const html = render({ key: "c1", name: "트이다", quarter: "26-3Q", contract: done, open: () => undefined });
     expect(html).toContain("입금 완료 · 11.30");
   });
 
@@ -128,7 +128,7 @@ describe("입금 상태와 남은 일", () => {
       );
     const editable = wrap(<ReceiptControl contract={contract({})} periodId="2026-2h" onPick={() => undefined} />);
     expect(editable).toContain('class="inline-edit-cell"');
-    expect(editable).toContain('aria-label="볼라 입금 상태 바꾸기"');
+    expect(editable).toContain('aria-label="볼라 (26.4Q) 입금 상태 바꾸기"');
     expect(editable).toContain("다음 반기 · 2027-1");
     const locked = wrap(<ReceiptControl contract={contract({ receiptSource: "received", received: 5_500_000, toReceive: 0, receiptPeriodId: "2026-2h" })} periodId="2026-2h" onPick={() => undefined} />);
     expect(locked).not.toContain("inline-edit-cell");
@@ -162,14 +162,14 @@ describe("입금 상태와 남은 일", () => {
 
 describe("금액 저장 값", () => {
   const base: ContractInput = {
-    name: " 가나 · 리텐션 ", type: "vacation", status: "active", supplyAmount: 0, personal: true,
+    name: " 리텐션 ", type: "vacation", status: "active", supplyAmount: 0, personal: true,
     contractDate: null, schedule: [{ date: "2026-08-01", supply: 1 }], payoutMonth: "2026-08",
     memberCount: 5, note: null, pastProjectId: "p1", ledgerIds: [],
   };
 
   it("개인 계약은 인당 금액 × 인원이고 청구 일정·지급 달을 비운다. 새 행은 id 없이 프로젝트에 붙인다", () => {
     expect(financeSave(base, 800_000)).toMatchObject({
-      name: "가나 · 리텐션", supplyAmount: 4_000_000, schedule: [], payoutMonth: null, pastProjectId: "p1",
+      name: "리텐션", supplyAmount: 4_000_000, schedule: [], payoutMonth: null, pastProjectId: "p1",
     });
     expect(financeSave(base, 800_000).id).toBeUndefined();
     expect(personalClubShare(4_000_000)).toBe(1_934_000);
