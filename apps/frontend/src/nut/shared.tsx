@@ -177,7 +177,8 @@ export function teamsFor(data: FinanceOverview, bucket: string) {
 }
 
 // 거래를 이을 프로젝트 금액(계약). 수입: 프로젝트 수입 줄('26-2 정규 프로젝트')이면 그 줄의 계약(받을 돈).
-// 지출: '인건비' 항목(또는 그 아래)이면 팀원 용역비가 있는 계약(방학·사이드). 해당 없으면 빈 배열.
+// 지출: '인건비' 항목(또는 그 아래)·'원천징수세'면 팀원 용역비가 있는 계약(방학·사이드), '부가세'면 부가세가 있는 계약.
+// 해당 없으면 빈 배열. 이은 계약은 예산의 프로젝트별 하위 줄에서 쓴 돈으로 잡힌다.
 export function contractsFor(data: FinanceOverview, type: "income" | "expense", bucket: string, budgetNodeId?: string | null) {
   const all = [...data.contracts, ...(data.incomingContracts ?? [])].filter(
     (contract, index, list) =>
@@ -191,8 +192,10 @@ export function contractsFor(data: FinanceOverview, type: "income" | "expense", 
   }
   const node = data.budgetTree.find((item) => (budgetNodeId ? item.id === budgetNodeId : item.name === bucket));
   const parent = node?.parentId ? data.budgetTree.find((item) => item.id === node.parentId) : undefined;
-  const payroll = node?.name.trim() === "인건비" || parent?.name.trim() === "인건비";
-  return payroll ? all.filter((contract) => contract.payout > 0) : [];
+  const name = node?.name.trim();
+  const payroll = name === "인건비" || parent?.name.trim() === "인건비" || name === "원천징수세" || name === "원천세";
+  if (payroll) return all.filter((contract) => contract.payout > 0);
+  return name === "부가세" ? all.filter((contract) => contract.vat > 0) : [];
 }
 
 // 운영팀 지원비처럼 항목 이름으로 팀이 정해지면 그 팀을 바로 고른다.

@@ -43,10 +43,9 @@ export interface BudgetNode {
   recurringCount?: number;
   paidCount?: number;
   projection?: LineProjection;
-  // 예산의 '부가세' 줄: 금액은 손으로 적지 않고 이 반기에 들어오는 프로젝트 돈의 부가세로 계산된다(계약별 내역).
-  vatLines?: Array<{ name: string; vat: number }>;
-  // 예산의 인건비 줄: 이 반기에 들어오는 프로젝트의 팀원 용역비(서버 계산, 손으로 고치지 않는다).
-  payrollLines?: Array<{ name: string; payout: number }>;
+  // 부가세·인건비·원천징수세 줄: 금액은 손으로 적지 않고 이 반기에 들어오는 프로젝트에서 계산한다(서버 계산).
+  // 프로젝트별 하위 줄. contractId가 없으면 계약 없는 프로젝트 수입 줄이거나 '프로젝트 미연결'(budget 0, 어느 프로젝트에도 못 붙인 거래).
+  projectLines?: Array<{ name: string; contractId?: string; budget: number; spent: number }>;
 }
 
 // 반기 말까지 이 항목으로 쓸 돈. 종료면 쓴 돈, 정기 지출이면 쓴 돈 + 남은 횟수분, 아니면 max(예산, 쓴 돈).

@@ -22,6 +22,8 @@ type BudgetNodeIn = {
   note?: string;
   closed?: boolean;
   closedByParent?: boolean;
+  // 부가세·인건비·원천징수세 줄의 프로젝트별 내역(화면의 하위 줄). 비고에 적는다.
+  projectLines?: Array<{ name: string; budget: number; spent: number }>;
 };
 type ParameterIn = { id: string; label: string; value: number; unit: string; expression?: string };
 
@@ -202,7 +204,13 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
       n.formulaExpression && formulaText(n.formulaExpression, params),
       BILLING_LABEL[n.billing] &&
         `${BILLING_LABEL[n.billing]}${n.offSeason ? ` (이번 반기 0원, 평소 ${n.amount.toLocaleString("ko-KR")}원)` : ""}`,
-      n.note,
+      n.projectLines
+        ? n.projectLines
+            .map((line) => ({ name: line.name, value: settle ? line.spent : line.budget }))
+            .filter((line) => line.value)
+            .map((line) => `${line.name} ${line.value.toLocaleString("ko-KR")}원`)
+            .join(", ")
+        : n.note,
     ]
       .filter(Boolean)
       .join(" / ");

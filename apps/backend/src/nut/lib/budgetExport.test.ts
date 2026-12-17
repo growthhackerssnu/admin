@@ -123,3 +123,30 @@ describe("budgetWorkbook", () => {
     expect(sheets.get("회계")![6]!.slice(1, 9)).toEqual(["8", expect.any(String), "식비", "MT 장보기", "", "500000", "2900000", ""]);
   });
 });
+
+describe("프로젝트에서 계산한 줄", () => {
+  it("비고에 프로젝트별 금액(예산안은 예산, 결산안은 쓴 돈, 0원은 뺀다)", () => {
+    const input: BudgetExportInput = {
+      ...fixture,
+      budgetTree: [
+        node({ id: "p", name: "인건비", level: "major", budget: 4_000_000, actual: 1_000_000 }),
+        node({
+          id: "p1",
+          name: "프로젝트 인건비",
+          parentId: "p",
+          budget: 4_000_000,
+          actual: 1_000_000,
+          note: "예전 손 메모",
+          projectLines: [
+            { name: "인포시즈", budget: 4_000_000, spent: 990_000 },
+            { name: "프로젝트 미연결", budget: 0, spent: 10_000 },
+          ],
+        }),
+      ],
+    };
+    const note = (mode: "budget" | "settlement") =>
+      [...budgetGrid(input, mode).cells.entries()].find(([, cell]) => typeof cell.value === "string" && cell.value.startsWith("인포시즈"))?.[1].value;
+    expect(note("budget")).toBe("인포시즈 4,000,000원");
+    expect(note("settlement")).toBe("인포시즈 990,000원, 프로젝트 미연결 10,000원");
+  });
+});
