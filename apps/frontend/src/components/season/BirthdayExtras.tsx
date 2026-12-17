@@ -8,9 +8,10 @@ import type { BirthdayPerson } from "@/components/ui/birthday-hat";
 //   박지윤: 오른쪽 아래에서 오뚝이처럼 흔들리는 마자용(슬랙 :jiyun-mazayong: 이모지 그림, public/bday)   송태수: 왼쪽 아래에서 코가 자랐다 줄었다 하는 나무 인형
 //   김민주: 빙글빙글 떨어지는 칼(슬랙 :hocho: 🔪 이모지 글자)   한지원: 오른쪽 아래에서 바벨을 머리 위로 들어 올리는 역도 선수(여자)
 //   조민성: 아래를 아장아장 오가는 정규분포 곡선 캐릭터(안경, 가운데 평균선)
+//   최서현·이수정: 마자용처럼 흔들리고 떨어지는 각자의 동숲 캐릭터(노션 People 페이지 아이콘 그림, public/bday)
 //   김용걸: 아래를 폴짝폴짝 뛰어다니는 무지(Jay가 준 이모티콘 그림, public/bday/yonggeol-muzi.png)
 // 그림은 굵은 검은 테두리의 카툰체(나무늘보 레퍼런스에 맞춤). 몸의 움직임은 SVG 안의 SMIL이라 배경 그림으로도 돈다.
-type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet" | "hocho" | "lifter" | "stat" | "muzi";
+type Extra = "dragon" | "sloth" | "shrew" | "giraffe" | "banana" | "rabbit" | "jelly" | "puppet" | "hocho" | "lifter" | "stat" | "muzi" | "seohyun" | "sujeong";
 export const BIRTHDAY_EXTRA: Record<string, Extra> = {
   조용은: "dragon",
   이예성: "sloth",
@@ -24,6 +25,8 @@ export const BIRTHDAY_EXTRA: Record<string, Extra> = {
   한지원: "lifter",
   조민성: "stat",
   김용걸: "muzi",
+  최서현: "seohyun",
+  이수정: "sujeong",
 };
 
 const INK = "#2b2522";
@@ -391,8 +394,8 @@ function Hochos({ count }: { count: number }) {
 }
 
 const MAZAYONG = "url(/bday/jiyun-mazayong.png)";
-/** 마자용(슬랙 이모지 그림): 아래 줄에 여러 마리가 제각각 흔들리고, 위에서도 몇 마리가 돌며 떨어진다. */
-function Mazayongs({ stage }: { stage: boolean }) {
+/** 사람이 쓰는 그림(마자용, 동숲 캐릭터 등): 아래 줄에 여러 마리가 제각각 흔들리고, 위에서도 몇 마리가 돌며 떨어진다. */
+function Mazayongs({ stage, image = MAZAYONG }: { stage: boolean; image?: string }) {
   const row = useMemo(
     () =>
       Array.from({ length: stage ? 9 : 6 }, (_, i) => ({
@@ -423,7 +426,7 @@ function Mazayongs({ stage }: { stage: boolean }) {
             left: p.left,
             width: p.size,
             height: p.size,
-            backgroundImage: MAZAYONG,
+            backgroundImage: image,
             animationDuration: `${p.duration}s, ${p.duration / 3}s`,
             animationDelay: `${p.delay}s, ${p.delay}s`,
           }}
@@ -438,7 +441,7 @@ function Mazayongs({ stage }: { stage: boolean }) {
             right: "auto",
             width: p.size,
             height: p.size,
-            backgroundImage: MAZAYONG,
+            backgroundImage: image,
             animationDuration: `${p.duration}s`,
             animationDelay: `${p.delay}s`,
             scale: i % 2 ? "-1 1" : undefined,
@@ -529,6 +532,8 @@ export function BirthdayExtras({ people, stage }: { people: BirthdayPerson[]; st
       {extras.has("rabbit") && <Rabbits count={stage ? 4 : 3} />}
       {extras.has("hocho") && <Hochos count={stage ? 14 : 8} />}
       {extras.has("jelly") && <Mazayongs stage={stage} />}
+      {extras.has("seohyun") && <Mazayongs stage={stage} image="url(/bday/seohyun-acnh.png)" />}
+      {extras.has("sujeong") && <Mazayongs stage={stage} image="url(/bday/sujeong-acnh.png)" />}
       {extras.has("muzi") && <Muzis count={stage ? 3 : 2} />}
       {extras.has("stat") && <Stats count={stage ? 4 : 3} />}
       {extras.has("lifter") && <span className="ssn-lifter" style={{ backgroundImage: LIFTER }} aria-hidden />}
