@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { ChevronLeftIcon } from "lucide-react";
 import { AppShell } from "@/components/ui/app-shell";
 import { NoAccess } from "@/components/ui/no-access";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { useSession } from "../../lib/useSession";
 import {
@@ -45,6 +47,7 @@ export function TreePage() {
   const [picker, setPicker] = useState(false);
   const [reading, setReading] = useState<TreeLetter | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<TreeLetter | null>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const token = session?.access_token ?? "";
 
@@ -99,8 +102,10 @@ export function TreePage() {
     setBusy(true);
     try {
       if (placing.type === "letter") {
-        await addTreeLetter(notionPageId, { ...placing.draft, x, y }, token);
-        toast.success(isOwner ? "편지를 달았어요." : `${tree!.owner.name}님 트리에 편지를 달았어요.`);
+        const { id } = await addTreeLetter(notionPageId, { ...placing.draft, x, y }, token);
+        toast.success(isOwner ? "편지를 달았어요." : `${tree!.owner.name}님 트리에 편지를 달았어요.`, {
+          action: { label: "삭제", onClick: () => void removeLetter(id) },
+        });
       } else {
         await addTreeDecoration(notionPageId, { kind: placing.kind, key: placing.key, x, y }, token);
       }
@@ -141,14 +146,14 @@ export function TreePage() {
     }
   }
 
-  async function removeLetter(letter: TreeLetter) {
+  async function removeLetter(id: string) {
     try {
-      await deleteTreeLetter(notionPageId, letter.id, token);
+      await deleteTreeLetter(notionPageId, id, token);
       setReading(null);
       await reload();
-      toast.success("편지를 뗐어요.");
+      toast.success("편지를 삭제했어요.");
     } catch (e) {
-      toast.error(errorText(e, "떼지 못했어요."));
+      toast.error(errorText(e, "삭제하지 못했어요."));
     }
   }
 
@@ -164,6 +169,15 @@ export function TreePage() {
           aria-label={placing ? "트리에서 달 자리 고르기" : undefined}
         >
           <TreeScene />
+          <Link
+            to={`/hr/people/${tree.owner.notionPageId}`}
+            className="tree-scene__back"
+            aria-label={`${tree.owner.name} 프로필로 돌아가기`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <ChevronLeftIcon size={20} aria-hidden />
+            뒤로가기
+          </Link>
           <header className="tree-scene__head">
             <Link to={`/hr/people/${tree.owner.notionPageId}`} className="tree-scene__name">
               {tree.owner.name}의 트리
@@ -256,13 +270,15 @@ export function TreePage() {
                 <p className="tree-pen tree-paper__body">{reading.body}</p>
                 <p className="tree-pen tree-paper__sign">{reading.author}</p>
               </Paper>
-              {reading.mine && !tree.revealed && (
+              {reading.mine && (
                 <div className="tree-dialog__row">
-                  <button type="button" className="tree-text-btn" onClick={() => setComposer({ editing: reading })}>
-                    고치기
-                  </button>
-                  <button type="button" className="tree-text-btn tree-text-btn--danger" onClick={() => removeLetter(reading)}>
-                    떼기
+                  {!tree.revealed && (
+                    <button type="button" className="tree-text-btn" onClick={() => setComposer({ editing: reading })}>
+                      고치기
+                    </button>
+                  )}
+                  <button type="button" className="tree-text-btn tree-text-btn--danger" onClick={() => setConfirmDelete(reading)}>
+                    삭제
                   </button>
                 </div>
               )}
@@ -270,6 +286,15 @@ export function TreePage() {
           )}
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        onOpenChange={(open) => !open && setConfirmDelete(null)}
+        title="편지를 삭제할까요?"
+        description="트리에서 사라지고 되돌릴 수 없어요."
+        okText="삭제"
+        danger
+        onConfirm={() => confirmDelete && removeLetter(confirmDelete.id)}
+      />
     </AppShell>
   );
 }

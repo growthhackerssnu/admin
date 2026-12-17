@@ -11,11 +11,11 @@ describe("trees", () => {
     expect(isRevealed(before)).toBe(false);
     expect(isRevealed(after)).toBe(true);
   });
-  it("lets only the owner and the writer read before the reveal", () => {
+  it("lets only the owner, the writer and the master read before the reveal", () => {
     expect(canRead(letter, { memberId: "writer", pageId: null, master: false }, before)).toBe(true);
     expect(canRead(letter, { memberId: "owner", pageId: "aaaabbbb", master: false }, before)).toBe(true);
     expect(canRead(letter, { memberId: "other", pageId: "cccc", master: false }, before)).toBe(false);
-    expect(canRead(letter, { memberId: "m", pageId: null, master: true }, before)).toBe(false);
+    expect(canRead(letter, { memberId: "m", pageId: null, master: true }, before)).toBe(true);
     expect(canRead(letter, { memberId: "other", pageId: "cccc", master: false }, after)).toBe(true);
   });
   it("lets only the writer edit, and only before the reveal", () => {
@@ -23,6 +23,9 @@ describe("trees", () => {
     expect(() => assertEditable(letter, writer, before)).not.toThrow();
     expect(() => assertEditable(letter, { ...writer, memberId: "other" }, before)).toThrow();
     expect(() => assertEditable(letter, writer, after)).toThrow();
+    // 삭제는 공개 뒤에도 쓴 사람만
+    expect(() => assertEditable(letter, writer, after, { anyTime: true })).not.toThrow();
+    expect(() => assertEditable(letter, { ...writer, memberId: "other" }, after, { anyTime: true })).toThrow();
   });
   it("accepts only known papers, wraps and stickers", () => {
     expect(letterInput.safeParse({ wrap: "gift", paper: "knit", body: "안녕", x: 0.5, y: 0.5 }).success).toBe(true);

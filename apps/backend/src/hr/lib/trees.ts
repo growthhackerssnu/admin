@@ -1,5 +1,5 @@
 // 19기 트리 꾸미기(Jay 2026-12-17). 19기 회원과 마스터 계정만 트리를 열고, 19기 프로필에만 트리가 있다.
-// 편지는 2027-01-16 0시(KST) 전엔 받는 사람(트리 주인)과 쓴 사람만 읽고, 그 뒤엔 트리를 여는 모두가 읽는다.
+// 편지는 2027-01-16 0시(KST) 전엔 받는 사람(트리 주인)과 쓴 사람, 마스터만 읽고, 그 뒤엔 트리를 여는 모두가 읽는다.
 // 장식(편지봉투·선물상자 모양의 편지, 스티커)은 언제나 모두에게 보인다.
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -46,10 +46,11 @@ export async function treeOwner(ownerPageId: string): Promise<{ notionPageId: st
 
 export const isRevealed = (now = new Date()) => now >= TREE_REVEAL_AT;
 
-/** 이 편지 내용을 읽을 수 있는지: 공개 뒤, 받는 사람, 쓴 사람. */
+/** 이 편지 내용을 읽을 수 있는지: 공개 뒤, 받는 사람, 쓴 사람, 마스터 계정(모든 트리, Jay 2026-12-17). */
 export function canRead(letter: { ownerPageId: string; authorMemberId: string }, viewer: TreeViewer, now = new Date()) {
   return (
     isRevealed(now) ||
+    viewer.master ||
     letter.authorMemberId === viewer.memberId ||
     (viewer.pageId !== null && norm(viewer.pageId) === norm(letter.ownerPageId))
   );
@@ -75,9 +76,9 @@ export function parseOr400<T>(schema: z.ZodType<T>, raw: unknown): T {
   return parsed.data;
 }
 
-/** 공개 전 고치기·지우기는 쓴 사람만. 공개 뒤엔 그대로 둔다. */
-export function assertEditable(row: { authorMemberId: string } | null, viewer: TreeViewer, now = new Date()) {
+/** 고치기·삭제는 쓴 사람만. 고치기는 공개 전까지, 삭제(anyTime)는 언제든. */
+export function assertEditable(row: { authorMemberId: string } | null, viewer: TreeViewer, now = new Date(), { anyTime = false } = {}) {
   if (!row) throw new ApiError("NOT_FOUND", "찾지 못했어요.");
-  if (row.authorMemberId !== viewer.memberId) throw new ApiError("FORBIDDEN", "내가 단 것만 고칠 수 있어요.");
-  if (isRevealed(now)) throw new ApiError("FORBIDDEN", "1월 16일에 편지가 열린 뒤엔 고칠 수 없어요.");
+  if (row.authorMemberId !== viewer.memberId) throw new ApiError("FORBIDDEN", "내가 쓴 편지만 고치거나 삭제할 수 있어요.");
+  if (!anyTime && isRevealed(now)) throw new ApiError("FORBIDDEN", "1월 16일에 편지가 열린 뒤엔 고칠 수 없어요.");
 }
