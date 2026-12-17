@@ -80,10 +80,21 @@ export default function LedgerView() {
     const params = new URLSearchParams(window.location.search);
     return { line: params.get("line"), group: params.get("group") };
   });
+  // 수입 계획에서 눌러 왔으면(?income=이름…&label=, ?contract=) 그 수입 거래만. 들어온 돈과 같은 규칙(같은 이름의 수입),
+  // 프로젝트 줄은 그 계약에 이은 입금 거래.
+  const [incomePick, setIncomePick] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const names = params.getAll("income");
+    const contract = params.get("contract");
+    if (!names.length && !contract) return null;
+    const label = params.get("label") ?? names[0] ?? "";
+    return { names: new Set(names), contract, label };
+  });
   const clearNode = () => {
     setNode(null);
+    setIncomePick(null);
     const params = new URLSearchParams(window.location.search);
-    ["node", "line", "group"].forEach((key) => params.delete(key));
+    ["node", "line", "group", "income", "contract", "label"].forEach((key) => params.delete(key));
     window.history.replaceState(null, "", `${window.location.pathname}?${params}`);
   };
   const nodeScope = useMemo(() => {
@@ -145,6 +156,9 @@ export default function LedgerView() {
         (!nodeScope ||
           ((entry.budgetNodeId ? nodeScope.ids.has(entry.budgetNodeId) : nodeScope.names.has(entry.bucket)) &&
             (!nodeScope.inLine || nodeScope.inLine(entry)))) &&
+        (!incomePick ||
+          (entry.type === "income" &&
+            (incomePick.contract ? entry.contractId === incomePick.contract : incomePick.names.has(entry.bucket)))) &&
         (!month || entry.month === month) &&
         (!team ||
           (team === "none"
@@ -155,7 +169,7 @@ export default function LedgerView() {
             (value) => value?.toLowerCase().includes(term),
           )),
     );
-  }, [data, query, category, nodeScope, month, type, team]);
+  }, [data, query, category, nodeScope, incomePick, month, type, team]);
   // 팀 고르기: 이 반기 거래가 있는 팀만, 프로젝트 팀과 운영팀으로 나눠서.
   const teamOptions = useMemo(() => {
     const used = new Set(data.ledger.map((entry) => entry.teamId).filter(Boolean));
@@ -180,7 +194,7 @@ export default function LedgerView() {
     }),
     { income: 0, expense: 0 },
   );
-  const filtering = Boolean(query || category || node || month || team || type !== "all");
+  const filtering = Boolean(query || category || node || incomePick || month || team || type !== "all");
   // 팀지원비·기술지원비·운영팀 지원비면 팀까지 골라야 프로젝트 화면의 팀 지원비와 맞는다.
   const needsTeam = teamsFor(data, draft.bucket).length > 0;
   const draftContracts = contractsFor(data, draft.type, draft.bucket, draft.budgetNodeId);
@@ -357,11 +371,12 @@ export default function LedgerView() {
           className="nut-toolbar__select nut-toolbar__select--wide"
           aria-label="항목"
           placeholder="모든 항목"
-          value={nodeScope ? `node:${node}` : (category ?? undefined)}
+          value={nodeScope ? `node:${node}` : incomePick ? "node:income" : (category ?? undefined)}
           options={[
             ...(nodeScope ? [{ value: `node:${node}`, label: nodeScope.name }] : []),
+            ...(incomePick ? [{ value: "node:income", label: incomePick.label }] : []),
             ...[...new Set(data.ledger.map((entry) => entry.bucket))]
-              .filter((value) => !nodeScope || value !== nodeScope.name)
+              .filter((value) => (!nodeScope || value !== nodeScope.name) && (!incomePick || value !== incomePick.label))
               .map((value) => ({ value, label: value })),
           ]}
           onChange={(value) => {

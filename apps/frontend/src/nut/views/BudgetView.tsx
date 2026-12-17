@@ -1343,6 +1343,14 @@ export function projectMiddles(periodId: string) {
 
 function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
   const { data, run } = useNut();
+  const navigate = useNavigate();
+  // 수입 줄·대분류·프로젝트를 누르면 그 수입 거래만(들어온 돈과 같은 규칙: 같은 이름의 수입, 프로젝트는 이은 계약).
+  const openIncome = (label: string, names: string[], contractId?: string) => {
+    const params = new URLSearchParams({ tab: "ledger", period: data.period.id, label });
+    names.forEach((name) => params.append("income", name));
+    if (contractId) params.set("contract", contractId);
+    navigate(`/nut/overview?${params}`);
+  };
   const canEdit = data.viewer.canEdit;
   const [adding, setAdding] = useState(false);
   // 접은 대분류·중분류(키). 지출 예산처럼 처음엔 다 펼친다.
@@ -1412,6 +1420,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
     closed?: boolean;
     toggleKey?: string;
     actions?: ReactNode;
+    onOpen?: () => void;
   }) => {
     const open = opts.toggleKey ? !collapsed.has(opts.toggleKey) : false;
     const extra = (opts.actual ?? 0) - opts.budget;
@@ -1436,7 +1445,18 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
             <span className="nut-tree__toggle" aria-hidden />
           )}
           <span>
-            <strong>{opts.name}</strong>
+            {opts.onOpen ? (
+              <button
+                type="button"
+                className="nut-tree__link"
+                title={`${opts.label ?? opts.name} 거래 내역 보기`}
+                onClick={opts.onOpen}
+              >
+                <strong>{opts.name}</strong>
+              </button>
+            ) : (
+              <strong>{opts.name}</strong>
+            )}
             {opts.sub && <small>{opts.sub}</small>}
           </span>
         </span>
@@ -1502,6 +1522,8 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
       key: line.id,
       level: "minor",
       depth,
+      label: line.name,
+      onOpen: () => openIncome(line.name, [line.name]),
       name: (
         <>
           {line.name}
@@ -1573,6 +1595,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
               actual: sum(section.lines, actualOf),
               toCome: sum(section.lines, toCome),
               toggleKey: section.key,
+              onOpen: () => openIncome(section.title, section.lines.map((line) => line.name)),
               // 프로젝트 수입의 중분류는 학기·방학별로 정해져 있다(그 밑엔 더미 프로젝트를 더한다).
               actions:
                 section.key !== "project" ? (
@@ -1617,6 +1640,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                           </>
                         ),
                         label: group.label,
+                        onOpen: () => openIncome(group.label, [group.line?.name ?? group.name]),
                         sub: manual ? group.line?.note : undefined,
                         budget: group.line?.budget ?? 0,
                         actual: actualOf(group.line),
@@ -1661,6 +1685,8 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
                                     {item.name}
                                   </span>
                                 ),
+                                label: item.name,
+                                onOpen: () => openIncome(item.name, [], item.id),
                                 budget: item.amount,
                               }),
                             ),
