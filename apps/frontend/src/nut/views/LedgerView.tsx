@@ -70,6 +70,28 @@ export default function LedgerView() {
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
+  // 예산 탭에서 항목을 눌러 왔을 때(?node=): 그 항목과 하위 항목으로 기록된 거래. 항목 칸에 그 이름으로 보인다.
+  const [node, setNode] = useState<string | null>(() => {
+    const id = new URLSearchParams(window.location.search).get("node");
+    return id && data.budgetTree.some((item) => item.id === id) ? id : null;
+  });
+  const clearNode = () => {
+    setNode(null);
+    const params = new URLSearchParams(window.location.search);
+    params.delete("node");
+    window.history.replaceState(null, "", `${window.location.pathname}?${params}`);
+  };
+  const nodeScope = useMemo(() => {
+    if (!node) return null;
+    const ids = new Set([node]);
+    // 트리는 부모가 자식보다 앞에 온다는 보장이 없어서 더 늘지 않을 때까지 돈다.
+    for (let size = 0; size !== ids.size; ) {
+      size = ids.size;
+      data.budgetTree.forEach((item) => item.parentId && ids.has(item.parentId) && ids.add(item.id));
+    }
+    const names = new Set(data.budgetTree.filter((item) => ids.has(item.id)).map((item) => item.name));
+    return { ids, names, name: data.budgetTree.find((item) => item.id === node)!.name };
+  }, [data.budgetTree, node]);
   // 팀 지원비·기술 지원비·운영팀 지원비를 팀별로 본다. "none" = 팀을 안 고른 지원비 거래.
   const [team, setTeam] = useState<string | null>(null);
   const [month, setMonth] = useState<number | null>(null);
@@ -100,6 +122,8 @@ export default function LedgerView() {
       (entry) =>
         (type === "all" || entry.type === type) &&
         (!category || entry.bucket === category) &&
+        // 예산 항목의 쓴 돈과 같은 규칙: 항목을 이은 거래는 그 항목으로, 잇지 않은 거래는 같은 이름으로 센다.
+        (!nodeScope || (entry.budgetNodeId ? nodeScope.ids.has(entry.budgetNodeId) : nodeScope.names.has(entry.bucket))) &&
         (!month || entry.month === month) &&
         (!team ||
           (team === "none"
@@ -110,7 +134,7 @@ export default function LedgerView() {
             (value) => value?.toLowerCase().includes(term),
           )),
     );
-  }, [data, query, category, month, type, team]);
+  }, [data, query, category, nodeScope, month, type, team]);
   // 팀 고르기: 이 반기 거래가 있는 팀만, 프로젝트 팀과 운영팀으로 나눠서.
   const teamOptions = useMemo(() => {
     const used = new Set(data.ledger.map((entry) => entry.teamId).filter(Boolean));
@@ -135,7 +159,7 @@ export default function LedgerView() {
     }),
     { income: 0, expense: 0 },
   );
-  const filtering = Boolean(query || category || month || team || type !== "all");
+  const filtering = Boolean(query || category || node || month || team || type !== "all");
   // 팀지원비·기술지원비·운영팀 지원비면 팀까지 골라야 프로젝트 화면의 팀 지원비와 맞는다.
   const needsTeam = teamsFor(data, draft.bucket).length > 0;
   const draftContracts = contractsFor(data, draft.type, draft.bucket, draft.budgetNodeId);
@@ -312,12 +336,22 @@ export default function LedgerView() {
           className="nut-toolbar__select nut-toolbar__select--wide"
           aria-label="항목"
           placeholder="모든 항목"
-          value={category ?? undefined}
-          options={[...new Set(data.ledger.map((entry) => entry.bucket))].map(
-            (value) => ({ value, label: value }),
-          )}
-          onChange={setCategory}
-          onClear={() => setCategory(null)}
+          value={nodeScope ? `node:${node}` : (category ?? undefined)}
+          options={[
+            ...(nodeScope ? [{ value: `node:${node}`, label: nodeScope.name }] : []),
+            ...[...new Set(data.ledger.map((entry) => entry.bucket))]
+              .filter((value) => !nodeScope || value !== nodeScope.name)
+              .map((value) => ({ value, label: value })),
+          ]}
+          onChange={(value) => {
+            if (value.startsWith("node:")) return;
+            clearNode();
+            setCategory(value);
+          }}
+          onClear={() => {
+            clearNode();
+            setCategory(null);
+          }}
         />
         {teamOptions.length > 0 && (
           <LabelSelect
@@ -342,6 +376,7 @@ export default function LedgerView() {
             onClick={() => {
               setQuery("");
               setCategory(null);
+              clearNode();
               setTeam(null);
               setMonth(null);
               setType("all");

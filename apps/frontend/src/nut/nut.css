@@ -613,6 +613,25 @@
 .nut-tree__name small.nut-billing {
   color: var(--nut-income);
 }
+/* 예산 항목 이름: 누르면 그 항목의 거래 내역으로 간다. 평소에는 글자 그대로, 올리면 링크 색. */
+.nut-tree__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 150ms ease-out;
+}
+.nut-tree__link:hover {
+  color: var(--ds-link);
+}
+.nut-tree__link:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 1px;
+  border-radius: var(--ds-radius-xs);
+}
 .nut-tree__toggle {
   display: inline-flex;
   align-items: center;
