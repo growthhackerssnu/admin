@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { businessPayments, DEFAULT_RULES, periodPayout, projectContracts, projectLineSpend, UNLINKED_PROJECT, withholdingOf, type ContractNumbers } from "./contracts";
+import { businessPayments, DEFAULT_RULES, payrollGroup, payrollGroupsFor, periodPayout, projectContracts, projectLineSpend, UNLINKED_PROJECT, withholdingOf, type ContractNumbers } from "./contracts";
 
 const contract = (name: string, payout: number, id?: string) => ({
   id,
@@ -23,7 +23,7 @@ describe("인건비(periodPayout)", () => {
     expect(result.lines).toEqual([
       { name: "인포시즈 (26.4Q-S)", contractId: "c1", payout: 4_875_000, withholding: 160_870 },
       // 계약 없는 줄도 원천세 3.3%: 소득세 150,000 + 지방소득세 15,000.
-      { name: "26-W 방학 프로젝트", payout: 5_000_000, withholding: 165_000 },
+      { name: "26-W 방학 프로젝트", group: "1Q 정규 프로젝트 인건비", payout: 5_000_000, withholding: 165_000 },
     ]);
     expect(result.total).toBe(9_875_000);
     expect(result.withholding).toBe(325_870);
@@ -98,5 +98,18 @@ describe("원천세 탭 사업소득 지급액(businessPayments)", () => {
     const net = 4_875_000 - 160_870;
     const months = businessPayments([{ date: "2026-12-20", contractId: "c1", detail: "용역비 일괄", expense: net }], contracts, 3.3);
     expect(months.get("2026-12")!.paid).toBe(4_875_000);
+  });
+});
+
+describe("인건비 묶음(payrollGroup)", () => {
+  it("분기와 정규(방학 포함)·비정규로 나눈다", () => {
+    expect(payrollGroup("26-S 방학 프로젝트")).toBe("3Q 정규 프로젝트 인건비");
+    expect(payrollGroup("26-S 비정규 프로젝트")).toBe("3Q 비정규 프로젝트 인건비");
+    expect(payrollGroup("26-2 비정규 프로젝트")).toBe("4Q 비정규 프로젝트 인건비");
+    expect(payrollGroup("26-W 방학 프로젝트")).toBe("1Q 정규 프로젝트 인건비");
+    expect(payrollGroup("27-1 비정규 프로젝트")).toBe("2Q 비정규 프로젝트 인건비");
+    expect(payrollGroup("잔금")).toBeUndefined();
+    expect(payrollGroupsFor("2026-2h")).toEqual(["3Q 정규 프로젝트 인건비", "3Q 비정규 프로젝트 인건비", "4Q 비정규 프로젝트 인건비"]);
+    expect(payrollGroupsFor("2027-1h")).toEqual(["1Q 정규 프로젝트 인건비", "1Q 비정규 프로젝트 인건비", "2Q 비정규 프로젝트 인건비"]);
   });
 });

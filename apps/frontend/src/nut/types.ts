@@ -45,7 +45,10 @@ export interface BudgetNode {
   projection?: LineProjection;
   // 부가세·인건비·원천징수세 줄: 금액은 손으로 적지 않고 이 반기에 들어오는 프로젝트에서 계산한다(서버 계산).
   // 프로젝트별 하위 줄. contractId가 없으면 계약 없는 프로젝트 수입 줄이거나 '프로젝트 미연결'(budget 0, 어느 프로젝트에도 못 붙인 거래).
-  projectLines?: Array<{ name: string; contractId?: string; budget: number; spent: number }>;
+  // group: 인건비 줄의 묶음('3Q 정규 프로젝트 인건비'). 있으면 화면은 인건비 줄 대신 묶음별로 나눠 보여 준다.
+  projectLines?: Array<{ name: string; contractId?: string; group?: string; budget: number; spent: number }>;
+  // 인건비 줄의 묶음 순서. 돈이 없는 묶음도 0원으로 보인다.
+  projectGroups?: string[];
 }
 
 // 반기 말까지 이 항목으로 쓸 돈. 종료면 쓴 돈, 정기 지출이면 쓴 돈 + 남은 횟수분, 아니면 max(예산, 쓴 돈).

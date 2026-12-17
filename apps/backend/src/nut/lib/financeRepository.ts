@@ -9,6 +9,7 @@ import {
   groupQuarter,
   incomeGroups,
   mergeIncomeLines,
+  payrollGroupsFor,
   periodPayout,
   projectLineSpend,
   periodVat,
@@ -767,7 +768,7 @@ export async function getFinanceOverview(
       )
     : undefined;
   // 노드별 프로젝트 하위 줄(예산만, 쓴 돈은 아래에서 붙인다).
-  const projectBudgets = new Map<string, Array<{ name: string; contractId?: string; budget: number }>>();
+  const projectBudgets = new Map<string, Array<{ name: string; contractId?: string; group?: string; budget: number }>>();
   if (vatNode && vat) projectBudgets.set(vatNode.id, vat.lines.map((line) => ({ name: line.name, contractId: line.contractId, budget: line.vat })));
   if (payrollNode && payroll)
     projectBudgets.set(
@@ -775,6 +776,8 @@ export async function getFinanceOverview(
       payroll.lines.map((line) => ({
         name: line.name,
         contractId: line.contractId,
+        // 화면은 이 묶음('3Q 정규 프로젝트 인건비')으로 나눠 보여 준다.
+        group: line.group,
         budget: withholdingNode ? line.payout - line.withholding : line.payout,
       })),
     );
@@ -838,6 +841,8 @@ export async function getFinanceOverview(
       ...serializeNode(node),
       // 부가세·인건비·원천징수세 줄: 금액은 이 반기에 들어오는 프로젝트에서 계산하고, 프로젝트별 하위 줄을 같이 준다.
       ...(projectLines.has(node.id) && { projectLines: projectLines.get(node.id) }),
+      // 인건비 줄의 묶음 순서(돈이 없는 묶음도 0원으로 보인다).
+      ...(payroll && node.id === payrollNode?.id && { projectGroups: payrollGroupsFor(periodId) }),
       // 종료는 어느 단계의 지출 항목에나 둘 수 있다. closed는 자기 표시, closedByParent는 상위 항목이 종료돼서 종료로 보는지.
       ...(node.kind === "expense" && { closed: raw.closed, closedByParent: inheritedClosed.has(node.id) }),
       // 아래 값은 가장 아래 지출 항목에만 있다(상위 항목은 합계라 정기 지출을 따로 두지 않는다).

@@ -381,23 +381,31 @@ export function periodVat(
 // (팀원 통장으로 가는 돈), 원천징수세 줄은 원천세가 된다. 둘을 더하면 용역비 전액이다.
 // 개인 계약(법인화 전)·내부·취소 계약은 학회가 팀원에게 줄 돈이 없다.
 export function periodPayout(
-  landing: Array<{ id?: string; name: string; numbers: Pick<ContractNumbers, "payout" | "withholding" | "installments"> }>,
+  landing: Array<{ id?: string; name: string; group?: string; numbers: Pick<ContractNumbers, "payout" | "withholding" | "installments"> }>,
   incomeLines: Array<{ name: string; budget: number; contracts?: unknown }>,
   rules: ContractRules,
 ) {
   const typeOf = (name: string): ContractType | null =>
     name.includes("비정규") ? "side" : name.includes("방학") ? "vacation" : name.includes("정규") ? "regular" : null;
-  const lines: Array<{ name: string; contractId?: string; payout: number; withholding: number }> = [
+  const lines: Array<{ name: string; contractId?: string; group?: string; payout: number; withholding: number }> = [
     ...landing
       .filter((row) => row.numbers.payout > 0 && row.numbers.installments.length > 0)
-      .map((row) => ({ name: row.name, contractId: row.id, payout: row.numbers.payout, withholding: row.numbers.withholding })),
+      .map((row) => ({
+        name: row.name,
+        contractId: row.id,
+        group: row.group && payrollGroup(row.group),
+        payout: row.numbers.payout,
+        withholding: row.numbers.withholding,
+      })),
     ...incomeLines.flatMap((line) => {
       const quarter = line.contracts ? null : groupQuarter(line.name);
       const type = typeOf(line.name);
       if (!quarter || !type || personalByDefault(quarter.year, quarter.quarter) || line.budget <= 0) return [];
       const supply = Math.round((line.budget * 10) / 11);
       const payout = supply - Math.round((supply * rules.share[type]) / 100);
-      return payout > 0 ? [{ name: line.name, payout, withholding: withholdingOf(payout, rules.withholdingRate) }] : [];
+      return payout > 0
+        ? [{ name: line.name, group: payrollGroup(line.name), payout, withholding: withholdingOf(payout, rules.withholdingRate) }]
+        : [];
     }),
   ];
   return {
@@ -416,8 +424,8 @@ const mentions = (detail: string | null, projectName: string) => {
   const base = projectName.replace(/\s*\([^)]*\)\s*$/, "").trim();
   return Boolean(base) && (detail ?? "").includes(base);
 };
-export function projectLineSpend(
-  lines: Array<{ name: string; contractId?: string; budget: number }>,
+export function projectLineSpend<L extends { name: string; contractId?: string; budget: number }>(
+  lines: L[],
   entries: Array<{ contractId: string | null; detail: string | null; expense: number }>,
 ) {
   const spent = lines.map(() => 0);
@@ -436,6 +444,21 @@ export function projectLineSpend(
     ...lines.map((line, i) => ({ ...line, spent: spent[i]! })),
     ...(other ? [{ name: UNLINKED_PROJECT, budget: 0, spent: other }] : []),
   ];
+}
+
+// 예산 인건비의 묶음 이름: 수입 그룹('26-S 방학 프로젝트', '26-2 비정규 프로젝트')을 분기와 정규·비정규로.
+// 방학·정규 프로젝트는 '정규', 사이드는 '비정규'(Jay: 3Q 정규 / 3Q 비정규 / 4Q 비정규 프로젝트 인건비).
+export function payrollGroup(groupName: string) {
+  const quarter = groupQuarter(groupName);
+  if (!quarter) return undefined;
+  return `${quarter.quarter}Q ${groupName.includes("비정규") ? "비정규" : "정규"} 프로젝트 인건비`;
+}
+
+// 반기마다 늘 보이는 인건비 묶음(돈이 없어도 0원으로). 방학 분기(1·3Q)는 정규(방학)·비정규, 학기 분기(2·4Q)는 비정규만
+// — 학기 정규 프로젝트는 학회 몫이 100%라 인건비가 없다.
+export function payrollGroupsFor(periodId: string) {
+  const [vacation, semester] = periodId.endsWith("-1h") ? [1, 2] : [3, 4];
+  return [`${vacation}Q 정규 프로젝트 인건비`, `${vacation}Q 비정규 프로젝트 인건비`, `${semester}Q 비정규 프로젝트 인건비`];
 }
 
 // incomeGroupName의 반대: '26-2 정규 프로젝트' → 2026 4Q, '26-W 방학 프로젝트' → 2027 1Q. 프로젝트 줄이 아니면 null.

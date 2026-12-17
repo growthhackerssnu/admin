@@ -1,7 +1,7 @@
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Lock, LockOpen, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState, type ReactNode, type CSSProperties } from "react";
+import { Fragment, useState, type ReactNode, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -410,6 +410,85 @@ function ProjectionNote({ node }: { node: BudgetNode }) {
   );
 }
 
+type ProjectLine = NonNullable<BudgetNode["projectLines"]>[number];
+
+// 묶음이 있는 줄(인건비)만 묶음별로. order의 묶음은 비어 있어도 나온다. 묶음이 없는 줄('프로젝트 미연결')은 name null로 맨 뒤에.
+function groupLines(lines: ProjectLine[], order?: string[]) {
+  if (!order && !lines.some((line) => line.group)) return null;
+  const groups: Array<{ name: string | null; lines: ProjectLine[] }> = (order ?? []).map((name) => ({ name, lines: [] }));
+  for (const line of lines) {
+    const name = line.group ?? null;
+    const group = name === null ? undefined : groups.find((item) => item.name === name);
+    if (group) group.lines.push(line);
+    else if (name !== null) groups.push({ name, lines: [line] });
+  }
+  const rest = lines.filter((line) => !line.group);
+  return rest.length ? [...groups, { name: null, lines: rest }] : groups;
+}
+
+// 프로젝트에서 계산한 줄(묶음·프로젝트별 하위 줄). 손으로 고치지 않아 관리 버튼이 없다.
+function ComputedRow({
+  level,
+  depth,
+  dim,
+  label,
+  name,
+  budget,
+  spent,
+  noRemaining,
+  toggle,
+}: {
+  level: BudgetNode["level"];
+  depth: number;
+  dim: boolean;
+  label: string;
+  name: ReactNode;
+  budget: number;
+  spent: number;
+  noRemaining?: boolean;
+  toggle?: { open: boolean; onToggle: () => void };
+}) {
+  return (
+    <div className={`nut-tree__row nut-tree__row--${level}${dim ? " nut-tree__row--dim" : ""}`} role="row">
+      <span className="nut-tree__name" role="gridcell" style={{ "--depth": depth } as CSSProperties}>
+        {toggle ? (
+          <button
+            type="button"
+            className="nut-tree__toggle"
+            aria-expanded={toggle.open}
+            aria-label={`${label} ${toggle.open ? "접기" : "펼치기"}`}
+            onClick={toggle.onToggle}
+          >
+            {toggle.open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
+          </button>
+        ) : (
+          <span className="nut-tree__toggle" aria-hidden />
+        )}
+        <span>
+          <strong>{name}</strong>
+        </span>
+      </span>
+      <span role="gridcell" className="nut-tree__num" data-label="예산">
+        <LiveNumber>{money(budget)}</LiveNumber>
+      </span>
+      <span role="gridcell" className="nut-tree__num" data-label="쓴 돈">
+        <LiveNumber>{money(spent)}</LiveNumber>
+        <Meter used={spent} total={budget} label={`${label} 예산 사용`} />
+      </span>
+      <span role="gridcell" className="nut-tree__num" data-label="남은 돈">
+        {noRemaining ? null : budget - spent < 0 ? (
+          <span>
+            <span className="nut-negative"><LiveNumber>{money(spent - budget)}</LiveNumber></span> 초과
+          </span>
+        ) : (
+          <LiveNumber>{money(budget - spent)}</LiveNumber>
+        )}
+      </span>
+      <span role="gridcell" className="nut-tree__actions" />
+    </div>
+  );
+}
+
 function TreeRow({
   node,
   depth,
@@ -436,6 +515,14 @@ function TreeRow({
   const canEdit = data.viewer.canEdit;
   const [editing, setEditing] = useState(false);
   const [showFormula, setShowFormula] = useState(false);
+  const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
+  const toggleGroup = (name: string) =>
+    setClosedGroups((current) => {
+      const next = new Set(current);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
   const index = siblings.findIndex((item) => item.id === node.id);
   const move = (offset: number) => {
     const ids = siblings.map((item) => item.id);
@@ -450,6 +537,63 @@ function TreeRow({
   const thumbnails = new Map(
     data.incomeLines.flatMap((line) => line.contracts ?? []).map((item) => [item.id, item.thumbnailUrl ?? null]),
   );
+
+  const dim = Boolean(node.closed || node.closedByParent);
+  const lineRow = (line: ProjectLine, lineDepth: number) => (
+    <ComputedRow
+      key={line.contractId ?? line.name}
+      level="minor"
+      depth={lineDepth}
+      dim={dim}
+      label={`${node.name} ${line.name}`}
+      name={
+        line.contractId ? (
+          <span className="nut-income-project">
+            <ProjectThumbnail
+              className="nut-income-thumb"
+              project={{ title: line.name, thumbnailUrl: thumbnails.get(line.contractId) ?? null }}
+            />
+            {line.name}
+          </span>
+        ) : (
+          line.name
+        )
+      }
+      budget={line.budget}
+      spent={line.spent}
+      // 프로젝트 미연결 줄은 예산이 없다 — 남은 돈 대신 비워 둔다.
+      noRemaining={!line.contractId && line.budget === 0}
+    />
+  );
+
+  // 인건비 줄: '프로젝트 인건비' 한 줄 대신 분기·정규/비정규 묶음('3Q 정규 프로젝트 인건비')으로 나누고, 그 아래 프로젝트.
+  // 거래는 여전히 이 항목 하나로 기록된다(묶음은 화면에서만 나눈다).
+  const groups = groupLines(projectLines, node.projectGroups);
+  if (groups) {
+    return (
+      <>
+        {groups.map(({ name, lines }) =>
+          name === null ? (
+            lines.map((line) => lineRow(line, depth))
+          ) : (
+            <Fragment key={name}>
+              <ComputedRow
+                level={node.level}
+                depth={depth}
+                dim={dim}
+                label={name}
+                name={name}
+                budget={lines.reduce((sum, line) => sum + line.budget, 0)}
+                spent={lines.reduce((sum, line) => sum + line.spent, 0)}
+                toggle={{ open: !closedGroups.has(name), onToggle: () => toggleGroup(name) }}
+              />
+              {!closedGroups.has(name) && lines.map((line) => lineRow(line, depth + 1))}
+            </Fragment>
+          ),
+        )}
+      </>
+    );
+  }
 
   return (
     <>
@@ -614,58 +758,7 @@ function TreeRow({
           )}
         </span>
       </div>
-      {!collapsed &&
-        projectLines.map((line) => (
-          <div
-            key={line.contractId ?? line.name}
-            className={
-              "nut-tree__row nut-tree__row--minor" +
-              (node.closed || node.closedByParent ? " nut-tree__row--dim" : "")
-            }
-            role="row"
-          >
-            <span
-              className="nut-tree__name"
-              role="gridcell"
-              style={{ "--depth": depth + 1 } as CSSProperties}
-            >
-              <span className="nut-tree__toggle" aria-hidden />
-              <span>
-                <strong>
-                  {line.contractId ? (
-                    <span className="nut-income-project">
-                      <ProjectThumbnail
-                        className="nut-income-thumb"
-                        project={{ title: line.name, thumbnailUrl: thumbnails.get(line.contractId) ?? null }}
-                      />
-                      {line.name}
-                    </span>
-                  ) : (
-                    line.name
-                  )}
-                </strong>
-              </span>
-            </span>
-            <span role="gridcell" className="nut-tree__num" data-label="예산">
-              <LiveNumber>{money(line.budget)}</LiveNumber>
-            </span>
-            <span role="gridcell" className="nut-tree__num" data-label="쓴 돈">
-              <LiveNumber>{money(line.spent)}</LiveNumber>
-              <Meter used={line.spent} total={line.budget} label={`${node.name} ${line.name} 예산 사용`} />
-            </span>
-            <span role="gridcell" className="nut-tree__num" data-label="남은 돈">
-              {/* 프로젝트 미연결 줄은 예산이 없다 — 남은 돈 대신 비워 둔다. */}
-              {!line.contractId && line.budget === 0 ? null : line.budget - line.spent < 0 ? (
-                <span>
-                  <span className="nut-negative"><LiveNumber>{money(line.spent - line.budget)}</LiveNumber></span> 초과
-                </span>
-              ) : (
-                <LiveNumber>{money(line.budget - line.spent)}</LiveNumber>
-              )}
-            </span>
-            <span role="gridcell" className="nut-tree__actions" />
-          </div>
-        ))}
+      {!collapsed && projectLines.map((line) => lineRow(line, depth + 1))}
       {editing && (
         <NodeEditor
           node={node}
