@@ -744,6 +744,27 @@ export function HistoryWorkspace({
                     onChange={(sort) => updateFilter({ sort })}
                   />
                 )}
+                <DataTablePagination
+                  compact
+                  summary={
+                    loading || (!live && scenario === "loading")
+                      ? ""
+                      : filtered.length
+                        ? live
+                          ? `${(page - 1) * 15 + 1}–${(page - 1) * 15 + rows.length}`
+                          : `${(page - 1) * 15 + 1}–${Math.min(page * 15, filtered.length)} / ${filtered.length}`
+                        : "0개"
+                  }
+                  canPrevious={page > 1}
+                  canNext={live ? Boolean(data?.page?.hasMore) : page < maxPage}
+                  pending={pending || loading || (!live && scenario === "loading")}
+                  onPrevious={() => updateFilter({ page: page - 1 })}
+                  onNext={() => {
+                    if (live)
+                      memory.cursors[kind][page] = data?.page?.nextCursor ?? null;
+                    updateFilter({ page: page + 1 });
+                  }}
+                />
             </SalesToolbar>
             {error && !open && (
               <WorkspaceError message={error} onRetry={() => void retry()} />
@@ -986,26 +1007,6 @@ export function HistoryWorkspace({
                 );
               })}
             </WorkspaceTable>
-            <DataTablePagination
-              summary={
-                loading || (!live && scenario === "loading")
-                  ? ""
-                  : filtered.length
-                    ? live
-                      ? `${(page - 1) * 15 + 1}–${(page - 1) * 15 + rows.length}`
-                      : `${(page - 1) * 15 + 1}–${Math.min(page * 15, filtered.length)} / ${filtered.length}`
-                    : "0개"
-              }
-              canPrevious={page > 1}
-              canNext={live ? Boolean(data?.page?.hasMore) : page < maxPage}
-              pending={pending || loading || (!live && scenario === "loading")}
-              onPrevious={() => updateFilter({ page: page - 1 })}
-              onNext={() => {
-                if (live)
-                  memory.cursors[kind][page] = data?.page?.nextCursor ?? null;
-                updateFilter({ page: page + 1 });
-              }}
-            />
             </>
           </div>
         )}

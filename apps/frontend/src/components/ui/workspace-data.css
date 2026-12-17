@@ -100,6 +100,8 @@
   margin-right: auto;
   white-space: nowrap;
 }
+.ds-data-pagination--compact { gap: 2px; margin-left: auto; padding: 0; }
+.ds-data-pagination--compact > span { margin-right: var(--ds-space-2); font-variant-numeric: tabular-nums; }
 .ds-data-pagination [data-slot="pagination"] {
   width: auto;
   margin: 0;
