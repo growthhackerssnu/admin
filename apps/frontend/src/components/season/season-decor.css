@@ -16,7 +16,7 @@
 @keyframes ssn-fall { to { transform: translateY(calc(100vh + 48px)) rotate(320deg); } }
 @keyframes ssn-sway { from { margin-left: -18px; } to { margin-left: 18px; } }
 
-/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·땃쥐(성민준)·기린(여재욱). */
+/* 생일 덧붙임(BirthdayExtras): 용(조용은)·나무늘보(이예성)·농구하는 땃쥐(성민준)·기린(여재욱). */
 .ssn-dragon, .ssn-sloth, .ssn-shrew, .ssn-giraffe { position: absolute; background: no-repeat center / contain; }
 .ssn-dragon {
   left: -220px;
@@ -43,26 +43,21 @@
   100% { transform: translateY(calc(100vh + 100px)) rotate(-12deg); }
 }
 
-/* 땃쥐: 왼쪽 위 모서리에 두고 transform으로 네 벽을 돈다. 벽마다 배가 벽 쪽(아래 0° → 오른쪽 -90° → 위 -180° → 왼쪽 -270°). */
+/* 땃쥐: 아래 가장자리를 오가며 드리블한다. 오른쪽 끝에서 돌아서(scaleX -1) 왼쪽으로 온다. */
 .ssn-shrew {
-  --w: 40px;
-  --h: 19px;
-  top: 0;
+  --w: 60px;
   left: 0;
+  bottom: 0;
   width: var(--w);
-  height: var(--h);
-  animation: ssn-crawl linear infinite;
+  height: 42px;
+  animation: ssn-dribble linear infinite;
 }
-@keyframes ssn-crawl {
-  0% { transform: translate(0, calc(100dvh - var(--h))) rotate(0deg); }
-  22% { transform: translate(calc(100vw - var(--w)), calc(100dvh - var(--h))) rotate(0deg); }
-  25% { transform: translate(calc(100vw - var(--w) / 2 - var(--h) / 2), calc(100dvh - var(--w) / 2 - var(--h) / 2)) rotate(-90deg); }
-  47% { transform: translate(calc(100vw - var(--w) / 2 - var(--h) / 2), calc(var(--w) / 2 - var(--h) / 2)) rotate(-90deg); }
-  50% { transform: translate(calc(100vw - var(--w)), 0) rotate(-180deg); }
-  72% { transform: translate(0, 0) rotate(-180deg); }
-  75% { transform: translate(calc(var(--h) / 2 - var(--w) / 2), calc(var(--w) / 2 - var(--h) / 2)) rotate(-270deg); }
-  97% { transform: translate(calc(var(--h) / 2 - var(--w) / 2), calc(100dvh - var(--w) / 2 - var(--h) / 2)) rotate(-270deg); }
-  100% { transform: translate(0, calc(100dvh - var(--h))) rotate(-360deg); }
+@keyframes ssn-dribble {
+  0% { transform: translateX(0) scaleX(1); }
+  49.9% { transform: translateX(calc(100vw - var(--w))) scaleX(1); }
+  50% { transform: translateX(calc(100vw - var(--w))) scaleX(-1); }
+  99.9% { transform: translateX(0) scaleX(-1); }
+  100% { transform: translateX(0) scaleX(1); }
 }
 
 .ssn-giraffe { left: 8px; bottom: 0; width: 104px; height: 128px; }
