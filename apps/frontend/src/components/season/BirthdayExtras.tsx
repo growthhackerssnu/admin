@@ -3,7 +3,7 @@ import type { BirthdayPerson } from "@/components/ui/birthday-hat";
 
 // 생일 테마에서 그날 생일인 사람마다 덧붙는 장식(이름으로 고른다). 모양·움직임은 season-decor.css의 "생일 덧붙임".
 //   조용은: 하늘을 나는 용   이예성: 통나무째 자면서 떨어지는 나무늘보
-//   성민준: 화면 가장자리(벽)를 타고 기어다니는 땃쥐   여재욱: 아래에서 풀을 뜯어 먹는 기린
+//   성민준: 아래를 오가며 농구공을 튀기는 땃쥐   여재욱: 아래에서 풀을 뜯어 먹는 기린
 // 그림은 굵은 검은 테두리의 카툰체(나무늘보 레퍼런스에 맞춤). 몸의 움직임은 SVG 안의 SMIL이라 배경 그림으로도 돈다.
 type Extra = "dragon" | "sloth" | "shrew" | "giraffe";
 export const BIRTHDAY_EXTRA: Record<string, Extra> = { 조용은: "dragon", 이예성: "sloth", 성민준: "shrew", 여재욱: "giraffe" };
@@ -50,18 +50,27 @@ export const SLOTH = svg(
     `<path d='M44 5 h6 l-6 6 h6 M53 1 h4 l-4 4 h4' stroke='#8fb3ff' stroke-width='1.6' fill='none' stroke-linejoin='round' stroke-linecap='round'/>`,
 );
 
-// 땃쥐: 오른쪽을 보고 배가 아래. 발이 종종거린다.
+// 땃쥐: 오른쪽을 보고 농구공을 튀긴다(빨간 머리띠). 공과 팔이 함께 오르내리고, 뒷발이 종종거린다.
 const step = (from: number, to: number) =>
   `<animateTransform attributeName='transform' type='translate' dur='.22s' repeatCount='indefinite' values='${from} 0;${to} 0;${from} 0'/>`;
+// 공은 떨어질 땐 빨라지고 올라올 땐 느려지게(spline).
+const DRIBBLE = `dur='.56s' repeatCount='indefinite' calcMode='spline' keyTimes='0;.5;1' keySplines='.5 0 1 1;0 0 .5 1'`;
+const ARM_UP = "M34 30 Q44 30 50.5 25.5";
+const ARM_DOWN = "M34 30 Q44 36 50.5 34.5";
 export const SHREW = svg(
-  "0 0 50 24",
-  `<path d='M12 16 Q6 14 1 17' stroke='${INK}' stroke-width='1.6' fill='none' stroke-linecap='round'/>` +
-    `<g stroke='${INK}' stroke-width='2' stroke-linecap='round'><g>${step(-1.5, 1.5)}<path d='M15 19 v4 M31 19 v4'/></g><g>${step(1.5, -1.5)}<path d='M20 19 v4 M35 19 v4'/></g></g>` +
-    `<ellipse cx='23' cy='14' rx='13' ry='7.5' fill='#7d6c60' stroke='${INK}' stroke-width='1.8'/>` +
-    `<path d='M31 8.5 Q40 8.5 48 15 Q40 19.5 31 19.5 Z' fill='#7d6c60' stroke='${INK}' stroke-width='1.8' stroke-linejoin='round'/>` +
-    `<ellipse cx='32' cy='8.5' rx='2.6' ry='2.4' fill='#a8968a' stroke='${INK}' stroke-width='1.2'/>` +
-    `<circle cx='37.5' cy='12.5' r='1.3' fill='${INK}'/><circle cx='48' cy='15' r='1.6' fill='#e59aa6' stroke='${INK}' stroke-width='.8'/>` +
-    `<path d='M44 15 l4 -3 M44 16 l4 2' stroke='${INK}' stroke-width='.6'/>`,
+  "0 0 60 42",
+  `<path d='M11 28 Q5 27 1 31' stroke='${INK}' stroke-width='1.6' fill='none' stroke-linecap='round'/>` +
+    `<g stroke='${INK}' stroke-width='2' stroke-linecap='round'><g>${step(-1.5, 1.5)}<path d='M14 32 v8 M27 32 v8'/></g><g>${step(1.5, -1.5)}<path d='M19 32 v8'/></g></g>` +
+    `<ellipse cx='22' cy='26' rx='13' ry='8' fill='#7d6c60' stroke='${INK}' stroke-width='1.8'/>` +
+    `<path d='${ARM_UP}' stroke='${INK}' stroke-width='2.2' fill='none' stroke-linecap='round'><animate attributeName='d' ${DRIBBLE} values='${ARM_UP};${ARM_DOWN};${ARM_UP}'/></path>` +
+    `<path d='M30 20 Q39 20 47 26.5 Q39 31 30 31 Z' fill='#7d6c60' stroke='${INK}' stroke-width='1.8' stroke-linejoin='round'/>` +
+    `<path d='M31.5 21.6 Q35 20.2 38.6 22.4' stroke='#d9453b' stroke-width='2.4' fill='none' stroke-linecap='round'/>` +
+    `<ellipse cx='31' cy='19.5' rx='2.6' ry='2.4' fill='#a8968a' stroke='${INK}' stroke-width='1.2'/>` +
+    `<circle cx='36.5' cy='24.5' r='1.3' fill='${INK}'/><circle cx='47' cy='26.5' r='1.6' fill='#e59aa6' stroke='${INK}' stroke-width='.8'/>` +
+    `<path d='M43 26.5 l4 -3 M43 27.5 l4 2' stroke='${INK}' stroke-width='.6'/>` +
+    `<g><animateTransform attributeName='transform' type='translate' ${DRIBBLE} values='0 0;0 11;0 0'/>` +
+    `<circle cx='54' cy='26' r='4' fill='#e8833a' stroke='${INK}' stroke-width='1.5'/>` +
+    `<path d='M54 22 v8 M50 26 h8 M51.2 23.1 Q53 26 51.2 28.9 M56.8 23.1 Q55 26 56.8 28.9' stroke='${INK}' stroke-width='.8' fill='none'/></g>`,
 );
 
 // 기린: 왼쪽을 보고 서서, 목을 숙여 앞의 풀을 뜯고(우물우물) 다시 고개를 든다. 풀도 살랑인다.
@@ -157,10 +166,10 @@ function Sloths({ count }: { count: number }) {
   );
 }
 
-/** 땃쥐들이 화면 가장자리를 타고 한 바퀴씩 돈다(아래 → 오른쪽 벽 → 위 → 왼쪽 벽). */
+/** 땃쥐들이 화면 아래를 오가며 공을 튀긴다(끝에 닿으면 돌아선다). */
 function Shrews({ count }: { count: number }) {
   const items = useMemo(
-    () => Array.from({ length: count }, (_, i) => ({ duration: 20 + ((i * 5) % 9), delay: -((i * 7.1) % 24) })),
+    () => Array.from({ length: count }, (_, i) => ({ duration: 14 + ((i * 5) % 9), delay: -((i * 7.1) % 20) })),
     [count],
   );
   return (
