@@ -10,13 +10,18 @@ describe("birthdays", () => {
     expect(isBirthday("2001-12-02", now)).toBe(false);
   });
 
-  it("shows graduated 19th-cohort birthdays only to the 19th cohort", () => {
+  it("shows alumni birthdays only to cohorts within one of theirs", () => {
     const people = [
       { notionPageId: "a", name: "액팅" },
-      { notionPageId: "b", name: "졸업 19기", onlyCohort: "19" },
+      { notionPageId: "b", name: "졸업 19기", alumniCohort: "19" },
+      { notionPageId: "c", name: "졸업 15기", alumniCohort: "15" },
     ];
     expect(visibleBirthdays(people, "19").map((p) => p.name)).toEqual(["액팅", "졸업 19기"]);
-    expect(visibleBirthdays(people, "20").map((p) => p.name)).toEqual(["액팅"]);
+    expect(visibleBirthdays(people, "18").map((p) => p.name)).toEqual(["액팅", "졸업 19기"]);
+    expect(visibleBirthdays(people, "20").map((p) => p.name)).toEqual(["액팅", "졸업 19기"]);
+    expect(visibleBirthdays(people, "21").map((p) => p.name)).toEqual(["액팅"]);
+    expect(visibleBirthdays(people, "16").map((p) => p.name)).toEqual(["액팅", "졸업 15기"]);
+    expect(visibleBirthdays(people, "17").map((p) => p.name)).toEqual(["액팅"]);
     expect(visibleBirthdays(people, null).map((p) => p.name)).toEqual(["액팅"]);
   });
 });
