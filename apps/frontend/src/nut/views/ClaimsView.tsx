@@ -20,6 +20,7 @@ import {
   categoryOptions,
   contractOptions,
   contractsFor,
+  isPayroll,
   pickCategory,
   money,
   payMethodChipClass,
@@ -270,6 +271,8 @@ function PayForm({ claim, onDone }: FormProps) {
     setContractId(null);
   };
   const contracts = contractsFor(data, "expense", bucket, budgetNodeId);
+  // 인건비면 팀 지원비처럼 프로젝트를 꼭 고른다.
+  const needsContract = contracts.length > 0 && isPayroll(data, bucket, budgetNodeId);
   const teams = teamsFor(data, bucket);
   // 프로젝트·운영팀 지원비면 팀도 추천한다(내용의 팀 이름, 비슷한 거래, 청구자가 쓴 팀). 추천을 목록 맨 위에.
   const suggestedTeams = useMemo(
@@ -332,7 +335,7 @@ function PayForm({ claim, onDone }: FormProps) {
             value={contractId ?? undefined}
             options={contractOptions(contracts, "expense")}
             onChange={setContractId}
-            onClear={() => setContractId(null)}
+            onClear={needsContract ? undefined : () => setContractId(null)}
           />
         </label>
       )}
@@ -342,7 +345,7 @@ function PayForm({ claim, onDone }: FormProps) {
         </Button>
         <Button
           type="primary"
-          disabled={!bucket || !date || (teams.length > 0 && !teamId)}
+          disabled={!bucket || !date || (teams.length > 0 && !teamId) || (needsContract && !contractId)}
           onClick={async () => {
             if (
               await run(
