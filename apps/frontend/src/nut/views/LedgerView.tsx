@@ -25,6 +25,7 @@ import {
   teamTarget,
   contractOptions,
   contractsFor,
+  isPayroll,
   useNut, Choice, LabelSelect, NumberInput, PlainSelect, SearchInput, byOpsTeamOrder } from "../shared";
 import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
 import { SuggestedCategories, UNLINKED_PROJECT, projectLineKey, projectLineOf } from "../shared";
@@ -187,8 +188,11 @@ export default function LedgerView() {
   // 팀지원비·기술지원비·운영팀 지원비면 팀까지 골라야 프로젝트 화면의 팀 지원비와 맞는다.
   const needsTeam = teamsFor(data, draft.bucket).length > 0;
   const draftContracts = contractsFor(data, draft.type, draft.bucket, draft.budgetNodeId);
+  // 인건비 지출은 팀 지원비처럼 프로젝트를 꼭 고른다.
+  const needsContract = draft.type === "expense" && draftContracts.length > 0 && isPayroll(data, draft.bucket, draft.budgetNodeId);
   const canSave =
     (!needsTeam || Boolean(draft.teamId)) &&
+    (!needsContract || Boolean(draft.contractId)) &&
     draft.bucket &&
     draft.detail.trim() &&
     draft.amount &&
@@ -285,7 +289,7 @@ export default function LedgerView() {
               value={draft.contractId ?? undefined}
               options={contractOptions(draftContracts, draft.type)}
               onChange={(contractId) => setDraft({ ...draft, contractId })}
-              onClear={() => setDraft({ ...draft, contractId: null })}
+              onClear={needsContract ? undefined : () => setDraft({ ...draft, contractId: null })}
             />
           )}
           <Input

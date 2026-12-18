@@ -176,6 +176,14 @@ export function teamsFor(data: FinanceOverview, bucket: string) {
   return target.scope === "team" ? [...teams].sort(byOpsTeamOrder) : teams;
 }
 
+// '인건비' 항목(또는 그 아래 분기 묶음)인지. 이런 지출은 팀 지원비처럼 프로젝트를 꼭 고른다(Jay 2026-12-18).
+// 원천징수세·부가세는 여러 프로젝트를 한 번에 내기도 해서 고르기만 하고 꼭은 아니다.
+export function isPayroll(data: FinanceOverview, bucket: string, budgetNodeId?: string | null) {
+  const node = data.budgetTree.find((item) => (budgetNodeId ? item.id === budgetNodeId : item.name === bucket));
+  const parent = node?.parentId ? data.budgetTree.find((item) => item.id === node.parentId) : undefined;
+  return node?.name.trim() === "인건비" || parent?.name.trim() === "인건비";
+}
+
 // 거래를 이을 프로젝트 금액(계약). 수입: 프로젝트 수입 줄('26-2 정규 프로젝트')이면 그 줄의 계약(받을 돈).
 // 지출: '인건비' 항목(또는 그 아래)·'원천징수세'면 팀원 용역비가 있는 계약(방학·사이드), '부가세'면 부가세가 있는 계약.
 // 해당 없으면 빈 배열. 이은 계약은 예산의 프로젝트별 하위 줄에서 쓴 돈으로 잡힌다.
@@ -191,9 +199,8 @@ export function contractsFor(data: FinanceOverview, type: "income" | "expense", 
     return same.length ? same : all.filter((contract) => contract.total > 0);
   }
   const node = data.budgetTree.find((item) => (budgetNodeId ? item.id === budgetNodeId : item.name === bucket));
-  const parent = node?.parentId ? data.budgetTree.find((item) => item.id === node.parentId) : undefined;
   const name = node?.name.trim();
-  const payroll = name === "인건비" || parent?.name.trim() === "인건비" || name === "원천징수세" || name === "원천세";
+  const payroll = isPayroll(data, bucket, budgetNodeId) || name === "원천징수세" || name === "원천세";
   if (payroll) return all.filter((contract) => contract.payout > 0);
   return name === "부가세" ? all.filter((contract) => contract.vat > 0) : [];
 }
