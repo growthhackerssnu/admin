@@ -18,6 +18,8 @@ import {
   defaultTeamId,
   BucketName,
   categoryOptions,
+  contractOptions,
+  contractsFor,
   pickCategory,
   money,
   payMethodChipClass,
@@ -246,6 +248,8 @@ function PayForm({ claim, onDone }: FormProps) {
     claim.bucket === "미분류" ? "" : claim.bucket,
   );
   const [budgetNodeId, setBudgetNodeId] = useState(claim.budgetNodeId);
+  // 인건비(원천징수세·부가세 포함) 항목이면 어느 프로젝트 돈인지 고른다 — 거래 내역 입력과 같다.
+  const [contractId, setContractId] = useState<string | null>(null);
   // 팀은 항목 이름으로 정해지면 그 팀, 아니면 추천 1순위를 미리 골라 둔다.
   const guessTeam = (bucket: string) =>
     defaultTeamId(data, bucket) ??
@@ -263,7 +267,9 @@ function PayForm({ claim, onDone }: FormProps) {
     setBucket(picked.bucket);
     setBudgetNodeId(picked.budgetNodeId ?? undefined);
     setTeamId(guessTeam(picked.bucket));
+    setContractId(null);
   };
+  const contracts = contractsFor(data, "expense", bucket, budgetNodeId);
   const teams = teamsFor(data, bucket);
   // 프로젝트·운영팀 지원비면 팀도 추천한다(내용의 팀 이름, 비슷한 거래, 청구자가 쓴 팀). 추천을 목록 맨 위에.
   const suggestedTeams = useMemo(
@@ -318,11 +324,18 @@ function PayForm({ claim, onDone }: FormProps) {
           />
         </label>
       )}
-      <p className="nut-hint nut-inline-form__wide">
-        {claim.prepaid
-          ? `${money(claim.amount)}을 지급 완료로 바꾸고 거래 내역에 지출로 기록해요.`
-          : `${payMethodLabel[claim.payMethod]}로 냈으니 돌려줄 돈은 없어요. ${money(claim.amount)}을 거래 내역에 지출로 기록해요.`}
-      </p>
+      {contracts.length > 0 && (
+        <label>
+          어느 프로젝트 돈인가요?
+          <PlainSelect
+            placeholder="프로젝트 고르기"
+            value={contractId ?? undefined}
+            options={contractOptions(contracts, "expense")}
+            onChange={setContractId}
+            onClear={() => setContractId(null)}
+          />
+        </label>
+      )}
       <div className="nut-form-actions">
         <Button type="text" onClick={onDone}>
           취소
@@ -333,7 +346,7 @@ function PayForm({ claim, onDone }: FormProps) {
           onClick={async () => {
             if (
               await run(
-                () => claimApi.pay(claim.id, date, budgetNodeId, teamId),
+                () => claimApi.pay(claim.id, date, budgetNodeId, teamId, contracts.length ? contractId : null),
                 claim.prepaid
                   ? `${claim.claimant}님에게 ${money(claim.amount)} 지급을 기록했어요.`
                   : `${payMethodLabel[claim.payMethod]} ${money(claim.amount)} 결제를 기록했어요.`,

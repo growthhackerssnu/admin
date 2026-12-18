@@ -1664,7 +1664,7 @@ export async function actOnClaim(
     | { type: "card"; payMethod: PayMethod }
     | { type: "taxInvoice"; value: boolean }
     | { type: "overseas"; value: boolean }
-    | { type: "pay"; date: string; bucket?: string; budgetNodeId?: string; teamId?: string | null },
+    | { type: "pay"; date: string; bucket?: string; budgetNodeId?: string; teamId?: string | null; contractId?: string | null },
   reviewerMemberId: string,
 ) {
   return prisma.$transaction(async (tx) => {
@@ -1712,6 +1712,7 @@ export async function actOnClaim(
         source: "청구서",
         taxClass: node?.kind === "expense" ? node.taxClass : "tax_deductible_expense",
         teamId: action.teamId ?? null,
+        contractId: action.contractId ?? null,
       });
       await tx.nutClaim.update({
         where: { id },

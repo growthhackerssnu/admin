@@ -23,11 +23,12 @@ import {
   taxClassFor,
   teamsFor,
   teamTarget,
+  contractOptions,
   contractsFor,
   useNut, Choice, LabelSelect, NumberInput, PlainSelect, SearchInput, byOpsTeamOrder } from "../shared";
 import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
 import { SuggestedCategories, UNLINKED_PROJECT, projectLineKey, projectLineOf } from "../shared";
-import type { FinanceOverview, LedgerEntry, PayMethod, ProjectContract, TaxClass } from "../types";
+import type { FinanceOverview, LedgerEntry, PayMethod, TaxClass } from "../types";
 
 type Draft = Omit<LedgerInput, "taxClass" | "amount"> & {
   amount: number | null;
@@ -46,18 +47,6 @@ function emptyDraft(date: string): Draft {
     teamId: null,
     contractId: null,
   };
-}
-
-// 프로젝트 금액 고르기 칸: "볼라 (26.4Q) · 받을 돈 5,500,000원 (남은 돈 …)".
-function contractOptions(contracts: ProjectContract[], type: "income" | "expense") {
-  return contracts.map((contract) => ({
-    value: contract.id,
-    label: `${contract.name} · ${
-      type === "income"
-        ? `받을 돈 ${money(contract.toReceive)}`
-        : `용역비 ${money(Math.max(0, contract.payout - contract.paidOut))} 남음`
-    }`,
-  }));
 }
 
 // 거래 내역: 가계부처럼 날짜별로 묶어서 보여주고, 맨 위에서 바로 기록한다.
