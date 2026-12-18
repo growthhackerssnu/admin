@@ -144,8 +144,8 @@ export const claimApi = {
   setCard: (id: string, payMethod: PayMethod) =>
     send("claims", "PATCH", { id, type: "card", payMethod }),
   // budgetNodeId를 안 주면 청구서에 이미 정해진 항목으로 지급한다.
-  pay: (id: string, date: string, budgetNodeId?: string, teamId?: string | null) =>
-    send("claims", "PATCH", { id, type: "pay", date, budgetNodeId, teamId }),
+  pay: (id: string, date: string, budgetNodeId?: string, teamId?: string | null, contractId?: string | null) =>
+    send("claims", "PATCH", { id, type: "pay", date, budgetNodeId, teamId, contractId }),
 };
 
 export type TeamInput = {

@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { contractApi } from "./api";
-import type { FinanceOverview, PayMethod, ProjectSuggestion, TaxClass } from "./types";
+import type { FinanceOverview, PayMethod, ProjectContract, ProjectSuggestion, TaxClass } from "./types";
 
 export function money(value: number) {
   return value.toLocaleString("ko-KR") + "원";
@@ -196,6 +196,18 @@ export function contractsFor(data: FinanceOverview, type: "income" | "expense", 
   const payroll = name === "인건비" || parent?.name.trim() === "인건비" || name === "원천징수세" || name === "원천세";
   if (payroll) return all.filter((contract) => contract.payout > 0);
   return name === "부가세" ? all.filter((contract) => contract.vat > 0) : [];
+}
+
+// 프로젝트 금액 고르기 칸: "볼라 (26.4Q) · 받을 돈 5,500,000원 (남은 돈 …)".
+export function contractOptions(contracts: ProjectContract[], type: "income" | "expense") {
+  return contracts.map((contract) => ({
+    value: contract.id,
+    label: `${contract.name} · ${
+      type === "income"
+        ? `받을 돈 ${money(contract.toReceive)}`
+        : `용역비 ${money(Math.max(0, contract.payout - contract.paidOut))} 남음`
+    }`,
+  }));
 }
 
 // 운영팀 지원비처럼 항목 이름으로 팀이 정해지면 그 팀을 바로 고른다.
