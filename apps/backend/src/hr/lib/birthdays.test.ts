@@ -10,13 +10,19 @@ describe("birthdays", () => {
     expect(isBirthday("2001-12-02", now)).toBe(false);
   });
 
-  it("shows graduated 19th-cohort birthdays only to the 19th cohort", () => {
+  it("shows birthdays only to cohorts within one of theirs, acting or alumni", () => {
     const people = [
-      { notionPageId: "a", name: "액팅" },
-      { notionPageId: "b", name: "졸업 19기", onlyCohort: "19" },
+      { notionPageId: "a", name: "액팅 20기", cohort: "20", acting: true },
+      { notionPageId: "b", name: "졸업 19기", cohort: "19", acting: false },
+      { notionPageId: "c", name: "졸업 15기", cohort: "15", acting: false },
     ];
-    expect(visibleBirthdays(people, "19").map((p) => p.name)).toEqual(["액팅", "졸업 19기"]);
-    expect(visibleBirthdays(people, "20").map((p) => p.name)).toEqual(["액팅"]);
-    expect(visibleBirthdays(people, null).map((p) => p.name)).toEqual(["액팅"]);
+    const names = (v: string | null) => visibleBirthdays(people, v).map((p) => p.name);
+    expect(names("21")).toEqual(["액팅 20기"]);
+    expect(names("20")).toEqual(["액팅 20기", "졸업 19기"]);
+    expect(names("19")).toEqual(["액팅 20기", "졸업 19기"]);
+    expect(names("18")).toEqual(["졸업 19기"]);
+    expect(names("16")).toEqual(["졸업 15기"]);
+    expect(names("17")).toEqual([]);
+    expect(names(null)).toEqual([]);
   });
 });

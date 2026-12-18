@@ -6,10 +6,10 @@ import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 import { getPeopleList } from "@/hr/lib/peopleCache";
 import { prisma } from "@/lib/prisma";
 
-// GET /api/v1/birthdays — 오늘(한국 시간) 생일인 acting 회원 [{ notionPageId, name, photo }].
-// 졸업한 19기의 생일은 19기 회원에게만 준다(보는 사람의 그핵드인 기수로 가른다).
+// GET /api/v1/birthdays — 오늘(한국 시간) 생일인 acting·alumni 회원 [{ notionPageId, name, photo }].
+// 그 사람 기수 ±1 기수 회원에게만 준다(보는 사람의 그핵드인 기수로 가른다. 기수를 모르면 아무도 안 준다).
 // 사진에 파티 모자를 씌우고, 생일 테마(그날 모두에게 켜진다)가 이름·사진을 띄운다.
-// 마스터가 오늘 누군가의 생일 테마를 켰으면(POST) 그 사람이 맨 앞에 온다.
+// 마스터가 오늘 누군가의 생일 테마를 켰으면(POST) 기수와 상관없이 모두에게 그 사람이 맨 앞에 온다.
 const OVERRIDE = "birthday-override";
 const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 const norm = (id: string) => id.replace(/-/g, "");
@@ -21,7 +21,7 @@ export const GET = withApiHandler(async (_req, { member, requestId }) => {
     prisma.appSetting.findUnique({ where: { key: OVERRIDE } }),
     prisma.peopleDirectory.findUnique({ where: { claimedByMemberId: member.id }, select: { cohortNormalized: true } }),
   ]);
-  // 마스터 계정은 19기로 본다(Jay 2026-12-17). 특정 회원으로 볼 땐 그 회원의 기수.
+  // 마스터 계정은 19기로 본다(Jay 2026-12-17) — 18·19·20기 생일이 보인다. 특정 회원으로 볼 땐 그 회원의 기수.
   const born = visibleBirthdays(all, mine?.cohortNormalized ?? (member.master ? "19" : null));
   const override = setting?.data as { date?: string; notionPageId?: string; name?: string } | undefined;
   const forced =
