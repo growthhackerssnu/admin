@@ -16,9 +16,9 @@ async function slackIdOf(email: string): Promise<string | null> {
 }
 
 /** onlyTo: 시험용 — 이 이메일들에게만 보낸다. people: 시험용 생일자(없으면 오늘 생일자). */
-export async function sendBirthdayDms(now = new Date(), opts: { onlyTo?: string[]; people?: BirthdayPerson[] } = {}) {
-  // 졸업한 회원 생일(alumniCohort)은 DM에서 뺀다 — DM은 acting 전원에게 간다.
-  const people = opts.people ?? (await todaysBirthdays(now)).filter((p) => !p.alumniCohort);
+export async function sendBirthdayDms(now = new Date(), opts: { onlyTo?: string[]; people?: Pick<BirthdayPerson, "notionPageId" | "name">[] } = {}) {
+  // 알럼나이 생일은 DM에서 뺀다 — DM은 acting 전원에게 간다.
+  const people = opts.people ?? (await todaysBirthdays(now)).filter((p) => p.acting);
   if (!people.length) return { birthdays: 0, sent: 0 };
   const acting = await prisma.member.findMany({
     where: { role: "acting", active: true },

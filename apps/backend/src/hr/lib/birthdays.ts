@@ -1,6 +1,6 @@
 // 오늘(한국 시간) 생일인 acting 회원. 생일은 Notion People "생일"(date)에만 있다(DB엔 저장하지 않는다).
 // 사이드바·목록의 사진에 파티 모자를 씌우는 데만 쓴다 — 날짜(연도)는 내보내지 않는다.
-// 졸업(alumni)한 회원도 생일 테마가 켜진다. 그때는 그 기수 ±1 기수 회원에게만 보인다(alumniCohort, Jay 2026-12-18).
+// 액팅·졸업(alumni) 회원 모두 생일 테마가 켜지고, 그 사람 기수 ±1 기수 회원에게만 보인다(Jay 2026-12-18).
 import { prisma } from "@/lib/prisma";
 import { memoryGet, memorySet } from "./memoryCache";
 import { callNotionRateLimited, getNotionClient } from "./notion";
@@ -15,22 +15,21 @@ export const isBirthday = (date: string, now: Date) => date.slice(5, 10) === kst
 
 const norm = (id: string) => id.replace(/-/g, "");
 
-/** 졸업한 회원의 생일은 그 기수에서 이만큼 떨어진 기수까지 보인다. */
-export const ALUMNI_BIRTHDAY_RANGE = 1;
+/** 생일은 그 사람 기수에서 이만큼 떨어진 기수까지 보인다. */
+export const BIRTHDAY_COHORT_RANGE = 1;
 
-/** alumniCohort가 있으면 졸업한 회원: 그 기수 ±1 기수 회원에게만 보인다. */
-export type BirthdayPerson = { notionPageId: string; name: string; alumniCohort?: string };
+/** cohort: 그핵드인 기수. acting: 액팅 회원인지(아니면 알럼나이). */
+export type BirthdayPerson = { notionPageId: string; name: string; cohort: string; acting: boolean };
 
 const cohortNum = (c: string | null | undefined) => (c && /^\d+$/.test(c) ? Number(c) : null);
 
 /** 이 기수(모르면 null)의 회원에게 보일 생일자. */
 export const visibleBirthdays = <P extends BirthdayPerson>(people: P[], viewerCohort: string | null) =>
   people.filter((p) => {
-    if (!p.alumniCohort) return true;
-    const a = cohortNum(p.alumniCohort);
+    const a = cohortNum(p.cohort);
     const v = cohortNum(viewerCohort);
-    if (a === null || v === null) return p.alumniCohort === viewerCohort;
-    return Math.abs(a - v) <= ALUMNI_BIRTHDAY_RANGE;
+    if (a === null || v === null) return viewerCohort !== null && p.cohort === viewerCohort;
+    return Math.abs(a - v) <= BIRTHDAY_COHORT_RANGE;
   });
 
 export async function todaysBirthdays(now = new Date()): Promise<BirthdayPerson[]> {
@@ -41,7 +40,7 @@ export async function todaysBirthdays(now = new Date()): Promise<BirthdayPerson[
   const databaseId = process.env.NOTION_PEOPLE_DATABASE_ID;
   if (!databaseId) throw new Error("NOTION_PEOPLE_DATABASE_ID가 설정되지 않았습니다.");
   const notion = getNotionClient();
-  const born: BirthdayPerson[] = [];
+  const born: { notionPageId: string; name: string }[] = [];
   let cursor: string | undefined;
   do {
     const page = await callNotionRateLimited(() =>
@@ -63,7 +62,7 @@ export async function todaysBirthdays(now = new Date()): Promise<BirthdayPerson[
     cursor = page.has_more ? (page.next_cursor ?? undefined) : undefined;
   } while (cursor);
 
-  // acting·alumni 회원(가입 때 인증한 그핵드인 페이지)만. 알럼나이는 기수를 달아 ±1 기수에게만 보이게 한다.
+  // acting·alumni 회원(가입 때 인증한 그핵드인 페이지)만. 기수를 달아 ±1 기수에게만 보이게 한다.
   const members = await prisma.member.findMany({
     where: { role: { in: ["acting", "alumni"] }, active: true, claimedPersonEntry: { isNot: null } },
     select: { role: true, claimedPersonEntry: { select: { notionPageId: true, cohortNormalized: true } } },
@@ -72,8 +71,7 @@ export async function todaysBirthdays(now = new Date()): Promise<BirthdayPerson[
   const result: BirthdayPerson[] = [];
   for (const p of born) {
     const m = byPage.get(norm(p.notionPageId));
-    if (m?.role === "acting") result.push(p);
-    else if (m) result.push({ ...p, alumniCohort: m.claimedPersonEntry!.cohortNormalized });
+    if (m) result.push({ ...p, cohort: m.claimedPersonEntry!.cohortNormalized, acting: m.role === "acting" });
   }
   memorySet(key, result);
   return result;
