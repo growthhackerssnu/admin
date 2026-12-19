@@ -19,7 +19,7 @@ export const PATCH = withApiHandler<P>(async (req, { member, params, requestId }
   const input = parseOr400(letterPatch, await req.json().catch(() => null));
   await prisma.treeLetter.update({
     where: { id: row.id },
-    data: { wrap: input.wrap, paper: input.paper, body: input.body, posX: input.x, posY: input.y },
+    data: { wrap: input.wrap, paper: input.paper, body: input.body, signature: input.signature === undefined ? undefined : input.signature || null, posX: input.x, posY: input.y },
   });
   return { body: successBody({ ok: true }, requestId) };
 });

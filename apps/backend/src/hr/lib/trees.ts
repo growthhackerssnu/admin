@@ -76,6 +76,8 @@ export const letterInput = z.object({
   wrap: z.enum(TREE_WRAPS),
   paper: z.enum(TREE_PAPERS),
   body: z.string().trim().min(1, "편지를 써 주세요.").max(1000, "편지는 1000자까지 쓸 수 있어요."),
+  // 편지 아래 서명. 쓴 사람이 직접 적고, 비우면 서명 없이 보인다.
+  signature: z.string().trim().max(30, "서명은 30자까지 쓸 수 있어요.").optional(),
   x: pos,
   y: pos,
 });

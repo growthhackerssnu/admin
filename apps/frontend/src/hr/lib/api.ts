@@ -696,6 +696,8 @@ export interface TreeLetter {
   opened?: boolean;
   paper?: TreePaper;
   body?: string;
+  /** 쓴 사람이 직접 적은 서명(비어 있을 수 있다). 읽을 수 있으면 누구에게나 보인다. */
+  signature?: string;
   /** 쓴 사람: 마스터·쓴 사람 본인에게, 받는 사람에겐 공개 뒤에만 온다. */
   author?: string;
   createdAt?: string;
@@ -717,7 +719,7 @@ export interface Tree {
   letters: TreeLetter[];
   decorations: TreeDecoration[];
 }
-export type LetterInput = { wrap: TreeWrap; paper: TreePaper; body: string; x: number; y: number };
+export type LetterInput = { wrap: TreeWrap; paper: TreePaper; body: string; signature: string; x: number; y: number };
 
 const treePath = (owner: string) => `/api/v1/trees/${owner}`;
 export const getTree = (owner: string, token: string) => request<Tree>(treePath(owner), { token });

@@ -2841,6 +2841,8 @@ model TreeLetter {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")
+  // 쓴 사람이 직접 적는 서명(편지 아래). 비우면 서명 없이 보인다. 쓴 사람 계정(author)과 따로다.
+  signature      String?
   // 받는 사람이 공개 전에 연 시각. 공개 전엔 하루(KST)에 한 통만 연다(lib/trees.ts canOpenToday).
   openedAt       DateTime? @map("opened_at")
 
