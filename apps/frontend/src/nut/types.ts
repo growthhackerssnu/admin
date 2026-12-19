@@ -163,6 +163,8 @@ export interface LedgerEntry {
   teamId?: string;
   // 이 거래가 들어온(또는 나간) 프로젝트 계약.
   contractId?: string;
+  // 지출의 결제 수단: 청구서에서 온 행은 청구서 값, 직접 적은 행은 거래 값. 예전에 직접 적은 행은 비어 있다.
+  payMethod?: PayMethod;
   // 서비스 지출(기술지원비·구독료·미분류)만: 해외 서비스면 true. 고른 적 없으면 내용으로 추정한 값.
   overseas?: boolean;
 }

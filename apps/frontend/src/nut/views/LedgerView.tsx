@@ -193,6 +193,7 @@ export default function LedgerView() {
   const canSave =
     (!needsTeam || Boolean(draft.teamId)) &&
     (!needsContract || Boolean(draft.contractId)) &&
+    (draft.type !== "expense" || Boolean(draft.payMethod)) &&
     draft.bucket &&
     draft.detail.trim() &&
     draft.amount &&
@@ -208,6 +209,7 @@ export default function LedgerView() {
           ...draft,
           amount: draft.amount!,
           taxClass: taxClassFor(draft.type),
+          payMethod: draft.type === "expense" ? draft.payMethod : undefined,
         }),
       `${draft.detail} ${money(draft.amount!)}을 기록했어요.`,
     );
@@ -218,6 +220,7 @@ export default function LedgerView() {
         type: draft.type,
         bucket: draft.bucket,
         budgetNodeId: draft.budgetNodeId,
+        payMethod: draft.payMethod,
       });
   }
 
@@ -290,6 +293,16 @@ export default function LedgerView() {
               options={contractOptions(draftContracts, draft.type)}
               onChange={(contractId) => setDraft({ ...draft, contractId })}
               onClear={needsContract ? undefined : () => setDraft({ ...draft, contractId: null })}
+            />
+          )}
+          {draft.type === "expense" && (
+            <PlainSelect
+              aria-label="결제 수단"
+              className="nut-quick-add__team"
+              placeholder="결제 수단"
+              value={draft.payMethod}
+              options={payMethodOptions}
+              onChange={(payMethod) => setDraft({ ...draft, payMethod: payMethod as PayMethod })}
             />
           )}
           <Input
@@ -488,7 +501,7 @@ export function LedgerRow({ entry, canEdit, onEdit }: { entry: LedgerEntry; canE
         <span className="nut-entry__main">
           <span className="nut-entry__title">
             <strong>{entry.detail}</strong>
-            <CardChip claimId={entry.claimId} />
+            <CardChip payMethod={entry.payMethod} />
             {entry.overseas !== undefined && (
               <span className="nut-card-chip">{entry.overseas ? "해외" : "국내"}</span>
             )}
@@ -572,9 +585,9 @@ function LedgerEditor({
       contractId: null,
     }));
   };
-  // 청구서에서 온 행은 결제 수단(법인카드/개인카드/법인계좌이체)을 여기서 고친다. 값은 청구서에 있다.
+  // 지출의 결제 수단(법인카드/개인카드/법인계좌이체). 청구서에서 온 행은 청구서 값을, 직접 적은 행은 거래 값을 고친다.
   const claim = data.claims.find((item) => item.id === entry.claimId);
-  const [payMethod, setPayMethod] = useState(claim?.payMethod);
+  const [payMethod, setPayMethod] = useState(claim?.payMethod ?? entry.payMethod);
   const [overseas, setOverseas] = useState(entry.overseas);
   const teams = teamsFor(data, value.bucket);
   const contracts = contractsFor(data, entry.type, value.bucket, value.budgetNodeId);
@@ -678,7 +691,7 @@ function LedgerEditor({
             onChange={(taxClass) => setValue({ ...value, taxClass })}
           />
         </label>
-        {claim && (
+        {(claim || entry.type === "expense") && (
           <label>
             결제 수단
             <Choice<PayMethod>
@@ -749,6 +762,7 @@ function LedgerEditor({
                   await claimApi.setCard(claim.id, payMethod);
                 return ledgerApi.update(entry.id, {
                   ...value,
+                  ...(!claim && payMethod && payMethod !== entry.payMethod && { payMethod }),
                   ...(overseas !== undefined && overseas !== entry.overseas && { overseas }),
                 });
               }, "거래를 고쳤어요.")
@@ -763,16 +777,10 @@ function LedgerEditor({
   );
 }
 
-// 청구서에서 온 행이 법인카드인지 개인 카드인지(직접 적은 행은 모르니 칩이 없다).
-function CardChip({ claimId }: { claimId?: string }) {
-  const { data } = useNut();
-  const claim = data.claims.find((item) => item.id === claimId);
-  if (!claim) return null;
-  return (
-    <span className={payMethodChipClass(claim.payMethod)}>
-      {payMethodLabel[claim.payMethod]}
-    </span>
-  );
+// 지출의 결제 수단 칩. 청구서에서 온 행은 청구서 값, 직접 적은 행은 거래 값(예전에 적어 결제 수단이 없는 행은 칩이 없다).
+function CardChip({ payMethod }: { payMethod?: PayMethod }) {
+  if (!payMethod) return null;
+  return <span className={payMethodChipClass(payMethod)}>{payMethodLabel[payMethod]}</span>;
 }
 
 function ClaimThreadLink({ claimId }: { claimId?: string }) {

@@ -872,6 +872,7 @@ export async function getFinanceOverview(
   let running = toNumber(period.openingCash);
   const claimByLedger = new Map(claims.filter((c) => c.ledgerEntryId).map((c) => [c.ledgerEntryId!, c.id]));
   const claimOverseas = new Map(claims.filter((c) => c.ledgerEntryId).map((c) => [c.ledgerEntryId!, c.overseas]));
+  const claimPay = new Map(claims.filter((c) => c.ledgerEntryId).map((c) => [c.ledgerEntryId!, c.payMethod]));
   const ledger = rawLedger
     .sort(
       (a, b) =>
@@ -888,6 +889,8 @@ export async function getFinanceOverview(
       income: toNumber(entry.income),
       expense: toNumber(entry.expense),
       balance: (running += toNumber(entry.income) - toNumber(entry.expense)),
+      // 결제 수단: 청구서에서 온 행은 청구서 값, 직접 적은 행은 거래 값. 둘 다 없으면 비운다.
+      payMethod: payMethodOf(claimPay.get(entry.id) ?? entry.payMethod),
       claimId: claimByLedger.get(entry.id),
       teamId: entry.teamId ?? undefined,
       amount: toNumber(entry.amount),
@@ -1493,6 +1496,8 @@ type LedgerInput = {
   teamId?: string | null;
   // 이 거래가 어느 프로젝트 금액(계약)의 돈인지: 수입이면 받은 돈, 지출이면 팀원 용역비(인건비) 지급. null이면 연결 해제.
   contractId?: string | null;
+  // 직접 적는 지출의 결제 수단. 청구서에서 온 행은 청구서 값을 쓴다.
+  payMethod?: PayMethod | null;
 };
 
 function ledgerData(input: LedgerInput) {
@@ -1539,6 +1544,7 @@ async function insertLedgerEntry(tx: Prisma.TransactionClient, periodId: string,
       budgetNodeId,
       balance: 0n,
       source: input.source ?? "Manual",
+      payMethod: input.type === "expense" ? (input.payMethod ?? null) : null,
     },
   });
 }
@@ -1580,6 +1586,16 @@ export async function updateLedgerEntry(id: string, input: Partial<LedgerInput>)
     data: { ...ledgerData(merged), bucket: link.bucket, budgetNodeId: link.budgetNodeId },
   });
   return before.periodId;
+}
+
+const payMethodOf = (value: string | null | undefined) => (value ? toPayMethod(value) : undefined);
+
+// 거래의 결제 수단. 청구서에서 온 행이면 청구서에(청구서 화면의 칩과 같다), 아니면 거래에 적는다.
+export async function setLedgerPayMethod(id: string, value: PayMethod) {
+  const claim = await prisma.nutClaim.findFirst({ where: { ledgerEntryId: id }, select: { id: true } });
+  if (claim)
+    await prisma.nutClaim.update({ where: { id: claim.id }, data: { payMethod: value, prepaid: value === "personal_card" } });
+  else await prisma.nutLedgerEntry.update({ where: { id }, data: { payMethod: value } });
 }
 
 // 거래의 국내·해외. 청구서에서 온 행이면 청구서에, 아니면 거래에 적는다(세금 계산은 청구서 값을 먼저 본다).
