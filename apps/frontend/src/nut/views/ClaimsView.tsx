@@ -28,7 +28,7 @@ import {
   payMethodOptions,
   shortDate,
   teamsFor,
-  useNut, LabelSelect, PlainSelect, SuggestedCategories } from "../shared";
+  useNut, LabelSelect, PlainSelect, SuggestedCategories, CopyAccount } from "../shared";
 import type { Claim, PayMethod } from "../types";
 import { statusLabel, statusTone } from "./OverviewView";
 
@@ -99,7 +99,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
           )}
         </span>
         {claim.prepaid && claim.bankAccount && (
-          <span className="nut-claim__meta">입금 계좌 {claim.bankAccount}</span>
+          <span className="nut-claim__meta">입금 계좌 <CopyAccount account={claim.bankAccount} /></span>
         )}
         {claim.payMethod !== "biz_card" && (
           <TaxInvoiceCheck claim={claim} />

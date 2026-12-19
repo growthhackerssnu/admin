@@ -14,7 +14,7 @@ import {
   type RefundCandidate,
   type RefundCohortGroup,
 } from "../refundAccounts";
-import { PlainSelect, SearchInput, useNut } from "../shared";
+import { CopyAccount, PlainSelect, SearchInput, useNut } from "../shared";
 import type { RefundAccount } from "../types";
 
 type Placeholder = RefundCohortGroup["placeholders"][number];
@@ -248,7 +248,7 @@ function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: str
       <td className="nut-accounts__email">
         {account.email ?? <span className="nut-hint">이메일 없음</span>}
       </td>
-      <td className="nut-accounts__bank">{account.bankAccount}</td>
+      <td className="nut-accounts__bank"><CopyAccount account={account.bankAccount} /></td>
       <td className="nut-accounts__actions">
         <Button
           type="text"
