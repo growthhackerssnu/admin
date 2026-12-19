@@ -100,6 +100,9 @@
 .tree-paper__inner { position: relative; flex: 1; display: flex; flex-direction: column; padding: 22px; }
 .tree-paper__body { margin: 0; flex: 1; white-space: pre-wrap; word-break: break-word; }
 .tree-paper__sign { margin: 12px 0 0; text-align: right; font-size: 22px; }
+.tree-paper__sign-input { all: unset; display: block; align-self: flex-end; width: 60%; margin: 8px 0 0; text-align: right; font-family: "Nanum Pen Script", cursive; font-size: 22px; line-height: 28px; caret-color: currentColor; }
+.tree-paper__sign-input::placeholder { color: currentColor; opacity: 0.4; }
+.tree-dialog__author { margin: 8px 2px 0; font-size: 13px; color: var(--muted-foreground); text-align: right; }
 /* all: unset이 글자색을 창(다크 모드면 흰색)에서 물려받게 하므로 종이 글자색을 다시 준다. */
 .tree-paper__input { all: unset; flex: 1; min-height: 0; overflow-y: auto; white-space: pre-wrap; word-break: break-word; font-family: "Nanum Pen Script", cursive; font-size: 24px; line-height: 32px; color: #2b2522; caret-color: #2b2522; }
 .tree-paper__input::placeholder { color: rgba(43, 37, 34, 0.4); }

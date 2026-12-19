@@ -38,7 +38,7 @@ export const GET = withApiHandler<{ ownerPageId: string }>(async (_req, { member
             mine: l.authorMemberId === viewer.memberId,
             readable,
             ...(owns && { opened: l.openedAt !== null }),
-            ...(readable ? { paper: l.paper, body: l.body, createdAt: l.createdAt.toISOString() } : {}),
+            ...(readable ? { paper: l.paper, body: l.body, signature: l.signature ?? "", createdAt: l.createdAt.toISOString() } : {}),
             ...(readable && canSeeAuthor(l, viewer, now) ? { author: authorName(l.author) } : {}),
           };
         }),

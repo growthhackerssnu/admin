@@ -25,13 +25,14 @@ import {
   type TreeWrap,
 } from "../lib/api";
 import { CLASSICS, ClassicArt, EMOJIS, emojiSrc, Paper, PAPERS, TreeScene, WrapArt } from "./treeArt";
+import { treeTitle } from "./treeTitle";
 import "./tree.css";
 
 // 19기 트리 꾸미기(/hr/people/:notionPageId/tree). 19기·마스터만 연다(서버도 막는다, hr/lib/trees.ts).
 // 편지는 편지봉투·선물상자 모양으로 트리에 달리고, 이모지·크리스마스 장식은 편지 없이 붙이는 스티커다.
 // 편지 내용은 쓴 사람·마스터·받는 사람만 읽는다. 받는 사람은 2027-01-16 18시(KST) 전엔 하루에 한 통씩, 누가 썼는지 모른 채 연다.
 
-type Draft = { wrap: TreeWrap; paper: TreePaper; body: string };
+type Draft = { wrap: TreeWrap; paper: TreePaper; body: string; signature: string };
 type Placing = { type: "letter"; draft: Draft } | { type: "sticker"; kind: "emoji" | "classic"; key: string };
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.message : fallback);
@@ -196,7 +197,7 @@ export function TreePage() {
           <TreeScene />
           <header className="tree-scene__head">
             <Link to={`/hr/people/${tree.owner.notionPageId}`} className="tree-scene__name">
-              {tree.owner.name}의 트리
+              {treeTitle(tree.owner.name)}
             </Link>
             <p>
               {!count
@@ -269,6 +270,7 @@ export function TreePage() {
         <Composer
           editing={composer.editing}
           ownerName={tree.owner.name}
+          myName={me.name ?? ""}
           onClose={() => setComposer(null)}
           onDone={(draft) => {
             if (composer.editing) return void saveEdit(composer.editing, draft);
@@ -294,9 +296,12 @@ export function TreePage() {
             <>
               <Paper paper={reading.paper} className="tree-paper--large">
                 <p className="tree-pen tree-paper__body">{reading.body}</p>
-                {/* 받는 사람에겐 1월 16일 18시 공개 전까지 쓴 사람을 감춘다. */}
-                <p className="tree-pen tree-paper__sign">{reading.author ?? "비밀 산타"}</p>
+                {reading.signature && <p className="tree-pen tree-paper__sign">{reading.signature}</p>}
               </Paper>
+              {/* 실제 쓴 사람: 마스터에겐 늘, 받는 사람에겐 1월 16일 18시 공개 뒤. 서명과 같으면 다시 적지 않는다. */}
+              {reading.author && reading.author !== reading.signature && !reading.mine && (
+                <p className="tree-dialog__author">쓴 사람 {reading.author}</p>
+              )}
               {reading.mine && (
                 <div className="tree-dialog__row">
                   {!tree.revealed && (
@@ -338,11 +343,13 @@ export function TreePage() {
 function Composer({
   editing,
   ownerName,
+  myName,
   onClose,
   onDone,
 }: {
   editing?: TreeLetter;
   ownerName: string;
+  myName: string;
   onClose: () => void;
   onDone: (draft: Draft) => void;
 }) {
@@ -350,6 +357,8 @@ function Composer({
     wrap: editing?.wrap ?? "envelope",
     paper: editing?.paper ?? "snowman",
     body: editing?.body ?? "",
+    // 서명은 쓴 사람이 고친다. 새 편지는 내 이름으로 채워 두고, 지우면 서명 없이 단다.
+    signature: editing ? (editing.signature ?? "") : myName,
   });
   const ready = draft.body.trim().length > 0;
   return (
@@ -380,6 +389,14 @@ function Composer({
             placeholder="하고 싶은 말을 적어요"
             aria-label="편지 내용"
             onChange={(e) => setDraft({ ...draft, body: e.target.value })}
+          />
+          <input
+            className="tree-pen tree-paper__sign tree-paper__sign-input"
+            value={draft.signature}
+            maxLength={30}
+            placeholder="서명"
+            aria-label="서명"
+            onChange={(e) => setDraft({ ...draft, signature: e.target.value })}
           />
         </Paper>
         <div className="tree-wraps" role="radiogroup" aria-label="트리에 달 모양">
