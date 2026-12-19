@@ -35,7 +35,7 @@ export function countsWithDeferral(date: string, fy: number, bizCard: boolean, d
 }
 
 // 학회 돈으로 직접 낸 지출(법인카드·법인계좌이체)인지. 개인카드는 회원이 먼저 낸 것이라 아니다.
-const paidByCorp = (claim?: { payMethod: string }) => !!claim && toPayMethod(claim.payMethod) !== "personal_card";
+const paidByCorp = (payMethod?: string | null) => !!payMethod && toPayMethod(payMethod) !== "personal_card";
 
 // 부가세 매입세액 자동 계산. 과세 사업에 쓴 지출(손금 분류)의 합계금액에는 부가세 10/110이 들어 있다고 본다.
 // 법인카드는 카드 전표가 증빙이라 그대로 넣는다. 개인카드·법인계좌이체는 세금계산서·지출증빙을 받았다고
@@ -361,7 +361,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
   const deferredRows = await prisma.nutTaxInput.findMany({ where: { key: { startsWith: "deferred:" } }, select: { key: true } });
   const deferred = new Set(deferredRows.map((row) => row.key.slice("deferred:".length)));
   const counts = (entry: (typeof entries)[number], target: number, isDeferred: boolean) =>
-    countsWithDeferral(dateOnly(entry.transactionDate), target, paidByCorp(claimByLedger.get(entry.id)), isDeferred);
+    countsWithDeferral(dateOnly(entry.transactionDate), target, paidByCorp(claimByLedger.get(entry.id)?.payMethod ?? entry.payMethod), isDeferred);
   const inFy = entries.filter((entry) => counts(entry, fy, deferred.has(entry.id)));
   // 이 회계연도에 들어왔지만 선수금으로 다음 회계연도에 넘긴 거래. 계산엔 안 넣고 목록에서 되돌릴 수 있게 보여준다.
   const deferredOut = entries.filter((entry) => deferred.has(entry.id) && counts(entry, fy, false));
@@ -408,7 +408,7 @@ export async function getTaxOverview(requestedFy?: number | null) {
     return {
       expense: toNumber(row.expense),
       taxClass: row.taxClass,
-      payMethod: claim ? toPayMethod(claim.payMethod) : undefined,
+      payMethod: claim ? toPayMethod(claim.payMethod) : row.payMethod ? toPayMethod(row.payMethod) : undefined,
       taxInvoice: claim?.taxInvoice,
       detail: row.detail,
       bucket: row.bucket,

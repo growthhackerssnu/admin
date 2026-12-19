@@ -219,7 +219,7 @@ Supabase Data API로 직접 노출하지 않는다.
 | `income_lines` | 진행안 수입 항목과 결산안 실제 수입. `carry_auto`면 잔금 줄 계획 금액을 지난 반기 예상 잔액에서 가져온다 | 아니오 |
 | `income_placeholders` | 수입 계획의 더미 프로젝트(아직 이을 계약이 없을 때 숫자만). `group_name` = 프로젝트 수입 줄 이름 | 아니오 |
 | `monthly_flows` | 월별 진행안·결산안 흐름 | 아니오 |
-| `ledger_entries` | 회계 상세 행 | 아니오 |
+| `ledger_entries` | 회계 상세 행. `overseas`·`pay_method`는 직접 적은 행만 쓰고, 청구서에서 온 행은 청구서(`claims`) 값을 쓴다 | 아니오 |
 | `accounting_details` | 프로젝트별·운영팀별 상세 회계 | 아니오 |
 | `accounting_summaries` | 프로젝트별·운영팀별 요약 회계 | 아니오 |
 | `tax_summaries` | 법인세·원천징수세·부가세 계산 결과 | 아니오 |

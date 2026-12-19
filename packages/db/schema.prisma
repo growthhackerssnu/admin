@@ -2145,6 +2145,9 @@ model NutLedgerEntry {
   // 서비스 지출(기술지원비·구독료)의 국내(false)·해외(true). 청구서에서 온 행은 청구서 값(claims.overseas)을 쓰고,
   // 직접 적은 행만 여기에 둔다. 비어 있으면 내용으로 추정한다(financeRepository guessOverseas).
   overseas        Boolean?
+  // 지출의 결제 수단 biz_card | personal_card | biz_transfer. overseas처럼 청구서에서 온 행은 청구서 값(claims.pay_method)을 쓰고,
+  // 직접 적은 행만 여기에 둔다. 비어 있으면 모른다(예전에 직접 적은 행).
+  payMethod       String?       @map("pay_method")
 
   @@index([periodId, transactionDate, createdAt])
   @@index([contractId])

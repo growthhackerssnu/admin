@@ -123,6 +123,8 @@ export type LedgerInput = {
   contractId?: string | null;
   // 서비스 지출의 국내(false)·해외(true). 고칠 때만 보낸다.
   overseas?: boolean;
+  // 지출의 결제 수단. 청구서에서 온 행이면 청구서 값을 고친다.
+  payMethod?: PayMethod;
 };
 
 export const ledgerApi = {
