@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, InfoIcon, SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, CopyIcon, InfoIcon, SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { cn } from "cn";
+import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -806,3 +807,30 @@ export function projectLineOf<L extends { name: string; contractId?: string }>(
 export const UNLINKED_PROJECT = "프로젝트 미연결";
 // 하위 줄의 열쇠: 계약이 있으면 계약 id, 없으면 이름(계약 없는 예상 줄, '프로젝트 미연결').
 export const projectLineKey = (line: { name: string; contractId?: string }) => line.contractId ?? line.name;
+
+/** 계좌번호 옆 작은 복사 아이콘. 누르면 계좌를 클립보드에 넣고 잠깐 체크로 바뀐다. */
+export function CopyAccount({ account }: { account: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = () =>
+    navigator.clipboard.writeText(account).then(
+      () => {
+        setCopied(true);
+        toast.success("계좌번호를 복사했어요.");
+      },
+      () => toast.error("복사하지 못했어요. 브라우저 권한을 확인해 주세요."),
+    );
+  const Icon = copied ? CheckIcon : CopyIcon;
+  return (
+    <span className="nut-copy">
+      {account}
+      <button type="button" className="nut-copy__btn" aria-label="계좌번호 복사" title="복사" onClick={() => void copy()}>
+        <Icon size={13} aria-hidden />
+      </button>
+    </span>
+  );
+}
