@@ -16,6 +16,7 @@ import {
   deleteTreeLetter,
   getMe,
   getTree,
+  openTreeLetter,
   updateTreeLetter,
   type Me,
   type Tree,
@@ -28,7 +29,7 @@ import "./tree.css";
 
 // 19기 트리 꾸미기(/hr/people/:notionPageId/tree). 19기·마스터만 연다(서버도 막는다, hr/lib/trees.ts).
 // 편지는 편지봉투·선물상자 모양으로 트리에 달리고, 이모지·크리스마스 장식은 편지 없이 붙이는 스티커다.
-// 편지 내용은 2027-01-16 0시(KST) 전엔 받는 사람과 쓴 사람만 읽는다.
+// 편지 내용은 쓴 사람·마스터·받는 사람만 읽는다. 받는 사람은 2027-01-16 18시(KST) 전엔 하루에 한 통씩, 누가 썼는지 모른 채 연다.
 
 type Draft = { wrap: TreeWrap; paper: TreePaper; body: string };
 type Placing = { type: "letter"; draft: Draft } | { type: "sticker"; kind: "emoji" | "classic"; key: string };
@@ -48,6 +49,7 @@ export function TreePage() {
   const [reading, setReading] = useState<TreeLetter | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<TreeLetter | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState<TreeLetter | null>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const token = session?.access_token ?? "";
 
@@ -121,7 +123,22 @@ export function TreePage() {
   function openLetter(letter: TreeLetter) {
     if (placing) return;
     if (letter.readable) setReading(letter);
-    else toast(`1월 16일에 열려요. ${tree!.owner.name}님과 쓴 사람만 먼저 읽을 수 있어요.`);
+    else if (!isOwner) toast(`${tree!.owner.name}님만 읽을 수 있어요.`);
+    else if (tree!.canOpenToday) setConfirmOpen(letter);
+    else toast("오늘은 이미 한 통을 열었어요. 내일 또 열 수 있어요.");
+  }
+
+  // 받는 사람이 오늘의 한 통을 연다. 연 뒤 다시 불러와 그 편지를 펼친다.
+  async function unseal(letter: TreeLetter) {
+    try {
+      await openTreeLetter(notionPageId, letter.id, token);
+      const next = await getTree(notionPageId, token);
+      setTree(next);
+      const opened = next.letters.find((l) => l.id === letter.id);
+      if (opened?.readable) setReading(opened);
+    } catch (e) {
+      toast.error(errorText(e, "편지를 열지 못했어요."));
+    }
   }
 
   function tapSticker(id: string, mine: boolean) {
@@ -181,7 +198,17 @@ export function TreePage() {
             <Link to={`/hr/people/${tree.owner.notionPageId}`} className="tree-scene__name">
               {tree.owner.name}의 트리
             </Link>
-            <p>{tree.revealed ? `편지 ${count}통이 열렸어요` : count ? `편지 ${count}통, 1월 16일에 열려요` : "첫 편지를 달아 주세요"}</p>
+            <p>
+              {!count
+                ? tree.revealed ? "편지 0통" : "첫 편지를 달아 주세요"
+                : !isOwner
+                  ? `편지 ${count}통`
+                  : tree.revealed
+                    ? `편지 ${count}통이 열렸어요`
+                    : tree.canOpenToday
+                      ? `편지 ${count}통, 오늘 한 통 열 수 있어요`
+                      : `편지 ${count}통, 내일 또 한 통 열려요`}
+            </p>
           </header>
 
           {tree.decorations.map((d) => (
@@ -209,7 +236,7 @@ export function TreePage() {
                 e.stopPropagation();
                 openLetter(l);
               }}
-              aria-label={l.readable ? `${l.author}의 편지 읽기` : "편지(1월 16일에 열려요)"}
+              aria-label={l.readable ? (l.author ? `${l.author}의 편지 읽기` : "편지 읽기") : "닫힌 편지"}
             >
               <span className="tree-item__string" aria-hidden="true" />
               <WrapArt wrap={l.wrap} seed={l.id} />
@@ -267,7 +294,8 @@ export function TreePage() {
             <>
               <Paper paper={reading.paper} className="tree-paper--large">
                 <p className="tree-pen tree-paper__body">{reading.body}</p>
-                <p className="tree-pen tree-paper__sign">{reading.author}</p>
+                {/* 받는 사람에겐 1월 16일 18시 공개 전까지 쓴 사람을 감춘다. */}
+                <p className="tree-pen tree-paper__sign">{reading.author ?? "비밀 산타"}</p>
               </Paper>
               {reading.mine && (
                 <div className="tree-dialog__row">
@@ -285,6 +313,14 @@ export function TreePage() {
           )}
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={confirmOpen !== null}
+        onOpenChange={(open) => !open && setConfirmOpen(null)}
+        title="오늘의 편지를 열까요?"
+        description="1월 16일 18시까지는 하루에 한 통만 열 수 있어요. 누가 썼는지는 그때 함께 보여요."
+        okText="열기"
+        onConfirm={() => confirmOpen && unseal(confirmOpen)}
+      />
       <ConfirmDialog
         open={confirmDelete !== null}
         onOpenChange={(open) => !open && setConfirmDelete(null)}

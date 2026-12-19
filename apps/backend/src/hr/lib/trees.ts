@@ -1,5 +1,6 @@
 // 19기 트리 꾸미기(Jay 2026-12-17). 19기 회원과 마스터 계정만 트리를 열고, 19기 프로필에만 트리가 있다.
-// 편지는 2027-01-16 0시(KST) 전엔 받는 사람(트리 주인)과 쓴 사람, 마스터만 읽고, 그 뒤엔 트리를 여는 모두가 읽는다.
+// 편지 내용은 쓴 사람과 마스터(쓴 사람 이름까지), 받는 사람(트리 주인)만 읽는다. 다른 19기는 공개 뒤에도 못 읽는다.
+// 받는 사람은 2027-01-16 18시(KST) 공개 전엔 하루에 한 통씩만 열고(누가 썼는지는 모른 채), 공개되면 모두와 쓴 사람이 보인다(Jay 2026-12-20).
 // 장식(편지봉투·선물상자 모양의 편지, 스티커)은 언제나 모두에게 보인다.
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -7,7 +8,7 @@ import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { ApiError } from "./errors";
 
 export const TREE_COHORT = "19";
-export const TREE_REVEAL_AT = new Date("2027-01-16T00:00:00+09:00");
+export const TREE_REVEAL_AT = new Date("2027-01-16T18:00:00+09:00");
 
 export const TREE_WRAPS = ["envelope", "gift"] as const;
 export const TREE_PAPERS = ["snowman", "candy", "ginger", "airmail", "holly", "starry", "manuscript", "knit"] as const;
@@ -46,14 +47,28 @@ export async function treeOwner(ownerPageId: string): Promise<{ notionPageId: st
 
 export const isRevealed = (now = new Date()) => now >= TREE_REVEAL_AT;
 
-/** 이 편지 내용을 읽을 수 있는지: 공개 뒤, 받는 사람, 쓴 사람, 마스터 계정(모든 트리, Jay 2026-12-17). */
-export function canRead(letter: { ownerPageId: string; authorMemberId: string }, viewer: TreeViewer, now = new Date()) {
-  return (
-    isRevealed(now) ||
-    viewer.master ||
-    letter.authorMemberId === viewer.memberId ||
-    (viewer.pageId !== null && norm(viewer.pageId) === norm(letter.ownerPageId))
-  );
+type LetterAccess = { ownerPageId: string; authorMemberId: string; openedAt: Date | null };
+
+export const isTreeOwner = (ownerPageId: string, viewer: TreeViewer) =>
+  viewer.pageId !== null && norm(viewer.pageId) === norm(ownerPageId);
+
+/** 이 편지 내용을 읽을 수 있는지: 마스터(모든 트리), 쓴 사람, 받는 사람은 연 편지만(공개 뒤엔 모두). 다른 사람은 못 읽는다. */
+export function canRead(letter: LetterAccess, viewer: TreeViewer, now = new Date()) {
+  if (viewer.master || letter.authorMemberId === viewer.memberId) return true;
+  return isTreeOwner(letter.ownerPageId, viewer) && (isRevealed(now) || letter.openedAt !== null);
+}
+
+/** 쓴 사람 이름을 보여 줄지: 마스터, 쓴 사람 본인, 받는 사람은 공개 뒤에만. */
+export function canSeeAuthor(letter: LetterAccess, viewer: TreeViewer, now = new Date()) {
+  return viewer.master || letter.authorMemberId === viewer.memberId || (isTreeOwner(letter.ownerPageId, viewer) && isRevealed(now));
+}
+
+/** 한국 시간 날짜(YYYY-MM-DD). 받는 사람이 하루에 한 통 여는 기준. */
+export const kstDay = (d: Date) => new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+
+/** 받는 사람이 오늘 새 편지를 열 수 있는지: 공개 전, 오늘(KST) 연 편지가 없을 때. */
+export function canOpenToday(openedAts: Array<Date | null>, now = new Date()) {
+  return !isRevealed(now) && !openedAts.some((d) => d !== null && kstDay(d) === kstDay(now));
 }
 
 const pos = z.number().min(0).max(1);
