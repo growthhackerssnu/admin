@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNo
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { toast } from "sonner";
-import { CircleAlertIcon, MailIcon } from "lucide-react";
+import { CircleAlertIcon, MailIcon, TreePine } from "lucide-react";
 import { APP_PATH } from "@dhbot/ui-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { FieldError } from "@/components/ui/field";
@@ -246,6 +246,7 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
             {/* 19기 트리 꾸미기: 19기 프로필에, 19기·마스터에게만(hr/tree/TreePage.tsx). */}
             {me.treeAccess && person.cohort === 19 && (
               <Link to={`/hr/people/${person.notionPageId}/tree`} className="profile-tree-link">
+                <TreePine aria-hidden />
                 트리 꾸미기
               </Link>
             )}

@@ -690,10 +690,13 @@ export interface TreeLetter {
   x: number;
   y: number;
   mine: boolean;
-  /** 내용을 읽을 수 있는지(1월 16일 뒤, 받는 사람, 쓴 사람). false면 아래 셋이 없다. */
+  /** 내용을 읽을 수 있는지(쓴 사람, 마스터, 받는 사람은 연 편지만·공개 뒤엔 모두). false면 아래가 없다. */
   readable: boolean;
+  /** 받는 사람에게만: 공개 전에 연 편지인지. */
+  opened?: boolean;
   paper?: TreePaper;
   body?: string;
+  /** 쓴 사람: 마스터·쓴 사람 본인에게, 받는 사람에겐 공개 뒤에만 온다. */
   author?: string;
   createdAt?: string;
 }
@@ -709,6 +712,8 @@ export interface Tree {
   owner: { notionPageId: string; name: string };
   revealAt: string;
   revealed: boolean;
+  /** 받는 사람에게만: 오늘(KST) 한 통 더 열 수 있는지. */
+  canOpenToday?: boolean;
   letters: TreeLetter[];
   decorations: TreeDecoration[];
 }
@@ -720,6 +725,8 @@ export const addTreeLetter = (owner: string, input: LetterInput, token: string) 
   request<{ id: string }>(`${treePath(owner)}/letters`, { method: "POST", body: JSON.stringify(input), token });
 export const updateTreeLetter = (owner: string, id: string, patch: Partial<LetterInput>, token: string) =>
   request<{ ok: true }>(`${treePath(owner)}/letters/${id}`, { method: "PATCH", body: JSON.stringify(patch), token });
+export const openTreeLetter = (owner: string, id: string, token: string) =>
+  request<{ ok: true }>(`${treePath(owner)}/letters/${id}/open`, { method: "POST", token });
 export const deleteTreeLetter = (owner: string, id: string, token: string) =>
   request<{ ok: true }>(`${treePath(owner)}/letters/${id}`, { method: "DELETE", token });
 export const addTreeDecoration = (owner: string, input: { kind: "emoji" | "classic"; key: string; x: number; y: number }, token: string) =>

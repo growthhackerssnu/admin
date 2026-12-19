@@ -1,22 +1,43 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
-import { assertEditable, canRead, decorationInput, isRevealed, letterInput } from "./trees";
+import { assertEditable, canOpenToday, canRead, canSeeAuthor, decorationInput, isRevealed, letterInput } from "./trees";
 
-const before = new Date("2027-01-15T14:59:59Z"); // 1/15 23:59:59 KST
-const after = new Date("2027-01-15T15:00:00Z"); // 1/16 00:00 KST
-const letter = { ownerPageId: "aaaa-bbbb", authorMemberId: "writer" };
+const before = new Date("2027-01-16T08:59:59Z"); // 1/16 17:59:59 KST
+const after = new Date("2027-01-16T09:00:00Z"); // 1/16 18:00 KST
+const letter = { ownerPageId: "aaaa-bbbb", authorMemberId: "writer", openedAt: null };
 
 describe("trees", () => {
-  it("opens on 2027-01-16 00:00 KST", () => {
+  const owner = { memberId: "owner", pageId: "aaaabbbb", master: false };
+  const other = { memberId: "other", pageId: "cccc", master: false };
+  const master = { memberId: "m", pageId: null, master: true };
+  const writer = { memberId: "writer", pageId: null, master: false };
+  it("opens on 2027-01-16 18:00 KST", () => {
     expect(isRevealed(before)).toBe(false);
     expect(isRevealed(after)).toBe(true);
   });
-  it("lets only the owner, the writer and the master read before the reveal", () => {
-    expect(canRead(letter, { memberId: "writer", pageId: null, master: false }, before)).toBe(true);
-    expect(canRead(letter, { memberId: "owner", pageId: "aaaabbbb", master: false }, before)).toBe(true);
-    expect(canRead(letter, { memberId: "other", pageId: "cccc", master: false }, before)).toBe(false);
-    expect(canRead(letter, { memberId: "m", pageId: null, master: true }, before)).toBe(true);
-    expect(canRead(letter, { memberId: "other", pageId: "cccc", master: false }, after)).toBe(true);
+  it("lets the owner read only opened letters before the reveal, and never others", () => {
+    expect(canRead(letter, writer, before)).toBe(true);
+    expect(canRead(letter, master, before)).toBe(true);
+    expect(canRead(letter, owner, before)).toBe(false);
+    expect(canRead({ ...letter, openedAt: before }, owner, before)).toBe(true);
+    expect(canRead(letter, owner, after)).toBe(true);
+    expect(canRead(letter, other, before)).toBe(false);
+    expect(canRead(letter, other, after)).toBe(false);
+  });
+  it("shows the writer to the master always and to the owner only after the reveal", () => {
+    expect(canSeeAuthor(letter, master, before)).toBe(true);
+    expect(canSeeAuthor(letter, writer, before)).toBe(true);
+    expect(canSeeAuthor({ ...letter, openedAt: before }, owner, before)).toBe(false);
+    expect(canSeeAuthor(letter, owner, after)).toBe(true);
+  });
+  it("lets the owner open one letter a day (KST) until the reveal", () => {
+    const day1 = new Date("2026-12-20T15:30:00Z"); // 12/21 00:30 KST
+    const day1Late = new Date("2026-12-21T14:00:00Z"); // 12/21 23:00 KST
+    const day2 = new Date("2026-12-21T15:00:00Z"); // 12/22 00:00 KST
+    expect(canOpenToday([null, null], day1)).toBe(true);
+    expect(canOpenToday([day1, null], day1Late)).toBe(false);
+    expect(canOpenToday([day1, null], day2)).toBe(true);
+    expect(canOpenToday([null], after)).toBe(false);
   });
   it("lets only the writer edit, and only before the reveal", () => {
     const writer = { memberId: "writer", pageId: null, master: false };

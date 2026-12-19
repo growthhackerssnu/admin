@@ -119,20 +119,23 @@
 .profile-icon-link:hover { background: var(--ds-gray-100); color: var(--ds-brand-500); }
 .profile-icon-link svg { width: 16px; height: 16px; }
 
-/* 19기 트리 꾸미기 버튼(이름·기수 아래). 트리 장면과 같은 노랑·굵은 테두리. */
+/* 19기 트리 꾸미기 버튼(이름·기수 아래). 브랜드 색 옅은 바탕의 캡슐이라 라이트/다크·계절 테마를 따라간다
+   (예전 노랑은 프로필에서 혼자 튀었다, Jay 2026-12-20). */
 .profile-tree-link {
   display: flex;
   width: fit-content;
   align-items: center;
-  height: 36px;
+  gap: 6px;
+  height: 32px;
   margin-top: 10px;
-  padding: 0 16px;
-  border-radius: 18px;
-  border: 2px solid #2b2522;
-  background: #ffd166;
-  color: #2b2522;
+  padding: 0 14px 0 12px;
+  border-radius: 16px;
+  background: var(--ds-surface-selected);
+  color: var(--ds-brand-300);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
+  transition: background-color 0.15s ease;
 }
-.profile-tree-link:hover { background: #ffc940; }
+.profile-tree-link:hover { background: color-mix(in oklab, var(--ds-brand-500) 18%, transparent); }
+.profile-tree-link svg { width: 15px; height: 15px; }
