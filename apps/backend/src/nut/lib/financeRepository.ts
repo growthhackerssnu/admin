@@ -1527,8 +1527,6 @@ function ledgerData(input: LedgerInput) {
     income: input.type === "income" ? BigInt(amount) : 0n,
     expense: input.type === "expense" ? BigInt(amount) : 0n,
     amount: BigInt(amount),
-    // 예전 이름 칸은 비운다(claimantId·claimantName으로 옮김, 다음 마이그레이션에서 지운다).
-    claimant: null,
     note: input.note ?? null,
     taxClass: input.taxClass,
     teamId: input.teamId ?? null,
