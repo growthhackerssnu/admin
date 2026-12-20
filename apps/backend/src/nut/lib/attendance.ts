@@ -1,5 +1,6 @@
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { prisma } from "@/lib/prisma";
+import { directoryPeople, resolvePerson } from "./people";
 import { getPeopleList } from "@/hr/lib/peopleCache";
 
 // 출석체크. 예전 내부운영 시트의 '출석체크'·'벌점벌금' 탭을 옮겼다.
@@ -307,13 +308,15 @@ export async function getAttendance(quarterKey: string | null | undefined, viewe
     }),
     prisma.member.findMany({
       where: { role: { not: "admin" } },
-      select: { email: true, displayName: true, role: true, active: true, claimedPersonEntry: { select: { cohort: true, notionPageId: true } } },
+      select: { email: true, displayName: true, role: true, active: true, claimedPersonEntry: { select: { id: true, cohort: true, notionPageId: true } } },
     }),
     prisma.nutAttendanceReset.findMany(),
     // 그핵드인 프로필 사진(노션 People). 못 불러와도 출석체크는 보여준다.
     getPeopleList().catch(() => []),
   ]);
   const photoOf = new Map(people.map((person) => [person.notionPageId, person.profileImageUrl]));
+  // 기록의 사람(명단 ID) → 이름·그핵드인 페이지·사진. 가입하지 않은 사람(지난 기수)도 명단에 있으면 이름이 맞게 나온다.
+  const listed = await directoryPeople(records.map((record) => record.personId));
   const rules = period ? await getRules(period.id) : DEFAULT_RULES;
   const isCurrent = quarter.key === current.key;
   const cohorts = cohortsInQuarter(quarter, period?.operatingCohort ?? fallbackOperatingCohort(quarter));
@@ -324,15 +327,18 @@ export async function getAttendance(quarterKey: string | null | undefined, viewe
 
   const preferred = (member: RosterMember) => (isCurrent ? isActing(member) : cohorts.includes(cohortNumber(member)));
   const byEmail = new Map(members.map((member) => [member.email.toLowerCase(), member]));
+  const byPerson = new Map(members.flatMap((member) => (member.claimedPersonEntry ? [[member.claimedPersonEntry.id, member] as const] : [])));
   const byName = new Map<string, (typeof members)[number]>();
   members.forEach((member) => {
     const seen = byName.get(member.displayName);
     if (!seen || (!preferred(seen) && preferred(member))) byName.set(member.displayName, member);
   });
-  // Slack 이메일이 회원 이메일과 다를 수 있어서(개인 gmail 등) 이메일로 못 찾으면 이름으로 찾는다.
+  // 명단 ID로 회원을 찾는다. ID가 없는 기록(명단에 없는 사람)만 이메일, 그다음 이름으로 찾는다.
   const matched = records.map((record) => ({
     record,
-    member: (record.email && byEmail.get(record.email.toLowerCase())) || byName.get(record.name),
+    member: record.personId
+      ? byPerson.get(record.personId)
+      : (record.email && byEmail.get(record.email.toLowerCase())) || (record.name ? byName.get(record.name) : undefined),
   }));
   const roster = rosterFor(members, {
     current: isCurrent,
@@ -355,6 +361,7 @@ export async function getAttendance(quarterKey: string | null | undefined, viewe
         email: member.email.toLowerCase(),
         name: member.displayName,
         cohort: member.claimedPersonEntry ? `${member.claimedPersonEntry.cohort}기` : null,
+        personId: member.claimedPersonEntry?.notionPageId ?? null,
         photo: photoOf.get(member.claimedPersonEntry?.notionPageId ?? "") ?? null,
       }))
       .sort((a, b) => (parseInt(a.cohort ?? "", 10) || 999) - (parseInt(b.cohort ?? "", 10) || 999) || a.name.localeCompare(b.name, "ko")),
@@ -366,10 +373,12 @@ export async function getAttendance(quarterKey: string | null | undefined, viewe
     rules: RULES.map(({ id, label }) => ({ id, label, ...rules.rates[id] })),
     records: matched.map(({ record, member }) => {
       const classified = { type: record.type as AttendanceType, excuse: record.excuse as Excuse, minutesLate: record.minutesLate, tier: record.tier };
+      const person = record.personId ? listed.get(record.personId) : undefined;
       return {
         id: record.id,
         date: dateOnly(record.date),
-        name: record.name,
+        name: person?.name ?? record.name ?? "",
+        personId: person?.personId ?? null,
         email: member?.email.toLowerCase() ?? record.email?.toLowerCase() ?? null,
         former: member != null && !inRoster.has(member.email.toLowerCase()),
         project: record.project,
@@ -385,10 +394,21 @@ export async function getAttendance(quarterKey: string | null | undefined, viewe
 
 export type AttendanceInput = Classifiable & { date: string; name: string; email?: string | null; project?: string | null; note?: string | null };
 
+// 기록할 사람 → 명단 ID. 가입한 회원(이메일)이면 그 프로필, 아니면 이름과 날짜로 명단에서 찾는다.
+async function attendee(person: { name?: string | null; email?: string | null }, date: string) {
+  const email = person.email?.toLowerCase();
+  if (email) {
+    const member = await prisma.member.findUnique({ where: { email }, select: { claimedPersonEntry: { select: { id: true } } } });
+    if (member?.claimedPersonEntry) return { personId: member.claimedPersonEntry.id, name: null };
+  }
+  const found = await resolvePerson({ name: person.name }, date);
+  return { personId: found.id, name: found.name };
+}
+
 export async function saveAttendanceRecord(input: AttendanceInput & { id?: string }) {
   const data = {
     date: new Date(`${input.date}T00:00:00Z`),
-    name: input.name,
+    ...(await attendee(input, input.date)),
     email: input.email || null,
     project: input.project || null,
     type: input.type,
@@ -408,7 +428,8 @@ export async function deleteAttendanceRecord(id: string) {
 
 // ---------- Slack '출석핑' 워크플로 ----------
 
-export type Person = { name: string; email: string | null };
+// Slack 사용자: 명단 ID(못 찾으면 null)와 이름(명단의 이름, 없으면 Slack 이름)·이메일.
+export type Person = { id: string | null; name: string; email: string | null };
 
 // 출석 기록 단계: 네 명단을 기록으로 만든다. id에 워크플로 실행 id를 넣어서 Slack이 재전송해도 한 번만 생긴다.
 // 사유결석·사유지각은 일단 사유(벌점 없음)로 넣고, 부분사유인지는 화면에서 회장단이 고친다.
@@ -422,7 +443,8 @@ export async function recordRollCall(
     people.map((person) => ({
       id: `att-${executionId}-${person.email ?? person.name}-${type}`,
       date: new Date(`${date}T00:00:00Z`),
-      name: person.name,
+      personId: person.id,
+      name: person.id ? null : person.name,
       email: person.email,
       project,
       type,
@@ -442,7 +464,7 @@ export async function recordArrival(executionId: string, date: string, person: P
     where: {
       date: day,
       type: { in: ["late", "absent"] },
-      ...(person.email ? { email: person.email } : { name: person.name }),
+      ...(person.id ? { personId: person.id } : person.email ? { email: person.email } : { name: person.name }),
     },
     orderBy: { createdAt: "desc" },
   });
@@ -454,7 +476,7 @@ export async function recordArrival(executionId: string, date: string, person: P
   await prisma.nutAttendanceRecord.upsert({
     where: { id },
     update: { minutesLate },
-    create: { id, date: day, name: person.name, email: person.email, type: "late", excuse: "unexcused", minutesLate, source: "Slack" },
+    create: { id, date: day, personId: person.id, name: person.id ? null : person.name, email: person.email, type: "late", excuse: "unexcused", minutesLate, source: "Slack" },
   });
   return id;
 }

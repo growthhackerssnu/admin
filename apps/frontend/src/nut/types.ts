@@ -561,7 +561,9 @@ export type AttendanceRecord = {
   id: string;
   date: string;
   name: string;
-  // 사람을 묶는 키. 이메일 없는 예전 기록은 서버가 이름으로 회원을 찾아 채운다.
+  // 그핵드인 페이지 ID(명단에 있는 사람). 명단에 없는 사람이면 null이고 이름만 있다.
+  personId: string | null;
+  // 사람을 묶는 키. 서버가 명단 ID로 회원을 찾아 채운다.
   email: string | null;
   // 그 쿼터 명단에 없는 회원(지금 쿼터에서 acting이 아니게 된 회원)의 기록이라 합계에서 뺀다.
   former: boolean;
@@ -607,6 +609,7 @@ export type AttendanceData = {
     email: string;
     name: string;
     cohort: string | null;
+    personId: string | null;
     photo: string | null;
   }>;
   records: AttendanceRecord[];

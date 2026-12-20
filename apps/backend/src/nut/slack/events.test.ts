@@ -124,7 +124,7 @@ describe("POST /api/slack/events", () => {
     expect(createClaim).toHaveBeenCalledWith("2026-2h", expect.objectContaining({ payMethod: "personal_card", slackLink: null }));
   });
 
-  it("records the roll call's lists under the roster names", async () => {
+  it("records the roll call's lists under the directory person", async () => {
     await post({
       type: "event_callback",
       event: {
@@ -136,10 +136,10 @@ describe("POST /api/slack/events", () => {
       },
     });
     expect(recordRollCall).toHaveBeenCalledWith("Fx2", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), "에듀세션", [
-      { people: [{ name: "김주형", email: null }], type: "absent", excuse: "excused" },
+      { people: [{ id: "person-1", name: "김주형", email: null }], type: "absent", excuse: "excused" },
       { people: [], type: "late", excuse: "excused" },
       { people: [], type: "absent", excuse: "unexcused" },
-      { people: [{ name: "김주형", email: null }], type: "late", excuse: "unexcused" },
+      { people: [{ id: "person-1", name: "김주형", email: null }], type: "late", excuse: "unexcused" },
     ]);
     expect(calls).toContain("functions.completeSuccess");
   });

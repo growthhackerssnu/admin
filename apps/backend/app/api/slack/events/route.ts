@@ -138,7 +138,7 @@ async function slackPerson(userId: string, token: string, date: string) {
 
 async function personOf(userId: string, token: string): Promise<Person> {
   const person = await slackPerson(userId, token, todayInSeoul());
-  return { name: person.name ?? userId, email: person.email };
+  return { id: person.id, name: person.name ?? userId, email: person.email };
 }
 
 // 워크플로가 도는 날(한국 시간)이 출석 날짜다.

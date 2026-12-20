@@ -15,6 +15,7 @@
 // 건너뛰는 것: APP_OWNED_FROM(26-4Q 시작) 이후 날짜. 그 쿼터부터는 앱(Slack 출석핑·화면)이 직접 기록한다.
 // 26-2H 시트의 '출석체크(여름+에듀)' 탭은 26-3Q 기록만 들어오고, 같은 탭의 9월 이후 줄은 건너뛴다.
 import { prisma } from "@/lib/prisma";
+import { findPersonId } from "@/nut/lib/people";
 import { DEFAULT_RULES, penalty, quarterOfDate } from "@/nut/lib/attendance";
 import { periodFromSheetName, readXlsx } from "@/nut/lib/pastLedgerImport";
 import {
@@ -134,7 +135,14 @@ function sheetFineTotal(tabs: Map<string, string[][]>) {
   const gone = mine.filter((m) => !ids.has(m.id)).length;
   console.log(`DB: 가져온 행 ${mine.length}개 있음 → 새로 넣음 ${fresh.length} · 그대로 ${rows.length - fresh.length}` + (gone ? ` · 시트에 없는 가져온 행 ${gone}개(지우지 않음)` : ""));
   if (write) {
-    const { count } = await prisma.nutAttendanceRecord.createMany({ data: fresh, skipDuplicates: true });
+    // 사람은 명단 ID로 남긴다(동명이인은 그날 반기의 기수). 명단에 없는 사람만 이름으로.
+    const data = await Promise.all(
+      fresh.map(async (row) => {
+        const personId = await findPersonId(row.name, row.date);
+        return { ...row, personId, name: personId ? null : row.name };
+      }),
+    );
+    const { count } = await prisma.nutAttendanceRecord.createMany({ data, skipDuplicates: true });
     console.log(`✓ ${count}건 썼음`);
   } else console.log("쓰려면 --write를 붙여 다시 실행하세요.");
 })()

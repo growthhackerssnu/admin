@@ -607,6 +607,7 @@ type PersonRow = {
   email: string | null;
   name: string;
   cohort: string | null;
+  personId: string | null;
   photo: string | null;
   points: number;
   fine: number;
@@ -634,11 +635,13 @@ function Summary({
     data.records.forEach((record) => {
       // 초기화 전 기록과 acting이 아니게 된 회원의 기록은 합계에 넣지 않는다.
       if (record.cleared || record.former) return;
-      const key = record.email ?? record.name;
+      // 회원이 아닌 사람(가입 안 한 지난 기수·명단에 없는 사람)은 그핵드인 페이지, 그다음 이름으로 묶는다.
+      const key = record.email ?? record.personId ?? record.name;
       const row = byKey.get(key) ?? {
         email: record.email,
         name: record.name,
         cohort: null,
+        personId: record.personId,
         photo: null,
         points: 0,
         fine: 0,
@@ -720,6 +723,7 @@ function Summary({
                     <Person
                       name={row.name}
                       cohort={row.cohort}
+                      personId={row.personId}
                       photo={row.photo}
                     />
                   </th>
@@ -842,16 +846,18 @@ function RecordCalendar({
 function Person({
   name,
   cohort,
+  personId,
   photo,
 }: {
   name: string;
   cohort?: string | null;
+  personId?: string | null;
   photo?: string | null;
 }) {
   return (
     <span className="nut-attendance__person">
       <RoundAvatar src={photo} />
-      <PersonLink name={name} cohort={cohort} />
+      <PersonLink name={name} cohort={cohort} personId={personId} photo={photo} />
     </span>
   );
 }
@@ -951,6 +957,7 @@ function RecordRow({
         <Person
           name={record.name}
           cohort={person?.cohort}
+          personId={person?.personId ?? record.personId}
           photo={person?.photo}
         />
       </td>
