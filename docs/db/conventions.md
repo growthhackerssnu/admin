@@ -219,14 +219,14 @@ Supabase Data API로 직접 노출하지 않는다.
 | `income_lines` | 진행안 수입 항목과 결산안 실제 수입. `carry_auto`면 잔금 줄 계획 금액을 지난 반기 예상 잔액에서 가져온다 | 아니오 |
 | `income_placeholders` | 수입 계획의 더미 프로젝트(아직 이을 계약이 없을 때 숫자만). `group_name` = 프로젝트 수입 줄 이름 | 아니오 |
 | `monthly_flows` | 월별 진행안·결산안 흐름 | 아니오 |
-| `ledger_entries` | 회계 상세 행. `overseas`·`pay_method`는 직접 적은 행만 쓰고, 청구서에서 온 행은 청구서(`claims`) 값을 쓴다. 청구인은 `claimant_id`(→ `core.people_directory`), 명단에 없는 사람만 `claimant_name`. 옛 `claimant`(이름)는 지울 예정 | 아니오 |
+| `ledger_entries` | 회계 상세 행. `overseas`·`pay_method`는 직접 적은 행만 쓰고, 청구서에서 온 행은 청구서(`claims`) 값을 쓴다. 청구인은 `claimant_id`(→ `core.people_directory`), 명단에 없는 사람만 `claimant_name` | 아니오 |
 | `accounting_details` | 프로젝트별·운영팀별 상세 회계 | 아니오 |
 | `accounting_summaries` | 프로젝트별·운영팀별 요약 회계 | 아니오 |
 | `tax_summaries` | 법인세·원천징수세·부가세 계산 결과 | 아니오 |
-| `claims` | Slack 청구서 요청과 상태. 청구인은 `claimant_id`(→ `core.people_directory`), 명단에 없는 사람만 `claimant_name`. 옛 `claimant`(이름)는 지울 예정 | 아니오 |
+| `claims` | Slack 청구서 요청과 상태. 청구인은 `claimant_id`(→ `core.people_directory`), 명단에 없는 사람만 `claimant_name` | 아니오 |
 | `project_contracts` | 프로젝트 계약(발생 기준). `past_project_id`로 `dh.past_projects`를 잇는다 | 아니오 |
 | `tax_inputs` | 세금 탭 입력값과 배분 규칙(`rule:*`) | 아니오 |
-| `refund_accounts` | 회원 환급 계좌. 총무·admin만. 주인은 `person_id`(→ `core.people_directory`, 한 사람 한 계좌). `name`·`cohort`는 명단에 없는 사람만 쓰고 지울 예정 | 아니오 (계좌) |
+| `refund_accounts` | 회원 환급 계좌. 총무·admin만. 주인은 `person_id`(→ `core.people_directory`, 한 사람 한 계좌). `name`·`cohort`는 명단에 없는 사람만 쓴다 | 아니오 (계좌) |
 | `attendance_records`, `attendance_resets`, `attendance_settings` | 출석체크 기록, 벌점 초기화, 반기별 벌점·벌금 기준과 쿼터 기간. 기록의 사람은 `person_id`(→ `core.people_directory`), 명단에 없는 사람만 `name` | 아니오 |
 
 RLS는 모든 테이블에 켜져 있고, 정책은 없다.

@@ -2134,8 +2134,6 @@ model NutLedgerEntry {
   expense         BigInt           @default(0)
   balance         BigInt           @default(0)
   amount          BigInt           @default(0)
-  // 예전 이름 칸. 다음 마이그레이션에서 지운다(claimantId·claimantName으로 옮김).
-  claimant        String?
   // 청구인(그핵드인 명단 ID). 명단에 없는 사람이면 비우고 claimantName에 이름만 둔다.
   claimantId      String?          @map("claimant_id")
   claimantPerson  PeopleDirectory? @relation(fields: [claimantId], references: [id], onDelete: SetNull)
@@ -2219,8 +2217,6 @@ model NutClaim {
   date               DateTime         @db.Date
   detail             String
   amount             BigInt
-  // 예전 이름 칸. 다음 마이그레이션에서 지운다.
-  claimant           String?
   // 청구인(그핵드인 명단 ID). 명단에 없는 사람이면 비우고 claimantName에 이름만 둔다.
   claimantId         String?          @map("claimant_id")
   claimantPerson     PeopleDirectory? @relation(fields: [claimantId], references: [id], onDelete: SetNull)
@@ -2315,7 +2311,7 @@ model NutTaxInput {
 // 전화번호·생일은 쓰지 않으므로 저장하지 않는다.
 model NutRefundAccount {
   id          String           @id
-  // 계좌 주인(그핵드인 명단 ID). 이름·기수는 명단에서 읽는다. name·cohort는 다음 마이그레이션에서 지운다.
+  // 계좌 주인(그핵드인 명단 ID). 이름·기수는 명단에서 읽고, 명단에 없는 사람만 name·cohort를 쓴다.
   personId    String?          @unique @map("person_id")
   person      PeopleDirectory? @relation(fields: [personId], references: [id], onDelete: SetNull)
   name        String?
@@ -2324,7 +2320,6 @@ model NutRefundAccount {
   bankAccount String           @map("bank_account")
   updatedAt   DateTime         @updatedAt @map("updated_at")
 
-  @@index([name])
   @@map("refund_accounts")
   @@schema("nut")
 }
