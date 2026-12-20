@@ -58,7 +58,7 @@ export interface Me {
   name?: string | null;
   /** 운영팀 직책 이름, 표시 순서대로(예: ["총무", "PR 팀원"]) */
   opsRoles?: string[];
-  /** 19기 트리 꾸미기를 쓸 수 있는지(19기·마스터) */
+  /** 트리 꾸미기를 쓸 수 있는지(19·20기·마스터) */
   treeAccess?: boolean;
 }
 
@@ -680,7 +680,7 @@ export function saveRecruitAiModel(model: string, token: string) {
   return request<{ model: string }>("/api/v1/recruit/ai-grade", { method: "PUT", body: JSON.stringify({ model }), token });
 }
 
-// --- 19기 트리 꾸미기(/hr/people/:id/tree, 19기·마스터만) ---
+// --- 트리 꾸미기(/hr/people/:id/tree, 19·20기·마스터만) ---
 
 export type TreeWrap = "envelope" | "gift";
 export type TreePaper = "snowman" | "candy" | "ginger" | "airmail" | "holly" | "starry" | "manuscript" | "knit";
@@ -711,7 +711,8 @@ export interface TreeDecoration {
   mine: boolean;
 }
 export interface Tree {
-  owner: { notionPageId: string; name: string };
+  owner: { notionPageId: string; name: string; cohort: number };
+  /** 편지가 열리는 때: 19기 트리 2027-01-16 18시, 20기 트리 2027-01-08 18시(KST). */
   revealAt: string;
   revealed: boolean;
   /** 받는 사람에게만: 오늘(KST) 한 통 더 열 수 있는지. */

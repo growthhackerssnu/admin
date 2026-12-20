@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { TreePaper, TreeWrap } from "../lib/api";
 
-// 19기 트리 꾸미기 그림. 생일 장식과 같은 굵은 검은 테두리의 카툰체(INK).
+// 19·20기 트리 꾸미기 그림. 생일 장식과 같은 굵은 검은 테두리의 카툰체(INK).
 // 트리 배경은 남색 밤하늘(시안 A, Jay 2026-12-17).
 export const INK = "#2b2522";
 
@@ -134,9 +134,9 @@ export function ClassicArt({ k, size = 40 }: { k: string; size?: number }) {
   );
 }
 
-/** 슬랙 커스텀 이모지 15개(Jay 큐레이션, 2026-12-17). 순서는 ghsnu.com 19기 순서(임원 → 이름순)대로 그 사람 이모지.
- *  그림은 public/tree/emoji/<key>.png(슬랙 이모지 그대로). */
-export const EMOJIS: { key: string; label: string }[] = [
+/** 슬랙 커스텀 이모지(Jay 큐레이션): 19기 15개(2026-12-17), 20기 13개(2026-12-21). 순서는 ghsnu.com 기수 순서(임원 → 이름순)대로
+ *  그 사람 이모지. 그림은 public/tree/emoji/<key>.png(슬랙 이모지 그대로, 128px). */
+export const EMOJIS_19: { key: string; label: string }[] = [
   { key: "waang-jiwon", label: "와앙지원" }, // 한지원
   { key: "rabbit-giseo", label: "토끼서" }, // 양기서
   { key: "celeb-juhyung", label: "셀럽주형" }, // 김주형
@@ -152,6 +152,21 @@ export const EMOJIS: { key: string; label: string }[] = [
   { key: "sloth-yeseong", label: "늘보예성" }, // 이예성
   { key: "awaken-yongeun", label: "각성용은" }, // 조용은
   { key: "miffy", label: "miffy" }, // 최한결
+];
+export const EMOJIS_20: { key: string; label: string }[] = [
+  { key: "catch-minjae", label: "월척-민재" }, // 최민재
+  { key: "busy-yunju", label: "바쁜여성윤주" }, // 차윤주
+  { key: "moist-narim", label: "촉촉나림" }, // 유나림
+  { key: "zzz-youngseo", label: "쿨쿨영서" }, // 조영서
+  { key: "scream-taeyoung", label: "절규-태영" }, // 한태영
+  { key: "duck-yunseo", label: "윤서-duck" }, // 이윤서
+  { key: "combat-mingi", label: "전투기계김민기" }, // 김민기
+  { key: "waang-minjun", label: "와앙-민준" }, // 김민준
+  { key: "punch-jiwon", label: "지원-펀치" }, // 김지원
+  { key: "cute-hojun", label: "귀척호준" }, // 성호준
+  { key: "gomyam-miyoung", label: "고먐-미영" }, // 이미영
+  { key: "chicken-jaehun", label: "닭재훈" }, // 정재훈
+  { key: "union-chaeyeon", label: "노조-채연" }, // 홍채연
 ];
 export const emojiSrc = (key: string) => `/tree/emoji/${key}.png`;
 
@@ -212,7 +227,7 @@ function PaperDeco({ paper }: { paper: TreePaper }) {
               <rect x="15" y="36" width="6" height="6" fill="#8a5a3b" />
             </svg>
           </div>
-          <div className="tree-paper__postmark">GH 19</div>
+          <div className="tree-paper__postmark">GH</div>
         </>
       );
     case "holly":

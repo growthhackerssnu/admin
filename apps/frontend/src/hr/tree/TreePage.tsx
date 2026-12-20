@@ -24,16 +24,23 @@ import {
   type TreePaper,
   type TreeWrap,
 } from "../lib/api";
-import { CLASSICS, ClassicArt, EMOJIS, emojiSrc, Paper, PAPERS, TreeScene, WrapArt } from "./treeArt";
+import { CLASSICS, ClassicArt, EMOJIS_19, EMOJIS_20, emojiSrc, Paper, PAPERS, TreeScene, WrapArt } from "./treeArt";
 import { treeTitle } from "./treeTitle";
 import "./tree.css";
 
-// 19기 트리 꾸미기(/hr/people/:notionPageId/tree). 19기·마스터만 연다(서버도 막는다, hr/lib/trees.ts).
+// 트리 꾸미기(/hr/people/:notionPageId/tree). 19·20기·마스터만 열고, 19기와 20기는 서로의 트리에도 편지를 단다(서버도 막는다, hr/lib/trees.ts).
 // 편지는 편지봉투·선물상자 모양으로 트리에 달리고, 이모지·크리스마스 장식은 편지 없이 붙이는 스티커다.
-// 편지 내용은 쓴 사람·마스터·받는 사람만 읽는다. 받는 사람은 2027-01-16 18시(KST) 전엔 하루에 한 통씩, 누가 썼는지 모른 채 연다.
+// 편지 내용은 쓴 사람·마스터·받는 사람만 읽는다. 받는 사람은 트리가 열리기(19기 트리 1월 16일, 20기 트리 1월 8일 18시, KST) 전엔
+// 하루에 한 통씩, 누가 썼는지 모른 채 연다. 그때는 서버가 주는 revealAt으로 적는다.
 
 type Draft = { wrap: TreeWrap; paper: TreePaper; body: string; signature: string };
 type Placing = { type: "letter"; draft: Draft } | { type: "sticker"; kind: "emoji" | "classic"; key: string };
+
+/** "1월 16일 18시"(KST). */
+function revealText(iso: string) {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600_000);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${d.getUTCHours()}시`;
+}
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.message : fallback);
 
@@ -89,7 +96,7 @@ export function TreePage() {
   if (!me.treeAccess) {
     return (
       <AppShell role={me.role} current="hr">
-        <NoAccess what="트리 꾸미기" audience="19기" />
+        <NoAccess what="트리 꾸미기" audience="19·20기" />
       </AppShell>
     );
   }
@@ -282,6 +289,7 @@ export function TreePage() {
 
       <StickerPicker
         open={picker}
+        cohort={tree.owner.cohort}
         onClose={() => setPicker(false)}
         onPick={(kind, key) => {
           setPicker(false);
@@ -298,7 +306,7 @@ export function TreePage() {
                 <p className="tree-pen tree-paper__body">{reading.body}</p>
                 {reading.signature && <p className="tree-pen tree-paper__sign">{reading.signature}</p>}
               </Paper>
-              {/* 실제 쓴 사람: 마스터에겐 늘, 받는 사람에겐 1월 16일 18시 공개 뒤. 서명과 같으면 다시 적지 않는다. */}
+              {/* 실제 쓴 사람: 마스터에겐 늘, 받는 사람에겐 트리가 열린 뒤. 서명과 같으면 다시 적지 않는다. */}
               {reading.author && reading.author !== reading.signature && !reading.mine && (
                 <p className="tree-dialog__author">쓴 사람 {reading.author}</p>
               )}
@@ -322,7 +330,7 @@ export function TreePage() {
         open={confirmOpen !== null}
         onOpenChange={(open) => !open && setConfirmOpen(null)}
         title="오늘의 편지를 열까요?"
-        description="1월 16일 18시까지는 하루에 한 통만 열 수 있어요. 누가 썼는지는 그때 함께 보여요."
+        description={`${revealText(tree.revealAt)}까지는 하루에 한 통만 열 수 있어요. 누가 썼는지는 그때 함께 보여요.`}
         okText="열기"
         onConfirm={() => confirmOpen && unseal(confirmOpen)}
       />
@@ -425,29 +433,37 @@ function Composer({
 /** 스티커 고르기: 우리 이모지(슬랙 커스텀 이모지) / 크리스마스 장식. */
 function StickerPicker({
   open,
+  cohort,
   onClose,
   onPick,
 }: {
   open: boolean;
+  /** 트리 주인의 기수. 그 기수 이모지 탭이 먼저 열린다. */
+  cohort: number;
   onClose: () => void;
   onPick: (kind: "emoji" | "classic", key: string) => void;
 }) {
-  const [tab, setTab] = useState<"emoji" | "classic">("emoji");
+  const own = cohort === 20 ? "20" : "19";
+  const [tab, setTab] = useState<"19" | "20" | "classic">(own);
+  const tabs = [
+    { id: "19", label: "19기" },
+    { id: "20", label: "20기" },
+    { id: "classic", label: "크리스마스 장식" },
+  ] as const;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="tree-dialog sm:max-w-[440px]">
         <DialogTitle className="sr-only">스티커 고르기</DialogTitle>
         <div className="tree-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === "emoji"} className={tab === "emoji" ? "is-on" : ""} onClick={() => setTab("emoji")}>
-            우리 이모지
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "classic"} className={tab === "classic" ? "is-on" : ""} onClick={() => setTab("classic")}>
-            크리스마스 장식
-          </button>
+          {tabs.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : ""} onClick={() => setTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
         </div>
         <div className="tree-stickers">
-          {tab === "emoji"
-            ? EMOJIS.map((e) => (
+          {tab !== "classic"
+            ? (tab === "20" ? EMOJIS_20 : EMOJIS_19).map((e) => (
                 <button key={e.key} type="button" className="tree-stickers__item" title={e.label} aria-label={e.label} onClick={() => onPick("emoji", e.key)}>
                   <img src={emojiSrc(e.key)} alt="" className="tree-emoji" />
                 </button>

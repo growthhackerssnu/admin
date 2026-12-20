@@ -1,4 +1,4 @@
-/* 19기 트리 꾸미기(TreePage). 남색 밤하늘 장면, 굵은 테두리 카툰체. 글씨: 제목 Jua, 편지 나눔펜. */
+/* 19·20기 트리 꾸미기(TreePage). 남색 밤하늘 장면, 굵은 테두리 카툰체. 글씨: 제목 Jua, 편지 나눔펜. */
 @import url("https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Pen+Script&display=swap");
 
 .tree-page { display: flex; justify-content: center; padding: 16px 12px 32px; }
