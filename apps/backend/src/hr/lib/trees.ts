@@ -25,7 +25,7 @@ export const TREE_EMOJIS = [
   "jiyun-mazayong", "tired-shrew", "yoyo-seohyun", "rabbit-giseo", "ming-mole", "jaewook-princess", "haircut-minseong",
   "ignore-taesu", "miffy", "waang-jiwon", "awaken-yongeun", "sloth-yeseong", "happy-sujeong", "juicy-yonggeol", "celeb-juhyung",
   "combat-mingi", "cute-hojun", "moist-narim", "chicken-jaehun", "busy-yunju", "duck-yunseo", "scream-taeyoung",
-  "catch-minjae", "gomyam-miyoung", "punch-jiwon", "waang-minjun", "union-chaeyeon", "zzz-youngseo",
+  "catch-minjae", "mung-miyoung", "punch-jiwon", "waang-minjun", "union-chaeyeon", "zzz-youngseo",
 ] as const;
 export const TREE_CLASSICS = ["bauble", "star", "candycane", "bell", "gift", "stocking", "pinecone", "snowflake"] as const;
 

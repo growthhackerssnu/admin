@@ -289,7 +289,6 @@ export function TreePage() {
 
       <StickerPicker
         open={picker}
-        cohort={tree.owner.cohort}
         onClose={() => setPicker(false)}
         onPick={(kind, key) => {
           setPicker(false);
@@ -433,21 +432,16 @@ function Composer({
 /** 스티커 고르기: 우리 이모지(슬랙 커스텀 이모지) / 크리스마스 장식. */
 function StickerPicker({
   open,
-  cohort,
   onClose,
   onPick,
 }: {
   open: boolean;
-  /** 트리 주인의 기수. 그 기수 이모지 탭이 먼저 열린다. */
-  cohort: number;
   onClose: () => void;
   onPick: (kind: "emoji" | "classic", key: string) => void;
 }) {
-  const own = cohort === 20 ? "20" : "19";
-  const [tab, setTab] = useState<"19" | "20" | "classic">(own);
+  const [tab, setTab] = useState<"emoji" | "classic">("emoji");
   const tabs = [
-    { id: "19", label: "19기" },
-    { id: "20", label: "20기" },
+    { id: "emoji", label: "우리 이모지" },
     { id: "classic", label: "크리스마스 장식" },
   ] as const;
   return (
@@ -462,8 +456,8 @@ function StickerPicker({
           ))}
         </div>
         <div className="tree-stickers">
-          {tab !== "classic"
-            ? (tab === "20" ? EMOJIS_20 : EMOJIS_19).map((e) => (
+          {tab === "emoji"
+            ? [...EMOJIS_19, ...EMOJIS_20].map((e) => (
                 <button key={e.key} type="button" className="tree-stickers__item" title={e.label} aria-label={e.label} onClick={() => onPick("emoji", e.key)}>
                   <img src={emojiSrc(e.key)} alt="" className="tree-emoji" />
                 </button>
