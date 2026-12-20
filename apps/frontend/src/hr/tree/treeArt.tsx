@@ -164,7 +164,7 @@ export const EMOJIS_20: { key: string; label: string }[] = [
   { key: "waang-minjun", label: "와앙-민준" }, // 김민준
   { key: "punch-jiwon", label: "지원-펀치" }, // 김지원
   { key: "cute-hojun", label: "귀척호준" }, // 성호준
-  { key: "gomyam-miyoung", label: "고먐-미영" }, // 이미영
+  { key: "mung-miyoung", label: "멍-미영" }, // 이미영
   { key: "chicken-jaehun", label: "닭재훈" }, // 정재훈
   { key: "union-chaeyeon", label: "노조-채연" }, // 홍채연
 ];
