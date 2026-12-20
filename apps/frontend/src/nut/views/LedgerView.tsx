@@ -814,7 +814,9 @@ function ClaimantSelect({
       setPeople(
         [...byName.values()]
           .flat()
-          .filter((person, i, all) => cohorts.includes(person.cohort) && all.findIndex((o) => o.name === person.name) === i)
+          // 기수로 먼저 거른 뒤 이름 중복을 뺀다. 순서가 바뀌면 윗 기수 동명이인이 이 기수 사람을 지운다(이수정 19기).
+          .filter((person) => cohorts.includes(person.cohort))
+          .filter((person, i, all) => all.findIndex((o) => o.name === person.name) === i)
           .sort((a, b) => a.cohort - b.cohort || a.name.localeCompare(b.name, "ko"))
           .map((person) => ({
             id: person.name,
