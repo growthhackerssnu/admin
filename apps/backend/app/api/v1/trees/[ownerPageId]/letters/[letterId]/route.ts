@@ -9,7 +9,7 @@ async function mineOrThrow(member: Parameters<typeof treeViewer>[0], params: P, 
   const viewer = await treeViewer(member);
   const owner = await treeOwner(params.ownerPageId);
   const row = await prisma.treeLetter.findFirst({ where: { id: params.letterId, ownerPageId: owner.notionPageId, deletedAt: null } });
-  assertEditable(row, viewer, new Date(), { anyTime });
+  assertEditable(row, viewer, owner.revealAt, new Date(), { anyTime });
   return row!;
 }
 
@@ -24,7 +24,7 @@ export const PATCH = withApiHandler<P>(async (req, { member, params, requestId }
   return { body: successBody({ ok: true }, requestId) };
 });
 
-// DELETE — 쓴 사람이 언제든(1월 16일 뒤에도) 삭제한다(deleted_at만 채운다, Jay 2026-12-17).
+// DELETE — 쓴 사람이 언제든(트리가 열린 뒤에도) 삭제한다(deleted_at만 채운다, Jay 2026-12-17).
 export const DELETE = withApiHandler<P>(async (_req, { member, params, requestId }) => {
   const row = await mineOrThrow(member, params, { anyTime: true });
   await prisma.treeLetter.update({ where: { id: row.id }, data: { deletedAt: new Date() } });

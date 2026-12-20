@@ -243,8 +243,8 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
                   : ""}
               </span>
             )}
-            {/* 19기 트리 꾸미기: 19기 프로필에, 19기·마스터에게만(hr/tree/TreePage.tsx). */}
-            {me.treeAccess && person.cohort === 19 && (
+            {/* 트리 꾸미기: 19·20기 프로필에, 19·20기·마스터에게만(hr/tree/TreePage.tsx). */}
+            {me.treeAccess && (person.cohort === 19 || person.cohort === 20) && (
               <Link to={`/hr/people/${person.notionPageId}/tree`} className="profile-tree-link">
                 <TreePine aria-hidden />
                 트리 꾸미기
