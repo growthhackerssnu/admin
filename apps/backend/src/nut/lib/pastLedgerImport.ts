@@ -320,7 +320,8 @@ export function toLedgerRecord(spreadsheetId: string, periodId: string, row: Par
     expense: row.type === "expense" ? amount : 0n,
     balance: 0n,
     amount,
-    claimant: row.claimant,
+    // 청구인 이름. 가져오는 스크립트가 명단 ID(claimantId)로 바꾸고, 명단에 없으면 이름으로 남긴다.
+    claimantName: row.claimant,
     note: row.note,
     source: IMPORT_SOURCE,
     // 과거 자료는 예산 항목과 이어지지 않아 기본값: 수입은 과세 수익, 지출은 손금(2026-2h 엑셀 가져오기와 같은 기본값).

@@ -4,6 +4,7 @@ import { recordArrival, recordRollCall, type Person } from "@/nut/lib/attendance
 import { createClaim, findRefundAccount, resolvePeriodId } from "@/nut/lib/financeRepository";
 import { type PayMethod } from "@/nut/lib/payMethod";
 import { normalizeName } from "@/portal/lib/normalize";
+import { resolvePerson } from "@/nut/lib/people";
 
 // Slack 앱 "GH NUT"(A0C802VMHK2)의 Events API 수신점. 워크플로 단계 세 개를 처리한다:
 //   register_nut_claim      — 청구서 워크플로의 양식 답변으로 NUT 청구서를 만든다.
@@ -119,12 +120,25 @@ type RollCallInputs = {
 type ArrivalInputs = { user?: string; minutes?: number | string };
 
 // 출석 기록의 이름은 환급 계좌 명단(= 학회원 명단)의 이름, 없으면 Slack 이름에서 공백을 뺀 것.
-async function personOf(userId: string, token: string): Promise<Person> {
+// Slack 사용자 → 그핵드인 명단의 사람. 이메일이 가입한 회원이면 그 회원의 프로필, 아니면 Slack 이름으로
+// 명단에서 찾는다(동명이인은 그날 반기의 기수). 못 찾으면 id 없이 공백을 뺀 Slack 이름.
+async function slackPerson(userId: string, token: string, date: string) {
   const info = await slack("users.info", token, { user: userId });
-  const email = info.user?.profile?.email?.toLowerCase() ?? null;
-  const slackName = info.user?.profile?.real_name ?? info.user?.real_name ?? info.user?.profile?.display_name;
-  const account = await findRefundAccount(email, slackName);
-  return { name: account?.name ?? (slackName ? normalizeName(slackName) : userId), email };
+  const email: string | null = info?.user?.profile?.email?.toLowerCase() ?? null;
+  const member = email ? await prisma.member.findUnique({ where: { email } }) : null;
+  const slackName: string | undefined =
+    member?.displayName ?? info?.user?.profile?.real_name ?? info?.user?.real_name ?? info?.user?.profile?.display_name;
+  const claimed = member ? await prisma.peopleDirectory.findUnique({ where: { claimedByMemberId: member.id }, select: { id: true, name: true } }) : null;
+  if (claimed) return { id: claimed.id, name: claimed.name, email, member };
+  const name = slackName ? normalizeName(slackName) : null;
+  const found = await resolvePerson({ name }, date);
+  const listed = found.id ? await prisma.peopleDirectory.findUnique({ where: { id: found.id }, select: { name: true } }) : null;
+  return { id: found.id, name: listed?.name ?? name, email, member };
+}
+
+async function personOf(userId: string, token: string): Promise<Person> {
+  const person = await slackPerson(userId, token, todayInSeoul());
+  return { name: person.name ?? userId, email: person.email };
 }
 
 // 워크플로가 도는 날(한국 시간)이 출석 날짜다.
@@ -154,21 +168,16 @@ async function registerClaim(executionId: string, inputs: Inputs, token: string)
   if (!amount || !detail) throw new Error("금액과 상세 내역이 필요합니다.");
 
   // 청구인 Slack 계정의 이메일이 회원 명단에 있으면 그 회원의 청구서로 잇는다(본인에게 계좌가 보인다).
-  const info = inputs.claimant ? await slack("users.info", token, { user: inputs.claimant }) : null;
-  const email = info?.user?.profile?.email;
-  const member = email ? await prisma.member.findUnique({ where: { email } }) : null;
-  // 청구인 이름은 환급 계좌 명단의 이름을 쓴다(시트의 '선결제 후지급' 칸처럼 정규화된 이름).
-  // 명단에 없으면 회원·Slack 이름에서 공백을 뺀다.
-  const slackName = member?.displayName ?? info?.user?.profile?.real_name ?? info?.user?.real_name ?? info?.user?.profile?.display_name;
-  const account = await findRefundAccount(email, slackName);
+  const person = inputs.claimant ? await slackPerson(inputs.claimant, token, date) : null;
+  const account = await findRefundAccount(person?.id, person?.email);
   // 법인카드 체크박스가 어떤 값으로 오는지 Slack 쪽에선 안 보여서 남겨 둔다.
   console.log(`[slack] register_nut_claim ${executionId} biz_card=${JSON.stringify(inputs.biz_card ?? null)}`);
-  const name = account?.name ?? (slackName ? normalizeName(slackName) : "이름 미상");
 
   return createClaim(await resolvePeriodId(null), {
     id: `claim-slack-${executionId}`,
-    memberId: member?.id ?? null,
-    claimant: name,
+    memberId: person?.member?.id ?? null,
+    claimantId: person?.id ?? null,
+    claimantName: person?.id ? null : (person?.name ?? "이름 미상"),
     date,
     detail,
     amount,

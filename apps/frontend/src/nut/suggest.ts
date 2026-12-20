@@ -132,7 +132,13 @@ export function suggestCategories(data: FinanceOverview, type: LedgerType, detai
  *   3. 같은 사람(청구자)이 이번 반기에 가장 많이 쓴 팀.
  * 팀이 필요 없는 항목이면 빈 배열.
  */
-export function suggestTeams(data: FinanceOverview, bucket: string, detail: string, claimant?: string, limit = 3): Option[] {
+export function suggestTeams(
+  data: FinanceOverview,
+  bucket: string,
+  detail: string,
+  claimant?: string | { personId?: string; name?: string },
+  limit = 3,
+): Option[] {
   const teams = teamsFor(data, bucket);
   if (!teams.length) return [];
   const ids = new Set(teams.map((team) => team.id));
@@ -153,7 +159,13 @@ export function suggestTeams(data: FinanceOverview, bucket: string, detail: stri
       .sort((a, b) => b.sim - a.sim)
       .slice(0, NEIGHBORS)
       .forEach(({ id, sim }) => add(id, sim * 0.5));
-  const mine = claimant ? linked.filter((entry) => entry.claimant === claimant) : [];
+  // 같은 사람: 그핵드인 페이지가 있으면 그것으로(동명이인), 없으면 이름으로.
+  const who = typeof claimant === "string" ? { name: claimant } : (claimant ?? {});
+  const mine = who.personId
+    ? linked.filter((entry) => entry.claimantPersonId === who.personId)
+    : who.name
+      ? linked.filter((entry) => !entry.claimantPersonId && entry.claimant === who.name)
+      : [];
   mine.forEach((entry) => add(entry.teamId!, 0.6 / mine.length));
 
   return [...score.entries()]

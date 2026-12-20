@@ -123,7 +123,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 |---|---|---|---|---|
 | `members` | 접근 허용 회원 화이트리스트. role·활성 여부. (`ops_role`은 옛 1인 1직책 컬럼 — 아무도 읽지 않고, expand-contract 축소 단계에서 지운다) | portal (§5) | portal, dh, hr, nut 백엔드 | 이메일, 이름 |
 | `member_ops_roles` | 운영팀 직책 배정(acting에게만). 한 사람이 직책(임원·팀장) 하나까지 + 팀원 여럿. 직책은 운영팀 기수(`cohort`)와 함께 — 같은 직책은 기수마다 한 명 | portal | portal, dh, hr, nut 백엔드 | — |
-| `people_directory` | 노션 People DB에서 동기화한 "신뢰 이메일" 원장. 가입 시 본인 확인용 | portal | portal, dh, hr 백엔드 | 이메일, 기수, 이름, 전화번호(`phone`. dh가 대외협력 메일의 팀장 연락처로 읽는다) |
+| `people_directory` | 노션 People DB에서 동기화한 "신뢰 이메일" 원장. 가입 시 본인 확인용. 다른 앱이 사람을 가리킬 때 이 `id`를 FK로 쓴다(nut 청구인·환급 계좌) | portal | portal, dh, hr, nut 백엔드 | 이메일, 기수, 이름, 전화번호(`phone`. dh가 대외협력 메일의 팀장 연락처로 읽는다) |
 | `signup_requests` | 가입 신청 + OTP 상태. 수명이 짧은 레코드 | portal | portal | 이메일, OTP 해시 |
 | `member_events` | 회원 활동 기록(페이지 조회·성공한 저장 요청). 마스터만 회원 관리에서 본다. 180일 지난 행은 매일 지운다(§8 "삭제하지 않는다"의 예외) | portal | portal(마스터) | 회원별 접속 경로·시각 |
 | `member_preferences` | 회원별 화면 설정 JSON(라이트·다크, 장식 테마). 폰·컴퓨터에서 같게 보이도록 계정에 둔다(`/api/v1/me/preferences`) | portal | portal | — |
@@ -219,14 +219,14 @@ Supabase Data API로 직접 노출하지 않는다.
 | `income_lines` | 진행안 수입 항목과 결산안 실제 수입. `carry_auto`면 잔금 줄 계획 금액을 지난 반기 예상 잔액에서 가져온다 | 아니오 |
 | `income_placeholders` | 수입 계획의 더미 프로젝트(아직 이을 계약이 없을 때 숫자만). `group_name` = 프로젝트 수입 줄 이름 | 아니오 |
 | `monthly_flows` | 월별 진행안·결산안 흐름 | 아니오 |
-| `ledger_entries` | 회계 상세 행. `overseas`·`pay_method`는 직접 적은 행만 쓰고, 청구서에서 온 행은 청구서(`claims`) 값을 쓴다 | 아니오 |
+| `ledger_entries` | 회계 상세 행. `overseas`·`pay_method`는 직접 적은 행만 쓰고, 청구서에서 온 행은 청구서(`claims`) 값을 쓴다. 청구인은 `claimant_id`(→ `core.people_directory`), 명단에 없는 사람만 `claimant_name`. 옛 `claimant`(이름)는 지울 예정 | 아니오 |
 | `accounting_details` | 프로젝트별·운영팀별 상세 회계 | 아니오 |
 | `accounting_summaries` | 프로젝트별·운영팀별 요약 회계 | 아니오 |
 | `tax_summaries` | 법인세·원천징수세·부가세 계산 결과 | 아니오 |
-| `claims` | Slack 청구서 요청과 상태 | 아니오 |
+| `claims` | Slack 청구서 요청과 상태. 청구인은 `claimant_id`(→ `core.people_directory`), 명단에 없는 사람만 `claimant_name`. 옛 `claimant`(이름)는 지울 예정 | 아니오 |
 | `project_contracts` | 프로젝트 계약(발생 기준). `past_project_id`로 `dh.past_projects`를 잇는다 | 아니오 |
 | `tax_inputs` | 세금 탭 입력값과 배분 규칙(`rule:*`) | 아니오 |
-| `refund_accounts` | 회원 환급 계좌. 총무·admin만 | 아니오 (계좌) |
+| `refund_accounts` | 회원 환급 계좌. 총무·admin만. 주인은 `person_id`(→ `core.people_directory`, 한 사람 한 계좌). `name`·`cohort`는 명단에 없는 사람만 쓰고 지울 예정 | 아니오 (계좌) |
 | `attendance_records`, `attendance_resets`, `attendance_settings` | 출석체크 기록, 벌점 초기화, 반기별 벌점·벌금 기준과 쿼터 기간 | 아니오 |
 
 RLS는 모든 테이블에 켜져 있고, 정책은 없다.

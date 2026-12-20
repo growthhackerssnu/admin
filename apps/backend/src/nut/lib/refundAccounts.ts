@@ -4,6 +4,8 @@ import { getPeopleList } from "@/hr/lib/peopleCache";
 
 // 환급 계좌 입력 검증. 라우트와 테스트가 같이 쓴다.
 export const refundAccountInput = z.object({
+  // 그핵드인 페이지 ID. 있으면 이 사람, 없으면 이름·기수·이메일로 명단에서 찾는다.
+  personId: z.string().trim().nullish(),
   name: z.string().trim().min(1, "이름을 입력하세요."),
   cohort: z.string().trim().nullish(),
   email: z.string().trim().email("이메일 형식이 아닙니다.").or(z.literal("")).nullish(),

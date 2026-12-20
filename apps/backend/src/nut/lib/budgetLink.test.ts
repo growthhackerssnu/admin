@@ -151,7 +151,7 @@ describe("예산 항목 연결", () => {
 
   it("청구서 지급: 고른 항목 id가 청구서와 회계 행에 같이 남는다", async () => {
     const id = await createClaim("p1", {
-      memberId: null, claimant: "홍길동", date: "2026-10-01", detail: "다과", amount: 9000, bucket: "미분류", payMethod: "biz_card", source: "Slack",
+      memberId: null, claimantId: null, claimantName: "홍길동", date: "2026-10-01", detail: "다과", amount: 9000, bucket: "미분류", payMethod: "biz_card", source: "Slack",
     });
     expect(tables.nutClaim![0]!.budgetNodeId).toBeNull();
     await expect(actOnClaim(id, { type: "pay", date: "2026-10-02" }, "rev")).rejects.toThrow(/예산 항목/);

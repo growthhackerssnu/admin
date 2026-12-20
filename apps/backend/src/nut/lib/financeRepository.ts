@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { normalizeName } from "@/portal/lib/normalize";
-import { memberPeople } from "@/hr/lib/memberPhotos";
+import { directoryIdForPage, directoryPeople, findPersonId, personFields, resolvePerson, type PersonView } from "./people";
 import { toPayMethod, type PayMethod } from "./payMethod";
 import {
   addPlaceholders,
@@ -473,6 +473,7 @@ function accountingView(
   summaries: Array<Awaited<ReturnType<typeof prisma.nutAccountingSummary.findMany>>[number] & { computedBudget?: boolean }>,
   ledger: Awaited<ReturnType<typeof prisma.nutLedgerEntry.findMany>>,
   nodeNames: Map<string, string>,
+  people: Map<string, PersonView>,
 ) {
   const byId = new Map(summaries.map((summary) => [summary.id, summary]));
   const used = new Map<string, number>();
@@ -500,7 +501,7 @@ function accountingView(
       detail: entry.detail,
       amount: toNumber(entry.expense) - toNumber(entry.income),
       balance: budget - spent,
-      claimant: entry.claimant ?? undefined,
+      claimant: personFields(people, entry.claimantId, entry.claimantName).name,
     };
   });
   const accountingSummaries = summaries.map((summary) => ({
@@ -690,7 +691,7 @@ export async function getFinanceOverview(
     db.nutAccountingSummary.findMany({ where: { periodId }, orderBy: { id: "asc" } }),
     db.nutClaim.findMany({ where: { periodId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
     db.nutTaxSummary.findUnique({ where: { periodId } }),
-    viewer.canEdit ? db.nutRefundAccount.findMany({ orderBy: [{ cohort: "asc" }, { name: "asc" }] }) : Promise.resolve([]),
+    viewer.canEdit ? db.nutRefundAccount.findMany({ orderBy: { id: "asc" } }) : Promise.resolve([]),
     contractBook(db),
   ]);
   const placeholders = (
@@ -698,8 +699,11 @@ export async function getFinanceOverview(
   ).map((row) => ({ id: row.id, groupName: row.groupName, name: row.name, amount: toNumber(row.amount) }));
   if (!period)
     throw new Error(`NUT finance period ${periodId} was not found`);
-  // 청구자 사진·프로필(회원 ID로 찾는다). 슬랙으로 들어와 회원 ID가 없으면 화면이 이름으로 찾는다.
-  const claimants = await memberPeople(claims.map((claim) => claim.memberId));
+  // 청구인·환급 계좌 주인(명단 ID → 이름·그핵드인 페이지·사진).
+  const people = await directoryPeople(
+    [...rawLedger.map((entry) => entry.claimantId), ...claims.map((claim) => claim.claimantId), ...refundAccounts.map((account) => account.personId)],
+    db,
+  );
 
   const parameters = rawParameters.map((parameter) => ({
     ...parameter,
@@ -894,7 +898,9 @@ export async function getFinanceOverview(
       claimId: claimByLedger.get(entry.id),
       teamId: entry.teamId ?? undefined,
       amount: toNumber(entry.amount),
-      claimant: entry.claimant ?? undefined,
+      ...(({ name, personId, photo }) => ({ claimant: name, claimantPersonId: personId, claimantPhoto: photo }))(
+        personFields(people, entry.claimantId, entry.claimantName),
+      ),
       note: entry.note ?? undefined,
       source: entry.source,
       taxClass: entry.taxClass,
@@ -1086,28 +1092,34 @@ export async function getFinanceOverview(
           take: 3000,
         })
       : [],
-    ...accountingView(autoTeamBudgets(accountingSummaries, [...book.raw.values()], allValues), rawLedger, nodeNames),
-    refundAccounts: refundAccounts.map((account) => ({
-      id: account.id,
-      name: account.name,
-      cohort: account.cohort ?? undefined,
-      email: account.email ?? undefined,
-      bankAccount: account.bankAccount,
-    })),
+    ...accountingView(autoTeamBudgets(accountingSummaries, [...book.raw.values()], allValues), rawLedger, nodeNames, people),
+    refundAccounts: refundAccounts.map((account) => {
+      const person = account.personId ? people.get(account.personId) : undefined;
+      return {
+        id: account.id,
+        name: person?.name ?? account.name ?? "",
+        cohort: person ? `${person.cohort}기` : (account.cohort ?? undefined),
+        personId: person?.personId,
+        photo: person?.photo ?? undefined,
+        email: account.email ?? undefined,
+        bankAccount: account.bankAccount,
+      };
+    }).sort((a, b) => (parseInt(a.cohort ?? "", 10) || 999) - (parseInt(b.cohort ?? "", 10) || 999) || a.name.localeCompare(b.name, "ko")),
     claims: claims.map((claim) => {
       const canSeeAccount = viewer.canEdit || claim.memberId === viewer.memberId;
       // 청구서에 계좌가 없으면 환급 계좌 명단에서 같은 이름을 찾아 보여준다(처리 권한자에게만).
-      const fallback = viewer.canEdit && !claim.bankAccount
-        ? refundAccounts.find((account) => normalizeName(account.name) === normalizeName(claim.claimant))?.bankAccount
+      const fallback = viewer.canEdit && !claim.bankAccount && claim.claimantId
+        ? refundAccounts.find((account) => account.personId === claim.claimantId)?.bankAccount
         : undefined;
+      const claimant = personFields(people, claim.claimantId, claim.claimantName);
       return {
         id: claim.id,
         date: dateOnly(claim.date),
         detail: claim.detail,
         amount: toNumber(claim.amount),
-        claimant: claim.claimant,
-        claimantPersonId: (claim.memberId && claimants.get(claim.memberId)?.personId) || undefined,
-        claimantPhoto: (claim.memberId && claimants.get(claim.memberId)?.photo) || undefined,
+        claimant: claimant.name ?? "이름 미상",
+        claimantPersonId: claimant.personId,
+        claimantPhoto: claimant.photo,
         ...bucketView(claim, nodeNames),
         status: claim.status,
         source: claim.source,
@@ -1489,7 +1501,11 @@ type LedgerInput = {
   budgetNodeId?: string | null;
   detail: string;
   amount: number;
+  // 청구인. 화면은 그핵드인 페이지 ID(claimantPersonId)를 보내고, 이름(claimant)만 오면 명단에서 찾는다
+  // (명단에 없으면 이름만 남긴다). claimantId는 명단 ID를 그대로 쓸 때(청구서 지급).
   claimant?: string | null;
+  claimantPersonId?: string | null;
+  claimantId?: string | null;
   note?: string | null;
   source?: string;
   taxClass: TaxClass;
@@ -1511,7 +1527,8 @@ function ledgerData(input: LedgerInput) {
     income: input.type === "income" ? BigInt(amount) : 0n,
     expense: input.type === "expense" ? BigInt(amount) : 0n,
     amount: BigInt(amount),
-    claimant: input.claimant ?? null,
+    // 예전 이름 칸은 비운다(claimantId·claimantName으로 옮김, 다음 마이그레이션에서 지운다).
+    claimant: null,
     note: input.note ?? null,
     taxClass: input.taxClass,
     teamId: input.teamId ?? null,
@@ -1530,6 +1547,13 @@ async function assertTeamInPeriod(db: DbClient, teamId: string | null | undefine
   if (!team || team.periodId !== periodId) throw new ClaimStateError("같은 반기의 팀만 고를 수 있습니다.");
 }
 
+async function claimantData(db: DbClient, input: Pick<LedgerInput, "claimant" | "claimantPersonId" | "claimantId" | "date">) {
+  if (input.claimantId !== undefined)
+    return { claimantId: input.claimantId, claimantName: input.claimantId ? null : input.claimant?.trim() || null };
+  const person = await resolvePerson({ personId: input.claimantPersonId, name: input.claimant }, input.date, db);
+  return { claimantId: person.id, claimantName: person.name };
+}
+
 // 잔액·실제 지출·수입 합계는 모두 조회 때 회계 내역에서 계산하므로 행만 쓰면 된다.
 async function insertLedgerEntry(tx: Prisma.TransactionClient, periodId: string, input: LedgerInput) {
   await assertTeamInPeriod(tx, input.teamId, periodId);
@@ -1540,6 +1564,7 @@ async function insertLedgerEntry(tx: Prisma.TransactionClient, periodId: string,
       id: `ledger-${crypto.randomUUID()}`,
       periodId,
       ...ledgerData(input),
+      ...(await claimantData(tx, input)),
       bucket,
       budgetNodeId,
       balance: 0n,
@@ -1562,7 +1587,6 @@ export async function updateLedgerEntry(id: string, input: Partial<LedgerInput>)
     bucket: before.bucket,
     detail: before.detail,
     amount: toNumber(before.amount),
-    claimant: before.claimant,
     note: before.note,
     taxClass: before.taxClass,
     teamId: before.teamId,
@@ -1583,7 +1607,15 @@ export async function updateLedgerEntry(id: string, input: Partial<LedgerInput>)
   }
   await prisma.nutLedgerEntry.update({
     where: { id },
-    data: { ...ledgerData(merged), bucket: link.bucket, budgetNodeId: link.budgetNodeId },
+    data: {
+      ...ledgerData(merged),
+      // 청구인을 안 보냈으면 그대로 둔다.
+      ...(input.claimant !== undefined || input.claimantPersonId !== undefined || input.claimantId !== undefined
+        ? await claimantData(prisma, merged)
+        : { claimantId: before.claimantId, claimantName: before.claimantName }),
+      bucket: link.bucket,
+      budgetNodeId: link.budgetNodeId,
+    },
   });
   return before.periodId;
 }
@@ -1630,7 +1662,9 @@ export async function createClaim(
   input: {
     id?: string;
     memberId: string | null;
-    claimant: string;
+    // 청구인 명단 ID. 명단에 없는 사람이면 null이고 claimantName에 이름.
+    claimantId: string | null;
+    claimantName: string | null;
     date: string;
     detail: string;
     amount: number;
@@ -1652,7 +1686,8 @@ export async function createClaim(
       id,
       periodId,
       memberId: input.memberId,
-      claimant: input.claimant,
+      claimantId: input.claimantId,
+      claimantName: input.claimantId ? null : input.claimantName,
       date: new Date(`${input.date}T00:00:00Z`),
       detail: input.detail,
       amount: BigInt(Math.max(0, Math.round(input.amount))),
@@ -1723,7 +1758,8 @@ export async function actOnClaim(
         budgetNodeId,
         detail: claim.detail,
         amount: toNumber(claim.amount),
-        claimant: claim.claimant,
+        claimantId: claim.claimantId,
+        claimant: claim.claimantName,
         note: null,
         source: "청구서",
         taxClass: node?.kind === "expense" ? node.taxClass : "tax_deductible_expense",
@@ -1987,32 +2023,55 @@ export function nodesToCarry<T extends { id: string; parentId: string | null; bi
 
 // ---------- 환급 계좌 ----------
 
-// Slack 청구인의 이메일로 먼저, 없으면 이름(공백 무시)으로 찾는다. 이름이 같은 사람이 둘이면 찾지 않는다.
-// 찾은 사람의 이름이 청구서의 청구인 이름이 된다(예전 시트의 '선결제 후지급' 칸 = 정규화된 청구인 이름).
-export async function findRefundAccount(email: string | null | undefined, name: string | null | undefined) {
-  if (email) {
-    const byEmail = await prisma.nutRefundAccount.findUnique({ where: { email: email.toLowerCase() } });
-    if (byEmail) return byEmail;
+// 청구인의 환급 계좌: 명단 ID로 먼저, 없으면 Slack 이메일로 찾는다.
+export async function findRefundAccount(personId: string | null | undefined, email: string | null | undefined) {
+  if (personId) {
+    const byPerson = await prisma.nutRefundAccount.findUnique({ where: { personId } });
+    if (byPerson) return byPerson;
   }
-  if (!name) return null;
-  const target = normalizeName(name);
-  const byName = (await prisma.nutRefundAccount.findMany()).filter((account) => normalizeName(account.name) === target);
-  return byName.length === 1 ? byName[0]! : null;
+  return email ? prisma.nutRefundAccount.findUnique({ where: { email: email.toLowerCase() } }) : null;
 }
 
-export async function saveRefundAccount(input: {
-  id?: string;
-  name: string;
-  cohort?: string | null;
-  email?: string | null;
-  bankAccount: string;
-}) {
-  const data = {
-    name: input.name,
-    cohort: input.cohort || null,
+type RefundAccountInput = { personId?: string | null; name: string; cohort?: string | null; email?: string | null; bankAccount: string };
+
+// 계좌 주인: 그핵드인 페이지 ID → 이름+기수 → 이메일 → 이름(동명이인은 오늘 기준) 순으로 명단에서 찾는다.
+async function refundOwner(input: RefundAccountInput) {
+  if (input.personId) {
+    const id = await directoryIdForPage(input.personId);
+    if (id) return id;
+  }
+  const cohort = input.cohort?.replace(/[^0-9]/g, "");
+  if (cohort) {
+    const hits = await prisma.peopleDirectory.findMany({
+      where: { nameNormalized: normalizeName(input.name), cohortNormalized: cohort },
+      select: { id: true },
+    });
+    if (hits.length === 1) return hits[0]!.id;
+  }
+  if (input.email) {
+    const email = input.email.toLowerCase();
+    const member = await prisma.member.findUnique({ where: { email }, select: { claimedPersonEntry: { select: { id: true } } } });
+    if (member?.claimedPersonEntry) return member.claimedPersonEntry.id;
+    const known = await prisma.peopleDirectory.findMany({ where: { knownEmail: email }, select: { id: true } });
+    if (known.length === 1) return known[0]!.id;
+  }
+  return findPersonId(input.name, new Date());
+}
+
+async function refundData(input: RefundAccountInput) {
+  const personId = await refundOwner(input);
+  return {
+    personId,
+    // 명단에 없는 사람만 이름·기수를 남긴다.
+    name: personId ? null : input.name,
+    cohort: personId ? null : input.cohort || null,
     email: input.email ? input.email.toLowerCase() : null,
     bankAccount: input.bankAccount,
   };
+}
+
+export async function saveRefundAccount(input: RefundAccountInput & { id?: string }) {
+  const data = await refundData(input);
   if (input.id) await prisma.nutRefundAccount.update({ where: { id: input.id }, data });
   else await prisma.nutRefundAccount.create({ data: { id: `refund-${crypto.randomUUID()}`, ...data } });
 }
@@ -2022,18 +2081,9 @@ export async function deleteRefundAccount(id: string) {
 }
 
 // '모두 저장': 새 계좌 여러 개를 한 번에 만든다(하나라도 실패하면 아무것도 안 만든다).
-export async function createRefundAccounts(
-  inputs: { name: string; cohort?: string | null; email?: string | null; bankAccount: string }[],
-) {
-  await prisma.nutRefundAccount.createMany({
-    data: inputs.map((input) => ({
-      id: `refund-${crypto.randomUUID()}`,
-      name: input.name,
-      cohort: input.cohort || null,
-      email: input.email ? input.email.toLowerCase() : null,
-      bankAccount: input.bankAccount,
-    })),
-  });
+export async function createRefundAccounts(inputs: RefundAccountInput[]) {
+  const rows = await Promise.all(inputs.map(async (input) => ({ id: `refund-${crypto.randomUUID()}`, ...(await refundData(input)) })));
+  await prisma.nutRefundAccount.createMany({ data: rows });
 }
 
 // 기수 통째로 지우기. 화면이 보여준 행만 지운다.
