@@ -410,20 +410,22 @@ export const TOOLS: Tool[] = [
       const records = data.records
         .filter((r) => (!name || r.name.includes(name)) && (!type || r.type === type))
         .sort((a, b) => b.date.localeCompare(a.date));
-      const totals = new Map<string, { points: number; fine: number; count: number }>();
+      // 사람별 합계는 사람(그핵드인 페이지·이메일)으로 묶는다(동명이인). 이름은 보여 주기만 한다.
+      const totals = new Map<string, { name: string; points: number; fine: number; count: number }>();
       for (const r of data.records) {
         if (r.cleared) continue;
-        const t = totals.get(r.name) ?? { points: 0, fine: 0, count: 0 };
+        const key = r.personId ?? r.email ?? r.name;
+        const t = totals.get(key) ?? { name: r.name, points: 0, fine: 0, count: 0 };
         t.points += r.penalty.points ?? 0;
         t.fine += r.penalty.fine ?? 0;
         t.count += 1;
-        totals.set(r.name, t);
+        totals.set(key, t);
       }
       return {
         quarter: data.quarter,
         clearedThrough: data.clearedThrough,
         records: records.slice(0, 60).map((r) => ({ date: r.date, name: r.name, type: r.type, excuse: r.excuse, minutesLate: r.minutesLate, rule: r.penalty.label, points: r.penalty.points, fine: r.penalty.fine, project: r.project, note: r.note, cleared: r.cleared })),
-        totals: [...totals.entries()].map(([who, t]) => ({ name: who, ...t })).sort((a, b) => b.points - a.points || b.fine - a.fine),
+        totals: [...totals.values()].sort((a, b) => b.points - a.points || b.fine - a.fine),
         url: `${APP}/nut/attendance?quarter=${encodeURIComponent(data.quarter.key)}`,
       };
     },

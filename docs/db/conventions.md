@@ -123,7 +123,7 @@ Supabase는 기본적으로 `public`에 테이블을 만들고, Data API(PostgRE
 |---|---|---|---|---|
 | `members` | 접근 허용 회원 화이트리스트. role·활성 여부. (`ops_role`은 옛 1인 1직책 컬럼 — 아무도 읽지 않고, expand-contract 축소 단계에서 지운다) | portal (§5) | portal, dh, hr, nut 백엔드 | 이메일, 이름 |
 | `member_ops_roles` | 운영팀 직책 배정(acting에게만). 한 사람이 직책(임원·팀장) 하나까지 + 팀원 여럿. 직책은 운영팀 기수(`cohort`)와 함께 — 같은 직책은 기수마다 한 명 | portal | portal, dh, hr, nut 백엔드 | — |
-| `people_directory` | 노션 People DB에서 동기화한 "신뢰 이메일" 원장. 가입 시 본인 확인용. 다른 앱이 사람을 가리킬 때 이 `id`를 FK로 쓴다(nut 청구인·환급 계좌) | portal | portal, dh, hr, nut 백엔드 | 이메일, 기수, 이름, 전화번호(`phone`. dh가 대외협력 메일의 팀장 연락처로 읽는다) |
+| `people_directory` | 노션 People DB에서 동기화한 "신뢰 이메일" 원장. 가입 시 본인 확인용. 다른 앱이 사람을 가리킬 때 이 `id`를 FK로 쓴다(nut 청구인·환급 계좌·출석 기록) | portal | portal, dh, hr, nut 백엔드 | 이메일, 기수, 이름, 전화번호(`phone`. dh가 대외협력 메일의 팀장 연락처로 읽는다) |
 | `signup_requests` | 가입 신청 + OTP 상태. 수명이 짧은 레코드 | portal | portal | 이메일, OTP 해시 |
 | `member_events` | 회원 활동 기록(페이지 조회·성공한 저장 요청). 마스터만 회원 관리에서 본다. 180일 지난 행은 매일 지운다(§8 "삭제하지 않는다"의 예외) | portal | portal(마스터) | 회원별 접속 경로·시각 |
 | `member_preferences` | 회원별 화면 설정 JSON(라이트·다크, 장식 테마). 폰·컴퓨터에서 같게 보이도록 계정에 둔다(`/api/v1/me/preferences`) | portal | portal | — |
@@ -227,7 +227,7 @@ Supabase Data API로 직접 노출하지 않는다.
 | `project_contracts` | 프로젝트 계약(발생 기준). `past_project_id`로 `dh.past_projects`를 잇는다 | 아니오 |
 | `tax_inputs` | 세금 탭 입력값과 배분 규칙(`rule:*`) | 아니오 |
 | `refund_accounts` | 회원 환급 계좌. 총무·admin만. 주인은 `person_id`(→ `core.people_directory`, 한 사람 한 계좌). `name`·`cohort`는 명단에 없는 사람만 쓰고 지울 예정 | 아니오 (계좌) |
-| `attendance_records`, `attendance_resets`, `attendance_settings` | 출석체크 기록, 벌점 초기화, 반기별 벌점·벌금 기준과 쿼터 기간 | 아니오 |
+| `attendance_records`, `attendance_resets`, `attendance_settings` | 출석체크 기록, 벌점 초기화, 반기별 벌점·벌금 기준과 쿼터 기간. 기록의 사람은 `person_id`(→ `core.people_directory`), 명단에 없는 사람만 `name` | 아니오 |
 
 RLS는 모든 테이블에 켜져 있고, 정책은 없다.
 프론트 직접 조회를 열게 되면 `v_` 뷰와 `core.current_member_role()` 정책을 먼저 추가한다.

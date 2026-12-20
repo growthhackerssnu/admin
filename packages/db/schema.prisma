@@ -412,6 +412,7 @@ model PeopleDirectory {
   nutLedgerClaimants NutLedgerEntry[]
   nutClaimClaimants  NutClaim[]
   nutRefundAccount   NutRefundAccount?
+  nutAttendance      NutAttendanceRecord[]
 
   @@index([cohortNormalized, nameNormalized])
   @@map("people_directory")
@@ -2331,20 +2332,24 @@ model NutRefundAccount {
 // 출석체크: Slack '출석핑' 워크플로(출석 기록·지각 시간)와 화면 입력으로 쌓인다.
 // 벌점·벌금은 저장하지 않고 type·excuse·minutes_late로 조회 때 계산한다(src/nut/lib/attendance.ts).
 model NutAttendanceRecord {
-  id          String   @id
-  date        DateTime @db.Date
-  name        String
+  id          String           @id
+  date        DateTime         @db.Date
+  // 출석한 사람(그핵드인 명단 ID). 명단에 없는 사람이면 비우고 name에 이름만 둔다.
+  personId    String?          @map("person_id")
+  person      PeopleDirectory? @relation(fields: [personId], references: [id], onDelete: SetNull)
+  name        String?
   email       String?
   project     String?
   type        String // late | absent | quest
   excuse      String // excused | partial | unexcused
-  minutesLate Int?     @map("minutes_late")
+  minutesLate Int?             @map("minutes_late")
   tier        String? // 지각 구간 직접 지정(규칙 id). 없으면 지각 분 ÷ 세션 길이로 자동
   note        String?
   source      String
-  createdAt   DateTime @default(now()) @map("created_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
 
   @@index([date])
+  @@index([personId])
   @@map("attendance_records")
   @@schema("nut")
 }
