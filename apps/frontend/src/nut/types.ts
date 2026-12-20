@@ -155,7 +155,10 @@ export interface LedgerEntry {
   expense: number;
   balance: number;
   amount: number;
+  // 청구인 이름(그핵드인 명단의 이름, 명단에 없는 사람이면 적힌 이름)과 그핵드인 페이지·사진(명단에 있을 때만).
   claimant?: string;
+  claimantPersonId?: string;
+  claimantPhoto?: string;
   note?: string;
   source: string;
   taxClass: TaxClass;
@@ -292,7 +295,7 @@ export interface Claim {
   detail: string;
   amount: number;
   claimant: string;
-  // 회원 ID로 찾은 청구자의 그핵드인 페이지·사진. 없으면 화면이 이름으로 찾는다.
+  // 청구인의 그핵드인 페이지·사진(명단 ID로 찾는다). 명단에 없는 사람이면 이름만 있다.
   claimantPersonId?: string;
   claimantPhoto?: string;
   // 예산 항목 이름(이어져 있으면 지금 이름). Slack으로 들어오면 '미분류'.
@@ -322,6 +325,9 @@ export interface RefundAccount {
   id: string;
   name: string;
   cohort?: string;
+  // 계좌 주인의 그핵드인 페이지·사진(명단에 있을 때만).
+  personId?: string;
+  photo?: string;
   email?: string;
   bankAccount: string;
 }

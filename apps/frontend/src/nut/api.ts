@@ -115,6 +115,8 @@ export type LedgerInput = {
   budgetNodeId?: string | null;
   detail: string;
   amount: number;
+  // 청구인: 그핵드인 페이지 ID. 명단에 없는 사람이면 null이고 claimant에 이름만.
+  claimantPersonId?: string | null;
   claimant?: string | null;
   note?: string | null;
   taxClass: TaxClass;
@@ -300,6 +302,8 @@ export function createPeriod(input: {
 
 export type RefundAccountInput = {
   id?: string;
+  // 그핵드인 페이지 ID. 없으면 서버가 이름·기수·이메일로 명단에서 찾는다.
+  personId?: string | null;
   name: string;
   cohort?: string | null;
   email?: string | null;

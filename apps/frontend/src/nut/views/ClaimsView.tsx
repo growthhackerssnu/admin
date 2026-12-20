@@ -254,7 +254,7 @@ function PayForm({ claim, onDone }: FormProps) {
   // 팀은 항목 이름으로 정해지면 그 팀, 아니면 추천 1순위를 미리 골라 둔다.
   const guessTeam = (bucket: string) =>
     defaultTeamId(data, bucket) ??
-    suggestTeams(data, bucket, claim.detail, claim.claimant)[0]?.value;
+    suggestTeams(data, bucket, claim.detail, { personId: claim.claimantPersonId, name: claim.claimant })[0]?.value;
   const [teamId, setTeamId] = useState<string | undefined>(
     guessTeam(claim.bucket),
   );
@@ -276,8 +276,8 @@ function PayForm({ claim, onDone }: FormProps) {
   const teams = teamsFor(data, bucket);
   // 프로젝트·운영팀 지원비면 팀도 추천한다(내용의 팀 이름, 비슷한 거래, 청구자가 쓴 팀). 추천을 목록 맨 위에.
   const suggestedTeams = useMemo(
-    () => suggestTeams(data, bucket, claim.detail, claim.claimant),
-    [data, bucket, claim.detail, claim.claimant],
+    () => suggestTeams(data, bucket, claim.detail, { personId: claim.claimantPersonId, name: claim.claimant }),
+    [data, bucket, claim.detail, claim.claimant, claim.claimantPersonId],
   );
   const picked = new Set(suggestedTeams.map((team) => team.value));
   const teamOptions = [

@@ -305,11 +305,11 @@ model Member {
 
   // hr(그핵드인) — 프로필 수정 승인 큐. 본인이 제출한 요청(alumni 포함 누구나)과
   // 자신이 검토한 요청(admin)은 서로 다른 관계다. DB_SCHEMA_HR.md §1 참고.
-  editRequestsSubmitted EditRequest[] @relation("EditRequestRequester")
-  editRequestsReviewed  EditRequest[] @relation("EditRequestReviewer")
+  editRequestsSubmitted EditRequest[]    @relation("EditRequestRequester")
+  editRequestsReviewed  EditRequest[]    @relation("EditRequestReviewer")
   // hr — 앱에서 작성한 퀘스트(/hr/quests)
-  questDraftsCreated    QuestDraft[]  @relation("QuestDraftCreator")
-  questDraftsUpdated    QuestDraft[]  @relation("QuestDraftUpdater")
+  questDraftsCreated    QuestDraft[]     @relation("QuestDraftCreator")
+  questDraftsUpdated    QuestDraft[]     @relation("QuestDraftUpdater")
   // hr — 지원자 검토(/hr/recruit) 채점
   recruitScores         RecruitScore[]
   treeLetters           TreeLetter[]
@@ -407,7 +407,11 @@ model PeopleDirectory {
   importedAt        DateTime  @default(now()) @map("imported_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  signupRequests SignupRequest[]
+  signupRequests     SignupRequest[]
+  // NUT이 사람을 가리키는 칸(업무 스키마 → core 방향 FK).
+  nutLedgerClaimants NutLedgerEntry[]
+  nutClaimClaimants  NutClaim[]
+  nutRefundAccount   NutRefundAccount?
 
   @@index([cohortNormalized, nameNormalized])
   @@map("people_directory")
@@ -2118,42 +2122,48 @@ model NutMonthlyFlow {
 }
 
 model NutLedgerEntry {
-  id              String        @id
-  periodId        String        @map("period_id")
-  transactionDate DateTime      @map("transaction_date") @db.Date
+  id              String           @id
+  periodId        String           @map("period_id")
+  transactionDate DateTime         @map("transaction_date") @db.Date
   month           Int
   type            NutLedgerType
   bucket          String
   detail          String
-  income          BigInt        @default(0)
-  expense         BigInt        @default(0)
-  balance         BigInt        @default(0)
-  amount          BigInt        @default(0)
+  income          BigInt           @default(0)
+  expense         BigInt           @default(0)
+  balance         BigInt           @default(0)
+  amount          BigInt           @default(0)
+  // 예전 이름 칸. 다음 마이그레이션에서 지운다(claimantId·claimantName으로 옮김).
   claimant        String?
+  // 청구인(그핵드인 명단 ID). 명단에 없는 사람이면 비우고 claimantName에 이름만 둔다.
+  claimantId      String?          @map("claimant_id")
+  claimantPerson  PeopleDirectory? @relation(fields: [claimantId], references: [id], onDelete: SetNull)
+  claimantName    String?          @map("claimant_name")
   note            String?
   source          String
-  taxClass        NutTaxClass   @map("tax_class")
+  taxClass        NutTaxClass      @map("tax_class")
   // 팀지원비·기술지원비·운영팀 지원비로 나간 돈이면 어느 팀 돈인지. 팀별 지원비 화면은 이 값으로 모은다.
-  teamId          String?       @map("team_id")
+  teamId          String?          @map("team_id")
   // 기록한 시각. 같은 날 거래는 이 순서로 보인다.
-  createdAt       DateTime      @default(now()) @map("created_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
   // 프로젝트 계약으로 들어온 돈(선입금·잔금, 수입) 또는 그 계약으로 나간 돈(용역비·원천세·부가세, 지출).
-  contractId      String?       @map("contract_id")
+  contractId      String?          @map("contract_id")
   // 예산 항목(budget_nodes.id). 이름(bucket)을 바꿔도 지출 집계가 이어진다. 없으면 같은 반기의 같은 이름으로 집계한다.
   // 같은 반기 항목만 잇는다(앱이 확인). 항목 행이 지워지면 SET NULL.
-  budgetNodeId    String?       @map("budget_node_id")
+  budgetNodeId    String?          @map("budget_node_id")
   // 서비스 지출(기술지원비·구독료)의 국내(false)·해외(true). 청구서에서 온 행은 청구서 값(claims.overseas)을 쓰고,
   // 직접 적은 행만 여기에 둔다. 비어 있으면 내용으로 추정한다(financeRepository guessOverseas).
   overseas        Boolean?
   // 지출의 결제 수단 biz_card | personal_card | biz_transfer. overseas처럼 청구서에서 온 행은 청구서 값(claims.pay_method)을 쓰고,
   // 직접 적은 행만 여기에 둔다. 비어 있으면 모른다(예전에 직접 적은 행).
-  payMethod       String?       @map("pay_method")
+  payMethod       String?          @map("pay_method")
 
   @@index([periodId, transactionDate, createdAt])
   @@index([contractId])
   @@index([budgetNodeId])
   @@index([teamId])
   @@index([bucket])
+  @@index([claimantId])
   @@map("ledger_entries")
   @@schema("nut")
 }
@@ -2203,39 +2213,45 @@ model NutAccountingSummary {
 // 청구서. 회원이 NUT 화면이나 Slack으로 올리고, 총무가 승인·반려·지급한다.
 // 지급하면 같은 트랜잭션에서 회계(ledger_entries)에 지출로 기록하고 ledgerEntryId로 잇는다.
 model NutClaim {
-  id                 String         @id
-  periodId           String         @map("period_id")
-  date               DateTime       @db.Date
+  id                 String           @id
+  periodId           String           @map("period_id")
+  date               DateTime         @db.Date
   detail             String
   amount             BigInt
-  claimant           String
+  // 예전 이름 칸. 다음 마이그레이션에서 지운다.
+  claimant           String?
+  // 청구인(그핵드인 명단 ID). 명단에 없는 사람이면 비우고 claimantName에 이름만 둔다.
+  claimantId         String?          @map("claimant_id")
+  claimantPerson     PeopleDirectory? @relation(fields: [claimantId], references: [id], onDelete: SetNull)
+  claimantName       String?          @map("claimant_name")
   bucket             String
   status             NutClaimStatus
   source             String
   // true = 개인이 먼저 내고 돌려받음(영수증 필요), false = 학회가 직접 냄. payMethod === "personal_card"와 항상 같다.
-  prepaid            Boolean        @default(false)
+  prepaid            Boolean          @default(false)
   // biz_card(법인카드) | personal_card(개인카드) | biz_transfer(법인계좌이체)
-  payMethod          String         @default("biz_card") @map("pay_method")
+  payMethod          String           @default("biz_card") @map("pay_method")
   // 세금계산서·지출증빙을 받았는지. 개인카드·법인계좌이체는 이게 있어야 매입세액 공제 대상.
-  taxInvoice         Boolean        @default(false) @map("tax_invoice")
+  taxInvoice         Boolean          @default(false) @map("tax_invoice")
   // 해외 서비스(국외 사업자) 결제인지. 해외는 세금계산서가 없어 매입세액 공제가 안 되고 해외지급수수료(106)로 간다.
   // null이면 내용(Slack, OpenAI 등)으로 추정한다.
   overseas           Boolean?
-  slackLink          String?        @map("slack_link")
-  memberId           String?        @map("member_id")
-  bankAccount        String?        @map("bank_account")
+  slackLink          String?          @map("slack_link")
+  memberId           String?          @map("member_id")
+  bankAccount        String?          @map("bank_account")
   note               String?
-  rejectReason       String?        @map("reject_reason")
-  reviewedByMemberId String?        @map("reviewed_by_member_id")
-  reviewedAt         DateTime?      @map("reviewed_at")
-  paidAt             DateTime?      @map("paid_at")
-  ledgerEntryId      String?        @unique @map("ledger_entry_id")
-  createdAt          DateTime       @default(now()) @map("created_at")
+  rejectReason       String?          @map("reject_reason")
+  reviewedByMemberId String?          @map("reviewed_by_member_id")
+  reviewedAt         DateTime?        @map("reviewed_at")
+  paidAt             DateTime?        @map("paid_at")
+  ledgerEntryId      String?          @unique @map("ledger_entry_id")
+  createdAt          DateTime         @default(now()) @map("created_at")
   // 예산 항목(budget_nodes.id). bucket은 고를 때의 이름. '미분류'면 null.
-  budgetNodeId       String?        @map("budget_node_id")
+  budgetNodeId       String?          @map("budget_node_id")
 
   @@index([periodId, status, date])
   @@index([budgetNodeId])
+  @@index([claimantId])
   @@map("claims")
   @@schema("nut")
 }
@@ -2297,12 +2313,15 @@ model NutTaxInput {
 // Slack 이메일(없으면 이름)로 찾아 계좌를 채운다. 보기·수정 모두 총무·admin만.
 // 전화번호·생일은 쓰지 않으므로 저장하지 않는다.
 model NutRefundAccount {
-  id          String   @id
-  name        String
+  id          String           @id
+  // 계좌 주인(그핵드인 명단 ID). 이름·기수는 명단에서 읽는다. name·cohort는 다음 마이그레이션에서 지운다.
+  personId    String?          @unique @map("person_id")
+  person      PeopleDirectory? @relation(fields: [personId], references: [id], onDelete: SetNull)
+  name        String?
   cohort      String?
-  email       String?  @unique
-  bankAccount String   @map("bank_account")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  email       String?          @unique
+  bankAccount String           @map("bank_account")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
 
   @@index([name])
   @@map("refund_accounts")
@@ -2417,26 +2436,26 @@ model EditRequest {
 // 새 사람은 초대할 때 Notion 페이지를 먼저 만들어 ID를 받는다(portal/lib/registerMember.ts).
 // 처음 채우기: scripts/hr/importProfiles.ts.
 model Profile {
-  notionPageId         String   @id @map("notion_page_id")
+  notionPageId         String    @id @map("notion_page_id")
   name                 String
   cohort               Int
-  department           String[] @default([])
-  studentId            Int?     @map("student_id")
-  jobField             String[] @default([]) @map("job_field")
-  team                 String[] @default([])
+  department           String[]  @default([])
+  studentId            Int?      @map("student_id")
+  jobField             String[]  @default([]) @map("job_field")
+  team                 String[]  @default([])
   position             String?
-  currentCareerOneLine String?  @map("current_career")
+  currentCareerOneLine String?   @map("current_career")
   linkedin             String?
-  profileImageUrl      String?  @map("profile_image_url")
+  profileImageUrl      String?   @map("profile_image_url")
   email                String?
-  careersText          String   @default("") @map("careers_text")
-  activitiesText       String   @default("") @map("activities_text")
-  projectsText         String   @default("") @map("projects_text")
+  careersText          String    @default("") @map("careers_text")
+  activitiesText       String    @default("") @map("activities_text")
+  projectsText         String    @default("") @map("projects_text")
   // ghsnu.com 멤버 목록에 처음 보인 시각. 초대로 막 만든 빈 프로필은 null — 첫 프로필 수정 요청을
   // PR팀이 승인하면 채워진다(editRequestApproval.ts). null이면 홈페이지에 안 보인다.
   publishedAt          DateTime? @map("published_at")
-  createdAt            DateTime @default(now()) @map("created_at")
-  updatedAt            DateTime @updatedAt @map("updated_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
 
   @@index([cohort])
   @@map("profiles")
@@ -2492,58 +2511,58 @@ model QuestDraft {
 // (src/hr/lib/recruit.ts). 메일함은 지원 기간 뒤 지우므로 본문은 여기, 첨부는 비공개 버킷 hr-recruit-files에 복사해 둔다.
 // 기수별 설정: 서류·면접 비중, 인원, 평가 항목([{ id, name, max }]). 모집 기수는 운영 기수 + 1.
 model RecruitSetting {
-  cohort            Int      @id
-  documentWeight    Int      @default(50) @map("document_weight")
-  interviewWeight   Int      @default(50) @map("interview_weight")
+  cohort              Int       @id
+  documentWeight      Int       @default(50) @map("document_weight")
+  interviewWeight     Int       @default(50) @map("interview_weight")
   // [{ id, name, max, track? }] — track(DA | DS)이 없으면 공통 항목
-  documentCriteria  Json     @default("[]") @map("document_criteria")
-  interviewCriteria Json     @default("[]") @map("interview_criteria")
+  documentCriteria    Json      @default("[]") @map("document_criteria")
+  interviewCriteria   Json      @default("[]") @map("interview_criteria")
   // 서류 항목별 채점자 { 항목 id: 회원 id[] } — 문제마다 HR팀원 n명을 배정한다. 비면 누구나
-  documentAssignments Json   @default("{}") @map("document_assignments")
+  documentAssignments Json      @default("{}") @map("document_assignments")
   // 기록을 모두 지운 때. 이보다 먼저 받은 지원 메일은 다시 가져오지 않는다(메일함에 남아 있어도)
-  purgedAt          DateTime? @map("purged_at")
+  purgedAt            DateTime? @map("purged_at")
   // 면접 날짜·시간대 { days: [{ date: "2026-09-05", from: "10:00", to: "22:00" }] }
-  interviewPlan     Json      @default("{}") @map("interview_plan")
+  interviewPlan       Json      @default("{}") @map("interview_plan")
   // 면접관 { 회원 id: { roles: ["lead","da","ds","staff"], unavailable: ["2026-09-05T10:00", …(30분 블록, 서울 시각)] } }
-  interviewerPool   Json      @default("{}") @map("interviewer_pool")
+  interviewerPool     Json      @default("{}") @map("interviewer_pool")
   // 면접 대본(마크다운, docx를 올리면 바꿔 넣는다)과 면접 자료(면접문제 PDF 등, 버킷 hr-recruit-files의 <기수>/materials/)
-  interviewScript   String    @default("") @map("interview_script")
-  interviewMaterials Json     @default("[]") @map("interview_materials")
+  interviewScript     String    @default("") @map("interview_script")
+  interviewMaterials  Json      @default("[]") @map("interview_materials")
   // 드라이브 연결 { script | memberUnavailable | acquaintance | applicantAvailability: { id, name } } — "지금 가져오기"로 읽는다
-  driveLinks        Json      @default("{}") @map("drive_links")
+  driveLinks          Json      @default("{}") @map("drive_links")
   // 퀘스트 데이터(지원자 노트북을 화면에서 돌려 볼 때 쓰는 CSV 등) [{ name, path, contentType, size, track }] — 버킷 <기수>/quest-data/
-  questData         Json      @default("[]") @map("quest_data")
+  questData           Json      @default("[]") @map("quest_data")
   // 서류 가채점에 쓸 Gemini 모델(빈 값이면 대협봇과 같은 모델)
-  aiModel           String    @default("") @map("ai_model")
+  aiModel             String    @default("") @map("ai_model")
   // 면접 볼 인원, 면접 뒤 점수만으로 합격시킬 인원, 총 선발 인원
-  interviewCount    Int?     @map("interview_count")
-  scorePassCount    Int?     @map("score_pass_count")
-  totalSelect       Int?     @map("total_select")
-  updatedAt         DateTime @updatedAt @map("updated_at")
+  interviewCount      Int?      @map("interview_count")
+  scorePassCount      Int?      @map("score_pass_count")
+  totalSelect         Int?      @map("total_select")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
 
   @@map("recruit_settings")
   @@schema("hr")
 }
 
 model RecruitApplicant {
-  id        String         @id @default(cuid())
-  cohort    Int
-  email     String
-  name      String
+  id                   String            @id @default(cuid())
+  cohort               Int
+  email                String
+  name                 String
   // 전형 DA | DS(메일 제목·첨부 이름에서 읽는다). 모르면 NULL — 공통 항목만 채점
-  track     String?
+  track                String?
   // 최종 결정(HR 팀장): 서류 불합격 | 면접 불합격 | 최종 합격. 안 정했으면 NULL
-  decision  String?
+  decision             String?
   // 면접 가능 시간(30분 블록 "2026-09-05T10:00", 서울 시각). NULL이면 모름 = 아무 때나
-  availability Json?
+  availability         Json?
   // 아는 사이라 면접관에서 빼야 하는 회원 id
-  excludedInterviewers Json   @default("[]") @map("excluded_interviewers")
+  excludedInterviewers Json              @default("[]") @map("excluded_interviewers")
   // AI 가채점 { model, at, status, error?, flags[], items: { 항목 id: { score, reason, evidence } } } — 채점자가 승인해야 점수가 된다
-  aiDraft   Json?          @map("ai_draft")
-  createdAt DateTime       @default(now()) @map("created_at")
-  mails     RecruitMail[]
-  scores    RecruitScore[]
-  interview RecruitInterview?
+  aiDraft              Json?             @map("ai_draft")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  mails                RecruitMail[]
+  scores               RecruitScore[]
+  interview            RecruitInterview?
 
   @@unique([cohort, email])
   @@map("recruit_applicants")
@@ -2656,7 +2675,6 @@ model PrSiteContent {
   @@map("site_content")
   @@schema("pr")
 }
-
 
 // 앱 전체 설정 한 줄씩(key → JSON). 지금은 "birthday-override"(마스터가 켠 생일 테마: { date, notionPageId }).
 model AppSetting {

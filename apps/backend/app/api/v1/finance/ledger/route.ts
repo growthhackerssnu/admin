@@ -14,6 +14,7 @@ const entry = z.object({
   detail: z.string().trim().min(1, "내용을 입력하세요."),
   amount: z.number().finite().nonnegative("금액은 0 이상이어야 합니다."),
   claimant: z.string().trim().nullish(),
+  claimantPersonId: z.string().trim().nullish(),
   note: z.string().trim().nullish(),
   taxClass,
   // 팀지원비·기술지원비·운영팀 지원비면 어느 팀 돈인지. null이면 연결 해제.

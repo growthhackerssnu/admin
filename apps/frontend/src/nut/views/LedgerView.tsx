@@ -3,7 +3,7 @@ import { LiveNumber } from "@/components/ui/live-number";
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { RoundAvatar } from "@/components/ui/person-avatar";
-import { loadDirectory, usePersonPhoto } from "@/lib/PersonLink";
+import { loadDirectory } from "@/lib/PersonLink";
 import { PersonSelect, type PersonOption } from "@/components/ui/person-select";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +44,7 @@ function emptyDraft(date: string): Draft {
     detail: "",
     amount: null,
     claimant: "",
+    claimantPersonId: null,
     note: "",
     teamId: null,
     contractId: null,
@@ -333,8 +334,8 @@ export default function LedgerView() {
           <span className="nut-quick-add__claimant">
             <ClaimantSelect
               placeholder="청구인 (선택)"
-              value={draft.claimant ?? ""}
-              onChange={(claimant) => setDraft({ ...draft, claimant })}
+              value={{ personId: draft.claimantPersonId, name: draft.claimant }}
+              onChange={(picked) => setDraft({ ...draft, ...picked })}
             />
           </span>
           <Button
@@ -484,14 +485,12 @@ export function LedgerDays({ entries, empty }: { entries: LedgerEntry[]; empty: 
 // 거래 한 줄: 청구인 사진(없으면 수입·지출 표시) · 내용 · 항목·팀·청구인 · 금액·잔액.
 export function LedgerRow({ entry, canEdit, onEdit }: { entry: LedgerEntry; canEdit: boolean; onEdit: () => void }) {
   const { data } = useNut();
-  const claim = data.claims.find((item) => item.id === entry.claimId);
-  const photo = usePersonPhoto(entry.claimant || undefined, claim?.claimantPhoto);
   return (
     <li>
       <EntryShell canEdit={canEdit} onEdit={onEdit} label={`${entry.detail} 수정`}>
         <span className="nut-entry__thumb">
           {entry.claimant ? (
-            <RoundAvatar src={photo} size={32} name={entry.claimant} />
+            <RoundAvatar src={entry.claimantPhoto} size={32} name={entry.claimant} />
           ) : (
             <span className={`nut-entry__kind nut-entry__kind--${entry.type}`} aria-hidden>
               {entry.type === "income" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
@@ -567,6 +566,7 @@ function LedgerEditor({
     detail: entry.detail,
     amount: entry.amount,
     claimant: entry.claimant ?? "",
+    claimantPersonId: entry.claimantPersonId ?? null,
     note: entry.note ?? "",
     teamId: entry.teamId ?? null,
     contractId: entry.contractId ?? null,
@@ -719,8 +719,8 @@ function LedgerEditor({
         <label>
           청구인
           <ClaimantSelect
-            value={value.claimant}
-            onChange={(claimant) => setValue({ ...value, claimant })}
+            value={{ personId: value.claimantPersonId, name: value.claimant }}
+            onChange={(picked) => setValue({ ...value, ...picked })}
           />
         </label>
         <label className="nut-entry-editor__wide">
@@ -794,14 +794,17 @@ function ClaimThreadLink({ claimId }: { claimId?: string }) {
 }
 
 // 청구인: 이 반기 acting 기수(운영 기수·신입 기수)에서 고른다(출석·담당자 칸과 같은 사진 칩).
-// 거래에는 이름만 저장한다. 명단에 없는 이름(지난 기수·외부인)으로 적힌 거래도 그 이름이 보인다.
+// 거래에는 그핵드인 명단 ID를 저장한다(동명이인도 구별). 명단에 없는 이름(외부인)으로 적힌 거래는 그 이름이 보인다.
+type ClaimantValue = { personId?: string | null; name?: string | null };
+const UNLISTED = "name:";
+
 function ClaimantSelect({
   value,
   onChange,
   placeholder = "이름으로 검색",
 }: {
-  value: string;
-  onChange: (name: string) => void;
+  value: ClaimantValue;
+  onChange: (picked: { claimantPersonId: string | null; claimant: string }) => void;
   placeholder?: string;
 }) {
   const { data } = useNut();
@@ -814,12 +817,10 @@ function ClaimantSelect({
       setPeople(
         [...byName.values()]
           .flat()
-          // 기수로 먼저 거른 뒤 이름 중복을 뺀다. 순서가 바뀌면 윗 기수 동명이인이 이 기수 사람을 지운다(이수정 19기).
           .filter((person) => cohorts.includes(person.cohort))
-          .filter((person, i, all) => all.findIndex((o) => o.name === person.name) === i)
           .sort((a, b) => a.cohort - b.cohort || a.name.localeCompare(b.name, "ko"))
           .map((person) => ({
-            id: person.name,
+            id: person.notionPageId,
             name: person.name,
             photo: person.profileImageUrl,
             hint: `${person.cohort}기`,
@@ -832,17 +833,24 @@ function ClaimantSelect({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.period.operatingCohort]);
   const list = people ?? [];
+  // 지금 값이 목록 밖(지난 기수·명단에 없는 사람)이면 맨 위에 그대로 보인다.
+  const current = value.personId || (value.name ? `${UNLISTED}${value.name}` : "");
   const options =
-    value && !list.some((person) => person.id === value)
-      ? [{ id: value, name: value }, ...list]
+    current && !list.some((person) => person.id === current)
+      ? [{ id: current, name: value.name || "이름 없음" }, ...list]
       : list;
   return (
     <PersonSelect
       people={options}
       loading={people === null}
-      value={value || null}
+      value={current || null}
       placeholder={placeholder}
-      onChange={(name) => onChange(name ?? "")}
+      onChange={(id) => {
+        const picked = options.find((person) => person.id === id);
+        if (!id || !picked) onChange({ claimantPersonId: null, claimant: "" });
+        else if (id.startsWith(UNLISTED)) onChange({ claimantPersonId: null, claimant: picked.name });
+        else onChange({ claimantPersonId: id, claimant: picked.name });
+      }}
     />
   );
 }

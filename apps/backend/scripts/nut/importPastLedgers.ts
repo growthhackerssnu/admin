@@ -22,6 +22,7 @@ import {
   readXlsx,
   toLedgerRecord,
 } from "@/nut/lib/pastLedgerImport";
+import { findPersonId } from "@/nut/lib/people";
 import { TAX_START } from "@/nut/lib/taxRepository";
 
 const FOLDER_ID = "1zOZNGtNKafRm5IOPxSpvn7MeUXrKYMge"; // 31.11 내부운영시트
@@ -154,7 +155,9 @@ const won = (n: number) => n.toLocaleString("ko-KR");
             });
           }
           if (stale.length) await tx.nutLedgerEntry.deleteMany({ where: { id: { in: stale }, source: IMPORT_SOURCE } });
-          for (const { id, ...data } of records) {
+          for (const { id, ...record } of records) {
+            const claimantId = record.claimantName ? await findPersonId(record.claimantName, record.transactionDate, tx) : null;
+            const data = { ...record, claimantId, claimantName: claimantId ? null : record.claimantName };
             await tx.nutLedgerEntry.upsert({ where: { id }, create: { id, ...data }, update: data });
           }
         }, { timeout: 120_000 });

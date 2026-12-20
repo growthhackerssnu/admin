@@ -1,9 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createClaim = vi.fn(async () => "claim-slack-Fx1");
-vi.mock("@/lib/prisma", () => ({ prisma: { member: { findUnique: vi.fn(async () => null) } } }));
-const findRefundAccount = vi.fn<(email?: string, name?: string) => Promise<{ name: string; bankAccount: string } | null>>(
-  async () => ({ name: "김주형", bankAccount: "토스뱅크 1000-0000-0000" }),
+// 명단: Slack 이름 "홍길동"은 명단의 김주형(person-1)으로 찾는다고 흉내 낸다.
+const resolvePerson = vi.fn(async (): Promise<{ id: string | null; name: string | null }> => ({ id: "person-1", name: null }));
+vi.mock("@/nut/lib/people", () => ({ resolvePerson }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    member: { findUnique: vi.fn(async () => null) },
+    peopleDirectory: { findUnique: vi.fn(async ({ where }: { where: { id?: string } }) => (where.id === "person-1" ? { name: "김주형" } : null)) },
+  },
+}));
+const findRefundAccount = vi.fn<(personId?: string | null, email?: string | null) => Promise<{ bankAccount: string } | null>>(
+  async () => ({ bankAccount: "토스뱅크 1000-0000-0000" }),
 );
 vi.mock("@/nut/lib/financeRepository", () => ({
   createClaim,
@@ -72,20 +80,26 @@ describe("POST /api/slack/events", () => {
         id: "claim-slack-Fx1",
         amount: 23500,
         payMethod: "personal_card",
-        // 환급 계좌 명단에서 찾은 사람의 이름과 계좌를 쓴다.
-        claimant: "김주형",
+        // 명단에서 찾은 사람(ID)과 그 사람의 환급 계좌를 쓴다.
+        claimantId: "person-1",
+        claimantName: null,
         source: "Slack",
         bankAccount: "토스뱅크 1000-0000-0000",
       }),
     );
-    expect(findRefundAccount).toHaveBeenCalledWith(undefined, "홍 길동");
+    expect(resolvePerson).toHaveBeenCalledWith({ name: "홍길동" }, "2026-10-06");
+    expect(findRefundAccount).toHaveBeenCalledWith("person-1", null);
     expect(calls).toContain("functions.completeSuccess");
   });
 
-  it("uses the Slack name without spaces when the person is not in the refund list", async () => {
+  it("keeps the Slack name without spaces when the person is not in the directory", async () => {
+    resolvePerson.mockResolvedValueOnce({ id: null, name: "홍길동" });
     findRefundAccount.mockResolvedValueOnce(null);
     await post(step("good"));
-    expect(createClaim).toHaveBeenCalledWith("2026-2h", expect.objectContaining({ claimant: "홍길동", bankAccount: null }));
+    expect(createClaim).toHaveBeenCalledWith(
+      "2026-2h",
+      expect.objectContaining({ claimantId: null, claimantName: "홍길동", bankAccount: null }),
+    );
   });
 
   it("marks biz card claims as biz_card and keeps the Slack thread link", async () => {

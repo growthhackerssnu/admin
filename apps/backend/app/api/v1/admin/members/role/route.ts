@@ -147,14 +147,17 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
       data: change.role === "alumni" ? { role: "alumni", legacyOpsRole: null } : { role: "acting" },
     });
     // alumni가 되면 NUT 환급 계좌도 지운다(활동 회원만 환급받는다). 기수 단위 전환이면 그 기수 계좌 전부,
-    // 아니면 그 회원 이메일의 계좌.
+    // 아니면 그 회원(프로필·이메일)의 계좌.
     if (change.role === "alumni") {
       const emails = targets.map((t) => t.email.toLowerCase());
       await tx.nutRefundAccount.deleteMany({
         where: {
           OR: [
             { email: { in: emails } },
-            ...(change.cohort !== undefined ? [{ cohort: `${change.cohort}기` }] : []),
+            { person: { claimedByMemberId: { in: memberIds } } },
+            ...(change.cohort !== undefined
+              ? [{ cohort: `${change.cohort}기` }, { person: { cohortNormalized: String(change.cohort) } }]
+              : []),
           ],
         },
       });

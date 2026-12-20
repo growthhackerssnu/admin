@@ -242,7 +242,7 @@ function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: str
   return (
     <tr>
       <th scope="row">
-        <PersonLink avatar name={account.name} cohort={account.cohort} />
+        <PersonLink avatar name={account.name} cohort={account.cohort} personId={account.personId} photo={account.photo} />
       </th>
       <td>{account.cohort ?? "−"}</td>
       <td className="nut-accounts__email">
@@ -300,8 +300,10 @@ function AccountForm({
       onSubmit={async (event) => {
         event.preventDefault();
         if (!ready) return;
+        // 이름·기수를 그대로 두면 같은 사람(그핵드인 페이지)으로 저장한다.
+        const same = account?.personId && value.name === account.name && (value.cohort ?? "") === (account.cohort ?? "");
         const ok = await run(
-          () => refundApi.save(data.period.id, value),
+          () => refundApi.save(data.period.id, { ...value, personId: same ? account.personId : null }),
           `${value.name} 계좌를 저장했어요.`,
         );
         if (ok) onDone();
