@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { canonicalizeOptionValues, getFieldOptions, optionKey } from "./fieldOptions";
 import { dashedId, getPersonDetail, type PersonDetail } from "./peopleCache";
 import { loadPhotoFinder } from "./memberPhotos";
+import { PHOTO_FIELD } from "./profileImage";
 
 // 본인이 직접 입력해서 만들 수 있는 옵션(직무 계열·학과)의 이름 규칙. Notion
 // 옵션 이름은 쉼표를 못 쓰고(multi_select 값 구분자), 길이는 100자까지다.
@@ -128,27 +129,43 @@ export async function submitEditRequest(member: Member, input: EditRequestInput)
     department,
     team: team as string[],
   });
+  // 폼에는 사진이 없다: 먼저 올린 사진이 승인을 기다리면 그대로 이어 둔다.
+  const existingPending = await findPending(notionPageId);
+  const pendingPhoto = (existingPending?.diff as unknown as EditDiff | undefined)?.structuredFields[PHOTO_FIELD];
+  if (pendingPhoto) diff.structuredFields[PHOTO_FIELD] = pendingPhoto;
   if (Object.keys(diff.structuredFields).length === 0 && Object.keys(diff.freeTextSections).length === 0) {
     throw new ApiError("VALIDATION_ERROR", "변경된 내용이 없습니다.");
   }
 
+  return savePending(member, notionPageId, existingPending?.id, diff);
+}
+
+/** 본인이 올린 사진을 대기 중인 수정 요청에 넣는다. 다른 칸의 대기 값은 그대로 둔다. */
+export async function submitPhotoRequest(member: Member, notionPageId: string, photo: DiffEntry) {
+  const pending = await findPending(notionPageId);
+  const diff = (pending?.diff as unknown as EditDiff | undefined) ?? { structuredFields: {}, freeTextSections: {} };
+  return savePending(member, notionPageId, pending?.id, {
+    ...diff,
+    structuredFields: { ...diff.structuredFields, [PHOTO_FIELD]: photo },
+  });
+}
+
+const findPending = (notionPageId: string) => prisma.editRequest.findFirst({ where: { notionPageId, status: "pending" } });
+
+async function savePending(member: Member, notionPageId: string, pendingId: string | undefined, diff: EditDiff) {
   // 재수정 = 덮어쓰기(§12.3.1): 같은 notionPageId로 pending 행이 있으면 그
   // 행의 diff/submittedAt만 갱신하고, 없으면 새로 만든다. DB의 부분 유니크
   // 인덱스(edit_requests_pending_notion_page_id_key)가 동시 요청에서도
   // 이 불변식을 보장한다.
-  const existingPending = await prisma.editRequest.findFirst({
-    where: { notionPageId, status: "pending" },
-  });
-
   // Prisma의 Json 필드는 재귀적인 InputJsonValue 타입을 기대하는데, diff의
   // before/after는 의도적으로 unknown이라(어떤 속성값이든 담을 수 있어야
   // 하므로) 구조적으로 안 맞다고 판단한다 — people_cache 쓸 때와 같은 이유로
   // 캐스팅한다.
   const diffJson = diff as unknown as object;
 
-  if (existingPending) {
+  if (pendingId) {
     return prisma.editRequest.update({
-      where: { id: existingPending.id },
+      where: { id: pendingId, status: "pending" },
       data: { diff: diffJson, submittedAt: new Date() },
     });
   }

@@ -36,6 +36,10 @@ export function Login() {
   const [cohort, setCohort] = useState("");
   const [name, setName] = useState("");
   const [desiredEmail, setDesiredEmail] = useState("");
+  // 같은 기수에 이름이 같은 사람이 있다고 서버가 알려 줄 때만 명단 이메일 칸을 연다.
+  const [askListed, setAskListed] = useState(false);
+  const [listedEmail, setListedEmail] = useState("");
+  const [listedError, setListedError] = useState("");
 
   const [signupRequestId, setSignupRequestId] = useState<string>();
   const [sentTo, setSentTo] = useState<string>();
@@ -98,7 +102,15 @@ export function Login() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
+  // 기수·이름을 바꾸면 다른 사람이므로 명단 이메일은 다시 묻는다.
+  function clearListed() {
+    setAskListed(false);
+    setListedEmail("");
+    setListedError("");
+  }
+
   function resetSignup() {
+    clearListed();
     setStep("form");
     setSignupRequestId(undefined);
     setSentTo(undefined);
@@ -113,19 +125,28 @@ export function Login() {
       toast.warning("기수·이름·이메일을 모두 입력해주세요.");
       return;
     }
+    if (askListed && !listedEmail.trim()) {
+      setListedError("학회 명단에 적힌 이메일을 입력해 주세요.");
+      return;
+    }
+    setListedError("");
     setBusy(true);
     try {
       const result = await createSignupRequest({
         cohort: cohort.trim(),
         name: name.trim(),
         desiredEmail: desiredEmail.trim(),
+        ...(askListed && listedEmail.trim() ? { listedEmail: listedEmail.trim() } : {}),
       });
       setSignupRequestId(result.signupRequestId);
       setSentTo(result.sentTo);
       setStep("otp");
       setCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (e) {
-      if (e instanceof ApiClientError) toast.error(e.message);
+      if (e instanceof ApiClientError && e.fieldErrors?.listedEmail) {
+        setAskListed(true);
+        setListedError(e.fieldErrors.listedEmail);
+      } else if (e instanceof ApiClientError) toast.error(e.message);
       else toast.error("가입 신청 중 오류가 발생했어요.");
     } finally {
       setBusy(false);
@@ -140,6 +161,7 @@ export function Login() {
         cohort: cohort.trim(),
         name: name.trim(),
         desiredEmail: desiredEmail.trim(),
+        ...(askListed && listedEmail.trim() ? { listedEmail: listedEmail.trim() } : {}),
       });
       setSignupRequestId(result.signupRequestId);
       setSentTo(result.sentTo);
@@ -290,7 +312,10 @@ export function Login() {
                   <FieldLabel>기수 *</FieldLabel>
                   <Input
                     value={cohort}
-                    onChange={(e) => setCohort(e.target.value)}
+                    onChange={(e) => {
+                      setCohort(e.target.value);
+                      clearListed();
+                    }}
                     placeholder="예: 19"
                     disabled={busy}
                   />
@@ -299,7 +324,10 @@ export function Login() {
                   <FieldLabel>이름 *</FieldLabel>
                   <Input
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      clearListed();
+                    }}
                     placeholder="예: 박지윤"
                     disabled={busy}
                   />
@@ -314,6 +342,22 @@ export function Login() {
                     disabled={busy}
                   />
                 </Field>
+                {askListed && (
+                  <Field>
+                    <FieldLabel htmlFor="signup-listed-email">학회 명단에 적힌 이메일 *</FieldLabel>
+                    <Input
+                      id="signup-listed-email"
+                      type="email"
+                      autoFocus
+                      value={listedEmail}
+                      onChange={(e) => setListedEmail(e.target.value)}
+                      aria-invalid={Boolean(listedError)}
+                      aria-describedby={listedError ? "signup-listed-error" : undefined}
+                      disabled={busy}
+                    />
+                    {listedError && <FieldError id="signup-listed-error">{listedError}</FieldError>}
+                  </Field>
+                )}
                 <Button
                   type="primary"
                   htmlType="submit"

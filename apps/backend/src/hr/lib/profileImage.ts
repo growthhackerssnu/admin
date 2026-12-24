@@ -1,6 +1,7 @@
 // 프로필 사진 한 장을 "Notion 본문 → 리사이즈 → Supabase Storage → 공개 URL"로
 // 옮기는 공용 조각. 일회성 스크립트(scripts/hr/migrateProfileImages.ts)와
 // 신규 등록 자동 동기화(profileImageSync.ts)가 같은 규칙을 쓰도록 한 곳에 둔다.
+import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { logoThumbnail } from "./logoThumbnail";
@@ -97,6 +98,28 @@ export async function uploadProfilePhoto(storage: SupabaseClient, pageId: string
     height: RESIZE_SIZE,
     fit: "cover",
   });
+}
+
+/** 수정 요청 diff에서 프로필 사진을 가리키는 key(화면·슬랙에도 이 이름으로 보인다). */
+export const PHOTO_FIELD = "프로필 사진";
+
+/** 승인을 기다리는 사진을 따로 올려 둔다. 지금 프로필 사진은 그대로다. 비율을 남겨 승인할 때 두 크기로 자른다. */
+export function uploadPendingPhoto(storage: SupabaseClient, pageId: string, source: Buffer) {
+  return uploadResizedImage(storage, { path: `pending/${pageId}/${randomUUID()}.jpg`, source, width: 2000, height: 2000, fit: "inside" });
+}
+
+/** 대기 사진 주소 → 버킷 안 경로. 대기 사진이 아니면 null. */
+export function pendingPhotoPath(url: unknown): string | null {
+  return typeof url === "string" ? (/\/(pending\/[\w-]+\/[\w-]+\.jpg)(?:\?|$)/.exec(url)?.[1] ?? null) : null;
+}
+
+/** 승인된 대기 사진을 실제 프로필 사진·홈페이지 사진으로 올리고 새 주소를 돌려준다. */
+export async function publishPendingPhoto(storage: SupabaseClient, pageId: string, pendingUrl: unknown) {
+  const path = pendingPhotoPath(pendingUrl);
+  if (!path) throw new Error("대기 중인 사진 주소가 아닙니다.");
+  const { data, error } = await storage.storage.from(PROFILE_IMAGE_BUCKET).download(path);
+  if (error) throw error;
+  return (await uploadProfilePhoto(storage, pageId, Buffer.from(await data.arrayBuffer()))).publicUrl;
 }
 
 // ghsnu.com 멤버 사진용 세로 원본(옛 사이트와 같은 670×1005). 노션 원본이 2:3이라

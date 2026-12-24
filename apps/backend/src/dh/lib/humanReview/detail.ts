@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { ApiError } from "@/dh/lib/errors";
+import { validAddress } from "./recipientUpsert";
 import {
   reviewCandidateInclude,
   serializeReviewCandidate,
@@ -27,8 +28,27 @@ export async function getReviewCandidateDetail(
   const evidence = ids.length ? await tx.evidence.findMany({
     where: { id: { in: ids }, companyId: row.companyId },
   }) : [];
+  // 이 기업에 저장된 관계자 가운데 수신자로 고를 수 있는 사람(개인 LinkedIn·이메일).
+  const endpoints = await tx.contactEndpoint.findMany({
+    where: {
+      companyId: row.companyId,
+      contactId: { not: null },
+      channel: { in: ["linkedin", "email"] },
+      ownerType: "person",
+      valid: true,
+      ownershipStatus: { not: "contradicted" },
+      validationStatus: { not: "invalid" },
+      reachabilityStatus: { not: "unavailable" },
+    },
+    include: { contact: { select: { id: true, name: true, title: true } } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
   return {
     ...serializeReviewCandidate(row, viewerId, photo),
+    contacts: endpoints.flatMap(({ id, channel, address, contact }) =>
+      contact && (channel === "linkedin" || channel === "email") && validAddress(channel, address)
+        ? [{ contactId: contact.id, endpointId: id, name: contact.name, title: contact.title, channel, address }]
+        : []),
     research: row.currentResearch ? {
       id: row.currentResearch.id,
       createdAt: row.currentResearch.createdAt.toISOString(),

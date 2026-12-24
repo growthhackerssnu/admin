@@ -82,6 +82,18 @@ describe("live recipient save and refresh", () => {
     expect(mutationBody).not.toHaveProperty("contactId");
   });
 
+  it("lists stored contacts and saves the picked one as the recipient without editing the current person", async () => {
+    const other = { name: "다른 담당자", title: null, channel: "email" as const, address: "other@example.test" };
+    row.selectedRecipient = { ...recipient, contactId: "existing-person", endpointId: "endpoint-1" };
+    Object.assign(row, { contacts: [
+      { ...recipient, contactId: "existing-person", endpointId: "endpoint-1" },
+      { ...other, contactId: "other-person", endpointId: "endpoint-2" },
+    ] });
+    const repository = await loadedRepository();
+    await repository.execute(row.id, 1, { type: "selectContact", index: 1 }, "operation-1");
+    expect(mutationBody).toEqual({ expectedRevision: 1, ...other, title: "" });
+  });
+
   it("preserves a successful save if the subsequent detail read fails, and retries reads only", async () => {
     const repository = await loadedRepository();
     failAfterSave = "detail";

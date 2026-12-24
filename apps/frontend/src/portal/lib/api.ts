@@ -62,6 +62,8 @@ export function createSignupRequest(input: {
   cohort: string;
   name: string;
   desiredEmail: string;
+  /** 같은 기수에 이름이 같은 사람이 있을 때만 보내는, 명단에 적힌 이메일 */
+  listedEmail?: string;
 }) {
   return request<{
     signupRequestId: string;

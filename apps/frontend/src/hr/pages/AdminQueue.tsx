@@ -382,6 +382,7 @@ export function AdminQueue({
             {detail && (
               <EditRequestDiff
                 diff={detail.diff}
+                status={detail.status}
                 newOptions={detail.newOptions}
               />
             )}
