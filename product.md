@@ -170,7 +170,7 @@ claude.ai나 Claude Code에서 GH 어드민 MCP 커넥터를 연결할 때 거�
 | 버튼 "허용 ({이메일})" | `POST /api/mcp/oauth/approve`로 인가 코드를 받아 Claude로 돌아간다. 실패하면 아래에 이유(예: "활동 중인 회원만 연결할 수 있습니다.") | 로그인 후(서버는 액팅·관리자만 허용) |
 | "연결 요청이 잘못됐어요. Claude에서 다시 연결하세요." | client_id·redirect_uri·code_challenge가 빠진 주소로 왔을 때 | — |
 
-MCP 도구(읽기 전용): search_people, get_company, list_projects, my_tasks, budget_status, search_notion, fetch_notion_page, search_drive, read_drive_file, list_deals, upcoming_schedule, attendance, list_members, find_similar_projects, get_project_whitepaper. 결과는 호출한 회원 권한 안에서만 나온다.
+MCP 도구(읽기 전용): search_people, people_stats, get_company, list_projects, my_tasks, budget_status, search_notion, fetch_notion_page, search_drive, read_drive_file, list_deals, upcoming_schedule, attendance, list_members, find_similar_projects, get_project_whitepaper. 결과는 호출한 회원 권한 안에서만 나온다. people_stats는 직무 계열·학과·팀·기수별 인원수만 주고(알럼나이/액팅, 기수로 거름), 비어 있는 사람 수도 함께 준다. 가입하지 않은 사람은 알럼나이로 세되, 알럼나이 계정이 아직 없는 최신 기수는 액팅으로 센다.
 
 참고: API 키(ghbot 토큰) 발급 화면은 없앴다(`/admin/ghbot` → `/admin/members`). 이미 발급된 ghbot 토큰은 MCP가 아직 받는다.
 
