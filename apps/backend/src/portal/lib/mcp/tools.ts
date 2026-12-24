@@ -5,6 +5,7 @@ import { pdfToMarkdown } from "@/hr/lib/questMarkdown";
 import { getFinanceOverview, resolvePeriodId } from "@/nut/lib/financeRepository";
 import { engagementInclude, engagementStage, stageInputOf, visibleEngagementWhere } from "@/dh/lib/crm/engagement";
 import { getAttendance } from "@/nut/lib/attendance";
+import { peopleStats } from "./peopleStats";
 import { findSimilarProjects, getProjectWhitepaper } from "./projects";
 import { OPS_ROLE_LABEL, withoutLedTeamMember, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
@@ -69,6 +70,35 @@ export const TOOLS: Tool[] = [
         linkedin: p.linkedin,
         url: `${APP}/hr/people/${p.notionPageId}`,
       }));
+    },
+  },
+  {
+    name: "people_stats",
+    description:
+      "회원 분포(인원수만): 직무 계열·학과·팀·기수별로 몇 명인지. 전체를 빠짐없이 센 값이라 '알럼나이 직무 분포', '15기 이후 학과별 인원' 같은 질문은 search_people로 세지 말고 이걸 쓴다. 비어 있는 사람 수(missing)를 답에 꼭 밝힌다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        group: { type: "string", enum: ["alumni", "acting", "all"], description: "알럼나이·액팅·전체(기본 all)" },
+        cohortFrom: { type: "number", description: "이 기수부터(선택)" },
+        cohortTo: { type: "number", description: "이 기수까지(선택)" },
+      },
+    },
+    async run(args) {
+      const group = args.group ?? "all";
+      if (group !== "alumni" && group !== "acting" && group !== "all") throw new ToolError("group은 alumni, acting, all 중 하나입니다.");
+      const cohort = (v: unknown) => (typeof v === "number" ? v : undefined);
+      const [profiles, claimed] = await Promise.all([
+        prisma.profile.findMany({ select: { notionPageId: true, cohort: true, jobField: true, department: true, team: true } }),
+        prisma.peopleDirectory.findMany({
+          where: { claimedByMemberId: { not: null } },
+          select: { notionPageId: true, cohortNormalized: true, claimedBy: { select: { role: true, active: true } } },
+        }),
+      ]);
+      const accounts = claimed.flatMap((c) =>
+        c.claimedBy ? [{ notionPageId: c.notionPageId, cohort: Number(c.cohortNormalized) || 0, role: c.claimedBy.role, active: c.claimedBy.active }] : [],
+      );
+      return { ...peopleStats(profiles, accounts, { group, cohortFrom: cohort(args.cohortFrom), cohortTo: cohort(args.cohortTo) }), url: `${APP}/hr/directory` };
     },
   },
   {
