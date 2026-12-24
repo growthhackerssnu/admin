@@ -1,4 +1,5 @@
 import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
+import { PHOTO_FIELD } from "../lib/editRequestDisplay";
 import { toStringArray, type EditRequest, type EditRequestFormValues, type PersonDetail } from "../lib/api";
 
 // 프로필 제자리 편집(ProfileDetail)의 저장 규칙. 서버 계약(POST /edit-requests)은 그대로다:
@@ -24,6 +25,11 @@ export const DIFF_KEY: Record<keyof EditRequestFormValues, { bucket: "structured
 export function isPendingField(pending: EditRequest | null, field: keyof EditRequestFormValues) {
   const { bucket, key } = DIFF_KEY[field];
   return Boolean(pending?.diff[bucket]?.[key]);
+}
+
+/** 승인을 기다리는 내 프로필 사진(diff key는 서버 profileImage.ts의 PHOTO_FIELD). 없으면 null. */
+export function pendingPhoto(pending: EditRequest | null): string | null {
+  return (pending?.diff.structuredFields[PHOTO_FIELD]?.after as string | undefined) ?? null;
 }
 
 // 원본 값 위에 "본인의 대기 중인 diff"가 있으면 그 after 값으로 덮어쓴다(직전 요청을 이어서 고치는 형태, §12.3).

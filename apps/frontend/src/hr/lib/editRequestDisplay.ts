@@ -9,6 +9,8 @@ const SECTION_LABEL: Record<string, string> = {
   projects: "Projects",
 };
 
+export const PHOTO_FIELD = "프로필 사진";
+
 export function sectionLabel(key: string): string {
   return SECTION_LABEL[key] ?? key;
 }

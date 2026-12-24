@@ -1,7 +1,8 @@
 import { TriangleAlertIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { EditRequest } from "../lib/api";
-import { formatDiffValue, sectionLabel } from "../lib/editRequestDisplay";
+import { RoundAvatar } from "@/components/ui/person-avatar";
+import { formatDiffValue, PHOTO_FIELD, sectionLabel } from "../lib/editRequestDisplay";
 import "./EditRequestDiff.css";
 
 // 수정 요청 하나의 before/after를 보여주는 읽기 전용 뷰. 내 수정 요청(§12.5)과
@@ -12,13 +13,16 @@ import "./EditRequestDiff.css";
 // 오타·중복 옵션이 그대로 생기지 않도록 admin이 눈여겨보게 경고로 보여준다.
 export function EditRequestDiff({
   diff,
+  status,
   newOptions,
 }: {
   diff: EditRequest["diff"];
+  status: EditRequest["status"];
   newOptions?: Record<string, string[]>;
 }) {
   const newOptionEntries = Object.entries(newOptions ?? {});
-  const structuredEntries = Object.entries(diff.structuredFields);
+  const photo = diff.structuredFields[PHOTO_FIELD];
+  const structuredEntries = Object.entries(diff.structuredFields).filter(([key]) => key !== PHOTO_FIELD);
   const freeTextEntries = Object.entries(diff.freeTextSections);
 
   return (
@@ -31,6 +35,24 @@ export function EditRequestDiff({
             {newOptionEntries.map(([label, values]) => `${label}: ${values.join(", ")}`).join(" / ")}
           </AlertDescription>
         </Alert>
+      )}
+      {photo && (
+        <div>
+          <strong>{PHOTO_FIELD}</strong>
+          <div className="diff-photos">
+            {/* 프로필 사진은 같은 주소에 덮어쓰므로, 처리된 요청에서는 예전 사진을 보여줄 수 없다. */}
+            {status === "pending" && (
+              <div>
+                <span className="text-muted-foreground">변경 전</span>
+                <RoundAvatar square src={photo.before as string | null} size={120} />
+              </div>
+            )}
+            <div>
+              <span className="text-muted-foreground">변경 후</span>
+              <RoundAvatar square src={photo.after as string | null} size={120} />
+            </div>
+          </div>
+        </div>
       )}
       {structuredEntries.length > 0 && (
         <div>

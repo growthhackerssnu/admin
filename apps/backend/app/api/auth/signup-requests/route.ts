@@ -5,6 +5,7 @@ import { normalizeCohort, normalizeName } from "@/portal/lib/normalize";
 import { generateOtp, hashOtp, maskEmail, OTP_RESEND_COOLDOWN_MS, OTP_TTL_MS } from "@/portal/lib/otp";
 import { sendOtpEmail } from "@/portal/lib/resend";
 import { syncPeopleDirectory } from "@/portal/lib/peopleDirectorySync";
+import { pickSignupPerson } from "@/portal/lib/signupMatch";
 import { signupRequestSchema } from "@/portal/lib/validation/auth";
 
 const DIRECTORY_SYNC_COOLDOWN_MS = 60_000;
@@ -23,7 +24,7 @@ export const POST = withPublicApiHandler(async (req, { requestId }) => {
       ),
     });
   }
-  const { cohort, name, desiredEmail } = parsed.data;
+  const { cohort, name, desiredEmail, listedEmail } = parsed.data;
 
   const where = { cohortNormalized: normalizeCohort(cohort), nameNormalized: normalizeName(name) };
   let matches = await prisma.peopleDirectory.findMany({ where });
@@ -48,10 +49,14 @@ export const POST = withPublicApiHandler(async (req, { requestId }) => {
       "일치하는 명단을 찾을 수 없습니다. 기수·이름을 다시 확인하거나 운영진에게 문의하세요.",
     );
   }
-  if (matches.length > 1) {
-    throw new ApiError("VALIDATION_ERROR", "일치하는 항목이 여러 건입니다. 운영진에게 문의하세요.");
+  // 같은 기수에 이름이 같은 사람이 있으면 이메일로 가린다.
+  const person = pickSignupPerson(matches, { desiredEmail, listedEmail });
+  if (!person) {
+    const message = listedEmail
+      ? "명단에 적힌 이메일과 달라요. 다른 이메일로 다시 시도하거나 운영진에게 문의하세요."
+      : "같은 기수에 이름이 같은 분이 있어요. 학회 명단에 적힌 이메일을 입력해 주세요.";
+    throw new ApiError("VALIDATION_ERROR", message, { fieldErrors: { listedEmail: message } });
   }
-  const person = matches[0]!;
 
   if (person.claimedByMemberId) {
     // 노션 명단에 추가되면 노션 이메일로 자동 가입되므로(peopleDirectorySync.ts), 어느 이메일로

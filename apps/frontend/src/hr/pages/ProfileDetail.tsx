@@ -32,7 +32,7 @@ import {
   type Me,
   type PersonDetail,
 } from "../lib/api";
-import { buildInitialFormValues, isPendingField, splitTags, validateProfileValues, parseStudentId } from "./profileEdit";
+import { buildInitialFormValues, isPendingField, pendingPhoto, splitTags, validateProfileValues, parseStudentId } from "./profileEdit";
 import { projectPath } from "../../projects/api";
 import { LinkMention } from "@/components/ui/link-mention";
 import { useSession } from "../../lib/useSession";
@@ -137,18 +137,26 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
   };
 
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  async function changePhoto(file: File) {
-    if (!session || !person) return;
+  // 칸 저장과 같은 줄에 세운다: 둘 다 대기 요청 하나를 고치므로 겹치면 한쪽이 사라진다.
+  function changePhoto(file: File) {
     setUploadingPhoto(true);
-    try {
-      const profileImageUrl = await uploadProfilePhoto(person.notionPageId, file, session.access_token);
-      setPerson({ ...person, profileImageUrl });
-      toast.success("사진을 바꿨어요.");
-    } catch (e) {
-      toast.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했어요.");
-    } finally {
-      setUploadingPhoto(false);
-    }
+    chain.current = chain.current.then(async () => {
+      if (!session || !person) return;
+      try {
+        const { profileImageUrl, editRequest } = await uploadProfilePhoto(person.notionPageId, file, session.access_token);
+        if (editRequest) {
+          setPending(editRequest);
+          toast.success("수정 요청을 제출했어요. 관리자 승인 후 반영돼요.");
+        } else {
+          setPerson({ ...person, profileImageUrl });
+          toast.success("사진을 바꿨어요.");
+        }
+      } catch (e) {
+        toast.error(e instanceof ApiClientError ? e.message : "사진을 올리지 못했어요.");
+      } finally {
+        setUploadingPhoto(false);
+      }
+    });
   }
 
   // 화면 코드 로딩 단계(RouteFallback)와 같은 로딩 화면을 이어서 보여준다(lib/LoadingScreen.tsx).
@@ -175,6 +183,7 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
   // 본인 프로필은 승인 대기 중인 값을 보여준다(고친 대로 보이게).
   const shown: PersonDetail = values ? { ...person, ...values } : person;
   const isPending = (field: keyof EditRequestFormValues) => editable && isPendingField(pending, field);
+  const newPhoto = isOwnProfile ? pendingPhoto(pending) : null;
   const extra = tabs?.(me) ?? [];
   const asked = search.get("tab");
   const tab = asked && extra.some((t) => t.key === asked) ? asked : "profile";
@@ -190,8 +199,8 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
 
         <div className="profile-header section-gap">
           <div className="profile-photo">
-            <RoundAvatar square src={person.profileImageUrl} size={phone ? 88 : 120} />
-            {/* 본인·관리자·PR 팀장은 사진을 바로 바꾼다(승인 없음). */}
+            <RoundAvatar square src={newPhoto ?? person.profileImageUrl} size={phone ? 88 : 120} />
+            {/* 본인 사진은 승인 뒤에 바뀐다. 관리자·PR 팀장은 다른 사람 사진을 바로 바꾼다. */}
             {(isOwnProfile || me.role === "admin" || me.opsRoles?.includes("PR 팀장")) && (
               <label className="profile-photo-upload">
                 {uploadingPhoto ? "올리는 중…" : "사진 바꾸기"}
@@ -203,14 +212,17 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
-                    if (file) void changePhoto(file);
+                    if (file) changePhoto(file);
                   }}
                 />
               </label>
             )}
           </div>
           <div>
-            <h3 className="hr-page-title">{person.name}</h3>
+            <h3 className="hr-page-title flex flex-wrap items-center gap-2">
+              {person.name}
+              {newPhoto && <Tag color="gold" className="profile-pending-badge">사진 승인 대기</Tag>}
+            </h3>
             {editable && fieldOptions ? (
               <span className="profile-subtitle text-muted-foreground">
                 <CohortField

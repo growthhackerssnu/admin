@@ -8,6 +8,7 @@
 // 봇 토큰이 없으면 알림을 보내지 않는다.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import { PHOTO_FIELD, publicImageUrl } from "./profileImage";
 import { memberWithOpsRoles, withCurrentOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // #pr-알럼-업데이트
@@ -72,7 +73,7 @@ export async function memberOfSlackUser(userId: string): Promise<MemberWithOpsRo
   );
 }
 
-export type EditRequestSummary = { id: string; name: string; changed: string[] };
+export type EditRequestSummary = { id: string; name: string; changed: string[]; photoUrl?: string };
 
 function summaryBlocks({ name, changed }: EditRequestSummary) {
   return [
@@ -91,6 +92,8 @@ export function pendingMessage(summary: EditRequestSummary) {
     text: `${summary.name}님이 그핵드인 프로필 수정을 요청했습니다.`,
     blocks: [
       ...summaryBlocks(summary),
+      // 사진은 보고 승인할 수 있게 같이 붙인다.
+      ...(summary.photoUrl ? [{ type: "image", image_url: summary.photoUrl, alt_text: `${summary.name} 새 프로필 사진` }] : []),
       {
         type: "actions",
         block_id: "review",
@@ -173,7 +176,8 @@ export async function summarizeEditRequest(editRequestId: string): Promise<EditR
     freeTextSections?: Record<string, unknown>;
   };
   const changed = [...Object.keys(structuredFields), ...Object.keys(freeTextSections).map((k) => SECTION_LABELS[k] ?? k)];
-  return { id: row.id, name, changed };
+  const photo = publicImageUrl((structuredFields[PHOTO_FIELD] as { after?: string } | undefined)?.after);
+  return { id: row.id, name, changed, ...(photo ? { photoUrl: photo } : {}) };
 }
 
 // 새 수정 요청 알림. Slack이 실패해도 제출 자체는 성공으로 둔다.

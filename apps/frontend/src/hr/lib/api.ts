@@ -142,7 +142,7 @@ export async function getPerson(notionPageId: string, token: string): Promise<Pe
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
-export async function uploadProfilePhoto(notionPageId: string, file: File, token: string): Promise<string | null> {
+export async function uploadProfilePhoto(notionPageId: string, file: File, token: string): Promise<{ profileImageUrl: string | null; editRequest?: EditRequest | null }> {
   if (!PHOTO_TYPES.includes(file.type)) throw new ApiClientError("VALIDATION_ERROR", "JPG·PNG·WEBP 사진만 올릴 수 있어요.");
   if (file.size > PHOTO_MAX_BYTES) throw new ApiClientError("VALIDATION_ERROR", "사진은 5MB까지 올릴 수 있어요.");
   const form = new FormData();
@@ -155,7 +155,8 @@ export async function uploadProfilePhoto(notionPageId: string, file: File, token
   });
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new ApiClientError(json?.error?.code ?? "UNKNOWN", json?.error?.message ?? "사진을 올리지 못했어요.");
-  return (json.data as { profileImageUrl: string | null }).profileImageUrl;
+  // editRequest가 있으면 본인 사진이라 승인을 기다린다.
+  return json.data;
 }
 
 // --- 수정 제출 (ARCHITECTURE.md §12.3, §12.3.1) ---

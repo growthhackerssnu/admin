@@ -1,3 +1,13 @@
+.diff-photos {
+  display: flex;
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+}
+.diff-photos > div {
+  display: grid;
+  gap: var(--ds-space-1);
+}
+
 .diff-field-list {
   margin: var(--space-sm) 0 0;
   padding-left: var(--ds-space-5);

@@ -134,7 +134,7 @@ export function MyRequests() {
             <DialogHeader>
               <DialogTitle>수정 요청 상세</DialogTitle>
             </DialogHeader>
-            {selected && <EditRequestDiff diff={selected.diff} />}
+            {selected && <EditRequestDiff diff={selected.diff} status={selected.status} />}
           </DialogContent>
         </Dialog>
       </main>

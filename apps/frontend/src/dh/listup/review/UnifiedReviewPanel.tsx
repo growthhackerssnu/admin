@@ -98,9 +98,9 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
             {candidate.resend && !decided && <p className="uw-resend-note" role="note">
               재전송 · 지난번 {candidate.resend.recipientName ? `${candidate.resend.recipientName}님께 ` : ""}{new Date(candidate.resend.sentAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}에 보냈고 답이 없었어요. 다른 담당자를 골라 주세요.
             </p>}
-            {saved.length > 1 && <div className="uw-contact-options" aria-label="저장된 관계자">
+            {saved.length > 1 && owned && !candidate.sent.length && !candidate.reviewStatus.startsWith("rejected") && <div className="uw-contact-options" aria-label="저장된 관계자">
               {saved.map((item, index) => <Button variant="outline" size="xs" key={`${item.address}-${index}`} type="button" aria-pressed={candidate.recipient?.address === item.address}
-                disabled={!canAct} onClick={() => void change(candidate, { type: "selectContact", index })}>{item.name}</Button>)}
+                disabled={!canAct || Boolean(mode)} onClick={() => { if (candidate.recipient?.address !== item.address) void change(candidate, { type: "selectContact", index }); }}>{item.name}{saved.some((other, at) => at !== index && other.name === item.name) && ` · ${item.channel === "linkedin" ? "LinkedIn" : "이메일"}`}</Button>)}
             </div>}
             {candidate.recipient && !editing && <div className="uw-contact-summary">
               <div><strong>{candidate.recipient.name}</strong><span>{candidate.recipient.title || "직함 미입력"} · {candidate.recipient.channel === "linkedin" ? "LinkedIn" : "이메일"}</span>

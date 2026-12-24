@@ -33,6 +33,8 @@ type CandidateDto = {
   researchProgress?: StageInfo["researchProgress"];
   owner: Actor | null;
   selectedRecipient: RecipientDto | null;
+  // 이 기업에 저장된 관계자. 상세 응답에만 있다.
+  contacts?: RecipientDto[];
   outreachId: string | null;
   resend?: { recipientName: string | null; sentAt: string } | null;
   error: { message: string; retryable: boolean } | null;
@@ -197,6 +199,9 @@ function normalizeResearch(value: CandidateDto["research"]): Research | null {
 
 function normalizeCandidate(row: CandidateDto, outreach?: OutreachDto): Candidate {
   const recipient = normalizeRecipient(row.selectedRecipient);
+  const stored = (row.contacts ?? []).map((item) => normalizeRecipient(item)!);
+  const contacts = recipient && !stored.some((item) => item.channel === recipient.channel && item.address === recipient.address)
+    ? [recipient, ...stored] : stored;
   const research = normalizeResearch(row.research);
   const quarter = outreach ? quarterLabel(outreach.currentTargetQuarter) : null;
   const draft: Draft | null = outreach?.draft && outreach.recipient ? {
@@ -250,7 +255,7 @@ function normalizeCandidate(row: CandidateDto, outreach?: OutreachDto): Candidat
     }] : [],
     recipient,
     recipientContactId: row.selectedRecipient?.contactId ?? null,
-    contacts: recipient ? [recipient] : [],
+    contacts,
     quarter,
     draft,
     sent,
@@ -415,6 +420,12 @@ export class LiveReviewRepository implements ReviewRepository {
     const candidate = this.data?.candidates.find((item) => item.id === id);
     if (!candidate) throw new Error("기업을 다시 불러와주세요.");
     if (candidate.version !== expectedVersion) throw new Error("기업 정보가 변경됐어요. 새로고침해주세요.");
+    if (command.type === "selectContact") {
+      // 저장된 관계자를 고르면 같은 주소의 기존 관계자를 수신자로 다시 저장한다(서버가 새로 만들지 않는다).
+      const picked = candidate.contacts?.[command.index];
+      if (!picked) throw new Error("관계자 정보를 다시 불러온 뒤 골라주세요.");
+      return this.execute(id, expectedVersion, { type: "contact", recipient: picked, mode: "add" }, key);
+    }
     const route = `/review-candidates/${encodeURIComponent(id)}`;
     const outreachId = candidate.outreachId;
     const outreachVersion = candidate.outreachVersion;
@@ -584,7 +595,6 @@ export class LiveReviewRepository implements ReviewRepository {
         await this.api.request(`${route}/research-retries`, "POST", { expectedRevision: expectedVersion }, key);
         break;
       case "claim":
-      case "selectContact":
       case "approveDraft":
         throw new Error("현재 업무 흐름에서 지원하지 않는 행동이에요.");
     }

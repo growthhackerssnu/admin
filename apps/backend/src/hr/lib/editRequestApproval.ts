@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { invalidateFieldOptions } from "./fieldOptions";
 import { callNotionRateLimited, getNotionClient } from "./notion";
 import { dashedId, invalidatePeople } from "./peopleCache";
+import { getStorageAdminClient, PHOTO_FIELD, PROFILE_IMAGE_PROPERTY, publishPendingPhoto } from "./profileImage";
 import { recentUpdateLabel } from "./quarter";
 
 // Notion "최근 업데이트"(select, "YY-NQ") — 승인할 때마다 승인 시각(KST) 기준 분기로
@@ -29,7 +30,8 @@ export async function approveEditRequest(reviewer: Member, editRequestId: string
     throw new ApiError("FORBIDDEN", "본인이 낸 수정 요청은 다른 검토자가 처리해야 합니다.");
   }
 
-  const diff = editRequest.diff as unknown as EditDiff;
+  // 사진을 먼저 올린다: 실패하면 아무것도 바뀌지 않고 요청은 대기로 남는다.
+  const diff = await withPublishedPhoto(dashedId(editRequest.notionPageId), editRequest.diff as unknown as EditDiff);
 
   // 원본(hr.profiles)에 먼저 쓰고, Notion 사본은 그다음에 맞춘다(실패해도 승인은 된다).
   await prisma.profile.update({
@@ -77,6 +79,16 @@ type EditDiff = {
 const asList = (value: unknown) => (Array.isArray(value) ? (value as string[]) : value ? [String(value)] : []);
 const asText = (value: unknown) => (value == null || value === "" ? null : String(value));
 
+/** 대기 사진이 있으면 실제 프로필 사진으로 올리고, 그 주소로 바꾼 diff를 돌려준다. */
+async function withPublishedPhoto(notionPageId: string, diff: EditDiff): Promise<EditDiff> {
+  const photo = diff.structuredFields[PHOTO_FIELD];
+  if (!photo) return diff;
+  const storage = getStorageAdminClient();
+  if (!storage) throw new Error("파일 저장소(SUPABASE_SERVICE_ROLE_KEY)가 설정되지 않았습니다.");
+  const after = await publishPendingPhoto(storage, notionPageId, photo.after);
+  return { ...diff, structuredFields: { ...diff.structuredFields, [PHOTO_FIELD]: { ...photo, after } } };
+}
+
 /** 수정 요청 diff(Notion 속성 이름·섹션 key) → hr.profiles 컬럼. */
 export function profilePatch(diff: EditDiff): Prisma.ProfileUpdateInput {
   const patch: Prisma.ProfileUpdateInput = {};
@@ -89,6 +101,7 @@ export function profilePatch(diff: EditDiff): Prisma.ProfileUpdateInput {
     if (key === "학과") patch.department = asList(after);
     if (key === "학번") patch.studentId = after == null || after === "" ? null : Number(after);
     if (key === "소속팀") patch.team = asList(after);
+    if (key === PHOTO_FIELD) patch.profileImageUrl = asText(after);
   }
   for (const [key, { after }] of Object.entries(diff.freeTextSections)) {
     if (key === "careers") patch.careersText = String(after ?? "");
@@ -140,6 +153,10 @@ async function writeStructuredFields(
   };
 
   for (const [key, { after }] of entries) {
+    if (key === PHOTO_FIELD) {
+      properties[PROFILE_IMAGE_PROPERTY] = { url: after };
+      continue;
+    }
     const type = PROPERTY_NAME_TO_TYPE[key];
     if (!type) continue; // 모르는 key는 무시(서버가 만든 diff라 원래 없어야 함)
 
