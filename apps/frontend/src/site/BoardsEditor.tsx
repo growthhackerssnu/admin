@@ -28,7 +28,7 @@ export const FILE_SLOTS: { key: string; title: string; fallback: SiteFile }[] = 
     title: "PROCESS · 설명회 자료 버튼",
     fallback: {
       label: "20기 리크루팅 설명회 자료",
-      url: "https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-files/gh20-recruiting-briefing.pdf",
+      url: "https://ugqvukgzyokugpdssmlu.supabase.co/storage/v1/object/public/site-files/gh20-recruiting-briefing.pdf?v=2",
     },
   },
 ];
