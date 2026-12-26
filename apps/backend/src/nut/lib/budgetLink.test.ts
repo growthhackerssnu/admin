@@ -62,6 +62,7 @@ beforeEach(() => {
   tables.nutClaim = [];
   tables.nutBudgetParameter = [];
   tables.nutAccountingSummary = [];
+  tables.nutIncomeLine = [{ id: "carry", periodId: "p2", name: "26-2 잔금", carryAuto: true }];
   tables.nutFinancePeriod = [
     { id: "p1", periodStart: new Date("2026-07-01T00:00:00Z") },
     { id: "p2", periodStart: new Date("2027-01-01T00:00:00Z") },
@@ -73,6 +74,7 @@ beforeEach(() => {
     nutBudgetParameter: table("nutBudgetParameter"),
     nutAccountingSummary: table("nutAccountingSummary"),
     nutFinancePeriod: table("nutFinancePeriod"),
+    nutIncomeLine: table("nutIncomeLine"),
     $transaction: (fn: (tx: unknown) => unknown) => fn(db),
   });
 });
@@ -160,5 +162,44 @@ describe("예산 항목 연결", () => {
     expect(tables.nutLedgerEntry![0]).toMatchObject({ bucket: "기타", budgetNodeId: "etc-a", expense: 9000n });
     expect(spentOf("p1").get("etc-a")?.spent).toBe(9000);
     expect(spentOf("p1").get("etc-b")?.spent).toBe(0);
+  });
+});
+
+describe("겹치는 반기 예산", () => {
+  const claim = { memberId: null, claimantId: null, claimantName: "홍길동", date: "2027-01-05", detail: "신년회", amount: 5000, bucket: "Slack", payMethod: "biz_card" as const, source: "Slack" as const };
+
+  it("반기가 끝난 뒤 날짜의 거래도 고른 예산에 남는다", async () => {
+    await createLedgerEntry("p1", { ...expense, date: "2027-01-20", bucket: "Slack", budgetNodeId: "slack" });
+    expect(spentOf("p1").get("slack")!.spent).toBe(5000);
+    expect(spentOf("p2").get("slack-next")!.spent).toBe(0);
+  });
+
+  it("청구서를 지난 반기 예산으로 바꾸면 그 반기 항목으로 지급된다", async () => {
+    const id = await createClaim("p2", claim);
+    await actOnClaim(id, { type: "period", periodId: "p1" }, "reviewer");
+    expect(tables.nutClaim![0]).toMatchObject({ periodId: "p1", bucket: "Slack", budgetNodeId: "slack" });
+    await actOnClaim(id, { type: "pay", date: "2027-01-06" }, "reviewer");
+    expect(tables.nutLedgerEntry![0]).toMatchObject({ periodId: "p1", budgetNodeId: "slack", transactionDate: new Date("2027-01-06T00:00:00Z") });
+    await expect(actOnClaim(id, { type: "period", periodId: "p2" }, "reviewer")).rejects.toThrow("거래 내역에서");
+  });
+
+  it("그 반기에 같은 항목이 없으면 항목을 비워 다시 고르게 한다", async () => {
+    const id = await createClaim("p1", { ...claim, bucket: "Slack" });
+    await updateBudgetNode("slack-next", { name: "슬랙 구독" });
+    await actOnClaim(id, { type: "period", periodId: "p2" }, "reviewer");
+    expect(tables.nutClaim![0]).toMatchObject({ periodId: "p2", bucket: "미분류", budgetNodeId: null });
+  });
+
+  it("기록한 거래를 옮기면 청구서도 같이 옮기고 날짜는 그대로다", async () => {
+    const id = await createClaim("p2", claim);
+    await actOnClaim(id, { type: "pay", date: "2027-01-06" }, "reviewer");
+    const entry = tables.nutLedgerEntry![0]!;
+    expect(await updateLedgerEntry(entry.id as string, { periodId: "p1", bucket: "Slack", budgetNodeId: "slack" })).toBe("p2");
+    expect(entry).toMatchObject({ periodId: "p1", budgetNodeId: "slack", transactionDate: new Date("2027-01-06T00:00:00Z") });
+    expect(tables.nutClaim![0]).toMatchObject({ periodId: "p1", budgetNodeId: "slack" });
+  });
+
+  it("자동으로 이어진 잔금은 수입으로 또 적지 못한다", async () => {
+    await expect(createLedgerEntry("p2", { ...expense, type: "income", bucket: "26-2 잔금" })).rejects.toThrow("자동으로");
   });
 });

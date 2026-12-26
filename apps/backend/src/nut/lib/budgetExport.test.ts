@@ -18,6 +18,7 @@ const node = (n: Partial<BudgetExportInput["budgetTree"][number]> & { id: string
 const fixture: BudgetExportInput = {
   period: { id: "2026-2h", label: "2026-2 · 19기 운영팀 임기" },
   openingCash: 1_000_000,
+  currentCash: 0,
   incomeLines: [
     { name: "회비", budget: 3_000_000, actual: 2_400_000, sortOrder: 0, closed: false },
     { name: "후원금", budget: 1_000_000, actual: 0, sortOrder: 1, closed: true, note: "기업 후원" },
@@ -45,6 +46,8 @@ const fixture: BudgetExportInput = {
     { date: "2026-08-01", bucket: "식비", detail: "MT 장보기", income: 0, expense: 500_000, claimant: "김지원" },
   ],
 };
+
+fixture.currentCash = fixture.ledger.reduce((cash, entry) => cash + entry.income - entry.expense, fixture.openingCash);
 
 describe("산출식", () => {
   const refs = new Map([["dues", "$D$6"], ["people", "$D$9"]]);

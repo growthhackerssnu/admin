@@ -245,7 +245,7 @@ export default function App({ section = "status" }: { section?: NutSection }) {
           <Notice
             className="nut-past-banner"
             tone="info"
-            title={`지난 반기(${data.period.label})를 보고 있어요. 고칠 수는 있지만 새 거래는 지금 반기에 기록하세요.`}
+            title={`지난 반기(${data.period.label})를 보고 있어요. 여기 적는 거래는 날짜와 상관없이 ${data.period.operatingCohort}기 예산에서 나가요.`}
           />
         )}
 

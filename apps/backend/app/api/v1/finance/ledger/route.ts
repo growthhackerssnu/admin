@@ -34,7 +34,8 @@ export const POST = withApiHandler(async (req, { member, requestId }) => {
 export const PATCH = withApiHandler(async (req, { member, requestId }) => {
   const { id, overseas, payMethod: pay, ...input } = await parseBody(
     req,
-    entry.partial().extend({ id: z.string().min(1), overseas: z.boolean().optional(), payMethod: payMethod.optional() }),
+    // periodId: 다른 반기 예산으로 옮긴다(날짜는 그대로).
+    entry.partial().extend({ id: z.string().min(1), periodId: z.string().optional(), overseas: z.boolean().optional(), payMethod: payMethod.optional() }),
   );
   if (overseas !== undefined) await setLedgerOverseas(id, overseas);
   if (pay !== undefined) await setLedgerPayMethod(id, pay);

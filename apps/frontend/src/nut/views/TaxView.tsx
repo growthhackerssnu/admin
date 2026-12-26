@@ -204,7 +204,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     if (!tax) return;
     if (
       await run(
-        () => claimApi.setTaxInvoice(claimId, value),
+        () => claimApi.setTaxInvoice(data.period.id, claimId, value),
         value
           ? "세금계산서·지출증빙을 받은 것으로 표시했어요."
           : "세금계산서·지출증빙 표시를 해제했어요.",
@@ -216,7 +216,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
     if (!tax) return;
     if (
       await run(
-        () => claimApi.setOverseas(claimId, value),
+        () => claimApi.setOverseas(data.period.id, claimId, value),
         value ? "해외 서비스로 표시했어요." : "국내 서비스로 표시했어요.",
       )
     )
