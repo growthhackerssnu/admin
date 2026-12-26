@@ -8,6 +8,7 @@
 // 모두 pr.site_content(키-값) 한 테이블이라 스키마 변경이 없다.
 import { stagingStatus } from "./staging";
 import { prisma } from "@/lib/prisma";
+import { readSiteContent } from "@/lib/siteContent";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 import { loadPublicProjects, normalizeId, savePublicProjects, type PublicProjectRecord } from "@/hr/lib/publicProjects";
 import { addPublishedProjectsToProfiles } from "@/hr/lib/profileProjects";
@@ -27,7 +28,7 @@ export const sitePublishAccess = {
 let liveVersion = 0;
 export const getLiveVersion = () => liveVersion;
 
-const read = async (key: string) => prisma.prSiteContent.findUnique({ where: { key } });
+const read = (key: string) => (key.startsWith(HISTORY_PREFIX) ? prisma.prSiteContent.findUnique({ where: { key } }) : readSiteContent(key)); // 공개 기록은 가끔만 읽어 기억하지 않는다
 const write = (key: string, data: object, updatedBy: string | null) =>
   prisma.prSiteContent.upsert({ where: { key }, update: { data, updatedBy }, create: { key, data, updatedBy } });
 

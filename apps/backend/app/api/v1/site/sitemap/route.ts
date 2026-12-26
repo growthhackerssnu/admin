@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { readSiteContent } from "@/lib/siteContent";
 import { getSiteLists, settingsFrom } from "@/pr/site";
 import { buildSitemap } from "@/pr/sitemap";
 
@@ -8,7 +8,7 @@ import { buildSitemap } from "@/pr/sitemap";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const row = await prisma.prSiteContent.findUnique({ where: { key: "home" } });
+  const row = await readSiteContent("home");
   const lists = await getSiteLists(settingsFrom(row?.data)).catch((error) => {
     console.error("[sitemap] site lists", error);
     return { people: [], projects: [] };
