@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { contractApi } from "./api";
+import { contractApi, fetchOverview } from "./api";
 import type { FinanceOverview, PayMethod, ProjectContract, ProjectSuggestion, TaxClass } from "./types";
 
 export function money(value: number) {
@@ -53,6 +53,44 @@ export function defaultDate(period: { start: string; end: string }) {
   return value;
 }
 
+// 거래·청구서를 옮길 수 있는 예산(반기): 지금 반기와 그 앞뒤, 그리고 지금 속한 반기.
+// 예산은 날짜로 딱 잘리지 않는다 — 1월에 쓴 돈도 지난 반기 예산에서 나갈 수 있다.
+export function budgetPeriodOptions(data: Pick<FinanceOverview, "periods">, ownId: string) {
+  const periods = [...data.periods].sort((a, b) => a.start.localeCompare(b.start));
+  const started = periods.filter((period) => period.start <= today()).length - 1;
+  return periods
+    .filter((period, index) => Math.abs(index - started) <= 1 || period.id === ownId)
+    .map((period) => ({ value: period.id, label: `${period.operatingCohort}기 예산` }));
+}
+
+// 통장 잔액에 섞인 지난 반기 몫: "19기 예산에서 더 나갈 돈"·"19기 예산에 더 들어올 돈". 0원인 줄은 뺀다.
+export const overlapLines = ({ overlap }: Pick<FinanceOverview, "overlap">) =>
+  overlap
+    ? [
+        { sign: "+", label: `${overlap.operatingCohort}기 예산에 더 들어올 돈`, amount: overlap.toCome },
+        { sign: "−", label: `${overlap.operatingCohort}기 예산에서 더 나갈 돈`, amount: overlap.toPay },
+      ].filter((line) => line.amount !== 0)
+    : [];
+
+// 다른 반기 예산으로 적을 때 그 반기의 항목·팀·프로젝트를 고르게 한다. 보고 있는 반기면 화면 데이터 그대로, 읽는 중이면 null.
+export function usePeriodOverview(periodId: string) {
+  const { data } = useNut();
+  const [other, setOther] = useState<FinanceOverview | null>(null);
+  const viewing = data.period.id;
+  useEffect(() => {
+    if (periodId === viewing) return;
+    let alive = true;
+    fetchOverview(periodId).then(
+      (next) => alive && setOther(next),
+      (error: unknown) => alive && toast.error(error instanceof Error ? error.message : "예산을 불러오지 못했어요."),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [periodId, viewing]);
+  return periodId === viewing ? data : other?.period.id === periodId ? other : null;
+}
+
 export function taxClassFor(kind: "income" | "expense" | "tax"): TaxClass {
   return kind === "income"
     ? "taxable_gain"
@@ -72,7 +110,8 @@ export function expenseCategories(data: FinanceOverview) {
 }
 
 export function incomeCategories(data: FinanceOverview) {
-  const names = new Set<string>(data.incomeLines.map((line) => line.name));
+  // 지난 반기와 자동으로 이어진 잔금은 따로 기록하지 않는다.
+  const names = new Set<string>(data.incomeLines.filter((line) => !line.carryAuto).map((line) => line.name));
   data.ledger
     .filter((entry) => entry.type === "income")
     .forEach((entry) => names.add(entry.bucket));

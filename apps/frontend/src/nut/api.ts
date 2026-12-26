@@ -132,24 +132,30 @@ export type LedgerInput = {
 export const ledgerApi = {
   create: (periodId: string, input: LedgerInput) =>
     send("ledger", "POST", { periodId, ...input }),
-  update: (id: string, input: Partial<LedgerInput>) =>
+  // periodId를 주면 그 반기 예산으로 옮긴다(날짜는 그대로).
+  update: (id: string, input: Partial<LedgerInput> & { periodId?: string }) =>
     send("ledger", "PATCH", { id, ...input }),
   remove: (id: string) => send("ledger", "DELETE", { id }),
 };
 
+// view: 보고 있는 반기. 다른 반기 예산의 청구서를 처리해도 보던 화면 데이터를 돌려받는다.
 export const claimApi = {
-  approve: (id: string, budgetNodeId?: string) =>
-    send("claims", "PATCH", { id, type: "approve", budgetNodeId }),
-  reject: (id: string) => send("claims", "PATCH", { id, type: "reject" }),
-  setTaxInvoice: (id: string, value: boolean) =>
-    send("claims", "PATCH", { id, type: "taxInvoice", value }),
-  setOverseas: (id: string, value: boolean) =>
-    send("claims", "PATCH", { id, type: "overseas", value }),
-  setCard: (id: string, payMethod: PayMethod) =>
-    send("claims", "PATCH", { id, type: "card", payMethod }),
+  approve: (view: string, id: string, budgetNodeId?: string) =>
+    send("claims", "PATCH", { view, id, type: "approve", budgetNodeId }),
+  reject: (view: string, id: string) =>
+    send("claims", "PATCH", { view, id, type: "reject" }),
+  setTaxInvoice: (view: string, id: string, value: boolean) =>
+    send("claims", "PATCH", { view, id, type: "taxInvoice", value }),
+  setOverseas: (view: string, id: string, value: boolean) =>
+    send("claims", "PATCH", { view, id, type: "overseas", value }),
+  setCard: (view: string, id: string, payMethod: PayMethod) =>
+    send("claims", "PATCH", { view, id, type: "card", payMethod }),
+  // 어느 반기 예산에서 나갈 돈인지 바꾼다.
+  setPeriod: (view: string, id: string, periodId: string) =>
+    send("claims", "PATCH", { view, id, type: "period", periodId }),
   // budgetNodeId를 안 주면 청구서에 이미 정해진 항목으로 지급한다.
-  pay: (id: string, date: string, budgetNodeId?: string, teamId?: string | null, contractId?: string | null) =>
-    send("claims", "PATCH", { id, type: "pay", date, budgetNodeId, teamId, contractId }),
+  pay: (view: string, id: string, date: string, budgetNodeId?: string, teamId?: string | null, contractId?: string | null) =>
+    send("claims", "PATCH", { view, id, type: "pay", date, budgetNodeId, teamId, contractId }),
 };
 
 export type TeamInput = {

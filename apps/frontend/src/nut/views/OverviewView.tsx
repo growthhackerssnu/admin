@@ -1,6 +1,6 @@
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { AppButton as Button } from "@/components/ui/app-button";
-import { BucketName, Meter, money, shortDate, useNut } from "../shared";
+import { BucketName, Meter, money, overlapLines, shortDate, useNut } from "../shared";
 import { LiveNumber } from "@/components/ui/live-number";
 
 type Tab = "claims" | "budget";
@@ -11,7 +11,7 @@ export default function OverviewView({
 }: {
   onOpen: (tab: Tab) => void;
 }) {
-  const { data } = useNut();
+  const { data, isPastPeriod } = useNut();
   const manage = data.viewer.canEdit;
   const pending = data.claims.filter((claim) =>
     manage
@@ -25,14 +25,15 @@ export default function OverviewView({
   // 예산 탭 '예상 잔액'(서버 projectPeriod)과 같은 숫자: 통장 + 들어올 돈 − 나갈 돈 = 반기 말 예상 잔액.
   const p = data.projection;
   const toPay = p.budgetRest + p.scheduled + p.contracts.toPay;
-  const started = data.ledger.length > 0;
+  const started = data.ledger.length > 0 || Boolean(data.overlap);
   const planned = data.openingCash + data.plan.income - data.plan.expense;
 
   return (
     <div className="nut-overview">
       <div className="nut-balance">
         <div className="nut-balance__main">
-          <span>지금 통장 잔액</span>
+          {/* 끝난 반기는 통장에 다음 반기 돈도 섞여 있어 이 예산에 남은 돈만 말한다. */}
+          <span>{isPastPeriod ? `${data.period.operatingCohort}기 예산에 남은 돈` : "지금 통장 잔액"}</span>
           <strong><LiveNumber>{money(data.carriedCash?.amount ?? data.currentCash)}</LiveNumber></strong>
           {data.carriedCash && (
             <small>
@@ -59,6 +60,12 @@ export default function OverviewView({
                 <dt>더 나갈 돈</dt>
                 <dd><LiveNumber>{money(toPay)}</LiveNumber></dd>
               </div>
+              {overlapLines(data).map((line) => (
+                <div key={line.label}>
+                  <dt>{line.label}</dt>
+                  <dd><LiveNumber>{money(line.amount)}</LiveNumber></dd>
+                </div>
+              ))}
               <div>
                 <dt>지금 기준 예상 잔액</dt>
                 <dd className={p.closing < 0 ? "nut-negative" : undefined}>

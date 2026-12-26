@@ -253,6 +253,7 @@ export const TOOLS: Tool[] = [
       return {
         period: o.period,
         currentCash: o.currentCash,
+        reservedForPreviousBudget: o.overlap,
         plan: o.plan,
         actual: o.actual,
         projectedClosing: o.projection.closing,

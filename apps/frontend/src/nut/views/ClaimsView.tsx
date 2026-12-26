@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PersonLink } from "../../lib/PersonLink";
 import { useMemo, useState } from "react";
@@ -14,7 +15,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { claimApi } from "../api";
 import {
-  defaultDate,
+  budgetPeriodOptions,
+  NutContext,
+  today,
+  usePeriodOverview,
   defaultTeamId,
   BucketName,
   categoryOptions,
@@ -72,6 +76,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
             {statusLabel[claim.status]}
           </WorkspaceStatus>
           <CardChip claim={claim} />
+          <PeriodChip claim={claim} />
         </div>
         <span className="nut-claim__meta">
           <PersonLink
@@ -117,7 +122,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
                 <Button
                   type="text"
                   danger
-                  onClick={() => void run(() => claimApi.reject(claim.id), "반려해서 지웠어요.")}
+                  onClick={() => void run(() => claimApi.reject(data.period.id, claim.id), "반려해서 지웠어요.")}
                 >
                   반려
                 </Button>
@@ -125,7 +130,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
                   <Button
                     onClick={() =>
                       void run(
-                        () => claimApi.approve(claim.id),
+                        () => claimApi.approve(data.period.id, claim.id),
                         "승인했어요.",
                       )
                     }
@@ -140,7 +145,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
             )}
         </div>
       </div>
-      {form === "pay" && <PayForm claim={claim} onDone={() => setForm(null)} />}
+      {form === "pay" && <PayFormFor key={claim.periodId} claim={claim} onDone={() => setForm(null)} />}
     </li>
   );
 }
@@ -161,7 +166,7 @@ function TaxInvoiceCheck({ claim }: { claim: Claim }) {
         onCheckedChange={(value) => {
           const checked = value === true;
           void run(
-            () => claimApi.setTaxInvoice(claim.id, checked),
+            () => claimApi.setTaxInvoice(data.period.id, claim.id, checked),
             checked
               ? "세금계산서·지출증빙을 받은 것으로 표시했어요."
               : "세금계산서·지출증빙 표시를 해제했어요.",
@@ -189,7 +194,7 @@ function OverseasCheck({ claim }: { claim: Claim }) {
         onCheckedChange={(value) => {
           const checked = value === true;
           void run(
-            () => claimApi.setOverseas(claim.id, checked),
+            () => claimApi.setOverseas(data.period.id, claim.id, checked),
             checked ? "해외 서비스로 표시했어요." : "국내 서비스로 표시했어요.",
           );
         }}
@@ -223,7 +228,7 @@ function CardChip({ claim }: { claim: Claim }) {
             const next = key as PayMethod;
             if (next !== claim.payMethod)
               void run(
-                () => claimApi.setCard(claim.id, next),
+                () => claimApi.setCard(data.period.id, claim.id, next),
                 `${payMethodLabel[next]}로 바꿨어요.`,
               );
           }}
@@ -239,11 +244,59 @@ function CardChip({ claim }: { claim: Claim }) {
   );
 }
 
+// 어느 반기 예산에서 나갈 돈인지. 처음엔 사용일의 반기이고, 지난 기수 예산으로 쓴 돈이면 총무가 바꾼다.
+function PeriodChip({ claim }: { claim: Claim }) {
+  const { data, run } = useNut();
+  const options = budgetPeriodOptions(data, claim.periodId);
+  const label = options.find((option) => option.value === claim.periodId)?.label;
+  if (options.length < 2) return null;
+  if (!data.viewer.canEdit) return <span className="nut-card-chip">{label}</span>;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="nut-card-chip nut-card-chip--button" title="예산 바꾸기">
+          {label}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuRadioGroup
+          value={claim.periodId}
+          onValueChange={(next) => {
+            if (next !== claim.periodId)
+              void run(
+                () => claimApi.setPeriod(data.period.id, claim.id, next),
+                `${options.find((option) => option.value === next)!.label}으로 바꿨어요.`,
+              );
+          }}
+        >
+          {options.map(({ value, label }) => (
+            <DropdownMenuRadioItem key={value} value={value}>
+              {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 type FormProps = { claim: Claim; onDone: () => void };
 
-function PayForm({ claim, onDone }: FormProps) {
+// 지급 양식은 청구서가 속한 반기의 항목·팀·프로젝트에서 고르고, 저장하면 보던 반기 화면으로 돌아온다.
+function PayFormFor(props: FormProps) {
+  const context = useNut();
+  const data = usePeriodOverview(props.claim.periodId);
+  if (!data) return <LoadingScreen inline />;
+  return (
+    <NutContext.Provider value={{ ...context, data }}>
+      <PayForm {...props} view={context.data.period.id} />
+    </NutContext.Provider>
+  );
+}
+
+function PayForm({ claim, onDone, view }: FormProps & { view: string }) {
   const { data, run } = useNut();
-  const [date, setDate] = useState(defaultDate(data.period));
+  const [date, setDate] = useState(today());
   // 예산 항목은 id로 고른다. 아직 못 이은 청구서(이름만 있음)는 그 이름을 보여주고, 안 바꾸면 그 이름으로 지급한다.
   const [bucket, setBucket] = useState(
     claim.bucket === "미분류" ? "" : claim.bucket,
@@ -349,7 +402,7 @@ function PayForm({ claim, onDone }: FormProps) {
           onClick={async () => {
             if (
               await run(
-                () => claimApi.pay(claim.id, date, budgetNodeId, teamId, contracts.length ? contractId : null),
+                () => claimApi.pay(view, claim.id, date, budgetNodeId, teamId, contracts.length ? contractId : null),
                 claim.prepaid
                   ? `${claim.claimant}님에게 ${money(claim.amount)} 지급을 기록했어요.`
                   : `${payMethodLabel[claim.payMethod]} ${money(claim.amount)} 결제를 기록했어요.`,

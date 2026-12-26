@@ -16,7 +16,8 @@ const findRefundAccount = vi.fn<(personId?: string | null, email?: string | null
 vi.mock("@/nut/lib/financeRepository", () => ({
   createClaim,
   findRefundAccount,
-  resolvePeriodId: vi.fn(async () => "2026-2h"),
+  // 청구서의 예산은 사용일의 반기다(보낸 날이 아니라).
+  periodIdOn: vi.fn(async (date: string) => (date < "2027-01-01" ? "2026-2h" : "2027-1h")),
 }));
 
 // Slack Web API 흉내: 토큰 "good"만 GH NUT 앱(A0C802VMHK2)이 발급받은 것으로 답한다.
