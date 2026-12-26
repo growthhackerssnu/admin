@@ -33,6 +33,7 @@ const db = {
       Object.assign(row, data);
     }),
   },
+  $queryRaw: vi.fn(async () => [{ v: "1" }]),
   company: { findMany: vi.fn(async () => []) },
   member: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => ({ id: "admin" })) },
   targetQuarter: { upsert: vi.fn(async ({ create }: { create: { year: number } }) => ({ id: create.year === 2027 ? "q-27-1" : "q-26-4" })) },

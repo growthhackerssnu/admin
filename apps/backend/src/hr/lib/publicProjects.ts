@@ -14,6 +14,7 @@
 import { z } from "zod";
 import data from "../data/publicProjects.json";
 import { prisma } from "@/lib/prisma";
+import { readSiteContent } from "@/lib/siteContent";
 
 // 홈페이지 상세 페이지 본문을 순서대로 줄인 형태.
 export type PublicBlock =
@@ -66,7 +67,7 @@ const CACHE_MS = 60_000;
 // fresh: 고쳐서 다시 저장하기 직전엔 캐시를 건너뛴다(다른 인스턴스에서 막 저장한 걸 덮지 않게).
 export async function loadPublicProjects(fresh = false): Promise<PublicProjectRecord[]> {
   if (!fresh && cached && Date.now() - cached.at < CACHE_MS) return cached.records;
-  const row = await prisma.prSiteContent.findUnique({ where: { key: STORE_KEY } });
+  const row = await readSiteContent(STORE_KEY);
   const records = Array.isArray(row?.data) ? (row.data as unknown as PublicProjectRecord[]) : fileProjects;
   cached = { at: Date.now(), records };
   return records;

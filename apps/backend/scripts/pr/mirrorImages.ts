@@ -1,9 +1,11 @@
 // 크리에이터링크(옛 ghsnu.com)·구글이 들고 있는 원본 이미지를 홈페이지 전용 공개 버킷 site-assets로 옮긴다.
 // mirrorSiteImages.ts(복제 페이지 HTML)와 importBoards.ts(공지·FAQ 본문)가 같이 쓴다.
-//   - 저장: site-assets/site/<원본 주소 해시>.<확장자>(버킷이 없으면 만든다). 원본 파일을 그대로 올린다.
+//   - 저장: site-assets/site/<원본 주소 해시>.<확장자>(버킷이 없으면 만든다). 150KB가 넘으면 긴 변 1600px로 줄여 올린다
+//     (사진 원본이 장당 5~7MB라 Supabase egress 한도를 넘긴 일이 있다, 2026-12).
 //   - 같은 주소는 같은 경로라 다시 돌려도 이미 올린 건 건너뛴다.
 //   - 이미지가 아닌 응답이나 받기 실패한 주소는 결과에서 빠진다(호출하는 쪽이 원래 주소를 그대로 둔다).
 import { createHash } from "node:crypto";
+import sharp from "sharp";
 import { getStorageAdminClient } from "@/hr/lib/profileImage";
 
 const BUCKET = "site-assets";
@@ -19,6 +21,17 @@ const EXT: Record<string, string> = {
   "image/x-icon": "ico",
   "image/vnd.microsoft.icon": "ico",
 };
+
+/** 큰 그림만 줄인다. 투명한 그림은 WebP, 아니면 JPEG. 움직이는 그림·SVG와 줄여도 별 차이 없는 그림은 그대로. */
+async function shrink(body: Buffer, type: string): Promise<{ body: Buffer; type: string }> {
+  if (body.length <= 150_000 || !["image/jpeg", "image/png", "image/webp"].includes(type)) return { body, type };
+  const meta = await sharp(body, { animated: true }).metadata();
+  if ((meta.pages ?? 1) > 1) return { body, type };
+  const resized = sharp(body).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true });
+  const transparent = meta.hasAlpha && !(await sharp(body).stats()).isOpaque;
+  const out = transparent ? await resized.webp({ quality: 82 }).toBuffer() : await resized.jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+  return out.length < body.length * 0.75 ? { body: out, type: transparent ? "image/webp" : "image/jpeg" } : { body, type };
+}
 
 /** 원본 주소 → 옮긴 공개 주소. dryRun이면 올리지 않고 이미 올라간 것만 돌려준다. */
 export async function mirrorImages(urls: Iterable<string>, { dryRun = false } = {}) {
@@ -56,11 +69,12 @@ export async function mirrorImages(urls: Iterable<string>, { dryRun = false } = 
         skipped++;
         continue;
       }
-      name = `${key}.${EXT[type] ?? "img"}`;
+      const image = await shrink(Buffer.from(await res.arrayBuffer()), type);
+      name = `${key}.${EXT[image.type] ?? "img"}`;
       const { error } = await storage.storage
         .from(BUCKET)
-        .upload(`${PREFIX}/${name}`, Buffer.from(await res.arrayBuffer()), {
-          contentType: type,
+        .upload(`${PREFIX}/${name}`, image.body, {
+          contentType: image.type,
           upsert: true,
           cacheControl: "31536000",
         });

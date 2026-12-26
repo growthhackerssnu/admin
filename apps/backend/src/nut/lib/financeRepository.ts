@@ -1,4 +1,5 @@
-import { Prisma, type PrismaClient } from "@/generated/prisma";
+import { versioned } from "@/lib/versionedCache";
+import { Prisma, type NutLedgerType, type PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { normalizeName } from "@/portal/lib/normalize";
 import { directoryIdForPage, directoryPeople, findPersonId, personFields, resolvePerson, type PersonView } from "./people";
@@ -56,6 +57,21 @@ export async function termPeriodId(db: DbClient = prisma) {
     select: { id: true },
   });
   return term?.id ?? resolvePeriodId(null, db);
+}
+
+// 지난 반기 거래의 (구분·항목·내용) 묶음, 최근 것부터 3000개. Prisma의 distinct는 다 받은 뒤 걸러 내므로 SQL로 묶고,
+// 장부가 바뀌었을 때만 다시 받는다(egress 절약).
+function readCategoryHints(db: DbClient, periodId: string) {
+  return versioned(
+    `nut:category-hints:${periodId}`,
+    async () =>
+      (await db.$queryRaw<{ v: string | null }[]>`
+        SELECT md5(string_agg(md5(ROW(e.type, e.bucket, e.detail, e.transaction_date)::text), '' ORDER BY e.id)) AS v
+        FROM nut.ledger_entries e WHERE e.period_id <> ${periodId}`)[0]?.v ?? "",
+    () => db.$queryRaw<{ type: NutLedgerType; bucket: string; detail: string }[]>`
+      SELECT e.type::text AS type, e.bucket, e.detail FROM nut.ledger_entries e WHERE e.period_id <> ${periodId}
+      GROUP BY e.type, e.bucket, e.detail ORDER BY max(e.transaction_date) DESC LIMIT 3000`,
+  );
 }
 
 const toNumber = (value: bigint | number | null | undefined) =>
@@ -1084,13 +1100,7 @@ export async function getFinanceOverview(
     ledger,
     // 내용(내역명)으로 항목을 추천하는 데 쓰는 지난 반기 기록. 거래를 적는 사람(편집 권한)에게만.
     categoryHints: viewer.canEdit
-      ? await db.nutLedgerEntry.findMany({
-          where: { periodId: { not: periodId } },
-          select: { type: true, bucket: true, detail: true },
-          distinct: ["type", "bucket", "detail"],
-          orderBy: { transactionDate: "desc" },
-          take: 3000,
-        })
+      ? await readCategoryHints(db, periodId)
       : [],
     ...accountingView(autoTeamBudgets(accountingSummaries, [...book.raw.values()], allValues), rawLedger, nodeNames, people),
     refundAccounts: refundAccounts.map((account) => {

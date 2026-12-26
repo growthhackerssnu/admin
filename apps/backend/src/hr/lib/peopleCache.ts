@@ -11,6 +11,7 @@
 // 첫 요청자가 약 100초를 기다렸는데(실측, worklog §39), 이 변경으로 그 문제
 // 자체가 사라졌다(worklog §40~41).
 import { prisma } from "@/lib/prisma";
+import { versioned } from "@/lib/versionedCache";
 import { CACHE_TTL_MS, memoryDelete, memoryGet, memorySet, singleFlight } from "./memoryCache";
 import {
   callNotionRateLimited,
@@ -92,17 +93,31 @@ export function invalidatePeople(...notionPageIds: string[]): void {
   memoryDelete("list", ...notionPageIds.map(dashedId));
 }
 
+// 명단 전체(300명 가까이)를 읽을 때마다 다시 받지 않게, DB가 계산한 지문이 바뀌었을 때만 받는다(egress 절약).
+const profilesVersion = async () =>
+  (await prisma.$queryRaw<{ v: string | null }[]>`SELECT md5(string_agg(md5(p::text), '' ORDER BY p.notion_page_id)) AS v FROM hr.profiles p`)[0]?.v ?? "";
+const readProfileSummaries = (): Promise<PersonSummary[]> =>
+  versioned("hr:profiles", profilesVersion, () =>
+    prisma.profile.findMany({ select: SUMMARY_SELECT, orderBy: [{ cohort: "asc" }, { name: "asc" }] }),
+  );
+/** 검색용 경력 글(사람 ID → 글). */
+export const getCareersTexts = (): Promise<Map<string, string>> =>
+  versioned("hr:careers", profilesVersion, async () => {
+    const rows = await prisma.profile.findMany({ select: { notionPageId: true, careersText: true } });
+    return new Map(rows.map((r) => [r.notionPageId, r.careersText]));
+  });
+
 /** fresh: 이 인스턴스 메모리(5분)를 건너뛰고 DB에서 읽는다 — 다른 Cloud Run 인스턴스에서 승인된 수정도 바로 보이게(홈페이지). */
 export async function getPeopleList({ fresh = false } = {}): Promise<PersonSummary[]> {
   if (fresh) {
-    const list = await prisma.profile.findMany({ select: SUMMARY_SELECT, orderBy: [{ cohort: "asc" }, { name: "asc" }] });
+    const list = await readProfileSummaries();
     if (list.length) return list;
   }
   const inMemory = memoryGet<PersonSummary[]>("list");
   if (inMemory) return inMemory;
 
   return singleFlight("list", async () => {
-    const list = await prisma.profile.findMany({ select: SUMMARY_SELECT, orderBy: [{ cohort: "asc" }, { name: "asc" }] });
+    const list = await readProfileSummaries();
     // 아직 importProfiles를 안 돌린 환경: 예전처럼 Notion에서 읽는다.
     if (list.length === 0) return (await readNotionPeople()).list;
     memorySet("list", list);

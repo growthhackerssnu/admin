@@ -1,7 +1,7 @@
 import { actorName } from "@/portal/lib/actor";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { readSiteContent } from "@/lib/siteContent";
 import { withApiHandler } from "@/nut/lib/apiHandler";
 import { getAuthenticatedMember } from "@/nut/lib/auth";
 import { ApiError, errorBody, successBody } from "@/nut/lib/errors";
@@ -27,7 +27,7 @@ import type { MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 async function publicBody(requestId: string, draft = false) {
   const row = draft
     ? await loadEditable().then((e) => ({ data: e.content, updatedAt: e.draft.updatedAt ?? e.published.updatedAt, records: e.publicProjects }))
-    : await prisma.prSiteContent.findUnique({ where: { key: HOME } }).then((r) => r && { ...r, records: undefined });
+    : await readSiteContent(HOME).then((r) => r && { ...r, records: undefined });
   const settings = settingsFrom(row?.data);
   // Notion이 잠깐 안 돼도 홈페이지 글은 보여준다.
   const lists = await getSiteLists(settings, row?.records).catch((error) => {

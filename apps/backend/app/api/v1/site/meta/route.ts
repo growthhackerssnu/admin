@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { readSiteContent } from "@/lib/siteContent";
 import { withPublicApiHandler } from "@/hr/lib/apiHandler";
 import { ApiError, successBody } from "@/hr/lib/errors";
 import { getSiteLists, settingsFrom } from "@/pr/site";
@@ -17,13 +17,13 @@ export const GET = withPublicApiHandler(async (req, { requestId }) => {
   const page = req.nextUrl.searchParams.get("page");
   const id = req.nextUrl.searchParams.get("id") ?? "";
   if (page === "FAQ") {
-    const row = await prisma.prSiteContent.findUnique({ where: { key: "home" } });
+    const row = await readSiteContent("home");
     const faq = faqEntries(sanitizeBoards((row?.data as { boards?: unknown } | null)?.boards).faq);
     return { body: successBody({ faq }, requestId), headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400" } };
   }
   if (!id || !["member-view", "project-view", "ANNOUNCEMENT"].includes(page ?? ""))
     throw new ApiError("VALIDATION_ERROR", "page와 id가 필요합니다.");
-  const row = await prisma.prSiteContent.findUnique({ where: { key: "home" } });
+  const row = await readSiteContent("home");
   let meta = null;
   if (page === "ANNOUNCEMENT") {
     const item = sanitizeBoards((row?.data as { boards?: unknown } | null)?.boards).announcements.find((a) => a.id === id);

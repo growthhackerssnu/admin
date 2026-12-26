@@ -6,6 +6,7 @@
 //              맞추고, 없으면 대상(미팅 잡힘·논의 중 이상·인바운드/소개)일 때 행을 만든다. 실패는 notion_sync_error에 남긴다.
 //
 // 노션 키: NOTION_DH_PIPELINE_API_KEY(없으면 NOTION_API_KEY). DB: NOTION_DH_PIPELINE_DATABASE_ID(기본값은 대외협력팀의 DB).
+import { versioned } from "@/lib/versionedCache";
 import { Client } from "@notionhq/client";
 import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { inngest } from "@/dh/inngest/client";
@@ -404,9 +405,22 @@ export async function defaultActorId(db: Db): Promise<string> {
   return lead.id;
 }
 
+// 기업 5천여 곳의 이름표. 10분마다 통째로 받지 않게, DB가 계산한 지문이 바뀌었을 때만 받는다(egress 절약).
+// 지문은 내용 전체로 만든다 — 하나라도 옛 이름표면 같은 기업을 또 만들 수 있다.
+async function readCompanyNames(db: Db) {
+  const rows = await versioned(
+    "dh:company-names",
+    async () =>
+      (await db.$queryRaw<{ v: string | null }[]>`
+        SELECT md5(string_agg(md5(ROW(c.id, c.name, c.aliases)::text), '' ORDER BY c.id)) AS v FROM dh.companies c`)[0]?.v ?? "",
+    () => db.company.findMany({ select: { id: true, name: true, aliases: true } }),
+  );
+  return [...rows]; // 동기화가 새 기업을 덧붙이므로 복사본을 준다
+}
+
 export async function buildContext(db: Db, opts: { actorId?: string; offline?: boolean } = {}): Promise<SyncContext> {
   const [companies, members, actorId] = await Promise.all([
-    db.company.findMany({ select: { id: true, name: true, aliases: true } }),
+    readCompanyNames(db),
     db.member.findMany({ where: { active: true }, select: { id: true, email: true, displayName: true } }),
     opts.actorId ?? defaultActorId(db),
   ]);
