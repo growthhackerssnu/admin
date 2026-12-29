@@ -6,6 +6,8 @@ export type Folder = {
   read(path: string): Promise<string | null>;
   write(path: string, data: string | Blob): Promise<void>;
   exists(path: string): Promise<boolean>;
+  /** 폴더 바로 아래 파일 이름들. 폴더가 없으면 빈 배열. */
+  list(path: string): Promise<string[]>;
   remove?(path: string): Promise<void>;
 };
 
@@ -129,6 +131,19 @@ export function fsFolder(root: FileSystemDirectoryHandle): Folder {
     readBlob,
     read: async (path) => (await readBlob(path))?.text() ?? null,
     exists: async (path) => (await readBlob(path)) !== null,
+    async list(path) {
+      const names: string[] = [];
+      try {
+        // TS의 DOM 타입에 아직 없을 수 있는 비동기 목록.
+        const handle = (await dir(path.split("/"), false)) as FileSystemDirectoryHandle & {
+          values(): AsyncIterable<FileSystemHandle>;
+        };
+        for await (const entry of handle.values()) if (entry.kind === "file") names.push(entry.name);
+      } catch {
+        // 없는 폴더
+      }
+      return names;
+    },
     async write(path, data) {
       const writable = await (await file(path, true)).createWritable();
       await writable.write(data);
@@ -169,6 +184,11 @@ export function memoryFolder(
           : value.text();
     },
     exists: async (path) => files.has(path),
+    list: async (path) =>
+      [...files.keys()]
+        .filter((key) => key.startsWith(`${path}/`))
+        .map((key) => key.slice(path.length + 1))
+        .filter((name) => !name.includes("/")),
     write: async (path, data) => void files.set(path, data),
     remove: async (path) => void files.delete(path),
   };

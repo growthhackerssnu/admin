@@ -202,13 +202,21 @@ export async function runExport({
     string,
     string
   >;
-  const emojiMap: Record<string, string> = {};
+  // 슬랙에서 지운 이모지도 옛 메시지에 계속 보이게, 지난 백업의 목록에 지금 목록을 덮어 합친다.
+  const emojiMap: Record<string, string> =
+    (await readJson<Record<string, string>>(folder, "emoji.json")) ?? {};
   for (const [name, url] of Object.entries(emoji)) {
     if (url.startsWith("alias:")) emojiMap[name] = url;
     else {
       emojiMap[name] = `emoji/${safeName(name)}.${extension(url, "png")}`;
       await saveFile(emojiMap[name], url);
     }
+  }
+  // 예전 백업은 지운 이모지를 목록에서 뺐다. 그림이 남아 있으면 파일 이름으로 되살린다.
+  const known = new Set(Object.keys(emojiMap).map(safeName));
+  for (const file of await folder.list("emoji")) {
+    const name = file.replace(/\.\w{2,5}$/, "");
+    if (!known.has(name)) emojiMap[name] = `emoji/${file}`;
   }
   await writeJson(folder, "emoji.json", emojiMap);
 

@@ -228,6 +228,26 @@ describe("runExport", () => {
     expect(folder.files.has("usergroups.json")).toBe(false);
   });
 
+  it("keeps emoji deleted from Slack, and recovers ones an older backup dropped from the list", async () => {
+    const folder = memoryFolder(
+      new Map<string, string | Blob>([
+        ["emoji.json", JSON.stringify({ gone: "emoji/gone.png", bye: "alias:gone", yay: "emoji/yay.png" })],
+        ["emoji/gone.png", "g"],
+        ["emoji/yay.png", "y"],
+        ["emoji/멍--미영.png", "m"],
+      ]),
+    );
+    const { client } = fakeSlack({ history: { C1: [{ ts: july, text: "a" }] } });
+    await runExport({ client, folder, download });
+    expect(await readJson(folder, "emoji.json")).toEqual({
+      gone: "emoji/gone.png",
+      bye: "alias:gone",
+      "멍--미영": "emoji/멍--미영.png",
+      party: "emoji/party.gif",
+      yay: "alias:party", // 지금 슬랙에 있는 이름은 지금 것이 이긴다
+    });
+  });
+
   it("resumes an interrupted run without refetching finished conversations", async () => {
     const folder = memoryFolder();
     const interrupted: Manifest = {
