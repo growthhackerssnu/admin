@@ -45,7 +45,7 @@ export const features: EditorFeatures = {
   marks: ["bold", "italic", "underline", "strike", "code", "link", "color"],
   nesting: true,
   hardBreak: true,
-  headingLevels: 3,
+  headingLevels: 4,
   headingTag: 2, // 읽기 화면처럼 제목1 → h2
   imageCaption: true,
   mentions: true,

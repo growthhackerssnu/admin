@@ -516,7 +516,7 @@ async function notionText(blockId: string, depth: number): Promise<string> {
       const b = raw as unknown as Block;
       const data = b[b.type] as { rich_text?: { plain_text: string }[]; title?: string; checked?: boolean } | undefined;
       const t = data?.rich_text?.map((r) => r.plain_text).join("") ?? (b.type === "child_page" ? `[하위 페이지] ${data?.title ?? ""} (${b.id})` : "");
-      const prefix = { heading_1: "# ", heading_2: "## ", heading_3: "### ", bulleted_list_item: "- ", numbered_list_item: "1. ", to_do: data?.checked ? "[x] " : "[ ] ", quote: "> " }[b.type] ?? "";
+      const prefix = { heading_1: "# ", heading_2: "## ", heading_3: "### ", heading_4: "#### ", bulleted_list_item: "- ", numbered_list_item: "1. ", to_do: data?.checked ? "[x] " : "[ ] ", quote: "> " }[b.type] ?? "";
       if (t) lines.push("  ".repeat(depth) + prefix + t);
       if (b.has_children && depth < 2 && b.type !== "child_page" && b.type !== "child_database") lines.push(await notionText(b.id, depth + 1));
     }

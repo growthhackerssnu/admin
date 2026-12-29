@@ -56,7 +56,7 @@ export const isKept = (u: EditUnit): u is KeptUnit => "kept" in u;
 export class BodyEditError extends Error {}
 
 const TEXT_TYPES = new Set([
-  "paragraph", "heading_1", "heading_2", "heading_3", "bulleted_list_item", "numbered_list_item", "to_do", "toggle", "quote", "callout",
+  "paragraph", "heading_1", "heading_2", "heading_3", "heading_4", "bulleted_list_item", "numbered_list_item", "to_do", "toggle", "quote", "callout",
 ]);
 const EDITABLE = new Set([...TEXT_TYPES, "code", "divider", "image", "table", "table_row", "column_list", "column"]);
 // 하위 블록을 가질 수 있는 종류(제목은 토글 제목일 때만).

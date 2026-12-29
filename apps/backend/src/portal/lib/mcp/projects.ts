@@ -19,7 +19,7 @@ export function blocksToText(blocks: WhitepaperBlock[], depth = 0): string {
   const pad = "  ".repeat(depth);
   for (const b of blocks) {
     const t = spans(b.richText);
-    const prefix = { heading_1: "# ", heading_2: "## ", heading_3: "### ", bulleted_list_item: "- ", numbered_list_item: "1. ", to_do: b.checked ? "[x] " : "[ ] ", quote: "> ", callout: "> " }[b.type] ?? "";
+    const prefix = { heading_1: "# ", heading_2: "## ", heading_3: "### ", heading_4: "#### ", bulleted_list_item: "- ", numbered_list_item: "1. ", to_do: b.checked ? "[x] " : "[ ] ", quote: "> ", callout: "> " }[b.type] ?? "";
     if (b.type === "table" && b.rows) out.push(...b.rows.map((row) => pad + "| " + row.map((cell) => spans(cell)).join(" | ") + " |"));
     else if (b.type === "code") out.push(pad + "```\n" + t + "\n```");
     else if (t) out.push(pad + prefix + t);
