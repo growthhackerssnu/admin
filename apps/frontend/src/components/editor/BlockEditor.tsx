@@ -328,7 +328,7 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
     const levels = f.headingLevels ?? 3;
     const items: (SlashItem | false)[] = [
       { label: "텍스트", words: "text paragraph 문단 본문 글", run: set("paragraph") },
-      ...[1, 2, 3].filter((l) => has("heading") && l <= levels).map((l) => ({ label: `제목 ${l}`, hint: "#".repeat(l), words: `h${l} heading 제목${l} 제목`, run: set("heading", { level: l }) })),
+      ...[1, 2, 3, 4].filter((l) => has("heading") && l <= levels).map((l) => ({ label: `제목 ${l}`, hint: "#".repeat(l), words: `h${l} heading 제목${l} 제목`, run: set("heading", { level: l }) })),
       has("bullet") && { label: "글머리 목록", hint: "-", words: "bullet list ul 목록 글머리", run: set("bullet") },
       has("numbered") && { label: "번호 목록", hint: "1.", words: "numbered list ol 번호 목록", run: set("numbered") },
       has("todo") && { label: "할 일", hint: "[]", words: "todo checkbox 할일 체크", run: set("todo") },

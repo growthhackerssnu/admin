@@ -56,6 +56,10 @@ const units: EditUnit[] = [
 ];
 
 describe("whitepaperDoc", () => {
+  it("keeps heading 4 toggles editable and unchanged", () => {
+    const h4: EditUnit[] = [{ id: "h4", type: "heading_4", richText: [s("To. 나림")], toggleable: true, children: [{ id: "h41", type: "paragraph", richText: [s("편지")] }] }];
+    expect(fromDoc(toDoc(h4))).toEqual(h4);
+  });
   it("round-trips nested Notion blocks, marks, mentions, tables and columns unchanged", () => {
     expect(fromDoc(toDoc(units))).toEqual(units);
   });
