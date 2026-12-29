@@ -477,7 +477,8 @@ export async function writeBody(ops: WriteOp[]): Promise<void> {
     if (op.kind === "append") await appendTree(op.parent, op.after, op.blocks);
     else if (op.kind === "update")
       await callNotionRateLimited(() =>
-        notion.blocks.update({ block_id: op.id, [op.type]: op.body } as Parameters<typeof notion.blocks.update>[0]),
+        // SDK 2.3의 blocks.update는 모르는 종류(heading_4)를 오류 없이 빼고 보내서 저장되지 않는다. 그대로 보내는 request를 쓴다.
+        notion.request({ path: `blocks/${op.id}`, method: "patch", body: { [op.type]: op.body } }),
       );
   }
   for (const op of ops) if (op.kind === "delete") await callNotionRateLimited(() => notion.blocks.delete({ block_id: op.id }));

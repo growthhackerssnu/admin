@@ -27,7 +27,7 @@ vi.mock("@/hr/lib/whitepapers", async (importOriginal) => ({
 }));
 vi.mock("@/hr/lib/notion", () => ({
   callNotionRateLimited: (fn: () => unknown) => fn(),
-  getNotionClient: () => ({ blocks: { children: { append: mocks.append }, update: mocks.update, delete: mocks.del } }),
+  getNotionClient: () => ({ blocks: { children: { append: mocks.append }, delete: mocks.del }, request: mocks.update }),
 }));
 
 import { planBodyWrite, readBody, revisionOf, toSpans, writeBody, type EditBlock, type EditUnit, type WriteOp } from "./whitepaperBody";
@@ -177,6 +177,23 @@ describe("Notion 호출", () => {
   });
 });
 
+describe("설치된 Notion SDK", () => {
+  it("sends heading_4 updates instead of silently dropping them", async () => {
+    const { Client } = await import("@notionhq/client");
+    const sent: { url: string; body: unknown }[] = [];
+    const real = new Client({
+      auth: "t",
+      fetch: (async (url: string, init: { body: string }) => {
+        sent.push({ url, body: JSON.parse(init.body) });
+        return { ok: true, status: 200, text: async () => "{}" };
+      }) as never,
+    });
+    mocks.update.mockImplementationOnce((args) => real.request(args));
+    await writeBody([{ kind: "update", id: "h", type: "heading_4", body: { rich_text: [] } }]);
+    expect(sent).toEqual([{ url: "https://api.notion.com/v1/blocks/h", body: { heading_4: { rich_text: [] } } }]);
+  });
+});
+
 describe("GET·PUT /whitepapers/:id/body", () => {
   const params = { params: { notionPageId: "np-1" } };
   const put = (body: unknown) =>
@@ -200,7 +217,7 @@ describe("GET·PUT /whitepapers/:id/body", () => {
     expect(await put({ base: revision, units })).toMatchObject({ body: { data: { changed: 0 } } });
     expect(mocks.update).not.toHaveBeenCalled();
     await put({ base: revision, units: [{ id: "a", type: "paragraph", richText: [{ text: "새 글" }] }] });
-    expect(mocks.update).toHaveBeenCalledWith({ block_id: "a", paragraph: expect.objectContaining({ rich_text: [expect.objectContaining({ text: { content: "새 글", link: null } })] }) });
+    expect(mocks.update).toHaveBeenCalledWith({ path: "blocks/a", method: "patch", body: { paragraph: expect.objectContaining({ rich_text: [expect.objectContaining({ text: { content: "새 글", link: null } })] }) } });
     expect(mocks.invalidate).toHaveBeenCalledTimes(2);
   });
 
