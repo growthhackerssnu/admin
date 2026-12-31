@@ -19,6 +19,7 @@ import type {
   ContractType,
   FinanceOverview,
   LedgerEntry,
+  PartTiming,
   ProjectContract,
   ProjectSuggestion,
 } from "../types";
@@ -178,9 +179,10 @@ export function apartParts(contract: ProjectContract): string[] {
   const parts = [
     ["부가세", contract.vat, contract.vatTiming],
     ["인건비", contract.payout, contract.payrollTiming],
+    ["원천세", contract.withholding, contract.withholdingTiming],
   ] as const;
   return parts.flatMap(([label, amount, timing]) => {
-    if (!amount || !timing?.quarter || timing.source === "receipt") return [];
+    if (!amount || !timing?.quarter || timing.source === "receipt" || timing.source === "payroll") return [];
     const same = contract.receiptQuarter ? timing.quarter === contract.receiptQuarter : timing.periodId === contract.receiptPeriodId;
     return same ? [] : [`${label} ${quarterLabel(timing.quarter)}`];
   });
@@ -465,23 +467,44 @@ export function ReceiptControl({
   );
 }
 
+// 분기 메뉴의 값. 이미 지급한 돈은 분기만(지급한 분기를 고르면 자동으로 되돌아간다), 아니면 맨 위에 '대금과 같이'·'인건비와 같이'(AUTO).
+const AUTO = "auto";
+export function timingChoices(timing: PartTiming, fromPeriodId: string) {
+  const quarters = quarterOptions(fromPeriodId, timing.quarter);
+  const paid = timing.paidQuarter ?? (timing.source === "paid" ? timing.quarter : undefined);
+  if (!paid) return { values: [AUTO, ...quarters], current: timing.source === "set" ? timing.quarter! : AUTO, auto: AUTO };
+  return { values: quarters.includes(paid) ? quarters : [...quarters, paid].sort(), current: timing.quarter!, auto: paid };
+}
+
 // 부가세·인건비가 나가는 분기 칩. 누르면 분기 메뉴(입금 칸과 같은 모양). 따로 정하지 않으면 '대금과 같이' 움직인다.
-// 편집 칸과 예산 탭의 부가세·인건비·원천징수세 프로젝트 줄이 같이 쓴다. 원천징수세는 인건비 분기를 따른다
-// (withholding: 인건비를 줬어도 원천세는 아직 안 냈을 수 있어 '지급함' 대신 분기만 적는다).
-export function TimingControl({ contract, part, withholding = false }: { contract: ProjectContract; part: "vat" | "payroll"; withholding?: boolean }) {
+// 편집 칸과 예산 탭의 부가세·인건비·원천징수세 프로젝트 줄이 같이 쓴다. 다 냈으면 입금 칸처럼 잠긴다.
+export type TimingPart = "vat" | "payroll" | "withholding";
+const partOf = (contract: ProjectContract, part: TimingPart) =>
+  ({
+    vat: { label: "부가세", timing: contract.vatTiming, key: "vatQuarter", follow: "대금과 같이" },
+    payroll: { label: "인건비", timing: contract.payrollTiming, key: "payoutQuarter", follow: "대금과 같이" },
+    withholding: { label: "원천세", timing: contract.withholdingTiming, key: "withholdingQuarter", follow: "인건비와 같이" },
+  })[part];
+export function TimingControl({ contract, part }: { contract: ProjectContract; part: TimingPart }) {
   const { data, run } = useNut();
   const [open, setOpen] = useState(false);
-  const label = part === "vat" ? "부가세" : "인건비";
-  const timing = part === "vat" ? contract.vatTiming : contract.payrollTiming;
+  const { label, timing, key, follow } = partOf(contract, part);
   if (!timing) return null;
   // 따로 정하지 않았을 때: 이은 지급 거래가 있으면 그 분기, 없으면 대금과 같이.
-  const AUTO = "auto";
+  const { values, current, auto } = timingChoices(timing, contract.periodId);
   const chosen = timing.source === "set" ? (timing.quarter ?? null) : null;
-  const current = chosen ?? AUTO;
   const paid = timing.source === "paid" && timing.quarter;
-  const text = paid ? `${withholding ? "" : "지급함 · "}${quarterLabel(paid)}` : chosen ? quarterLabel(chosen) : "대금과 같이";
+  const text = paid ? `${timing.settled ? "지급함" : "일부 지급"} · ${quarterLabel(paid)}` : chosen ? quarterLabel(chosen) : follow;
+  const chip = <span className={`nut-receipt-chip nut-receipt-chip--${timing.settled ? "done" : chosen ? "now" : "next"}`}>{text}</span>;
+  if (timing.settled)
+    return (
+      <span className="nut-receipt-lock" title="다 낸 돈이라 지급한 거래의 분기로 정해져요.">
+        {chip}
+        <Lock size={12} aria-label="잠김" />
+      </span>
+    );
   const save = (quarter: string | null) =>
-    contractApi.setTiming(data.period.id, contract.id, part === "vat" ? { vatQuarter: quarter } : { payoutQuarter: quarter });
+    contractApi.setTiming(data.period.id, contract.id, { [key]: quarter });
   const name = nameOf(contract);
   return (
     <InlineCell
@@ -492,18 +515,15 @@ export function TimingControl({ contract, part, withholding = false }: { contrac
       content={
         <InlineMenu
           current={current}
-          items={[AUTO, ...quarterOptions(contract.periodId, timing.quarter)].map((value) => ({
-            value,
-            label: value === AUTO ? (paid ? text : "대금과 같이") : quarterLabel(value),
-          }))}
+          items={values.map((value) => ({ value, label: value === AUTO ? follow : quarterLabel(value) }))}
           onPick={(value) => {
             setOpen(false);
             if (value === current) return;
-            const quarter = value === AUTO ? null : value;
+            const quarter = value === auto ? null : value;
             // 다른 반기로 옮기면 예산 탭에서는 줄이 사라지므로 바로 되돌릴 수 있게 한다.
             void run(
               () => save(quarter),
-              undoToast(`${name} · ${label} ${quarter ? quarterLabel(quarter) : "자동"}`, () =>
+              undoToast(`${name} · ${label} ${value === AUTO ? follow : quarterLabel(value)}`, () =>
                 void run(() => save(chosen), `${name}${objectParticle(name)} 원래대로 되돌렸어요.`),
               ),
             );
@@ -511,14 +531,14 @@ export function TimingControl({ contract, part, withholding = false }: { contrac
         />
       }
     >
-      <span className={`nut-receipt-chip nut-receipt-chip--${paid && !withholding ? "done" : chosen ? "now" : "next"}`}>{text}</span>
+      {chip}
       {data.viewer.canEdit && <ChevronDown size={12} aria-hidden className="nut-receipt-caret" />}
     </InlineCell>
   );
 }
 
-function TimingField({ contract, part }: { contract: ProjectContract; part: "vat" | "payroll" }) {
-  const label = part === "vat" ? "부가세" : "인건비";
+function TimingField({ contract, part }: { contract: ProjectContract; part: TimingPart }) {
+  const { label } = partOf(contract, part);
   return (
     <div className="nut-receipt" role="group" aria-label={label}>
       <span className="nut-receipt__label">{label}</span>
@@ -1186,6 +1206,7 @@ function FinanceForm({
           <>
             {contract.vat > 0 && <TimingField contract={contract} part="vat" />}
             {contract.payout > 0 && <TimingField contract={contract} part="payroll" />}
+            {contract.withholding > 0 && <TimingField contract={contract} part="withholding" />}
           </>
         )}
         </div>

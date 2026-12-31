@@ -237,8 +237,8 @@ export const contractApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ periodId, id, receiptPeriodId: target, receiptQuarter: quarter, receivedOn }),
     }),
-  // 부가세·인건비가 나가는 분기. null이면 대금과 같이.
-  setTiming: (periodId: string, id: string, parts: { vatQuarter?: string | null; payoutQuarter?: string | null }) =>
+  // 부가세·인건비·원천세가 나가는 분기. null이면 따라간다(원천세는 인건비, 나머지는 대금).
+  setTiming: (periodId: string, id: string, parts: { vatQuarter?: string | null; payoutQuarter?: string | null; withholdingQuarter?: string | null }) =>
     request<FinanceOverview>("/api/v1/finance/contracts/timing", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

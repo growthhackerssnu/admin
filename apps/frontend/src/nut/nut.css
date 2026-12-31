@@ -2075,6 +2075,8 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
   align-items: center;
   gap: 8px;
 }
+.nut-income-project { flex-wrap: wrap; }
+.nut-income-project .nut-card-chip { align-self: center; }
 .nut-income-project .nut-income-thumb {
   width: 40px;
   flex: 0 0 40px;
