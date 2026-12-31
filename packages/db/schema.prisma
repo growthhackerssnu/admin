@@ -2283,6 +2283,11 @@ model NutProjectContract {
   // 입금 반기(nut.finance_periods.id). 비우면 규칙: 방학은 같은 반기, 정규·사이드는 다음 반기에 들어온다.
   // '이번 반기에 미리 입금됨'이면 계약의 반기를 적는다. 이은 입금 거래가 있으면 그 거래의 반기가 이긴다.
   receiptPeriodId String?   @map("receipt_period_id")
+  // 대금·부가세·인건비가 오가는 분기("2027-1q"). 서로 다를 수 있어 따로 정한다. 비우면 대금은 반기(위)만, 부가세·인건비는
+  // 이은 지급 거래의 분기, 그것도 없으면 대금과 같이. receipt_quarter를 적을 때 receipt_period_id도 그 분기의 반기로 적는다.
+  receiptQuarter  String?   @map("receipt_quarter")
+  vatQuarter      String?   @map("vat_quarter")
+  payoutQuarter   String?   @map("payout_quarter")
   // 실제 입금일(미리 입금됨). 청구 일정이 없으면 이 날이 공급시기라 부가세 과세기간이 여기서 정해진다.
   receivedOn      DateTime? @map("received_on") @db.Date
   // 내부 프로젝트(학회 자체 프로젝트): 받는 돈이 없다. 수입·부가세·원천세 계산에서 빠지고 화면은 '내부 프로젝트 · 받는 돈 없음'.

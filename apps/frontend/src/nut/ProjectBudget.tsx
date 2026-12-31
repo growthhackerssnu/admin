@@ -82,7 +82,7 @@ function Budget({ notionPageId }: { notionPageId: string }) {
   );
   const setReceipt = (target: ProjectContract, choice: ReceiptChoice, date?: string) => {
     const request = receiptRequest(choice, data.period.id, data.period, date);
-    void run(() => contractApi.moveReceipt(data.period.id, target.id, request.target, request.receivedOn), "입금 상태를 바꿨어요.");
+    void run(() => contractApi.moveReceipt(data.period.id, target.id, request), "입금 상태를 바꿨어요.");
   };
   const row: Row = {
     key: project.id,

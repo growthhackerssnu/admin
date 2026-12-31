@@ -1844,6 +1844,9 @@ body.nut-dragging * {
   gap: 4px;
   margin: -4px -6px;
 }
+.nut-receipt__now .nut-receipt-caret {
+  flex: none;
+}
 .nut-receipt-caret {
   color: var(--nut-muted);
 }
@@ -1904,6 +1907,13 @@ body.nut-dragging * {
   flex-direction: column;
   gap: var(--ds-space-3);
   margin: 0;
+}
+/* 입금·부가세·인건비의 때를 한 줄에 나란히(폰에서는 자리가 모자라면 다음 줄로). */
+.nut-receipt-row {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3) var(--ds-space-8);
 }
 .nut-receipt__label {
   font-size: var(--ds-type-caption);

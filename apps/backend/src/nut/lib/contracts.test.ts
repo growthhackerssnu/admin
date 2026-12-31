@@ -161,8 +161,8 @@ describe("입금 반기 옮기기", () => {
     expect(() => receiptTarget(side, true, "2026-2h")).toThrow(/이은 입금 거래/);
     expect(() => receiptTarget({ ...side, internal: true }, false, "2026-2h")).toThrow(/내부/);
     expect(() => receiptTarget({ ...side, status: "cancelled" }, false, "2026-2h")).toThrow(/취소/);
-    expect(() => receiptTarget(side, false, "2027-2h")).toThrow(/다음 반기로만/);
-    expect(() => receiptTarget(side, false, "2026-1h")).toThrow(/다음 반기로만/);
+    expect(receiptTarget(side, false, "2027-2h")).toBe("2027-2h");
+    expect(() => receiptTarget(side, false, "2026-1h")).toThrow(/앞으로는/);
   });
 });
 
