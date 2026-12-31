@@ -791,7 +791,7 @@ export function PublicProjectFields({
             </div>
           </div>
           <label className="pr-field">
-            <span>목록 이름 (분기·기업명으로 자동으로 채워져요)</span>
+            <span>목록 이름</span>
             <Input
               placeholder="예: 26-2Q | 더브이씨"
               value={record.label}
@@ -799,7 +799,7 @@ export function PublicProjectFields({
             />
           </label>
           <label className="pr-field pi-basics__wide">
-            <span>한 줄 제목 (필수 · 홈페이지 카드와 상세 맨 위에 크게 보여요 · 줄을 바꾸면 여러 줄 제목)</span>
+            <span>한 줄 제목</span>
             <Textarea
               rows={1}
               className="min-h-9"
@@ -809,7 +809,7 @@ export function PublicProjectFields({
             />
           </label>
           <div className="pr-field pi-basics__wide">
-            <span>썸네일 (기업 로고 · 예: 더브이씨 로고)</span>
+            <span>썸네일</span>
             <ThumbnailPicker record={record} onChange={onChange} canUpload={canUpload} />
           </div>
         </div>
@@ -862,7 +862,7 @@ export function PublicProjectFields({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button block type="dashed" className="border-dashed">
-            + 구역 추가 (주제별 세부 프로세스·프로젝트별 성과·참고문헌·직접 입력)
+            + 구역 추가
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">

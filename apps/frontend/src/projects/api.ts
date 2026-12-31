@@ -287,8 +287,19 @@ export interface WhitepaperBody {
   units: EditUnit[];
 }
 
+// 백서를 보는 동안 미리 받아 둔 본문. 오래된 것은 그 사이 Notion에서 바뀌었을 수 있어 다시 받는다.
+const BODY_FRESH_MS = 60_000;
+let body: { notionPageId: string; at: number; data: Promise<WhitepaperBody> } | null = null;
+
 export function getWhitepaperBody(notionPageId: string): Promise<WhitepaperBody> {
-  return request(`/api/v1/whitepapers/${notionPageId}/body`);
+  if (body?.notionPageId === notionPageId && Date.now() - body.at < BODY_FRESH_MS) return body.data;
+  const next = { notionPageId, at: Date.now(), data: request<WhitepaperBody>(`/api/v1/whitepapers/${notionPageId}/body`) };
+  body = next;
+  next.data.then(
+    () => (next.at = Date.now()),
+    () => body === next && (body = null),
+  );
+  return next.data;
 }
 
 export async function saveWhitepaperBody(
@@ -297,6 +308,7 @@ export async function saveWhitepaperBody(
   base: string,
   units: EditUnit[],
 ): Promise<void> {
+  body = null; // 저장했거나 거절당했으면 받아 둔 본문은 낡은 것이다.
   await request(`/api/v1/whitepapers/${notionPageId}/body`, {
     method: "PUT",
     body: JSON.stringify({ base, units }),

@@ -155,22 +155,23 @@
 
 .notion-toggle {
   margin: 0 0 var(--ds-space-2);
-  padding: var(--ds-space-2) var(--ds-space-3);
   border-radius: var(--radius);
   border: 1px solid var(--color-border);
 }
+/* 상자 어디를 눌러도 펼쳐지게 여백은 제목 줄이 갖는다 */
 .notion-toggle > summary {
+  padding: var(--ds-space-2) var(--ds-space-3);
   cursor: pointer;
   font-weight: 600;
 }
 .notion-toggle > summary::marker {
   color: var(--ds-brand-500);
 }
-.notion-toggle[open] > summary {
-  margin-bottom: var(--ds-space-2);
+.notion-toggle[open] {
+  padding-bottom: var(--ds-space-2);
 }
 .notion-toggle > :not(summary) {
-  padding-left: var(--ds-space-4);
+  margin-inline: calc(var(--ds-space-3) + var(--ds-space-4)) var(--ds-space-3);
 }
 
 .notion-code {
@@ -185,6 +186,24 @@
   background: none;
   color: inherit;
   padding: 0;
+}
+
+/* 머메이드 다이어그램: 본문 폭에 맞추고, 폰에서는 읽을 수 있는 크기로 두고 옆으로 민다 */
+.notion-mermaid {
+  margin: 0 0 var(--ds-space-4);
+  overflow-x: auto;
+  line-height: 1.5;
+}
+.notion-mermaid svg {
+  display: block;
+  min-width: min(calc(var(--mermaid-width) * 0.7), 760px);
+  height: auto;
+  margin: 0 auto;
+}
+/* 본문의 문단 간격·줄바꿈이 다이어그램 글자에 끼어들지 않게 */
+.notion-mermaid p {
+  margin: 0;
+  white-space: inherit;
 }
 
 /* 본문보다 좁은 이미지(차트·로고)는 가운데에 둔다 */

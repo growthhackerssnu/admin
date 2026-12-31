@@ -375,7 +375,7 @@ export async function archiveProjectPage(pageId: string): Promise<void> {
 // 수정 권한 판단과 쓰기 전 확인용. Projects DB의 페이지가 아니면 null.
 export async function readProjectPage(
   pageId: string,
-): Promise<{ id: string; name: string; pmIds: string[]; memberIds: string[]; companyIds: string[] } | null> {
+): Promise<{ id: string; name: string; pmIds: string[]; memberIds: string[]; companyIds: string[]; lastEditedTime: string | null } | null> {
   const notion = getNotionClient();
   const page = await callNotionRateLimited(() => notion.pages.retrieve({ page_id: pageId })).catch((err: unknown) => {
     if ((err as { code?: string })?.code === "object_not_found") return null;
@@ -392,5 +392,6 @@ export async function readProjectPage(
     pmIds: ids(props[PROPERTY.pm]),
     memberIds: ids(props[PROPERTY.members]),
     companyIds: ids(props[(await getProjectsSchema()).companyLink?.relation ?? "기업"]),
+    lastEditedTime: "last_edited_time" in page ? page.last_edited_time : null,
   };
 }

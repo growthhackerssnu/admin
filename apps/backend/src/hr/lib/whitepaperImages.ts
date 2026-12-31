@@ -107,6 +107,6 @@ export async function signWhitepaperImages<T extends BlockLike>(blocks: T[]): Pr
   return copy;
 }
 
-function isNotionSigned(url: string | null | undefined): boolean {
+export function isNotionSigned(url: string | null | undefined): boolean {
   return Boolean(url && /X-Amz-|secure\.notion-static|prod-files-secure/.test(url));
 }
