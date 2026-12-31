@@ -444,8 +444,14 @@
         var isList = block.type === "text" && !block.quote && (block.list || BULLET.test(block.text));
         if (listOpen && !isList) { out.push("</ul>"); listOpen = false; }
         if (block.type === "heading") return out.push("<h2>" + escapeHtml(block.text) + "</h2>");
-        if (block.type === "image")
-          return out.push('<figure><img src="' + escapeHtml(block.url) + '" alt="" loading="lazy"></figure>');
+        if (block.type === "image") {
+          // 주소 끝 "#w=50"(작게)·"#w=75"(보통)은 관리자 공개 소개 편집기가 붙이는 크기, "&a=left|right"는 정렬(없으면 가운데).
+          // 크기 표시가 없으면 꽉 차게.
+          var size = /#w=(50|75)(?:&a=(left|right))?$/.exec(block.url);
+          var src = size ? block.url.slice(0, size.index) : block.url;
+          var cls = size ? "ghs-w" + size[1] + (size[2] ? " ghs-" + size[2] : "") : "";
+          return out.push("<figure" + (cls ? ' class="' + cls + '"' : "") + '><img src="' + escapeHtml(src) + '" alt="" loading="lazy"></figure>');
+        }
         var text = escapeHtml(isList ? block.text.replace(BULLET, "") : block.text).replace(/\n/g, "<br>");
         if (isList) {
           if (!listOpen) { out.push("<ul>"); listOpen = true; }
