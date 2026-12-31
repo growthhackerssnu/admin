@@ -1,7 +1,8 @@
 // 프로젝트 공개 소개 요청을 그핵드인 Slack 앱으로 PR 팀(@prm 그룹)에 알리고, 알림의 승인·반려 버튼을 처리한다.
 // 그핵드인 프로필 수정 요청(hr/lib/slack.ts)과 같은 채널·같은 모양이다. 버튼은 /pr/publish의
 // "프로젝트 변경" 탭과 같은 reviewProjectRequest를 부른다 — 어디서 처리하든 결과가 같다.
-import { EDIT_REQUEST_CHANNEL_ID, PR_TEAM_MENTION, slackApi } from "@/hr/lib/slack";
+import { dmByEmail, EDIT_REQUEST_CHANNEL_ID, PR_TEAM_MENTION, slackApi } from "@/hr/lib/slack";
+import { prisma } from "@/lib/prisma";
 import { loadProjectRequests, type ProjectRequest } from "./projectRequests";
 
 export const PROJECT_APPROVE_ACTION = "project_request_approve";
@@ -112,5 +113,39 @@ export async function notifyProjectRequest(request: ProjectRequest) {
     });
   } catch (error) {
     console.error("[slack:ghedin] project request notify failed", error);
+  }
+}
+
+export type PmContact = { knownEmail: string; claimedBy: { id: string; email: string; active: boolean } | null };
+
+/** DM을 받을 PM마다 찾아볼 이메일(가입 이메일 → 명단 이메일). 요청을 올린 본인과 비활성 회원은 뺀다. */
+export function pmEmails(pms: PmContact[], requestedById: string): string[][] {
+  return pms
+    .filter((pm) => !pm.claimedBy || (pm.claimedBy.active && pm.claimedBy.id !== requestedById))
+    .map((pm) => [...new Set([pm.claimedBy?.email, pm.knownEmail].filter((email): email is string => !!email?.trim()))])
+    .filter((emails) => emails.length > 0);
+}
+
+export const pmRequestText = (request: ProjectRequest) =>
+  `:memo: *${request.requestedBy}*님이 *${request.record.label}* 프로젝트 공개 소개의 승인을 요청했습니다.\n<https://admin.ghsnu.com/dh/projects/${request.notionPageId}?tab=intro|내용 보고 고치기>`;
+
+/** 새 요청을 그 프로젝트의 PM들에게 DM으로 알린다. Slack 계정을 못 찾는 PM은 건너뛰고, 실패해도 요청은 성공으로 둔다. */
+export async function notifyProjectPms(request: ProjectRequest, members: { notionPageId: string; isPm: boolean }[]) {
+  if (!process.env.SLACK_GHEDIN_BOT_TOKEN) return;
+  try {
+    const ids = members.filter((m) => m.isPm).map((m) => m.notionPageId);
+    if (!ids.length) return;
+    const pms = await prisma.peopleDirectory.findMany({
+      where: { notionPageId: { in: ids } },
+      select: { knownEmail: true, claimedBy: { select: { id: true, email: true, active: true } } },
+    });
+    const text = pmRequestText(request);
+    await Promise.all(
+      pmEmails(pms, request.requestedById).map(async (emails) => {
+        for (const email of emails) if (await dmByEmail(email, text)) return;
+      }),
+    );
+  } catch (error) {
+    console.error("[slack:ghedin] project pm notify failed", error);
   }
 }
