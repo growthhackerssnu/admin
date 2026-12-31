@@ -251,12 +251,14 @@ const SETTLED_WITHIN = 1000;
 // 부가세·인건비·원천세가 나가는 때: 다 냈으면 낸 분기(paid) → 직접 정한 분기(set) → 일부라도 냈으면 그 분기(paid) →
 // 따라가는 것(부가세·인건비는 대금 receipt, 원천세는 인건비 payroll).
 // plan: 반기 예산에 잡히는 금액. 이미 낸 돈은 낸 반기에 남고, 아직 안 낸 돈만 정한 분기로 간다(낸 돈을 두 번 잡지 않게).
+// followQuarter: 직접 정하지 않으면 따라갈 분기.
 export type PartTiming = {
   periodId: string;
   quarter: string | null;
   source: "set" | "paid" | "receipt" | "payroll";
   // 이은 지급 거래의 마지막 분기(직접 정한 분기가 이겨도 준다 — 화면의 분기 메뉴가 쓴다).
   paidQuarter?: string;
+  followQuarter?: string;
   // 다 냈다. 더 옮길 돈이 없다.
   settled?: boolean;
   plan: Array<{ periodId: string; amount: number }>;
@@ -287,9 +289,15 @@ export function partTiming(
   return {
     ...at,
     ...(last && { paidQuarter: last }),
+    ...(follow.quarter && { followQuarter: follow.quarter }),
     ...(settled && { settled }),
     plan: [...plan].map(([periodId, amount]) => ({ periodId, amount })),
   };
+}
+// 입금 반기만 알 때 보여 줄 분기: 프로젝트와 같은 반기면 프로젝트 분기, 넘어갔으면 그 반기의 첫 분기(4Q 프로젝트 → 다음 해 1Q).
+export function assumedQuarter(periodId: string, project: { year: number; quarter: number }) {
+  const own = `${project.year}-${project.quarter}q`;
+  return periodOfQuarter(own) === periodId ? own : `${periodId.slice(0, 4)}-${periodId.endsWith("1h") ? 1 : 3}q`;
 }
 export const plannedIn = (part: PartTiming, periodId: string) => part.plan.find((item) => item.periodId === periodId)?.amount ?? 0;
 
@@ -608,15 +616,19 @@ export async function contractBook(db: Db = prisma) {
       base.toReceive > 0 ? contract.receiptQuarter : null,
     );
     const asEntry = (entry: (typeof entries)[number]) => ({ date: dateOnly(entry.transactionDate), periodId: entry.periodId });
-    // 입금 분기: 받은 거래·입금일의 분기, 아니면 직접 정한 분기(입금 반기와 맞을 때만). 모르면 null(반기만 안다).
+    const quarter = contractQuarter(input.type, contract.periodId, contract.pastProjectId ? projectById.get(contract.pastProjectId) : null);
+    // 입금 분기: 받은 거래·입금일의 분기, 아니면 직접 정한 분기(입금 반기와 맞을 때만), 아니면 반기에서 짐작한 분기.
     const knownQuarter =
       landing.source === "received"
         ? incomes.map((entry) => entryQuarter(asEntry(entry))).sort().at(-1)
         : input.receivedOn
           ? quarterOfDay(input.receivedOn)
           : contract.receiptQuarter;
-    const receipt = { ...landing, quarter: knownQuarter && periodOfQuarter(knownQuarter) === landing.periodId ? knownQuarter : null };
-    const receiptEnd = receipt.quarter ? quarterEndOf(receipt.quarter) : periodEndOf(receipt.periodId);
+    const receipt = {
+      ...landing,
+      quarter: knownQuarter && periodOfQuarter(knownQuarter) === landing.periodId ? knownQuarter : assumedQuarter(landing.periodId, quarter),
+    };
+    const receiptEnd = quarterEndOf(receipt.quarter);
     const expenses = entries.filter((entry) => entry.contractId === contract.id && entry.expense > 0n);
     const paidOutByPeriod = new Map<string, number>();
     expenses.forEach((entry) =>
@@ -640,7 +652,6 @@ export async function contractBook(db: Db = prisma) {
       supplyDate: supplyDateFor(contract.vatQuarter, receivedOn ?? receiptEnd),
       payoutEnd: payroll.source !== "receipt" && payroll.quarter ? quarterEndOf(payroll.quarter) : undefined,
     });
-    const quarter = contractQuarter(input.type, contract.periodId, contract.pastProjectId ? projectById.get(contract.pastProjectId) : null);
     return {
       id: contract.id,
       // 화면에 보일 이름: 이은 프로젝트의 기업 이름. 프로젝트를 잇지 않은 계약만 저장된 이름을 쓴다.

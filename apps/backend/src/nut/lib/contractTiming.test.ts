@@ -55,6 +55,13 @@ describe("대금·부가세·인건비를 따로 미룬다", () => {
     expect(budget(all, "2027-1h")).toEqual([7_150_000, 650_000, 4_875_000]);
   });
 
+  it("분기를 안 정해도 분기로 보인다: 넘어간 대금은 다음 반기 첫 분기, 같은 반기면 프로젝트 분기", async () => {
+    const next = (await book()).rows[0]!;
+    expect([next.receipt.quarter, next.vat.quarter, next.payroll.quarter, next.withholding.quarter]).toEqual(Array(4).fill("2027-1q"));
+    expect((await book({ receiptPeriodId: "2026-2h" })).rows[0]!.receipt.quarter).toBe("2026-4q");
+    expect((await book({ vatQuarter: "2027-3q" })).rows[0]!.vat).toMatchObject({ quarter: "2027-3q", followQuarter: "2027-1q" });
+  });
+
   it("인건비는 이번 분기, 부가세는 다음 해 1분기, 대금은 다음 해 3분기", async () => {
     const all = await book({ receiptPeriodId: "2027-2h", receiptQuarter: "2027-3q", vatQuarter: "2027-1q", payoutQuarter: "2026-4q" });
     expect(budget(all, "2026-2h")).toEqual([0, 0, 4_875_000]);

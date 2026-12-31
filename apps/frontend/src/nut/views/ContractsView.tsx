@@ -467,13 +467,11 @@ export function ReceiptControl({
   );
 }
 
-// 분기 메뉴의 값. 이미 지급한 돈은 분기만(지급한 분기를 고르면 자동으로 되돌아간다), 아니면 맨 위에 '대금과 같이'·'인건비와 같이'(AUTO).
-const AUTO = "auto";
+// 분기 메뉴의 값. auto(이미 지급한 분기, 없으면 따라갈 분기)를 고르면 직접 정한 값을 지워 다시 따라간다.
 export function timingChoices(timing: PartTiming, fromPeriodId: string) {
+  const auto = timing.paidQuarter ?? timing.followQuarter;
   const quarters = quarterOptions(fromPeriodId, timing.quarter);
-  const paid = timing.paidQuarter ?? (timing.source === "paid" ? timing.quarter : undefined);
-  if (!paid) return { values: [AUTO, ...quarters], current: timing.source === "set" ? timing.quarter! : AUTO, auto: AUTO };
-  return { values: quarters.includes(paid) ? quarters : [...quarters, paid].sort(), current: timing.quarter!, auto: paid };
+  return { values: auto && !quarters.includes(auto) ? [...quarters, auto].sort() : quarters, current: timing.quarter, auto };
 }
 
 // 부가세·인건비가 나가는 분기 칩. 누르면 분기 메뉴(입금 칸과 같은 모양). 따로 정하지 않으면 '대금과 같이' 움직인다.
@@ -481,21 +479,18 @@ export function timingChoices(timing: PartTiming, fromPeriodId: string) {
 export type TimingPart = "vat" | "payroll" | "withholding";
 const partOf = (contract: ProjectContract, part: TimingPart) =>
   ({
-    vat: { label: "부가세", timing: contract.vatTiming, key: "vatQuarter", follow: "대금과 같이" },
-    payroll: { label: "인건비", timing: contract.payrollTiming, key: "payoutQuarter", follow: "대금과 같이" },
-    withholding: { label: "원천세", timing: contract.withholdingTiming, key: "withholdingQuarter", follow: "인건비와 같이" },
+    vat: { label: "부가세", timing: contract.vatTiming, key: "vatQuarter" },
+    payroll: { label: "인건비", timing: contract.payrollTiming, key: "payoutQuarter" },
+    withholding: { label: "원천세", timing: contract.withholdingTiming, key: "withholdingQuarter" },
   })[part];
 export function TimingControl({ contract, part }: { contract: ProjectContract; part: TimingPart }) {
   const { data, run } = useNut();
   const [open, setOpen] = useState(false);
-  const { label, timing, key, follow } = partOf(contract, part);
-  if (!timing) return null;
-  // 따로 정하지 않았을 때: 이은 지급 거래가 있으면 그 분기, 없으면 대금과 같이.
+  const { label, timing, key } = partOf(contract, part);
+  if (!timing?.quarter) return null;
   const { values, current, auto } = timingChoices(timing, contract.periodId);
   const chosen = timing.source === "set" ? (timing.quarter ?? null) : null;
-  const paid = timing.source === "paid" && timing.quarter;
-  const text = paid ? `${timing.settled ? "지급함" : "일부 지급"} · ${quarterLabel(paid)}` : chosen ? quarterLabel(chosen) : follow;
-  const chip = <span className={`nut-receipt-chip nut-receipt-chip--${timing.settled ? "done" : chosen ? "now" : "next"}`}>{text}</span>;
+  const chip = <span className={`nut-receipt-chip nut-receipt-chip--${timing.settled ? "done" : chosen ? "now" : "next"}`}>{quarterLabel(timing.quarter)}</span>;
   if (timing.settled)
     return (
       <span className="nut-receipt-lock" title="다 낸 돈이라 지급한 거래의 분기로 정해져요.">
@@ -515,7 +510,7 @@ export function TimingControl({ contract, part }: { contract: ProjectContract; p
       content={
         <InlineMenu
           current={current}
-          items={values.map((value) => ({ value, label: value === AUTO ? follow : quarterLabel(value) }))}
+          items={values.map((value) => ({ value, label: quarterLabel(value) }))}
           onPick={(value) => {
             setOpen(false);
             if (value === current) return;
@@ -523,7 +518,7 @@ export function TimingControl({ contract, part }: { contract: ProjectContract; p
             // 다른 반기로 옮기면 예산 탭에서는 줄이 사라지므로 바로 되돌릴 수 있게 한다.
             void run(
               () => save(quarter),
-              undoToast(`${name} · ${label} ${value === AUTO ? follow : quarterLabel(value)}`, () =>
+              undoToast(`${name} · ${label} ${quarterLabel(value)}`, () =>
                 void run(() => save(chosen), `${name}${objectParticle(name)} 원래대로 되돌렸어요.`),
               ),
             );
@@ -551,15 +546,14 @@ function TimingField({ contract, part }: { contract: ProjectContract; part: Timi
 
 function ReceiptChip({ contract, periodId }: { contract?: ProjectContract; periodId: string }) {
   const state = receiptState(contract, periodId);
+  const expected = contract?.receiptQuarter ? quarterLabel(contract.receiptQuarter) : "입금 예정";
   const chip: Record<ReceiptState, string> = {
     none: "금액 없음",
     draft: "금액 입력 전",
     internal: "내부 프로젝트 · 받는 돈 없음",
     done: contract?.receivedOnInput && contract.receivedWithoutRecord ? `입금 완료 · ${shortDate(contract.receivedOnInput)}` : "입금 완료",
-    now: contract?.receiptQuarter ? `입금 예정 · ${quarterLabel(contract.receiptQuarter)}` : "이번 반기 입금 예정",
-    next: contract?.receiptQuarter
-      ? `입금 예정 · ${quarterLabel(contract.receiptQuarter)}`
-      : `다음 반기 · ${contract ? shortPeriod(contract.receiptPeriodId) : ""}`,
+    now: expected,
+    next: expected,
     late: "입금 안 됨",
     cancelled: "취소",
   };
@@ -1105,7 +1099,6 @@ function FinanceForm({
   // 새 금액은 금액을 꼭 적는다(개인 계약은 인당 금액과 인원).
   const needsSupply = !contract && !internal && !out.supplyAmount;
   const periodId = data.period.id;
-  const periodName = (id: string) => data.periods.find((item) => item.id === id)?.label ?? shortPeriod(id);
   // 부가세가 잡히는 과세기간: 서버가 계산한 공급시기(입금일 → 입금 반기 말). 새 금액은 규칙 반기 말.
   const landing = contract?.receiptPeriodId ?? rulePeriod(value.type, periodId);
   const paidOn = contract?.receiptSource === "received" ? contract.installments[0]?.date : contract?.receivedOnInput;
@@ -1178,7 +1171,7 @@ function FinanceForm({
             {contract ? (
               <ReceiptControl contract={contract} periodId={periodId} onPick={(choice) => onReceipt(contract, choice)} />
             ) : (
-              <span className="nut-receipt-chip nut-receipt-chip--next">{periodName(landing)} 입금 예정</span>
+              <span className="nut-receipt-chip nut-receipt-chip--next">{quarterLabel(quarterOptions(landing)[0]!)}</span>
             )}
             {contract && receiptState(contract, periodId) === "done" && paidOn && (
               can === "yes" ? (

@@ -185,6 +185,8 @@ export interface PartTiming {
   source: "set" | "paid" | "receipt" | "payroll";
   // 이은 지급 거래의 분기.
   paidQuarter?: string;
+  // 직접 정하지 않으면 따라갈 분기(부가세·인건비는 대금, 원천세는 인건비).
+  followQuarter?: string;
   // 다 냈다(더 옮길 돈이 없어 잠긴다).
   settled?: boolean;
 }
