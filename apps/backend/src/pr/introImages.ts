@@ -20,13 +20,19 @@ const SWEEP_GRACE_MS = 24 * 60 * 60 * 1000;
 
 const folderOf = (notionPageId: string) => normalizeId(notionPageId);
 export const isStagingRef = (url: string | null | undefined): url is string => !!url?.startsWith(REF_PREFIX);
-const refPath = (ref: string) => ref.slice(REF_PREFIX.length);
+// 주소 끝 "#w=50" 같은 조각은 화면 쪽 표시 정보(이미지 크기 — 홈페이지 site.js)라 파일 경로와 따로 다루고 그대로 지킨다.
+const splitHash = (url: string) => {
+  const at = url.indexOf("#");
+  return at < 0 ? { base: url, hash: "" } : { base: url.slice(0, at), hash: url.slice(at) };
+};
+const refPath = (ref: string) => splitHash(ref).base.slice(REF_PREFIX.length);
 
 /** 서명 주소(…/storage/v1/object/sign/site-intro-staging/{경로}?token=…) → 참조. 우리 임시 버킷 주소가 아니면 null. */
 export function refFromSignedUrl(url: string): string | null {
   try {
-    const m = new URL(url).pathname.match(new RegExp(`/storage/v1/object/sign/${INTRO_STAGING_BUCKET}/(.+)$`));
-    return m ? `${REF_PREFIX}${decodeURIComponent(m[1]!)}` : null;
+    const parsed = new URL(url);
+    const m = parsed.pathname.match(new RegExp(`/storage/v1/object/sign/${INTRO_STAGING_BUCKET}/(.+)$`));
+    return m ? `${REF_PREFIX}${decodeURIComponent(m[1]!)}${parsed.hash}` : null;
   } catch {
     return null;
   }
@@ -64,12 +70,15 @@ export async function unsignIntroImages(record: PublicProjectRecord, notionPageI
 /** 화면에 보낼 소개: 참조를 서명 주소로. 파일이 없거나 저장소가 없으면 참조 그대로(깨진 이미지로 보인다). */
 export async function signIntroImages<T extends PublicProjectRecord | null | undefined>(record: T): Promise<T> {
   if (!record) return record;
-  const refs = [...new Set(stagedRefs(record))];
+  const refs = [...new Set(stagedRefs(record).map((ref) => `${REF_PREFIX}${refPath(ref)}`))];
   const storage = getStorageAdminClient();
   if (!refs.length || !storage) return record;
   const { data } = await storage.storage.from(INTRO_STAGING_BUCKET).createSignedUrls(refs.map(refPath), SIGNED_SECONDS);
-  const signed = new Map((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [`${REF_PREFIX}${d.path}`, d.signedUrl]));
-  return (await mapImages(record, (url) => signed.get(url) ?? url)) as T;
+  const signed = new Map((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [d.path!, d.signedUrl]));
+  return (await mapImages(record, (url) => {
+    const hit = isStagingRef(url) && signed.get(refPath(url));
+    return hit ? `${hit}${splitHash(url).hash}` : url;
+  })) as T;
 }
 
 let bucketReady: Promise<void> | null = null;
@@ -108,8 +117,9 @@ export async function publishIntroImages(record: PublicProjectRecord): Promise<P
   const done = new Map<string, string>();
   return mapImages(record, async (url) => {
     if (!isStagingRef(url)) return url;
-    const cached = done.get(url);
-    if (cached) return cached;
+    const { hash } = splitHash(url);
+    const cached = done.get(refPath(url));
+    if (cached) return `${cached}${hash}`;
     const { data: file, error } = await storage.storage.from(INTRO_STAGING_BUCKET).download(refPath(url));
     if (error || !file) throw new ApiError("VALIDATION_ERROR", "요청에 올린 이미지를 찾지 못했습니다. 이미지를 다시 올려 달라고 해 주세요.");
     const path = `site/uploads/${month}/${randomUUID()}.jpg`;
@@ -118,8 +128,8 @@ export async function publishIntroImages(record: PublicProjectRecord): Promise<P
       .upload(path, Buffer.from(await file.arrayBuffer()), { contentType: "image/jpeg", cacheControl: "31536000" });
     if (upError) throw upError;
     const publicUrl = storage.storage.from(SITE_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
-    done.set(url, publicUrl);
-    return publicUrl;
+    done.set(refPath(url), publicUrl);
+    return `${publicUrl}${hash}`;
   });
 }
 
@@ -128,10 +138,11 @@ export async function sweepIntroImages(notionPageId: string, keep: Set<string>):
   const storage = getStorageAdminClient();
   if (!storage) return;
   const folder = folderOf(notionPageId);
+  const keepPaths = new Set([...keep].map(refPath));
   try {
     const { data } = await storage.storage.from(INTRO_STAGING_BUCKET).list(folder, { limit: 1000 });
     const old = (data ?? []).filter(
-      (f) => !keep.has(`${REF_PREFIX}${folder}/${f.name}`) && Date.now() - new Date(f.created_at ?? 0).getTime() > SWEEP_GRACE_MS,
+      (f) => !keepPaths.has(`${folder}/${f.name}`) && Date.now() - new Date(f.created_at ?? 0).getTime() > SWEEP_GRACE_MS,
     );
     if (old.length) await storage.storage.from(INTRO_STAGING_BUCKET).remove(old.map((f) => `${folder}/${f.name}`));
   } catch (err) {

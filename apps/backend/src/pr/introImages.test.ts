@@ -55,6 +55,20 @@ describe("임시 이미지 참조", () => {
     expect(stagedRefs(back)).toEqual(["staging://abc123/a.jpg"]);
   });
 
+  it("주소 끝 크기 표시(#w=50)는 오가는 동안 그대로 지킨다", async () => {
+    staged.set("abc123/a.jpg", { created_at: new Date().toISOString() });
+    const signed = await signIntroImages(record({ images: ["staging://abc123/a.jpg#w=50"] }));
+    expect(signed.blocks[1]).toEqual({ type: "image", url: "https://x.supabase.co/storage/v1/object/sign/site-intro-staging/abc123/a.jpg?token=t#w=50" });
+    const back = await unsignIntroImages(signed, "abc-123");
+    expect(back.blocks[1]).toEqual({ type: "image", url: "staging://abc123/a.jpg#w=50" });
+    const published = await publishIntroImages(back);
+    expect((published.blocks[1] as { url: string }).url).toMatch(/\/site-assets\/site\/uploads\/.+\.jpg#w=50$/);
+    const old = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    staged.set("abc123/a.jpg", { created_at: old });
+    await sweepIntroImages("abc-123", new Set(["staging://abc123/a.jpg#w=50"]));
+    expect(removed).toEqual([]);
+  });
+
   it("다른 프로젝트의 임시 이미지는 받지 않는다", async () => {
     await expect(unsignIntroImages(record({ images: ["staging://other/a.jpg"] }), "abc-123")).rejects.toThrow(/이 프로젝트/);
     await expect(unsignIntroImages(record({ images: ["staging://abc123/../other/a.jpg"] }), "abc-123")).rejects.toThrow(/이 프로젝트/);
