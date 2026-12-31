@@ -19,22 +19,31 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { EditRequestStatusTag } from "../hr/components/EditRequestStatusTag";
 import { PersonLink } from "../lib/PersonLink";
 import { PublicBlocks } from "../projects/components/PublicBlocks";
-import { reviewProjectRequest, type ProjectRequest } from "./api";
+import {
+  editProjectRequest,
+  introImageUploader,
+  reviewProjectRequest,
+  type ProjectRequest,
+} from "./api";
 import { stamp, type PublicProject } from "./content";
+import { IntroPreview } from "./IntroPreview";
+import { PublicProjectFields, publicProjectProblems } from "./ProjectsEditor";
+import { withFixedPm } from "./publicIntro";
 
 // 프로젝트 앱에서 참여자가 올린 공개 소개 작성·수정 요청. 프로필 변경 탭(AdminQueue)처럼 상태별로 거르고
 // 요청자 이름으로 찾는다. 승인·반려는 대기 중인 것만. 승인하면 서버가 바로
 // 공개 소개 목록에 넣고, onApproved로 이 화면의 편집 중인 목록에도 같은 레코드를 넣는다
 // (안 그러면 다음 '저장'이 옛 목록으로 승인한 내용을 덮는다). 승인·반려 버튼은 canReview(관리자·PR 팀장)에게만.
+// 대기 중인 요청의 내용은 이 화면을 보는 PR팀 누구나 고칠 수 있다(편집).
 export function ProjectRequests({
   requests,
   canReview,
-  onReviewed,
+  onChanged,
   onApproved,
 }: {
   requests: ProjectRequest[];
   canReview: boolean;
-  onReviewed: (request: ProjectRequest) => void;
+  onChanged: (request: ProjectRequest) => void;
   onApproved: (record: PublicProject) => void;
 }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -43,6 +52,7 @@ export function ProjectRequests({
     "all" | ProjectRequest["status"]
   >("pending");
   const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<string>();
   const counts = useMemo(() => {
     const base = { all: requests.length, pending: 0, approved: 0, rejected: 0 };
     for (const r of requests) base[r.status]++;
@@ -62,7 +72,7 @@ export function ProjectRequests({
         action,
         notes[request.id]?.trim() || undefined,
       );
-      onReviewed(done);
+      onChanged(done);
       if (action === "approve") onApproved(done.record);
       toast.success(
         action === "approve"
@@ -143,67 +153,157 @@ export function ProjectRequests({
                 </span>
               </AccordionTrigger>
               <AccordionContent>
-                <div className="pr-group">
-                  <div className="notion-body">
-                    {request.record.headline.join(" ") && (
-                      <strong>{request.record.headline.join(" ")}</strong>
+                {editing === request.id && request.status === "pending" ? (
+                  <RequestEditor
+                    request={request}
+                    onClose={() => setEditing(undefined)}
+                    onSaved={onChanged}
+                  />
+                ) : (
+                  <div className="pr-group">
+                    <div className="notion-body">
+                      {request.record.headline.join(" ") && (
+                        <strong>{request.record.headline.join(" ")}</strong>
+                      )}
+                      {request.record.thumbnailUrl && (
+                        <img
+                          className="pr-image-preview"
+                          src={request.record.thumbnailUrl}
+                          alt=""
+                        />
+                      )}
+                      <PublicBlocks blocks={request.record.blocks} />
+                    </div>
+                    {request.status !== "pending" && (
+                      <p className="pr-hint">
+                        {request.status === "approved" ? "승인" : "반려"}
+                        {request.reviewedBy && ` · ${request.reviewedBy}`}
+                        {request.reviewedAt &&
+                          ` · ${stamp(request.reviewedAt)}`}
+                        {request.note && ` · ${request.note}`}
+                      </p>
                     )}
-                    {request.record.thumbnailUrl && (
-                      <img
-                        className="pr-image-preview"
-                        src={request.record.thumbnailUrl}
-                        alt=""
-                      />
+                    {request.editedBy && (
+                      <p className="pr-hint">
+                        {request.editedBy} 수정
+                        {request.editedAt && ` · ${stamp(request.editedAt)}`}
+                      </p>
                     )}
-                    <PublicBlocks blocks={request.record.blocks} />
+                    {request.status === "pending" && (
+                      <>
+                        {canReview && (
+                          <Input
+                            className="h-8"
+                            placeholder="반려 사유 (선택)"
+                            value={notes[request.id] ?? ""}
+                            onChange={(e) =>
+                              setNotes({
+                                ...notes,
+                                [request.id]: e.target.value,
+                              })
+                            }
+                          />
+                        )}
+                        <div className="pr-list__tools">
+                          <span />
+                          <Button
+                            size="small"
+                            disabled={!!busy}
+                            onClick={() => setEditing(request.id)}
+                          >
+                            편집
+                          </Button>
+                          {canReview && (
+                            <>
+                              <Button
+                                size="small"
+                                danger
+                                disabled={!!busy}
+                                loading={busy === request.id}
+                                onClick={() => void review(request, "reject")}
+                              >
+                                반려
+                              </Button>
+                              <Button
+                                size="small"
+                                type="primary"
+                                disabled={!!busy}
+                                loading={busy === request.id}
+                                onClick={() => void review(request, "approve")}
+                              >
+                                승인
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </div>
-                  {request.status !== "pending" && (
-                    <p className="pr-hint">
-                      {request.status === "approved" ? "승인" : "반려"}
-                      {request.reviewedBy && ` · ${request.reviewedBy}`}
-                      {request.reviewedAt && ` · ${stamp(request.reviewedAt)}`}
-                      {request.note && ` · ${request.note}`}
-                    </p>
-                  )}
-                  {request.status === "pending" && canReview && (
-                    <>
-                      <Input
-                        className="h-8"
-                        placeholder="반려 사유 (선택)"
-                        value={notes[request.id] ?? ""}
-                        onChange={(e) =>
-                          setNotes({ ...notes, [request.id]: e.target.value })
-                        }
-                      />
-                      <div className="pr-list__tools">
-                        <span />
-                        <Button
-                          size="small"
-                          danger
-                          disabled={!!busy}
-                          loading={busy === request.id}
-                          onClick={() => void review(request, "reject")}
-                        >
-                          반려
-                        </Button>
-                        <Button
-                          size="small"
-                          type="primary"
-                          disabled={!!busy}
-                          loading={busy === request.id}
-                          onClick={() => void review(request, "approve")}
-                        >
-                          승인
-                        </Button>
-                      </div>
-                    </>
-                  )}
-                </div>
+                )}
               </AccordionContent>
             </AccordionItem>
           ))}
         </Accordion>
       )}
     </>
+  );
+}
+
+// 대기 중인 요청의 내용 편집. 프로젝트 상세의 공개 소개 탭과 같은 양식과 미리보기를 쓴다.
+function RequestEditor({
+  request,
+  onClose,
+  onSaved,
+}: {
+  request: ProjectRequest;
+  onClose: () => void;
+  onSaved: (request: ProjectRequest) => void;
+}) {
+  const [draft, setDraft] = useState<PublicProject>(request.record);
+  const [saving, setSaving] = useState(false);
+  const [uploader] = useState(() => introImageUploader(request.notionPageId));
+  const preview = useMemo(() => withFixedPm(draft), [draft]);
+
+  async function save() {
+    const [problem] = publicProjectProblems(draft);
+    if (problem) return void toast.warning(problem);
+    setSaving(true);
+    try {
+      onSaved(await editProjectRequest(request.id, draft));
+      toast.success("저장했어요.");
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "저장하지 못했어요.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="pr-group">
+      <div className="pr-list__tools">
+        <span />
+        <Button size="small" disabled={saving} onClick={onClose}>
+          취소
+        </Button>
+        <Button
+          size="small"
+          type="primary"
+          loading={saving}
+          onClick={() => void save()}
+        >
+          저장
+        </Button>
+      </div>
+      <div className="project-intro-split">
+        <div className="project-intro-split__write">
+          <PublicProjectFields
+            record={draft}
+            onChange={setDraft}
+            upload={uploader}
+          />
+        </div>
+        <IntroPreview record={preview} />
+      </div>
+    </div>
   );
 }

@@ -46,25 +46,6 @@
 .project-intro-bar__spacer {
   flex: 1;
 }
-/* 공개 소개 쓰기: 왼쪽 쓰는 칸, 오른쪽 진짜 홈페이지 미리보기(스크롤해도 붙어 있다). 좁으면 위아래로. */
-.project-intro-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--ds-space-8);
-  align-items: start;
-}
-.project-intro-split > .pi-preview {
-  position: sticky;
-  top: var(--ds-space-4);
-}
-@media (max-width: 1199px) {
-  .project-intro-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .project-intro-split > .pi-preview {
-    position: static;
-  }
-}
 .project-public-source {
   margin-top: var(--ds-space-4);
   font-size: var(--ds-type-caption);

@@ -403,7 +403,12 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
       has("toggle") && { label: "토글", hint: ">", words: "toggle 토글 접기", run: set("toggle") },
       has("quote") && { label: "인용", hint: has("toggle") ? '"' : ">", words: "quote 인용 따옴표", run: set("quote") },
       has("callout") && { label: "콜아웃", hint: "!>", words: "callout 콜아웃 강조 안내", run: set("callout", { icon: propsRef.current.calloutIcon ?? null }) },
-      has("code_block") && { label: "코드", hint: "```", words: "code 코드", run: set("code_block") },
+      !!f.diagram && {
+        label: "다이어그램",
+        words: "mermaid 머메이드 flowchart 플로우차트 순서도 diagram 다이어그램",
+        run: (v) => insertBlock(v, N.code_block!.create({ language: "mermaid" }, schema.text("flowchart LR\n  A[첫 단계] --> B[다음 단계]"))),
+      },
+      has("code_block") && !f.diagram && { label: "코드", hint: "```", words: "code 코드", run: set("code_block") },
       has("divider") && { label: "구분선", hint: "---", words: "divider hr 구분선 선", run: (v) => insertBlock(v, N.divider!.create()) },
       has("table") && {
         label: "표",

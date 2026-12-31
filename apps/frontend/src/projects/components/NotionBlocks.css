@@ -399,3 +399,6 @@
   padding: 0;
   border: 0;
 }
+/* 공개 소개 다이어그램은 홈페이지 색(흰 바탕)으로 그리므로 다크 모드에서도 흰 판에 둔다 */
+.notion-mermaid--site { padding: var(--ds-space-4); border-radius: var(--radius); background: #fff; }
+.notion-body .notion-mermaid--site svg { margin-inline: auto; }

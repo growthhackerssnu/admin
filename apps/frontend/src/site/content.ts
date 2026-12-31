@@ -55,7 +55,8 @@ export const SITE_PAGES = [
 export type SiteProjectBlock =
   | { type: "heading"; text: string }
   | { type: "text"; text: string; bold?: true; list?: true; quote?: true }
-  | { type: "image"; url: string };
+  | { type: "image"; url: string }
+  | { type: "mermaid"; code: string };
 export type SiteProject = {
   id: string;
   title: string;

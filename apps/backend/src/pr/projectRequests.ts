@@ -43,6 +43,8 @@ export type ProjectRequest = {
   reviewedBy?: string;
   reviewedAt?: string;
   note?: string;
+  editedBy?: string; // 대기 중에 PR팀이 내용을 고쳤으면 마지막으로 고친 사람
+  editedAt?: string;
 };
 
 const KEY = "project-requests";
@@ -81,6 +83,18 @@ export function reviewRequest(
   const target = list.find((r) => r.id === id);
   if (!target || target.status !== "pending") return null;
   const request: ProjectRequest = { ...target, ...review };
+  return { list: list.map((r) => (r === target ? request : r)), request };
+}
+
+/** 대기 중인 요청의 내용만 바꾼다. 요청자와 id는 그대로라 Slack 승인 버튼도 고친 내용을 승인한다. */
+export function editRequest(
+  list: ProjectRequest[],
+  id: string,
+  edit: { record: PublicProjectRecord; editedBy: string; editedAt: string },
+): { list: ProjectRequest[]; request: ProjectRequest } | null {
+  const target = list.find((r) => r.id === id);
+  if (!target || target.status !== "pending") return null;
+  const request: ProjectRequest = { ...target, ...edit };
   return { list: list.map((r) => (r === target ? request : r)), request };
 }
 
