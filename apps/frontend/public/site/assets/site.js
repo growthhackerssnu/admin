@@ -452,6 +452,10 @@
           var cls = size ? "ghs-w" + size[1] + (size[2] ? " ghs-" + size[2] : "") : "";
           return out.push("<figure" + (cls ? ' class="' + cls + '"' : "") + '><img src="' + escapeHtml(src) + '" alt="" loading="lazy"></figure>');
         }
+        if (block.type === "mermaid") {
+          // 다 그리기 전과 문법이 틀렸을 때는 코드를 보인다. 그림은 붙인 뒤 drawDiagrams가 채운다.
+          return out.push('<figure class="ghs-diagram" data-code="' + escapeHtml(block.code) + '">' + ((diagram && diagram.drawnDiagram(block.code)) || "<pre>" + escapeHtml(block.code) + "</pre>") + "</figure>");
+        }
         var text = escapeHtml(isList ? block.text.replace(BULLET, "") : block.text).replace(/\n/g, "<br>");
         if (isList) {
           if (!listOpen) { out.push("<ul>"); listOpen = true; }
@@ -484,10 +488,27 @@
       anchor.after(el);
       anchor = el;
     });
+    drawDiagrams();
 
     var projectHref = function (p) { return "/site/project-view.html?id=" + encodeURIComponent(p.id); };
     bindDetailNav("project", projects, index, projectHref, "/site/PROJECT.html");
     renderBottomList(projects, index, projectHref, function (p) { return p.thumbnailUrl; }, function (p) { return p.title; });
+  }
+
+  // 공개 소개의 머메이드 다이어그램(diagram.js). 다이어그램이 있을 때만 불러온다.
+  var diagram = null;
+  function drawDiagrams() {
+    var figures = $$(".ghs-diagram").filter(function (el) { return el.querySelector("pre"); });
+    if (!figures.length) return;
+    import("/site/assets/diagram.js").then(function (module) {
+      diagram = module;
+      figures.forEach(function (el) {
+        module.drawDiagram(el.getAttribute("data-code")).then(
+          function (svg) { el.innerHTML = svg; },
+          function (error) { console.warn("다이어그램을 그리지 못했습니다", error); },
+        );
+      });
+    }, function (error) { console.warn("다이어그램 도구를 불러오지 못했습니다", error); });
   }
 
   // 상세 페이지 아래 "다른 항목" 목록(원본 page_bottom). 지금 항목 다음 4개를 원본 항목 틀로 그린다.
