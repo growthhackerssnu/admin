@@ -7,6 +7,7 @@ import {
   ProjectRow,
   ReceiptControl,
   TimingControl,
+  timingChoices,
   apartParts,
   currentChoice,
   financeSave,
@@ -21,6 +22,7 @@ import {
   rulePeriod,
   type Row,
 } from "./views/ContractsView";
+import { ProjectName } from "./views/BudgetView";
 import { TeamColumn } from "./views/TeamSupport";
 import { LedgerDays, LedgerRow } from "./views/LedgerView";
 
@@ -154,8 +156,12 @@ describe("입금 상태와 남은 일", () => {
     expect(locked).toContain('aria-label="잠김"');
   });
 
-  it("부가세·인건비 분기 칩: 권한이 있으면 메뉴, 없으면 칩만. 원천세 줄에는 '지급함'이라고 하지 않는다", () => {
-    const paid = contract({ payout: 4_875_000, payrollTiming: { periodId: "2026-2h", quarter: "2026-4q", source: "paid" }, vatTiming: { periodId: "2027-1h", source: "receipt" } });
+  it("분기 칩: 원천세는 인건비와 따로 고르고, 다 낸 인건비는 잠근다. 권한이 없으면 칩만", () => {
+    const paid = contract({
+      payout: 4_875_000, withholding: 160_870, vatTiming: { periodId: "2027-1h", source: "receipt" },
+      payrollTiming: { periodId: "2026-2h", quarter: "2026-4q", source: "paid", paidQuarter: "2026-4q", settled: true },
+      withholdingTiming: { periodId: "2026-2h", quarter: "2026-4q", source: "payroll" },
+    });
     const show = (node: React.ReactNode, canEdit = true) =>
       renderToStaticMarkup(
         <NutContext.Provider value={{ data: { viewer: { canEdit }, period: { id: "2026-2h" } } as unknown as FinanceOverview, isPastPeriod: false, run: async () => null }}>
@@ -163,12 +169,33 @@ describe("입금 상태와 남은 일", () => {
         </NutContext.Provider>,
       );
     expect(show(<TimingControl contract={paid} part="payroll" />)).toContain("지급함 · 26-4Q");
-    const tax = show(<TimingControl contract={paid} part="payroll" withholding />);
-    expect(tax).toContain("26-4Q");
-    expect(tax).not.toContain("지급함");
+    expect(show(<TimingControl contract={paid} part="payroll" />)).toContain('aria-label="잠김"');
+    expect(show(<TimingControl contract={paid} part="payroll" />)).not.toContain("inline-edit-cell");
+    const tax = show(<TimingControl contract={paid} part="withholding" />);
+    expect(tax).toContain("인건비와 같이");
+    expect(tax).toContain("inline-edit-cell");
     expect(show(<TimingControl contract={paid} part="vat" />)).toContain("대금과 같이");
-    expect(show(<TimingControl contract={paid} part="payroll" />, false)).not.toContain("inline-edit-cell");
+    expect(show(<TimingControl contract={paid} part="withholding" />, false)).not.toContain("inline-edit-cell");
     expect(show(<ReceiptControl contract={contract({})} periodId="2026-2h" onPick={() => undefined} />, false)).not.toContain("inline-edit-cell");
+  });
+
+  it("예산의 프로젝트 이름 옆에 분기를 붙여 같은 기업의 프로젝트를 가른다", () => {
+    const now = renderToStaticMarkup(<ProjectName name="인포시즈" contract={contract({ type: "side" })} />);
+    const next = renderToStaticMarkup(<ProjectName name="인포시즈" contract={contract({ type: "vacation", quarter: { year: 2027, quarter: 1 } })} />);
+    expect(now).toContain("26-4Q 사이드");
+    expect(next).toContain("27-1Q");
+  });
+
+  it("분기 메뉴에 같은 분기가 두 번 나오지 않는다", () => {
+    const paid = timingChoices({ periodId: "2026-2h", quarter: "2026-4q", source: "paid", paidQuarter: "2026-4q" }, "2026-2h");
+    expect(paid.values.filter((value) => value === "2026-4q")).toHaveLength(1);
+    expect(paid).toMatchObject({ current: "2026-4q", auto: "2026-4q" });
+    expect(paid.values).not.toContain("auto");
+    // 지급한 뒤 다른 분기로 정했으면, 지급한 분기를 고르는 것이 자동으로 되돌리기다.
+    expect(timingChoices({ periodId: "2027-1h", quarter: "2027-1q", source: "set", paidQuarter: "2026-4q" }, "2026-2h")).toMatchObject({ current: "2027-1q", auto: "2026-4q" });
+    const follow = timingChoices({ periodId: "2027-1h", source: "receipt" }, "2026-2h");
+    expect(follow).toMatchObject({ current: "auto", auto: "auto" });
+    expect(new Set(follow.values).size).toBe(follow.values.length);
   });
 
   it("입금 상태 바꾸기: 이 반기·넘어온 계약만, 이은 입금 거래가 있으면 잠근다", () => {

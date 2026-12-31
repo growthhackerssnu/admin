@@ -18,7 +18,7 @@ const infosys = {
   id: "c1", name: "인포시즈", periodId: "2026-2h", type: "side", status: "active", supplyAmount: 6_500_000n, contractDate: null,
   schedule: [], payoutMonth: null, personal: false, internal: false, memberCount: 5, note: null, pastProjectId: null,
   receiptPeriodId: null as string | null, receiptQuarter: null as string | null, vatQuarter: null as string | null,
-  payoutQuarter: null as string | null, receivedOn: null as Date | null,
+  payoutQuarter: null as string | null, withholdingQuarter: null as string | null, receivedOn: null as Date | null,
 };
 type Entry = { income?: number; expense?: number; date: string; periodId?: string; bucket: string };
 async function book(contract: Partial<typeof infosys> = {}, entries: Entry[] = []) {
@@ -69,9 +69,29 @@ describe("대금·부가세·인건비를 따로 미룬다", () => {
 
   it("이미 지급한 인건비는 대금을 미뤄도 지급한 분기에 남는다", async () => {
     const all = await book({ receiptPeriodId: "2027-2h", receiptQuarter: "2027-3q" }, [paidPayroll]);
-    expect(all.rows[0]!.payroll).toEqual({ periodId: "2026-2h", quarter: "2026-4q", source: "paid" });
+    expect(all.rows[0]!.payroll).toMatchObject({ periodId: "2026-2h", quarter: "2026-4q", source: "paid", settled: true });
+
     expect(budget(all, "2026-2h")).toEqual([0, 0, 4_875_000]);
     expect(budget(all, "2027-2h")).toEqual([7_150_000, 650_000, 0]);
+  });
+
+  // 실제 사례(2026-12-31): 12월에 다 준 인건비가 1Q 예산에 또 생겼다.
+  it("다 준 인건비는 분기를 바꿔도 옮겨 가지 않고, 원천세만 1Q로 넘어간다", async () => {
+    const all = await book({ receiptPeriodId: "2027-1h", receiptQuarter: "2027-1q", payoutQuarter: "2027-1q", withholdingQuarter: "2027-1q" }, [paidPayroll]);
+    expect(all.rows[0]!.payroll).toMatchObject({ quarter: "2026-4q", source: "paid", settled: true });
+    const lines = (periodId: string) =>
+      periodPayout(partsIn(all.rows, periodId).payroll, [], all.rules).lines.map((line) => [line.payout - line.withholding, line.withholding]);
+    expect(lines("2026-2h")).toEqual([[4_714_130, 0]]);
+    expect(lines("2027-1h")).toEqual([[0, 160_870]]);
+    // 부가세·인건비 줄이 없는 예산에서도 낼 돈이 두 번 잡히지 않는다.
+    expect(projectContracts(all.rows.map((row) => numbersIn(row, "2027-1h"))).toPay).toBe(650_000 + 160_870);
+    expect(projectContracts(all.rows.map((row) => numbersIn(row, "2026-2h"))).toPay).toBeLessThan(10);
+  });
+
+  it("일부만 준 인건비는 남은 돈만 옮긴다(합은 그대로)", async () => {
+    const all = await book({ payoutQuarter: "2027-3q" }, [{ ...paidPayroll, expense: 2_000_000 }]);
+    expect(all.rows[0]!.payroll).toMatchObject({ source: "set", quarter: "2027-3q", paidQuarter: "2026-4q" });
+    expect(all.rows[0]!.payroll.plan).toEqual([{ periodId: "2026-2h", amount: 2_000_000 }, { periodId: "2027-2h", amount: 2_714_130 }]);
   });
 
   it("지난 반기 예산으로 1월에 준 인건비는 지난 반기에 잡힌다", async () => {
@@ -120,7 +140,7 @@ describe("저장", () => {
   it("부가세·인건비 분기만 바꾸고 나머지는 그대로 둔다", async () => {
     db.nutProjectContract.findUnique.mockResolvedValue(infosys);
     await setPartQuarters("c1", { payoutQuarter: "2026-4q" });
-    expect(db.nutProjectContract.update.mock.calls[0]![0].data).toEqual({ vatQuarter: undefined, payoutQuarter: "2026-4q" });
+    expect(db.nutProjectContract.update.mock.calls[0]![0].data).toEqual({ vatQuarter: undefined, payoutQuarter: "2026-4q", withholdingQuarter: undefined });
     await expect(setPartQuarters("c1", { vatQuarter: "2026-2q" })).rejects.toThrow(/앞으로는/);
     db.nutProjectContract.findUnique.mockResolvedValue({ ...infosys, personal: true });
     await expect(setPartQuarters("c1", { vatQuarter: "2027-1q" })).rejects.toThrow(/개인 계약/);

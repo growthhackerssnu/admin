@@ -26,7 +26,7 @@ import {
   type Op,
   type Term,
 } from "../formula";
-import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, money, overlapLines, projectLineKey, taxClassFor, useNut } from "../shared";
+import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, contractTag, money, overlapLines, projectLineKey, taxClassFor, useNut } from "../shared";
 import { LiveNumber } from "@/components/ui/live-number";
 import { ReceiptControl, TimingControl, useMoveReceipt } from "./ContractsView";
 import type {
@@ -34,6 +34,7 @@ import type {
   BudgetNode,
   FinanceOverview,
   IncomeLine,
+  ProjectContract,
 } from "../types";
 
 // 계산식을 설정 이름으로 읽기 쉽게: "summer-support-per-person * summer-participants"
@@ -411,6 +412,17 @@ function ProjectionNote({ node }: { node: BudgetNode }) {
 const contractOf = (data: FinanceOverview, id?: string) =>
   id ? [...data.contracts, ...(data.incomingContracts ?? [])].find((item) => item.id === id) : undefined;
 
+// 프로젝트 줄의 이름: 썸네일 · 기업 이름 · 프로젝트 분기(같은 기업이 분기를 바꿔 또 나와도 헷갈리지 않게).
+export function ProjectName({ name, contract }: { name: string; contract?: ProjectContract }) {
+  return (
+    <span className="nut-income-project">
+      <ProjectThumbnail className="nut-income-thumb" project={{ title: name, thumbnailUrl: contract?.thumbnailUrl ?? null }} />
+      {name}
+      {contract && <span className="nut-card-chip">{contractTag(contract)}</span>}
+    </span>
+  );
+}
+
 type ProjectLine = NonNullable<BudgetNode["projectLines"]>[number];
 
 // 묶음이 있는 줄(인건비)만 묶음별로. order의 묶음은 비어 있어도 나온다. 묶음이 없는 줄('프로젝트 미연결')은 name null로 맨 뒤에.
@@ -549,9 +561,6 @@ function TreeRow({
   // 부가세·인건비·원천징수세 줄은 프로젝트별 하위 줄을 접고 편다(손으로 만든 하위 항목처럼).
   const projectLines = node.projectLines ?? [];
   const foldable = hasChildren || projectLines.length > 0;
-  const thumbnails = new Map(
-    data.incomeLines.flatMap((line) => line.contracts ?? []).map((item) => [item.id, item.thumbnailUrl ?? null]),
-  );
 
   const dim = Boolean(node.closed || node.closedByParent);
   // 이 항목(과 하위)의 거래 내역 탭. extra로 프로젝트 줄(&line=)·인건비 묶음(&group=)까지 좁힌다.
@@ -566,13 +575,7 @@ function TreeRow({
       label={`${node.name} ${line.name}`}
       name={
         line.contractId ? (
-          <span className="nut-income-project">
-            <ProjectThumbnail
-              className="nut-income-thumb"
-              project={{ title: line.name, thumbnailUrl: thumbnails.get(line.contractId) ?? null }}
-            />
-            {line.name}
-          </span>
+          <ProjectName name={line.name} contract={contract} />
         ) : (
           line.name
         )
@@ -582,7 +585,7 @@ function TreeRow({
       // 프로젝트 미연결 줄은 예산이 없다 — 남은 돈 대신 비워 둔다.
       noRemaining={!line.contractId && line.budget === 0}
       onOpen={() => openLedger(`&line=${encodeURIComponent(projectLineKey(line))}`)}
-      actions={contract && <TimingControl contract={contract} part={node.name.trim() === "부가세" ? "vat" : "payroll"} withholding={node.name.trim().startsWith("원천")} />}
+      actions={contract && <TimingControl contract={contract} part={node.name.trim() === "부가세" ? "vat" : node.name.trim().startsWith("원천") ? "withholding" : "payroll"} />}
     />;
   };
 
@@ -1693,13 +1696,7 @@ function IncomePlan() {
                                 level: "minor",
                                 depth: 2,
                                 name: (
-                                  <span className="nut-income-project">
-                                    <ProjectThumbnail
-                                      className="nut-income-thumb"
-                                      project={{ title: item.name, thumbnailUrl: item.thumbnailUrl ?? null }}
-                                    />
-                                    {item.name}
-                                  </span>
+                                  <ProjectName name={item.name} contract={contractOf(data, item.id)} />
                                 ),
                                 label: item.name,
                                 onOpen: () => openIncome(item.name, [], item.id),

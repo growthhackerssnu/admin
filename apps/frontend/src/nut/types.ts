@@ -178,11 +178,15 @@ export type ContractStatus = "planned" | "signed" | "active" | "done" | "cancell
 // 프로젝트 계약(발생 기준). 금액은 서버(src/nut/lib/contracts.ts)가 계산한다.
 export type ReceiptSource = "received" | "override" | "rule";
 
-// 부가세·인건비가 나가는 때. source: set(직접 정함) · paid(이은 지급 거래) · receipt(대금과 같이). quarter는 "2027-1q", 반기만 알면 없음.
+// 부가세·인건비가 나가는 때. source: set(직접 정함) · paid(이은 지급 거래) · receipt(대금과 같이) · payroll(원천세: 인건비와 같이). quarter는 "2027-1q", 반기만 알면 없음.
 export interface PartTiming {
   periodId: string;
   quarter?: string;
-  source: "set" | "paid" | "receipt";
+  source: "set" | "paid" | "receipt" | "payroll";
+  // 이은 지급 거래의 분기.
+  paidQuarter?: string;
+  // 다 냈다(더 옮길 돈이 없어 잠긴다).
+  settled?: boolean;
 }
 
 export interface ProjectContract {
@@ -202,6 +206,7 @@ export interface ProjectContract {
   receiptQuarter?: string;
   vatTiming?: PartTiming;
   payrollTiming?: PartTiming;
+  withholdingTiming?: PartTiming;
   receivedOnInput?: string;
   // 보고 있는 반기에 들어오는(들어온) 돈.
   landingHere: number;
@@ -215,6 +220,7 @@ export interface ProjectContract {
   note?: string;
   // 이은 DH 프로젝트(dh.past_projects.id).
   pastProjectId?: string;
+  thumbnailUrl?: string | null;
   // 개인 계약(법인화 전, 26-3Q까지): 인당 금액 × 인원. 부가세·용역비·원천세 없음, 학회 몫은 (금액 − 3.3%)의 절반.
   personal: boolean;
   // 내부 프로젝트(학회 자체): 받는 돈이 없어 금액이 모두 0이고 수입·부가세 계산에서 빠진다.
