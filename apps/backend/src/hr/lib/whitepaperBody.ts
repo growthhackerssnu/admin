@@ -155,13 +155,28 @@ function toRich(spans: Span[] = []): Record<string, unknown>[] {
 
 type TreeNode = { block: NotionBlock; children: TreeNode[] | null };
 
-async function readTree(parentId: string, depth: number): Promise<TreeNode[]> {
-  const out: TreeNode[] = [];
-  for (const block of await listChildren(parentId)) {
-    const descend = block.has_children && CONTAINERS.has(block.type) && depth < MAX_DEPTH;
-    out.push({ block, children: descend ? await readTree(block.id, depth + 1) : block.has_children ? null : [] });
+// 하위 블록은 한 단계씩 내려가며 몇 개씩 같이 읽는다. 한꺼번에 다 부르면 Notion 호출 순서(notion.ts)를 독차지해 다른 화면이 기다린다.
+const READ_AT_ONCE = 3;
+async function readTree(pageId: string): Promise<TreeNode[]> {
+  const root: TreeNode[] = [];
+  let level: { id: string; into: TreeNode[] }[] = [{ id: pageId, into: root }];
+  for (let depth = 0; level.length; depth++) {
+    const next: typeof level = [];
+    const queue = [...level];
+    const worker = async () => {
+      for (let item = queue.shift(); item; item = queue.shift()) {
+        for (const block of await listChildren(item.id)) {
+          const descend = block.has_children && CONTAINERS.has(block.type) && depth < MAX_DEPTH;
+          const node: TreeNode = { block, children: block.has_children && !descend ? null : [] };
+          item.into.push(node);
+          if (descend) next.push({ id: block.id, into: node.children! });
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: READ_AT_ONCE }, worker));
+    level = next;
   }
-  return out;
+  return root;
 }
 
 const body = (b: NotionBlock) => (b[b.type] ?? {}) as Record<string, unknown>;
@@ -240,7 +255,7 @@ const creatableIcon = (icon: Icon | undefined) => !icon || icon.type === "emoji"
 export type BodyRead = { units: EditUnit[]; colors: Record<string, string>; nodes: TreeNode[] };
 
 export async function readBody(pageId: string): Promise<BodyRead> {
-  const nodes = await readTree(pageId, 0);
+  const nodes = await readTree(pageId);
   return { units: nodes.map(toUnit), colors: colorsByType(nodes), nodes };
 }
 

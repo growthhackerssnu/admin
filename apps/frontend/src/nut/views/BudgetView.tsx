@@ -26,13 +26,15 @@ import {
   type Op,
   type Term,
 } from "../formula";
-import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, money, overlapLines, projectLineKey, taxClassFor, useNut } from "../shared";
+import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, contractTag, money, overlapLines, projectLineKey, taxClassFor, useNut } from "../shared";
 import { LiveNumber } from "@/components/ui/live-number";
+import { ReceiptControl, TimingControl, useMoveReceipt } from "./ContractsView";
 import type {
   Billing,
   BudgetNode,
   FinanceOverview,
   IncomeLine,
+  ProjectContract,
 } from "../types";
 
 // 계산식을 설정 이름으로 읽기 쉽게: "summer-support-per-person * summer-participants"
@@ -406,6 +408,21 @@ function ProjectionNote({ node }: { node: BudgetNode }) {
   );
 }
 
+// 이 반기에 보이는 계약(이 반기 계약 + 다른 반기에서 넘어온 계약).
+const contractOf = (data: FinanceOverview, id?: string) =>
+  id ? [...data.contracts, ...(data.incomingContracts ?? [])].find((item) => item.id === id) : undefined;
+
+// 프로젝트 줄의 이름: 썸네일 · 기업 이름 · 프로젝트 분기(같은 기업이 분기를 바꿔 또 나와도 헷갈리지 않게).
+export function ProjectName({ name, contract }: { name: string; contract?: ProjectContract }) {
+  return (
+    <span className="nut-income-project">
+      <ProjectThumbnail className="nut-income-thumb" project={{ title: name, thumbnailUrl: contract?.thumbnailUrl ?? null }} />
+      {name}
+      {contract && <span className="nut-card-chip">{contractTag(contract)}</span>}
+    </span>
+  );
+}
+
 type ProjectLine = NonNullable<BudgetNode["projectLines"]>[number];
 
 // 묶음이 있는 줄(인건비)만 묶음별로. order의 묶음은 비어 있어도 나온다. 묶음이 없는 줄('프로젝트 미연결')은 name null로 맨 뒤에.
@@ -434,6 +451,7 @@ function ComputedRow({
   noRemaining,
   toggle,
   onOpen,
+  actions,
 }: {
   level: BudgetNode["level"];
   depth: number;
@@ -446,6 +464,8 @@ function ComputedRow({
   toggle?: { open: boolean; onToggle: () => void };
   // 누르면 그 줄의 거래 내역으로 간다(예산 항목 이름과 같다).
   onOpen?: () => void;
+  // 오른쪽 끝 칸: 프로젝트 줄은 나가는 분기.
+  actions?: ReactNode;
 }) {
   return (
     <div className={`nut-tree__row nut-tree__row--${level}${dim ? " nut-tree__row--dim" : ""}`} role="row">
@@ -491,7 +511,7 @@ function ComputedRow({
           <LiveNumber>{money(budget - spent)}</LiveNumber>
         )}
       </span>
-      <span role="gridcell" className="nut-tree__actions" />
+      <span role="gridcell" className="nut-tree__actions">{actions}</span>
     </div>
   );
 }
@@ -541,15 +561,13 @@ function TreeRow({
   // 부가세·인건비·원천징수세 줄은 프로젝트별 하위 줄을 접고 편다(손으로 만든 하위 항목처럼).
   const projectLines = node.projectLines ?? [];
   const foldable = hasChildren || projectLines.length > 0;
-  const thumbnails = new Map(
-    data.incomeLines.flatMap((line) => line.contracts ?? []).map((item) => [item.id, item.thumbnailUrl ?? null]),
-  );
 
   const dim = Boolean(node.closed || node.closedByParent);
   // 이 항목(과 하위)의 거래 내역 탭. extra로 프로젝트 줄(&line=)·인건비 묶음(&group=)까지 좁힌다.
   const openLedger = (extra = "") => navigate(`/nut/overview?tab=ledger&period=${data.period.id}&node=${node.id}${extra}`);
-  const lineRow = (line: ProjectLine, lineDepth: number) => (
-    <ComputedRow
+  const lineRow = (line: ProjectLine, lineDepth: number) => {
+    const contract = contractOf(data, line.contractId);
+    return <ComputedRow
       key={line.contractId ?? line.name}
       level="minor"
       depth={lineDepth}
@@ -557,13 +575,7 @@ function TreeRow({
       label={`${node.name} ${line.name}`}
       name={
         line.contractId ? (
-          <span className="nut-income-project">
-            <ProjectThumbnail
-              className="nut-income-thumb"
-              project={{ title: line.name, thumbnailUrl: thumbnails.get(line.contractId) ?? null }}
-            />
-            {line.name}
-          </span>
+          <ProjectName name={line.name} contract={contract} />
         ) : (
           line.name
         )
@@ -573,8 +585,9 @@ function TreeRow({
       // 프로젝트 미연결 줄은 예산이 없다 — 남은 돈 대신 비워 둔다.
       noRemaining={!line.contractId && line.budget === 0}
       onOpen={() => openLedger(`&line=${encodeURIComponent(projectLineKey(line))}`)}
-    />
-  );
+      actions={contract && <TimingControl contract={contract} part={node.name.trim() === "부가세" ? "vat" : node.name.trim().startsWith("원천") ? "withholding" : "payroll"} />}
+    />;
+  };
 
   // 인건비 줄: '프로젝트 인건비' 한 줄 대신 분기·정규/비정규 묶음('3Q 정규 프로젝트 인건비')으로 나누고, 그 아래 프로젝트.
   // 거래는 여전히 이 항목 하나로 기록된다(묶음은 화면에서만 나눈다).
@@ -1339,6 +1352,14 @@ export function projectMiddles(periodId: string) {
 
 function IncomePlan() {
   const { data, run } = useNut();
+  const moveReceipt = useMoveReceipt();
+  // 프로젝트 줄의 입금 칸(프로젝트 탭과 같은 칩).
+  const receiptOf = (id: string) => {
+    const contract = contractOf(data, id);
+    return contract && (
+      <ReceiptControl contract={contract} periodId={data.period.id} onPick={(choice) => void moveReceipt(contract, choice)} />
+    );
+  };
   const navigate = useNavigate();
   // 수입 줄·대분류·프로젝트를 누르면 그 수입 거래만(들어온 돈과 같은 규칙: 같은 이름의 수입, 프로젝트는 이은 계약).
   const openIncome = (label: string, names: string[], contractId?: string) => {
@@ -1416,6 +1437,8 @@ function IncomePlan() {
     closed?: boolean;
     toggleKey?: string;
     actions?: ReactNode;
+    // 오른쪽 끝 칸의 값(프로젝트 줄의 입금 칩). 버튼과 달리 보기만 하는 사람에게도 보인다.
+    status?: ReactNode;
     onOpen?: () => void;
   }) => {
     const open = opts.toggleKey ? !collapsed.has(opts.toggleKey) : false;
@@ -1468,7 +1491,7 @@ function IncomePlan() {
             <small className="nut-tree__projection"><LiveNumber>{money(extra)}</LiveNumber> 초과</small>
           )}
         </span>
-        <span role="gridcell" className="nut-tree__actions">{canEdit && opts.actions}</span>
+        <span role="gridcell" className="nut-tree__actions">{opts.status ?? (canEdit && opts.actions)}</span>
       </div>
     );
   };
@@ -1673,17 +1696,12 @@ function IncomePlan() {
                                 level: "minor",
                                 depth: 2,
                                 name: (
-                                  <span className="nut-income-project">
-                                    <ProjectThumbnail
-                                      className="nut-income-thumb"
-                                      project={{ title: item.name, thumbnailUrl: item.thumbnailUrl ?? null }}
-                                    />
-                                    {item.name}
-                                  </span>
+                                  <ProjectName name={item.name} contract={contractOf(data, item.id)} />
                                 ),
                                 label: item.name,
                                 onOpen: () => openIncome(item.name, [], item.id),
                                 budget: item.amount,
+                                status: receiptOf(item.id),
                               }),
                             ),
                             ...dummies.map((dummy) =>

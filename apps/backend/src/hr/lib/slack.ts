@@ -9,7 +9,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { PHOTO_FIELD, publicImageUrl } from "./profileImage";
-import { memberWithOpsRoles, withCurrentOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
+import { memberWithOpsRoles, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // #pr-알럼-업데이트
 export const EDIT_REQUEST_CHANNEL_ID = process.env.SLACK_EDIT_REQUEST_CHANNEL_ID ?? "C0C6ZL5GF62";
@@ -65,12 +65,10 @@ export async function memberOfSlackUser(userId: string): Promise<MemberWithOpsRo
   };
   const email = info.user?.profile?.email;
   if (!email) return null;
-  return withCurrentOpsRoles(
-    await prisma.member.findFirst({
-      where: { email: { equals: email, mode: "insensitive" }, active: true },
-      include: memberWithOpsRoles,
-    }),
-  );
+  return prisma.member.findFirst({
+    where: { email: { equals: email, mode: "insensitive" }, active: true },
+    include: memberWithOpsRoles,
+  });
 }
 
 export type EditRequestSummary = { id: string; name: string; changed: string[]; photoUrl?: string };

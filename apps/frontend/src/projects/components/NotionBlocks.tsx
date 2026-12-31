@@ -1,7 +1,11 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { FileText, Folder } from "lucide-react";
 import type { RichTextSpan, WhitepaperBlock } from "../api";
+import { isMermaid } from "../lib/mermaid";
 import "./NotionBlocks.css";
+
+// 다이어그램이 있는 백서를 열 때만 불러온다.
+const MermaidDiagram = lazy(() => import("./MermaidDiagram"));
 
 // 백서 본문 렌더러. 서버가 Notion 블록을 줄여서 준 형태(WhitepaperBlock)를 그대로
 // 그린다 — 백서 템플릿이 쓰는 블록(제목·문단·목록·콜아웃·표·열·이미지·토글)만
@@ -102,12 +106,21 @@ function Block({ block }: { block: WhitepaperBlock }) {
           </div>
         </div>
       );
-    case "code":
-      return (
+    case "code": {
+      const code = plain(block.richText);
+      const source = (
         <pre className="notion-code">
-          <code>{block.richText?.map((s) => s.text).join("")}</code>
+          <code>{code}</code>
         </pre>
       );
+      return isMermaid(code) ? (
+        <Suspense fallback={source}>
+          <MermaidDiagram code={code} />
+        </Suspense>
+      ) : (
+        source
+      );
+    }
     case "divider":
       return <hr />;
     case "image":

@@ -260,7 +260,7 @@ export async function invalidateWhitepaperList(): Promise<void> {
 
 // 앱에서 본문을 고친 직후 부른다. Notion 수정 시각은 분 단위라 같은 분 안의 두 번째 수정은 시각만으로 알 수 없다.
 export async function invalidateWhitepaperDetail(notionPageId: string): Promise<void> {
-  const keys = [notionPageId, notionPageId.replace(/-/g, "")].map(detailKey);
+  const keys = [notionPageId, notionPageId.replace(/-/g, "")].flatMap((id) => [detailKey(id), editKey(id)]);
   memoryDelete(...keys);
   await prisma.peopleCache.deleteMany({ where: { key: { in: keys } } });
 }
@@ -285,6 +285,21 @@ type DetailRecord = {
 
 // 5분 캐시 시절의 "whitepaper:<id>"와 형식이 달라 키를 따로 쓴다(배포 중 옛 코드와 섞이지 않게).
 const detailKey = (notionPageId: string) => `whitepaper-body:${notionPageId}`;
+// 편집기에 줄 본문(whitepaperEdit.ts).
+export const editKey = (notionPageId: string) => `whitepaper-edit:${notionPageId}`;
+
+// 상세를 만들 때 비공개 버킷으로 옮긴 이미지: imageKey → 경로.
+export async function storedImagePaths(notionPageId: string): Promise<Map<string, string>> {
+  const paths = new Map<string, string>();
+  const walk = (blocks: WhitepaperBlock[]) =>
+    blocks.forEach((b) => {
+      if (b.imageKey && b.storagePath) paths.set(b.imageKey, b.storagePath);
+      walk(b.children ?? []);
+      b.columns?.forEach(walk);
+    });
+  walk((await loadDetailRecord(notionPageId))?.detail.blocks ?? []);
+  return paths;
+}
 
 async function loadDetailRecord(notionPageId: string): Promise<DetailRecord | null> {
   const key = detailKey(notionPageId);
@@ -542,6 +557,9 @@ export type NotionBlock = { id: string; type: string; has_children?: boolean; la
   unknown
 >;
 
+// 이미지가 바뀌면(같은 블록에 새 파일) 수정 시각이 바뀌어 새 경로로 복사된다.
+export const imageKeyOf = (block: NotionBlock) => `${block.id}-${(block.last_edited_time ?? "").replace(/\D/g, "")}`;
+
 export async function listChildren(blockId: string): Promise<NotionBlock[]> {
   const notion = getNotionClient();
   const blocks: NotionBlock[] = [];
@@ -617,8 +635,7 @@ export async function convertBlock(block: NotionBlock, depth: number): Promise<W
           type: "image",
           url: fileUrl(body),
           caption: toSpans(body.caption),
-          // 이미지가 바뀌면(같은 블록에 새 파일) 수정 시각이 바뀌어 새 경로로 복사된다.
-          imageKey: `${block.id}-${(block.last_edited_time ?? "").replace(/\D/g, "")}`,
+          imageKey: imageKeyOf(block),
         },
       ];
     case "table": {

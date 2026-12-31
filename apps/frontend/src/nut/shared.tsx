@@ -245,11 +245,15 @@ export function contractsFor(data: FinanceOverview, type: "income" | "expense", 
   return name === "부가세" ? all.filter((contract) => contract.vat > 0) : [];
 }
 
+// 같은 기업의 프로젝트를 가르는 표시: "26-4Q 사이드", 정규·방학은 분기만.
+export const contractTag = ({ quarter, type }: Pick<ProjectContract, "quarter" | "type">) =>
+  `${String(quarter.year % 100).padStart(2, "0")}-${quarter.quarter}Q${type === "side" ? " 사이드" : ""}`;
+
 // 프로젝트 금액 고르기 칸: "볼라 (26.4Q) · 받을 돈 5,500,000원 (남은 돈 …)".
 export function contractOptions(contracts: ProjectContract[], type: "income" | "expense") {
   return contracts.map((contract) => ({
     value: contract.id,
-    label: `${contract.name} · ${
+    label: `${contract.name} (${contractTag(contract)}) · ${
       type === "income"
         ? `받을 돈 ${money(contract.toReceive)}`
         : `용역비 ${money(Math.max(0, contract.payout - contract.paidOut))} 남음`

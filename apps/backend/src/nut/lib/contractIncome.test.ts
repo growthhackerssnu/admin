@@ -245,8 +245,16 @@ describe("더미 프로젝트", () => {
 
 describe("실제 금액을 적으면 지울 더미", () => {
   it("입금액이 가장 가까운 더미를 고른다", () => {
-    const list = [{ id: "a", amount: 6_600_000n }, { id: "b", amount: 5_500_000n }];
-    expect(pickPlaceholder(list, 5_500_000)?.id).toBe("b");
-    expect(pickPlaceholder([], 1)).toBeUndefined();
+    const list = [{ id: "a", name: "가", amount: 6_600_000n }, { id: "b", name: "나", amount: 5_500_000n }];
+    expect(pickPlaceholder(list, 5_500_000, [])?.id).toBe("b");
+    expect(pickPlaceholder([], 1, [])).toBeUndefined();
+    // 이름이 같은 더미가 먼저: 인포시즈가 680만 원이어도 금액이 더 가까운 포인트쓰리를 지우지 않는다.
+    const winter = [
+      { id: "point3", name: "포인트쓰리 (더미)", amount: 6_600_000n },
+      { id: "infocz", name: "인포시즈", amount: 7_150_000n },
+    ];
+    expect(pickPlaceholder(winter, 6_800_000, ["인포시즈 (27.1Q)"])?.id).toBe("infocz");
+    expect(pickPlaceholder(winter, 7_150_000, ["챗봇 고도화", "포인트쓰리"])?.id).toBe("point3");
+    expect(pickPlaceholder(winter, 6_800_000, ["새 회사"])?.id).toBe("point3");
   });
 });

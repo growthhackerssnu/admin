@@ -10,10 +10,10 @@ import {
   planBodyWrite,
   readBody,
   revisionOf,
-  withRendering,
   writeBody,
   type EditUnit,
 } from "@/hr/lib/whitepaperBody";
+import { openBody } from "@/hr/lib/whitepaperEdit";
 
 // GET·PUT /api/v1/whitepapers/:notionPageId/body — 프로젝트 상세의 백서 본문 편집. 본문을 블록 트리(units, whitepaperBody.ts의
 // EditUnit)로 주고받고 Notion 페이지 블록에 바로 쓴다. revision은 편집 시작 시점 표시(충돌 확인용 base).
@@ -43,9 +43,7 @@ async function notion<T>(fn: () => Promise<T>, what: string): Promise<T> {
 
 export const GET = withListupApiHandler<{ notionPageId: string }>(async (_req, { member, params }) => {
   const page = await editablePage(member, params.notionPageId);
-  const read = await notion(() => readBody(page.id), "백서 본문을 읽");
-  const units = await notion(() => withRendering(read), "백서 본문을 읽");
-  return { body: { data: { revision: revisionOf(read.units), units } } };
+  return { body: { data: await notion(() => openBody(page), "백서 본문을 읽") } };
 });
 
 const span = z
@@ -98,8 +96,11 @@ export const PUT = withListupApiHandler<{ notionPageId: string }>(async (req, { 
   if (!parsed.success) throw new ApiError("VALIDATION_ERROR", "백서 수정 요청이 올바르지 않습니다.");
   const page = await editablePage(member, params.notionPageId);
   const read = await notion(() => readBody(page.id), "백서 본문을 읽");
-  if (revisionOf(read.units) !== parsed.data.base)
+  if (revisionOf(read.units) !== parsed.data.base) {
+    // 다시 불러올 때 저장해 둔 낡은 본문이 또 나오지 않게 비운다.
+    await invalidateWhitepaperDetail(page.id).catch((err) => console.error("[whitepapers/body] 백서 캐시 비우기 실패", err));
     throw new ApiError("REVISION_CONFLICT", "편집하는 사이 Notion에서 백서가 바뀌었습니다. 다시 불러와 고쳐 주세요.");
+  }
   let ops: ReturnType<typeof planBodyWrite>;
   try {
     ops = planBodyWrite(page.id, read.units, parsed.data.units, read.colors);

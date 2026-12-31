@@ -16,7 +16,7 @@
 - `PATCH /api/v1/finance/claims` — 청구서 승인·반려·지급, 결제 수단 고치기. 청구서는 Slack 워크플로로 들어온다(아래).
 - `GET/POST/PATCH/DELETE /api/v1/finance/refund-accounts` — 회원 환급 계좌. 보기도 총무·admin만.
 - `GET/POST /api/v1/finance/tax?fy=2026` — 세금 탭(회계연도 2025-12-01 ~ 2026-11-30). 입력값은 `tax_inputs`.
-- `POST/PATCH/DELETE/PUT /api/v1/finance/contracts`, `GET /contracts/projects`, `POST /contracts/receipt` — 프로젝트 계약(공급가액·유형·청구 일정·이은 거래 `ledgerIds`). `PUT { key, value }`는 배분 규칙(`rule:share:<type>`·`rule:withholding-rate`, null이면 기본값). 발생 기준 vs 현금 기준: [nut-contracts.md](./nut-contracts.md).
+- `POST/PATCH/DELETE/PUT /api/v1/finance/contracts`, `GET /contracts/projects`, `POST /contracts/receipt`(대금 분기), `POST /contracts/timing`(부가세·인건비 분기) — 프로젝트 계약(공급가액·유형·청구 일정·이은 거래 `ledgerIds`). `PUT { key, value }`는 배분 규칙(`rule:share:<type>`·`rule:withholding-rate`, null이면 기본값). 발생 기준 vs 현금 기준: [nut-contracts.md](./nut-contracts.md).
 - `GET/POST/PATCH/DELETE /api/v1/attendance` — 출석체크 기록과 사람별 벌점·벌금(`src/nut/lib/attendance.ts`). GET은 NUT 회원 전원, 쓰기는 회장단(`president`·`vice_president`)·총무·admin만.
 - `POST/DELETE /api/v1/attendance/resets` — 벌점 초기화(분기마다). POST `{ through }`까지의 기록을 합계에서 빼고(기록은 남는다), DELETE는 가장 최근 초기화를 되돌린다.
 - `PATCH /api/v1/attendance/rules` — 반기별 벌점·벌금 기준 한 칸(`<규칙 id>.points`·`<규칙 id>.fine`·`session-minutes`). 저장 안 한 값은 벌점벌금 시트의 기본값(`DEFAULT_RULES`).

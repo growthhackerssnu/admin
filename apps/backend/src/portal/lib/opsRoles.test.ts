@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OpsRole } from "@/generated/prisma";
-import { applyViewAs, cohortAlumniTargets, currentOpsRoles, opsRolesForRequest, waitingRoleMessage, hasOpsRole, nextTeams, OFFICE_ROLES, opsRoleTitle, sortOpsRoles, TEAM_ROLES } from "./opsRoles";
+import { applyViewAs, cohortAlumniTargets, hasOpsRole, nextTeams, OFFICE_ROLES, opsRoleTitle, sortOpsRoles, TEAM_ROLES } from "./opsRoles";
 import { bulkRoleChangeSchema } from "./validation/admin";
 
 // 특정 회원으로 보기(applyViewAs "member:<id>")가 읽는 회원 세 명.
@@ -154,22 +154,12 @@ describe("applyViewAs", () => {
   });
 });
 
-describe("다음 기수 직책(인수인계 전)", () => {
-  const roles = [
-    { opsRole: "external_lead" as const, cohort: 19 },
-    { opsRole: "president" as const, cohort: 20 },
-    { opsRole: "pr_member" as const, cohort: null },
-  ];
-  it("운영 기수 직책과 기수 모르는 직책만 남긴다", () => {
-    expect(currentOpsRoles(roles, 19).map((r) => r.opsRole)).toEqual(["external_lead", "pr_member"]);
-  });
-  it("거절 메시지에 인수인계 뒤부터 작동한다고 붙인다", () => {
-    expect(waitingRoleMessage({ waitingOpsRoles: [{ cohort: 20 }] }, "권한이 없습니다.")).toBe("권한이 없습니다. (20기 직책은 인수인계 뒤부터 작동해요.)");
-    expect(waitingRoleMessage({ waitingOpsRoles: [] }, "권한이 없습니다.")).toBeNull();
-    expect(waitingRoleMessage(null, "권한이 없습니다.")).toBeNull();
-  });
-  it("보기 요청은 직책을 거르지 않는다", async () => {
-    const member = { opsRoles: roles };
-    expect(await opsRolesForRequest(new Request("http://x", { method: "GET" }), member)).toBe(member);
+describe("직책의 기수", () => {
+  it("기수와 상관없이 그 직책의 권한을 갖는다(인수인계로 두 기수가 겹쳐도)", () => {
+    for (const cohort of [19, 20, null]) {
+      const member = { opsRoles: [{ opsRole: "treasurer" as const, cohort }] };
+      expect(hasOpsRole(member, "treasurer")).toBe(true);
+      expect(hasOpsRole(member, "president")).toBe(false);
+    }
   });
 });
