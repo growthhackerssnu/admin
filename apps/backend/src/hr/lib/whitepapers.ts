@@ -271,8 +271,12 @@ export async function invalidateWhitepaperDetail(notionPageId: string): Promise<
 const MAX_DETAIL_AGE_MS = 24 * 60 * 60 * 1000;
 const PREWARM_PER_RUN = 2;
 
+// 블록 변환(convertBlock)이 달라지면 올린다 — 예전 변환으로 저장된 상세를 버리고 다시 만든다.
+// 3: 제목 4(heading_4)와 모르는 블록의 글을 살린다.
+const DETAIL_VERSION = 3;
+
 type DetailRecord = {
-  version: 2;
+  version: typeof DETAIL_VERSION;
   lastEditedTime: string | null; // 만들 때의 Notion 페이지 수정 시각
   builtAt: number;
   expiresAt: number | null; // Notion 서명 URL이 남아 있으면 그 만료 전 시각
@@ -288,7 +292,7 @@ async function loadDetailRecord(notionPageId: string): Promise<DetailRecord | nu
   if (inMemory) return inMemory;
   const row = await prisma.peopleCache.findUnique({ where: { key } });
   const record = row?.data as unknown as DetailRecord | undefined;
-  if (!record || record.version !== 2) return null;
+  if (!record || record.version !== DETAIL_VERSION) return null;
   memorySet(key, record);
   return record;
 }
@@ -318,7 +322,7 @@ function rebuildDetail(notionPageId: string): Promise<DetailRecord | null> {
     const hasExpiringUrls = await copyWhitepaperImages(detail.notionPageId, detail.blocks);
     const builtAt = Date.now();
     const record: DetailRecord = {
-      version: 2,
+      version: DETAIL_VERSION,
       lastEditedTime: detail.lastEditedTime,
       builtAt,
       expiresAt: hasExpiringUrls ? builtAt + NOTION_URL_SAFE_MS : null,
@@ -574,6 +578,7 @@ const TEXT_BLOCKS = new Set([
   "heading_1",
   "heading_2",
   "heading_3",
+  "heading_4",
   "bulleted_list_item",
   "numbered_list_item",
   "quote",
@@ -640,12 +645,17 @@ export async function convertBlock(block: NotionBlock, depth: number): Promise<W
     case "child_page":
     case "child_database":
       return [{ type: block.type, title: (body.title as string) || "" }];
-    default:
+    default: {
       if (LINK_BLOCKS.has(block.type)) {
         return [{ type: block.type, url: fileUrl(body) ?? (body.url as string) ?? null, caption: toSpans(body.caption) }];
       }
-      // 수식·목차 등 백서에 쓰이지 않는 블록은 그리지 않는다.
-      return null;
+      // 모르는 종류(Notion에 새로 생긴 블록 등)도 글과 하위 블록은 잃지 않게 문단으로 보여준다.
+      // 글이 없는 수식·목차 등은 그리지 않는다.
+      const richText = toSpans(body.rich_text);
+      const children = await childrenOf(block, depth);
+      if (richText.length) return [{ type: "paragraph", richText, children }];
+      return children ?? null;
+    }
   }
 }
 

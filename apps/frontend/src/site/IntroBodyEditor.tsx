@@ -8,15 +8,14 @@ import { bodyToText, textToBody } from "./publicIntro";
 const IntroBodyEditor = forwardRef<
   BlockEditorHandle,
   {
+    /** 처음 열 때의 본문. 쓰는 중엔 body가 바뀌어도 편집기를 다시 만들지 않는다(통째로 바꾸려면 key를 바꾼다). */
     body: string;
-    /** 밖에서 본문을 통째로 바꿀 때(예시로 시작하기) 올린다 — 쓰는 중엔 body가 바뀌어도 편집기를 다시 만들지 않는다. */
-    version: number;
     onChange: (body: string) => void;
     uploadImage?: (file: File) => Promise<string | null>;
     ariaLabel?: string;
   }
->(function IntroBodyEditor({ body, version, onChange, uploadImage, ariaLabel }, ref) {
-  const initialDoc = useMemo(() => toDoc(textToBody(body)), [version]); // eslint-disable-line react-hooks/exhaustive-deps
+>(function IntroBodyEditor({ body, onChange, uploadImage, ariaLabel }, ref) {
+  const initialDoc = useMemo(() => toDoc(textToBody(body)), []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <BlockEditor
       ref={ref}
@@ -27,6 +26,7 @@ const IntroBodyEditor = forwardRef<
       uploadImage={uploadImage}
       className="notion-body pi-editor-surface"
       ariaLabel={ariaLabel}
+      placeholder="글을 쓰거나 '/'로 이미지 넣기"
       onChange={(doc) => onChange(bodyToText(fromDoc(doc)))}
     />
   );

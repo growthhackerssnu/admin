@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/hr/lib/errors";
 import { normalizeId, type PublicProjectRecord } from "@/hr/lib/publicProjects";
 import { publishProjects } from "./sitePublish";
+import { publishIntroImages, stagedRefs, sweepIntroImages } from "./introImages";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
 
 // 공개 소개를 쓰고 요청할 수 있는 사람: 관리자, PR팀(팀장·팀원 — 승인 큐 권한과 같다), 그 프로젝트의 참여자
@@ -103,10 +104,21 @@ export async function reviewProjectRequest(
     note,
   });
   if (!done) throw new ApiError("NOT_FOUND", "대기 중인 요청이 아닙니다. 새로고침해 주세요.");
+  let { list, request } = done;
   // 승인하면 바로 홈페이지·프로젝트 앱에 보인다(팀장 승인이 곧 검토라 초안·공개 단계를 다시 거치지 않는다).
-  if (status === "approved") await publishProjects((records) => mergeRecord(records, done.request.record), reviewer);
-  await saveProjectRequests(done.list, reviewer);
-  return done.request;
+  // 참여자가 올린 임시 이미지는 먼저 공개 버킷으로 옮긴다 — 실패하면 공개하지 않는다(introImages.ts).
+  if (status === "approved") {
+    request = { ...request, record: await publishIntroImages(request.record) };
+    list = list.map((r) => (r.id === request.id ? request : r));
+    await publishProjects((records) => mergeRecord(records, request.record), reviewer);
+  }
+  await saveProjectRequests(list, reviewer);
+  // 이 프로젝트 임시 이미지 중 남은 대기 요청·임시저장 어디에도 없는 것은 지운다.
+  const project = normalizeId(request.notionPageId);
+  const drafts = Object.entries(await loadDrafts()).filter(([key]) => key.startsWith(`${project}:`)).map(([, d]) => d.record);
+  const pendings = list.filter((r) => r.status === "pending" && normalizeId(r.notionPageId) === project).map((r) => r.record);
+  await sweepIntroImages(request.notionPageId, new Set([...drafts, ...pendings].flatMap(stagedRefs)));
+  return request;
 }
 
 // --- 임시저장 ---

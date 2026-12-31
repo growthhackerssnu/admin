@@ -62,6 +62,8 @@ function Block({ block }: { block: WhitepaperBlock }) {
       return withChildren(<h3>{text}</h3>, children);
     case "heading_3":
       return withChildren(<h4>{text}</h4>, children);
+    case "heading_4":
+      return withChildren(<h5>{text}</h5>, children);
     case "paragraph":
       return withChildren(<p>{text}</p>, children);
     case "quote":

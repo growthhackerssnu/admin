@@ -300,18 +300,31 @@ export function carryLoss(lossIn: number, income: number) {
 type CarriedOver = { lossOut: number; retainedIn: number; netIncome: number };
 const previousCorporate = async (fy: number): Promise<CarriedOver> => (await getTaxOverview(fy)).corporate;
 
-// 그날 거래 내역의 잔액: 그날이 든 반기의 기초 잔액 + 그 반기 거래(그날까지).
+// 그날 통장 잔액: 그날이 든 반기의 기초 잔액 + 그 반기 거래(그날까지). 잔금이 지난 반기와 자동으로 이어져 있으면
+// (따로 기록하지 않으므로) 지난 반기 돈도 더한다 — financeRepository의 overlap과 같은 규칙.
 async function cashAt(date: string) {
-  const period = await prisma.nutFinancePeriod.findFirst({
+  const select = { id: true, openingCash: true, periodStart: true } as const;
+  let period = await prisma.nutFinancePeriod.findFirst({
     where: { periodStart: { lte: utc(date) }, periodEnd: { gte: utc(date) } },
-    select: { id: true, openingCash: true },
+    select,
   });
-  if (!period) return 0;
-  const sum = await prisma.nutLedgerEntry.aggregate({
-    where: { periodId: period.id, transactionDate: { lte: utc(date) } },
-    _sum: { income: true, expense: true },
-  });
-  return toNumber(period.openingCash) + toNumber(sum._sum.income ?? 0n) - toNumber(sum._sum.expense ?? 0n);
+  let total = 0;
+  while (period) {
+    const periodId: string = period.id;
+    const sum = await prisma.nutLedgerEntry.aggregate({
+      where: { periodId, transactionDate: { lte: utc(date) } },
+      _sum: { income: true, expense: true },
+    });
+    total += toNumber(period.openingCash) + toNumber(sum._sum.income ?? 0n) - toNumber(sum._sum.expense ?? 0n);
+    const carry = await prisma.nutIncomeLine.findFirst({ where: { periodId, carryAuto: true }, select: { name: true } });
+    if (!carry || (await prisma.nutLedgerEntry.count({ where: { periodId, type: "income", bucket: carry.name } }))) break;
+    period = await prisma.nutFinancePeriod.findFirst({
+      where: { periodStart: { lt: period.periodStart } },
+      orderBy: { periodStart: "desc" },
+      select,
+    });
+  }
+  return total;
 }
 
 export async function getTaxOverview(requestedFy?: number | null) {

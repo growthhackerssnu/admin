@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { recordArrival, recordRollCall, type Person } from "@/nut/lib/attendance";
-import { createClaim, findRefundAccount, resolvePeriodId } from "@/nut/lib/financeRepository";
+import { createClaim, findRefundAccount, periodIdOn } from "@/nut/lib/financeRepository";
 import { type PayMethod } from "@/nut/lib/payMethod";
 import { normalizeName } from "@/portal/lib/normalize";
 import { resolvePerson } from "@/nut/lib/people";
@@ -173,7 +173,7 @@ async function registerClaim(executionId: string, inputs: Inputs, token: string)
   // 법인카드 체크박스가 어떤 값으로 오는지 Slack 쪽에선 안 보여서 남겨 둔다.
   console.log(`[slack] register_nut_claim ${executionId} biz_card=${JSON.stringify(inputs.biz_card ?? null)}`);
 
-  return createClaim(await resolvePeriodId(null), {
+  return createClaim(await periodIdOn(date), {
     id: `claim-slack-${executionId}`,
     memberId: person?.member?.id ?? null,
     claimantId: person?.id ?? null,

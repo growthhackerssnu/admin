@@ -291,6 +291,8 @@ export interface AccountingSummary {
 
 export interface Claim {
   id: string;
+  // 어느 반기 예산에서 나갈 돈인지. 처리할 청구서는 다른 반기 것도 같이 온다.
+  periodId: string;
   date: string;
   detail: string;
   amount: number;
@@ -335,6 +337,7 @@ export interface RefundAccount {
 export interface PeriodSummary {
   id: string;
   label: string;
+  operatingCohort: number;
   start: string;
   end: string;
 }
@@ -368,6 +371,8 @@ export interface FinanceOverview {
   currentCash: number;
   // 아직 시작하지 않은 반기에서만: 지금 통장 잔액 = 바로 전 반기의 잔액.
   carriedCash?: { periodId: string; label: string; amount: number };
+  // 지난 반기 예산에서 아직 돈이 오가는 동안(통장은 하나, 예산은 둘): 지난 반기 예산에서 더 나갈 돈·더 들어올 돈.
+  overlap?: { periodId: string; label: string; operatingCohort: number; toPay: number; toCome: number };
   incomeBudget: number;
   incomeActual: number;
   expenseBudget: number;
@@ -376,7 +381,7 @@ export interface FinanceOverview {
   actual: { income: number; expense: number; net: number };
   variance: { income: number; expense: number; net: number };
   remaining: { income: number; expense: number; net: number };
-  // 예상 잔액: closing = currentCash + incomeToCome − budgetRest − scheduled.
+  // 예상 잔액: closing = currentCash + incomeToCome − budgetRest − scheduled + overlap.toCome − overlap.toPay.
   // closedSaved는 종료한 항목이 예산보다 덜 쓴 돈(−면 더 쓴 돈), overrun은 초과 예상 합계(설명용).
   projection: {
     currentCash: number;

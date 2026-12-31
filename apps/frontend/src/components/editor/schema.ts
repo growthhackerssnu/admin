@@ -26,6 +26,8 @@ export type EditorFeatures = {
   headingTag?: number;
   /** 이미지 설명(캡션)을 쓰는지 */
   imageCaption?: boolean;
+  /** 이미지 크기 고르기(작게·보통·꽉 차게). 주소 끝 "#w=50"·"#w=75"로 적는다 — 공개 소개(홈페이지 site.js가 읽는다). */
+  imageSizes?: boolean;
   /** 하위 블록을 가질 수 있는 블록(기본: 글 블록 전부, 토글 제목). */
   parents?: BlockName[];
   /** 멘션·수식 같은 고칠 수 없는 글 조각 */

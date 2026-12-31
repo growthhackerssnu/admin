@@ -30,6 +30,7 @@ type ParameterIn = { id: string; label: string; value: number; unit: string; exp
 export type BudgetExportInput = {
   period: { id: string; label: string };
   openingCash: number;
+  currentCash: number;
   budgetTree: BudgetNodeIn[];
   incomeLines: Array<{ name: string; budget: number; actual: number; sortOrder: number; note?: string; closed: boolean }>;
   parameters: ParameterIn[];
@@ -412,7 +413,9 @@ export async function budgetWorkbook(input: BudgetExportInput): Promise<Buffer> 
     cell.fill = fill(NAVY_HEAD);
     cell.alignment = center;
   });
-  let balance = input.openingCash;
+  // 기초 잔액 + 지난 반기에서 이어진 돈. 마지막 줄이 지금 통장 잔액이 된다.
+  const opening = input.currentCash - input.ledger.reduce((sum, e) => sum + e.income - e.expense, 0);
+  let balance = opening;
   input.ledger.forEach((e, i) => {
     const r = 6 + i;
     balance += e.income - e.expense;
@@ -425,7 +428,7 @@ export async function budgetWorkbook(input: BudgetExportInput): Promise<Buffer> 
       e.detail,
       e.income || null,
       e.expense || null,
-      f(i ? `H${r - 1}+F${r}-G${r}` : `${input.openingCash}+F${r}-G${r}`, balance),
+      f(i ? `H${r - 1}+F${r}-G${r}` : `${opening}+F${r}-G${r}`, balance),
       e.note ?? null,
       e.claimant ?? null,
     ];

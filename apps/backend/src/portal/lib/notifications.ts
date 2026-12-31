@@ -2,7 +2,6 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { canReviewEditRequests } from "@/hr/lib/auth";
 import { canEditFinance } from "@/nut/lib/respond";
-import { resolvePeriodId } from "@/nut/lib/financeRepository";
 import { loadProjectRequests } from "@/pr/projectRequests";
 import { pagesAwaitingPublish } from "@/pr/sitePublish";
 import { hasOpsRole, type MemberWithOpsRoles } from "@/portal/lib/opsRoles";
@@ -59,13 +58,13 @@ export async function getNotificationCounts(member: MemberWithOpsRoles): Promise
 
   if (plan.claims) {
     const claims = plan.claims;
-    // NUT 화면이 처음 여는 반기(지금 반기)와 같은 반기만 센다 — 사이드바 숫자와 청구서 탭 숫자가 같게.
+    // 어느 반기 예산이든 처리할 청구서를 모두 센다 — 청구서 탭과 같다.
     put("nut", "청구서", async () =>
       prisma.nutClaim.count({
         where:
           claims === "all"
-            ? { periodId: await resolvePeriodId(null), status: { in: ["review", "approved"] } }
-            : { periodId: await resolvePeriodId(null), status: "review", memberId: member.id },
+            ? { status: { in: ["review", "approved"] } }
+            : { status: "review", memberId: member.id },
       }),
     );
   }

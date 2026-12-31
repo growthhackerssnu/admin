@@ -81,7 +81,7 @@ const inviteSchema = z.object({
 });
 
 // POST /api/v1/admin/members — 회원 일괄 초대(관리자·회장·부회장·HR 팀장, canInviteMembers). 한 사람마다 그핵드인 프로필(DB 원본 + Notion 사본
-// 페이지)과 회원을 만들고 Supabase 초대 메일을 보낸다(src/portal/lib/registerMember.ts). 결과는 사람마다 돌려준다.
+// 페이지)과 회원을 만들고(명단에 이미 있는 사람은 그 줄에 연결) Supabase 초대 메일을 보낸다(src/portal/lib/registerMember.ts). 결과는 사람마다 돌려준다.
 export const POST = withApiHandler(async (req, { member, requestId }) => {
   if (!canInviteMembers(member))
     throw new ApiError("FORBIDDEN", "회원 초대는 관리자·회장·부회장·HR 팀장만 할 수 있습니다.");

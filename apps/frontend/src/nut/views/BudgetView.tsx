@@ -26,7 +26,7 @@ import {
   type Op,
   type Term,
 } from "../formula";
-import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, money, projectLineKey, taxClassFor, useNut } from "../shared";
+import { CheckLabel, LabelSelect, Meter, NumberInput, PlainSelect, money, overlapLines, projectLineKey, taxClassFor, useNut } from "../shared";
 import { LiveNumber } from "@/components/ui/live-number";
 import type {
   Billing,
@@ -128,16 +128,6 @@ export default function BudgetView() {
     children.set(node.parentId, [...(children.get(node.parentId) ?? []), node]),
   );
   children.forEach((list) => list.sort((a, b) => a.order - b.order));
-
-  const ledgerIncome = new Map<string, number>();
-  data.ledger
-    .filter((entry) => entry.type === "income")
-    .forEach((entry) =>
-      ledgerIncome.set(
-        entry.bucket,
-        (ledgerIncome.get(entry.bucket) ?? 0) + entry.income,
-      ),
-    );
 
   // 반기마다 번갈아 내는 항목(후리스는 가을·겨울, 반팔은 봄·여름 등): 이번 반기에 안 내는 항목은 접어 두고
   // 아래 버튼으로만 펼친다. 이번 반기에 쓴 돈이 있으면 숨기지 않는다.
@@ -265,7 +255,7 @@ export default function BudgetView() {
         )}
       </section>
 
-      <IncomePlan actualByName={ledgerIncome} />
+      <IncomePlan />
 
     </div>
   );
@@ -277,7 +267,7 @@ function ProjectedBalance() {
   const { data } = useNut();
   const planned = data.openingCash + data.plan.income - data.plan.expense;
   const p = data.projection;
-  const started = data.ledger.length > 0;
+  const started = data.ledger.length > 0 || Boolean(data.overlap);
   return (
     <section className="nut-panel" aria-labelledby="projected-balance">
       <header className="nut-panel__head">
@@ -348,6 +338,12 @@ function ProjectedBalance() {
                 <dt>− 남은 예산</dt>
                 <dd><LiveNumber>{money(p.budgetRest)}</LiveNumber></dd>
               </div>
+              {overlapLines(data).map((line) => (
+                <div key={line.label}>
+                  <dt>{line.sign} {line.label}</dt>
+                  <dd><LiveNumber>{money(line.amount)}</LiveNumber></dd>
+                </div>
+              ))}
               {p.scheduled > 0 && (
                 <div>
                   <dt>− 정기 지출</dt>
@@ -1341,7 +1337,7 @@ export function projectMiddles(periodId: string) {
   ];
 }
 
-function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
+function IncomePlan() {
   const { data, run } = useNut();
   const navigate = useNavigate();
   // 수입 줄·대분류·프로젝트를 누르면 그 수입 거래만(들어온 돈과 같은 규칙: 같은 이름의 수입, 프로젝트는 이은 계약).
@@ -1360,7 +1356,7 @@ function IncomePlan({ actualByName }: { actualByName: Map<string, number> }) {
   // 대분류 줄의 +로 그 밑에 중분류(수입 줄)를 더하는 중인 대분류 키.
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const lines = data.incomeLines;
-  const actualOf = (line?: IncomeLine) => (line ? (actualByName.get(line.name) ?? 0) : 0);
+  const actualOf = (line?: IncomeLine) => line?.actual ?? 0;
   const sum = (list: IncomeLine[], pick: (line: IncomeLine) => number) => list.reduce((total, line) => total + pick(line), 0);
 
   const middles = projectMiddles(data.period.id);

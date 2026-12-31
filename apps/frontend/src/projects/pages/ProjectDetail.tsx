@@ -2,30 +2,13 @@ import {
   CircleAlertIcon,
   InfoIcon,
   LockIcon,
-  PencilLineIcon,
-  TriangleAlertIcon,
 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { AppShell } from "@/components/ui/app-shell";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import { ApiClientError, getMe, peekCached, type Me } from "../../hr/lib/api";
@@ -49,9 +32,10 @@ import {
   type PublicRequest,
 } from "../api";
 import { PublicProjectFields, publicProjectProblems } from "../../site/ProjectsEditor";
-import { joinLabel } from "../../site/publicIntro";
+import { IntroPreview } from "../../site/IntroPreview";
+import { introImageUploader } from "../../site/api";
+import { joinLabel, withFixedPm } from "../../site/publicIntro";
 import { NotionBlocks } from "../components/NotionBlocks";
-import { PublicBlocks } from "../components/PublicBlocks";
 import { companyName, ProjectThumbnail } from "../components/ProjectThumbnail";
 import { LinkMention } from "@/components/ui/link-mention";
 import { salesPath } from "../../dh/sales/salesApi";
@@ -72,7 +56,7 @@ type DetailTab = "whitepaper" | "intro" | "budget";
 // 공개 소개는 누구나, 백서(내부 문서) 본문은 볼 수 있는 사람(canRead)에게만 보여준다. 못 보는 경우 서버가 본문을
 // 아예 안 보내므로(blocks 없음) 여기선 안내만 한다. 참여인원은 각자의 그핵드인 프로필로 잇는다.
 // 목록에서 들어오면 받아둔 개요로 머리 부분을 바로 그리고, 본문 자리는 받을 때까지 뼈대만 보인다.
-// 공개 소개는 관리자·PR팀·참여자(canWriteIntro)가 여기서 작성·수정 요청을 올리고, PR팀이 /pr에서 승인하면 공개된다.
+// 공개 소개는 관리자·PR팀·참여자(canWriteIntro)가 탭 아래 홈페이지 모양 그대로 고쳐 승인 요청을 올리고, PR팀이 /pr에서 승인하면 공개된다.
 export function ProjectDetail() {
   const { notionPageId } = useParams<{ notionPageId: string }>();
   const session = useSession();
@@ -285,21 +269,22 @@ export function ProjectDetail() {
           </Suspense>
         ) : project ? (
           tab === "intro" ? (
-            <>
-              {project.publicInfo ? (
-                <PublicSection info={project.publicInfo} />
-              ) : (
-                <p className="text-muted-foreground section-gap">아직 홈페이지에 공개된 소개가 없어요.</p>
-              )}
-              {project.canWriteIntro && userId && (
-                <PublicIntroRequest
-                  project={project}
-                  userId={userId}
-                  companyKo={dh?.company.name ?? null}
-                  onChange={(patch) => setProject({ ...project, ...patch })}
-                />
-              )}
-            </>
+            project.canWriteIntro && userId ? (
+              <PublicIntroEditor
+                key={project.notionPageId}
+                project={project}
+                userId={userId}
+                companyKo={dh?.company.name ?? null}
+                onChange={(patch) => setProject((current) => (current ? { ...current, ...patch } : current))}
+              />
+            ) : project.publicInfo ? (
+              <div className="section-gap">
+                <IntroPreview record={project.publicInfo} />
+                {project.publicInfo.sourceUrl && <PublicSource url={project.publicInfo.sourceUrl} />}
+              </div>
+            ) : (
+              <p className="text-muted-foreground section-gap">아직 홈페이지에 공개된 소개가 없어요.</p>
+            )
           ) : (
             <>
               {project.canRead ? (
@@ -376,35 +361,20 @@ export function ProjectDetail() {
 
 // 홈페이지(ghsnu.com/PROJECT)에 공개된 소개 — 누구나 본다. 서버에 저장된 복사본이라
 // 홈페이지를 다시 읽지 않는다(이미지도 Storage 복사본).
-function PublicSection({ info }: { info: PublicInfo }) {
+function PublicSource({ url }: { url: string }) {
   return (
-    <>
-      <section className="project-public notion-body section-gap">
-        {info.headline.length > 0 && (
-          <div className="project-public-headline">
-            {info.headline.map((line, i) => (
-              <div key={i}>{line}</div>
-            ))}
-          </div>
-        )}
-        <PublicBlocks blocks={info.blocks} />
-        {/* 프로젝트 앱에서 새로 쓴 소개는 원본 페이지가 없다. */}
-        {info.sourceUrl && (
-          <p className="project-public-source">
-            출처:{" "}
-            <a href={info.sourceUrl} target="_blank" rel="noreferrer">
-              그로스해커스 홈페이지
-            </a>
-          </p>
-        )}
-      </section>
-    </>
+    <p className="project-public-source">
+      출처:{" "}
+      <a href={url} target="_blank" rel="noreferrer">
+        그로스해커스 홈페이지
+      </a>
+    </p>
   );
 }
 
-// 공개 소개 작성·수정 요청. 내 임시저장이 있으면 그걸, 내가 올린 대기 요청이 있으면 그걸, 없으면 지금 공개 소개를,
-// 그것도 없으면 빈 양식("프로젝트 소개" 소제목 + 문단)을 채워 연다. 새로 올리면 누가 올렸든 대기 중인 요청을 대신한다.
-// 한 번에 다 못 쓰니 "임시저장"으로 서버에 두고(나만 보인다) 나중에 이어 쓴다. 요청을 올리면 임시저장은 지워진다.
+// 공개 소개 쓰기: 탭 아래에 홈페이지 상세 모양 그대로 펼쳐 그 자리에서 고친다. 내 임시저장이 있으면 그걸, 대기 요청이 있으면 그걸,
+// 없으면 지금 공개 소개를, 그것도 없으면 빈 양식을 채워 연다. 새로 올리면 누가 올렸든 대기 중인 요청을 대신한다.
+// 고치면 잠깐 뒤 자동으로 임시저장한다(나만 보인다). 요청을 올리면 임시저장은 지워진다.
 // 상단 칸(기업 한글명·분기·사이드·한 줄 제목·썸네일)은 프로젝트 보고서에서 알아서 채운다. 이미 쓴 칸은 건드리지 않는다.
 // 기업 한글명은 대협에 연결된 기업 이름, 없으면 프로젝트 제목에서 "(25.2Q)"를 뗀 것. 사이드는 제목 끝 "-S)".
 function prefill(record: PublicInfo, project: Detail, companyKo: string | null): PublicInfo {
@@ -419,7 +389,7 @@ function prefill(record: PublicInfo, project: Detail, companyKo: string | null):
   };
 }
 
-function PublicIntroRequest({
+function PublicIntroEditor({
   project,
   userId,
   companyKo,
@@ -430,17 +400,14 @@ function PublicIntroRequest({
   companyKo: string | null;
   onChange: (patch: { publicRequest?: PublicRequest; publicDraft?: IntroDraft | null }) => void;
 }) {
-  const [confirmClose, setConfirmClose] = useState(false);
-  const [draft, setDraft] = useState<PublicInfo | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState<"draft" | "submit" | null>(null);
   const pending = project.publicRequest;
   const saved = project.publicDraft;
-
-  const open = () => {
-    setDirty(false);
-    const base =
-      saved?.record ??
+  // 올린 이미지는 PR팀이 승인할 때까지 비공개 임시 버킷에 둔다(백엔드 src/pr/introImages.ts).
+  const [uploader] = useState(() => introImageUploader(project.notionPageId));
+  // 처음 그릴 때 한 번 채운다: 내 임시저장 → 대기 요청 → 지금 공개 소개 → 빈 양식. 임시저장을 지우면 다시 채운다(version).
+  const base = (draft: IntroDraft | null | undefined) =>
+    prefill(
+      draft?.record ??
         pending?.record ??
         project.publicInfo ?? {
           notionPageId: project.notionPageId,
@@ -451,60 +418,71 @@ function PublicIntroRequest({
           headline: [project.publicTitle ?? ""],
           thumbnailUrl: null,
           blocks: [], // 편집기가 빈 소개는 기본 양식 구역으로 연다
-        };
-    setDraft(prefill(base, project, companyKo));
+        },
+      project,
+      companyKo,
+    );
+  const [draft, setDraft] = useState<PublicInfo>(() => base(saved));
+  // 아직 안 고친 초안도 PM 소회 질문은 편집기에 보이는 고정 질문으로 미리 본다.
+  const previewRecord = useMemo(() => withFixedPm(draft), [draft]);
+  const [version, setVersion] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  // 고치면 잠깐 뒤 서버에 임시저장한다(나만 보인다). 화면을 떠날 때 남은 것도 저장한다.
+  const unsaved = useRef<PublicInfo | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const latest = useRef(onChange);
+  latest.current = onChange;
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    const record = unsaved.current;
+    if (!record) return;
+    unsaved.current = null;
+    saveIntroDraft(project.notionPageId, userId, record).then(
+      (publicDraft) => latest.current({ publicDraft }),
+      (e) => toast.error(e instanceof Error ? e.message : "임시저장하지 못했어요."),
+    );
+  }, [project.notionPageId, userId]);
+  useEffect(() => flush, [flush]);
+
+  const edit = (next: PublicInfo) => {
+    setDraft(next);
+    unsaved.current = next;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 1200);
   };
 
-  async function saveDraft(close = false) {
-    if (!draft) return;
-    setSaving("draft");
-    try {
-      onChange({ publicDraft: await saveIntroDraft(project.notionPageId, userId, draft) });
-      setDirty(false);
-      if (close) setDraft(null);
-      toast.success("임시저장했어요. 나만 보이고, 나중에 이어 쓸 수 있어요.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "임시저장하지 못했어요.");
-    } finally {
-      setSaving(null);
-    }
-  }
-
   async function discardDraft() {
+    clearTimeout(timer.current);
+    unsaved.current = null;
     try {
       onChange({ publicDraft: await saveIntroDraft(project.notionPageId, userId, null) });
-      toast.success("임시저장을 지웠어요.");
+      setDraft(base(null));
+      setVersion((v) => v + 1);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "지우지 못했어요.");
     }
   }
 
   async function submit() {
-    if (!draft) return;
     const problems = publicProjectProblems(draft);
     if (problems.length) {
       toast.warning(problems[0]);
       return;
     }
-    setSaving("submit");
+    clearTimeout(timer.current);
+    unsaved.current = null;
+    setSubmitting(true);
     try {
       onChange({ publicRequest: await submitPublicIntro(project.notionPageId, userId, draft), publicDraft: null });
-      setDraft(null);
       toast.success("요청했어요. PR팀(@prm)에 Slack으로 알렸고, 승인되면 공개돼요.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "요청하지 못했어요.");
     } finally {
-      setSaving(null);
+      setSubmitting(false);
     }
   }
 
-  // 저장 안 한 채 닫으면 날아가지 않게 묻는다.
-  const close = () => {
-    if (!dirty) return setDraft(null);
-    setConfirmClose(true);
-  };
-
-  const savedAt = (at: string) => new Date(at).toLocaleString("ko-KR");
+  const stamp = (at: string) => new Date(at).toLocaleString("ko-KR");
 
   return (
     <div className="section-gap">
@@ -513,92 +491,32 @@ function PublicIntroRequest({
           <InfoIcon />
           <AlertTitle>공개 소개 PR팀 승인 대기 중</AlertTitle>
           <AlertDescription>
-            {`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${savedAt(pending.requestedAt)}에 요청했어요. 승인되면 홈페이지와 이 화면에 보여요.`}
+            {`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${stamp(pending.requestedAt)}에 요청했어요.`}
+            {!pending.mine && " 새로 요청하면 이 요청을 대신해요."}
           </AlertDescription>
         </Alert>
       )}
-      {saved && (
-        <Alert variant="warning" className="section-gap">
-          <TriangleAlertIcon />
-          <AlertTitle>쓰다 만 공개 소개가 있어요</AlertTitle>
-          <AlertDescription>
-            {`${savedAt(saved.savedAt)}에 임시저장했어요. 아직 PR팀에 요청하지 않았어요.`}
-            <Button size="small" type="text" onClick={() => void discardDraft()}>
+      <div className="project-intro-bar">
+        {saved && (
+          <>
+            <span>{`임시저장 ${stamp(saved.savedAt)}`}</span>
+            <Button size="small" type="link" onClick={() => void discardDraft()}>
               임시저장 지우기
             </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-      <Button icon={<PencilLineIcon className="size-3.5" />} onClick={open}>
-        {saved
-          ? "이어 쓰기"
-          : pending?.mine
-            ? "대기 중인 요청 고치기"
-            : project.publicInfo
-              ? "공개 소개 수정 요청"
-              : "공개 소개 작성"}
-      </Button>
-      <Dialog open={!!draft} onOpenChange={(next) => !next && close()}>
-        <DialogContent
-          className="top-6 max-h-[calc(100vh-48px)] translate-y-0 overflow-y-auto sm:max-w-[min(1280px,96vw)]"
-        >
-          <DialogHeader>
-            <DialogTitle>{project.publicInfo ? "공개 소개 수정 요청" : "공개 소개 작성"}</DialogTitle>
-          </DialogHeader>
-          <p className="text-muted-foreground">
-            홈페이지(그로스해커스 PROJECT)와 프로젝트 앱에 누구나 보는 소개예요. 백서 내부 내용은 빼고 써 주세요.
-            한 번에 다 못 쓰면 임시저장해 두고 이어 쓰세요. 요청하면 PR팀(@prm)에 Slack 알림이 가고, 승인되면 공개돼요.
-            {pending && !pending.mine && ` 지금 ${pending.requestedBy} 님의 요청이 대기 중이고, 새로 올리면 그 요청을 대신해요.`}
-          </p>
-          {draft && (
-            <PublicProjectFields
-              record={draft}
-              onChange={(next) => {
-                setDraft(next);
-                setDirty(true);
-              }}
-            />
-          )}
-          <DialogFooter>
-            <Button onClick={close}>닫기</Button>
-            <Button loading={saving === "draft"} disabled={saving === "submit"} onClick={() => void saveDraft()}>
-              임시저장
-            </Button>
-            <Button type="primary" loading={saving === "submit"} disabled={saving === "draft"} onClick={() => void submit()}>
-              PR팀에 승인 요청
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <AlertDialog open={confirmClose} onOpenChange={(next) => !next && saving !== "draft" && setConfirmClose(false)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>쓰던 내용을 임시저장할까요?</AlertDialogTitle>
-            <AlertDialogDescription>저장하지 않으면 이번에 고친 내용은 사라져요.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              disabled={saving === "draft"}
-              onClick={() => {
-                setConfirmClose(false);
-                setDraft(null);
-              }}
-            >
-              저장 안 하고 닫기
-            </Button>
-            <Button
-              type="primary"
-              loading={saving === "draft"}
-              onClick={async () => {
-                await saveDraft(true);
-                setConfirmClose(false);
-              }}
-            >
-              임시저장하고 닫기
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+          </>
+        )}
+        <span className="project-intro-bar__spacer" />
+        <Button type="primary" loading={submitting} onClick={() => void submit()}>
+          PR팀에 승인 요청
+        </Button>
+      </div>
+      <div className="project-intro-split">
+        <div className="project-intro-split__write">
+          <PublicProjectFields key={version} record={draft} onChange={edit} upload={uploader} />
+        </div>
+        <IntroPreview record={previewRecord} />
+      </div>
+      {project.publicInfo?.sourceUrl && <PublicSource url={project.publicInfo.sourceUrl} />}
     </div>
   );
 }

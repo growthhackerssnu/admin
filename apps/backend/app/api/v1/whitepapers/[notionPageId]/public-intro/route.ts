@@ -3,6 +3,7 @@ import { successBody } from "@/hr/lib/errors";
 import { addRequest, loadProjectRequests, saveIntroDraft, saveProjectRequests, type ProjectRequest } from "@/pr/projectRequests";
 import { introProject, parseIntro } from "@/pr/publicIntroInput";
 import { notifyProjectRequest } from "@/pr/projectRequestSlack";
+import { signIntroImages, unsignIntroImages } from "@/pr/introImages";
 
 // POST /api/v1/whitepapers/:notionPageId/public-intro — 공개 소개 작성·수정 요청.
 // 관리자·PR팀·이 프로젝트 참여자만 올린다(canWritePublicIntro). 바로 공개되지 않고
@@ -10,7 +11,8 @@ import { notifyProjectRequest } from "@/pr/projectRequestSlack";
 // 올리면 그 사람의 임시저장은 지운다.
 export const POST = withApiHandler<{ notionPageId: string }>(async (req, { member, params, requestId }) => {
   const project = await introProject(member, params.notionPageId);
-  const record = parseIntro(await req.json().catch(() => null), project.notionPageId);
+  // 참여자가 올린 이미지는 승인 전까지 비공개 임시 버킷에 있다 — 요청에는 참조로 적는다(introImages.ts).
+  const record = await unsignIntroImages(parseIntro(await req.json().catch(() => null), project.notionPageId), project.notionPageId);
 
   const request: ProjectRequest = {
     id: crypto.randomUUID(),
@@ -27,7 +29,7 @@ export const POST = withApiHandler<{ notionPageId: string }>(async (req, { membe
   return {
     status: 201,
     body: successBody(
-      { requestedBy: request.requestedBy, requestedAt: request.requestedAt, mine: true, record: request.record },
+      { requestedBy: request.requestedBy, requestedAt: request.requestedAt, mine: true, record: await signIntroImages(request.record) },
       requestId,
     ),
   };

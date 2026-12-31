@@ -11,7 +11,9 @@ import { claimApi, ledgerApi, type LedgerInput } from "../api";
 import {
   BucketName,
   dateLabel,
-  defaultDate,
+  budgetPeriodOptions,
+  today,
+  usePeriodOverview,
   money,
   payMethodChipClass,
   payMethodLabel,
@@ -56,7 +58,7 @@ export default function LedgerView() {
   const { data, run } = useNut();
   const canEdit = data.viewer.canEdit;
   const [draft, setDraft] = useState<Draft>(() =>
-    emptyDraft(defaultDate(data.period)),
+    emptyDraft(today()),
   );
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
@@ -256,8 +258,6 @@ export default function LedgerView() {
             aria-label="날짜"
             className="nut-quick-add__date"
             value={draft.date}
-            min={data.period.start}
-            max={data.period.end}
             onChange={(event) =>
               setDraft({ ...draft, date: event.target.value })
             }
@@ -558,7 +558,12 @@ function LedgerEditor({
   entry: LedgerEntry;
   onDone: () => void;
 }) {
-  const { data, run } = useNut();
+  const { data: viewing, run } = useNut();
+  // 어느 반기 예산에서 나간 돈인지. 바꾸면 항목·팀·프로젝트를 그 반기 것에서 고른다.
+  const [periodId, setPeriodId] = useState(viewing.period.id);
+  const target = usePeriodOverview(periodId);
+  const data = target ?? viewing;
+  const periodOptions = budgetPeriodOptions(viewing, viewing.period.id);
   const [value, setValue] = useState({
     date: entry.date,
     bucket: entry.bucket,
@@ -586,7 +591,7 @@ function LedgerEditor({
     }));
   };
   // 지출의 결제 수단(법인카드/개인카드/법인계좌이체). 청구서에서 온 행은 청구서 값을, 직접 적은 행은 거래 값을 고친다.
-  const claim = data.claims.find((item) => item.id === entry.claimId);
+  const claim = viewing.claims.find((item) => item.id === entry.claimId);
   const [payMethod, setPayMethod] = useState(claim?.payMethod ?? entry.payMethod);
   const [overseas, setOverseas] = useState(entry.overseas);
   const teams = teamsFor(data, value.bucket);
@@ -605,10 +610,30 @@ function LedgerEditor({
             }
           />
         </label>
+        {periodOptions.length > 1 && (
+          <label>
+            예산
+            <PlainSelect
+              value={periodId}
+              options={periodOptions}
+              onChange={(next) => {
+                setPeriodId(next);
+                setValue({
+                  ...value,
+                  ...(next === viewing.period.id
+                    ? { bucket: entry.bucket, budgetNodeId: entry.budgetNodeId ?? null, teamId: entry.teamId ?? null, contractId: entry.contractId ?? null }
+                    : { bucket: "", budgetNodeId: null, teamId: null, contractId: null }),
+                });
+              }}
+            />
+          </label>
+        )}
         <label>
           항목
           <LabelSelect
-            value={value.budgetNodeId ?? value.bucket}
+            placeholder={entry.type === "expense" ? "어느 예산에서?" : "어떤 수입?"}
+            disabled={!target}
+            value={value.budgetNodeId ?? (value.bucket || undefined)}
             options={withSuggested(rankedCategories(data, entry.type), suggested)}
             onChange={pickValue}
           />
@@ -754,18 +779,19 @@ function LedgerEditor({
         <Button onClick={onDone}>취소</Button>
         <Button
           type="primary"
-          disabled={!value.detail.trim() || !value.bucket}
+          disabled={!target || !value.detail.trim() || !value.bucket || (periodId !== viewing.period.id && teams.length > 0 && !value.teamId)}
           onClick={async () => {
             if (
               await run(async () => {
                 if (claim && payMethod && payMethod !== claim.payMethod)
-                  await claimApi.setCard(claim.id, payMethod);
+                  await claimApi.setCard(viewing.period.id, claim.id, payMethod);
                 return ledgerApi.update(entry.id, {
                   ...value,
+                  ...(periodId !== viewing.period.id && { periodId }),
                   ...(!claim && payMethod && payMethod !== entry.payMethod && { payMethod }),
                   ...(overseas !== undefined && overseas !== entry.overseas && { overseas }),
                 });
-              }, "거래를 고쳤어요.")
+              }, periodId === viewing.period.id ? "거래를 고쳤어요." : `${data.period.operatingCohort}기 예산으로 옮겼어요.`)
             )
               onDone();
           }}

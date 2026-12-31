@@ -44,6 +44,7 @@
 
 - 예산 항목의 `billing`: `every`(매 반기), `spring`/`fall`(1–6월/7–12월에 시작하는 반기에만 센다. 아니면 `budget`은 0이고 `amount`는 항목 값 그대로), `once`(`POST /periods`가 복사하지 않음).
 - 새 반기는 시작 잔액 0으로 시작하고, 지난 반기 잔액은 '잔금' 수입 줄로 들어온다. 반기가 시작돼 거래 내역이 생기기 전까지 `carriedCash`는 지난 반기 잔액이다.
+- 반기 예산은 겹친다. 거래·청구서의 `period_id`는 날짜가 아니라 어느 예산인지다. 잔금 줄이 자동 연동(`carry_auto`)이고 손으로 적은 잔금 수입이 없으면, 새 반기의 `currentCash`는 지난 반기 돈까지 합친 통장 잔액이고 `overlap.toPay`·`overlap.toCome`이 지난 반기 예산에서 더 나갈 돈·더 들어올 돈이다(`getFinanceOverview`의 overlap). 세금 탭의 회계연도 말 잔액(`cashAt`)도 같은 규칙이다.
 - 쓰기가 성공하면 새로 계산한 `FinanceOverview`를 돌려준다. `remaining` = `budget - actual`, `variance` = `actual - budget`(지출 차이가 양수면 초과).
 
 ```sh
