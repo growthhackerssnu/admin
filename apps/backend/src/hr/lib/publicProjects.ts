@@ -20,7 +20,8 @@ import { readSiteContent } from "@/lib/siteContent";
 export type PublicBlock =
   | { type: "heading"; text: string } // "프로젝트 소개"·"진행 프로세스"·"PM 소회" 같은 구역 제목
   | { type: "text"; text: string; bold?: true; list?: true; quote?: true }
-  | { type: "image"; url: string };
+  | { type: "image"; url: string }
+  | { type: "mermaid"; code: string }; // 다이어그램. 홈페이지가 그로스해커스 색으로 그린다(public/site/assets/diagram.js)
 
 export type PublicProjectRecord = {
   notionPageId: string;
@@ -39,6 +40,7 @@ const publicBlockSchema = z.union([
   z.object({ type: z.literal("heading"), text: z.string() }),
   z.object({ type: z.literal("text"), text: z.string(), bold: z.literal(true).optional(), list: z.literal(true).optional(), quote: z.literal(true).optional() }),
   z.object({ type: z.literal("image"), url: z.string() }),
+  z.object({ type: z.literal("mermaid"), code: z.string() }),
 ]);
 export const publicProjectSchema = z.object({
   notionPageId: z.string().min(1),

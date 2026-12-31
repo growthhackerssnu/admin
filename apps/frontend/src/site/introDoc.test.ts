@@ -14,6 +14,8 @@ describe("introDoc", () => {
       { type: "text", text: "굵은 목록", bold: true, list: true },
       { type: "text", text: "인용", quote: true },
       { type: "image", url: "https://cdn.example.com/a.png" },
+      { type: "mermaid", code: "flowchart LR\n  A[가] --> B[나]\n\n  - 줄\n  https://example.com" },
+      { type: "text", text: "```mermaid" },
       { type: "text", text: "- 목록 아닌 글" },
       { type: "text", text: "**별표 그대로**" },
       { type: "text", text: "https://example.com 주소로 시작하는 글" },
@@ -21,6 +23,11 @@ describe("introDoc", () => {
     expect(fromDoc(toDoc(blocks))).toEqual(blocks);
     // 구역 본문 글(section.body)을 거쳐도 같다
     expect(textToBody(bodyToText(fromDoc(toDoc(textToBody(bodyToText(blocks))))))).toEqual(textToBody(bodyToText(blocks)));
+  });
+
+  it("strips pasted code fences and drops empty diagrams", () => {
+    const doc = toDoc([{ type: "mermaid", code: "```mermaid\nflowchart LR\n  A --> B\n```" }, { type: "mermaid", code: " " }]);
+    expect(fromDoc(doc)).toEqual([{ type: "mermaid", code: "flowchart LR\n  A --> B" }]);
   });
 
   it("drops empty lines and only marks a block bold when all of it is bold", () => {

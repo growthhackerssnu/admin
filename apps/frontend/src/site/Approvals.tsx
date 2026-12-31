@@ -10,7 +10,7 @@ import "./editor.css";
 // 미리보기·공개 화면(/pr/publish)의 승인 탭 두 개. 예전 /pr/approvals 화면을 합쳤다.
 //   프로필 변경: 그핵드인 프로필 수정 요청(hr.edit_requests)
 //   프로젝트 변경: 프로젝트 공개 소개 작성·수정 요청(pr.site_content "project-requests")
-// 두 API 모두 admin과 PR 팀장·팀원만 허락한다. 프로젝트 변경의 승인·반려는 admin과 PR 팀장만.
+// 두 API 모두 admin과 PR 팀장·팀원만 허락한다. 프로젝트 변경의 내용 편집도 같고, 승인·반려는 admin과 PR 팀장만.
 export function ProfileChanges({ onPendingCount }: { onPendingCount?: (count: number) => void }) {
   return <AdminQueue embedded onPendingCount={onPendingCount} />;
 }
@@ -43,7 +43,7 @@ export function ProjectChanges({ onPendingCount }: { onPendingCount?: (count: nu
     <ProjectRequests
       requests={requests}
       canReview={canReview}
-      onReviewed={(done) => setRequests((list) => list && list.map((r) => (r.id === done.id ? done : r)))}
+      onChanged={(done) => setRequests((list) => list && list.map((r) => (r.id === done.id ? { ...r, ...done } : r)))}
       onApproved={() => undefined}
     />
   );

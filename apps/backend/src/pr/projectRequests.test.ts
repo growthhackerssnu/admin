@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicProjectRecord } from "@/hr/lib/publicProjects";
-import { addRequest, canReviewProjectRequests, canWritePublicIntro, mergeRecord, pendingFor, reviewRequest, type ProjectRequest } from "./projectRequests";
+import { addRequest, canReviewProjectRequests, canWritePublicIntro, editRequest, mergeRecord, pendingFor, reviewRequest, type ProjectRequest } from "./projectRequests";
 
 const record = (notionPageId: string, label = "26-3Q | A"): PublicProjectRecord => ({
   notionPageId, sourceUrl: "", label, nameKo: null, nameEn: null, headline: [], thumbnailUrl: null, blocks: [],
@@ -24,6 +24,16 @@ describe("project requests", () => {
     expect(done?.list[0]!.status).toBe("rejected");
     expect(reviewRequest(list, "2", { status: "approved", reviewedBy: "을", reviewedAt: "t" })).toBeNull();
     expect(reviewRequest(list, "x", { status: "approved", reviewedBy: "을", reviewedAt: "t" })).toBeNull();
+  });
+
+  it("edits only the content of a pending request, which can then be approved", () => {
+    const list = [request("1", "a"), request("2", "b", "approved")];
+    const edit = { record: record("a", "고친 이름"), editedBy: "병", editedAt: "t" };
+    const done = editRequest(list, "1", edit)!;
+    expect(done.request).toMatchObject({ id: "1", status: "pending", requestedBy: "갑", requestedById: "m1", editedBy: "병", record: { label: "고친 이름" } });
+    expect(reviewRequest(done.list, "1", { status: "approved", reviewedAt: "t" })?.request.record.label).toBe("고친 이름");
+    expect(editRequest(list, "2", edit)).toBeNull();
+    expect(editRequest(list, "x", edit)).toBeNull();
   });
 
   it("replaces the live record by project or appends", () => {

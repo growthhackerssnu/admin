@@ -1,4 +1,5 @@
 import type { PublicBlock } from "../api";
+import { PublicDiagram } from "../../site/PublicDiagram";
 import "./NotionBlocks.css";
 
 // 홈페이지 공개 소개 본문(서버에 저장된 복사본) 렌더러. 백서 렌더러와 같은 글꼴·간격
@@ -48,6 +49,8 @@ function Block({ block }: { block: PublicBlock }) {
           <img src={block.url} alt="" loading="lazy" />
         </figure>
       );
+    case "mermaid":
+      return <PublicDiagram code={block.code} />;
     case "text":
       if (block.quote) return <blockquote>{block.text}</blockquote>;
       if (!block.list) {

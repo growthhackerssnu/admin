@@ -97,6 +97,9 @@ export type ProjectRequest = {
   reviewedBy?: string;
   reviewedAt?: string;
   note?: string;
+  // 대기 중에 PR팀이 내용을 고쳤으면
+  editedBy?: string;
+  editedAt?: string;
 };
 
 // canReview: 승인·반려할 수 있는 사람(관리자·PR 팀장)인지. PR 팀원은 목록만 본다.
@@ -108,6 +111,10 @@ export const reviewProjectRequest = async (
   note?: string,
 ): Promise<ProjectRequest> =>
   (await send(`/project-requests/${id}/${action}`, { method: "POST", body: JSON.stringify({ note }) }).finally(() => void refreshNotifications())).data;
+
+/** 대기 중인 요청의 내용을 고친다(PR팀). 공개되지는 않는다. */
+export const editProjectRequest = async (id: string, record: PublicProject): Promise<ProjectRequest> =>
+  (await send(`/project-requests/${id}`, { method: "PUT", body: JSON.stringify(record) })).data;
 
 export type ImageUploader = (file: File, kind: "thumbnail" | "body", onProgress?: (percent: number) => void) => Promise<string>;
 

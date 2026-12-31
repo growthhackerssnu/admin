@@ -6,6 +6,7 @@ import type { SiteProjectBlock } from "./content";
 //   **문장**      → 줄 전체 굵게(bold) — "- **문장**"처럼 목록과 같이 쓸 수 있다
 //   > 문장        → 인용(quote), PM 소회의 질문에 쓴다
 //   https://…     → 그 줄에 주소만 있으면 이미지
+//   ```mermaid ~ ``` → 다이어그램(여러 줄)
 //   \문장         → 위 기호를 글자 그대로 쓰고 싶을 때(맨 앞 \ 는 지워진다)
 // "1. "·"주제 1." 같은 번호는 특별한 문법이 아니라 글자 그대로 남는다(기존 소개들이 그렇게 써 있다).
 
@@ -75,10 +76,11 @@ export const guideFor = (title: string) => [...TEMPLATE, ...EXTRA_SECTIONS].find
 const isUrl = (s: string) => /^https?:\/\/\S+$/.test(s);
 // 굵게 표시와 헷갈릴 글자는 맨 앞에 \ 를 붙여 글자 그대로 둔다.
 const inner = (text: string, bold?: true) =>
-  bold ? `**${text}**` : /^\\|^\*\*.+\*\*$/.test(text) ? `\\${text}` : text;
+  bold ? `**${text}**` : /^\\|^\*\*.+\*\*$|^```mermaid$/.test(text) ? `\\${text}` : text;
 
 function blockLine(block: SiteProjectBlock): string {
   if (block.type === "image") return block.url;
+  if (block.type === "mermaid") return `\`\`\`mermaid\n${block.code}\n\`\`\``;
   if (block.type === "heading") return `\\${block.text}`; // 구역 안에는 소제목이 오지 않는다(toSections가 나눈다)
   if (block.quote) return `> ${inner(block.text, block.bold)}`;
   if (block.list) return `- ${inner(block.text, block.bold)}`;
@@ -101,8 +103,21 @@ export function bodyToText(blocks: SiteProjectBlock[]): string {
 /** 편집용 글 → 본문 블록. */
 export function textToBody(text: string): SiteProjectBlock[] {
   const blocks: SiteProjectBlock[] = [];
+  let code: string[] | null = null; // 다이어그램 코드 안이면 모으는 줄
   for (const raw of text.split("\n")) {
     const line = raw.trimEnd();
+    if (code) {
+      if (line !== "```") code.push(raw);
+      else {
+        blocks.push({ type: "mermaid", code: code.join("\n") });
+        code = null;
+      }
+      continue;
+    }
+    if (line === "```mermaid") {
+      code = [];
+      continue;
+    }
     if (!line.trim()) continue;
     if (isUrl(line.trim())) {
       blocks.push({ type: "image", url: line.trim() });
