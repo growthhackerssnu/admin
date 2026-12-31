@@ -813,6 +813,8 @@ button.nut-tree__toggle:hover {
   transition: opacity 150ms ease-out;
 }
 .nut-tree__row:hover .nut-tree__actions,
+/* 프로젝트 줄의 입금·납부 분기 칩은 버튼이 아니라 값이라 늘 또렷하게. */
+.nut-tree__actions:has(.nut-receipt-chip),
 .nut-tree__actions:focus-within {
   opacity: 1;
 }

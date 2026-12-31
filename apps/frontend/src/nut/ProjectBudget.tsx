@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { LoadingScreen } from "@/lib/LoadingScreen";
-import { contractApi, fetchOverview } from "./api";
+import { fetchOverview } from "./api";
 import { NutContext, today, usePeriodProjects, useNut, projectName } from "./shared";
-import type { FinanceOverview, ProjectContract } from "./types";
-import { EditorBody, ProjectRow, ReceiptControl, receiptRequest, type ReceiptChoice, type Row } from "./views/ContractsView";
+import type { FinanceOverview } from "./types";
+import { EditorBody, ProjectRow, ReceiptControl, useMoveReceipt, type Row } from "./views/ContractsView";
 import "./nut.css";
 
 // 프로젝트 페이지의 "예산 현황" 탭: NUT > 프로젝트의 그 프로젝트 줄과 편집 칸(금액·입금, 팀 지원비, 쓴 내역).
@@ -68,7 +68,8 @@ export default function ProjectBudget({ notionPageId, quarter, onDenied }: { not
 }
 
 function Budget({ notionPageId }: { notionPageId: string }) {
-  const { data, run } = useNut();
+  const { data } = useNut();
+  const setReceipt = useMoveReceipt();
   const projects = usePeriodProjects();
   if (projects.error) return <p className="nut-negative">{projects.error}</p>;
   if (!projects.list) return <LoadingScreen inline />;
@@ -80,10 +81,6 @@ function Budget({ notionPageId }: { notionPageId: string }) {
   const unlinkedTeams = data.accountingSummaries.filter(
     (team) => team.scope === "project" && (!team.pastProjectId || !listed.has(team.pastProjectId)),
   );
-  const setReceipt = (target: ProjectContract, choice: ReceiptChoice, date?: string) => {
-    const request = receiptRequest(choice, data.period.id, data.period, date);
-    void run(() => contractApi.moveReceipt(data.period.id, target.id, request), "입금 상태를 바꿨어요.");
-  };
   const row: Row = {
     key: project.id,
     name: projectName(project),
@@ -105,13 +102,13 @@ function Budget({ notionPageId }: { notionPageId: string }) {
           noName
           row={row}
           readOnly
-          status={contract && data.viewer.canEdit ? <ReceiptControl contract={contract} periodId={data.period.id} onPick={(choice) => setReceipt(contract, choice)} /> : undefined}
+          status={contract && data.viewer.canEdit ? <ReceiptControl contract={contract} periodId={data.period.id} onPick={(choice) => void setReceipt(contract, choice)} /> : undefined}
         />
       </div>
       {/* 고치는 칸은 총무·admin만(NUT에서도 줄을 눌러 여는 건 그들뿐이다). */}
       {data.viewer.canEdit && (
         <div className="nut-proj-inline">
-          <EditorBody meta={false} project={project} unlinkedTeams={unlinkedTeams} onClose={() => {}} shown={(c) => c} onReceipt={setReceipt} />
+          <EditorBody meta={false} project={project} unlinkedTeams={unlinkedTeams} onClose={() => {}} shown={(c) => c} onReceipt={(target, choice, date) => void setReceipt(target, choice, date)} />
         </div>
       )}
     </div>
