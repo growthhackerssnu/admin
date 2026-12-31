@@ -112,6 +112,18 @@ img[data-external-link] { cursor: pointer; }
   display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 12px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
+/* 머메이드 다이어그램(diagram.js) */
+/* 글 폭(760px)보다 넓은 그림은 화면 폭 안에서 양옆으로 넓힌다 */
+.element .ghs-intro .ghs-diagram {
+  width: max-content; min-width: 100%; max-width: min(1140px, calc(100vw - 30px)); margin-left: 50%; transform: translateX(-50%);
+  overflow-x: auto; line-height: 1.5; letter-spacing: 0;
+}
+.element .ghs-intro .ghs-diagram svg { display: block; height: auto; margin: 0 auto; }
+.element .ghs-intro .ghs-diagram p { margin: 0; }
+.element .ghs-intro .ghs-diagram pre {
+  margin: 0; padding: 16px; border: 0; border-radius: 12px; background: #f4f7fb; color: #01274f;
+  font-size: 14px; line-height: 1.6; text-align: left; white-space: pre-wrap;
+}
 /* 공개 소개 편집기에서 고른 이미지 크기(site.js가 주소 끝 #w=50·#w=75를 읽어 붙인다). 모바일은 늘 꽉 차게. */
 .element .ghs-intro figure.ghs-w50 img { max-width: 50%; }
 .element .ghs-intro figure.ghs-w75 img { max-width: 75%; }
