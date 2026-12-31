@@ -676,9 +676,16 @@ export async function contractBook(db: Db = prisma) {
   return { rules, rows, raw: new Map(contracts.map((contract) => [contract.id, contract])) };
 }
 
-// 지울 더미: 금액(부가세 포함 입금액)이 가장 가까운 것.
-export function pickPlaceholder<T extends { amount: bigint }>(placeholders: T[], total: number): T | undefined {
-  return [...placeholders].sort(
+// 지울 더미: 이름(괄호·띄어쓰기·대소문자 무시)이 같은 것 중에서, 없으면 전체에서 금액(부가세 포함 입금액)이 가장 가까운 것.
+const placeholderKey = (name: string) => name.normalize("NFC").replace(/\([^)]*\)/g, "").replace(/\s/g, "").toLowerCase();
+export function pickPlaceholder<T extends { name: string; amount: bigint }>(
+  placeholders: T[],
+  total: number,
+  names: string[],
+): T | undefined {
+  const keys = new Set(names.map(placeholderKey).filter(Boolean));
+  const same = placeholders.filter((placeholder) => keys.has(placeholderKey(placeholder.name)));
+  return [...(same.length ? same : placeholders)].sort(
     (a, b) => Math.abs(Number(a.amount) - total) - Math.abs(Number(b.amount) - total),
   )[0];
 }
@@ -736,7 +743,7 @@ export async function saveContract(periodId: string, input: ContractSave) {
     // 실제 금액을 처음 적으면 같은 수입 줄(입금 반기·그룹)의 더미 프로젝트 하나를 지운다 — 같은 돈을 두 번 세지 않게.
     if (input.supplyAmount > 0 && !input.internal && input.status !== "cancelled" && !(before && before.supplyAmount > 0n)) {
       const project = saved.pastProjectId
-        ? await tx.pastProject.findUnique({ where: { id: saved.pastProjectId }, select: { year: true, quarter: true } })
+        ? await tx.pastProject.findUnique({ where: { id: saved.pastProjectId }, select: { year: true, quarter: true, title: true, company: { select: { name: true } } } })
         : null;
       const quarter = contractQuarter(input.type, saved.periodId, project);
       const landing = receiptPeriod({ type: input.type, periodId: saved.periodId, receiptPeriodId: saved.receiptPeriodId }).periodId;
@@ -745,6 +752,7 @@ export async function saveContract(periodId: string, input: ContractSave) {
           where: { periodId: landing, groupName: incomeGroupName(quarter.year, quarter.quarter, input.type) },
         }),
         Math.round(input.supplyAmount * 1.1),
+        [saved.name, ...(project ? [project.company.name, project.title] : [])],
       );
       if (dummy) await tx.nutIncomePlaceholder.delete({ where: { id: dummy.id } });
     }
