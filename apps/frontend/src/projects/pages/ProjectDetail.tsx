@@ -16,6 +16,7 @@ import { useSession } from "../../lib/useSession";
 import {
   getDhCompanyLink,
   getProject,
+  getWhitepaperBody,
   peekProject,
   searchCompanies,
   updateProject,
@@ -46,7 +47,13 @@ import { ChipPicker } from "../components/ChipPicker";
 import { CompanyLogo } from "@/components/ui/company-logo";
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 // 편집기(ProseMirror)는 [편집]을 누를 때만 불러온다 — 보기만 하는 사람의 번들은 그대로.
-const WhitepaperEditor = lazy(() => import("../components/WhitepaperEditor"));
+const loadEditor = () => import("../components/WhitepaperEditor");
+const WhitepaperEditor = lazy(loadEditor);
+// 고칠 수 있는 사람이 백서를 보고 있으면 편집기와 본문을 미리 받아, 누르는 즉시 열리게 한다. 실패하면 누를 때 다시 받는다.
+function prepareEditor(notionPageId: string) {
+  void loadEditor().catch(() => {});
+  void getWhitepaperBody(notionPageId).catch(() => {});
+}
 // 예산 현황(NUT)도 그 탭을 열 때만 불러온다.
 const ProjectBudget = lazy(() => import("../../nut/ProjectBudget"));
 
@@ -125,6 +132,11 @@ export function ProjectDetail() {
       alive = false;
     };
   }, [canSeeDh, notionPageId, dhReload]);
+
+  const editableId = project?.canRead && project.canEdit && (params.get("tab") ?? "whitepaper") === "whitepaper" ? project.notionPageId : null;
+  useEffect(() => {
+    if (editableId) prepareEditor(editableId);
+  }, [editableId, project]);
 
   const view: Project | undefined = project ?? summary;
   if (session === undefined || session === null || (!error && (!view || !me))) {
@@ -310,8 +322,11 @@ export function ProjectDetail() {
                       aria-label="백서 편집"
                       title="눌러서 편집"
                       className="project-body-editable"
+                      onPointerEnter={() => prepareEditor(project.notionPageId)}
                       onClick={(e) => {
-                        if ((e.target as HTMLElement).closest("a, button, summary, input")) return;
+                        const target = e.target as HTMLElement;
+                        // 토글은 제목 옆 여백을 눌러도 편집으로 넘어가지 않는다(펼친 안쪽 글을 누르면 편집).
+                        if (target.closest("a, button, summary, input") || target.matches("details")) return;
                         if (window.getSelection()?.toString()) return; // 글을 긁어 복사하려는 중
                         setEditingBody(true);
                       }}
