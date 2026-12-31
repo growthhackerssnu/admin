@@ -13,6 +13,7 @@ export const features: EditorFeatures = {
   nesting: false,
   hardBreak: false,
   imageCaption: false,
+  imageSizes: true,
 };
 export const schema = createSchema(features);
 const N = schema.nodes;

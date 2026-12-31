@@ -76,6 +76,21 @@
   textarea {
     font: inherit;
   }
+  /* 누를 수 있는 것은 손가락 커서(Tailwind 4 기본은 화살표). 못 누르면 화살표. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="checkbox"]:not([data-disabled]),
+  [role="radio"]:not([data-disabled]),
+  [role="switch"]:not([data-disabled]),
+  select:not(:disabled),
+  summary,
+  label:has(> input[type="checkbox"], > input[type="radio"], > button[role="checkbox"]) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
 }
 
 /* 학회원 이름 → 그핵드인 프로필 링크(lib/PersonLink). 글자색은 주변을 따르고 밑줄로만 표시한다. */

@@ -174,6 +174,21 @@
 .ed-image-tools button:hover {
   background: var(--ds-gray-100);
 }
+.ed-image-tools .ed-image-size {
+  width: auto;
+  padding: 0 var(--ds-space-2);
+  font-size: var(--ds-type-caption);
+  white-space: nowrap;
+}
+.ed-image-tools .ed-image-align[aria-pressed="true"],
+.ed-image-tools .ed-image-size[aria-pressed="true"] {
+  background: var(--ds-gray-100);
+  font-weight: 600;
+}
+/* 크기·정렬 묶음과 위·아래·지우기 사이를 띄운다 */
+.ed-image-tools :is(.ed-image-size, .ed-image-align) + button:not(.ed-image-size, .ed-image-align) {
+  margin-left: var(--ds-space-2);
+}
 .ed-image.ProseMirror-selectednode img {
   outline: 2px solid color-mix(in srgb, var(--ds-brand-500) 60%, transparent);
   outline-offset: 2px;
