@@ -3,6 +3,7 @@ import { withApiHandler } from "@/hr/lib/apiHandler";
 import { ApiError, successBody } from "@/hr/lib/errors";
 import { getViewer, getWhitepaperFor } from "@/hr/lib/whitepapers";
 import { canWritePublicIntro, getIntroDraft, loadProjectRequests, pendingFor } from "@/pr/projectRequests";
+import { signIntroImages } from "@/pr/introImages";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { ApiError as DhApiError } from "@/dh/lib/errors";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
@@ -30,9 +31,11 @@ export const GET = withApiHandler<{ notionPageId: string }>(async (_req, { membe
   const pending = pendingFor(await loadProjectRequests(), whitepaper.notionPageId);
   const mine = pending?.requestedById === member.id;
   const publicRequest = pending
-    ? { requestedBy: pending.requestedBy, requestedAt: pending.requestedAt, mine, record: mine ? pending.record : undefined }
+    ? { requestedBy: pending.requestedBy, requestedAt: pending.requestedAt, mine, record: mine ? await signIntroImages(pending.record) : undefined }
     : null;
-  const publicDraft = canWriteIntro ? await getIntroDraft(whitepaper.notionPageId, member.id) : null;
+  // 승인 전 임시 이미지는 비공개라 잠깐 쓰는 서명 주소로 바꿔 보낸다(introImages.ts).
+  const draft = canWriteIntro ? await getIntroDraft(whitepaper.notionPageId, member.id) : null;
+  const publicDraft = draft && { ...draft, record: await signIntroImages(draft.record) };
   return { body: successBody({ ...whitepaper, ...status, publicRequest, publicDraft, canEdit, canWriteIntro }, requestId) };
 });
 

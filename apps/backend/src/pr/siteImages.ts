@@ -26,9 +26,7 @@ export function uploadProblem(file: { type: string; size: number }): string | nu
 
 /** 리사이즈(긴 변 기준, 키우지 않음)해서 JPEG로 저장하고 공개 URL을 준다. */
 export async function uploadSiteImage(source: Buffer, kind: "thumbnail" | "body"): Promise<string> {
-  // 브라우저가 알려 준 형식은 바꿔 보낼 수 있으니 실제 내용으로 한 번 더 본다.
-  const format = await sharp(source).metadata().then((m) => m.format, () => undefined);
-  if (!format || !ALLOWED_FORMATS.includes(format)) throw new UploadError("이미지 파일을 읽을 수 없습니다.");
+  await assertImage(source);
   const storage = getStorageAdminClient();
   if (!storage) throw new Error("파일 저장소가 설정되지 않았습니다.");
   const month = new Date().toISOString().slice(0, 7).replace("-", "");
@@ -37,12 +35,22 @@ export async function uploadSiteImage(source: Buffer, kind: "thumbnail" | "body"
     bucket: SITE_IMAGE_BUCKET,
     path: `site/uploads/${month}/${randomUUID()}.jpg`,
     source,
-    ...(kind === "thumbnail" ? { width: 640, height: 360, fit: "logo" as const } : { width: 1600, height: 1600, fit: "inside" as const }),
+    ...imageFit(kind),
   });
   return publicUrl;
 }
 
 export class UploadError extends Error {}
+
+/** 브라우저가 알려 준 형식은 바꿔 보낼 수 있으니 실제 내용으로 한 번 더 본다. */
+export async function assertImage(source: Buffer): Promise<void> {
+  const format = await sharp(source).metadata().then((m) => m.format, () => undefined);
+  if (!format || !ALLOWED_FORMATS.includes(format)) throw new UploadError("이미지 파일을 읽을 수 없습니다.");
+}
+
+/** 썸네일·본문 이미지 크기 규칙(공개 업로드와 임시 업로드가 같이 쓴다) */
+export const imageFit = (kind: "thumbnail" | "body") =>
+  kind === "thumbnail" ? { width: 640, height: 360, fit: "logo" as const } : { width: 1600, height: 1600, fit: "inside" as const };
 
 export type ThumbnailCandidate = {
   url: string;
