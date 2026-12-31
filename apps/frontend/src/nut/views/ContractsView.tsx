@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { InlineCell, InlineMenu } from "@/components/ui/inline-edit";
-import { accountingApi, contractApi, type ContractInput } from "../api";
+import { accountingApi, contractApi, type ContractInput, type ReceiptMove } from "../api";
 import { LabelSelect, Meter, NumberInput, PlainSelect, ProjectMeta, byOpsTeamOrder, dateLabel, defaultDate, money, projectName, shortDate, useNut, usePeriodProjects } from "../shared";
 import type {
   AccountingSummary,
@@ -138,33 +138,52 @@ export type Row = {
   open: () => void;
 };
 
-// 입금 상태를 바꿀 수 있는지. 이은 입금 거래가 있으면 그 거래가 이겨서 잠근다(locked — '입금 완료'로 고정).
-// 이 반기 계약과, 지난 반기에서 이 반기로 넘어온 계약(입금 완료·이번 반기 예정만)을 바꿀 수 있다.
+// 입금 상태를 바꿀 수 있는지. 이은 입금 거래로 다 받았으면 그 거래가 이겨서 잠근다(locked — '입금 완료'로 고정).
+// 일부만 받았으면 남은 돈의 분기를 바꿀 수 있다. 이 반기 계약과 앞 반기에서 넘어온 계약만.
 export function movable(contract: ProjectContract | undefined, periodId: string): "yes" | "locked" | "no" {
   if (!contract || contract.status === "cancelled" || contract.internal || contract.supply === 0) return "no";
-  if (contract.periodId !== periodId && nextPeriodId(contract.periodId) !== periodId) return "no";
-  return contract.receiptSource === "received" ? "locked" : "yes";
+  if (contract.periodId > periodId) return "no";
+  return contract.received > 0 && contract.toReceive === 0 ? "locked" : "yes";
 }
 
-// 입금 칸에서 고르는 값. 입금 완료 = 이 반기 + 입금일, 이번 반기 입금 예정 = 이 반기(입금일 없음), 다음 반기로 = 규칙(다음 반기).
-export type ReceiptChoice = "done" | "now" | "next";
-export const receiptChoiceLabel: Record<ReceiptChoice, string> = {
-  done: "입금 완료",
-  now: "이번 반기 입금 예정",
-  next: "다음 반기로",
-};
+// 분기 id "2027-1q" → 화면 표기 "27-1Q".
+export const quarterLabel = (id: string) => `${id.slice(2, 5)}${id[5]}Q`;
+const periodOfQuarter = (id: string) => `${id.slice(0, 4)}-${Number(id[5]) <= 2 ? "1h" : "2h"}`;
+// 고를 수 있는 분기: 반기의 첫 분기부터 2년. 지금 값이 그 밖이면 같이 넣는다.
+export function quarterOptions(fromPeriodId: string, current?: string): string[] {
+  const first = Number(fromPeriodId.slice(0, 4)) * 4 + (fromPeriodId.endsWith("1h") ? 0 : 2);
+  const list = Array.from({ length: 8 }, (_, i) => `${Math.floor((first + i) / 4)}-${((first + i) % 4) + 1}q`);
+  return current && !list.includes(current) ? [...list, current].sort() : list;
+}
+
+// 입금 칸에서 고르는 값: 입금 완료(이 반기 + 입금일) 또는 들어올 분기("2027-1q").
+export type ReceiptChoice = string;
+export const receiptChoiceLabel = (choice: ReceiptChoice) => (choice === "done" ? "입금 완료" : quarterLabel(choice));
 export function receiptChoices(contract: ProjectContract, periodId: string): ReceiptChoice[] {
-  // 다음 반기로는 이 반기 계약만(계약 반기의 다음 반기까지만 옮길 수 있다).
-  return contract.periodId === periodId ? ["done", "now", "next"] : ["done", "now"];
+  const quarters = quarterOptions(periodId, contract.receiptQuarter);
+  // 일부를 거래로 받은 계약은 나머지 입금 거래를 이어야 완료가 된다.
+  return contract.received > 0 ? quarters : ["done", ...quarters];
 }
 export function currentChoice(contract: ProjectContract, periodId: string): ReceiptChoice | undefined {
-  const state = receiptState(contract, periodId);
-  return state === "done" ? "done" : state === "now" ? "now" : state === "next" ? "next" : undefined;
+  return receiptState(contract, periodId) === "done" ? "done" : contract.receiptQuarter;
 }
-// 고른 값 → 서버에 보낼 입금 반기·입금일. 입금일 기본값은 오늘(반기 밖이면 반기 끝 날).
-export function receiptRequest(choice: ReceiptChoice, periodId: string, period: { start: string; end: string }, date?: string) {
-  if (choice === "next") return { target: nextPeriodId(periodId), receivedOn: null };
-  return { target: periodId, receivedOn: choice === "done" ? (date ?? defaultDate(period)) : null };
+// 고른 값 → 서버에 보낼 입금 시기. 입금일 기본값은 오늘(반기 밖이면 반기 끝 날).
+export function receiptRequest(choice: ReceiptChoice, periodId: string, period: { start: string; end: string }, date?: string): ReceiptMove {
+  if (choice === "done") return { target: periodId, quarter: null, receivedOn: date ?? defaultDate(period) };
+  return { target: periodOfQuarter(choice), quarter: choice, receivedOn: null };
+}
+
+// 대금과 다른 때에 나가는 부가세·인건비("인건비 26-4Q"). 줄의 입금 칸 아래에 작게 보인다.
+export function apartParts(contract: ProjectContract): string[] {
+  const parts = [
+    ["부가세", contract.vat, contract.vatTiming],
+    ["인건비", contract.payout, contract.payrollTiming],
+  ] as const;
+  return parts.flatMap(([label, amount, timing]) => {
+    if (!amount || !timing?.quarter || timing.source === "receipt") return [];
+    const same = contract.receiptQuarter ? timing.quarter === contract.receiptQuarter : timing.periodId === contract.receiptPeriodId;
+    return same ? [] : [`${label} ${quarterLabel(timing.quarter)}`];
+  });
 }
 
 // 을/를: 받침이 있으면 '을'. 영문은 L·M·N·R(엘·엠·엔·알)로 끝나면 받침으로 본다.
@@ -195,7 +214,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
     (el.previousElementSibling ?? el).scrollIntoView({ block: "start" });
   };
   // 입금 상태를 바꾸면 서버 응답 전까지 바꾼 값을 먼저 보여준다(실패하면 되돌린다).
-  const [moved, setMoved] = useState<Record<string, { target: string; receivedOn: string | null }>>({});
+  const [moved, setMoved] = useState<Record<string, ReceiptMove>>({});
   const projects = usePeriodProjects();
   const periodId = data.period.id;
   const incoming = data.incomingContracts ?? [];
@@ -221,6 +240,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
     return {
       ...contract,
       receiptPeriodId: change.target,
+      receiptQuarter: change.quarter ?? undefined,
       receiptSource: change.target === rulePeriod(contract.type, contract.periodId) ? "rule" : "override",
       receivedOnInput: change.receivedOn ?? undefined,
       receivedWithoutRecord: paid,
@@ -231,18 +251,19 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   const unmove = (id: string) =>
     setMoved((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)));
   // 입금 상태 바꾸기. 성공하면 '되돌리기'가 있는 안내를 띄우고, 실패하면 안내와 함께 원래대로 돌린다.
-  const setReceipt = async (contract: ProjectContract, choice: ReceiptChoice, date?: string, undo?: { target: string; receivedOn: string | null }) => {
+  const setReceipt = async (contract: ProjectContract, choice: ReceiptChoice, date?: string, undo?: ReceiptMove) => {
     const request = undo ?? receiptRequest(choice, periodId, data.period, date);
-    const before = { target: contract.receiptPeriodId, receivedOn: contract.receivedOnInput ?? null };
+    const receivedOn = contract.receivedOnInput ?? null;
+    const before = { target: contract.receiptPeriodId, quarter: receivedOn ? null : (contract.receiptQuarter ?? null), receivedOn };
     const name = nameOf(contract);
     setMoved((current) => ({ ...current, [contract.id]: request }));
     await run(
-      () => contractApi.moveReceipt(periodId, contract.id, request.target, request.receivedOn),
+      () => contractApi.moveReceipt(periodId, contract.id, request),
       undo ? (
         `${name}${objectParticle(name)} 원래대로 되돌렸어요.`
       ) : (
         <span className="nut-move-toast">
-          {name} · {choice === "done" && date ? `입금일 ${dateLabel(date)}` : receiptChoiceLabel[choice]}
+          {name} · {choice === "done" && date ? `입금일 ${dateLabel(date)}` : receiptChoiceLabel(choice)}
           {choice === "done" && !date && request.receivedOn ? ` (${dateLabel(request.receivedOn)})` : ""} ·{" "}
           <button
             type="button"
@@ -329,7 +350,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
             이번 반기 입금 <b><LiveNumber>{money(sum(here, (c) => c.landingHere))}</LiveNumber></b>
             {later.length > 0 && (
               <>
-                {" "}· {nextLabel}로 넘어감 <b><LiveNumber>{money(sum(later, (c) => c.toReceive))}</LiveNumber></b>
+                {" "}· {later.every((row) => row.contract!.receiptPeriodId === nextId) ? nextLabel : "다음 반기 이후"}로 넘어감 <b><LiveNumber>{money(sum(later, (c) => c.toReceive))}</LiveNumber></b>
               </>
             )}
           </p>
@@ -384,7 +405,7 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
   );
 }
 
-// 입금 칸: 지금 상태 칩. 바꿀 수 있으면 누르면 메뉴(입금 완료 / 이번 반기 입금 예정 / 다음 반기로)가 뜬다.
+// 입금 칸: 지금 상태 칩. 바꿀 수 있으면 누르면 메뉴(입금 완료 / 들어올 분기)가 뜬다.
 export function ReceiptControl({
   contract,
   periodId,
@@ -417,7 +438,7 @@ export function ReceiptControl({
           current={current}
           items={receiptChoices(contract, periodId).map((value) => ({
             value,
-            label: <span className={`nut-receipt-chip nut-receipt-chip--${value}`}>{receiptChoiceLabel[value]}</span>,
+            label: <span className={`nut-receipt-chip nut-receipt-chip--${value === "done" ? "done" : periodOfQuarter(value) > periodId ? "next" : "now"}`}>{receiptChoiceLabel(value)}</span>,
           }))}
           onPick={(value) => {
             setOpen(false);
@@ -432,6 +453,55 @@ export function ReceiptControl({
   );
 }
 
+// 부가세·인건비가 나가는 분기 칸. 입금 칸과 같은 모양이고, 따로 정하지 않으면 '대금과 같이' 움직인다.
+export function TimingControl({ contract, part }: { contract: ProjectContract; part: "vat" | "payroll" }) {
+  const { data, run } = useNut();
+  const [open, setOpen] = useState(false);
+  const label = part === "vat" ? "부가세" : "인건비";
+  const timing = part === "vat" ? contract.vatTiming : contract.payrollTiming;
+  if (!timing) return null;
+  // 따로 정하지 않았을 때: 이은 지급 거래가 있으면 그 분기, 없으면 대금과 같이.
+  const AUTO = "auto";
+  const current = timing.source === "set" ? timing.quarter : AUTO;
+  const paid = timing.source === "paid" && timing.quarter;
+  const text = paid ? `지급함 · ${quarterLabel(paid)}` : timing.source === "set" && timing.quarter ? quarterLabel(timing.quarter) : "대금과 같이";
+  const chip = <span className={`nut-receipt-chip nut-receipt-chip--${paid ? "done" : timing.source === "set" ? "now" : "next"}`}>{text}</span>;
+  return (
+    <div className="nut-receipt" role="group" aria-label={label}>
+      <span className="nut-receipt__label">{label}</span>
+      <div className="nut-receipt__now">
+        <InlineCell
+          editable={data.viewer.canEdit}
+          open={open}
+          onOpenChange={setOpen}
+          label={`${nameOf(contract)} ${label} 분기 바꾸기`}
+          content={
+            <InlineMenu
+              current={current}
+              items={[AUTO, ...quarterOptions(contract.periodId, timing.quarter)].map((value) => ({
+                value,
+                label: value === AUTO ? (paid ? text : "대금과 같이") : quarterLabel(value),
+              }))}
+              onPick={(value) => {
+                setOpen(false);
+                if (value === current) return;
+                const quarter = value === AUTO ? null : value;
+                void run(
+                  () => contractApi.setTiming(data.period.id, contract.id, part === "vat" ? { vatQuarter: quarter } : { payoutQuarter: quarter }),
+                  `${nameOf(contract)} · ${label} ${quarter ? quarterLabel(quarter) : "대금과 같이"}`,
+                );
+              }}
+            />
+          }
+        >
+          {chip}
+          <ChevronDown size={12} aria-hidden className="nut-receipt-caret" />
+        </InlineCell>
+      </div>
+    </div>
+  );
+}
+
 function ReceiptChip({ contract, periodId }: { contract?: ProjectContract; periodId: string }) {
   const state = receiptState(contract, periodId);
   const chip: Record<ReceiptState, string> = {
@@ -439,8 +509,10 @@ function ReceiptChip({ contract, periodId }: { contract?: ProjectContract; perio
     draft: "금액 입력 전",
     internal: "내부 프로젝트 · 받는 돈 없음",
     done: contract?.receivedOnInput && contract.receivedWithoutRecord ? `입금 완료 · ${shortDate(contract.receivedOnInput)}` : "입금 완료",
-    now: "이번 반기 입금 예정",
-    next: `다음 반기 · ${contract ? shortPeriod(contract.receiptPeriodId) : ""}`,
+    now: contract?.receiptQuarter ? `입금 예정 · ${quarterLabel(contract.receiptQuarter)}` : "이번 반기 입금 예정",
+    next: contract?.receiptQuarter
+      ? `입금 예정 · ${quarterLabel(contract.receiptQuarter)}`
+      : `다음 반기 · ${contract ? shortPeriod(contract.receiptPeriodId) : ""}`,
     late: "입금 안 됨",
     cancelled: "취소",
   };
@@ -539,6 +611,7 @@ export function ProjectRow({ row, status, readOnly, noName }: { row: Row; status
         {contract && state === "now" && contract.received > 0 && (
           <small><LiveNumber>{money(contract.received)}</LiveNumber> 받음</small>
         )}
+        {contract && contract.status !== "cancelled" && apartParts(contract).map((part) => <small key={part}>{part}</small>)}
       </span>
       <span className="nut-proj-row__team" role="cell">
         {team ? (
@@ -1051,7 +1124,8 @@ function FinanceForm({
       )}
 
       {!internal && (
-        <div className="nut-inline-form__wide nut-receipt" role="group" aria-label="입금">
+        <div className="nut-receipt-row">
+        <div className="nut-receipt" role="group" aria-label="입금">
           <span className="nut-receipt__label">입금</span>
           <div className="nut-receipt__now">
             {contract ? (
@@ -1080,6 +1154,13 @@ function FinanceForm({
               )
             )}
           </div>
+        </div>
+        {contract && contract.status !== "cancelled" && !personal && (
+          <>
+            {contract.vat > 0 && <TimingControl contract={contract} part="vat" />}
+            {contract.payout > 0 && <TimingControl contract={contract} part="payroll" />}
+          </>
+        )}
         </div>
       )}
 

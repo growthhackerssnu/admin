@@ -224,16 +224,25 @@ export type ContractInput = {
   ledgerIds?: string[];
 };
 
+export type ReceiptMove = { target: string; quarter: string | null; receivedOn: string | null };
+
 export const contractApi = {
   save: (periodId: string, input: ContractInput) =>
     send("contracts", input.id ? "PATCH" : "POST", { periodId, ...input }),
   remove: (id: string) => send("contracts", "DELETE", { id }),
-  // 입금 반기 옮기기(줄 끌어 놓기). receiptPeriodId가 null이면 규칙으로. receivedOn은 미리 받은 날(선택).
-  moveReceipt: (periodId: string, id: string, receiptPeriodId: string | null, receivedOn: string | null) =>
+  // 입금 시기 옮기기. quarter("2027-1q")가 있으면 그 분기, 없으면 target 반기. receivedOn은 받은 날(입금 완료).
+  moveReceipt: (periodId: string, id: string, { target, quarter, receivedOn }: ReceiptMove) =>
     request<FinanceOverview>("/api/v1/finance/contracts/receipt", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodId, id, receiptPeriodId, receivedOn }),
+      body: JSON.stringify({ periodId, id, receiptPeriodId: target, receiptQuarter: quarter, receivedOn }),
+    }),
+  // 부가세·인건비가 나가는 분기. null이면 대금과 같이.
+  setTiming: (periodId: string, id: string, parts: { vatQuarter?: string | null; payoutQuarter?: string | null }) =>
+    request<FinanceOverview>("/api/v1/finance/contracts/timing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ periodId, id, ...parts }),
     }),
   projects: (periodId: string) =>
     request<ProjectSuggestion[]>(

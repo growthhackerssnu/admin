@@ -178,6 +178,13 @@ export type ContractStatus = "planned" | "signed" | "active" | "done" | "cancell
 // 프로젝트 계약(발생 기준). 금액은 서버(src/nut/lib/contracts.ts)가 계산한다.
 export type ReceiptSource = "received" | "override" | "rule";
 
+// 부가세·인건비가 나가는 때. source: set(직접 정함) · paid(이은 지급 거래) · receipt(대금과 같이). quarter는 "2027-1q", 반기만 알면 없음.
+export interface PartTiming {
+  periodId: string;
+  quarter?: string;
+  source: "set" | "paid" | "receipt";
+}
+
 export interface ProjectContract {
   id: string;
   // 계약의 반기(프로젝트 분기가 속한 반기).
@@ -191,6 +198,10 @@ export interface ProjectContract {
   receiptPeriodLabel: string;
   receiptSource: ReceiptSource;
   receiptPeriodInput?: string;
+  // 입금 분기("2027-1q"). 반기만 정해졌으면 없다.
+  receiptQuarter?: string;
+  vatTiming?: PartTiming;
+  payrollTiming?: PartTiming;
   receivedOnInput?: string;
   // 보고 있는 반기에 들어오는(들어온) 돈.
   landingHere: number;

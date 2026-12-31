@@ -7,6 +7,8 @@ import { toPayMethod, type PayMethod } from "./payMethod";
 import {
   addPlaceholders,
   contractBook,
+  numbersIn,
+  partsIn,
   groupQuarter,
   incomeGroups,
   mergeIncomeLines,
@@ -762,6 +764,8 @@ export async function getFinanceOverview(
     : nodeNames;
   // 이 반기에 들어오는 프로젝트 계약(입금 반기 기준)과 수입 계획(프로젝트 줄은 계약에서 계산 — 같은 이름의 예전 줄은 계획 금액만 바뀐다).
   const landing = book.rows.filter((row) => row.plan.some((item) => item.periodId === periodId));
+  // 부가세·인건비는 대금과 다른 반기에 나갈 수 있어 따로 고른다.
+  const parts = partsIn(book.rows, periodId);
   // 잔금 줄(carryAuto)은 지난 반기의 '지금 기준 예상 잔액'을 계획 금액으로 쓴다(지난 반기가 없으면 저장된 금액).
   const previousId = periods[periods.findIndex((item) => item.id === periodId) + 1]?.id;
   const carryLine = incomeLines.find((line) => line.carryAuto);
@@ -795,7 +799,7 @@ export async function getFinanceOverview(
   const vatNode = rawNodes.find((node) => node.kind === "expense" && node.name.trim() === "부가세" && !parentIdSet.has(node.id));
   // 더미 프로젝트는 계약 없는 프로젝트 줄처럼 금액에서 부가세·인건비를 짐작한다.
   const estimateLines = [...allIncomeLines, ...placeholderLines(placeholders)];
-  const vat = vatNode ? periodVat(landing, estimateLines) : null;
+  const vat = vatNode ? periodVat(parts.vat, estimateLines) : null;
   // '인건비' 대분류 아래 첫 항목(또는 '인건비'라는 가장 아래 항목)도 같은 방식: 이 반기에 들어오는 프로젝트의 팀원 용역비(periodPayout).
   const nameOf = new Map(rawNodes.map((node) => [node.id, node.name.trim()]));
   const payrollNode = rawNodes.find(
@@ -804,7 +808,7 @@ export async function getFinanceOverview(
       !parentIdSet.has(node.id) &&
       (node.name.trim() === "인건비" || (node.parentId !== null && nameOf.get(node.parentId) === "인건비")),
   );
-  const payroll = payrollNode ? periodPayout(landing, estimateLines, book.rules) : null;
+  const payroll = payrollNode ? periodPayout(parts.payroll, estimateLines, book.rules) : null;
   // '세금' 아래 '원천징수세'(또는 '원천세') 줄이 있으면 원천세는 그 줄로 빼고, 인건비 줄은 팀원 통장으로 가는 돈(용역비 − 원천세)만 센다.
   const withholdingNode = payroll
     ? rawNodes.find(
@@ -995,6 +999,10 @@ export async function getFinanceOverview(
       receiptPeriodId: row.receipt.periodId,
       receiptPeriodLabel: periodLabels.get(row.receipt.periodId) ?? row.receipt.periodId,
       receiptSource: row.receipt.source,
+      // 분기를 알면 "2027-1q", 반기만 알면 없음. 부가세·인건비의 source: set(직접 정함)·paid(이은 지급 거래)·receipt(대금과 같이).
+      receiptQuarter: row.receipt.quarter ?? undefined,
+      vatTiming: { ...row.vat, quarter: row.vat.quarter ?? undefined },
+      payrollTiming: { ...row.payroll, quarter: row.payroll.quarter ?? undefined },
       receiptPeriodInput: contract.receiptPeriodId ?? undefined,
       receivedOnInput: contract.receivedOn ? dateOnly(contract.receivedOn) : undefined,
       // 이 반기에 들어오는(들어온) 돈.
@@ -1003,14 +1011,19 @@ export async function getFinanceOverview(
     };
   };
   const contracts = book.rows.filter((row) => row.periodId === periodId).map(contractView);
-  const incomingContracts = landing.filter((row) => row.periodId !== periodId).map(contractView);
+  // 다른 반기 계약 중 이 반기에 대금이 들어오거나 부가세·인건비가 나가는 것.
+  const dueHere = (row: (typeof book.rows)[number]) =>
+    landing.includes(row) ||
+    (row.numbers.installments.length > 0 &&
+      ((row.numbers.vat > 0 && parts.vat.includes(row)) || (row.numbers.payout > 0 && parts.payroll.includes(row))));
+  const incomingContracts = book.rows.filter((row) => row.periodId !== periodId && dueHere(row)).map(contractView);
   // 예상 잔액: 수입은 수입 계획 줄(프로젝트 줄 포함)로만 센다. 계약은 이 반기에 들어오는 것의 부가세·용역비만 뺀다.
   // 예산에 '부가세' 줄이 있으면 부가세는 그 줄(남은 예산)로 빠지므로 계약에서는 용역비만 뺀다(두 번 빼지 않는다).
   const { lines: _lines, ...projection } = projectPeriod({
     currentCash,
     reserved: overlap?.reserved,
     lines: projectionLines,
-    contracts: projectContracts(landing.map((row) => row.numbers), { vatInBudget: Boolean(vat), payoutInBudget: Boolean(payroll) }),
+    contracts: projectContracts(book.rows.map((row) => numbersIn(row, periodId)), { vatInBudget: Boolean(vat), payoutInBudget: Boolean(payroll) }),
     plan: {
       openingCash: toNumber(period.openingCash),
       income: allIncomeLines.reduce((sum, line) => sum + line.budget, 0),
