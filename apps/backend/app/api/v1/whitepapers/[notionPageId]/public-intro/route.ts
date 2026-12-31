@@ -1,9 +1,10 @@
 import { withApiHandler } from "@/hr/lib/apiHandler";
 import { successBody } from "@/hr/lib/errors";
 import { addRequest, loadProjectRequests, saveIntroDraft, saveProjectRequests, type ProjectRequest } from "@/pr/projectRequests";
-import { introProject, parseIntro } from "@/pr/publicIntroInput";
+import { getViewer } from "@/hr/lib/whitepapers";
+import { introProject, isPmOf, parseIntro, publicRequestView } from "@/pr/publicIntroInput";
 import { notifyProjectRequest } from "@/pr/projectRequestSlack";
-import { signIntroImages, unsignIntroImages } from "@/pr/introImages";
+import { unsignIntroImages } from "@/pr/introImages";
 
 // POST /api/v1/whitepapers/:notionPageId/public-intro — 공개 소개 작성·수정 요청.
 // 관리자·PR팀·이 프로젝트 참여자만 올린다(canWritePublicIntro). 바로 공개되지 않고
@@ -28,9 +29,6 @@ export const POST = withApiHandler<{ notionPageId: string }>(async (req, { membe
   await notifyProjectRequest(request);
   return {
     status: 201,
-    body: successBody(
-      { requestedBy: request.requestedBy, requestedAt: request.requestedAt, mine: true, record: await signIntroImages(request.record) },
-      requestId,
-    ),
+    body: successBody(await publicRequestView(request, member, isPmOf(project, await getViewer(member))), requestId),
   };
 });

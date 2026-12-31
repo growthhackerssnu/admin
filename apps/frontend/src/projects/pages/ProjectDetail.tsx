@@ -24,6 +24,7 @@ import {
   ProjectsApiError,
   saveIntroDraft,
   setProjectCancelled,
+  editPublicIntroRequest,
   submitPublicIntro,
   type Project,
   type DhCompanyLink,
@@ -34,7 +35,7 @@ import {
 } from "../api";
 import { PublicProjectFields, publicProjectProblems } from "../../site/ProjectsEditor";
 import { IntroPreview } from "../../site/IntroPreview";
-import { introImageUploader } from "../../site/api";
+import { introImageUploader, requestVersion } from "../../site/api";
 import { joinLabel, withFixedPm } from "../../site/publicIntro";
 import { NotionBlocks } from "../components/NotionBlocks";
 import { companyName, ProjectThumbnail } from "../components/ProjectThumbnail";
@@ -63,7 +64,7 @@ type DetailTab = "whitepaper" | "intro" | "budget";
 // 공개 소개는 누구나, 백서(내부 문서) 본문은 볼 수 있는 사람(canRead)에게만 보여준다. 못 보는 경우 서버가 본문을
 // 아예 안 보내므로(blocks 없음) 여기선 안내만 한다. 참여인원은 각자의 그핵드인 프로필로 잇는다.
 // 목록에서 들어오면 받아둔 개요로 머리 부분을 바로 그리고, 본문 자리는 받을 때까지 뼈대만 보인다.
-// 공개 소개는 관리자·PR팀·참여자(canWriteIntro)가 탭 아래 홈페이지 모양 그대로 고쳐 승인 요청을 올리고, PR팀이 /pr에서 승인하면 공개된다.
+// 공개 소개는 관리자·PR팀·참여자(canWriteIntro)가 탭 아래 홈페이지 모양 그대로 고쳐 승인 요청을 올리고, 대기 중인 요청은 PM·PR팀·관리자가 같이 고치고, PR 팀장이 /pr에서 승인하면 공개된다.
 export function ProjectDetail() {
   const { notionPageId } = useParams<{ notionPageId: string }>();
   const session = useSession();
@@ -416,7 +417,9 @@ function PublicIntroEditor({
   onChange: (patch: { publicRequest?: PublicRequest; publicDraft?: IntroDraft | null }) => void;
 }) {
   const pending = project.publicRequest;
-  const saved = project.publicDraft;
+  // 여럿이 고치는 요청이라, 내 임시저장보다 나중에 고쳐진 요청이 있으면 그 내용을 보인다.
+  const draftSaved = project.publicDraft;
+  const saved = draftSaved && !(pending?.record && requestVersion(pending) > draftSaved.savedAt) ? draftSaved : null;
   // 올린 이미지는 PR팀이 승인할 때까지 비공개 임시 버킷에 둔다(백엔드 src/pr/introImages.ts).
   const [uploader] = useState(() => introImageUploader(project.notionPageId));
   // 처음 그릴 때 한 번 채운다: 내 임시저장 → 대기 요청 → 지금 공개 소개 → 빈 양식. 임시저장을 지우면 다시 채운다(version).
@@ -488,10 +491,18 @@ function PublicIntroEditor({
     unsaved.current = null;
     setSubmitting(true);
     try {
-      onChange({ publicRequest: await submitPublicIntro(project.notionPageId, userId, draft), publicDraft: null });
-      toast.success("요청했어요. PR팀(@prm)에 Slack으로 알렸고, 승인되면 공개돼요.");
+      if (pending?.canEdit) {
+        const publicRequest = await editPublicIntroRequest(project.notionPageId, userId, pending, draft);
+        onChange({ publicRequest, publicDraft: null });
+        // 못 지워도 요청이 더 나중이라 다음에 열 때 요청 내용이 보인다.
+        void saveIntroDraft(project.notionPageId, userId, null).catch(() => undefined);
+        toast.success("승인 요청을 고쳤어요.");
+      } else {
+        onChange({ publicRequest: await submitPublicIntro(project.notionPageId, userId, draft), publicDraft: null });
+        toast.success("요청했어요. PR팀(@prm)에 Slack으로 알렸고, 승인되면 공개돼요.");
+      }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "요청하지 못했어요.");
+      toast.error(e instanceof Error ? e.message : pending?.canEdit ? "고치지 못했어요." : "요청하지 못했어요.");
     } finally {
       setSubmitting(false);
     }
@@ -507,7 +518,8 @@ function PublicIntroEditor({
           <AlertTitle>공개 소개 PR팀 승인 대기 중</AlertTitle>
           <AlertDescription>
             {`${pending.mine ? "내가" : `${pending.requestedBy} 님이`} ${stamp(pending.requestedAt)}에 요청했어요.`}
-            {!pending.mine && " 새로 요청하면 이 요청을 대신해요."}
+            {pending.editedBy && pending.editedAt && ` ${pending.editedBy} 님이 ${stamp(pending.editedAt)}에 고쳤어요.`}
+            {!pending.mine && !pending.canEdit && " 새로 요청하면 이 요청을 대신해요."}
           </AlertDescription>
         </Alert>
       )}
@@ -522,7 +534,7 @@ function PublicIntroEditor({
         )}
         <span className="project-intro-bar__spacer" />
         <Button type="primary" loading={submitting} onClick={() => void submit()}>
-          PR팀에 승인 요청
+          {pending?.canEdit ? "요청 수정" : "PR팀에 승인 요청"}
         </Button>
       </div>
       <div className="project-intro-split">

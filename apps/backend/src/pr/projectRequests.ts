@@ -11,6 +11,11 @@ export function canWritePublicIntro(member: Pick<MemberWithOpsRoles, "role" | "o
   return isParticipant || member.role === "admin" || hasOpsRole(member, "pr_lead", "pr_member");
 }
 
+// 대기 중인 요청의 내용을 보고 고칠 수 있는 사람: 관리자, PR팀, 그 프로젝트의 PM(알럼나이 PM 포함). PM은 승인은 못 한다.
+export function canEditProjectRequest(member: Pick<MemberWithOpsRoles, "role" | "opsRoles">, isPm: boolean): boolean {
+  return isPm || member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "pr_lead", "pr_member"));
+}
+
 // 공개 소개 요청을 승인·반려할 수 있는 사람: 관리자와 PR 팀장. 승인하면 바로 홈페이지에 공개되므로 PR 팀원은 못 한다.
 // 웹(/site/project-requests/:id/approve·reject)과 Slack 승인·반려 버튼이 모두 이 규칙을 쓴다.
 export function canReviewProjectRequests(member: Pick<MemberWithOpsRoles, "role" | "opsRoles">): boolean {
@@ -43,7 +48,7 @@ export type ProjectRequest = {
   reviewedBy?: string;
   reviewedAt?: string;
   note?: string;
-  editedBy?: string; // 대기 중에 PR팀이 내용을 고쳤으면 마지막으로 고친 사람
+  editedBy?: string; // 대기 중에 PR팀이나 PM이 내용을 고쳤으면 마지막으로 고친 사람
   editedAt?: string;
 };
 
@@ -86,6 +91,15 @@ export function reviewRequest(
   return { list: list.map((r) => (r === target ? request : r)), request };
 }
 
+/** 요청 내용의 버전. 여럿이 고치므로 화면이 본 내용과 지금 내용이 같은지 이걸로 본다. */
+export const requestVersion = (r: Pick<ProjectRequest, "requestedAt" | "editedAt">) => r.editedAt ?? r.requestedAt;
+
+/** 화면이 본 버전(seen)이 지금과 다르면 막는다. Slack 버튼처럼 버전을 모르면 그냥 지난다. */
+export function requireSeenVersion(request: ProjectRequest | undefined, seen: string | null | undefined): void {
+  if (request?.status === "pending" && seen && seen !== requestVersion(request))
+    throw new ApiError("CONFLICT", `${request.editedBy ?? "다른 사람"} 님이 먼저 고쳤어요. 새로고침해서 확인해 주세요.`);
+}
+
 /** 대기 중인 요청의 내용만 바꾼다. 요청자와 id는 그대로라 Slack 승인 버튼도 고친 내용을 승인한다. */
 export function editRequest(
   list: ProjectRequest[],
@@ -110,8 +124,11 @@ export async function reviewProjectRequest(
   status: "approved" | "rejected",
   reviewer: string | null,
   note?: string,
+  seen?: string | null,
 ): Promise<ProjectRequest> {
-  const done = reviewRequest(await loadProjectRequests(), id, {
+  const current = await loadProjectRequests();
+  requireSeenVersion(current.find((r) => r.id === id), seen);
+  const done = reviewRequest(current, id, {
     status,
     reviewedBy: reviewer ?? undefined,
     reviewedAt: new Date().toISOString(),

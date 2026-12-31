@@ -22,6 +22,7 @@ import { PublicBlocks } from "../projects/components/PublicBlocks";
 import {
   editProjectRequest,
   introImageUploader,
+  requestVersion,
   reviewProjectRequest,
   type ProjectRequest,
 } from "./api";
@@ -71,6 +72,7 @@ export function ProjectRequests({
         request.id,
         action,
         notes[request.id]?.trim() || undefined,
+        action === "approve" ? requestVersion(request) : undefined,
       );
       onChanged(done);
       if (action === "approve") onApproved(done.record);
@@ -269,7 +271,7 @@ function RequestEditor({
     if (problem) return void toast.warning(problem);
     setSaving(true);
     try {
-      onSaved(await editProjectRequest(request.id, draft));
+      onSaved(await editProjectRequest(request.id, draft, requestVersion(request)));
       toast.success("저장했어요.");
       onClose();
     } catch (err) {

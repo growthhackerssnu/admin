@@ -97,7 +97,7 @@ export type ProjectRequest = {
   reviewedBy?: string;
   reviewedAt?: string;
   note?: string;
-  // 대기 중에 PR팀이 내용을 고쳤으면
+  // 대기 중에 PR팀이나 PM이 내용을 고쳤으면
   editedBy?: string;
   editedAt?: string;
 };
@@ -109,12 +109,16 @@ export const reviewProjectRequest = async (
   id: string,
   action: "approve" | "reject",
   note?: string,
+  version?: string,
 ): Promise<ProjectRequest> =>
-  (await send(`/project-requests/${id}/${action}`, { method: "POST", body: JSON.stringify({ note }) }).finally(() => void refreshNotifications())).data;
+  (await send(`/project-requests/${id}/${action}${version ? `?version=${encodeURIComponent(version)}` : ""}`, { method: "POST", body: JSON.stringify({ note }) }).finally(() => void refreshNotifications())).data;
 
-/** 대기 중인 요청의 내용을 고친다(PR팀). 공개되지는 않는다. */
-export const editProjectRequest = async (id: string, record: PublicProject): Promise<ProjectRequest> =>
-  (await send(`/project-requests/${id}`, { method: "PUT", body: JSON.stringify(record) })).data;
+/** 요청 내용의 버전. 내가 본 뒤에 다른 사람이 고쳤으면 서버가 저장·승인을 막는다. */
+export const requestVersion = (r: { requestedAt: string; editedAt?: string }) => r.editedAt ?? r.requestedAt;
+
+/** 대기 중인 요청의 내용을 고친다(PR팀·프로젝트 PM). 공개되지는 않는다. */
+export const editProjectRequest = async (id: string, record: PublicProject, version: string): Promise<ProjectRequest> =>
+  (await send(`/project-requests/${id}?version=${encodeURIComponent(version)}`, { method: "PUT", body: JSON.stringify(record) })).data;
 
 export type ImageUploader = (file: File, kind: "thumbnail" | "body", onProgress?: (percent: number) => void) => Promise<string>;
 

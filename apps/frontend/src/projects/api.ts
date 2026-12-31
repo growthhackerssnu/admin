@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { editProjectRequest, requestVersion } from "../site/api";
 import type { PublicProject, SiteProjectBlock } from "../site/content";
 import type { CreateProjectPayload } from "./lib/projectForm";
 import type { EditUnit } from "./lib/whitepaperDoc";
@@ -97,11 +98,16 @@ export type PublicBlock = SiteProjectBlock;
 /** 홈페이지 공개 소개(PR팀이 /pr에서 고치는 것과 같은 레코드). 누구나 본다. */
 export type PublicInfo = PublicProject;
 
-/** 공개 소개 수정 요청이 PR팀 승인 대기 중일 때. record는 내가 올린 요청일 때만 온다. */
+/** 공개 소개 수정 요청이 PR팀 승인 대기 중일 때. record는 내가 올렸거나 고칠 수 있을 때만 온다. */
 export interface PublicRequest {
+  id: string;
   requestedBy: string;
   requestedAt: string;
+  editedBy?: string;
+  editedAt?: string;
   mine: boolean;
+  /** 이 요청을 그대로 고칠 수 있는지(관리자·PR팀·이 프로젝트 PM). 승인은 못 한다. */
+  canEdit?: boolean;
   record?: PublicInfo;
 }
 
@@ -190,6 +196,18 @@ export async function submitPublicIntro(
   );
   details.delete(`${userId}:${notionPageId}`);
   return result;
+}
+
+/** 대기 중인 요청의 내용을 고친다. 승인되기 전까지 공개되지 않는다. */
+export async function editPublicIntroRequest(
+  notionPageId: string,
+  userId: string,
+  pending: PublicRequest,
+  record: PublicInfo,
+): Promise<PublicRequest> {
+  const done = await editProjectRequest(pending.id, record, requestVersion(pending));
+  details.delete(`${userId}:${notionPageId}`);
+  return { ...pending, record: done.record, editedBy: done.editedBy, editedAt: done.editedAt };
 }
 
 /** 쓰던 공개 소개 임시저장(record가 null이면 버린다). */

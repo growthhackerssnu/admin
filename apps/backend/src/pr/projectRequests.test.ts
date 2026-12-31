@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicProjectRecord } from "@/hr/lib/publicProjects";
-import { addRequest, canReviewProjectRequests, canWritePublicIntro, editRequest, mergeRecord, pendingFor, reviewRequest, type ProjectRequest } from "./projectRequests";
+import { addRequest, canEditProjectRequest, canReviewProjectRequests, canWritePublicIntro, editRequest, requireSeenVersion, mergeRecord, pendingFor, reviewRequest, type ProjectRequest } from "./projectRequests";
 
 const record = (notionPageId: string, label = "26-3Q | A"): PublicProjectRecord => ({
   notionPageId, sourceUrl: "", label, nameKo: null, nameEn: null, headline: [], thumbnailUrl: null, blocks: [],
@@ -65,5 +65,28 @@ describe("canReviewProjectRequests", () => {
     expect(canReviewProjectRequests(m("acting", "pr_member"))).toBe(false);
     expect(canReviewProjectRequests(m("acting", "president"))).toBe(false);
     expect(canReviewProjectRequests(m("acting"))).toBe(false);
+  });
+});
+
+describe("editing a pending request", () => {
+  const m = (role: string, ...roles: string[]) => ({ role, opsRoles: roles.map((opsRole) => ({ opsRole })) }) as never;
+  it("is open to admins, the PR team and the project's PMs, who still cannot approve", () => {
+    expect(canEditProjectRequest(m("admin"), false)).toBe(true);
+    expect(canEditProjectRequest(m("acting", "pr_member"), false)).toBe(true);
+    for (const pm of [m("acting"), m("alumni")]) {
+      expect(canEditProjectRequest(pm, true)).toBe(true);
+      expect(canReviewProjectRequests(pm)).toBe(false);
+    }
+    expect(canEditProjectRequest(m("acting"), false)).toBe(false);
+    expect(canEditProjectRequest(m("alumni", "pr_lead"), false)).toBe(false);
+  });
+
+  it("stops saving or approving over an edit the screen has not seen", () => {
+    const seen = request("1", "a");
+    const edited = { ...seen, editedBy: "병", editedAt: "2026-12-31" };
+    expect(() => requireSeenVersion(seen, seen.requestedAt)).not.toThrow();
+    expect(() => requireSeenVersion(edited, seen.requestedAt)).toThrow("병 님이 먼저");
+    expect(() => requireSeenVersion(edited, edited.editedAt)).not.toThrow();
+    expect(() => requireSeenVersion(edited, null)).not.toThrow();
   });
 });
