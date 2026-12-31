@@ -1,6 +1,6 @@
 import { NonRetriableError } from "inngest";
 import { prisma } from "@/lib/prisma";
-import { slackApi } from "@/hr/lib/slack";
+import { slackApi, slackIdByEmail } from "@/hr/lib/slack";
 import { pickSenderRow } from "@/dh/lib/humanReview/messageTemplateStore";
 import { loadOperatingCohort } from "@/pr/site";
 import type { AiCallMetric } from "./localObservability";
@@ -210,8 +210,8 @@ async function alertIfHalfUsed() {
   const text = `:warning: 이번 달 LLM(Gemini) 사용액이 한도의 50%를 넘었습니다: ${usd(limit.spentUsd)} / ${usd(limit.limitUsd!)}\n한도에 닿으면 LLM 호출이 멈춥니다. <${COSTS_URL}|관리자 [비용] 탭에서 보기>`;
   let sent = 0;
   for (const email of await alertRecipients()) {
-    const found = (await slackApi("users.lookupByEmail", { email })) as { user?: { id?: string } };
-    if (found.user?.id && (await slackApi("chat.postMessage", { channel: found.user.id, text })).ok) sent += 1;
+    const id = await slackIdByEmail(email);
+    if (id && (await slackApi("chat.postMessage", { channel: id, text })).ok) sent += 1;
   }
   // 한 명에게도 못 보냈으면(토큰 없음·슬랙 오류) 표시를 되돌린다 — 화면에 "알림을 보냈습니다"가 거짓으로 뜨지 않고 다음 호출이 다시 보낸다.
   if (!sent) {

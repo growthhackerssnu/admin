@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { slackApi } from "./slack";
+import { slackApi, slackIdByEmail } from "./slack";
 import { todaysBirthdays, type BirthdayPerson } from "./birthdays";
 
 // 매일 08:30 KST: 오늘 생일인 활동 회원(acting)이 있으면, 생일 당사자를 뺀 모든 활동 회원에게 슬랙 DM으로 알린다.
@@ -8,11 +8,6 @@ const norm = (id: string) => id.replace(/-/g, "");
 
 export function birthdayDmText(names: string[]) {
   return `:birthday: 오늘은 ${names.map((n) => `${n}님`).join(", ")}의 생일이에요! 축하의 한마디 건네 보세요 :tada:`;
-}
-
-async function slackIdOf(email: string): Promise<string | null> {
-  const found = (await slackApi("users.lookupByEmail", { email }).catch(() => null)) as { user?: { id?: string } } | null;
-  return found?.user?.id ?? null;
 }
 
 /** onlyTo: 시험용 — 이 이메일들에게만 보낸다. people: 시험용 생일자(없으면 오늘 생일자). */
@@ -30,7 +25,7 @@ export async function sendBirthdayDms(now = new Date(), opts: { onlyTo?: string[
   const mentions = await Promise.all(
     people.map(async (p) => {
       const member = acting.find((m) => m.claimedPersonEntry && norm(m.claimedPersonEntry.notionPageId) === norm(p.notionPageId));
-      const id = member && (await slackIdOf(member.email));
+      const id = member && (await slackIdByEmail(member.email));
       return id ? `<@${id}>` : p.name;
     }),
   );
@@ -38,7 +33,7 @@ export async function sendBirthdayDms(now = new Date(), opts: { onlyTo?: string[
   const recipients = opts.onlyTo ?? acting.map((m) => m.email).filter((email) => !birthdayEmails.includes(email));
   let sent = 0;
   for (const email of recipients) {
-    const id = await slackIdOf(email);
+    const id = await slackIdByEmail(email);
     if (!id) continue;
     const res = await slackApi("chat.postMessage", { channel: id, text }).catch(() => ({ ok: false }));
     if (res.ok) sent += 1;

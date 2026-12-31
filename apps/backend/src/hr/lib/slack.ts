@@ -188,9 +188,25 @@ export async function notifyEditRequest(editRequestId: string) {
   );
 }
 
+async function lookupSlackId(email: string): Promise<string | null> {
+  const found = (await slackApi("users.lookupByEmail", { email }).catch(() => null)) as { user?: { id?: string } } | null;
+  return found?.user?.id ?? null;
+}
+
+/** 회원·명단 이메일로 슬랙 id를 찾는다. 슬랙을 다른 이메일로 쓰는 사람은 NUT 환급 계좌 명단의 'Slack 이메일'로 찾는다. */
+export async function slackIdByEmail(email: string): Promise<string | null> {
+  const id = await lookupSlackId(email);
+  if (id) return id;
+  const same = { equals: email, mode: "insensitive" as const };
+  const account = await prisma.nutRefundAccount
+    .findFirst({ where: { person: { OR: [{ knownEmail: same }, { claimedBy: { email: same } }] } }, select: { email: true } })
+    .catch(() => null);
+  return account?.email && account.email.toLowerCase() !== email.toLowerCase() ? lookupSlackId(account.email) : null;
+}
+
 /** 회원 메일로 슬랙 DM을 보낸다. 슬랙 계정을 못 찾거나 보내지 못하면 false. */
 export async function dmByEmail(email: string, text: string): Promise<boolean> {
-  const found = (await slackApi("users.lookupByEmail", { email }).catch(() => null)) as { user?: { id?: string } } | null;
-  if (!found?.user?.id) return false;
-  return (await slackApi("chat.postMessage", { channel: found.user.id, text, unfurl_links: false }).catch(() => ({ ok: false }))).ok;
+  const id = await slackIdByEmail(email);
+  if (!id) return false;
+  return (await slackApi("chat.postMessage", { channel: id, text, unfurl_links: false }).catch(() => ({ ok: false }))).ok;
 }
