@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { slackApi } from "@/hr/lib/slack";
+import { slackApi, slackIdByEmail } from "@/hr/lib/slack";
 import { pickSenderRow } from "@/dh/lib/humanReview/messageTemplateStore";
 import { loadOperatingCohort } from "@/pr/site";
 import { formatDate, ownerIdsOf, parseDate, todayKst } from "./engagement";
@@ -48,9 +48,9 @@ export async function sendRecontactDigest(now = new Date()) {
     for (const id of ownerIdsOf(r)) if (names.get(id) && !item.owners.includes(names.get(id)!)) item.owners.push(names.get(id)!);
     byCompany.set(r.companyId, item);
   }
-  const user = (await slackApi("users.lookupByEmail", { email: lead.email })) as { user?: { id?: string } };
-  if (!user.user?.id) throw new Error("대외협력팀장의 슬랙 계정을 찾지 못했습니다.");
-  const res = await slackApi("chat.postMessage", { channel: user.user.id, text: recontactDmText([...byCompany.values()]) });
+  const slackId = await slackIdByEmail(lead.email);
+  if (!slackId) throw new Error("대외협력팀장의 슬랙 계정을 찾지 못했습니다.");
+  const res = await slackApi("chat.postMessage", { channel: slackId, text: recontactDmText([...byCompany.values()]) });
   if (!res.ok) throw new Error("슬랙 DM을 보내지 못했습니다.");
   return { date: formatDate(today), sent: byCompany.size };
 }

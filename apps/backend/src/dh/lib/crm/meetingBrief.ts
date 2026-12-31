@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { slackApi } from "@/hr/lib/slack";
+import { slackApi, slackIdByEmail } from "@/hr/lib/slack";
 import { ownerIdsOf, todayKst } from "./engagement";
 import { notionPageUrl } from "./notionPipelineMap";
 import type { PreResearch } from "./preResearch";
@@ -34,8 +34,8 @@ export function personRank(p: { lead: boolean; cohort: string | null; name: stri
 
 async function slackTag(email: string | null, name: string) {
   if (!email) return name;
-  const found = (await slackApi("users.lookupByEmail", { email }).catch(() => null)) as { user?: { id?: string } } | null;
-  return found?.user?.id ? `<@${found.user.id}>` : name;
+  const id = await slackIdByEmail(email);
+  return id ? `<@${id}>` : name;
 }
 
 export async function sendMeetingBriefs(now = new Date(), channel = MEETING_CHANNEL_ID) {
