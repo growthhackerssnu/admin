@@ -6,6 +6,7 @@ import type { FinanceOverview, ProjectContract, ProjectSuggestion } from "./type
 import {
   ProjectRow,
   ReceiptControl,
+  TimingControl,
   apartParts,
   currentChoice,
   financeSave,
@@ -151,6 +152,23 @@ describe("입금 상태와 남은 일", () => {
     expect(locked).not.toContain("inline-edit-cell");
     expect(locked).toContain("입금 완료");
     expect(locked).toContain('aria-label="잠김"');
+  });
+
+  it("부가세·인건비 분기 칩: 권한이 있으면 메뉴, 없으면 칩만. 원천세 줄에는 '지급함'이라고 하지 않는다", () => {
+    const paid = contract({ payout: 4_875_000, payrollTiming: { periodId: "2026-2h", quarter: "2026-4q", source: "paid" }, vatTiming: { periodId: "2027-1h", source: "receipt" } });
+    const show = (node: React.ReactNode, canEdit = true) =>
+      renderToStaticMarkup(
+        <NutContext.Provider value={{ data: { viewer: { canEdit }, period: { id: "2026-2h" } } as unknown as FinanceOverview, isPastPeriod: false, run: async () => null }}>
+          {node}
+        </NutContext.Provider>,
+      );
+    expect(show(<TimingControl contract={paid} part="payroll" />)).toContain("지급함 · 26-4Q");
+    const tax = show(<TimingControl contract={paid} part="payroll" withholding />);
+    expect(tax).toContain("26-4Q");
+    expect(tax).not.toContain("지급함");
+    expect(show(<TimingControl contract={paid} part="vat" />)).toContain("대금과 같이");
+    expect(show(<TimingControl contract={paid} part="payroll" />, false)).not.toContain("inline-edit-cell");
+    expect(show(<ReceiptControl contract={contract({})} periodId="2026-2h" onPick={() => undefined} />, false)).not.toContain("inline-edit-cell");
   });
 
   it("입금 상태 바꾸기: 이 반기·넘어온 계약만, 이은 입금 거래가 있으면 잠근다", () => {
