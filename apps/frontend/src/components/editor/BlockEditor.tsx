@@ -61,6 +61,8 @@ export type BlockEditorProps = {
   calloutIcon?: unknown;
   className?: string;
   ariaLabel?: string;
+  /** 빈 글 줄 안내 문구(기본 "글을 쓰거나 '/'로 블록 고르기") */
+  placeholder?: string;
   autoFocus?: boolean;
   onSave?: () => void;
 };
@@ -107,16 +109,51 @@ class KeptView implements NodeView {
   }
 }
 
+// 이미지 크기·정렬: 주소 끝 "#w=50"(작게)·"#w=75"(보통) + "&a=left"·"&a=right"(없으면 가운데).
+// 크기 표시가 없으면 꽉 차게(정렬도 없다). 홈페이지 site.js와 같은 규칙.
+type ImageAlign = "left" | "center" | "right";
+export type ImageLayout = { width: number; align: ImageAlign };
+const IMAGE_SIZES = [
+  { label: "작게", width: 50 },
+  { label: "보통", width: 75 },
+  { label: "꽉 차게", width: 100 },
+] as const;
+const IMAGE_ALIGNS: { label: string; align: ImageAlign; icon: string }[] = [
+  { label: "왼쪽 정렬", align: "left", icon: '<path d="M21 6H3"/><path d="M15 12H3"/><path d="M17 18H3"/>' },
+  { label: "가운데 정렬", align: "center", icon: '<path d="M21 6H3"/><path d="M17 12H7"/><path d="M19 18H5"/>' },
+  { label: "오른쪽 정렬", align: "right", icon: '<path d="M21 6H3"/><path d="M21 12H9"/><path d="M21 18H7"/>' },
+];
+const LAYOUT_HASH = /#w=(50|75)(?:&a=(left|right))?$/;
+export const imageLayout = (url: string): ImageLayout => {
+  const m = LAYOUT_HASH.exec(url);
+  return { width: Number(m?.[1] ?? 100), align: (m?.[2] as ImageAlign | undefined) ?? "center" };
+};
+export const withImageLayout = (url: string, { width, align }: ImageLayout) =>
+  url.replace(LAYOUT_HASH, "") + (width < 100 ? `#w=${width}${align === "center" ? "" : `&a=${align}`}` : "");
+
 class ImageView implements NodeView {
   dom: HTMLElement;
   contentDOM?: HTMLElement;
   private img: HTMLImageElement;
-  constructor(node: Node, view: EditorView, getPos: () => number | undefined, resolve: (u: string) => string, caption: boolean) {
+  constructor(
+    node: Node,
+    view: EditorView,
+    getPos: () => number | undefined,
+    resolve: (u: string) => string,
+    caption: boolean,
+    sizes = false,
+  ) {
     this.dom = document.createElement("figure");
     this.dom.className = `notion-image ed-image${node.attrs.depth ? " ed-nested" : ""}`;
     if (node.attrs.depth) this.dom.style.setProperty("--depth", String(node.attrs.depth));
     this.img = document.createElement("img");
-    this.img.src = resolve(node.attrs.url as string);
+    const url = node.attrs.url as string;
+    this.img.src = resolve(url);
+    const layout = imageLayout(url);
+    if (sizes && layout.width < 100) {
+      this.dom.style.setProperty("--ed-image-width", `${layout.width}%`);
+      this.dom.dataset.align = layout.align;
+    }
     this.img.alt = (node.attrs.alt as string) ?? "";
     this.img.contentEditable = "false";
     const tools = document.createElement("span");
@@ -136,6 +173,36 @@ class ImageView implements NodeView {
       tools.append(b);
     };
     const svg = (d: string) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    // 크기·정렬을 바꾼다. 속성이 바뀌면 ProseMirror가 이 그림을 새로 그린다(update가 없다).
+    const setLayout = (change: Partial<ImageLayout>) => {
+      const pos = getPos();
+      const current = pos === undefined ? null : view.state.doc.nodeAt(pos);
+      if (pos === undefined || !current) return;
+      const next = { ...imageLayout(current.attrs.url as string), ...change };
+      view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, url: withImageLayout(current.attrs.url as string, next) }));
+    };
+    const toggle = (label: string, pressed: boolean, content: { text?: string; icon?: string }, run: () => void) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = content.text ? "ed-image-size" : "ed-image-align";
+      if (content.text) b.textContent = content.text;
+      else b.innerHTML = content.icon!;
+      b.title = label;
+      b.setAttribute("aria-label", label);
+      b.setAttribute("aria-pressed", String(pressed));
+      b.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        run();
+      });
+      tools.append(b);
+    };
+    if (sizes) {
+      for (const size of IMAGE_SIZES)
+        toggle(size.label, layout.width === size.width, { text: size.label }, () => setLayout({ width: size.width }));
+      // 정렬은 작게·보통일 때만(꽉 차게는 옮길 자리가 없다).
+      if (layout.width < 100)
+        for (const a of IMAGE_ALIGNS) toggle(a.label, layout.align === a.align, { icon: svg(a.icon) }, () => setLayout({ align: a.align }));
+    }
     button("위로", svg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'), (pos) => moveBlock(-1, pos)(view.state, view.dispatch));
     button("아래로", svg('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'), (pos) => moveBlock(1, pos)(view.state, view.dispatch));
     button("삭제", svg('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'), (pos) => {
@@ -196,14 +263,15 @@ function blockDecorations() {
   });
 }
 
-function placeholders() {
+function placeholders(paragraph?: string) {
   return new Plugin({
     props: {
       decorations(state) {
         const { $from, empty } = state.selection;
         const p = $from.parent;
         if (!empty || !p.isTextblock || p.content.size || !isContainer($from.node(-1))) return null;
-        const text = p.type.name === "heading" ? `제목 ${p.attrs.level}` : PLACEHOLDER[p.type.name];
+        const text =
+          p.type.name === "heading" ? `제목 ${p.attrs.level}` : (p.type.name === "paragraph" && paragraph) || PLACEHOLDER[p.type.name];
         if (!text) return null;
         return DecorationSet.create(state.doc, [Decoration.node($from.before(), $from.after(), { class: "ed-placeholder", "data-placeholder": text })]);
       },
@@ -419,7 +487,7 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
             }),
             keymap(baseKeymap),
             gapCursor(),
-            placeholders(),
+            placeholders(props.placeholder),
             blockDecorations(),
             normalize(f),
             new Plugin({
@@ -434,7 +502,7 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
         }),
         nodeViews: {
           kept: (node) => new KeptView(node, propsRef.current.renderKept),
-          ...(N.image ? { image: (node, v, getPos) => new ImageView(node, v, getPos, resolve, !!f.imageCaption) } : {}),
+          ...(N.image ? { image: (node, v, getPos) => new ImageView(node, v, getPos, resolve, !!f.imageCaption, !!f.imageSizes) } : {}),
         },
         attributes: { class: `ed-surface ${p.className ?? ""}`, spellcheck: "false", ...(p.ariaLabel ? { "aria-label": p.ariaLabel } : {}) },
         handleKeyDown(v, e) {

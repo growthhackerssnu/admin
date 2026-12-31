@@ -109,8 +109,21 @@ export const reviewProjectRequest = async (
 ): Promise<ProjectRequest> =>
   (await send(`/project-requests/${id}/${action}`, { method: "POST", body: JSON.stringify({ note }) }).finally(() => void refreshNotifications())).data;
 
-// /pr 편집기에서 직접 올리는 이미지(백엔드 src/pr/siteImages.ts). 진행률을 보이려고 fetch 대신 XHR.
-export async function uploadSiteImage(file: File, kind: "thumbnail" | "body", onProgress?: (percent: number) => void): Promise<string> {
+export type ImageUploader = (file: File, kind: "thumbnail" | "body", onProgress?: (percent: number) => void) => Promise<string>;
+
+// /pr 편집기에서 직접 올리는 이미지(백엔드 src/pr/siteImages.ts) — 바로 공개 버킷에.
+export const uploadSiteImage: ImageUploader = (file, kind, onProgress) =>
+  uploadImage(`/api/v1/site/images${kind === "thumbnail" ? "?kind=thumbnail" : ""}`, file, onProgress);
+
+// 프로젝트 상세 공개 소개 탭에서 참여자가 올리는 이미지(백엔드 src/pr/introImages.ts) — 승인 전까지 비공개 임시 버킷에,
+// 잠깐 쓰는 서명 주소로 돌려받는다. PR팀이 요청을 승인할 때 공개된다.
+export const introImageUploader =
+  (notionPageId: string): ImageUploader =>
+  (file, kind, onProgress) =>
+    uploadImage(`/api/v1/whitepapers/${notionPageId}/public-intro/images${kind === "thumbnail" ? "?kind=thumbnail" : ""}`, file, onProgress);
+
+// 진행률을 보이려고 fetch 대신 XHR.
+async function uploadImage(path: string, file: File, onProgress?: (percent: number) => void): Promise<string> {
   if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) throw new Error("PNG·JPG·WEBP·GIF 이미지만 올릴 수 있어요.");
   if (file.size > 10 * 1024 * 1024) throw new Error("이미지는 10MB까지 올릴 수 있어요.");
   const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined;
@@ -118,7 +131,7 @@ export async function uploadSiteImage(file: File, kind: "thumbnail" | "body", on
   form.append("file", file);
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `${baseUrl}/api/v1/site/images${kind === "thumbnail" ? "?kind=thumbnail" : ""}`);
+    xhr.open("POST", `${baseUrl}${path}`);
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => {
@@ -176,3 +189,20 @@ export type StagingStatus = {
 };
 export const fetchStaging = async (): Promise<StagingStatus> => (await send("/staging")).data;
 export const promoteStaging = async (): Promise<StagingStatus & { result: string }> => (await send("/staging", { method: "POST", body: "{}" })).data;
+
+// ghsnu.com이 읽는 공개 내용 그대로(GET /api/v1/site, 로그인 없이 된다). 공개 소개 미리보기가 홈페이지 나머지(글·다른 프로젝트·숫자)를 채우는 데 쓴다.
+export type PublicSite = SiteLists & { content: unknown; stats?: unknown };
+let publicSite: Promise<PublicSite> | null = null;
+export function fetchPublicSite(): Promise<PublicSite> {
+  publicSite ??= fetch(`${baseUrl}/api/v1/site`, { headers: { Accept: "application/json" } })
+    .then((response) => (response.ok ? response.json() : Promise.reject(new Error("홈페이지 내용을 불러오지 못했어요."))))
+    .then((payload) => {
+      const data = payload?.data ?? {};
+      return { content: data.content ?? null, stats: data.stats, projects: data.projects ?? [], people: data.people ?? [], leaders: data.leaders ?? null };
+    })
+    .catch((e) => {
+      publicSite = null; // 다음에 다시 시도한다
+      throw e;
+    });
+  return publicSite;
+}

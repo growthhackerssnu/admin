@@ -69,6 +69,11 @@
 .pi-editor-surface { min-height: 72px; padding: 10px 14px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); font-size: var(--ds-type-body-2); transition: border-color 0.15s ease, box-shadow 0.15s ease; }
 .pi-editor-surface:focus-within { border-color: color-mix(in srgb, var(--ds-brand-500) 45%, var(--color-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-brand-500) 14%, transparent); }
 .pi-editor-surface img { max-width: 100%; }
+/* 공개 소개 본문 이미지는 홈페이지(site.js)처럼: 고른 크기(작게·보통 — --ed-image-width)만큼, 아니면 꽉 차게.
+   글보다 앞선 그림을 로고 크기로 줄이는 백서 규칙(NotionBlocks.css)은 여기선 쓰지 않는다. */
+.pi-editor-surface.notion-body > figure.ed-image.notion-image img { width: auto; max-width: var(--ed-image-width, 100%); max-height: none; margin-inline: auto; }
+.pi-editor-surface.notion-body > figure.ed-image.notion-image[data-align="left"] img { margin-left: 0; margin-right: auto; }
+.pi-editor-surface.notion-body > figure.ed-image.notion-image[data-align="right"] img { margin-left: auto; margin-right: 0; }
 .pi-empty { margin: 4px 0 0; color: var(--ds-gray-700); font-size: var(--ds-type-body-2); }
 .pi-basics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-top: 8px; }
 .pi-basics__wide { grid-column: 1 / -1; }
@@ -93,13 +98,32 @@
 .pi-thumbpick__tile img { width: 100%; height: 58px; object-fit: contain; }
 .pi-thumbpick__tile span { font-size: var(--ds-type-caption); color: var(--ds-gray-700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 600px) { .pi-thumbpick { flex-direction: column; } }
-.pi-syntax { margin: 0; padding: 10px 14px; border-radius: var(--radius); background: var(--ds-gray-100); font-size: var(--ds-type-body-2); color: var(--ds-gray-700); }
-.pi-syntax b { margin-right: 6px; color: var(--ds-text-strong); }
-.pi-syntax code { padding: 1px 5px; border-radius: var(--radius-sm); background: var(--background); font-size: var(--ds-type-caption); font-family: inherit; letter-spacing: 0; }
+.pi-syntax { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-4); margin: 0; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--radius); background: var(--ds-gray-100); }
+.pi-syntax > div { display: flex; align-items: center; gap: var(--ds-space-2); }
+.pi-syntax dt, .pi-syntax dd { margin: 0; }
+.pi-syntax dd { font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
+.pi-syntax kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px solid var(--color-border); border-bottom-width: 2px; border-radius: var(--radius-sm); background: var(--background); font-family: inherit; font-size: var(--ds-type-caption); font-weight: 600; line-height: 18px; text-align: center; white-space: pre; color: var(--ds-text-strong); }
 .pi-problems { margin: 0; padding-left: 18px; }
 @media (max-width: 900px) {
   .pi-card__body, .pi-basics { grid-template-columns: 1fr; }
 }
+
+/* 항목 블록(세부 목표·주제·질문): 제목 칸 + 설명 칸을 한 칸(테두리 카드)으로 묶어 쌓는다. 맨 아래 '+ 추가'. */
+.pi-items { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.pi-item { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-3); border: 1px solid var(--ds-gray-200); border-radius: var(--radius); }
+/* 하위 항목은 위 항목 블록 안에 */
+.pi-item .pi-item--sub { padding: var(--ds-space-2) var(--ds-space-3); background: var(--color-surface); }
+/* 블록 맨 아래 "하위 … 추가": 점선 칸 안에서 바로 쓴다. 올리면 옅게 채운다 */
+.pi-subadd { display: flex; align-items: center; justify-content: center; gap: var(--ds-space-2); width: 100%; min-height: 36px; padding: 0 var(--ds-space-3); border: 1px dashed var(--ds-gray-300); border-radius: var(--radius); background: transparent; font: inherit; font-size: var(--ds-type-body-2); color: var(--ds-gray-600); cursor: pointer; transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease; }
+.pi-subadd:hover, .pi-subadd:focus-visible { background: color-mix(in srgb, var(--ds-brand-500) 7%, var(--color-surface)); border-color: color-mix(in srgb, var(--ds-brand-500) 45%, var(--ds-gray-300)); color: var(--ds-text-strong); outline: none; }
+.pi-item__head { display: flex; align-items: center; gap: 2px; font-size: var(--ds-type-caption); font-weight: 600; color: var(--ds-gray-700); }
+/* 정해진 질문(PM 소회)은 본문 글자 크기로 */
+.pi-item__question { font-size: var(--ds-type-body-2); color: var(--ds-text-strong); padding-block: 2px; }
+
+/* 공개 소개 미리보기(IntroPreview): 진짜 홈페이지(project-view)를 /pr/edit 무대처럼 축소해 띄운다. */
+.pi-preview { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; }
+.pi-preview__spacer { flex: 1; }
+.pi-preview__stage { height: calc(100dvh - 120px); min-height: 480px; }
 
 /* /pr/publish 미리보기·공개 */
 .app-shell-layout .pr-publish h3, .pr-publish h3 { margin: 0 0 8px; font-size: var(--ds-type-body-1); font-weight: 600; color: var(--ds-text-strong); }
