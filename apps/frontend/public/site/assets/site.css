@@ -112,6 +112,11 @@ img[data-external-link] { cursor: pointer; }
   display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 12px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
+/* 공개 소개 편집기에서 고른 이미지 크기(site.js가 주소 끝 #w=50·#w=75를 읽어 붙인다). 모바일은 늘 꽉 차게. */
+.element .ghs-intro figure.ghs-w50 img { max-width: 50%; }
+.element .ghs-intro figure.ghs-w75 img { max-width: 75%; }
+.element .ghs-intro figure.ghs-left img { margin-left: 0; margin-right: auto; }
+.element .ghs-intro figure.ghs-right img { margin-left: auto; margin-right: 0; }
 .element .ghs-intro > :first-child { margin-top: 0; }
 .element .ghs-intro > :last-child { margin-bottom: 0; }
 @media (max-width: 767px) {
@@ -122,6 +127,7 @@ img[data-external-link] { cursor: pointer; }
   .element .ghs-intro h4 { margin-top: 20px; font-size: 16px; }
   .element .ghs-intro blockquote { margin-top: 26px; font-size: 16.5px; }
   .element .ghs-intro figure { margin: 24px 0; }
+  .element .ghs-intro figure.ghs-w50 img, .element .ghs-intro figure.ghs-w75 img { max-width: 100%; margin: 0 auto; }
   .element .ghs-intro figure img { border-radius: 8px; }
 }
 
