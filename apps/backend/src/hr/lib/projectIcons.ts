@@ -4,6 +4,7 @@
 // 백서 목록을 Notion에서 다시 만들 때 뒤에서 조금씩 돈다(whitepapers.ts). 그래서 앱에서 만든 프로젝트도,
 // Notion에서 직접 만든 프로젝트도 같은 길로 로고가 붙는다. 로고가 없던 프로젝트는 기업 웹 주소나
 // 썸네일이 바뀌었을 때만 다시 시도한다(hr.people_cache "project-icons": 페이지 ID → 시도한 재료).
+import { canSyncInBackground } from "./backgroundSync";
 import { logoDomain, companyLogoSelect } from "@/dh/lib/companyLogo";
 import { prisma } from "@/lib/prisma";
 import { mergeCacheRecord } from "./dbCache";
@@ -34,7 +35,7 @@ let running = false;
 
 export function scheduleProjectIcons(pages: IconPage[], thumbnails: () => Promise<Map<string, string>>): void {
   const targets = pages.filter((page) => isReplaceableIcon(page.icon));
-  if (!targets.length || running) return;
+  if (!targets.length || running || !canSyncInBackground()) return;
   running = true;
   void syncProjectIcons(targets, thumbnails)
     .catch((err) => console.error("[project-icons] 실패", err))

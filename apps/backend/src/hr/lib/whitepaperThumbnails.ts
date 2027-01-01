@@ -16,6 +16,7 @@
 // 목록을 Notion에서 다시 만들 때 응답을 먼저 돌려주고 백그라운드로 돌린다. 한 번에
 // 처리하는 양을 제한한다(다 못 하면 다음 재구성 때 이어서).
 import { prisma } from "@/lib/prisma";
+import { canSyncInBackground } from "./backgroundSync";
 import { memoryDelete, memoryGet, memorySet } from "./memoryCache";
 import { mergeCacheRecord } from "./dbCache";
 import { fetchFirstImage, getStorageAdminClient, isOurImage, uploadResizedImage } from "./profileImage";
@@ -67,7 +68,7 @@ export async function getThumbnails(): Promise<Record<string, Pick<ThumbnailReco
 let running = false;
 
 export function scheduleThumbnailSync(candidates: ThumbnailCandidate[]): void {
-  if (candidates.length === 0 || running) return;
+  if (candidates.length === 0 || running || !canSyncInBackground()) return;
   running = true;
   void syncThumbnails(candidates)
     .catch((err) => console.error("[whitepaper-thumbnails] 실패", err))
@@ -111,7 +112,7 @@ async function syncThumbnails(candidates: ThumbnailCandidate[]): Promise<void> {
     const image = (await ownFirstImage(c.notionPageId)) ?? logo;
 
     if (!image) {
-      changed[c.notionPageId] = { lastEditedTime: c.lastEditedTime, source: null, url: null };
+      changed[c.notionPageId] = withoutSource(c, rec);
       continue;
     }
     // 같은 이미지를 이미 올렸으면 건너뛴다. 실패했던 이미지는 페이지가 수정됐을 때만 다시 시도한다.
@@ -127,6 +128,17 @@ async function syncThumbnails(candidates: ThumbnailCandidate[]): Promise<void> {
     changed[c.notionPageId] = await upload(storage, c, image, rec);
   }
   await saveRecords(changed);
+}
+
+/**
+ * 원본 이미지가 없는 프로젝트의 기록. 기업 로고 칸에 여기서 넣은 그림만 남았으면 원본이 그 그림으로 바뀐 것이라,
+ * 지금 썸네일을 그대로 둔다(지우면 공개본에 저장된 옛 주소가 되살아난다). 로고를 사람이 지웠으면 썸네일도 없앤다.
+ */
+export function withoutSource(page: Pick<ThumbnailCandidate, "lastEditedTime" | "logoUrl">, previous: ThumbnailRecord | undefined): ThumbnailRecord {
+  const keep = previous?.url && previous.style === STYLE && page.logoUrl && isOurImage(page.logoUrl);
+  return keep
+    ? { url: previous.url, photo: previous.photo, style: STYLE, source: null, lastEditedTime: page.lastEditedTime }
+    : { lastEditedTime: page.lastEditedTime, source: null, url: null };
 }
 
 async function upload(
@@ -169,6 +181,7 @@ const PROBE_TTL_MS = 15 * 1000;
  */
 export async function findThumbnailNow(page: { notionPageId: string; lastEditedTime: string | null }): Promise<string | null> {
   const storage = getStorageAdminClient();
+  if (!canSyncInBackground()) return null;
   const probeKey = `whitepaper-thumbnail-probe:${page.notionPageId}`;
   if (!storage || memoryGet(probeKey, PROBE_TTL_MS)) return null;
   memorySet(probeKey, true);
