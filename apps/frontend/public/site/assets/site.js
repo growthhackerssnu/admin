@@ -167,6 +167,59 @@
     });
   }
 
+  // INDUSTRIAL COLLABORATION의 Recent Projects: 서버가 고른 최근 두 분기(data.recent)의 프로젝트.
+  // 원본처럼 두 장씩 한 줄이고, 그림이 왼쪽인 줄과 글이 왼쪽인 줄이 번갈아 나온다. 못 받으면 스냅샷 그대로 둔다.
+  var SEMESTER = { 1: "겨울학기", 2: "1학기", 3: "여름학기", 4: "2학기" };
+  function quarterName(quarter) {
+    var m = /^(\d{2})-(\d)Q/.exec(quarter);
+    return m ? "20" + m[1] + "년 " + SEMESTER[m[2]] : quarter;
+  }
+  // 소개 첫 문단에서 카드에 들어갈 만큼만, 문장 단위로.
+  function introSummary(project, max) {
+    var first = (project.blocks || []).find(function (b) { return b.type === "text" && !b.list && !b.quote && b.text; });
+    var text = String((first && first.text) || "").replace(/\s+/g, " ").trim();
+    var out = "";
+    (text.match(/.+?[.!?](?=\s|$)/g) || [text]).every(function (sentence) {
+      if (out && (out + sentence).length > max) return false;
+      out += sentence;
+      return true;
+    });
+    return clip(out, max + 40);
+  }
+  var recentRows = null; // [그림이 왼쪽인 줄, 글이 왼쪽인 줄]
+  function renderRecent(recent, projects) {
+    var blocks = $$('[data-linked="recent"]');
+    if (!blocks.length || !recent || !recent.ids) return;
+    var items = recent.ids
+      .map(function (id) { return projects.find(function (p) { return p.id === id; }); })
+      .filter(Boolean);
+    if (!items.length) return;
+    if (!recentRows) recentRows = [blocks[0].cloneNode(true), blocks[1].cloneNode(true)];
+    var intro = document.querySelector('[data-recent="intro"]');
+    if (intro) intro.textContent = recent.quarters.map(quarterName).join(" & ") + "에 Growth Hackers가 진행하였던 프로젝트에 대해 소개드립니다.";
+    var anchor = blocks[0].previousSibling;
+    var parent = blocks[0].parentNode;
+    blocks.forEach(function (el) { el.remove(); });
+    var before = anchor ? anchor.nextSibling : parent.firstChild;
+    for (var i = 0; i < items.length; i += 2) {
+      var row = recentRows[(i / 2) % 2].cloneNode(true);
+      [".grid1", ".grid2"].forEach(function (selector, side) {
+        var card = row.querySelector(selector);
+        var project = items[i + side];
+        if (!project) { card.remove(); return; }
+        var img = card.querySelector("img");
+        img.src = project.thumbnailUrl || BLANK_PHOTO;
+        var name = project.title.split("|").slice(1).join("|").trim() || project.title;
+        img.alt = name;
+        card.querySelector(".cl_caption").innerHTML =
+          '<a class="ghs-recent__name" href="/site/project-view.html?id=' + encodeURIComponent(project.id) + '">' + escapeHtml(name) + "</a>" +
+          '<p class="ghs-recent__headline">' + escapeHtml(project.headline) + "</p>" +
+          '<p class="ghs-recent__text">' + escapeHtml(introSummary(project, 140)) + "</p>";
+      });
+      parent.insertBefore(row, before);
+    }
+  }
+
   // 첫 화면 기업 로고 띠(원본 sync 블록, data-linked="logos"). 원본은 slick 캐러셀인데 스냅샷엔 멈춘 화면만 남아 있다.
   // slick이 붙인 복제·위치값·점 표시를 걷어내고, 항목을 두 벌 이어 붙여 직접 흘린다(마우스를 올리면 멈춤, 화살표로 한 칸씩).
   // 항목은 공개 프로젝트의 로고(thumbnailUrl, 최신순)로 다시 그리고 상세 페이지로 잇는다. API가 안 되면 스냅샷 로고 + 프로젝트 목록 링크.
@@ -269,10 +322,10 @@
     };
   })();
 
-  function renderLogos(projects) {
+  function renderLogos(projects, internal) {
     if (!logoStrip) return;
     var items = projects
-      .filter(function (p) { return !p.hidden && p.thumbnailUrl; })
+      .filter(function (p) { return !p.hidden && p.thumbnailUrl && internal.indexOf(p.id) < 0; })
       .map(function (p) {
         return { href: "/site/project-view.html?id=" + encodeURIComponent(p.id), src: p.thumbnailUrl, name: p.title };
       });
@@ -999,7 +1052,8 @@
     renderStats(data.stats);
     renderLeaders(data.leaders);
     renderProjects(data.projects || []);
-    renderLogos(data.projects || []);
+    renderLogos(data.projects || [], data.internal || []);
+    renderRecent(data.recent, data.projects || []);
     renderPeople(data.people || []);
     if (PAGE === "project-view") renderProjectDetail(data.projects || []);
     if (PAGE === "member-view") renderMemberDetail(data.people || []);
@@ -1141,6 +1195,15 @@
       var url = img && img.getAttribute("data-external-link");
       if (url && /^https?:\/\//.test(url)) window.open(url, "_blank", "noopener");
     });
+
+  // 푸터 "© 2027 Growth Hackers."의 연도는 늘 올해(한국 시각). HTML에 적힌 연도는 처음 값일 뿐이다.
+  (function () {
+    var year = new Date(Date.now() + 9 * 60 * 60 * 1000).getUTCFullYear();
+    $$(".el-footer, footer").forEach(function (footer) {
+      var walker = document.createTreeWalker(footer, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) walker.currentNode.data = walker.currentNode.data.replace(/(©\s*)\d{4}/, "$1" + year);
+    });
+  })();
 
   // ---------- 시작 ----------
   if (EDIT || PREVIEW) {

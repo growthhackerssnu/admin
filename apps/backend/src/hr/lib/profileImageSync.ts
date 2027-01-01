@@ -25,6 +25,7 @@
 //
 // 응답을 느리게 만들지 않도록 목록 응답을 먼저 돌려준 뒤 백그라운드로 돌리고,
 // 한 번에 처리하는 양을 제한한다(다 못 하면 다음 재구성 때 이어서).
+import { canSyncInBackground } from "./backgroundSync";
 import { prisma } from "@/lib/prisma";
 import { memoryDelete } from "./memoryCache";
 import { callNotionRateLimited, getNotionClient } from "./notion";
@@ -101,7 +102,7 @@ export function scheduleProfileImageSync(candidates: ImageCandidate[]): void {
   // 로컬 개발 서버는 운영 Notion에 사진 URL을 쓰지 않는다. 로컬 Supabase(127.0.0.1)로 띄운 서버가
   // 'http://127.0.0.1:…' URL을 운영 Notion에 써서 사진이 비었던 일이 있다(2026-12-01).
   if (process.env.NODE_ENV !== "production") return;
-  if (candidates.length === 0 || running) return;
+  if (candidates.length === 0 || running || !canSyncInBackground()) return;
   running = true;
   void syncProfileImages(candidates)
     .catch((err) => console.error("[profile-image-sync] 실패", err))

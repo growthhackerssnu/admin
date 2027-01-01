@@ -7,6 +7,7 @@
 import { companyLogoSelect, logoDomain } from "@/dh/lib/companyLogo";
 import { prisma } from "@/lib/prisma";
 import { companyLogoUrl } from "./companyLogos";
+import { canSyncInBackground } from "./backgroundSync";
 import { mergeCacheRecord } from "./dbCache";
 import { makeThumbnail } from "./logoThumbnail";
 import { callNotionRateLimited, extractPropertyText, getNotionClient } from "./notion";
@@ -61,7 +62,7 @@ export function isDone(rec: LogoRecord | undefined, source: string, now = Date.n
 let running = false;
 
 export function scheduleNotionLogos(sync: LogoSync): void {
-  if (running) return;
+  if (running || !canSyncInBackground()) return;
   running = true;
   void syncNotionLogos(sync)
     .catch((err) => console.error("[notion-logos] 실패", err))

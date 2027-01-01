@@ -83,11 +83,13 @@ jobs:
       - run: docker build -t "$IMAGE" . && docker push "$IMAGE"
 
       # main이 아니면 트래픽 0%로 올린다(staging은 "staging", 직접 돌린 다른 브랜치는 "preview" 태그 주소).
+      # PREVIEW_REVISION=1이면 썸네일·노션 로고 같은 뒤쪽 동기화를 하지 않는다(backgroundSync.ts). 환경변수는 다음 리비전에 이어지므로 운영도 0으로 꼭 적는다.
       # API는 앱이 자체 인증한다(Supabase JWT 등). Cloud Run 단에선 공개.
       - env:
           PREVIEW_FLAGS: ${{ github.ref_name != 'main' && format('--no-traffic --tag={0}', github.ref_name == 'staging' && 'staging' || 'preview') || '' }}
         run: |
           gcloud run deploy "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --image "$IMAGE" --quiet $PREVIEW_FLAGS \
+            --update-env-vars="PREVIEW_REVISION=${{ github.ref_name == 'main' && '0' || '1' }}" \
             --service-account="admin-backend-run@$PROJECT_ID.iam.gserviceaccount.com" \
             --allow-unauthenticated --timeout=300 --cpu-boost --memory=1Gi --max-instances=3
 

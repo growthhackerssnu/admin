@@ -238,6 +238,39 @@ export function siteStats(peopleCount: number, quarters: (string | null)[], comp
   };
 }
 
+// INDUSTRIAL COLLABORATION의 Recent Projects: 모든 프로젝트의 공개 소개가 올라온 분기 중 최근 두 개.
+// 하나라도 아직 안 올라온 분기는 건너뛴다(다 올라오면 저절로 넘어간다). 내부 프로젝트는 세지도 보여 주지도 않는다.
+export type RecentProjects = { quarters: string[]; ids: string[] };
+const RECENT_QUARTERS = 2;
+export function recentProjects(
+  whitepapers: { notionPageId: string; quarter: string | null }[],
+  projects: Pick<SiteProject, "id" | "title">[],
+  internal: Set<string>,
+): RecentProjects {
+  const open = new Set(projects.map((p) => norm(p.id)));
+  const complete = new Map<number, boolean>();
+  for (const w of whitepapers) {
+    const key = quarterKey(w.quarter);
+    if (key <= 0 || internal.has(norm(w.notionPageId))) continue;
+    complete.set(key, (complete.get(key) ?? true) && open.has(norm(w.notionPageId)));
+  }
+  const keys = [...complete].filter(([, done]) => done).map(([key]) => key).sort((a, b) => b - a).slice(0, RECENT_QUARTERS);
+  return {
+    quarters: keys.map((key) => `${Math.floor(key / 100)}-${key % 100}Q`),
+    ids: keys.flatMap((key) => projects.filter((p) => quarterKey(p.title) === key && !internal.has(norm(p.id))).map((p) => p.id)),
+  };
+}
+
+/** 내부 프로젝트의 노션 페이지: 학회 자체 기업의 프로젝트와, NUT 예산에서 '받는 돈 없는 내부 프로젝트'로 켠 것. */
+async function internalProjectPages(): Promise<Set<string>> {
+  const [rows, contracts] = await Promise.all([
+    prisma.pastProject.findMany({ where: { notionPageId: { not: null } }, select: { id: true, notionPageId: true, company: { select: { name: true } } } }),
+    prisma.nutProjectContract.findMany({ where: { internal: true, pastProjectId: { not: null } }, select: { pastProjectId: true } }),
+  ]);
+  const flagged = new Set(contracts.map((c) => c.pastProjectId));
+  return new Set(rows.filter((r) => OWN_COMPANY.test(r.company.name.trim()) || flagged.has(r.id)).map((r) => norm(r.notionPageId!)));
+}
+
 // 노션 Projects 행(백서 목록)에 이어진 기업. 백서 목록에서 빠지는 빈 행은 세지 않는다.
 async function projectCompanies(notionPageIds: string[]) {
   const ids = new Set(notionPageIds.map(norm));
@@ -267,11 +300,14 @@ export async function getSiteLists(settings: SiteSettings, draftRecords?: Public
   // 무산된 프로젝트는 프로젝트 수·협업 기업 수에서 뺀다.
   const cancelled = await cancelledProjectPages();
   const counted = whitepapers.filter((w) => !cancelled.has(norm(w.notionPageId)));
-  const companies = await projectCompanies(counted.map((w) => w.notionPageId));
+  const [companies, internal] = await Promise.all([projectCompanies(counted.map((w) => w.notionPageId)), internalProjectPages()]);
+  const projects = toSiteProjects(records, settings);
   return {
     stats: siteStats(people.length, counted.map((w) => w.quarter), companies),
     records,
-    projects: toSiteProjects(records, settings),
+    projects,
+    recent: recentProjects(counted, projects, internal),
+    internal: projects.filter((p) => internal.has(norm(p.id))).map((p) => p.id), // 첫 화면 기업 로고 띠에서 뺀다
     people: toSitePeople(people, acting, settings),
     leaders: await getSiteLeaders(people, acting, settings),
   };

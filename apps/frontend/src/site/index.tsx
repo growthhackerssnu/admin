@@ -146,6 +146,8 @@ export default function SiteEditor() {
         projects: visible.projects,
         people: visible.people,
         leaders: visible.leaders,
+        recent: visible.recent,
+        internal: visible.internal,
       },
       window.location.origin,
     );

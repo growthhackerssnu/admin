@@ -41,7 +41,7 @@ export const SITE_PAGES = [
   { file: "INTRODUCTION.html", page: "INTRODUCTION", label: "ABOUT US · INTRODUCTION" },
   { file: "GREETINGS.html", page: "GREETINGS", label: "ABOUT US · GREETINGS" },
   { file: "EDUCATION.html", page: "EDUCATION", label: "ACTIVITIES · EDUCATION" },
-  { file: "PROJECT.html", page: "PROJECT", label: "ACTIVITIES · PROJECT (자동 연동)" },
+  { file: "PROJECT.html", page: "PROJECT", label: "ACTIVITIES · PROJECTS (자동 연동)" },
   { file: "INDUSTRIAL-COLLABORATION.html", page: "INDUSTRIAL-COLLABORATION", label: "ACTIVITIES · INDUSTRIAL COLLABORATION" },
   { file: "NETWORKING.html", page: "NETWORKING", label: "ACTIVITIES · NETWORKING" },
   { file: "MEMBERS.html", page: "MEMBERS", label: "OUR PEOPLE · MEMBERS (자동 연동)" },
@@ -79,7 +79,8 @@ export type SitePerson = {
 // 운영 기수의 회장단(apps/backend/src/pr/site.ts의 SiteLeaders). Notion을 못 읽으면 null.
 export type SiteLeader = { name: string; photo: string | null; phone: string | null; email: string | null };
 export type SiteLeaders = { cohort: number; president: SiteLeader | null; vicePresidents: SiteLeader[] };
-export type SiteLists = { projects: SiteProject[]; people: SitePerson[]; leaders: SiteLeaders | null };
+/** recent: INDUSTRIAL COLLABORATION의 Recent Projects(서버가 고른 최근 두 분기). internal: 첫 화면 로고 띠에서 빼는 내부 프로젝트. */
+export type SiteLists = { projects: SiteProject[]; people: SitePerson[]; leaders: SiteLeaders | null; recent?: { quarters: string[]; ids: string[] } | null; internal?: string[] };
 
 // 프로젝트 공개 소개 원본(apps/backend/src/hr/lib/publicProjects.ts의 PublicProjectRecord).
 // /pr에서 고치고, 홈페이지와 프로젝트 앱이 같이 읽는다. notionPageId는 연결한 백서 ID(없으면 "pr-...").
@@ -117,6 +118,8 @@ export function projectsFromRecords(records: PublicProject[], hidden: string[]):
 export function visibleLists(content: SiteContent, lists: SiteLists): SiteLists {
   return {
     leaders: lists.leaders,
+    recent: lists.recent,
+    internal: lists.internal,
     projects: lists.projects.filter((p) => !content.projects.hidden.includes(p.id)),
     people: lists.people.filter((p) => !content.members.hidden.includes(p.id)),
   };
