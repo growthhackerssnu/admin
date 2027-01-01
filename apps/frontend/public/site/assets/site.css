@@ -254,7 +254,6 @@ html::-webkit-scrollbar-thumb { background-color: rgba(128, 128, 128, 0.45); bor
 [data-linked="recent"] .img-box img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #fff; }
 @media (max-width: 991px) { [data-linked="recent"] .img-box img { aspect-ratio: 4 / 3; } }
 @media (max-width: 767px) { [data-linked="recent"] .img-box img { aspect-ratio: 16 / 9; } }
-[data-linked="recent"] .grid:only-child { float: none; margin-left: auto; margin-right: auto; }
 .element[data-linked="recent"] .cl_caption { width: 100%; font-family: Pretendard, sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
 .element[data-linked="recent"] .ghs-recent__name { display: block; font-size: 16px; font-weight: 700; color: #000; }
 .element[data-linked="recent"] .ghs-recent__name::after { content: ""; position: absolute; inset: 0; z-index: 1; }
