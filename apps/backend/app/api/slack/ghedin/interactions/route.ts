@@ -15,7 +15,7 @@ import {
   verifySlackSignature,
 } from "@/hr/lib/slack";
 import { prisma } from "@/lib/prisma";
-import { LATE_ACTION, LATE_VIEW, ROLL_CALL_ACTION, ROLL_CALL_VIEW, openLate, openRollCall, submitLate, submitRollCall, type FormValues } from "@/nut/lib/rollCallSlack";
+import { LATE_ACTION, LATE_VIEW, ROLL_CALL_ACTION, ROLL_CALL_SHORTCUT, ROLL_CALL_VIEW, openLate, openRollCall, submitLate, submitRollCall, type FormValues } from "@/nut/lib/rollCallSlack";
 import { requireProjectReviewer, reviewProjectRequest } from "@/pr/projectRequests";
 import {
   PROJECT_APPROVE_ACTION,
@@ -42,6 +42,7 @@ type Payload = {
   type: string;
   user: { id: string };
   trigger_id?: string;
+  callback_id?: string;
   response_url?: string;
   container?: { channel_id?: string; message_ts?: string };
   actions?: { action_id: string; value?: string }[];
@@ -226,11 +227,17 @@ export async function POST(req: Request) {
   if (payload.type === "view_submission" && payload.view?.callback_id === ROLL_CALL_VIEW) return NextResponse.json(await submitRollCall(payload.view, payload.user.id));
   if (payload.type === "view_submission" && payload.view?.callback_id === LATE_VIEW) return NextResponse.json(await submitLate(payload.view, payload.user.id));
 
+  // 바로가기에는 답할 자리(response_url)가 없어 실패는 기록만 남긴다.
+  if (payload.type === "shortcut" && payload.callback_id === ROLL_CALL_SHORTCUT) {
+    await openRollCall(payload.trigger_id!, payload.user.id, null).catch((error) => console.error("[slack:ghedin] roll call shortcut failed", error));
+    return new NextResponse(null, { status: 200 });
+  }
+
   const action = payload.type === "block_actions" ? payload.actions?.[0] : undefined;
   if (action?.action_id === ROLL_CALL_ACTION || action?.action_id === LATE_ACTION) {
     try {
       if (action.action_id === LATE_ACTION) await openLate(payload.trigger_id!, action.value ?? "");
-      else await openRollCall(payload.trigger_id!, payload.user.id, payload.container?.channel_id ?? "");
+      else await openRollCall(payload.trigger_id!, payload.user.id, payload.container?.channel_id ?? null);
     } catch (error) {
       if (!(error instanceof ApiError)) console.error("[slack:ghedin] roll call failed", error);
       await ephemeral(payload.response_url, `:warning: ${error instanceof ApiError ? error.message : "출석체크를 열지 못했습니다. 다시 눌러 주세요."}`);

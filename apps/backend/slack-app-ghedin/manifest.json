@@ -1,7 +1,7 @@
 {
   "display_information": {
     "name": "그핵드인",
-    "description": "그핵드인(admin.ghsnu.com/hr) 프로필 수정 요청을 채널에 알리고, 승인·반려 버튼을 처리합니다.",
+    "description": "그핵드인 프로필 수정 요청을 알리고 승인·반려 버튼을 처리합니다. 출석체크를 올리고 NUT에 기록합니다.",
     "background_color": "#01397c"
   },
   "features": {
@@ -9,7 +9,15 @@
     "bot_user": {
       "display_name": "ghedin",
       "always_online": false
-    }
+    },
+    "shortcuts": [
+      {
+        "name": "출석체크",
+        "type": "global",
+        "callback_id": "roll_call",
+        "description": "출석체크를 올리고 NUT에 기록합니다"
+      }
+    ]
   },
   "oauth_config": {
     "scopes": {
@@ -19,7 +27,9 @@
         "users:read",
         "users:read.email",
         "usergroups:read",
-        "usergroups:write"
+        "usergroups:write",
+        "commands",
+        "files:read"
       ]
     }
   },
