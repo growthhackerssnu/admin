@@ -134,13 +134,13 @@ describe("recentProjects", () => {
   const open = [intro("a1", "26-4Q | 가"), intro("b1", "26-3Q | 나"), intro("gh", "26-3Q Side | GH X GH"), intro("c1", "26-2Q | 다"), intro("d1", "26-1Q | 라")];
 
   it("아직 안 올라온 프로젝트가 있는 분기는 건너뛰고, 내부 프로젝트는 뺀다", () => {
-    expect(recentProjects(papers, open, new Set(["gh"]))).toEqual({ quarters: ["26-3Q", "26-2Q"], ids: ["b1", "c1"] });
+    expect(recentProjects(papers, open, new Set(["gh"]))).toEqual({ quarters: ["26-2Q", "26-3Q"], ids: ["b1", "c1"] });
   });
   it("마지막 소개가 올라오면 그 분기로 넘어간다", () => {
-    expect(recentProjects(papers, [intro("a2", "26-4Q Side | 마"), ...open], new Set(["gh"]))).toEqual({ quarters: ["26-4Q", "26-3Q"], ids: ["a2", "a1", "b1"] });
+    expect(recentProjects(papers, [intro("a2", "26-4Q Side | 마"), ...open], new Set(["gh"]))).toEqual({ quarters: ["26-3Q", "26-4Q"], ids: ["a2", "a1", "b1"] });
   });
   it("내부 프로젝트 소개가 안 올라와도 그 분기를 막지 않는다", () => {
-    expect(recentProjects(papers, open.filter((p) => p.id !== "gh"), new Set(["gh"])).quarters[0]).toBe("26-3Q");
+    expect(recentProjects(papers, open.filter((p) => p.id !== "gh"), new Set(["gh"])).quarters).toEqual(["26-2Q", "26-3Q"]);
   });
 });
 

@@ -256,7 +256,8 @@ export function recentProjects(
   }
   const keys = [...complete].filter(([, done]) => done).map(([key]) => key).sort((a, b) => b - a).slice(0, RECENT_QUARTERS);
   return {
-    quarters: keys.map((key) => `${Math.floor(key / 100)}-${key % 100}Q`),
+    // 안내 문구는 시간 순서("1학기 & 여름학기"), 카드는 최근 분기부터.
+    quarters: keys.map((key) => `${Math.floor(key / 100)}-${key % 100}Q`).reverse(),
     ids: keys.flatMap((key) => projects.filter((p) => quarterKey(p.title) === key && !internal.has(norm(p.id))).map((p) => p.id)),
   };
 }
