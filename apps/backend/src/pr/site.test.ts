@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publicTeams, publicTitle, settingsFrom, siteEditAccess, siteStats, toSiteLeaders, toSiteProjects, toSitePeople } from "./site";
+import { publicTeams, publicTitle, settingsFrom, siteEditAccess, siteStats, toSiteLeaders, toSiteProjects, toSitePeople, loadOperatingCohort, loadSiteCohort } from "./site";
 
 const person = (name: string, cohort: number, position: string | null = null) => ({
   notionPageId: name, name, cohort, department: [], studentId: null, jobField: [], team: [], position,
@@ -134,4 +134,18 @@ describe("publicTitle", () => {
     expect(publicTitle(12, "회장")).toBe("회장");
     expect(publicTitle(12, null)).toBeNull();
   });
+});
+
+it("밖에 보이는 기수는 졸업해야 넘어가고, 안에서 쓰는 기수는 운영 기수 변경을 따른다", async () => {
+  const db = (acting: number[], to?: number) =>
+    ({
+      member: { findMany: async () => acting.map((c) => ({ claimedPersonEntry: { cohortNormalized: String(c) } })) },
+      prSiteContent: { findUnique: async () => null },
+      peopleCache: { findUnique: async () => (to ? { data: { to } } : null) },
+    }) as never;
+  const both = async (d: never) => [await loadSiteCohort(d), await loadOperatingCohort(d)];
+  expect(await both(db([19, 20]))).toEqual([19, 19]);
+  expect(await both(db([19, 20], 20))).toEqual([19, 20]); // 변경만
+  expect(await both(db([20], 20))).toEqual([20, 20]); // 졸업까지
+  expect(await both(db([20]))).toEqual([20, 20]); // 변경 없이 졸업
 });

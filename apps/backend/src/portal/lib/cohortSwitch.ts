@@ -9,9 +9,10 @@ import type { OpsRole } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { addOptions, notionApi as notion, parseCohort, parseQuarter, withOptions, type DataSource } from "@/hr/lib/notionOptions";
 import { recentUpdateLabel } from "@/hr/lib/quarter";
+import { COHORT_SWITCH_KEY } from "@/pr/site";
 
 export const COHORT_SWITCH_EVENT = "portal/cohort.switch";
-const COHORT_KEY = "cohort-switch";
+const COHORT_KEY = COHORT_SWITCH_KEY;
 const QUARTER_KEY = "quarter-switch";
 const TEAMS_DB = "Teams"; // 이 DB의 행은 팀 페이지라 늘 지금 화면이다
 const TEMPLATE_COHORT = "운영 기수";
