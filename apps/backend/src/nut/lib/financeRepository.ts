@@ -546,7 +546,7 @@ function accountingView(
     entryCount: count.get(summary.id) ?? 0,
     note: summary.note ?? undefined,
     pastProjectId: summary.pastProjectId ?? undefined,
-    // 예산안 설정으로 계산한 예산인지(편집 칸의 '자동 계산').
+    // 예산안에서 온 예산인지(프로젝트 팀은 편집 칸의 '자동 계산', 운영팀은 예산안 항목 그대로).
     budgetAuto: Boolean(summary.computedBudget),
   }));
   return { accountingDetails, accountingSummaries };
@@ -1155,7 +1155,7 @@ export async function getFinanceOverview(
     categoryHints: viewer.canEdit
       ? await readCategoryHints(db, periodId)
       : [],
-    ...accountingView(autoTeamBudgets(accountingSummaries, [...book.raw.values()], allValues), rawLedger, nodeNames, people),
+    ...accountingView(opsTeamBudgets(autoTeamBudgets(accountingSummaries, [...book.raw.values()], allValues), expenseLines), rawLedger, nodeNames, people),
     refundAccounts: refundAccounts.map((account) => {
       const person = account.personId ? people.get(account.personId) : undefined;
       return {
@@ -1986,6 +1986,21 @@ export function autoTeamBudgets<
     return budget
       ? { ...team, supportBudget: BigInt(budget.support), technicalBudget: BigInt(budget.technical), computedBudget: true }
       : { ...team, computedBudget: false };
+  });
+}
+
+// 운영팀의 예산은 예산안의 그 팀 항목("대외협력팀 지원비")이다. 팀 행에 저장된 금액은 반기를 새로 만들 때 지난 반기
+// 것이 복사돼 예산안(새 인원)과 어긋나므로, 맞는 항목이 없는 팀만 쓴다.
+// 항목 이름 → 팀은 frontend nut/shared.tsx OPS_TEAM_BY_BUCKET과 같은 규칙이다.
+const OPS_BUCKET_OF_TEAM: Record<string, string> = { 운영진: "운영팀 회의 지원비" };
+export function opsTeamBudgets<T extends { scope: string; name: string; supportBudget: bigint; computedBudget: boolean }>(
+  teams: T[],
+  lines: Array<{ name: string; budget: number }>,
+): T[] {
+  const budgets = new Map(lines.map((line) => [line.name.trim(), line.budget]));
+  return teams.map((team) => {
+    const budget = team.scope === "team" ? budgets.get(OPS_BUCKET_OF_TEAM[team.name.trim()] ?? `${team.name.trim()} 지원비`) : undefined;
+    return budget === undefined ? team : { ...team, supportBudget: BigInt(Math.round(budget)), computedBudget: true };
   });
 }
 
