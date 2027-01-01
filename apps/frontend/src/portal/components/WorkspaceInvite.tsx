@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, MailPlusIcon } from "lucide-react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -97,9 +98,7 @@ export function WorkspaceInviteButton() {
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} disabled={!token}>
-        Slack·구드 초대
-      </Button>
+      <HeaderIconButton icon={MailPlusIcon} label="Slack·구드 초대" onClick={() => setOpen(true)} disabled={!token} />
       <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>

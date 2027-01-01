@@ -1,10 +1,11 @@
 import { formatStamp } from "@/lib/date";
 import { NoAccess } from "@/components/ui/no-access";
-import { ArrowDownIcon, ArrowUpIcon, Check, ChevronsUpDown, CircleAlertIcon, History, Trash2, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, Check, ChevronsUpDown, CircleAlertIcon, GraduationCapIcon, History, Trash2, TriangleAlertIcon, XIcon } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { PersonName } from "@/components/ui/person-avatar";
 import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
@@ -851,9 +852,7 @@ export function AdminMembers() {
               <InviteMembersButton onDone={() => void load()} />
               <WorkspaceInviteButton />
               {token && <OperatingCohortButton token={token} cohorts={actingCohorts} />}
-              <Button danger disabled={busy || actingCohorts.length === 0} onClick={() => setAlumniCohort(actingCohorts[0])}>
-                기수 졸업
-              </Button>
+              <HeaderIconButton danger icon={GraduationCapIcon} label="기수 졸업" disabled={busy || actingCohorts.length === 0} onClick={() => setAlumniCohort(actingCohorts[0])} />
             </div>
           }
         />
