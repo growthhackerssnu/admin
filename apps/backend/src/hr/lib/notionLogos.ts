@@ -1,5 +1,6 @@
 // Notion 페이지에 기업 로고를 채운다(갤러리 보기가 비어 보이지 않게). 백서 목록을 다시 만들 때 뒤에서 조금씩 돈다.
 //   프로젝트(27.1Q부터): 본문 맨 앞이 이미지가 아니면 같은 기업의 썸네일을 맨 앞 블록으로 넣는다.
+//   모든 프로젝트: "썸네일" 속성에 어드민과 같은 썸네일. 노션 갤러리가 이 속성을 표지로 써서 두 화면의 그림이 같다.
 //   기업(Companies DB): 아이콘, 본문 맨 앞 이미지, "로고" 속성.
 // 사람이 넣은 것은 건드리지 않고, 사람이 지운 것은 다시 넣지 않는다. 기업의 로고가 바뀌면 여기서 넣은 것만 따라 바꾼다.
 // 기록은 hr.people_cache "notion-logos"(페이지 ID → LogoRecord).
@@ -21,6 +22,8 @@ const MAX_PER_RUN = 6;
 // 모양 규칙(썸네일·아이콘)이 바뀌면 올린다.
 const STYLE = 1;
 const LOGO_PROPERTY = "로고";
+export const COVER_PROPERTY = "썸네일"; // Projects DB
+const MAX_COVERS_PER_RUN = 30;
 const HOMEPAGE_PROPERTY = "홈페이지";
 const COMPANY_DEFAULT_ICON = "💼"; // Companies DB 템플릿의 기본 아이콘 — 고른 것이 아니라 비어 있는 것으로 본다
 const SETTLE_MS = 2 * 60 * 1000; // 막 만든 페이지는 만든 사람·앱이 아직 채우는 중이다
@@ -34,7 +37,10 @@ type LogoRecord = {
 };
 
 export type ProjectLogoPage = { notionPageId: string; createdTime: string };
+/** url: 지금 "썸네일" 속성에 든 그림. 여기서 넣은 것은 모두 external이라, 사람이 올린 파일(custom)은 그대로 둔다. */
+export type ProjectCover = { notionPageId: string; url: string | null; custom: boolean };
 export type LogoSync = {
+  covers: ProjectCover[];
   /** 로고를 넣을 프로젝트(27.1Q부터). */
   projects: ProjectLogoPage[];
   /** 최신 분기순 프로젝트 ID — 기업의 썸네일을 고르는 순서. */
@@ -84,7 +90,8 @@ export async function syncNotionLogos(sync: LogoSync, limit = MAX_PER_RUN): Prom
   return withLock(async () => {
     const [row, thumbnails] = await Promise.all([prisma.peopleCache.findUnique({ where: { key: STORE_KEY } }), sync.thumbnails()]);
     const store = (row?.data ?? {}) as Record<string, LogoRecord>;
-    let count = 0;
+    let count = await syncCovers(sync.covers, thumbnails);
+    limit += count; // 속성만 바꾸는 가벼운 일이라 아래 한도에서 빼 준다
     // 한 페이지의 실패가 나머지를 막지 않게, 실패도 적어 두고 넘어간다.
     const visit = async (pageId: string, source: string, fill: (rec: LogoRecord) => Promise<void>) => {
       if (count >= limit || isDone(store[pageId], source)) return;
@@ -121,7 +128,7 @@ export async function syncNotionLogos(sync: LogoSync, limit = MAX_PER_RUN): Prom
         if (card) {
           await putFirstImage(company.notionPageId, card, rec);
           // 비어 있으면 한 번 채우고, 그 뒤로는 여기서 넣은 것일 때만 바꾼다.
-          if (company.logoUrl ? isOurImage(company.logoUrl) : !rec.logo) await writeLogo(company.notionPageId, company.name, card);
+          if (company.logoUrl ? isOurImage(company.logoUrl) : !rec.logo) await writeFile(company.notionPageId, LOGO_PROPERTY, `${company.name} 로고`, card);
           rec.logo = true;
         }
         const icon = company.icon;
@@ -131,6 +138,30 @@ export async function syncNotionLogos(sync: LogoSync, limit = MAX_PER_RUN): Prom
     }
     return count;
   });
+}
+
+type FilesValue = { type?: string; files?: { type?: string; external?: { url: string } }[] };
+
+/** Projects DB 행의 "썸네일" 속성. 속성이 없으면 null. */
+export function projectCover(notionPageId: string, props: Record<string, unknown>): ProjectCover | null {
+  const value = props[COVER_PROPERTY] as FilesValue | undefined;
+  if (value?.type !== "files") return null;
+  const file = value.files?.[0];
+  return { notionPageId, url: file?.external?.url ?? null, custom: Boolean(file && !file.external) };
+}
+
+async function syncCovers(covers: ProjectCover[], thumbnails: Map<string, string>): Promise<number> {
+  const stale = covers.filter((c) => !c.custom && thumbnails.has(c.notionPageId) && thumbnails.get(c.notionPageId) !== c.url);
+  let count = 0;
+  for (const { notionPageId } of stale.slice(0, MAX_COVERS_PER_RUN)) {
+    try {
+      await writeFile(notionPageId, COVER_PROPERTY, "썸네일", thumbnails.get(notionPageId)!);
+      count++;
+    } catch (err) {
+      console.error(`[notion-logos] ${notionPageId} 썸네일 속성을 쓰지 못했습니다`, err);
+    }
+  }
+  return count;
 }
 
 async function putFirstImage(pageId: string, url: string, rec: LogoRecord): Promise<void> {
@@ -157,12 +188,12 @@ async function companyCard(pageId: string, uploaded: string | null, domain: stri
   return uploadPublicImage(`company-logos/${pageId}-${Date.now().toString(36)}.jpg`, image, "image/jpeg");
 }
 
-async function writeLogo(pageId: string, name: string, url: string): Promise<void> {
+async function writeFile(pageId: string, property: string, name: string, url: string): Promise<void> {
   const notion = getNotionClient();
   await callNotionRateLimited(() =>
     notion.pages.update({
       page_id: pageId,
-      properties: { [LOGO_PROPERTY]: { files: [{ type: "external", name: `${name} 로고`.slice(0, 100), external: { url } }] } },
+      properties: { [property]: { files: [{ type: "external", name: name.slice(0, 100), external: { url } }] } },
     }),
   );
 }

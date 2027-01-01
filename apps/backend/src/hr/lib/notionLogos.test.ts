@@ -25,12 +25,12 @@ vi.mock("./profileImage", async (original) => ({ ...(await original<object>()), 
 vi.mock("./projectIcons", async (original) => ({ ...(await original<object>()), setLogoIcon: m.icon }));
 vi.mock("./projectNotion", () => ({ getCompaniesSchema: async () => ({ link: { databaseId: "c" }, titleProperty: "Name" }) }));
 
-import { companyKey, syncNotionLogos } from "./notionLogos";
+import { companyKey, projectCover, syncNotionLogos } from "./notionLogos";
 
 const OURS = "https://x.supabase.co/storage/v1/object/public/hr-profile-photos/whitepapers/";
 const old = "2026-01-01T00:00:00.000Z";
 const run = (url: string, createdTime = old) =>
-  syncNotionLogos({ projects: [{ notionPageId: "p1", createdTime }], order: ["p1"], thumbnails: async () => new Map([["p1", url]]) });
+  syncNotionLogos({ covers: [], projects: [{ notionPageId: "p1", createdTime }], order: ["p1"], thumbnails: async () => new Map([["p1", url]]) });
 const company = (over: object = {}) => ({
   id: "c1",
   created_time: old,
@@ -55,6 +55,20 @@ beforeEach(() => {
 });
 
 describe("syncNotionLogos", () => {
+  it("노션 \"썸네일\" 속성을 어드민 썸네일과 맞추고, 사람이 올린 파일은 그대로 둔다", async () => {
+    const files = (f: object[]) => ({ 썸네일: { type: "files", files: f } });
+    const covers = [
+      projectCover("empty", files([])),
+      projectCover("stale", files([{ type: "external", external: { url: OURS + "old.jpg" } }])),
+      projectCover("same", files([{ type: "external", external: { url: OURS + "same.jpg" } }])),
+      projectCover("mine", files([{ type: "file", file: { url: "https://notion/x.png" } }])),
+    ].map((c) => c!);
+    const thumbnails = new Map(covers.map((c) => [c.notionPageId, `${OURS}${c.notionPageId}.jpg`]));
+    await syncNotionLogos({ covers, projects: [], order: [], thumbnails: async () => thumbnails });
+    expect(m.notion.pages.update.mock.calls.map(([arg]) => arg.page_id)).toEqual(["empty", "stale"]);
+    expect(projectCover("p", {})).toBeNull();
+  });
+
   it("첫 블록이 이미지가 아니면 한 번만 넣고, 로고가 바뀌면 넣은 블록을 바꾼다", async () => {
     await run(OURS + "a.jpg");
     await run(OURS + "a.jpg");

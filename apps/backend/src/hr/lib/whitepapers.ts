@@ -28,7 +28,7 @@ import { loadPublicProjects, publicProjectLookup, type PublicProjectRecord } fro
 
 type PublicLookup = ReturnType<typeof publicProjectLookup>;
 import { companyLogoUrl } from "./companyLogos";
-import { scheduleNotionLogos, type LogoSync, type ProjectLogoPage } from "./notionLogos";
+import { projectCover, scheduleNotionLogos, type LogoSync, type ProjectCover, type ProjectLogoPage } from "./notionLogos";
 import { scheduleProjectIcons, type IconPage } from "./projectIcons";
 import { findThumbnailNow, getThumbnails, scheduleThumbnailSync, type ThumbnailCandidate } from "./whitepaperThumbnails";
 import { copyWhitepaperImages, NOTION_URL_SAFE_MS, signWhitepaperImages } from "./whitepaperImages";
@@ -422,8 +422,9 @@ export async function getProjectTextLinks(personId: string, projectsText: string
 // 이 분기부터의 프로젝트에만 로고 블록을 넣는다 — 끝난 옛 백서의 본문은 건드리지 않는다.
 const LOGO_BLOCK_FROM = quarterKey("27-1Q");
 
-const logoSyncFor = (list: WhitepaperSummary[], projects: ProjectLogoPage[]): LogoSync => ({
+const logoSyncFor = (list: WhitepaperSummary[], projects: ProjectLogoPage[], covers: ProjectCover[]): LogoSync => ({
   projects,
+  covers,
   order: list.map((w) => w.notionPageId),
   thumbnails: () => thumbnailsFor(list),
 });
@@ -437,6 +438,7 @@ async function buildWhitepaperList(): Promise<WhitepaperSummary[]> {
   const thumbnailCandidates: ThumbnailCandidate[] = [];
   const iconPages: IconPage[] = [];
   const logoPages: ProjectLogoPage[] = [];
+  const covers: ProjectCover[] = [];
   let cursor: string | undefined;
   do {
     const page = await callNotionRateLimited(() =>
@@ -449,6 +451,8 @@ async function buildWhitepaperList(): Promise<WhitepaperSummary[]> {
       if (!summary) continue;
       list.push(summary);
       if ("icon" in row) iconPages.push({ notionPageId: row.id, icon: row.icon as IconPage["icon"] });
+      const cover = projectCover(row.id, props);
+      if (cover) covers.push(cover);
       if ("created_time" in row && quarterKey(summary.quarter) >= LOGO_BLOCK_FROM)
         logoPages.push({ notionPageId: row.id, createdTime: row.created_time });
       if ("last_edited_time" in row) {
@@ -469,7 +473,7 @@ async function buildWhitepaperList(): Promise<WhitepaperSummary[]> {
   list.sort((a, b) => quarterKey(b.quarter) - quarterKey(a.quarter) || a.title.localeCompare(b.title, "ko"));
   schedulePrewarm(list);
   scheduleProjectIcons(iconPages, () => thumbnailsFor(list));
-  scheduleNotionLogos(logoSyncFor(list, logoPages));
+  scheduleNotionLogos(logoSyncFor(list, logoPages, covers));
   return list;
 }
 
