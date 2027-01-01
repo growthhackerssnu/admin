@@ -1,6 +1,6 @@
 // #출석체크의 출석체크. 그핵드인 봇의 메시지 버튼으로 연다(Workflow Builder '출석핑'을 대신한다).
 // 워크플로 양식은 그룹 선택지를 분기마다 사람이 고쳐야 했다. 여기는 열 때마다 @gh와 이번 쿼터 프로젝트 그룹을 읽는다.
-//   '출석체크 올리기' 버튼이나 메시지 입력창의 바로가기 '출석체크' → 양식 → 출석 기록을 만들고 채널에 그룹을 불러 올린다. 올린 메시지에도 두 버튼이 있어 늘 맨 아래에서 누를 수 있다.
+//   '출석핑' 버튼이나 메시지 입력창의 바로가기 '출석체크' → 양식 → 출석 기록을 만들고 채널에 그룹을 불러 올린다. 올린 메시지에도 두 버튼이 있어 늘 맨 아래에서 누를 수 있다.
 //   '지각했어용' → 몇 분 늦었는지 → 그 출석체크 날짜의 본인 기록에 채운다.
 import { memberOfSlackUser, slackApi } from "@/hr/lib/slack";
 import { prisma } from "@/lib/prisma";
@@ -29,10 +29,10 @@ const LISTS: { id: string; label: string; type: AttendanceType; excuse: Excuse }
 
 const plain = (text: string) => ({ type: "plain_text", text });
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const openButton = (primary: boolean) => ({ type: "button", action_id: ROLL_CALL_ACTION, text: plain("출석체크 올리기"), ...(primary ? { style: "primary" } : {}) });
+const openButton = (primary: boolean) => ({ type: "button", action_id: ROLL_CALL_ACTION, text: plain("출석핑"), ...(primary ? { style: "primary" } : {}) });
 
 /** 채널에 한 번 올려 두는 첫 메시지 */
-export const starterMessage = { text: "출석체크 올리기", blocks: [{ type: "actions", elements: [openButton(true)] }] };
+export const starterMessage = { text: "출석핑", blocks: [{ type: "actions", elements: [openButton(true)] }] };
 
 /** @gh와 이번 쿼터 프로젝트의 그룹 */
 export function rollCallGroups(groups: Group[], companies: { name: string; nameEn: string | null }[]): Group[] {
