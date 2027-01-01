@@ -11,7 +11,7 @@ import { sendMail } from "@/dh/lib/mailTriage/gmail";
 import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 import { DRIVE, driveToken } from "@/hr/lib/quests";
 import { ApiError } from "./errors";
-import { matchSlackUsers, slackUsers, toGroupMember, type GroupMember } from "./slackGroups";
+import { emailsOf, matchSlackUsers, slackUsers, toGroupMember, type GroupMember } from "./slackGroups";
 
 const FOLDER_ID = process.env.DRIVE_MEMBER_FOLDER_ID ?? "1lwrLtRMrcZIDlBjvfOcXLICdOZHkHC-s"; // "growth hackers" 공유 폴더
 const WRITE = "https://www.googleapis.com/auth/drive";
@@ -110,7 +110,7 @@ type Sent = Record<string, string>; // 이메일 → Slack 초대 메일을 보�
 const members = () =>
   prisma.member.findMany({
     where: { active: true, master: false },
-    include: { opsRoles: true, claimedPersonEntry: { select: { cohortNormalized: true, notionPageId: true } } },
+    include: { opsRoles: true, claimedPersonEntry: { select: { cohortNormalized: true, notionPageId: true, nutRefundAccount: { select: { email: true } } } } },
   });
 
 /** 그 기수(없으면 가장 최근 기수) 회원들이 Slack·구드에 들어와 있는지. 어느 쪽을 못 읽으면 null. */
@@ -144,7 +144,7 @@ export async function inviteStatus(cohort: number | null) {
         photo: m.personId ? photo(m.personId) : null,
         slack: inSlack ? inSlack.has(m.id) : null,
         slackSentAt: sent?.[m.email.toLowerCase()] ?? null,
-        drive: folder ? folder.emails.has(m.email.toLowerCase()) : null,
+        drive: folder ? emailsOf(m).some((email) => folder.emails.has(email)) : null,
       })),
   };
 }
@@ -201,7 +201,7 @@ async function driveInviter(): Promise<Inviter> {
   });
   if (!folder?.canShare) throw new ApiError("VALIDATION_ERROR", "구드 폴더에 초대할 권한이 없습니다. 폴더 공유 설정을 확인하세요.");
   return async (m) => {
-    if (folder.emails.has(m.email.toLowerCase())) return "in";
+    if (emailsOf(m).some((email) => folder.emails.has(email))) return "in";
     await addToDrive(m.email);
     return "sent";
   };

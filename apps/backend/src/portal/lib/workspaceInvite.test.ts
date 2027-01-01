@@ -16,7 +16,7 @@ vi.mock("@/hr/lib/quests", () => ({ DRIVE: "https://drive", driveToken: async ()
 vi.mock("./slackGroups", async (original) => ({ ...(await original<object>()), slackUsers: async () => h.users }));
 vi.mock("@/hr/lib/slack", () => ({ slackApi: vi.fn() }));
 vi.mock("@/hr/lib/whitepapers", () => ({ getAllWhitepapers: vi.fn() }));
-import { DEFAULT_MAIL, fillMail, inviteMailInput, inviteToWorkspace, isLinkAlive } from "./workspaceInvite";
+import { DEFAULT_MAIL, fillMail, inviteMailInput, inviteStatus, inviteToWorkspace, isLinkAlive } from "./workspaceInvite";
 
 const row = (id: string) => ({ id, email: `${id}@g.com`, displayName: `이름${id}`, role: "acting", opsRoles: [], claimedPersonEntry: { cohortNormalized: "21", notionPageId: `p-${id}` } });
 const link = { url: "https://join.slack.com/t/gh/shared_invite/zt-1", expiresOn: "2999-01-31" };
@@ -53,6 +53,17 @@ it("Slack: 안 들어온 사람에게만 보내고 기록을 남긴다. 구드�
   expect(mail.text).toContain("1월 31일까지");
   expect(mail.text).not.toContain("{{");
   expect(Object.keys(h.cache.get("invite-sent") as object)).toEqual(["b@g.com"]);
+});
+
+it("가입 이메일이 달라도 NUT 명단 이메일로 들어와 있으면 다시 초대하지 않는다", async () => {
+  const other = { ...row("c"), claimedPersonEntry: { ...row("c").claimedPersonEntry, nutRefundAccount: { email: "B@g.com" } } };
+  h.rows = [other];
+  h.users = [{ id: "U-c", email: "b@g.com", name: "다른 이름" }];
+  const { people } = await inviteStatus(21);
+  expect(people.map((p) => [p.email, p.slack, p.drive])).toEqual([["c@g.com", true, true]]);
+  expect((await inviteToWorkspace("drive", ["c"])).map((r) => r.result)).toEqual(["in"]);
+  expect((await inviteToWorkspace("slack", ["c"], link)).map((r) => r.result)).toEqual(["in"]);
+  expect([posted.length, h.sendMail.mock.calls.length]).toEqual([0, 0]);
 });
 
 it("링크가 없거나 만료됐으면 아무것도 하지 않는다", async () => {
