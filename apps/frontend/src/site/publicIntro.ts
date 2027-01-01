@@ -39,6 +39,7 @@ export const TEMPLATE: SectionGuide[] = [
   },
   {
     title: "성과 및 인사이트",
+    required: true,
     guide: "진행 프로세스의 주제 순서대로 결과와 숫자, 얻은 인사이트를 적어요. 그래프 이미지도 좋아요.",
     placeholder:
       "- 파편화된 기술 정보를 통합하여 요약 정보를 생성하는 파이프라인 구축\n- R&D 과제 및 기업명 검색이 가능한 서비스 데모 구현\n- 기존 더브이씨 분류 체계에 대한 인사이트 제시 및 새로운 분류체계 정의",
@@ -72,6 +73,10 @@ export const EXTRA_SECTIONS: SectionGuide[] = [
 ];
 
 export const guideFor = (title: string) => [...TEMPLATE, ...EXTRA_SECTIONS].find((s) => s.title === title);
+
+// 옛 소개는 성과를 "주제별 세부 프로세스"와 짝인 "프로젝트별 성과"에 적었다 — 그것도 성과 구역으로 친다.
+const fits = (sectionTitle: string, templateTitle: string) =>
+  sectionTitle === templateTitle || (templateTitle === "성과 및 인사이트" && sectionTitle === "프로젝트별 성과");
 
 const isUrl = (s: string) => /^https?:\/\/\S+$/.test(s);
 // 굵게 표시와 헷갈릴 글자는 맨 앞에 \ 를 붙여 글자 그대로 둔다.
@@ -163,7 +168,7 @@ export function withTemplate(sections: IntroSection[]): IntroSection[] {
   if (!filled.length) return TEMPLATE.map((t) => ({ title: t.title, body: sections.find((s) => s.title === t.title)?.body ?? "" }));
   const out = [...sections];
   TEMPLATE.forEach((t, ti) => {
-    if (!(t.required || t.basic) || out.some((s) => s.title === t.title)) return;
+    if (!(t.required || t.basic) || out.some((s) => fits(s.title, t.title))) return;
     const before = TEMPLATE.slice(0, ti).map((x) => x.title);
     let at = 0;
     out.forEach((s, i) => before.includes(s.title) && (at = i + 1));
@@ -177,8 +182,7 @@ export function introProblems(headline: string[], sections: IntroSection[]): str
   const problems: string[] = [];
   if (!headline.some((h) => h.trim())) problems.push("한 줄 제목을 적어 주세요.");
   for (const t of TEMPLATE.filter((t) => t.required)) {
-    const s = sections.find((x) => x.title === t.title);
-    if (!s || !textToBody(s.body).length) problems.push(`"${t.title}" 구역을 채워 주세요.`);
+    if (!sections.some((s) => fits(s.title, t.title) && textToBody(s.body).length)) problems.push(`"${t.title}" 구역을 채워 주세요.`);
   }
   // 세부 목표는 필수. 양식대로 나뉘는 프로젝트 소개만 본다(나뉘지 않는 옛 글은 본문 칸 하나라 고칠 수 없다).
   const intro = sections.find((s) => s.title === "프로젝트 소개");
