@@ -10,6 +10,9 @@ on:
     branches: [main, staging]
     paths:
       - apps/backend/**
+      - "!apps/backend/**/*.test.ts"
+      - "!apps/backend/**/*.md"
+      - "!apps/backend/docs/**"
       - packages/auth/**
       - packages/db/schema.prisma
       - package-lock.json
@@ -37,32 +40,56 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # 의존성과 Prisma Client는 잠금 파일·스키마가 그대로면 다시 만들지 않는다.
+      - id: deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            apps/backend/src/generated
+          key: deps-${{ runner.os }}-node24-${{ hashFiles('package-lock.json', 'package.json', 'apps/backend/package.json', 'packages/*/package.json', 'packages/db/schema.prisma') }}
+      - if: steps.deps.outputs.cache-hit != 'true'
+        run: npm ci -w apps/backend -w packages/auth --include-workspace-root --no-audit --no-fund
+
+      # 바뀐 파일만 다시 컴파일한다.
+      - uses: actions/cache@v4
+        with:
+          path: apps/backend/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      # 타입 검사와 빌드를 동시에. 하나라도 실패하면 배포하지 않는다.
+      - env:
+          NEXT_TELEMETRY_DISABLED: 1
+        run: |
+          npm run typecheck -w apps/backend & types=$!
+          (cd apps/backend && npx next build) & build=$!
+          wait $types && wait $build
+
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
 
-      - uses: google-github-actions/setup-gcloud@v2
-
+      # gcloud는 러너에 이미 있는 것을 쓴다(새로 받으면 14초).
       - run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
 
       - run: docker build -t "$IMAGE" . && docker push "$IMAGE"
 
-      - uses: google-github-actions/deploy-cloudrun@v2
-        with:
-          service: ${{ env.SERVICE }}
-          region: ${{ env.REGION }}
-          image: ${{ env.IMAGE }}
-          no_traffic: ${{ github.ref_name == 'staging' }}
-          tag: ${{ github.ref_name == 'staging' && 'staging' || '' }}
-          # API는 앱이 자체 인증한다(Supabase JWT 등). Cloud Run 단에선 공개.
-          flags: >-
-            --service-account=admin-backend-run@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
-            --allow-unauthenticated
-            --timeout=300
-            --cpu-boost
-            --memory=1Gi
-            --max-instances=3
+      # main이 아니면 트래픽 0%로 올린다(staging은 "staging", 직접 돌린 다른 브랜치는 "preview" 태그 주소).
+      # API는 앱이 자체 인증한다(Supabase JWT 등). Cloud Run 단에선 공개.
+      - env:
+          PREVIEW_FLAGS: ${{ github.ref_name != 'main' && format('--no-traffic --tag={0}', github.ref_name == 'staging' && 'staging' || 'preview') || '' }}
+        run: |
+          gcloud run deploy "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --image "$IMAGE" --quiet $PREVIEW_FLAGS \
+            --service-account="admin-backend-run@$PROJECT_ID.iam.gserviceaccount.com" \
+            --allow-unauthenticated --timeout=300 --cpu-boost --memory=1Gi --max-instances=3
 
       # staging을 올리면(no_traffic) 그때 운영 리비전에 트래픽이 고정된다. main 배포는 항상 새 리비전이 100% 받게 되돌린다.
       - if: github.ref_name == 'main'
