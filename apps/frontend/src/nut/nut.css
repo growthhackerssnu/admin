@@ -460,7 +460,16 @@
 }
 .nut-inline-form {
   flex-flow: row wrap;
-  align-items: flex-end;
+  /* 위를 맞춘다: 한 칸 아래에만 안내·오류 문구가 붙어도 옆 입력 칸과 줄이 어긋나지 않는다. */
+  align-items: flex-start;
+}
+/* 이름표가 없는 체크박스는 옆 입력 칸의 아래쪽에 맞춘다. */
+.nut-inline-form > label:has(> [data-slot="checkbox"]) {
+  align-self: flex-end;
+}
+/* 여러 칸에 걸친 안내 문구는 칸 옆이 아니라 아래 한 줄을 쓴다. */
+.nut-inline-form > small {
+  flex: 1 1 100%;
 }
 .nut-entry-editor__fields {
   display: grid;
