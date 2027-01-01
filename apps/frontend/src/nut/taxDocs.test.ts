@@ -99,6 +99,7 @@ describe("vat workbook", () => {
 describe("withholding workbook", () => {
   const month = {
     month: "2026-12",
+    rate: 3.3,
     due: "2027-01-11",
     simpleDue: "2027-01-31",
     business: { paid: 10_000_000, national: 300_000, local: 30_000 },
@@ -111,7 +112,7 @@ describe("withholding workbook", () => {
   };
 
   it("writes the A25 row with the head count and one statement line per person", () => {
-    const sheets = withholdingWorkbook(month, 3.3, false);
+    const sheets = withholdingWorkbook(month, false);
     const report = sheets[0]!.rows;
     expect(report.find((r) => r[1] === "A25")?.slice(2)).toEqual([2, 10_000_000, 300_000, 30_000]);
     expect(report.find((r) => r[1] === "A99")?.slice(3)).toEqual([10_000_000, 300_000, 30_000]);
@@ -152,7 +153,7 @@ describe("corporate workbook", () => {
         total: 44_000,
       },
       vat: [period],
-      withholding: { rate: 3.3, semiannual: false, months: [], years: [] },
+      withholding: { semiannual: false, months: [], years: [] },
       entries: [
         { id: "a", periodId: "p", date: "2026-10-20", type: "income", bucket: "프로젝트", detail: "A", amount: 1_100_000, taxClass: "taxable_gain", account: { code: "025", name: "국내기타매출(용역매출)" }, vatEligible: false },
         { id: "b", periodId: "p", date: "2026-11-20", type: "income", bucket: "프로젝트", detail: "B", amount: 500_000, taxClass: "taxable_gain", deferred: "out", account: { code: "025", name: "국내기타매출(용역매출)" }, vatEligible: false },

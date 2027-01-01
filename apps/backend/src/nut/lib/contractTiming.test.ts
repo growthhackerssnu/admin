@@ -10,7 +10,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: db }));
 
 import {
   contractBook, incomeGroups, moveReceipt, numbersIn, partsIn, periodPayout, periodVat, projectContracts, setPartQuarters, supplyDateFor,
-  vatForecast, withholdingForecast,
+  vatForecast, withholdingForecast, withholdingOf,
 } from "./contracts";
 
 // 인포시즈(26-4Q 사이드, 공급가 650만): 학회 몫 25%, 용역비 487.5만, 부가세 65만.
@@ -88,6 +88,8 @@ describe("대금·부가세·인건비를 따로 미룬다", () => {
     expect(all.rows[0]!.payroll).toMatchObject({ quarter: "2026-4q", source: "paid", settled: true });
     const lines = (periodId: string) =>
       periodPayout(partsIn(all.rows, periodId).payroll, [], all.rules).lines.map((line) => [line.payout - line.withholding, line.withholding]);
+    // 2027년 율(2.2%)로 바꿔도 12월에 준 돈은 3.3% 그대로라 1Q에 잔액이 생기지 않는다(2027-01-02 사례: 53,626원).
+    expect(all.rules.withholdingRate).toBe(2.2);
     expect(lines("2026-2h")).toEqual([[4_714_130, 0]]);
     expect(lines("2027-1h")).toEqual([[0, 160_870]]);
     // 부가세·인건비 줄이 없는 예산에서도 낼 돈이 두 번 잡히지 않는다.
@@ -95,14 +97,15 @@ describe("대금·부가세·인건비를 따로 미룬다", () => {
     expect(projectContracts(all.rows.map((row) => numbersIn(row, "2026-2h"))).toPay).toBeLessThan(10);
   });
 
-  it("일부만 준 인건비는 남은 돈만 옮긴다(합은 그대로)", async () => {
+  // 12월에 준 200만은 3.3%(세전 2,068,252), 2027년에 줄 나머지 2,806,748은 2.2%.
+  it("일부만 준 인건비는 남은 돈만 옮기고, 남은 돈은 줄 때의 율로 센다", async () => {
     const all = await book({ payoutQuarter: "2027-3q" }, [{ ...paidPayroll, expense: 2_000_000 }]);
     expect(all.rows[0]!.payroll).toMatchObject({ source: "set", quarter: "2027-3q", paidQuarter: "2026-4q" });
-    expect(all.rows[0]!.payroll.plan).toEqual([{ periodId: "2026-2h", amount: 2_000_000 }, { periodId: "2027-2h", amount: 2_714_130 }]);
+    expect(all.rows[0]!.payroll.plan).toEqual([{ periodId: "2026-2h", amount: 2_000_000 }, { periodId: "2027-2h", amount: 2_745_020 }]);
   });
 
   it("지난 반기 예산으로 1월에 준 인건비는 지난 반기에 잡힌다", async () => {
-    const all = await book({}, [{ ...paidPayroll, date: "2027-01-05" }]);
+    const all = await book({}, [{ ...paidPayroll, expense: 4_767_750, date: "2027-01-05" }]);
     expect(all.rows[0]!.payroll).toMatchObject({ periodId: "2026-2h", quarter: "2026-4q" });
   });
 
@@ -122,6 +125,39 @@ describe("대금·부가세·인건비를 따로 미룬다", () => {
     expect(supplyDateFor("2027-1q", "2026-10-21")).toBeUndefined();
     expect(supplyDateFor("2027-1q", "2027-09-30")).toBe("2026-12-31");
     expect(supplyDateFor(null, "2027-09-30")).toBeUndefined();
+  });
+});
+
+describe("방학 정규 인건비는 참여 인원으로 나눈다", () => {
+  // 실제 27-1Q: 인포시즈 650만·4명, 포인트쓰리 600만·4명, 세타원 400만·5명. 용역비 합 825만 ÷ 13명.
+  const winter = (id: string, supplyAmount: bigint, memberCount: number | null, extra = {}) =>
+    ({ ...infosys, id, name: id, type: "vacation", periodId: "2027-1h", supplyAmount, memberCount, ...extra });
+  const payouts = async (contracts: unknown[]) => {
+    db.nutProjectContract.findMany.mockResolvedValue(contracts);
+    db.nutLedgerEntry.findMany.mockResolvedValue([]);
+    return (await contractBook()).rows.map((row) => row.numbers.payout);
+  };
+  const three = [winter("a", 6_500_000n, 4), winter("b", 6_000_000n, 4), winter("c", 4_000_000n, 5)];
+
+  it("합은 그대로 두고 인원 비율로 나눈다. 학회 몫·부가세는 자기 금액 그대로", async () => {
+    const result = await payouts(three);
+    expect(result).toEqual([2_538_462, 2_538_461, 3_173_077]);
+    expect(result.reduce((a, b) => a + b)).toBe(8_250_000);
+    const { rows } = await contractBook();
+    expect(rows.map((row) => row.numbers.clubShare)).toEqual([3_250_000, 3_000_000, 2_000_000]);
+    expect(rows[2]!.numbers.withholding).toBe(withholdingOf(3_173_077, 2.2));
+  });
+  it("사이드·취소·내부·다른 분기는 섞지 않는다", async () => {
+    const others = [
+      winter("side", 1_000_000n, 9, { type: "side" }),
+      winter("cancelled", 1_000_000n, 9, { status: "cancelled" }),
+      winter("internal", 1_000_000n, 9, { internal: true }),
+      winter("summer", 1_000_000n, 9, { periodId: "2027-2h" }),
+    ];
+    expect(await payouts([...three, ...others])).toEqual([2_538_462, 2_538_461, 3_173_077, 750_000, 500_000, 0, 500_000]);
+  });
+  it("인원을 모르는 프로젝트가 있으면 자기 용역비를 그대로 둔다", async () => {
+    expect(await payouts([winter("a", 6_500_000n, 4), winter("b", 6_000_000n, null)])).toEqual([3_250_000, 3_000_000]);
   });
 });
 

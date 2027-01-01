@@ -513,11 +513,11 @@ export interface TaxOverview {
     };
   }>;
   withholding: {
-    // 계약 예상에 쓰는 원천징수율(%, 지방소득세 포함).
-    rate: number;
     semiannual: boolean;
     months: Array<{
       month: string;
+      // 그 달 지급분의 원천징수율(%, 지방소득세 포함). 2026년까지 3.3, 2027년부터 설정값(2.2).
+      rate: number;
       due: string;
       simpleDue: string;
       // 사업소득: 회계 내역의 용역비 지급(인건비 항목)에서 계산한 세전 지급액. 손으로 적지 않는다.

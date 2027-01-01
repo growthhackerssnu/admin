@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { allContractNumbers, businessPayments, vatForecast, withholdingForecast } from "./contracts";
+import { allContractNumbers, businessPayments, DEFAULT_RULES, vatForecast, withholdingForecast, withholdingRateOn, type ContractRules } from "./contracts";
 import { toPayMethod, type PayMethod } from "./payMethod";
 import { guessOverseas, SERVICE_BUCKET, withCurrentBucket } from "./financeRepository";
 
@@ -139,9 +139,9 @@ export function corporateTax(taxBase: number, fyStart: string) {
   return { tax, lines, rates: brackets.map((bracket) => bracket.rate) };
 }
 
-// 원천징수: 사업소득 3%(+지방 0.3%). 학회는 기타소득을 주지 않는다.
-export function withholding(businessPaid: number) {
-  const national = Math.floor((businessPaid * 0.03) / 10) * 10;
+// 원천징수: 사업소득 소득세 + 지방소득세 10%. ratePercent는 합계 율(지급일로 정한다: withholdingRateOn). 학회는 기타소득을 주지 않는다.
+export function withholding(businessPaid: number, ratePercent: number) {
+  const national = Math.floor((businessPaid * ratePercent) / 110 / 10) * 10;
   return { paid: businessPaid, national, local: Math.floor(national * 0.1 / 10) * 10 };
 }
 
@@ -221,12 +221,15 @@ export function monthsBetween(start: string, end: string) {
 // 달마다 그 달 원천세와 기한을 낸다. 사업소득은 회계 내역의 용역비 지급에서 계산한 받는 사람별 지급액(business).
 // 원천세는 사람마다 떼므로 사람별 세액을 더한다.
 export type BusinessMonth = { paid: number; people: number; lines: Array<{ name: string; project?: string; paid: number; tax: number }> };
-export function withholdingByMonth(months: string[], semiannual: boolean, business: Map<string, BusinessMonth> = new Map()) {
+export function withholdingByMonth(months: string[], semiannual: boolean, business: Map<string, BusinessMonth> = new Map(), rules: Pick<ContractRules, "withholdingRate"> = DEFAULT_RULES) {
   return months.map((month) => {
     const lines = business.get(month)?.lines ?? [];
-    const perLine = lines.map((line) => withholding(line.paid));
+    const rate = withholdingRateOn(month, rules);
+    const perLine = lines.map((line) => withholding(line.paid, rate));
     return {
       month,
+      // 이 달 지급분의 원천징수율(%, 지방소득세 포함).
+      rate,
       due: withholdingDue(month, semiannual),
       simpleDue: simpleStatementDue(month),
       business: {
@@ -536,9 +539,9 @@ export async function getTaxOverview(requestedFy?: number | null) {
   const business = businessPayments(
     await payrollEntries(`${firstYear}-01-01`, `${todayKst.slice(0, 4)}-12-31`),
     contracts.rows,
-    contracts.rules.withholdingRate,
+    contracts.rules,
   );
-  const months = withholdingByMonth(window, semiannual, business).map((row) => ({
+  const months = withholdingByMonth(window, semiannual, business, contracts.rules).map((row) => ({
     ...row,
     // 방학·사이드 계약의 용역비를 줄 달 기준 예상(사업소득). 실제 지급액(business.paid)은 회계 내역에서 계산한다.
     forecast: withholdingForecast(contracts.rows, row.month),
@@ -583,7 +586,6 @@ export async function getTaxOverview(requestedFy?: number | null) {
     },
     vat,
     withholding: {
-      rate: contracts.rules.withholdingRate,
       semiannual,
       months,
       years: statementYears,
