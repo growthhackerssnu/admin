@@ -109,13 +109,16 @@ const personIds = z.array(z.string().min(1).max(64)).max(50);
 
 // 두 화면(프로젝트 탭 "프로젝트 만들기", 기업 관리 "협업 추가")이 같은 폼으로 보내는 같은 본문.
 // POST /api/v1/whitepapers와 POST /api/v1/projects가 이것 하나로 검사한다.
+/** 기업 영문명(companies.name_en) */
+export const companyNameEn = z.string().trim().max(80).regex(/[A-Za-z0-9]/, "영문명은 영문으로 적어 주세요.").regex(/^[\x20-\x7e]+$/, "영문명은 영문으로 적어 주세요.");
+
 export const createProjectBody = z.object({
   company: z.union([
     z.object({ id: z.string().min(1) }).strict(),
     z.object({ name: z.string().trim().min(1).max(200), description: z.string().trim().max(1000).optional() }).strict(),
   ]),
   // 기업 영문명. 배포 직후 열려 있던 옛 화면은 안 보내므로 여기서는 선택이고, 폼이 필수로 받는다.
-  nameEn: z.string().trim().max(80).regex(/[A-Za-z0-9]/, "영문명은 영문으로 적어 주세요.").regex(/^[\x20-\x7e]+$/, "영문명은 영문으로 적어 주세요.").optional(),
+  nameEn: companyNameEn.optional(),
   pageName: z.string().trim().max(200).optional(),
   title: projectFields.title, // 한줄설명
   year: projectFields.year,
@@ -344,6 +347,7 @@ async function syncCompanyIndustry(companyId: string, industry: string[]) {
 
 // 프로젝트 상세에서 고치는 값. 분기는 year·quarter를 함께 보낸다.
 export type UpdateProjectInput = {
+  nameEn?: string; // 연결된 기업의 영문명
   pmIds?: string[];
   memberIds?: string[];
   oneLiner?: string;
@@ -445,6 +449,12 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
       console.error("[updateProject] 노션 기업 연결 실패 — 건너뛴다", err);
       return null;
     });
+  }
+  // 영문명은 기업의 값이라 대협 기업에 쓴다(Notion에는 칸이 없다).
+  if (input.nameEn !== undefined) {
+    const companyId = newCompany?.id ?? (await prisma.pastProject.findUnique({ where: { notionPageId: page.id }, select: { companyId: true } }))?.companyId;
+    if (!companyId) throw new ApiError("VALIDATION_ERROR", "연결된 기업이 없어 영문명을 쓸 수 없습니다. 기업부터 연결하세요.");
+    await prisma.company.update({ where: { id: companyId }, data: { nameEn: input.nameEn } });
   }
   const companyPageId = newCompany ? companyLink?.pageId : (page.companyIds[0] ?? companyLink?.pageId);
   if (input.industry !== undefined && !companyPageId)

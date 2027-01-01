@@ -144,7 +144,7 @@ export function parseQuarterValue(value: string): { year: number; quarter: numbe
 }
 
 /** 서버(createProjectBody.nameEn)와 같은 규칙: 영문 글자나 숫자가 있고 한글이 없다. */
-const isEnglishName = (text: string) => /[A-Za-z0-9]/.test(text) && /^[\x20-\x7e]+$/.test(text.trim());
+export const isEnglishName = (text: string) => /[A-Za-z0-9]/.test(text) && /^[\x20-\x7e]+$/.test(text.trim());
 
 /** 비었거나 틀린 칸(필드 이름·화면 이름). 비면 보낼 수 있다. */
 export function projectFormProblems(values: ProjectFormValues): { field: keyof ProjectFormValues; label: string }[] {
