@@ -1,6 +1,7 @@
 // Notion을 지금 기수·분기에 맞춘다.
 // 운영 기수를 바꿀 때(PUT /api/v1/admin/operating-cohort → Inngest COHORT_SWITCH_EVENT)와 분기가 바뀌는 날(Inngest quarterSwitchCron).
 //   보기: Tasks·People·Guides처럼 기수 속성이 있는 DB의 보기에서 옛 운영 기수가 걸린 필터를 새 기수로. "19·20기"면 "20·21기"로 민다.
+//     아직 아무도 없는 기수는 걸지 않는다: 21기가 없으면 "20기"만 걸어 두고, 21기가 처음 들어오면 "20·21기"로 넓힌다(widenCohortFilters).
 //     분기도 같다: "26-4Q"면 "27-1Q", "26-4Q·27-1Q"면 "27-1Q·27-2Q". 선택지가 아직 없으면 먼저 만든다.
 //   템플릿: 회의록 템플릿의 운영 기수와 관련 인원(담당부서의 새 기수 운영진).
 // 지난 기수의 기록은 두고 지금 쓰는 화면만 바꾼다: 이름에 기수·분기가 적힌 보기, 팀 페이지가 아닌 행(수주 기업·지난 회의) 안의 보기는 건너뛴다.
@@ -61,26 +62,29 @@ export type CohortSwitchStatus = {
   missing: string[];
   failed: string[];
   backup: { id: string; value: unknown }[];
+  /** 다음 기수가 아직 없어 좁혀 둔 보기. 그 기수가 들어오면 full로 바꾼다. */
+  waiting?: WaitingView[];
 };
+export type WaitingView = { id: string; label: string; source: string; now: Json; full: Json; names: [string, string[]][] };
 
 type Json = Record<string, unknown>;
 
-/** "19기" → "20기", ["19","20"] → ["20","21"]. 가장 이른 값이 from일 때만. 아니면 null. */
-export function shiftValue(unit: Unit, value: unknown, from: number, to: number): string | string[] | null {
+/** "19기" → "20기", ["19","20"] → ["20","21"]. 가장 이른 값이 from일 때만. 아니면 null. max보다 뒤의 값은 뺀다. */
+export function shiftValue(unit: Unit, value: unknown, from: number, to: number, max = Infinity): string | string[] | null {
   const list = Array.isArray(value) ? value : [value];
   const numbers = list.map((v) => (typeof v === "string" ? unit.parse(v) : null));
   if (!numbers.length || numbers.includes(null) || Math.min(...(numbers as number[])) !== from) return null;
-  const moved = list.map((v: string, i) => unit.format(numbers[i]! + to - from, v));
+  const moved = list.flatMap((v: string, i) => (numbers[i]! + to - from <= max ? [unit.format(numbers[i]! + to - from, v)] : []));
   return Array.isArray(value) ? moved : moved[0]!;
 }
 
 /** {select:{equals:"19기"}} 같은 조건 하나. 바꿀 게 없으면 null. */
-function shiftCondition(unit: Unit, condition: unknown, from: number, to: number, used: (names: string[]) => void): Json | null {
+function shiftCondition(unit: Unit, condition: unknown, from: number, to: number, max: number, used: (names: string[]) => void): Json | null {
   if (!condition || typeof condition !== "object") return null;
   for (const type of ["select", "multi_select"]) {
     const test = (condition as Json)[type] as Json | undefined;
     for (const op of ["equals", "contains"]) {
-      const next = test && op in test ? shiftValue(unit, test[op], from, to) : null;
+      const next = test && op in test ? shiftValue(unit, test[op], from, to, max) : null;
       if (next) used([next].flat());
       if (next) return { ...(condition as Json), [type]: { ...test, [op]: next } };
     }
@@ -96,9 +100,10 @@ export function shiftView(
   from: number,
   to: number,
   used: (property: string, names: string[]) => void = () => {},
+  max = Infinity,
 ): Json | null {
   const quick = Object.entries((view.quick_filters ?? {}) as Json).flatMap(([id, condition]) => {
-    const next = isTarget(id) ? shiftCondition(unit, condition, from, to, (names) => used(id, names)) : null;
+    const next = isTarget(id) ? shiftCondition(unit, condition, from, to, max, (names) => used(id, names)) : null;
     return next ? [[id, next] as const] : [];
   });
   let moved = false;
@@ -106,7 +111,7 @@ export function shiftView(
     if (!node || typeof node !== "object") return node;
     const n = node as Json;
     for (const group of ["and", "or"]) if (Array.isArray(n[group])) return { ...n, [group]: (n[group] as unknown[]).map(walk) };
-    const next = typeof n.property === "string" && isTarget(n.property) ? shiftCondition(unit, n, from, to, (names) => used(n.property as string, names)) : null;
+    const next = typeof n.property === "string" && isTarget(n.property) ? shiftCondition(unit, n, from, to, max, (names) => used(n.property as string, names)) : null;
     if (next) moved = true;
     return next ?? n;
   };
@@ -193,6 +198,9 @@ async function roster(cohort: number) {
 
 export async function switchNotion(unit: Unit, from: number, to: number, { dryRun = false, log = (_: string) => {} } = {}): Promise<CohortSwitchStatus> {
   const status: CohortSwitchStatus = { from, to, state: "done", at: new Date().toISOString(), views: 0, templates: 0, missing: [], failed: [], backup: [] };
+  // 기수는 지금 사람이 있는 데까지만 건다. 분기는 미리 준비하는 것이라 다음 분기도 건다.
+  const max = unit === COHORT ? Math.max(to, await newestCohort()) : Infinity;
+  const waiting: WaitingView[] = [];
   const found: DataSource[] = [];
   let cursor: string | null = null;
   do {
@@ -236,13 +244,16 @@ export async function switchNotion(unit: Unit, from: number, to: number, { dryRu
           throw err;
         });
         const names: [string, string[]][] = [];
-        const body = view && shiftView(unit, view, (p) => byKey.has(p), from, to, (p, list) => names.push([p, list]));
+        const body = view && shiftView(unit, view, (p) => byKey.has(p), from, to, (p, list) => names.push([p, list]), max);
         if (!body) return null;
         const label = `${titleOf(ds)} ${view.name || "(이름 없음)"}`;
         if (namesPeriod(view.name ?? "") || (await isRecord(view))) {
           log(`기록이라 둠 ${label}`);
           return null;
         }
+        const fullNames: [string, string[]][] = [];
+        const full = shiftView(unit, view, (p) => byKey.has(p), from, to, (p, list) => fullNames.push([p, list]))!;
+        if (JSON.stringify(full) !== JSON.stringify(body)) waiting.push({ id, label, source: ds.id, now: body, full, names: fullNames });
         return { id, label, body, names, before: { filter: view.filter, quick_filters: view.quick_filters } };
       }),
     );
@@ -257,6 +268,7 @@ export async function switchNotion(unit: Unit, from: number, to: number, { dryRu
   }
 
   if (unit !== COHORT) return status;
+  if (waiting.length) status.waiting = waiting;
   const people = await roster(to);
   const missing = new Set<string>();
   for (const { ds, list } of templates) {
@@ -282,6 +294,48 @@ export async function switchNotion(unit: Unit, from: number, to: number, { dryRu
   }
   status.missing = [...missing];
   return status;
+}
+
+/** 활동 중인 가장 새 기수 */
+async function newestCohort(): Promise<number> {
+  const rows = await prisma.member.findMany({ where: { role: "acting", active: true }, select: { claimedPersonEntry: { select: { cohortNormalized: true } } } });
+  return Math.max(0, ...rows.map((r) => Number(r.claimedPersonEntry?.cohortNormalized) || 0));
+}
+
+// Notion은 값이 하나면 목록을 풀어 돌려주기도 한다.
+const sameCondition = (a: unknown, b: unknown) => {
+  const plain = (v: unknown) => JSON.stringify(v, (_, x) => (Array.isArray(x) && x.length === 1 ? x[0] : x));
+  return plain(a) === plain(b);
+};
+
+/** 좁혀 둔 보기를, 다음 기수가 들어왔으면 넓힌다. 그사이 사람이 고친 보기는 두고 잊는다. 회원 동기화가 부른다. */
+export async function widenCohortFilters(): Promise<number> {
+  const status = await readCohortSwitch();
+  if (status?.state !== "done" || !status.waiting?.length || (await newestCohort()) <= status.to) return 0;
+  const left: WaitingView[] = [];
+  let changed = 0;
+  for (const w of status.waiting) {
+    try {
+      const view = await notion<View>(`views/${w.id}`);
+      const quick = (view.quick_filters ?? {}) as Json;
+      const untouched =
+        Object.entries((w.now.quick_filters ?? {}) as Json).every(([id, condition]) => sameCondition(quick[id], condition)) &&
+        (!w.now.filter || sameCondition(view.filter, w.now.filter));
+      if (!untouched) continue;
+      const ds = await notion<DataSource>(`data_sources/${w.source}`);
+      for (const [key, names] of w.names) {
+        const property = Object.entries(ds.properties).find(([name, p]) => [name, p.id, decodeURIComponent(p.id)].includes(key))?.[1];
+        if (property) await addOptions(ds, property, names);
+      }
+      await notion(`views/${w.id}`, "PATCH", w.full);
+      changed++;
+    } catch (err) {
+      console.error(`[cohort-switch] ${w.label} 넓히기 실패`, err);
+      left.push(w);
+    }
+  }
+  await saveStatus({ ...status, waiting: left });
+  return changed;
 }
 
 /** Inngest가 부른다. 실패하면 상태에 남기고 다시 던져 재시도하게 한다. */
