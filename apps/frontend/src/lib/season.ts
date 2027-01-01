@@ -8,7 +8,7 @@ import { reportPref } from "./prefSync";
 //   생일: 오늘(한국 시간) 생일인 회원이 있으면 모두에게 그 사람 테마가 켜진다.
 //   명절: 설(음력 1/1)·추석(음력 8/15)·광복절(8/15) 당일에만 저절로 켜진다.
 //   계절: 봄 3/1·여름 6/1·가을 9/1·겨울(크리스마스) 12/1에 한 번 켜지고, 고르면 그 계절 끝까지 이어진다.
-//         크리스마스는 12/1~12/26 내내 켜지고 12/26이 지나면 꺼진다.
+//         크리스마스는 12/1~12/26 내내 켜지고 12/26이 지나면 원래대로 돌아간다. 메뉴에는 늘 있어 그 뒤에도 고를 수 있다.
 // 사이드바 아래 테마 버튼에서 아무 때나 고르거나 끌 수 있다. 고른 값은 계정에 두고(lib/accountPrefs.ts),
 // 이 브라우저 localStorage "gh-deco"에 캐시한다("gh-theme"은 라이트·다크 설정이라 겹치면 안 된다).
 // 고른 값은 그 계절이 끝날 때까지 간다. 생일·명절 당일엔 그날 직접 고른 게 아니면 생일·명절이 먼저다.
@@ -76,8 +76,8 @@ export function resolveTheme(today: string, choice: Choice | null, birthday: boo
   // 생일 테마를 골라 뒀어도 오늘 생일인 사람이 없으면(마스터가 지정을 풀었을 때 등) 없는 것으로 본다.
   if (choice && today <= choiceEnd(choice.on) && !(choice.theme === "birthday" && !birthday)) {
     if (choice.theme === "off") return null;
-    // 크리스마스는 12/26이 지나면 고른 것도 끝난다.
-    if (choice.theme === "christmas" && seasonOf(today)?.theme !== "christmas") return null;
+    // 크리스마스 기간에 고른 크리스마스는 12/26에 끝난다. 기간이 아닐 때 고른 건 다른 테마처럼 간다.
+    if (choice.theme === "christmas" && seasonOf(choice.on)?.theme === "christmas" && seasonOf(today)?.theme !== "christmas") return null;
     return choice.theme;
   }
   const season = seasonOf(today);
@@ -85,19 +85,9 @@ export function resolveTheme(today: string, choice: Choice | null, birthday: boo
   return season.theme === "christmas" || today === season.start ? season.theme : null;
 }
 
-/** 테마 메뉴에 보일 것: 봄·여름·가을, 크리스마스(12/1~12/26만), 명절 셋. 생일은 그날 저절로 켜지고 메뉴엔 없다
+/** 테마 메뉴에 보일 것: 계절 넷, 명절 셋(철이 아니어도 늘 같다). 생일은 그날 저절로 켜지고 메뉴엔 없다
  *  (끄기로 끌 수 있고, 아무나의 생일을 켜는 건 마스터의 생일 지정 아이콘). */
-export function themeOptions(today: string): ThemeId[] {
-  return [
-    "spring",
-    "summer",
-    "autumn",
-    ...(seasonOf(today)?.theme === "christmas" ? (["christmas"] as const) : []),
-    "seollal",
-    "chuseok",
-    "liberation",
-  ];
-}
+export const THEME_OPTIONS: ThemeId[] = ["spring", "summer", "autumn", "christmas", "seollal", "chuseok", "liberation"];
 
 // 마스터가 특정 회원으로 볼 때 그 사람 값(lib/accountPrefs.ts). 이 화면에만 쓰고 저장하지 않는다.
 let override: { choice: Choice | null; seen: ThemeId[] } | null = null;
@@ -248,8 +238,8 @@ export function useSeason() {
     theme: state.theme,
     people: state.people,
     // 메뉴: 써 본 테마만. 마스터는 allOptions로 전부.
-    options: themeOptions(kstDate()).filter((id) => seenThemes().includes(id)),
-    allOptions: themeOptions(kstDate()),
+    options: THEME_OPTIONS.filter((id) => seenThemes().includes(id)),
+    allOptions: THEME_OPTIONS,
     choose: chooseTheme,
   };
 }
