@@ -28,3 +28,25 @@
   color: var(--destructive);
   font-size: var(--ds-type-caption);
 }
+
+/* 썸네일: 프로젝트 카드와 같은 16:9 칸. 누르거나 끌어 놓는다. */
+.project-thumb-field { display: flex; align-items: center; gap: 8px; }
+.project-thumb-field__box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 160px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px dashed var(--input);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: var(--ds-type-body-2);
+  cursor: pointer;
+  transition: border-color 0.15s ease-in-out;
+}
+.project-thumb-field__box:hover,
+.project-thumb-field__box.is-over { border-color: var(--ds-action-primary); }
+.project-thumb-field__box:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.project-thumb-field__box img { width: 100%; height: 100%; object-fit: contain; }

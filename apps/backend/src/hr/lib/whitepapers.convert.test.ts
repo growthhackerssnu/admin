@@ -23,6 +23,13 @@ describe("백서 블록 변환", () => {
       { type: "heading_4", richText: [{ text: "From. 나림" }], children: [{ type: "heading_4" }, { type: "paragraph" }] },
     ]);
   });
+  it("접히는 제목은 토글이라고 알려 준다", async () => {
+    for (const type of ["heading_1", "heading_2", "heading_3", "heading_4"]) {
+      const heading = { id: "h", type, has_children: false, [type]: { rich_text: [{ plain_text: "제목" }], is_toggleable: true } };
+      expect(await convertBlock(heading, 0)).toMatchObject([{ type, toggleable: true }]);
+    }
+    expect((await convertBlock(block("h", "heading_4", "제목"), 0))![0]!.toggleable).toBeUndefined();
+  });
   it("모르는 블록도 글과 하위 블록은 버리지 않는다", async () => {
     tree.x = [block("p", "paragraph", "안쪽 글")];
     expect(await convertBlock(block("x", "new_block", "바깥 글", true), 0)).toMatchObject([

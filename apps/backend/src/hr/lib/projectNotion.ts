@@ -324,7 +324,12 @@ function forgetNewTechnology(technology: string[] | undefined, known: string[]):
   if (technology?.some((name) => name.trim() && !known.includes(name.trim()))) memoryDelete(SCHEMA_KEY);
 }
 
-export async function createProjectPage(input: ProjectPropertyInput): Promise<{ id: string; url: string; templateCopied: boolean }> {
+// imageId(notionUpload.ts)가 있으면 본문 맨 앞에 넣는다 — 맨 앞 이미지가 썸네일이다. 이미지를 못 넣으면
+// 이미지 없는 프로젝트를 조용히 남기지 않고, 방금 만든 페이지를 되돌리고 실패로 알린다.
+export async function createProjectPage(
+  input: ProjectPropertyInput,
+  imageId?: string,
+): Promise<{ id: string; url: string; templateCopied: boolean }> {
   const notion = getNotionClient();
   const { types, technologyOptions } = await getProjectsSchema();
   const page = await callNotionRateLimited(() =>
@@ -334,6 +339,21 @@ export async function createProjectPage(input: ProjectPropertyInput): Promise<{ 
     }),
   );
   forgetNewTechnology(input.technology, technologyOptions);
+  if (imageId) {
+    const image = { type: "image", image: { type: "file_upload", file_upload: { id: imageId } } };
+    try {
+      await callNotionRateLimited(() =>
+        notion.blocks.children.append({
+          block_id: page.id,
+          // SDK 2.3 타입에는 file_upload가 없다.
+          children: [image] as unknown as Parameters<typeof notion.blocks.children.append>[0]["children"],
+        }),
+      );
+    } catch (err) {
+      await archiveProjectPage(page.id).catch((e) => console.error("[projectNotion] 페이지 되돌리기 실패", page.id, e));
+      throw err;
+    }
+  }
   let templateCopied = true;
   try {
     const blocks = await templateBlocks();

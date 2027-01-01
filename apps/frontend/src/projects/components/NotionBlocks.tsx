@@ -55,19 +55,28 @@ function renderGroup(group: Group, key: number) {
   );
 }
 
+const HEADING = { heading_1: "h2", heading_2: "h3", heading_3: "h4", heading_4: "h5" } as const;
+
 function Block({ block }: { block: WhitepaperBlock }) {
   const children = block.children && <NotionBlocks blocks={block.children} />;
   const text = <RichText spans={block.richText} />;
 
   switch (block.type) {
     case "heading_1":
-      return withChildren(<h2>{text}</h2>, children);
     case "heading_2":
-      return withChildren(<h3>{text}</h3>, children);
     case "heading_3":
-      return withChildren(<h4>{text}</h4>, children);
-    case "heading_4":
-      return withChildren(<h5>{text}</h5>, children);
+    case "heading_4": {
+      const Heading = HEADING[block.type];
+      const heading = <Heading>{text}</Heading>;
+      return block.toggleable ? (
+        <details className="notion-toggle notion-toggle--heading">
+          <summary>{heading}</summary>
+          {children}
+        </details>
+      ) : (
+        withChildren(heading, children)
+      );
+    }
     case "paragraph":
       return withChildren(<p>{text}</p>, children);
     case "quote":

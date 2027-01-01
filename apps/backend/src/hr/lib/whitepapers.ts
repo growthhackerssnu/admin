@@ -28,8 +28,9 @@ import { loadPublicProjects, publicProjectLookup, type PublicProjectRecord } fro
 
 type PublicLookup = ReturnType<typeof publicProjectLookup>;
 import { companyLogoUrl } from "./companyLogos";
+import { scheduleNotionLogos, type LogoSync, type ProjectLogoPage } from "./notionLogos";
 import { scheduleProjectIcons, type IconPage } from "./projectIcons";
-import { findThumbnailNow, getThumbnailUrls, scheduleThumbnailSync, type ThumbnailCandidate } from "./whitepaperThumbnails";
+import { findThumbnailNow, getThumbnails, scheduleThumbnailSync, type ThumbnailCandidate } from "./whitepaperThumbnails";
 import { copyWhitepaperImages, NOTION_URL_SAFE_MS, signWhitepaperImages } from "./whitepaperImages";
 
 export const PROPERTY = {
@@ -82,6 +83,7 @@ export type WhitepaperBlock = {
   type: string;
   richText?: RichTextSpan[];
   children?: WhitepaperBlock[];
+  toggleable?: boolean; // 접히는 제목(heading_1~4)
   checked?: boolean; // to_do
   icon?: string | null; // callout(이모지만)
   url?: string | null; // image·bookmark·file 등
@@ -99,8 +101,7 @@ export type WhitepaperDetail = WhitepaperSummary & {
   blocks: WhitepaperBlock[];
 };
 
-// 응답할 때 붙이는 값: 썸네일(홈페이지 로고 복사본 → Notion에서 옮긴 이미지 → 같은 기업의 다른
-// 프로젝트 썸네일 → 따로 올려둔 기업 로고 순, resolveThumbnails), 홈페이지 제목,
+// 응답할 때 붙이는 값: 썸네일(같은 기업이면 모두 같은 로고, resolveThumbnails), 홈페이지 제목,
 // 그리고 보는 사람 기준의 참여 여부·본문 열람 가능 여부. 목록 캐시엔 없다.
 export type WhitepaperListItem = WhitepaperSummary & {
   thumbnailUrl: string | null;
@@ -146,7 +147,7 @@ const sameIdKey = (id: string) => id.replace(/-/g, "");
 export async function listWhitepapersFor(viewer: Viewer): Promise<WhitepaperListItem[]> {
   const [list, thumbnails, publics, withPhotos] = await Promise.all([
     getWhitepaperList(),
-    getThumbnailUrls(),
+    getThumbnails(),
     loadPublicProjects(),
     memberPhotos(),
   ]);
@@ -162,14 +163,14 @@ export async function projectThumbnails(): Promise<Map<string, string>> {
 }
 
 export async function thumbnailsFor(list: WhitepaperSummary[]): Promise<Map<string, string>> {
-  const [thumbnails, publics] = await Promise.all([getThumbnailUrls(), loadPublicProjects()]);
+  const [thumbnails, publics] = await Promise.all([getThumbnails(), loadPublicProjects()]);
   return resolveThumbnails(list, thumbnails, publicProjectLookup(publics));
 }
 
 export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Promise<WhitepaperView | null> {
   const [list, thumbnails, publics, withPhotos] = await Promise.all([
     getAllWhitepapers(),
-    getThumbnailUrls(),
+    getThumbnails(),
     loadPublicProjects(),
     memberPhotos(),
   ]);
@@ -177,13 +178,14 @@ export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Pr
   const summary = list.find((w) => sameNotionId(w.notionPageId, notionPageId));
   if (!summary) return null;
   const pub = getPublicProject(summary.notionPageId);
-  const resolved = resolveThumbnails(list, thumbnails, getPublicProject);
-  if (!resolved.has(summary.notionPageId)) {
+  let resolved = resolveThumbnails(list, thumbnails, getPublicProject);
+  // 썸네일이 없거나, 막 만들어 아직 본문을 본 적 없는 프로젝트(같은 기업의 옛 로고를 빌려 쓰는 중일 수 있다).
+  if (!resolved.has(summary.notionPageId) || !(summary.notionPageId in thumbnails)) {
     const found = await findThumbnailNow(summary).catch((err) => {
       console.error("[whitepapers] 썸네일 바로 찾기 실패", err);
       return null;
     });
-    if (found) resolved.set(summary.notionPageId, found);
+    if (found) resolved = resolveThumbnails(list, await getThumbnails(), getPublicProject);
   }
   const item: WhitepaperView = withPhotos({
     ...toListItem(summary, viewer, resolved, getPublicProject),
@@ -213,27 +215,28 @@ function toListItem(
   };
 }
 
-// 프로젝트 ID → 썸네일 URL. 자기 이미지(홈페이지 로고 복사본 → Notion에서 옮긴 이미지)가 없으면
-// 같은 기업의 다른 프로젝트(재수주) 썸네일을 최신 분기 것부터 빌려 쓰고, 그것도 없으면 따로
-// 올려둔 기업 로고(companyLogos.ts)를 쓴다.
-function resolveThumbnails(
-  list: WhitepaperSummary[],
-  thumbnails: Record<string, string>,
-  getPublicProject: PublicLookup,
+// 프로젝트 ID → 썸네일 URL. 같은 기업은 어느 분기든 같은 그림을 쓴다: 프로젝트마다 자기 이미지(홈페이지 로고
+// 복사본 → Notion에서 옮긴 이미지) 중 가장 최신 분기의 로고. 사진뿐이면 그 사진, 아무것도 없으면 따로
+// 올려둔 기업 로고(companyLogos.ts).
+export function resolveThumbnails(
+  list: Pick<WhitepaperSummary, "notionPageId" | "title">[], // 최신 분기순
+  thumbnails: Record<string, { url: string | null; photo?: boolean }>,
+  getPublicProject: (notionPageId: string) => { thumbnailUrl: string | null } | null | undefined,
 ): Map<string, string> {
-  const own = new Map<string, string>();
-  const byCompany = new Map<string, string>();
+  const logos = new Map<string, string>();
+  const photos = new Map<string, string>();
   for (const w of list) {
-    const url = getPublicProject(w.notionPageId)?.thumbnailUrl ?? thumbnails[w.notionPageId];
-    if (!url) continue;
-    own.set(w.notionPageId, url);
+    const publicUrl = getPublicProject(w.notionPageId)?.thumbnailUrl;
+    const own = thumbnails[w.notionPageId];
+    const url = publicUrl ?? own?.url;
+    const byCompany = !publicUrl && own?.photo ? photos : logos;
     const company = companyName(w.title);
-    if (!byCompany.has(company)) byCompany.set(company, url); // 목록이 최신 분기순이라 먼저 나온 게 최신
+    if (url && !byCompany.has(company)) byCompany.set(company, url);
   }
   const resolved = new Map<string, string>();
   for (const w of list) {
     const company = companyName(w.title);
-    const url = own.get(w.notionPageId) ?? byCompany.get(company) ?? companyLogoUrl(company);
+    const url = logos.get(company) ?? companyLogoUrl(company) ?? photos.get(company);
     if (url) resolved.set(w.notionPageId, url);
   }
   return resolved;
@@ -285,8 +288,8 @@ const MAX_DETAIL_AGE_MS = 24 * 60 * 60 * 1000;
 const PREWARM_PER_RUN = 2;
 
 // 블록 변환(convertBlock)이 달라지면 올린다 — 예전 변환으로 저장된 상세를 버리고 다시 만든다.
-// 3: 제목 4(heading_4)와 모르는 블록의 글을 살린다.
-const DETAIL_VERSION = 3;
+// 4: 접히는 제목(토글 제목 1~4)을 토글로 알려 준다.
+const DETAIL_VERSION = 4;
 
 type DetailRecord = {
   version: typeof DETAIL_VERSION;
@@ -416,6 +419,15 @@ export async function getProjectTextLinks(personId: string, projectsText: string
   }
 }
 
+// 이 분기부터의 프로젝트에만 로고 블록을 넣는다 — 끝난 옛 백서의 본문은 건드리지 않는다.
+const LOGO_BLOCK_FROM = quarterKey("27-1Q");
+
+const logoSyncFor = (list: WhitepaperSummary[], projects: ProjectLogoPage[]): LogoSync => ({
+  projects,
+  order: list.map((w) => w.notionPageId),
+  thumbnails: () => thumbnailsFor(list),
+});
+
 async function buildWhitepaperList(): Promise<WhitepaperSummary[]> {
   const databaseId = projectsDatabaseId();
   const notion = getNotionClient();
@@ -424,6 +436,7 @@ async function buildWhitepaperList(): Promise<WhitepaperSummary[]> {
   const list: WhitepaperSummary[] = [];
   const thumbnailCandidates: ThumbnailCandidate[] = [];
   const iconPages: IconPage[] = [];
+  const logoPages: ProjectLogoPage[] = [];
   let cursor: string | undefined;
   do {
     const page = await callNotionRateLimited(() =>
@@ -436,6 +449,8 @@ async function buildWhitepaperList(): Promise<WhitepaperSummary[]> {
       if (!summary) continue;
       list.push(summary);
       if ("icon" in row) iconPages.push({ notionPageId: row.id, icon: row.icon as IconPage["icon"] });
+      if ("created_time" in row && quarterKey(summary.quarter) >= LOGO_BLOCK_FROM)
+        logoPages.push({ notionPageId: row.id, createdTime: row.created_time });
       if ("last_edited_time" in row) {
         thumbnailCandidates.push({
           notionPageId: row.id,
@@ -454,6 +469,7 @@ async function buildWhitepaperList(): Promise<WhitepaperSummary[]> {
   list.sort((a, b) => quarterKey(b.quarter) - quarterKey(a.quarter) || a.title.localeCompare(b.title, "ko"));
   schedulePrewarm(list);
   scheduleProjectIcons(iconPages, () => thumbnailsFor(list));
+  scheduleNotionLogos(logoSyncFor(list, logoPages));
   return list;
 }
 
@@ -634,6 +650,7 @@ export async function convertBlock(block: NotionBlock, depth: number): Promise<W
     // 템플릿에 많은 빈 문단은 간격만 벌려서 뺀다.
     if (block.type === "paragraph" && richText.length === 0 && !children) return null;
     const converted: WhitepaperBlock = { type: block.type, richText, children };
+    if (block.type.startsWith("heading_") && body.is_toggleable) converted.toggleable = true;
     if (block.type === "to_do") converted.checked = Boolean(body.checked);
     if (block.type === "callout") {
       const icon = body.icon as { type?: string; emoji?: string } | null;

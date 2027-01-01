@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
-import { logoThumbnail } from "./logoThumbnail";
+import { makeThumbnail } from "./logoThumbnail";
 import { callNotionRateLimited, getNotionClient } from "./notion";
 
 export const PROFILE_IMAGE_BUCKET = "hr-profile-photos";
@@ -55,6 +55,9 @@ export async function fetchFirstImage(pageId: string): Promise<FirstImage | null
   if (!url) return null;
   return { url, blockId: first.id, blockEditedTime: first.last_edited_time ?? "" };
 }
+
+/** 우리 Storage에 올린 그림인가. 자동으로 Notion에 넣은 로고(notionLogos.ts)를 사람이 넣은 것과 가른다. */
+export const isOurImage = (url: string) => url.includes(`/storage/v1/object/public/${PROFILE_IMAGE_BUCKET}/`);
 
 export async function fetchFirstImageUrl(pageId: string): Promise<string | null> {
   return (await fetchFirstImage(pageId))?.url ?? null;
@@ -144,10 +147,10 @@ export async function uploadResizedImage(
     height: number;
     // cover: 꽉 채우고 잘라냄(사진). contain: 전부 보이게 줄이고 남는 곳은 흰색(로고).
     // inside: 비율 그대로 이 크기 안에 들어가게만 줄임(본문 이미지, 작으면 키우지 않음).
-    // logo: 프로젝트 썸네일(logoThumbnail.ts) — 로고 부분만 잘라 같은 여백 안에 둔다. 사진이면 cover.
+    // logo: 프로젝트 썸네일(logoThumbnail.ts) — 흰 카드에 같은 여백으로 로고를 둔다. 사진이면 cover.
     fit: "cover" | "contain" | "inside" | "logo";
   },
-): Promise<{ publicUrl: string; path: string; originalBytes: number; resizedBytes: number }> {
+): Promise<{ publicUrl: string; path: string; originalBytes: number; resizedBytes: number; photo: boolean }> {
   const bucket = opts.bucket ?? PROFILE_IMAGE_BUCKET;
   let originalBuffer = opts.source;
   if (!originalBuffer) {
@@ -159,9 +162,10 @@ export async function uploadResizedImage(
   // .rotate(): 폰 사진은 픽셀은 가로로 둔 채 EXIF Orientation 태그로 "세워서 보라"고만
   // 적어 두는 경우가 많다. sharp는 출력할 때 EXIF를 버리므로, 그 전에 태그대로 픽셀을
   // 실제로 돌려 두지 않으면 사진이 옆으로 누운 채 저장된다.
+  const thumbnail = opts.fit === "logo" ? await makeThumbnail(originalBuffer, opts.width, opts.height, JPEG_QUALITY) : null;
   const resized =
     opts.fit === "logo"
-      ? await logoThumbnail(originalBuffer, opts.width, opts.height, JPEG_QUALITY)
+      ? thumbnail!.image
       : await sharp(originalBuffer)
           .rotate()
           .resize(opts.width, opts.height, {
@@ -188,6 +192,7 @@ export async function uploadResizedImage(
   // 전체를 열쇠로 캐시하므로 ?v 값이 바뀌면 새 파일로 받는다. Storage는 쿼리스트링을
   // 무시하고 같은 파일을 준다.
   return {
+    photo: thumbnail?.photo ?? false, // fit "logo"로 줬는데 로고가 아니라 사진이었는지
     publicUrl: `${publicUrl}?v=${Date.now()}`,
     path: opts.path,
     originalBytes: originalBuffer.length,
