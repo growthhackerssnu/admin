@@ -304,7 +304,7 @@ export interface AccountingSummary {
   note?: string;
   // 프로젝트 팀의 DH 프로젝트(dh.past_projects.id). 운영팀·예전 팀은 없다.
   pastProjectId?: string;
-  // 예산을 예산안 설정(1인당 팀지원비 × 인원, 팀당 한 달 기술지원비 × 개월 수)으로 계산했는지. 사이드는 0원.
+  // 예산이 예산안에서 왔는지. 프로젝트 팀은 설정(1인당 팀지원비 × 인원, 팀당 한 달 기술지원비 × 개월 수, 사이드는 0원), 운영팀은 예산안의 그 팀 항목.
   budgetAuto?: boolean;
 }
 

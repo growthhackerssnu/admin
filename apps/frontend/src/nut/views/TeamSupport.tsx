@@ -100,8 +100,8 @@ export function TeamSection({
           <Button
             type="text"
             size="small"
-            aria-label="예산 수정"
-            title="예산 수정"
+            aria-label={team.scope === "team" ? "팀 수정" : "예산 수정"}
+            title={team.scope === "team" ? "팀 수정" : "예산 수정"}
             icon={<Pencil size={14} aria-hidden />}
             onClick={() => setEditing((value) => !value)}
           />
@@ -282,8 +282,9 @@ export function TeamForm({
           />
         </label>
       )}
+      {/* 예산안에 그 팀 항목이 있으면 금액은 예산안에서만 고친다. */}
       {scope === "team"
-        ? amount("supportBudget", "지원비 예산")
+        ? !team?.budgetAuto && amount("supportBudget", "지원비 예산")
         : amount("supportBudget", "팀지원비 예산")}
       {isProject && amount("technicalBudget", "기술지원비 예산")}
       <div className="nut-form-actions">
