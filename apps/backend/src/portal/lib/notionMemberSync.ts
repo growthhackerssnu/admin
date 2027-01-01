@@ -4,7 +4,6 @@ import { syncPeopleDirectory } from "@/portal/lib/peopleDirectorySync";
 import { syncOpsRoles } from "@/portal/lib/opsRoleSync";
 import { syncPersonIcons } from "@/hr/lib/personIcons";
 import { syncSlackGroups } from "@/portal/lib/slackGroups";
-import { widenCohortFilters } from "@/portal/lib/cohortSwitch";
 import { readDriveFolder } from "@/portal/lib/workspaceInvite";
 
 export async function syncNotionMembers({ dryRun = false } = {}) {
@@ -20,13 +19,6 @@ export async function syncNotionMembers({ dryRun = false } = {}) {
         console.error("[person-icons] 실패", err);
         return 0;
       });
-  // 새 기수가 들어왔으면 "20기"로 좁혀 둔 노션 필터를 "20·21기"로 넓힌다.
-  const widenedViews = dryRun
-    ? 0
-    : await widenCohortFilters().catch((err) => {
-        console.error("[cohort-switch] 필터 넓히기 실패", err);
-        return 0;
-      });
   // 구드 초대가 되는 상태인지(폴더 공유가 끊기면 여기 기록으로 안다).
   const driveFolder = await readDriveFolder().then(
     (f) => ({ canShare: f.canShare, people: f.emails.size }),
@@ -40,7 +32,6 @@ export async function syncNotionMembers({ dryRun = false } = {}) {
     linked: directory.linked,
     opsRoles,
     personIcons,
-    widenedViews,
     driveFolder,
     slackGroups: slack && {
       changed: slack.changes.map((c) => `@${c.handle}${c.id ? "" : "(새 그룹)"} +${c.added.length} -${c.removed.length}`),
