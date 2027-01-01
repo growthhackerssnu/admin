@@ -91,12 +91,6 @@ export function sortPeople<T extends { name: string; cohort: number }>(people: T
 // --- 만들기 폼 ---
 
 export type ProjectStatus = "won" | "in_progress" | "completed" | "cancelled";
-export const projectStatusLabels: Record<ProjectStatus, string> = {
-  won: "수주 완료",
-  in_progress: "진행 중",
-  completed: "완료",
-  cancelled: "무산",
-};
 
 export const NEW_COMPANY = "new:";
 
@@ -110,8 +104,9 @@ export interface ProjectFormValues {
   pageName: string;
   /** 한줄설명 = dh.past_projects.title = Notion "한줄설명" */
   title: string;
-  status: ProjectStatus | "";
   industry: string[];
+  /** 고른 기업에 이미 있는 산업 분류(칸의 기본값). 여기서 뺀 것만 기업에서 지운다. */
+  companyIndustry: string[];
   technology: string[];
   pmIds: string[];
   memberIds: string[];
@@ -129,8 +124,8 @@ export function emptyProjectForm(company = "", quarter = quarterChoices()[1]?.va
     side: false,
     pageName: "",
     title: "",
-    status: "in_progress",
     industry: [],
+    companyIndustry: [],
     technology: [],
     pmIds: [],
     memberIds: [],
@@ -152,7 +147,6 @@ export function projectFormProblems(values: ProjectFormValues): { field: keyof P
     ...(!values.company || newName === "" ? [{ field: "company" as const, label: "기업" }] : []),
     ...(!parseQuarterValue(values.quarter) ? [{ field: "quarter" as const, label: "분기" }] : []),
     ...(!values.title.trim() ? [{ field: "title" as const, label: "한줄설명" }] : []),
-    ...(!values.status ? [{ field: "status" as const, label: "진행 상태" }] : []),
     ...(values.resultUrl.trim() && !/^https?:\/\/\S+$/i.test(values.resultUrl.trim())
       ? [{ field: "resultUrl" as const, label: "결과 자료 링크(http로 시작)" }]
       : []),
@@ -172,6 +166,7 @@ export interface CreateProjectPayload {
   resultUrl?: string;
   technology: string[];
   industry: string[];
+  industryRemoved?: string[];
   pmIds: string[];
   memberIds: string[];
   sourceOutreachId?: string;
@@ -181,8 +176,9 @@ export interface CreateProjectPayload {
 /** 검사를 통과한 값만 넘긴다(projectFormProblems가 비어 있을 때). */
 export function toCreateProjectPayload(values: ProjectFormValues): CreateProjectPayload {
   const quarter = parseQuarterValue(values.quarter);
-  if (!quarter || !values.status) throw new Error("분기와 진행 상태를 고르세요.");
+  if (!quarter) throw new Error("분기를 고르세요.");
   const trimmed = (s: string) => s.trim() || undefined;
+  const industryRemoved = values.companyIndustry.filter((name) => !values.industry.includes(name));
   const description = trimmed(values.companyDescription);
   return {
     company: values.company.startsWith(NEW_COMPANY)
@@ -192,11 +188,13 @@ export function toCreateProjectPayload(values: ProjectFormValues): CreateProject
     title: values.title.trim(),
     ...quarter,
     side: values.side,
-    status: values.status,
+    // 노션에 없는 앱 안의 값이라 폼에서 묻지 않는다. 바꾸는 곳은 기업 관리의 프로젝트 고치기.
+    status: "in_progress",
     summary: trimmed(values.summary),
     resultUrl: trimmed(values.resultUrl),
     technology: values.technology,
     industry: values.industry,
+    ...(industryRemoved.length ? { industryRemoved } : {}),
     pmIds: values.pmIds,
     memberIds: values.memberIds,
     ...(values.sourceOutreachId

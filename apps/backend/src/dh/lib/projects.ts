@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { hasOpsRole } from "@/portal/lib/opsRoles";
 import { getPeopleList } from "@/hr/lib/peopleCache";
 import { invalidateWhitepaperList } from "@/hr/lib/whitepapers";
+import { adoptPlaceholder } from "@/nut/lib/contracts";
 import { companyName as companyFromTitle } from "@/hr/lib/projectTextMatch";
 import {
   archiveProjectPage,
@@ -124,6 +125,7 @@ export const createProjectBody = z.object({
   contactId: projectFields.contactId.optional(),
   technology: names.optional(),
   industry: names.optional(),
+  industryRemoved: names.optional(),
   pmIds: personIds.optional(),
   memberIds: personIds.optional(),
   sourceOutreachId: z.string().min(1).optional(),
@@ -148,7 +150,9 @@ export type CreateProjectInput = {
   side?: boolean;
   pageName?: string; // Notion 제목. 없으면 "기업 (26.4Q)"
   technology?: string[];
-  industry?: string[]; // Notion에선 기업 DB rollup — 연결된 Companies 페이지의 산업 분류에 더한다
+  // 산업 분류는 기업의 값이다(Notion에선 기업 DB rollup). 기업의 지금 값에 더하고, 폼에서 뺀 것은 뺀다.
+  industry?: string[];
+  industryRemoved?: string[];
   pmIds?: string[];
   memberIds?: string[];
   status?: z.infer<typeof projectStatus> | null;
@@ -308,14 +312,26 @@ export async function createProject<R>(
     throw err;
   }
   // 멱등 재생 경합이면 commit이 먼저 끝난 요청의 응답을 돌려주고 우리 행은 롤백됐을 수 있다.
-  const saved = await prisma.pastProject.findUnique({ where: { notionPageId: page.id }, select: { id: true } });
+  const saved = await prisma.pastProject.findUnique({ where: { notionPageId: page.id }, select: { id: true, companyId: true } });
   if (!saved) await discardPage();
-  else if (companyPage && input.industry?.length)
-    await writeCompanyIndustry(companyPage.pageId, input.industry, true).catch((err) =>
-      console.error("[createProject] 노션 기업 산업 분류 쓰기 실패", companyPage.pageId, err),
+  else {
+    if (companyPage)
+      await writeCompanyIndustry(companyPage.pageId, input.industry ?? [], true, input.industryRemoved)
+        .then((industry) => industry && syncCompanyIndustry(saved.companyId, industry))
+        .catch((err) => console.error("[createProject] 기업 산업 분류 맞추기 실패", companyPage.pageId, err));
+    // 이름이 같은 더미에 적어 둔 수입 계획이 있으면 이 프로젝트의 금액으로 옮긴다.
+    await adoptPlaceholder(saved.id, { side: input.side ?? false, memberCount: new Set(people).size || null }).catch((err) =>
+      console.error("[createProject] 더미 수입 계획 옮기기 실패", saved.id, err),
     );
+  }
   await invalidateWhitepaperList().catch((err) => console.error("[createProject] 백서 캐시 비우기 실패", err));
   return { result, templateCopied: page.templateCopied };
+}
+
+// 산업 분류는 기업의 값이라 그 기업의 프로젝트 행 전부를 같은 값으로 맞춘다(목록 필터·검색이 이 열을 읽는다).
+// version은 올리지 않는다 — 다른 프로젝트를 고치던 사람의 저장이 충돌로 막히지 않게.
+async function syncCompanyIndustry(companyId: string, industry: string[]) {
+  await prisma.pastProject.updateMany({ where: { companyId }, data: { industryCategory: joinOrNull(industry) } });
 }
 
 // 프로젝트 상세에서 고치는 값. 분기는 year·quarter를 함께 보낸다.
@@ -425,6 +441,7 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
   const companyPageId = newCompany ? companyLink?.pageId : (page.companyIds[0] ?? companyLink?.pageId);
   if (input.industry !== undefined && !companyPageId)
     throw new ApiError("VALIDATION_ERROR", "이 프로젝트에 연결된 노션 기업을 찾지 못해 산업 분류를 쓸 수 없습니다.");
+  let companyIndustry: string[] | null = null;
   try {
     await updateProjectPage(page.id, {
       ...(companyLink ? { company: companyLink } : {}),
@@ -440,7 +457,13 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
       // PM만 바꿔도 참여인원에 PM이 들어가게 지금 참여인원을 기준으로 맞춘다.
       memberIds: input.memberIds ?? (input.pmIds ? page.memberIds : undefined),
     });
-    if (input.industry !== undefined && companyPageId) await writeCompanyIndustry(companyPageId, input.industry, false);
+    if (input.industry !== undefined && companyPageId) {
+      await writeCompanyIndustry(companyPageId, input.industry, false);
+      companyIndustry = input.industry;
+    } else if (newCompany && companyPageId) {
+      // 기업을 바꾸면 산업 분류도 새 기업의 것을 따른다(더할 것 없이 지금 값만 읽는다).
+      companyIndustry = await writeCompanyIndustry(companyPageId, [], true);
+    }
   } catch (err) {
     throw new ApiError("SERVICE_UNAVAILABLE", notionErrorMessage(err, "프로젝트를 고치"));
   }
@@ -449,7 +472,7 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
   const data: Prisma.PastProjectUpdateManyMutationInput = {
     ...(input.oneLiner !== undefined ? { title: input.oneLiner } : {}),
     ...(input.technology !== undefined ? { technologyCategory: joinOrNull(input.technology) } : {}),
-    ...(input.industry !== undefined ? { industryCategory: joinOrNull(input.industry) } : {}),
+    ...(companyIndustry ? { industryCategory: joinOrNull(companyIndustry) } : {}),
     ...(quarterChanged ? { year, quarter } : {}),
     ...(newCompany ? { companyId: newCompany.id } : {}),
   };
@@ -471,5 +494,9 @@ export async function updateProject(notionPageId: string, input: UpdateProjectIn
         updatedById: actor.id,
       },
     });
+  if (companyIndustry) {
+    const row = await prisma.pastProject.findUnique({ where: { notionPageId: page.id }, select: { companyId: true } });
+    if (row?.companyId) await syncCompanyIndustry(row.companyId, companyIndustry);
+  }
   await invalidateWhitepaperList().catch((err) => console.error("[updateProject] 백서 캐시 비우기 실패", err));
 }

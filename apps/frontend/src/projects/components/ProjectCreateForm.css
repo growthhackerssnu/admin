@@ -6,7 +6,10 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: -4px 0 14px;
+  /* 분기 칸 오른쪽: 이름표를 뺀 입력 칸의 가운데에 맞춘다. */
+  align-self: end;
+  min-height: 36px;
+  margin-bottom: 14px;
   font-size: var(--ds-type-body-2);
   cursor: pointer;
 }

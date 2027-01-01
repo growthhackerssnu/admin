@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { assertContractProject, assertProjectExists, personalByDefault } from "./contractProjects";
+import { assertContractProject, assertProjectExists, contractStatusFor, contractTypeFor, personalByDefault } from "./contractProjects";
 import { ApiError } from "./errors";
 
 // 프로젝트 계약(발생 기준). 회계 내역은 현금 기준이라 들어온 돈만 안다. 계약은 '받기로 한 돈'을 적어서
@@ -676,16 +676,21 @@ export async function contractBook(db: Db = prisma) {
   return { rules, rows, raw: new Map(contracts.map((contract) => [contract.id, contract])) };
 }
 
-// 지울 더미: 이름(괄호·띄어쓰기·대소문자 무시)이 같은 것 중에서, 없으면 전체에서 금액(부가세 포함 입금액)이 가장 가까운 것.
+// 실제 금액이 대신할 더미: 이름(괄호·띄어쓰기·대소문자 무시)이 같은 것, 없으면 이름을 안 정한 '미정' 더미 중에서
+// 금액(부가세 포함 입금액)이 가장 가까운 것. 다른 기업 이름이 적힌 더미는 지우지 않는다.
 const placeholderKey = (name: string) => name.normalize("NFC").replace(/\([^)]*\)/g, "").replace(/\s/g, "").toLowerCase();
+export function sameNamePlaceholders<T extends { name: string }>(placeholders: T[], names: string[]): T[] {
+  const keys = new Set(names.map(placeholderKey).filter(Boolean));
+  return placeholders.filter((placeholder) => keys.has(placeholderKey(placeholder.name)));
+}
 export function pickPlaceholder<T extends { name: string; amount: bigint }>(
   placeholders: T[],
   total: number,
   names: string[],
 ): T | undefined {
-  const keys = new Set(names.map(placeholderKey).filter(Boolean));
-  const same = placeholders.filter((placeholder) => keys.has(placeholderKey(placeholder.name)));
-  return [...(same.length ? same : placeholders)].sort(
+  const same = sameNamePlaceholders(placeholders, names);
+  const unnamed = placeholders.filter((placeholder) => /^(미정|더미|$)/.test(placeholderKey(placeholder.name)));
+  return [...(same.length ? same : unnamed)].sort(
     (a, b) => Math.abs(Number(a.amount) - total) - Math.abs(Number(b.amount) - total),
   )[0];
 }
@@ -770,6 +775,46 @@ export async function saveContract(periodId: string, input: ContractSave) {
     }
     return saved.periodId;
   });
+}
+
+/**
+ * 새 프로젝트와 이름(기업)이 같은 더미가 있으면 적어 둔 입금 예상액을 그 프로젝트의 공급가액으로 옮긴다.
+ * 더미는 saveContract가 지운다(같은 트랜잭션). 이름이 안 맞으면 아무것도 하지 않는다 — 금액은 짐작하지 않는다.
+ */
+export async function adoptPlaceholder(pastProjectId: string, extra: { side: boolean; memberCount: number | null }): Promise<boolean> {
+  const project = await prisma.pastProject.findUnique({
+    where: { id: pastProjectId },
+    select: { year: true, quarter: true, title: true, status: true, company: { select: { name: true } } },
+  });
+  // 법인화 전(개인 계약) 분기는 인당 금액으로 적어서 더미 금액을 그대로 옮길 수 없다.
+  if (!project?.year || !project.quarter || personalByDefault(project.year, project.quarter)) return false;
+  const type = extra.side ? "side" : contractTypeFor(project.quarter, null, "");
+  const periodId = `${project.year}-${project.quarter <= 2 ? 1 : 2}h`;
+  const dummy = sameNamePlaceholders(
+    await prisma.nutIncomePlaceholder.findMany({
+      where: {
+        periodId: receiptPeriod({ type, periodId, receiptPeriodId: null }).periodId,
+        groupName: incomeGroupName(project.year, project.quarter, type),
+      },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    }),
+    [project.company.name],
+  )[0];
+  if (!dummy || dummy.amount <= 0n) return false;
+  await saveContract(periodId, {
+    name: project.company.name,
+    type,
+    status: contractStatusFor(project.status),
+    supplyAmount: Math.round(Number(dummy.amount) / 1.1),
+    contractDate: null,
+    schedule: [],
+    payoutMonth: null,
+    memberCount: extra.memberCount,
+    note: null,
+    personal: false,
+    pastProjectId,
+  });
+  return true;
 }
 
 // 입금 반기 옮기기(프로젝트 탭에서 줄을 끌어 놓거나 '이번 반기로 옮기기'). target은 옮길 반기, null이면 규칙으로.
