@@ -151,9 +151,9 @@ async function putFirstImage(pageId: string, url: string, rec: LogoRecord): Prom
 
 // 프로젝트 썸네일이 없는 기업의 로고 카드: 사람이 올린 로고 → 사이트 아이콘. 못 구하면 null.
 async function companyCard(pageId: string, uploaded: string | null, domain: string | null): Promise<string | null> {
-  const source = (uploaded && (await download(uploaded))) || (await companyIconImage({ domain, thumbnailUrl: null }));
-  if (!source) return null;
-  const { image } = await makeThumbnail(source, 640, 360);
+  const logo = (uploaded && (await download(uploaded))) || (await companyIconImage({ domain, thumbnailUrl: null }));
+  if (!logo) return null;
+  const { image } = await makeThumbnail(logo, 640, 360, undefined, true);
   return uploadPublicImage(`company-logos/${pageId}-${Date.now().toString(36)}.jpg`, image, "image/jpeg");
 }
 

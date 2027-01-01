@@ -93,7 +93,10 @@ export async function squareThumbnail(source: Buffer, maxRatio = Infinity): Prom
   if (!trimmed) return null;
   const { width, height } = trimmed.info;
   if (Math.max(width / height, height / width) > maxRatio) return null;
-  if ((await sharp(trimmed.data).stats()).entropy > PHOTO_ENTROPY) return null;
+  // 둘레에 바탕이 남아 있으면 흰 카드에 올린 로고다(사진 썸네일은 칸을 꽉 채운다) — 색이 복잡해도 로고로 쓴다.
+  const full = await sharp(source).metadata();
+  const framed = width < full.width! * 0.9 && height < full.height! * 0.9;
+  if (!framed && (await sharp(trimmed.data).stats()).entropy > PHOTO_ENTROPY) return null;
   const tile = await fillTile(trimmed.data);
   if (tile) return tile;
   const inner = Math.round(SIZE * 0.84);

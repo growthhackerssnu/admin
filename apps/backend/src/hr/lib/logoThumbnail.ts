@@ -32,8 +32,8 @@ async function contentBox(image: Buffer, background: Rgb, threshold = 24): Promi
   }
 }
 
-/** 썸네일과, 그것이 로고가 아니라 사진인지. */
-export async function makeThumbnail(source: Buffer, width: number, height: number, quality = 82): Promise<{ image: Buffer; photo: boolean }> {
+/** 썸네일과, 그것이 로고가 아니라 사진인지. 로고인 것을 아는 그림(사이트 아이콘)은 isLogo — 색이 복잡해도 자르지 않는다. */
+export async function makeThumbnail(source: Buffer, width: number, height: number, quality = 82, isLogo = false): Promise<{ image: Buffer; photo: boolean }> {
   // 방향(EXIF)을 바로잡고 투명 부분은 흰색으로.
   const base = await sharp(source).rotate().flatten({ background: WHITE }).png().toBuffer();
   const background = await cornerColor(base);
@@ -43,7 +43,7 @@ export async function makeThumbnail(source: Buffer, width: number, height: numbe
     const box = await contentBox(base, background);
     if (box) content = await sharp(base).extract(box).png().toBuffer();
   }
-  if ((await sharp(content).stats()).entropy > PHOTO_ENTROPY)
+  if (!isLogo && (await sharp(content).stats()).entropy > PHOTO_ENTROPY)
     return { image: await sharp(content).resize(width, height, { fit: "cover" }).jpeg({ quality }).toBuffer(), photo: true };
 
   const logo = await sharp(content)

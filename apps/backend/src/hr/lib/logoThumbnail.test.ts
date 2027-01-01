@@ -38,5 +38,7 @@ describe("makeThumbnail", () => {
     const noise = Buffer.alloc(200 * 120 * 3).map(() => Math.floor(Math.random() * 256));
     const src = await sharp(noise, { raw: { width: 200, height: 120, channels: 3 } }).png().toBuffer();
     expect(await whiteEdgeRatio((await makeThumbnail(src, 640, 360)).image)).toBeLessThan(0.5);
+    // 로고라고 알려 주면 색이 복잡해도 자르지 않는다.
+    expect(await whiteEdgeRatio((await makeThumbnail(src, 640, 360, undefined, true)).image)).toBe(1);
   });
 });
