@@ -88,6 +88,7 @@ const SiteEditor = lazy(() => import("./site"));
 const Publish = lazy(() => import("./site/Publish"));
 const Quests = lazy(() => import("./quest"));
 const Recruit = lazy(() => import("./recruit"));
+const HrSettings = lazy(() => import("./recruit/Settings"));
 const SlackCallback = lazy(() => import("./slack/OAuthCallback"));
 const McpConnect = lazy(() => import("./portal/pages/McpConnect"));
 
@@ -213,6 +214,14 @@ function Root() {
                   element={
                     <RequireApp app="recruit">
                       <Recruit />
+                    </RequireApp>
+                  }
+                />
+                <Route
+                  path="/hr/settings"
+                  element={
+                    <RequireApp app="hrSettings">
+                      <HrSettings />
                     </RequireApp>
                   }
                 />

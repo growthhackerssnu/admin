@@ -5,9 +5,9 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import "../quest/quest.css";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { PaperclipIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import { PaperclipIcon, RefreshCwIcon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -23,10 +23,8 @@ import {
   ApiClientError,
   getRecruitApplicant,
   getRecruitBoard,
-  purgeRecruit,
   saveRecruitDecision,
   saveRecruitScore,
-  saveRecruitSetting,
   syncRecruitMail,
   type RecruitApplicantDetail,
   type RecruitApplicantRow,
@@ -43,22 +41,17 @@ import { AssignPane, MyQuestions } from "./GradeByQuestion";
 import { reviewFiles as reviewFilesFlat, ReviewWorkspace, runFilesFor, type RecruitFile } from "./ReviewWorkspace";
 import { InterviewBoard } from "./InterviewBoard";
 import { AvailabilityPane } from "./Availability";
-import { InviteMailEditor } from "./InviteMailEditor";
-import { InterviewDocs, QuestData } from "./InterviewDocs";
-import { DriveLinks } from "./DriveLinks";
-import { CriteriaEditor, type CriterionDraft } from "./CriteriaEditor";
 import { fmtPoint, groupCriteria, sumMax } from "./criteria";
 import { RoundAvatar } from "@/components/ui/person-avatar";
-import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { LiveNumber } from "@/components/ui/live-number";
 import { refreshNotifications } from "@/components/ui/use-notifications";
 import "./recruit.css";
 
 // /hr/recruit — 지원자 검토. recruit@ghsnu.com으로 온 지원 메일을 서버가 지원자별로 묶어 둔다(apps/backend/src/hr/lib/recruit.ts).
-// 탭: 지원자(메일·지원서·퀘스트 첨부) / 서류 채점 / 면접 채점 / 설정(기수·비중·평가 항목). 주소의 ?tab=·?a=(지원자)로 연다.
+// 탭: 지원자(메일·지원서·퀘스트 첨부) / 서류 채점 / 면접 채점. 주소의 ?tab=·?a=(지원자)로 연다. 설정은 HR 설정(Settings.tsx)에 있다.
 // 채점·설정은 관리자와 HR팀만, 나머지 학회원은 읽기만 한다.
 
-type Tab = "applicants" | "document" | "interview" | "settings";
+type Tab = "applicants" | "document" | "interview";
 // 서류 채점 탭 안의 보기: 내 문제(배정된 문제를 지원자 전원에게) / 지원자별 / 배정(팀장)
 type DocView = "mine" | "applicants" | "assign";
 // 면접 채점 탭 안의 보기: 타임테이블(일시·면접관) / 지원자별 채점
@@ -92,6 +85,7 @@ export default function Recruit() {
   const session = useSession();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
   const [board, setBoard] = useState<RecruitBoard>();
   const [error, setError] = useState<string>();
   const [cohort, setCohort] = useState<number>();
@@ -105,8 +99,6 @@ export default function Recruit() {
   const interviewView = (params.get("iview") as InterviewView) || "timetable";
   // DA·DS는 따로 뽑으므로 따로 본다(전체/DA/DS). 모든 탭에 같이 걸린다.
   const trackFilter = params.get("track") as RecruitTrack | null;
-  const { confirm, dialog } = useConfirmation();
-  const [purging, setPurging] = useState(false);
 
   function load() {
     if (!token) return;
@@ -152,6 +144,8 @@ export default function Recruit() {
     }
   }
 
+  // 예전 설정 탭 주소는 HR 설정으로.
+  if (params.get("tab") === "settings") return <Navigate to={`/hr/settings${hash === "#invite-mail" ? "?section=invite" : ""}`} replace />;
   if (error)
     return (
       <AppShell role={role} current="recruit">
@@ -166,28 +160,6 @@ export default function Recruit() {
   const allBoard = board;
   const count = (t: RecruitTrack) => allBoard.applicants.filter((a) => a.track === t).length;
   const view: RecruitBoard = trackFilter ? { ...board, applicants: board.applicants.filter((a) => a.track === trackFilter) } : board;
-
-  async function purge() {
-    if (!token) return;
-    const ok = await confirm({
-      title: `${setting.cohort}기 리크루팅 기록을 모두 삭제할까요?`,
-      description: `지원자 ${allBoard.applicants.length}명의 지원 메일, 첨부 파일, 서류·면접 점수, 면접 일정, 최종 결정을 모두 지워요. 되돌릴 수 없어요. 평가 항목·비중 설정은 남겨요.`,
-      okText: "모두 삭제",
-      danger: true,
-    });
-    if (!ok) return;
-    setPurging(true);
-    try {
-      const result = await purgeRecruit(setting.cohort, token);
-      toast.success(`지원자 ${result.applicants}명, 파일 ${result.files}개를 삭제했어요.`);
-      go({ a: null });
-      load();
-    } catch (e) {
-      toast.error(errorText(e, "삭제하지 못했어요."));
-    } finally {
-      setPurging(false);
-    }
-  }
 
   return (
     <AppShell role={role} current="recruit">
@@ -235,7 +207,6 @@ export default function Recruit() {
             <TabsTrigger value="interview">
               면접 채점{board.todo.interviewToday > 0 && <span className="ds-count-badge" title="오늘 내 면접인데 아직 점수를 안 낸 지원자">{board.todo.interviewToday}</span>}
             </TabsTrigger>
-            <TabsTrigger value="settings">설정</TabsTrigger>
           </TabsList>
           {(["applicants", "document", "interview"] as const).map((t) => (
               <TabsContent key={t} value={t}>
@@ -292,29 +263,7 @@ export default function Recruit() {
                 )}
               </TabsContent>
             ))}
-          <TabsContent value="settings">
-            <SettingsPane
-              token={token}
-              setting={setting}
-              canEdit={board.canEditSettings}
-              onSaved={load}
-            />
-            {board.canEditSettings && <InviteMailEditor token={token} />}
-            <InterviewDocs key={setting.interviewScript.length} board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
-            <QuestData board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
-            <DriveLinks board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
-            {board.canPurge && (
-              <section className="recruit-danger">
-                <h3>리크루팅 기록 삭제</h3>
-                <p className="recruit-sub">그 기수의 지원자·메일·파일·점수·면접 일정·결정을 모두 지워요.</p>
-                <Button danger onClick={purge} disabled={purging || !board.applicants.length}>
-                  <Trash2Icon className="size-4" aria-hidden /> {purging ? "삭제 중…" : `${setting.cohort}기 기록 모두 삭제`}
-                </Button>
-              </section>
-            )}
-          </TabsContent>
         </Tabs>
-        {dialog}
       </main>
     </AppShell>
   );
@@ -1170,142 +1119,6 @@ function ScoreForm({
           </Button>
         </div>
       )}
-    </div>
-  );
-}
-
-// ---------- 설정 ----------
-
-
-// 숫자 칸은 글자로 들고 있는다(Number로 바로 바꾸면 지운 칸이 0이 돼 "60"을 치면 "060"이 된다).
-type Draft = {
-  documentWeight: string;
-  interviewCount: string;
-  scorePassCount: string;
-  totalSelect: string;
-  documentCriteria: CriterionDraft[];
-  interviewCriteria: CriterionDraft[];
-};
-const text = (value: number | null) => (value === null ? "" : String(value));
-const toDraft = (s: RecruitSetting): Draft => ({
-  documentWeight: String(s.documentWeight),
-  interviewCount: text(s.interviewCount),
-  scorePassCount: text(s.scorePassCount),
-  totalSelect: text(s.totalSelect),
-  documentCriteria: s.documentCriteria.map(toCriterionDraft),
-  interviewCriteria: s.interviewCriteria.map(toCriterionDraft),
-});
-const toCriterionDraft = (c: RecruitCriterion): CriterionDraft => ({
-  id: c.id,
-  name: c.name,
-  max: String(c.max),
-  track: c.track ?? null,
-  category: c.category ?? "",
-  group: c.group ?? "",
-  rule: c.rule ?? "",
-});
-const count = (value: string) => (value.trim() === "" ? null : Math.round(Number(value)));
-const isInt = (value: string, min: number, max: number) => /^\d+$/.test(value.trim()) && Number(value) >= min && Number(value) <= max;
-
-function NumberField({ label, value, onChange, suffix }: { label: string; value: string; onChange: (v: string) => void; suffix?: string }) {
-  return (
-    <label>
-      {label}
-      <span className="recruit-settings__number">
-        <Input type="text" inputMode="numeric" value={value} onChange={(event) => onChange(event.target.value.replace(/[^0-9]/g, ""))} />
-        {suffix && <span className="recruit-sub">{suffix}</span>}
-      </span>
-    </label>
-  );
-}
-
-function SettingsPane({
-  token,
-  setting,
-  canEdit,
-  onSaved,
-}: {
-  token: string;
-  setting: RecruitSetting;
-  canEdit: boolean;
-  onSaved: () => void;
-}) {
-  const [draft, setDraft] = useState<Draft>(() => toDraft(setting));
-  const [saving, setSaving] = useState(false);
-  useEffect(() => setDraft(toDraft(setting)), [setting]);
-  const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
-  const weightOk = isInt(draft.documentWeight, 0, 100);
-  const interviewWeight = weightOk ? 100 - Number(draft.documentWeight) : null;
-  const criteriaOk = [...draft.documentCriteria, ...draft.interviewCriteria].every((c) => c.name.trim() && Number(c.max) > 0 && Number(c.max) <= 1000);
-
-  async function save() {
-    setSaving(true);
-    try {
-      const criteria = (list: CriterionDraft[]): RecruitCriterion[] => list.map((c) => ({
-          id: c.id,
-          name: c.name.trim(),
-          max: Number(c.max),
-          track: c.track,
-          category: c.category.trim(),
-          group: c.group.trim(),
-          rule: c.rule,
-        }));
-      await saveRecruitSetting(
-        {
-          documentWeight: Number(draft.documentWeight),
-          interviewCount: count(draft.interviewCount),
-          scorePassCount: count(draft.scorePassCount),
-          totalSelect: count(draft.totalSelect),
-          documentCriteria: criteria(draft.documentCriteria),
-          interviewCriteria: criteria(draft.interviewCriteria),
-        },
-        token,
-      );
-      toast.success("모집 설정을 저장했어요.");
-      onSaved();
-    } catch (e) {
-      toast.error(errorText(e, "설정을 저장하지 못했어요."));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="recruit-settings">
-      <div className="recruit-settings__head">
-        <strong>모집 설정</strong>
-        {canEdit && (
-          <Button type="primary" onClick={save} disabled={saving || !weightOk || !criteriaOk}>
-            저장
-          </Button>
-        )}
-      </div>
-      <fieldset disabled={!canEdit} className="recruit-settings__row">
-        <NumberField label="서류 비중" value={draft.documentWeight} onChange={(v) => set({ documentWeight: v })} suffix="%" />
-        <label>
-          면접 비중
-          <span className="recruit-settings__number recruit-settings__auto">{interviewWeight === null ? "–" : `${interviewWeight}%`}</span>
-        </label>
-      </fieldset>
-      <fieldset disabled={!canEdit} className="recruit-settings__row recruit-settings__row--3">
-        <NumberField label="면접 볼 인원 (전형별)" value={draft.interviewCount} onChange={(v) => set({ interviewCount: v })} suffix="명" />
-        <NumberField label="점수로 합격 (전형별 상위)" value={draft.scorePassCount} onChange={(v) => set({ scorePassCount: v })} suffix="명" />
-        <NumberField label="총 선발 (전형별)" value={draft.totalSelect} onChange={(v) => set({ totalSelect: v })} suffix="명" />
-      </fieldset>
-      <CriteriaEditor
-        label="서류"
-        value={draft.documentCriteria}
-        onChange={(documentCriteria) => set({ documentCriteria })}
-        disabled={!canEdit}
-        ruleHint="채점 규칙"
-      />
-      <CriteriaEditor
-        label="면접"
-        value={draft.interviewCriteria}
-        onChange={(interviewCriteria) => set({ interviewCriteria })}
-        disabled={!canEdit}
-        ruleHint="채점 규칙 (예: ~까지 말하면 3점, 재질문으로 보충하면 -1)"
-      />
     </div>
   );
 }

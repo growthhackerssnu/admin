@@ -20,7 +20,7 @@ admin.ghsnu.com의 탭 > 페이지 > 버튼마다 무엇을 하고 누가 쓸 �
    | 회장·부회장 | `president`·`vice_president` | 관리자 화면, NUT 세금 |
    | 총무 | `treasurer` | 관리자 화면, NUT 세금, 재무 쓰기 |
    | 대외협력 팀장·팀원 | `external_lead`·`external_member` | DH 탭. 대협 설정은 팀장만 |
-   | HR 팀장·팀원 | `hr_lead`·`hr_member` | 리크루팅 퀘스트·지원자 검토 쓰기. 지원자 검토 설정·배정·삭제는 팀장만 |
+   | HR 팀장·팀원 | `hr_lead`·`hr_member` | 리크루팅 퀘스트·지원자 검토 쓰기. 지원자 배정과 HR 설정은 팀장만 |
    | PR 팀장·팀원 | `pr_lead`·`pr_member` | 홈페이지 편집·페이지 변경 승인 |
    | 에듀 팀장·팀원 | `edu_lead`·`edu_member` | 팀 전용 화면은 없다 |
 
@@ -39,7 +39,7 @@ admin.ghsnu.com의 탭 > 페이지 > 버튼마다 무엇을 하고 누가 쓸 �
 | 마이페이지 / 관리자 | 관리자에겐 관리자, 다른 사람에겐 마이페이지(회장·부회장·총무는 둘 다) |
 | NUT | 학회비 사용 내역, 예산, 세금, 출석체크 |
 | DH | 프로젝트, 수주 관리, 신규 기업 발굴, 대협 설정 |
-| HR | 그핵드인, 리크루팅 퀘스트, 지원자 검토 |
+| HR | 그핵드인, 리크루팅 퀘스트, 지원자 검토, HR 설정 |
 | PR | 홈페이지(새 창), 홈페이지 편집, 페이지 변경 승인 |
 | 슬랙 백업 | 슬랙 백업 |
 
@@ -98,7 +98,7 @@ admin.ghsnu.com의 탭 > 페이지 > 버튼마다 무엇을 하고 누가 쓸 �
 
 **누가 보나**: 로그인한 모든 회원. 항목은 `packages/ui-shell/src/roleNav.ts`의 `reachableApps`가 정한다.
 - 관리자(admin): 관리자 + 모든 팀 화면. 마이페이지는 없다.
-- 액팅: 마이페이지. 회장·부회장·총무면 관리자도. 팀 화면은 `TEAM_APPS` 직책이 있어야 보인다(수주 관리·신규 기업 발굴: 대외협력 팀장·팀원, 대협 설정: 대외협력 팀장, 홈페이지 편집·페이지 변경 승인: PR 팀장·팀원, NUT 세금: 회장·부회장·총무). 직책·팀이 하나도 없는 액팅(에듀세션 준회원)은 학회비 사용 내역·예산·리크루팅 퀘스트·지원자 검토가 숨는다.
+- 액팅: 마이페이지. 회장·부회장·총무면 관리자도. 팀 화면은 `TEAM_APPS` 직책이 있어야 보인다(수주 관리·신규 기업 발굴: 대외협력 팀장·팀원, 대협 설정: 대외협력 팀장, HR 설정: HR 팀장, 홈페이지 편집·페이지 변경 승인: PR 팀장·팀원, NUT 세금: 회장·부회장·총무). 직책·팀이 하나도 없는 액팅(에듀세션 준회원)은 학회비 사용 내역·예산·리크루팅 퀘스트·지원자 검토가 숨는다.
 - 알럼나이: 마이페이지, 프로젝트, 그핵드인, PR > 홈페이지(ghsnu.com 새 창). 19기 이후면 슬랙 백업도(`/me`의 `slackBackup`).
 - 주소를 직접 쳐서 권한 밖 화면에 오면 `RequireApp`이 "권한이 없어요 / {화면}은(는) {대상}만 볼 수 있어요." 화면과 버튼 "그핵드인으로 가기"를 보여 준다. 데이터는 각 API가 따로 막는다.
 
@@ -123,7 +123,7 @@ admin.ghsnu.com의 탭 > 페이지 > 버튼마다 무엇을 하고 누가 쓸 �
 | 항목 "관리자" | `/admin/members` | 관리자, 회장·부회장·총무 |
 | NUT: "학회비 사용 내역", "예산", "세금", "출석체크" | 각 화면으로 | 위 규칙 |
 | DH: "프로젝트", "수주 관리", "신규 기업 발굴", "대협 설정" | 각 화면으로 | 위 규칙 |
-| HR: "그핵드인", "리크루팅 퀘스트", "지원자 검토" | 각 화면으로 | 위 규칙 |
+| HR: "그핵드인", "리크루팅 퀘스트", "지원자 검토", "HR 설정" | 각 화면으로 | 위 규칙 |
 | PR: "홈페이지", "홈페이지 편집", "페이지 변경 승인" | "홈페이지"는 ghsnu.com을 새 창으로 연다 | 액팅·관리자(편집·승인은 PR 팀) |
 | 항목 "슬랙 백업" | `/slack/backup` | 위 규칙 |
 | 항목 옆 파란 숫자 배지(접으면 점) | `GET /api/v1/me/notifications`. 1분마다, 창으로 돌아올 때, 화면을 옮길 때 다시 읽는다. 학회비 사용 내역(`nut`): 총무·회장단·관리자는 이번 반기 검토·승인 대기 청구서 전부, 다른 액팅은 내가 낸 검토 대기 청구서. 페이지 변경 승인(`sitePublish`): 관리자·PR 팀에게 남이 낸 그핵드인 수정 요청 + 공개 대기 페이지 + 프로젝트 소개 요청. 신규 기업 발굴(`dh`): 관리자는 담당자가 있는 검토·발송 대기 후보 전부, 대외협력 팀은 내게 배정된 것. 지원자 검토(`recruit`): 액팅에게 내게 배정된 서류 채점 + 오늘 내 면접 미채점 | — |
@@ -281,7 +281,7 @@ MCP 도구(읽기 전용): search_people, people_stats, get_company, list_projec
 | `Slack` / `구드` | 하나씩 고른다(Slack은 신입기수 OT 때, 구드는 루키 발표 뒤) |
 | 입력 "Slack 초대 링크", "만료일"(Slack일 때) | Slack에서 만든 링크(최대 30일). 저장해 두고 만료 전까지 다시 채운다 |
 | 명단(체크, "Slack", "구드") | 들어왔는지 보인다. 가입 이메일과 NUT 명단 이메일 중 하나로 들어와 있으면 들어온 것으로 본다(Slack은 둘 다 아니면 하나뿐인 이름으로). 아직 안 들어왔거나 메일을 안 보낸 사람이 골라져 있다 |
-| 링크 "메일 문구 수정" | 지원자 검토 > 설정의 "Slack 초대 메일" |
+| 링크 "메일 문구 수정" | HR 설정의 "Slack 초대 메일" 탭. 관리자와 HR 팀장에게만 보인다 |
 | 버튼 "N명 초대" | `POST /api/v1/admin/workspace-invite`. 안 들어온 사람만. 구드는 공유 폴더 편집자로 추가(초대 메일은 구글이 보낸다), Slack은 초대 링크를 admin@ghsnu.com 메일로 보낸다. 사람마다 결과가 보인다. 들어온 뒤 Slack 그룹은 10분 안에 맞춰진다 |
 
 참고: 비활성화를 되돌리는 `POST /api/v1/admin/members/reactivate`는 있지만, 화면에 비활성 회원이 안 보여 되돌릴 방법이 없다.
@@ -1274,11 +1274,12 @@ Slack 알림의 `승인`·`반려` 버튼도 같은 함수(`reviewProjectRequest
 
 ## HR
 
-사이드바 "HR" 묶음에는 그핵드인, 리크루팅 퀘스트, 지원자 검토 세 화면이 있다(`packages/ui-shell/src/roleNav.ts` APP_GROUPS). `/hr`은 `/hr/directory`로 옮겨진다. `/hr/admin`(예전 승인 큐)은 `/pr/publish?tab=profiles`로 옮겨진다.
+사이드바 "HR" 묶음에는 그핵드인, 리크루팅 퀘스트, 지원자 검토, HR 설정 네 화면이 있다(`packages/ui-shell/src/roleNav.ts` APP_GROUPS). `/hr`은 `/hr/directory`로 옮겨진다. `/hr/admin`(예전 승인 큐)은 `/pr/publish?tab=profiles`로 옮겨진다.
 
 공통 권한 규칙:
 - 그핵드인(`hr`)은 admin·acting·alumni 모두 사이드바에 보이고 들어간다. 백엔드 hr 인증(`apps/backend/src/hr/lib/auth.ts`)도 role을 막지 않는다.
 - 리크루팅 퀘스트(`quest`)와 지원자 검토(`recruit`)는 admin, 그리고 운영팀 직책이 하나라도 있는 acting에게만 보인다(팀은 상관없다). 직책 없는 acting(에듀세션 준회원)과 alumni에게는 숨긴다(`NO_TEAM_HIDDEN`). 라우트는 `RequireApp`으로 막는다.
+- HR 설정(`hrSettings`)은 admin과 HR 팀장에게만 보인다(`TEAM_APPS`).
 
 ---
 
@@ -1454,8 +1455,7 @@ recruit@ghsnu.com으로 온 지원 메일을 지원자별로 묶어 두고, 서�
 - 사이드바·화면: admin, 운영팀 직책이 있는 acting(`RequireApp app="recruit"`). HR팀이 아니어도 직책만 있으면 들어가서 지원자 메일·첨부·점수를 읽는다.
 - 읽기 `GET /api/v1/recruit`, `GET /recruit/applicants/:id`: alumni만 막는다(`requireRecruitAccess` = `requireQuestAccess`).
 - 채점·메일 가져오기: admin과 HR 팀장·팀원(`requireRecruitEditor`). 화면은 `board.canEdit`.
-- 설정·배정·면접 일정·최종 의견·AI 가채점·자료 올리기: admin과 HR 팀장(`requireRecruitSettingsEditor`). 화면은 `board.canEditSettings`.
-- 기록 전체 삭제: admin과 HR 팀장(`canPurgeRecruit`). 화면은 `board.canPurge`.
+- 배정·면접 일정·최종 의견·AI 가채점: admin과 HR 팀장(`requireRecruitSettingsEditor`). 화면은 `board.canEditSettings`.
 
 
 **머리 줄과 탭**
@@ -1465,7 +1465,7 @@ recruit@ghsnu.com으로 온 지원 메일을 지원자별로 묶어 두고, 서�
 | "전체 N" / "DA N" / "DS N" | 모든 탭의 지원자를 전형으로 거른다. | 모두 |
 | 기수 고르기 | 기수가 둘 이상일 때 보인다. `GET /api/v1/recruit?cohort=N`. | 모두 |
 | "메일 가져오기"(상자 없는 글자 버튼) | `POST /api/v1/recruit/sync`. 10분 주기를 기다리지 않고 지금 메일을 가져온다. "새 지원 메일 N통을 가져왔어요." | HR팀·admin |
-| 탭 "지원자" / "서류 채점"(내가 덜 매긴 지원자 수 배지) / "면접 채점"(오늘 내 면접인데 점수를 안 낸 수 배지) / "설정" | 탭을 바꾼다. | 모두 |
+| 탭 "지원자" / "서류 채점"(내가 덜 매긴 지원자 수 배지) / "면접 채점"(오늘 내 면접인데 점수를 안 낸 수 배지) | 탭을 바꾼다. | 모두 |
 
 **지원자 탭: 한눈에 보기**
 
@@ -1516,30 +1516,31 @@ recruit@ghsnu.com으로 온 지원 메일을 지원자별로 묶어 두고, 서�
 | 파일 탭(PDF → 노트북 → 나머지 순, zip은 서버가 풀어 둔 파일로) | PDF는 그대로, 그림·텍스트(앞부분만)는 바로 보여 준다. 미리 볼 수 없는 형식은 "내려받기". | 모두 |
 | "면접 대본" 탭 | 면접 단계에서 맨 앞에 열린다. 맨 위에 지원자 이름을 보여 준다. 면접 단계에서는 "면접 자료" 파일도 같이 나온다. | 모두 |
 | 받기 아이콘 "이 파일 받기" | 지금 파일을 내려받는다. | 모두 |
-| 노트북 "이 노트북 실행해 보기" → "모두 실행", 칸마다 실행(Shift+Enter), 코드 칸 고치기 | 브라우저 안 Pyodide(파이썬 WASM, jsdelivr CDN)로 돌린다. 지원자 코드는 sandbox iframe 안에서만 돈다. 설정의 퀘스트 데이터(CSV 등)를 작업 폴더에 내려 두고, `!pip`·`%` 줄은 뺀다. 결과는 화면에만 남고 저장하지 않는다. | 모두 |
+| 노트북 "이 노트북 실행해 보기" → "모두 실행", 칸마다 실행(Shift+Enter), 코드 칸 고치기 | 브라우저 안 Pyodide(파이썬 WASM, jsdelivr CDN)로 돌린다. 지원자 코드는 sandbox iframe 안에서만 돈다. HR 설정의 퀘스트 데이터(CSV 등)를 작업 폴더에 내려 두고, `!pip`·`%` 줄은 뺀다. 결과는 화면에만 남고 저장하지 않는다. | 모두 |
 | 오른쪽 채점 패널 "서류" / "면접" 전환 | 위 점수 폼과 같다. | 채점 권한이 있는 사람 |
-
-**설정 탭**
-
-| 요소 | 하는 일 | 누가 쓸 수 있나 |
-|---|---|---|
-| 모집 설정: "서류 비중"(면접 비중은 자동), "면접 볼 인원 (전형별)", "점수로 합격 (전형별 상위)", "총 선발 (전형별)" | 권한이 없으면 읽기 전용. | 보기는 모두 |
-| 서류·면접 평가 항목: "대분류"·"중분류"·"항목" 추가, 전형(공통·DA·DS), 배점, "규칙", "항목 지우기" | 트랙별 총점(DA N점 · DS N점)이 보인다. | HR 팀장·admin |
-| "저장" | `PUT /api/v1/recruit/settings`. | HR 팀장·admin |
-| "Slack 초대 메일" 제목·본문, 자리 버튼(`{{이름}}` `{{기수}}` `{{초대 링크}}` `{{만료일}}`), "저장" | `PUT /api/v1/admin/workspace-invite/mail`. 본문에 `{{초대 링크}}`가 있어야 한다 | HR 팀장·admin |
-| 면접 대본·자료: "파일 올리기" | `POST /api/v1/recruit/interview-docs`. .docx는 대본(마크다운으로 바꿔 덮어씀), 그 밖의 파일은 면접 자료로 더한다. | HR 팀장·admin |
-| "직접 고치기" → "대본 저장" / "닫기" | `PUT /api/v1/recruit/interview-docs`. | HR 팀장·admin |
-| 면접 자료 옆 지우기 | `DELETE /api/v1/recruit/interview-docs`. | HR 팀장·admin |
-| 퀘스트 데이터: 전형(공통·DA·DS), "파일 올리기", 지우기 | `POST`·`DELETE /api/v1/recruit/quest-data`. 노트북 실행에 쓴다. | HR 팀장·admin |
-| 드라이브 연결: "면접 대본", "학회원 면접 불가 시간", "지원자 지인 체크", "지원자 면접 가능 시간"마다 "드라이브 링크 붙여 넣기" → "연결", "지금 가져오기", "연결 끊기" | `PUT /api/v1/recruit/drive-links`(붙이기·떼기), `POST /api/v1/recruit/drive-links`(지금 가져오기). 가져오면 "N건 넣었어요. 못 찾은 이름: …". | HR 팀장·admin |
-| 리크루팅 기록 삭제: "N기 기록 모두 삭제" | 확인 창("모두 삭제") 뒤 `POST /api/v1/recruit/purge`. 지원자·메일·첨부·점수·면접 일정·결정을 지우고 평가 항목·비중은 남긴다. | HR 팀장·admin |
-
-참고: `hr/lib/recruit.ts`의 주석은 기록 삭제를 "HR 팀장만(관리자 계정도 안 된다)"이라고 하지만, 코드(`canPurgeRecruit`)와 화면은 admin도 허용한다. 주석이 낡았다.
 
 **자동 처리**
 - 10분마다 admin@ 메일함에서 recruit@ 앞 지원 메일을 가져와 지원자별로 묶는다. 본문은 DB, 첨부는 비공개 버킷 hr-recruit-files에 복사한다(Inngest `hr-recruit-mail`).
 - 매일 09:00 KST에 그날 면접이 있는 면접관에게 면접 시각과 지원자 링크를 슬랙 DM으로 보낸다(`hr-interview-brief-daily`).
 - AI 가채점은 Inngest로 뒤에서 돈다(`apps/backend/app/api/inngest/route.ts`).
+
+### HR 설정 — `/hr/settings`
+
+신입 모집에 쓰는 기준과 자료를 정한다(`apps/frontend/src/recruit/Settings.tsx`). 탭은 주소의 `?section=`에 남고, 기본은 모집 설정이다. 탭을 옮겨도 쓰던 내용이 남고, "저장"은 그 탭의 내용만 저장한다. 예전 주소 `/hr/recruit?tab=settings`는 여기로 옮긴다.
+
+**누가 보나**: admin과 HR 팀장(`RequireApp app="hrSettings"`). 백엔드도 같다(`requireRecruitSettingsEditor`·`canPurgeRecruit`). 저장은 늘 지금 모집하는 기수(운영 기수 + 1)에 들어간다.
+
+| 탭 | 요소 | 하는 일 |
+|---|---|---|
+| 모집 설정(`recruiting`) | "서류 비중"(면접 비중은 자동), "면접 볼 인원 (전형별)", "점수로 합격 (전형별 상위)", "총 선발 (전형별)", "저장" | `PUT /api/v1/recruit/settings` |
+| 서류 평가 항목(`document`), 면접 평가 항목(`interview`) | "대분류"·"중분류"·"항목" 추가, 전형(공통·DA·DS), 배점, "규칙", "항목 지우기", "저장" | 트랙별 총점(DA N점, DS N점)이 보인다. 같은 API |
+| 면접 대본·자료(`script`) | "파일 올리기", "직접 고치기" → "대본 저장" / "닫기", 지우기 | `POST`·`PUT`·`DELETE /api/v1/recruit/interview-docs`. .docx는 대본(마크다운으로 바꿔 덮어씀), 그 밖의 파일은 면접 자료로 더한다 |
+| 퀘스트 데이터(`quest`) | 전형(공통·DA·DS), "파일 올리기", 지우기 | `POST`·`DELETE /api/v1/recruit/quest-data`. 노트북 실행에 쓴다 |
+| 드라이브 연결(`drive`) | "면접 대본", "학회원 면접 불가 시간", "지원자 지인 체크", "지원자 면접 가능 시간"마다 "드라이브 링크 붙여 넣기" → "연결", "지금 가져오기", "연결 끊기" | `PUT /api/v1/recruit/drive-links`(붙이기·떼기), `POST`(지금 가져오기). 가져오면 "N건 넣었어요. 못 찾은 이름: …" |
+| Slack 초대 메일(`invite`) | 제목·본문, 자리 버튼(`{{이름}}` `{{기수}}` `{{초대 링크}}` `{{만료일}}`), "저장" | `PUT /api/v1/admin/workspace-invite/mail`. 본문에 `{{초대 링크}}`가 있어야 한다 |
+| 기록 삭제(`purge`) | 기수 고르기, 그 기수 지원자 수, "기록 모두 삭제" | 확인 창("모두 삭제") 뒤 `POST /api/v1/recruit/purge`. 지원자·메일·첨부·점수·면접 일정·결정을 지우고 평가 항목·비중은 남긴다 |
+
+참고: `hr/lib/recruit.ts`의 주석은 기록 삭제를 "HR 팀장만(관리자 계정도 안 된다)"이라고 하지만, 코드(`canPurgeRecruit`)와 화면은 admin도 허용한다. 주석이 낡았다.
 
 ## 알려진 불일치
 

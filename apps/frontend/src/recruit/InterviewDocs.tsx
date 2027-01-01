@@ -15,7 +15,7 @@ import {
   type RecruitBoard,
 } from "../hr/lib/api";
 
-// 설정 > 면접 대본·자료. 대본 .docx를 올리면 마크다운으로 바꿔 넣고(직접 고칠 수도 있다), 면접문제 PDF 같은 자료는 목록에 더한다.
+// HR 설정 > 면접 대본·자료. 대본 .docx를 올리면 마크다운으로 바꿔 넣고(직접 고칠 수도 있다), 면접문제 PDF 같은 자료는 목록에 더한다.
 // 면접관은 면접 채점 화면("열어서 채점")의 왼쪽 탭에서 대본·자료를 채점표와 나란히 본다.
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.message : fallback);
@@ -46,7 +46,6 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
   return (
     <section className="idocs">
       <div className="idocs__head">
-        <h3>면접 대본·자료</h3>
         {canEdit && (
           <>
             <input ref={input} type="file" accept=".docx,.pdf,.png,.jpg,.jpeg" multiple hidden onChange={(e) => void upload(e.target.files)} />
@@ -120,7 +119,7 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
   );
 }
 
-/** 설정 > 퀘스트 데이터: 지원자 노트북을 화면에서 돌려 볼 때 쓰는 CSV 등(배포한 그대로). 공통/DA/DS. */
+/** HR 설정 > 퀘스트 데이터: 지원자 노트북을 화면에서 돌려 볼 때 쓰는 CSV 등(배포한 그대로). 공통/DA/DS. */
 export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBoard; token: string; canEdit: boolean; onSaved: () => void }) {
   const [track, setTrack] = useState<"" | "DA" | "DS">("");
   const [busy, setBusy] = useState(false);
@@ -142,7 +141,6 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
   return (
     <section className="idocs">
       <div className="idocs__head">
-        <h3>퀘스트 데이터</h3>
         {canEdit && (
           <span className="idocs__actions">
             <Select value={track || "common"} onValueChange={(v) => setTrack(v === "common" ? "" : (v as "DA" | "DS"))}>

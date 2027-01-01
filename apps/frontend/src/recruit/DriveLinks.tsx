@@ -5,7 +5,7 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { ApiClientError, saveRecruitDriveLink, syncRecruitDriveLink, type RecruitBoard, type RecruitDriveKey } from "../hr/lib/api";
 
-// 설정 > 드라이브 연결. 면접 대본 문서와 구글폼 응답 시트를 붙여 두고 "지금 가져오기"로 읽는다.
+// HR 설정 > 드라이브 연결. 면접 대본 문서와 구글폼 응답 시트를 붙여 두고 "지금 가져오기"로 읽는다.
 // 서비스 계정이 파일을 볼 수 있어야 한다(그룹 드라이브 HR 폴더에 두거나 보기 권한 공유).
 
 const ROWS: { key: RecruitDriveKey; label: string }[] = [
@@ -35,9 +35,6 @@ export function DriveLinks({ board, token, canEdit, onSaved }: { board: RecruitB
 
   return (
     <section className="idocs">
-      <div className="idocs__head">
-        <h3>드라이브 연결</h3>
-      </div>
       <ul className="dl">
         {ROWS.map((r) => {
           const link = links[r.key];

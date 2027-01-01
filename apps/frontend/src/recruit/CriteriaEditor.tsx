@@ -65,13 +65,9 @@ export function CriteriaEditor({
   };
 
   return (
-    <fieldset className="crit" disabled={disabled}>
-      <legend className="crit__legend">
-        {label} 평가 항목
-        <span className="recruit-sub">
-          {" "}
-          DA {fmtPoint(total(value, "DA"))}점 · DS {fmtPoint(total(value, "DS"))}점
-        </span>
+    <fieldset className="crit" disabled={disabled} aria-label={`${label} 평가 항목`}>
+      <legend className="crit__legend recruit-sub">
+        DA {fmtPoint(total(value, "DA"))}점, DS {fmtPoint(total(value, "DS"))}점
       </legend>
       {t.map((cat) => {
         const catItems = cat.groups.flatMap((g) => g.items);

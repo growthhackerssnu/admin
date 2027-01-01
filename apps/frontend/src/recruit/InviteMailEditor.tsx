@@ -45,9 +45,8 @@ export function InviteMailEditor({ token }: { token: string }) {
   };
 
   return (
-    <section className="recruit-settings" aria-label="Slack 초대 메일" id="invite-mail">
+    <section className="recruit-settings" aria-label="Slack 초대 메일">
       <div className="recruit-settings__head">
-        <strong>Slack 초대 메일</strong>
         <Button type="primary" onClick={() => void save()} loading={saving} disabled={!dirty || !draft.subject.trim() || !draft.body.trim()}>
           저장
         </Button>

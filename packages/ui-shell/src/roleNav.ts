@@ -20,6 +20,7 @@ export type AppKey =
   | "hr"
   | "quest"
   | "recruit"
+  | "hrSettings"
   | "projects"
   | "nut"
   | "nutBudget"
@@ -49,6 +50,7 @@ export const APP_PATH: Record<AppKey, string> = {
   hr: "/hr/directory",
   quest: "/hr/quests",
   recruit: "/hr/recruit",
+  hrSettings: "/hr/settings",
   projects: "/dh/projects",
   nut: "/nut/overview",
   nutBudget: "/nut/budget",
@@ -71,6 +73,7 @@ export const APP_LABEL: Record<AppKey, string> = {
   hr: "그핵드인",
   quest: "리크루팅 퀘스트",
   recruit: "지원자 검토",
+  hrSettings: "HR 설정",
   projects: "프로젝트",
   nut: "학회비 사용 내역",
   nutBudget: "예산",
@@ -94,7 +97,7 @@ export const APP_GROUPS: ReadonlyArray<{ key: string; label: string; apps: reado
   { key: "nut", label: "NUT", apps: ["nut", "nutBudget", "nutTax", "attendance"] },
   // 자동 제외된 기업은 대협 설정 안으로 옮겼다(사이드바에는 없다).
   { key: "partnership", label: "DH", apps: ["projects", "dhSales", "dh", "dhSettings"] },
-  { key: "hr", label: "HR", apps: ["hr", "quest", "recruit"] },
+  { key: "hr", label: "HR", apps: ["hr", "quest", "recruit", "hrSettings"] },
   { key: "pr", label: "PR", apps: ["siteView", "site", "sitePublish"] },
   { key: "slack", label: "슬랙 백업", apps: ["slack"] },
 ];
@@ -129,6 +132,7 @@ const ACTING_APPS: AppKey[] = [
   "hr",
   "quest",
   "recruit",
+  "hrSettings",
   "siteView",
   "site",
   "sitePublish",
@@ -160,6 +164,8 @@ export const TEAM_APPS: Partial<Record<AppKey, readonly OpsRole[]>> = {
   dhExcluded: ["external_lead", "external_member"],
   // 대협 설정은 고칠 수 있는 사람(관리자·대외협력 팀장)에게만 보인다. 팀원에게는 탭 자체를 숨긴다.
   dhSettings: ["external_lead"],
+  // HR 설정도 같다(관리자·HR 팀장. 백엔드 hr/lib/recruit.ts canEditRecruitSettings).
+  hrSettings: ["hr_lead"],
   site: ["pr_lead", "pr_member"],
   sitePublish: ["pr_lead", "pr_member"],
   approvals: ["pr_lead", "pr_member"],
@@ -172,7 +178,8 @@ export function appAudience(app: AppKey): string {
   const roles = TEAM_APPS[app];
   if (!roles) return app === "admin" ? "관리자·회장단" : "활동 중인 학회원";
   if (roles.includes("treasurer")) return "회장단·총무";
-  return roles[0]!.startsWith("external") ? "대외협력팀" : roles[0]!.startsWith("pr") ? "PR팀" : "HR팀";
+  const team = roles[0]!.startsWith("external") ? "대외협력" : roles[0]!.startsWith("pr") ? "PR" : "HR";
+  return roles.every((r) => r.endsWith("_lead")) ? `관리자와 ${team} 팀장` : `${team}팀`;
 }
 
 /**
