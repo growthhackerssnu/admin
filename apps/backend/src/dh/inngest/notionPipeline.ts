@@ -31,6 +31,7 @@ export const syncNotionPipelineCron = inngest.createFunction(
       engagementsLinked: s.engagementsLinked,
       engagementsUpdated: s.engagementsUpdated,
       notionUpdates: s.notionUpdates,
+      engagementsMerged: s.engagementsMerged,
       errors: s.errors,
     };
   },
