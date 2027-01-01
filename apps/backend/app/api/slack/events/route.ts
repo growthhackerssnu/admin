@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { recordArrival, recordRollCall, type Person } from "@/nut/lib/attendance";
+import { recordArrival, recordRollCall } from "@/nut/lib/attendance";
 import { createClaim, findRefundAccount, periodIdOn } from "@/nut/lib/financeRepository";
 import { type PayMethod } from "@/nut/lib/payMethod";
-import { normalizeName } from "@/portal/lib/normalize";
-import { resolvePerson } from "@/nut/lib/people";
+import { attendeeOfSlack, personOfSlack } from "@/nut/lib/slackPerson";
 
 // Slack 앱 "GH NUT"(A0C802VMHK2)의 Events API 수신점. 워크플로 단계 세 개를 처리한다:
 //   register_nut_claim      — 청구서 워크플로의 양식 답변으로 NUT 청구서를 만든다.
@@ -119,27 +117,8 @@ type RollCallInputs = {
 };
 type ArrivalInputs = { user?: string; minutes?: number | string };
 
-// 출석 기록의 이름은 환급 계좌 명단(= 학회원 명단)의 이름, 없으면 Slack 이름에서 공백을 뺀 것.
-// Slack 사용자 → 그핵드인 명단의 사람. 이메일이 가입한 회원이면 그 회원의 프로필, 아니면 Slack 이름으로
-// 명단에서 찾는다(동명이인은 그날 반기의 기수). 못 찾으면 id 없이 공백을 뺀 Slack 이름.
-async function slackPerson(userId: string, token: string, date: string) {
-  const info = await slack("users.info", token, { user: userId });
-  const email: string | null = info?.user?.profile?.email?.toLowerCase() ?? null;
-  const member = email ? await prisma.member.findUnique({ where: { email } }) : null;
-  const slackName: string | undefined =
-    member?.displayName ?? info?.user?.profile?.real_name ?? info?.user?.real_name ?? info?.user?.profile?.display_name;
-  const claimed = member ? await prisma.peopleDirectory.findUnique({ where: { claimedByMemberId: member.id }, select: { id: true, name: true } }) : null;
-  if (claimed) return { id: claimed.id, name: claimed.name, email, member };
-  const name = slackName ? normalizeName(slackName) : null;
-  const found = await resolvePerson({ name }, date);
-  const listed = found.id ? await prisma.peopleDirectory.findUnique({ where: { id: found.id }, select: { name: true } }) : null;
-  return { id: found.id, name: listed?.name ?? name, email, member };
-}
-
-async function personOf(userId: string, token: string): Promise<Person> {
-  const person = await slackPerson(userId, token, todayInSeoul());
-  return { id: person.id, name: person.name ?? userId, email: person.email };
-}
+const slackPerson = async (userId: string, token: string, date: string) => personOfSlack((await slack("users.info", token, { user: userId })).user, date);
+const personOf = async (userId: string, token: string) => attendeeOfSlack(userId, (await slack("users.info", token, { user: userId })).user, todayInSeoul());
 
 // 워크플로가 도는 날(한국 시간)이 출석 날짜다.
 const todayInSeoul = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);

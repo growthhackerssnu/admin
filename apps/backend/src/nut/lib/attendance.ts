@@ -225,7 +225,7 @@ export function latestOpened(current: Quarter, ends: QuarterEnds): Quarter {
 }
 
 // 한국 시간 오늘.
-const todayKst = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+export const todayKst = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 // 고른 쿼터(없거나 형식이 틀리면 지금 쿼터).
 export const quarterOrCurrent = (key: string | null | undefined, ends: QuarterEnds = {}) =>

@@ -25,7 +25,7 @@ const TEAM_GROUPS: Record<string, readonly OpsRole[]> = {
   // 운영진: 교육팀장은 들어가지 않는다(노션 "운영진" 보기와 같다).
   staff: ["president", "vice_president", "treasurer", "external_lead", "hr_lead", "pr_lead"],
 };
-const ALL_GROUP = "gh";
+export const ALL_GROUP = "gh";
 const PM_GROUP = "pm";
 const cohortHandle = (cohort: number) => `gh-${cohort}`;
 const isReserved = (handle: string) => handle in TEAM_GROUPS || handle === ALL_GROUP || /^gh-\d+$/.test(handle) || ["here", "channel", "everyone", PM_GROUP].includes(handle);
@@ -81,6 +81,13 @@ export function matchSlackUsers(members: GroupMember[], users: SlackUser[]): Map
   return out;
 }
 
+/** 기업의 그룹. 이름(한글 기업명)으로 먼저 찾는다: 볼라는 영문명이 Vola여도 @volla. */
+export function findProjectGroup<T extends { handle: string; name: string }>(groups: T[], company: string, nameEn: string | null): T | undefined {
+  const own = groups.filter((g) => !isReserved(g.handle));
+  const handle = groupHandle(nameEn ?? "");
+  return own.find((g) => g.name === company) ?? (handle ? own.find((g) => g.handle === handle) : undefined);
+}
+
 /** 지금 그룹과 명단을 비교해 바꿀 것만. quarter: 이번 분기(연*4+분기) */
 export function planGroups(groups: SlackGroup[], members: GroupMember[], slackIds: Map<string, string>, projects: ProjectGroup[], quarter: number): GroupChange[] {
   const changes: GroupChange[] = [];
@@ -129,12 +136,10 @@ export function planGroups(groups: SlackGroup[], members: GroupMember[], slackId
   }
   for (const { company, nameEn, personIds } of byCompany.values()) {
     const wanted = idsOfPeople(personIds);
-    // 이미 있는 그룹은 이름(한글 기업명)으로 먼저 찾는다: 볼라는 영문명이 Vola여도 @volla.
     const handle = groupHandle(nameEn ?? "");
-    const group = groups.find((g) => !isReserved(g.handle) && g.name === company) ?? (handle ? byHandle(handle) : undefined);
-    if (group) {
-      if (!isReserved(group.handle)) update(group, wanted, true);
-    } else if (handle && !isReserved(handle) && !changes.some((c) => c.handle === handle)) create(handle, company, wanted);
+    const group = findProjectGroup(groups, company, nameEn);
+    if (group) update(group, wanted, true);
+    else if (handle && !isReserved(handle) && !changes.some((c) => c.handle === handle)) create(handle, company, wanted);
   }
   return changes;
 }

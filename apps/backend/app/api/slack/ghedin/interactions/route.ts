@@ -15,6 +15,7 @@ import {
   verifySlackSignature,
 } from "@/hr/lib/slack";
 import { prisma } from "@/lib/prisma";
+import { LATE_ACTION, LATE_VIEW, ROLL_CALL_ACTION, ROLL_CALL_VIEW, openLate, openRollCall, submitLate, submitRollCall, type FormValues } from "@/nut/lib/rollCallSlack";
 import { requireProjectReviewer, reviewProjectRequest } from "@/pr/projectRequests";
 import {
   PROJECT_APPROVE_ACTION,
@@ -26,7 +27,8 @@ import {
   projectResolvedMessage,
 } from "@/pr/projectRequestSlack";
 
-// 그핵드인 Slack 앱(slack-app-ghedin)의 Interactivity 수신점. 프로필 수정 요청 알림의 버튼을 처리한다
+// 그핵드인 Slack 앱(slack-app-ghedin)의 Interactivity 수신점. 프로필 수정 요청 알림의 버튼을 처리한다.
+// 출석체크(올리기·지각했어용)도 여기로 온다(src/nut/lib/rollCallSlack.ts).
 // (프로젝트 공개 소개 요청 알림도 같은 모양으로 아래 project* 함수가 처리한다 — src/pr/projectRequestSlack.ts):
 //   승인 → 확인 창을 거쳐 바로 approveEditRequest(Notion 반영)
 //   반려 → 사유 모달을 열고, 제출되면 rejectEditRequest
@@ -44,9 +46,10 @@ type Payload = {
   container?: { channel_id?: string; message_ts?: string };
   actions?: { action_id: string; value?: string }[];
   view?: {
+    id: string;
     callback_id: string;
     private_metadata: string;
-    state: { values: Record<string, Record<string, { value?: string | null }>> };
+    state: { values: FormValues };
   };
 };
 
@@ -220,8 +223,19 @@ export async function POST(req: Request) {
   if (payload.type === "view_submission" && payload.view?.callback_id === REJECT_VIEW) return submitReject(payload);
   if (payload.type === "view_submission" && payload.view?.callback_id === PROJECT_REJECT_VIEW) return submitProjectReject(payload);
 
+  if (payload.type === "view_submission" && payload.view?.callback_id === ROLL_CALL_VIEW) return NextResponse.json(await submitRollCall(payload.view, payload.user.id));
+  if (payload.type === "view_submission" && payload.view?.callback_id === LATE_VIEW) return NextResponse.json(await submitLate(payload.view, payload.user.id));
+
   const action = payload.type === "block_actions" ? payload.actions?.[0] : undefined;
-  if (action?.value) {
+  if (action?.action_id === ROLL_CALL_ACTION || action?.action_id === LATE_ACTION) {
+    try {
+      if (action.action_id === LATE_ACTION) await openLate(payload.trigger_id!, action.value ?? "");
+      else await openRollCall(payload.trigger_id!, payload.user.id, payload.container?.channel_id ?? "");
+    } catch (error) {
+      if (!(error instanceof ApiError)) console.error("[slack:ghedin] roll call failed", error);
+      await ephemeral(payload.response_url, `:warning: ${error instanceof ApiError ? error.message : "출석체크를 열지 못했습니다. 다시 눌러 주세요."}`);
+    }
+  } else if (action?.value) {
     const ref = { editRequestId: action.value, channel: payload.container?.channel_id, ts: payload.container?.message_ts };
     if (action.action_id === APPROVE_ACTION) await approve(payload, ref);
     if (action.action_id === REJECT_ACTION) await openRejectModal(payload, ref);
