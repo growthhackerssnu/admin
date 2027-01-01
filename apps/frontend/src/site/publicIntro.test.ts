@@ -62,15 +62,26 @@ describe("공개 소개 양식 변환", () => {
     expect(withTemplate(toSections([{ type: "heading", text: "프로젝트 소개" }, { type: "text", text: "" }])).map((s) => s.title)).toEqual(
       ["프로젝트 소개", "로드맵", "진행 프로세스", "성과 및 인사이트", "PM 소회"],
     );
-    // 내용 있는 옛 소개에도 로드맵(선택)은 늘 프로젝트 소개 다음에 빈 칸으로 깔린다
+    // 내용 있는 옛 소개에도 로드맵(선택)과 빠진 필수 구역(성과)은 제자리에 빈 칸으로 깔린다
     const filled = (t: string) => ({ title: t, body: "내용" });
     expect(withTemplate([filled("프로젝트 소개"), filled("진행 프로세스"), filled("PM 소회")]).map((s) => s.title)).toEqual([
       "프로젝트 소개",
       "로드맵",
       "진행 프로세스",
+      "성과 및 인사이트",
       "PM 소회",
     ]);
-    expect(introProblems([""], withTemplate([]))).toHaveLength(5); // 한 줄 제목·필수 구역 셋·세부 목표
+    expect(introProblems([""], withTemplate([]))).toHaveLength(6); // 한 줄 제목·필수 구역 넷·세부 목표
+  });
+
+  it("성과 및 인사이트는 필수다. 옛 소개의 '프로젝트별 성과'도 성과로 친다", () => {
+    const missing = '"성과 및 인사이트" 구역을 채워 주세요.';
+    const old = [{ title: "프로젝트 소개", body: "가" }, { title: "진행 프로세스", body: "나" }, { title: "PM 소회", body: "다" }];
+    expect(withTemplate(old).map((s) => s.title)).toEqual(["프로젝트 소개", "로드맵", "진행 프로세스", "성과 및 인사이트", "PM 소회"]);
+    expect(introProblems(["제목"], withTemplate(old))).toContain(missing);
+    const perProject = [...old, { title: "프로젝트별 성과", body: "- 결과" }];
+    expect(withTemplate(perProject).map((s) => s.title)).not.toContain("성과 및 인사이트");
+    expect(introProblems(["제목"], perProject)).not.toContain(missing);
   });
 
   it("목록 이름", () => {
@@ -220,6 +231,7 @@ describe("splitSection / joinSection", () => {
     const base = [
       { title: "프로젝트 소개", body: "소개\n\n**세부 목표:**\n\n**1. 목표**" },
       { title: "진행 프로세스", body: "과정" },
+      { title: "성과 및 인사이트", body: "결과" },
     ];
     expect(introProblems(["제목"], [...base, { title: "PM 소회", body: "> 질문\n\n답\n\n> 빈 질문" }])).toContain(
       '"PM 소회"에 답을 안 쓴 질문이 있어요.',
@@ -264,6 +276,7 @@ describe("syncProcess: 진행 프로세스가 세부 목표를 따라간다", ()
   it("세부 목표가 비면 승인 요청 전에 걸린다", () => {
     const rest = [
       { title: "진행 프로세스", body: "과정" },
+      { title: "성과 및 인사이트", body: "결과" },
       { title: "PM 소회", body: "> 질문\n\n답" },
     ];
     expect(introProblems(["제목"], [{ title: "프로젝트 소개", body: "소개만" }, ...rest])).toContain(
