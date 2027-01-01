@@ -25,6 +25,7 @@ import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
 import { OperatingCohortButton } from "../components/OperatingCohort";
 import { InviteMembersButton } from "../components/InviteMembers";
+import { WorkspaceInviteButton } from "../components/WorkspaceInvite";
 import { MemberActivityDialog } from "../components/MemberActivityDialog";
 import {
   ApiClientError,
@@ -848,6 +849,7 @@ export function AdminMembers() {
           actions={
             <div className="flex flex-wrap gap-2">
               <InviteMembersButton onDone={() => void load()} />
+              <WorkspaceInviteButton />
               {token && <OperatingCohortButton token={token} cohorts={actingCohorts} />}
               <Button danger disabled={busy || actingCohorts.length === 0} onClick={() => setAlumniCohort(actingCohorts[0])}>
                 기수 졸업
@@ -1024,7 +1026,7 @@ export function AdminMembers() {
                     <TriangleAlertIcon />
                     <AlertTitle className="line-clamp-none">운영팀 직책·팀원은 모두 지워져요(노션 이력은 그대로).</AlertTitle>
                     <AlertDescription>
-                      Slack 팀 그룹에서도 빠지고, 홈페이지 회장단·직책과 대협 메일 발신자가 다음 기수로 바뀌어요.
+                      Slack 팀 그룹에서도 빠지고, 홈페이지 회장단·직책이 다음 기수로 바뀌어요.
                     </AlertDescription>
                   </Alert>
                 </>

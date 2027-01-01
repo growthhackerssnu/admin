@@ -1,0 +1,73 @@
+.ws-invite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+  min-width: 0;
+}
+.ws-invite__form {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) 148px;
+  gap: var(--ds-space-3);
+}
+.ws-invite__list {
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+}
+.ws-invite__list li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 112px 88px;
+  gap: var(--ds-space-3);
+  align-items: center;
+  padding: var(--ds-space-2) var(--ds-space-1);
+  font-size: var(--ds-type-body-2);
+}
+.ws-invite__list li + li {
+  border-top: 0.5px solid var(--ds-gray-300);
+}
+.ws-invite__list li > :nth-child(n + 3) {
+  justify-self: start;
+}
+.ws-invite__list .ws-invite__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--background);
+  font-size: var(--ds-type-caption);
+  font-weight: 600;
+  color: var(--ds-gray-600);
+}
+.ws-invite__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--ds-space-2);
+  min-width: 0;
+}
+.ws-invite__who > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--ds-type-caption);
+  color: var(--ds-gray-600);
+}
+.ws-invite__mail {
+  margin-right: auto;
+  align-self: center;
+  font-size: var(--ds-type-body-2);
+  color: var(--ds-gray-600);
+}
+.ws-invite__mail:hover {
+  text-decoration: underline;
+}
+@media (max-width: 560px) {
+  .ws-invite__form {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  .ws-invite__form > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .ws-invite__list li {
+    grid-template-columns: 20px minmax(0, 1fr) auto auto;
+    gap: var(--ds-space-2);
+  }
+}

@@ -43,6 +43,7 @@ import { AssignPane, MyQuestions } from "./GradeByQuestion";
 import { reviewFiles as reviewFilesFlat, ReviewWorkspace, runFilesFor, type RecruitFile } from "./ReviewWorkspace";
 import { InterviewBoard } from "./InterviewBoard";
 import { AvailabilityPane } from "./Availability";
+import { InviteMailEditor } from "./InviteMailEditor";
 import { InterviewDocs, QuestData } from "./InterviewDocs";
 import { DriveLinks } from "./DriveLinks";
 import { CriteriaEditor, type CriterionDraft } from "./CriteriaEditor";
@@ -298,6 +299,7 @@ export default function Recruit() {
               canEdit={board.canEditSettings}
               onSaved={load}
             />
+            {board.canEditSettings && <InviteMailEditor token={token} />}
             <InterviewDocs key={setting.interviewScript.length} board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
             <QuestData board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />
             <DriveLinks board={board} token={token} canEdit={board.canEditSettings} onSaved={load} />

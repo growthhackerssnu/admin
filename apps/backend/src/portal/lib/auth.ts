@@ -26,12 +26,12 @@ export const getAuthenticatedMember = createGetAuthenticatedMember<MemberWithOps
 
 // 회원 명단 조회·role 변경·비활성화는 admin role인지만 직접 확인한다 —
 // acting에게도 열어줄 이유가 없는 완전히 다른 종류의 권한이다.
-// 관리자 화면(회원 관리·API 키·비용): 관리자 계정과 회장·부회장. 관리자로 올리기·관리자 계정 건드리기는 각 API가 따로 막는다.
+// 관리자 화면(회원 관리·API 키·비용): 관리자 계정과 회장·부회장·총무. 관리자로 올리기·관리자 계정 건드리기는 각 API가 따로 막는다.
 export const canManageAdmin = (member: Member & { opsRoles?: { opsRole: string }[] }) =>
   member.role === "admin" ||
-  (member.role === "acting" && (member.opsRoles ?? []).some((r) => r.opsRole === "president" || r.opsRole === "vice_president"));
+  (member.role === "acting" && (member.opsRoles ?? []).some((r) => ["president", "vice_president", "treasurer"].includes(r.opsRole)));
 
-// 회원 초대(POST /admin/members): 관리자 화면을 쓰는 사람(관리자·회장·부회장)과 HR 팀장.
+// 회원 초대(POST /admin/members): 관리자 화면을 쓰는 사람(관리자·회장·부회장·총무)과 HR 팀장.
 export const canInviteMembers = (member: Member & { opsRoles?: { opsRole: string }[] }) =>
   canManageAdmin(member) || (member.opsRoles ?? []).some((r) => r.opsRole === "hr_lead");
 

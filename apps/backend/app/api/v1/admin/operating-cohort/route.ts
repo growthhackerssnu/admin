@@ -20,8 +20,8 @@ export const GET = withApiHandler(async (_req, { member, requestId }) => {
 });
 
 // PUT /api/v1/admin/operating-cohort { cohort } — 운영 기수를 바꾼다. 회원의 권한·직책은 그대로다(졸업은 PATCH /admin/members/role).
-// 재무 반기·모집 기수·내부 알림이 바로 따라 바뀌고, Notion 보기 필터와 회의록 템플릿은 뒤에서 바뀐다.
-// 밖에 보이는 것(홈페이지 회장단·직책, 대협 메일 발신자)은 기수 졸업 때 바뀐다.
+// 재무 반기·모집 기수·대협 메일 발신자·내부 알림이 바로 따라 바뀌고, Notion 보기 필터와 회의록 템플릿은 뒤에서 바뀐다.
+// 홈페이지 회장단·직책은 기수 졸업 때 바뀐다.
 // 같은 기수를 다시 보내면 마지막 Notion 전환을 다시 돌린다(실패했을 때).
 export const PUT = withApiHandler(async (req, { member, requestId }) => {
   requireAdmin(member);

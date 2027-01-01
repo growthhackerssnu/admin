@@ -4,6 +4,7 @@ import { syncPeopleDirectory } from "@/portal/lib/peopleDirectorySync";
 import { syncOpsRoles } from "@/portal/lib/opsRoleSync";
 import { syncPersonIcons } from "@/hr/lib/personIcons";
 import { syncSlackGroups } from "@/portal/lib/slackGroups";
+import { readDriveFolder } from "@/portal/lib/workspaceInvite";
 
 export async function syncNotionMembers({ dryRun = false } = {}) {
   const { pages, icons, ...directory } = await syncPeopleDirectory({ dryRun });
@@ -18,6 +19,11 @@ export async function syncNotionMembers({ dryRun = false } = {}) {
         console.error("[person-icons] 실패", err);
         return 0;
       });
+  // 구드 초대가 되는 상태인지(폴더 공유가 끊기면 여기 기록으로 안다).
+  const driveFolder = await readDriveFolder().then(
+    (f) => ({ canShare: f.canShare, people: f.emails.size }),
+    (err) => ({ error: err instanceof Error ? err.message : String(err) }),
+  );
   return {
     imported: directory.imported,
     updated: directory.updated,
@@ -26,6 +32,7 @@ export async function syncNotionMembers({ dryRun = false } = {}) {
     linked: directory.linked,
     opsRoles,
     personIcons,
+    driveFolder,
     slackGroups: slack && {
       changed: slack.changes.map((c) => `@${c.handle}${c.id ? "" : "(새 그룹)"} +${c.added.length} -${c.removed.length}`),
       failed: slack.failed,

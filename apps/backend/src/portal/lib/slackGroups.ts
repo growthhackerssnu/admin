@@ -1,5 +1,6 @@
 // Slack 사용자 그룹을 어드민 명단에 맞춘다. 10분마다(notionMemberSync.ts), 그리고 직책·기수·프로젝트를 바꾼 직후에 돈다.
 //   팀 그룹(@dh @hr @pr @edu, @president @cm @dhm @hrm @prm @edm, @staff): 직책이 있으면 넣고 없어지면 뺀다. 인수인계 중엔 두 기수가 다 있다.
+//   @pm: 이번 분기 프로젝트의 PM만. 분기가 바뀌면 지난 PM이 빠진다.
 //   기수 그룹(@gh-21)과 전체(@gh): 넣기만 한다. 새 기수가 Slack에 처음 들어오면 기수 그룹을 만든다.
 //   프로젝트 그룹(@infocz): 지금 프로젝트의 PM·참여인원과 똑같이. 같은 기업을 다시 수주하면 그 분기가 시작될 때 지난 팀이 빠지고 새 팀이 들어간다.
 //     없으면 기업 영문명으로 만든다. 프로젝트가 끝난 뒤엔 다음 수주까지 그대로 둔다.
@@ -25,8 +26,9 @@ const TEAM_GROUPS: Record<string, readonly OpsRole[]> = {
   staff: ["president", "vice_president", "treasurer", "external_lead", "hr_lead", "pr_lead"],
 };
 const ALL_GROUP = "gh";
+const PM_GROUP = "pm";
 const cohortHandle = (cohort: number) => `gh-${cohort}`;
-const isReserved = (handle: string) => handle in TEAM_GROUPS || handle === ALL_GROUP || /^gh-\d+$/.test(handle) || ["here", "channel", "everyone", "pm"].includes(handle);
+const isReserved = (handle: string) => handle in TEAM_GROUPS || handle === ALL_GROUP || /^gh-\d+$/.test(handle) || ["here", "channel", "everyone", PM_GROUP].includes(handle);
 
 /** "Theta One" → "thetaone" */
 export const groupHandle = (nameEn: string) => nameEn.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 21);
@@ -35,8 +37,26 @@ export type SlackUser = { id: string; email: string; name: string };
 export type GroupMember = { id: string; email: string; name: string; personId: string | null; cohort: number | null; acting: boolean; roles: OpsRole[] };
 export type SlackGroup = { id: string; handle: string; name: string; enabled: boolean; users: string[] };
 /** quarter: 연*4+분기. nameEn이 없으면 이미 있는 그룹만 맞춘다. */
-export type ProjectGroup = { company: string; nameEn: string | null; quarter: number; personIds: string[] };
+export type ProjectGroup = { company: string; nameEn: string | null; quarter: number; personIds: string[]; pmIds: string[] };
 export type GroupChange = { handle: string; id: string | null; name: string; users: string[]; added: string[]; removed: string[] };
+
+type MemberRow = {
+  id: string;
+  email: string;
+  displayName: string;
+  role: string;
+  opsRoles: { opsRole: OpsRole }[];
+  claimedPersonEntry: { cohortNormalized: string | null; notionPageId: string } | null;
+};
+export const toGroupMember = (m: MemberRow): GroupMember => ({
+  id: m.id,
+  email: m.email,
+  name: m.displayName,
+  personId: m.claimedPersonEntry?.notionPageId ?? null,
+  cohort: Number(m.claimedPersonEntry?.cohortNormalized) || null,
+  acting: m.role === "acting",
+  roles: m.opsRoles.map((r) => r.opsRole),
+});
 
 /** 회원 → Slack 계정. 이메일이 먼저고, 다르면 이름이 양쪽에서 하나뿐일 때만 잇는다. */
 export function matchSlackUsers(members: GroupMember[], users: SlackUser[]): Map<string, string> {
@@ -47,20 +67,22 @@ export function matchSlackUsers(members: GroupMember[], users: SlackUser[]): Map
     if (id) out.set(m.id, id);
   }
   const taken = new Set(out.values());
+  // Slack 이름은 "홍길동_GH"로 쓰는 것이 학회 규칙이다.
+  const plain = (name: string) => name.trim().replace(/_GH$/i, "");
   const only = <T extends { name: string }>(list: T[], name: string) => {
-    const same = list.filter((x) => x.name.trim() === name);
+    const same = list.filter((x) => plain(x.name) === name);
     return same.length === 1 ? same[0]! : null;
   };
   for (const m of members) {
-    const name = m.name.trim();
+    const name = plain(m.name);
     const user = out.has(m.id) || !name || !only(members, name) ? null : only(users, name);
     if (user && !taken.has(user.id)) out.set(m.id, user.id);
   }
   return out;
 }
 
-/** 지금 그룹과 명단을 비교해 바꿀 것만. */
-export function planGroups(groups: SlackGroup[], members: GroupMember[], slackIds: Map<string, string>, projects: ProjectGroup[]): GroupChange[] {
+/** 지금 그룹과 명단을 비교해 바꿀 것만. quarter: 이번 분기(연*4+분기) */
+export function planGroups(groups: SlackGroup[], members: GroupMember[], slackIds: Map<string, string>, projects: ProjectGroup[], quarter: number): GroupChange[] {
   const changes: GroupChange[] = [];
   const idsOf = (list: GroupMember[]) => [...new Set(list.flatMap((m) => slackIds.get(m.id) ?? []))];
   const known = new Set(slackIds.values());
@@ -82,6 +104,13 @@ export function planGroups(groups: SlackGroup[], members: GroupMember[], slackId
     const group = byHandle(handle);
     if (group) update(group, idsOf(acting.filter((m) => m.roles.some((r) => roles.includes(r)))), true);
   }
+  const personKey = (id: string) => id.replace(/-/g, "");
+  const idsOfPeople = (personIds: string[]) => {
+    const people = new Set(personIds.map(personKey));
+    return idsOf(members.filter((m) => m.personId && people.has(personKey(m.personId))));
+  };
+  const pm = byHandle(PM_GROUP);
+  if (pm) update(pm, idsOfPeople(projects.filter((p) => p.quarter === quarter).flatMap((p) => p.pmIds)), true);
   const all = byHandle(ALL_GROUP);
   if (all) update(all, idsOf(acting), false);
   for (const cohort of new Set(acting.flatMap((m) => m.cohort ?? []))) {
@@ -98,10 +127,8 @@ export function planGroups(groups: SlackGroup[], members: GroupMember[], slackId
     if (!same || p.quarter < same.quarter) byCompany.set(p.company, p);
     else if (p.quarter === same.quarter) byCompany.set(p.company, { ...same, personIds: [...same.personIds, ...p.personIds] });
   }
-  const personKey = (id: string) => id.replace(/-/g, "");
   for (const { company, nameEn, personIds } of byCompany.values()) {
-    const people = new Set(personIds.map(personKey));
-    const wanted = idsOf(members.filter((m) => m.personId && people.has(personKey(m.personId))));
+    const wanted = idsOfPeople(personIds);
     // 이미 있는 그룹은 이름(한글 기업명)으로 먼저 찾는다: 볼라는 영문명이 Vola여도 @volla.
     const handle = groupHandle(nameEn ?? "");
     const group = groups.find((g) => !isReserved(g.handle) && g.name === company) ?? (handle ? byHandle(handle) : undefined);
@@ -112,7 +139,8 @@ export function planGroups(groups: SlackGroup[], members: GroupMember[], slackId
   return changes;
 }
 
-async function slackUsers(): Promise<SlackUser[] | null> {
+/** 워크스페이스의 사람들(봇·게스트·탈퇴 제외). 못 읽으면 null. */
+export async function slackUsers(): Promise<SlackUser[] | null> {
   type Raw = { id: string; deleted?: boolean; is_bot?: boolean; is_restricted?: boolean; real_name?: string; profile?: { email?: string; real_name?: string } };
   const out: SlackUser[] = [];
   let cursor = "";
@@ -128,11 +156,13 @@ async function slackUsers(): Promise<SlackUser[] | null> {
   return out;
 }
 
-// 이번 분기부터의 프로젝트.
-async function projectGroups(now = new Date()): Promise<ProjectGroup[]> {
+function thisQuarter(now = new Date()) {
   const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-  const year = kst.getUTCFullYear();
-  const quarter = Math.floor(kst.getUTCMonth() / 3) + 1;
+  return { year: kst.getUTCFullYear(), quarter: Math.floor(kst.getUTCMonth() / 3) + 1 };
+}
+
+// 이번 분기부터의 프로젝트.
+async function projectGroups({ year, quarter }: { year: number; quarter: number }): Promise<ProjectGroup[]> {
   const rows = await prisma.pastProject.findMany({
     where: {
       notionPageId: { not: null },
@@ -146,16 +176,21 @@ async function projectGroups(now = new Date()): Promise<ProjectGroup[]> {
   if (!rows.length) return [];
   const key = (id: string) => id.replace(/-/g, "");
   const papers = new Map((await getAllWhitepapers()).map((w) => [key(w.notionPageId), w]));
-  return rows.map((r) => ({
-    company: r.company.name,
-    nameEn: r.company.nameEn,
-    quarter: r.year! * 4 + r.quarter!,
-    personIds: papers.get(key(r.notionPageId!))?.members.map((m) => m.notionPageId) ?? [],
-  }));
+  return rows.map((r) => {
+    const people = papers.get(key(r.notionPageId!))?.members ?? [];
+    return {
+      company: r.company.name,
+      nameEn: r.company.nameEn,
+      quarter: r.year! * 4 + r.quarter!,
+      personIds: people.map((m) => m.notionPageId),
+      pmIds: people.filter((m) => m.isPm).map((m) => m.notionPageId),
+    };
+  });
 }
 
 export async function syncSlackGroups({ dryRun = false } = {}): Promise<{ changes: GroupChange[]; failed: string[]; unmatched: string[] } | null> {
   if (!process.env.SLACK_GHEDIN_BOT_TOKEN) return null;
+  const now = thisQuarter();
   const [users, listed, rows, projects] = await Promise.all([
     slackUsers(),
     slackApi("usergroups.list", { include_users: true, include_disabled: true }),
@@ -163,7 +198,7 @@ export async function syncSlackGroups({ dryRun = false } = {}): Promise<{ change
       where: { active: true, master: false },
       include: { opsRoles: true, claimedPersonEntry: { select: { cohortNormalized: true, notionPageId: true } } },
     }),
-    projectGroups(),
+    projectGroups(now),
   ]);
   if (!users || !listed.ok) return null;
   const groups = (listed.usergroups as { id: string; handle: string; name: string; date_delete?: number; users?: string[] }[]).map((g) => ({
@@ -173,17 +208,9 @@ export async function syncSlackGroups({ dryRun = false } = {}): Promise<{ change
     enabled: !g.date_delete,
     users: g.users ?? [],
   }));
-  const members = rows.map((m) => ({
-    id: m.id,
-    email: m.email,
-    name: m.displayName,
-    personId: m.claimedPersonEntry?.notionPageId ?? null,
-    cohort: Number(m.claimedPersonEntry?.cohortNormalized) || null,
-    acting: m.role === "acting",
-    roles: m.opsRoles.map((r) => r.opsRole),
-  }));
+  const members = rows.map(toGroupMember);
   const slackIds = matchSlackUsers(members, users);
-  const changes = planGroups(groups, members, slackIds, projects);
+  const changes = planGroups(groups, members, slackIds, projects, now.year * 4 + now.quarter);
   const unmatched = members.filter((m) => m.acting && !slackIds.has(m.id)).map((m) => `${m.cohort ?? "?"}기 ${m.name}`);
   const failed: string[] = [];
   if (!dryRun)

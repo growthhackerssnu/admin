@@ -25,7 +25,7 @@ import { memoryDelete } from "@/hr/lib/memoryCache";
 //            office를 생략하면 각자 지금 직책을 그대로 둔다(여럿을 골라 팀원만 바꿀 때).
 //   alumni → 직책·팀원을 전부 지운다. 운영팀에서 나간 것이니 남겨둘 이유가 없다.
 //            memberIds 대신 cohort를 보내면 그 기수의 acting 전원이 대상이다(기수 단위 전환).
-//            운영 기수는 PUT /admin/operating-cohort로 따로 바꾼다. 안 바꾼 채 졸업시키면 같이 넘어간다. 홈페이지·대협 발신자는 졸업 때만 넘어간다.
+//            운영 기수는 PUT /admin/operating-cohort로 따로 바꾼다. 안 바꾼 채 졸업시키면 같이 넘어간다. 홈페이지는 졸업 때만 넘어간다.
 //
 // acting이면 저장한 뒤 노션 "직책"·"소속팀"에도 쓴다(opsRoleSync.ts). alumni로 내릴 때는 노션을
 // 건드리지 않는다 — 노션의 직책·소속팀은 그 기수 때의 이력이다. 노션 쓰기가 실패해도 저장은 그대로고
@@ -186,7 +186,7 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
     };
   });
 
-  // 기수 졸업: 홈페이지 회장단·대협 발신자가 남은 acting 기수로 넘어간다. 홈페이지에 기수를 따로 정해 뒀으면(content.term)
+  // 기수 졸업: 홈페이지 회장단이 남은 acting 기수로 넘어간다. 홈페이지에 기수를 따로 정해 뒀으면(content.term)
   // 옛 기수에 남으므로 지운다(공개본·초안 모두).
   if (graduating) {
     const rows = await prisma.prSiteContent.findMany({ where: { key: { in: ["home", "home:draft"] } } });

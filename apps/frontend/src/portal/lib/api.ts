@@ -248,6 +248,39 @@ export function cohortToAlumni(token: string, cohort: number) {
   });
 }
 
+export type WorkspacePerson = {
+  id: string;
+  name: string;
+  email: string;
+  photo: string | null;
+  /** 들어와 있는지. 못 읽었으면 null */
+  slack: boolean | null;
+  slackSentAt: string | null;
+  drive: boolean | null;
+};
+export type SlackInviteLink = { url: string; expiresOn: string };
+export type WorkspaceInvite = {
+  cohorts: number[];
+  cohort: number | null;
+  link: SlackInviteLink | null;
+  drive: { name: string; canShare: boolean } | null;
+  people: WorkspacePerson[];
+};
+export type WorkspaceInviteResult = { id: string; name: string; email: string; result: "sent" | "in" | "failed" };
+export type InviteTarget = "slack" | "drive";
+export type InviteMail = { subject: string; body: string; fields: string[] };
+
+export const getWorkspaceInvite = (token: string, cohort?: number) =>
+  request<WorkspaceInvite>(`/api/v1/admin/workspace-invite${cohort ? `?cohort=${cohort}` : ""}`, { token });
+
+export const inviteToWorkspace = (token: string, to: InviteTarget, memberIds: string[], link?: SlackInviteLink) =>
+  request<{ results: WorkspaceInviteResult[] }>("/api/v1/admin/workspace-invite", { method: "POST", token, body: JSON.stringify({ to, memberIds, link }) });
+
+export const getInviteMail = (token: string) => request<InviteMail>("/api/v1/admin/workspace-invite/mail", { token });
+
+export const saveInviteMail = (token: string, mail: { subject: string; body: string }) =>
+  request<InviteMail>("/api/v1/admin/workspace-invite/mail", { method: "PUT", token, body: JSON.stringify(mail) });
+
 export type OperatingCohort = {
   cohort: number;
   /** 마지막으로 운영 기수를 바꿨을 때 Notion을 맞춘 결과 */
