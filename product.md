@@ -1189,6 +1189,10 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 - **누가 보나**: admin과 모든 acting(TEAM_APPS 조건 없음). alumni에게는 안 보인다.
 - 누르면 공개 홈페이지를 새 창으로 연다.
 
+- INDUSTRIAL COLLABORATION의 Recent Projects는 자동이다(`pr/site.ts` recentProjects → `site.js` renderRecent). 모든 프로젝트의 공개 소개가 올라온 분기 중 최근 두 개를 보여 주고, 안내 문구의 학기(1Q 겨울학기, 2Q 1학기, 3Q 여름학기, 4Q 2학기)도 따라 바뀐다. 무산된 프로젝트와 내부 프로젝트(학회 자체 기업, 또는 NUT 예산에서 `받는 돈 없는 내부 프로젝트`로 켠 것)는 세지도 보여 주지도 않는다. 카드를 누르면 그 프로젝트 상세로 간다. 홈페이지 편집에서는 고칠 수 없다.
+- 푸터의 저작권 연도는 늘 올해(한국 시각)다.
+
+
 ### 홈페이지 편집 — `/pr/edit`
 
 탭 다섯 개로 나뉜다: `페이지`(홈페이지 복제본 `/site/<페이지>?edit=1`을 띄우고 글·사진을 그 안에서 바로 고친다) · `공지 n` · `FAQ n` · `내려받기 파일`. 공개 소개는 여기서 고치지 않는다(승인은 '페이지 변경 승인 > 프로젝트 변경'). 다른 탭에 가도 페이지 미리보기는 숨기기만 해서 고친 내용과 스크롤이 남는다. 그핵드인 멤버와 공개 소개는 모두 홈페이지에 보이므로 숨기기 체크는 없다. 단, 초대만 되고 첫 프로필 수정 요청이 아직 승인되지 않은 사람(막 들어온 신입 기수)은 승인되는 순간 보인다(`hr.profiles.published_at`). 공개 소개 승인 요청은 '페이지 변경 승인 > 프로젝트 변경' 탭에서 처리한다.
@@ -1208,7 +1212,7 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 | 글쓰기 화면 `발행` / `승인 요청` | admin·PR 팀장에게는 `발행`: 이 글을 넣어 저장(`PUT /api/v1/site`)하고 바로 공개(`POST /api/v1/site/publish`). 이 글 말고도 공개 전 변경이 있으면 "공개 전 변경도 같이 공개돼요" 목록을 보여 주고 묻는다. 다른 PR팀에게는 `승인 요청`: 저장까지만 하고 PR 팀장이 페이지 변경 승인에서 공개한다(사이드바 알림). 제목(질문)이 비면 꺼져 있다 | PR팀(공개는 admin·PR 팀장) |
 | `FAQ` 탭 | 질문 목록. `+ 질문`, 줄을 누르면 글쓰기 화면(큰 질문 + 본문, 위 줄에 `발행`/`승인 요청`), `위로`·`아래로`·휴지통은 마우스를 올릴 때만. 닫을 때 반영. 공개본과 다른 질문은 "공개 전" | PR팀 |
 | `내려받기 파일` 탭 | 칸마다 `버튼 글자`, `지금 파일 열기`, `PDF 바꾸기`(PDF만, 50MB까지, `POST /api/v1/site/files`로 받은 주소에 바로 올림) | PR팀 |
-| `페이지` 탭: `편집할 페이지` 선택 | HOME, ABOUT US·INTRODUCTION/GREETINGS, ACTIVITIES·EDUCATION/PROJECT (자동 연동)/INDUSTRIAL COLLABORATION/NETWORKING, OUR PEOPLE·MEMBERS (자동 연동)/ALUMNI MESSAGE, JOIN US·PROCESS/ANNOUNCEMENT/FAQ | 모두 |
+| `페이지` 탭: `편집할 페이지` 선택 | HOME, ABOUT US·INTRODUCTION/GREETINGS, ACTIVITIES·EDUCATION/PROJECTS (자동 연동)/INDUSTRIAL COLLABORATION/NETWORKING, OUR PEOPLE·MEMBERS (자동 연동)/ALUMNI MESSAGE, JOIN US·PROCESS/ANNOUNCEMENT/FAQ | 모두 |
 | "이 페이지에서 고친 블록 n개" + `원본으로 되돌리기` | 확인 뒤 이 페이지에서 고친 블록을 모두 지운다(저장해야 반영) | PR팀 |
 | `데스크톱` / `모바일` | 미리보기 폭 | 모두 |
 | 미리보기 안 글자 | 눌러서 바로 고친다(점선 테두리가 고칠 수 있는 칸). 손으로 만든 블록도 글자는 고친다: HOME의 ACTIVITIES 타임라인·Partner Feedback(후기 문장·회사 이름), INTRODUCTION 진로 표(칸마다 분야·회사, 가운데 숫자 — 숫자를 바꾸면 0부터 올라가는 숫자도 따라간다) | PR팀 |
