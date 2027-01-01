@@ -254,7 +254,7 @@ export function recentProjects(
     if (key <= 0 || internal.has(norm(w.notionPageId))) continue;
     complete.set(key, (complete.get(key) ?? true) && open.has(norm(w.notionPageId)));
   }
-  const keys = [...complete].filter(([, done]) => done).map(([key]) => key).sort((a, b) => b - a).slice(0, RECENT_QUARTERS);
+  const keys = [...complete].filter(([, done]) => done).map(([key]) => key).sort((a, b) => b - a).slice(0, RECENT_QUARTERS).reverse(); // 글도 카드도 지난 학기부터
   return {
     quarters: keys.map((key) => `${Math.floor(key / 100)}-${key % 100}Q`),
     ids: keys.flatMap((key) => projects.filter((p) => quarterKey(p.title) === key && !internal.has(norm(p.id))).map((p) => p.id)),
