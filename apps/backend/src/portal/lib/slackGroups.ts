@@ -1,7 +1,8 @@
 // Slack 사용자 그룹을 어드민 명단에 맞춘다. 10분마다(notionMemberSync.ts), 그리고 직책·기수·프로젝트를 바꾼 직후에 돈다.
 //   팀 그룹(@dh @hr @pr @edu, @president @cm @dhm @hrm @prm @edm, @staff): 직책이 있으면 넣고 없어지면 뺀다. 인수인계 중엔 두 기수가 다 있다.
 //   기수 그룹(@gh-21)과 전체(@gh): 넣기만 한다. 새 기수가 Slack에 처음 들어오면 기수 그룹을 만든다.
-//   프로젝트 그룹(@infocz): 기업 영문명으로 만들고 PM·참여인원을 넣기만 한다.
+//   프로젝트 그룹(@infocz): 지금 프로젝트의 PM·참여인원과 똑같이. 같은 기업을 다시 수주하면 그 분기가 시작될 때 지난 팀이 빠지고 새 팀이 들어간다.
+//     없으면 기업 영문명으로 만든다. 프로젝트가 끝난 뒤엔 다음 수주까지 그대로 둔다.
 // Slack 초대 API는 Enterprise 전용이라, 사람이 워크스페이스에 들어온 뒤 다음 주기에 그룹에 들어간다.
 // 어드민 회원인지 모르는 Slack 계정과 꺼 둔 그룹은 건드리지 않는다.
 import type { OpsRole } from "@/generated/prisma";
@@ -33,7 +34,8 @@ export const groupHandle = (nameEn: string) => nameEn.toLowerCase().replace(/[^a
 export type SlackUser = { id: string; email: string; name: string };
 export type GroupMember = { id: string; email: string; name: string; personId: string | null; cohort: number | null; acting: boolean; roles: OpsRole[] };
 export type SlackGroup = { id: string; handle: string; name: string; enabled: boolean; users: string[] };
-export type ProjectGroup = { company: string; nameEn: string; personIds: string[] };
+/** quarter: 연*4+분기. nameEn이 없으면 이미 있는 그룹만 맞춘다. */
+export type ProjectGroup = { company: string; nameEn: string | null; quarter: number; personIds: string[] };
 export type GroupChange = { handle: string; id: string | null; name: string; users: string[]; added: string[]; removed: string[] };
 
 /** 회원 → Slack 계정. 이메일이 먼저고, 다르면 이름이 양쪽에서 하나뿐일 때만 잇는다. */
@@ -89,21 +91,22 @@ export function planGroups(groups: SlackGroup[], members: GroupMember[], slackId
     else create(cohortHandle(cohort), `${cohort}기`, wanted);
   }
 
-  // 같은 기업의 프로젝트가 둘이면 한 그룹에 모은다.
+  // 같은 기업의 프로젝트가 여럿이면 가장 이른 분기(지금 하는 것)의 팀. 같은 분기에 둘(정규·사이드)이면 한 그룹에 모은다.
   const byCompany = new Map<string, ProjectGroup>();
   for (const p of projects) {
     const same = byCompany.get(p.company);
-    byCompany.set(p.company, same ? { ...same, personIds: [...same.personIds, ...p.personIds] } : p);
+    if (!same || p.quarter < same.quarter) byCompany.set(p.company, p);
+    else if (p.quarter === same.quarter) byCompany.set(p.company, { ...same, personIds: [...same.personIds, ...p.personIds] });
   }
   const personKey = (id: string) => id.replace(/-/g, "");
   for (const { company, nameEn, personIds } of byCompany.values()) {
     const people = new Set(personIds.map(personKey));
     const wanted = idsOf(members.filter((m) => m.personId && people.has(personKey(m.personId))));
     // 이미 있는 그룹은 이름(한글 기업명)으로 먼저 찾는다: 볼라는 영문명이 Vola여도 @volla.
-    const handle = groupHandle(nameEn);
-    const group = groups.find((g) => !isReserved(g.handle) && g.name === company) ?? byHandle(handle);
+    const handle = groupHandle(nameEn ?? "");
+    const group = groups.find((g) => !isReserved(g.handle) && g.name === company) ?? (handle ? byHandle(handle) : undefined);
     if (group) {
-      if (!isReserved(group.handle)) update(group, wanted, false);
+      if (!isReserved(group.handle)) update(group, wanted, true);
     } else if (handle && !isReserved(handle) && !changes.some((c) => c.handle === handle)) create(handle, company, wanted);
   }
   return changes;
@@ -125,28 +128,28 @@ async function slackUsers(): Promise<SlackUser[] | null> {
   return out;
 }
 
-// 이번 분기부터의 프로젝트 중 영문명을 적은 기업 것.
+// 이번 분기부터의 프로젝트.
 async function projectGroups(now = new Date()): Promise<ProjectGroup[]> {
   const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
   const year = kst.getUTCFullYear();
   const quarter = Math.floor(kst.getUTCMonth() / 3) + 1;
   const rows = await prisma.pastProject.findMany({
     where: {
-      company: { nameEn: { not: null } },
       notionPageId: { not: null },
       AND: [
         { OR: [{ status: null }, { status: { not: "cancelled" } }] },
         { OR: [{ year: { gt: year } }, { year, quarter: { gte: quarter } }] },
       ],
     },
-    select: { notionPageId: true, company: { select: { name: true, nameEn: true } } },
+    select: { notionPageId: true, year: true, quarter: true, company: { select: { name: true, nameEn: true } } },
   });
   if (!rows.length) return [];
   const key = (id: string) => id.replace(/-/g, "");
   const papers = new Map((await getAllWhitepapers()).map((w) => [key(w.notionPageId), w]));
   return rows.map((r) => ({
     company: r.company.name,
-    nameEn: r.company.nameEn!,
+    nameEn: r.company.nameEn,
+    quarter: r.year! * 4 + r.quarter!,
     personIds: papers.get(key(r.notionPageId!))?.members.map((m) => m.notionPageId) ?? [],
   }));
 }

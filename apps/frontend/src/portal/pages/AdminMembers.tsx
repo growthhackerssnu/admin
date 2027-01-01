@@ -1024,7 +1024,7 @@ export function AdminMembers() {
                     <TriangleAlertIcon />
                     <AlertTitle className="line-clamp-none">운영팀 직책·팀원은 모두 지워져요(노션 이력은 그대로).</AlertTitle>
                     <AlertDescription>
-                      Slack 팀 그룹에서도 빠져요. {alumniCohort}기가 아직 운영 기수면 다음 acting 기수로 넘어가요.
+                      Slack 팀 그룹에서도 빠지고, 홈페이지 회장단·직책과 대협 메일 발신자가 다음 기수로 바뀌어요.
                     </AlertDescription>
                   </Alert>
                 </>

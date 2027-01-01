@@ -156,7 +156,7 @@ export function summarize(rows: ScoreRow[], setting: SettingView, track: string 
 
 // --- 설정 ---
 
-// 모집하는 기수는 운영 기수 + 1(운영 기수는 홈페이지와 같은 기준, pr/site.ts loadOperatingCohort).
+// 모집하는 기수는 운영 기수 + 1(회원 관리의 운영 기수 변경을 따른다, pr/site.ts loadOperatingCohort).
 export async function recruitCohort() {
   return (await loadOperatingCohort()) + 1;
 }

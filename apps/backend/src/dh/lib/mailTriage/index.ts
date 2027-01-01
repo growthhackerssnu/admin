@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { loadOperatingCohort } from "@/pr/site";
+import { loadSiteCohort } from "@/pr/site";
 import { randomUUID } from "node:crypto";
 import { asForward, getMessage, getRaw, listInboxSince, smtpSend, trashSentCopy } from "./gmail";
 import { parseMessage, type ParsedMail } from "./parse";
@@ -16,7 +16,7 @@ const FIRST_LOOKBACK_MS = 6 * 60 * 60 * 1000; // 처음 켤 때는 최근 6시�
 const OVERLAP_MS = 60 * 60 * 1000; // 늦게 색인되는 메일을 놓치지 않게 마지막 메일 1시간 전부터 다시 본다(이미 본 건 건너뛴다).
 
 async function context(user: string): Promise<TriageContext> {
-  const operating = await loadOperatingCohort(prisma);
+  const operating = await loadSiteCohort(prisma);
   const [rows, endpoints, posted] = await Promise.all([
     prisma.memberOpsRole.findMany({
       where: { opsRole: { in: ["external_lead", "external_member"] }, member: { active: true } },

@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { SOCIETY_EMAIL, suggestTemplate, type TemplateKind } from "@/dh/lib/humanReview/messageTemplate";
-import { loadOperatingCohort } from "@/pr/site";
+import { loadSiteCohort } from "@/pr/site";
 
 type Tx = Prisma.TransactionClient;
 
@@ -42,8 +42,8 @@ export async function getTemplate(tx: Tx, id: string) {
   return tx.messageTemplate.findUnique({ where: { id }, include: currentVersionInclude });
 }
 
-// 메일 끝에 들어가는 발신 정보. 인수인계 기간엔 두 기수의 팀장이 함께 있어 운영 기수(/pr에서 정한 "운영 기수",
-// 정한 적이 없으면 acting 중 가장 오래된 기수)의 팀장을 쓴다. 그 기수 팀장이 없으면 가장 최근 기수의 팀장.
+// 메일 끝에 들어가는 발신 정보. 인수인계 기간엔 두 기수의 팀장이 함께 있어 홈페이지와 같은 기수(졸업하지 않은
+// 가장 오래된 기수)의 팀장을 쓴다. '기수 졸업'을 해야 다음 기수로 넘어간다. 그 기수 팀장이 없으면 가장 최근 기수의 팀장.
 // 전화번호는 노션 명단에서 동기화한 값이다.
 export async function loadSender(tx: Tx) {
   const [rows, operating] = await Promise.all([
@@ -53,7 +53,7 @@ export async function loadSender(tx: Tx) {
       select: { cohort: true, member: { select: { displayName: true, claimedPersonEntry: { select: { phone: true } } } } },
     }),
     // 홈페이지와 같은 기준: 정한 운영 기수, 없으면 acting 중 가장 오래된 기수(새 기수는 선출만 됐고 임기 전), 그것도 없으면 날짜.
-    loadOperatingCohort(tx),
+    loadSiteCohort(tx),
   ]);
   const row = pickSenderRow(rows, operating);
   return {

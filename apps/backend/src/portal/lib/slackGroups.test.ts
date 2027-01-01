@@ -34,9 +34,16 @@ describe("planGroups", () => {
   });
   it("프로젝트 그룹: 한글 이름이 같은 그룹이 있으면 거기에, 없으면 영문명으로 만든다. 팀 그룹 이름은 쓰지 않는다", () => {
     const groups = [group("volla", ["U-x"], { name: "볼라" }), group("gh-20", ["U-a"])];
-    const project = (company: string, nameEn: string) => ({ company, nameEn, personIds: ["p-a"] });
+    const project = (company: string, nameEn: string) => ({ company, nameEn, quarter: 1, personIds: ["p-a"] });
     const changes = planGroups(groups, [member("a")], ids("a"), [project("볼라", "Vola"), project("세타원", "Theta One"), project("에이치알", "HR")]);
     expect(changes.map((c) => [c.handle, c.name, c.users])).toEqual([["volla", "볼라", ["U-x", "U-a"]], ["thetaone", "세타원", ["U-a"]]]);
     expect(groupHandle("S-OIL")).toBe("soil");
+  });
+  it("다시 수주한 기업: 지금 분기 팀으로 바꾸고, 다음 분기 팀은 아직 넣지 않는다. 영문명이 없어도 있는 그룹은 맞춘다", () => {
+    const groups = [group("infocz", ["U-a", "U-guest"], { name: "인포시즈" }), group("gh-20", ["U-a", "U-b", "U-c", "U-d"])];
+    const project = (quarter: number, ...personIds: string[]) => ({ company: "인포시즈", nameEn: null, quarter, personIds });
+    const members = ["a", "b", "c", "d"].map((id) => member(id));
+    const changes = planGroups(groups, members, ids("a", "b", "c", "d"), [project(6, "p-d"), project(5, "p-b"), project(5, "p-c")]);
+    expect(changes).toEqual([{ handle: "infocz", id: "S-infocz", name: "인포시즈", users: ["U-guest", "U-b", "U-c"], added: ["U-b", "U-c"], removed: ["U-a"] }]);
   });
 });

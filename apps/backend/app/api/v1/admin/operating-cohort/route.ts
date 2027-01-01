@@ -20,7 +20,8 @@ export const GET = withApiHandler(async (_req, { member, requestId }) => {
 });
 
 // PUT /api/v1/admin/operating-cohort { cohort } — 운영 기수를 바꾼다. 회원의 권한·직책은 그대로다(졸업은 PATCH /admin/members/role).
-// 홈페이지 회장단·대협 발신자·모집 기수가 바로 따라 바뀌고, Notion 보기 필터와 회의록 템플릿은 뒤에서 바뀐다.
+// 재무 반기·모집 기수·내부 알림이 바로 따라 바뀌고, Notion 보기 필터와 회의록 템플릿은 뒤에서 바뀐다.
+// 밖에 보이는 것(홈페이지 회장단·직책, 대협 메일 발신자)은 기수 졸업 때 바뀐다.
 // 같은 기수를 다시 보내면 마지막 Notion 전환을 다시 돌린다(실패했을 때).
 export const PUT = withApiHandler(async (req, { member, requestId }) => {
   requireAdmin(member);
@@ -36,11 +37,6 @@ export const PUT = withApiHandler(async (req, { member, requestId }) => {
   const from = current !== to ? current : last?.to === to ? last.from : null;
   if (from === null) throw new ApiError("VALIDATION_ERROR", `이미 ${to}기가 운영 기수입니다.`);
 
-  await prisma.$transaction(async (tx) => {
-    const rows = await tx.prSiteContent.findMany({ where: { key: { in: ["home", "home:draft"] } } });
-    if (!rows.some((r) => r.key === "home")) throw new ApiError("VALIDATION_ERROR", "홈페이지 내용이 아직 없어 운영 기수를 저장할 수 없습니다.");
-    for (const row of rows) await tx.prSiteContent.update({ where: { key: row.key }, data: { data: { ...(row.data as object), term: { cohort: to } } } });
-  });
   await startCohortSwitch(from, to);
   await inngest.send({ name: COHORT_SWITCH_EVENT, data: { from, to } });
   return { body: successBody(await serialize(), requestId) };
