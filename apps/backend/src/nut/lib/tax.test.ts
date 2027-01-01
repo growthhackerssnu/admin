@@ -54,9 +54,10 @@ describe("NUT tax", () => {
     expect(countsWithDeferral("2026-12-05", 2027, false, false)).toBe(true);
   });
 
-  it("withholds 3.3% for business income", () => {
-    const result = withholding(1_000_000);
-    expect(result.national + result.local).toBe(33_000);
+  it("withholds 3.3% for business income, 2.2% from 2027", () => {
+    const total = (rate: number) => { const r = withholding(1_000_000, rate); return r.national + r.local; };
+    expect([total(3.3), total(2.2)]).toEqual([33_000, 22_000]);
+    expect(withholdingByMonth(["2026-12", "2027-01"], false).map((row) => row.rate)).toEqual([3.3, 2.2]);
   });
 
   it("estimates input VAT as 10/110 of deductible spending; card-less claims need a tax invoice", () => {

@@ -14,10 +14,15 @@ export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 // 학회 몫(%)과 원천징수율(%, 지방소득세 포함). tax_inputs의 rule:* 키로 고칠 수 있다.
 // 정규 학기 프로젝트는 전부 학회, 방학은 공급가액 합계의 절반, 사이드는 25%가 학회 몫이고 나머지는 팀원 용역비다.
 // 원천징수율: 인적용역 사업소득은 소득세 3% + 지방소득세 0.3% = 3.3%(소득세법 제129조①3호).
-// 2026 세제개편안이 소득세 3% → 2%(합계 2.2%)로 내리고 2027-01-01 이후 지급분부터 적용하자고 했다 —
-// 국회 통과를 확인하면 rule:withholding-rate를 2.2로 바꾼다.
+// 2026-12-02 국회를 통과한 개정으로 2027-01-01 이후 지급분부터 소득세 2%(합계 2.2%)다. 일한 때가 아니라 지급한 날로 정한다.
+// 설정(rule:withholding-rate)은 2027년 지급분부터의 율이고, 그 전 지급분은 늘 3.3%다(withholdingRateOn).
 export type ContractRules = { share: Record<ContractType, number>; withholdingRate: number };
-export const DEFAULT_RULES: ContractRules = { share: { regular: 100, vacation: 50, side: 25 }, withholdingRate: 3.3 };
+export const DEFAULT_RULES: ContractRules = { share: { regular: 100, vacation: 50, side: 25 }, withholdingRate: 2.2 };
+const RATE_CUT_FROM = "2027-01-01";
+const RATE_BEFORE_CUT = 3.3;
+// 지급일(YYYY-MM-DD 또는 YYYY-MM)의 원천징수율(%).
+export const withholdingRateOn = (paidOn: string, rules: Pick<ContractRules, "withholdingRate">) =>
+  paidOn.slice(0, 7) < RATE_CUT_FROM.slice(0, 7) ? RATE_BEFORE_CUT : rules.withholdingRate;
 export const RULE_KEY = /^rule:(share:(regular|vacation|side)|withholding-rate)$/;
 
 export function rulesFrom(stored: Map<string, number>): ContractRules {
@@ -47,6 +52,57 @@ export const PERSONAL_PER_PERSON = 800_000;
 export function withholdingOf(paid: number, ratePercent: number) {
   const national = Math.floor((paid * ratePercent) / 110 / 10) * 10;
   return national + Math.floor((national * 0.1) / 10) * 10;
+}
+
+// 계약 용역비의 원천세. 이미 준 돈(실수령액)은 준 날의 율로, 남은 돈은 줄 날(plannedOn)의 율로 센다 —
+// 율이 바뀌어도 이미 다 준 인건비가 다시 계산되어 남은 돈이 생기지 않는다.
+export function payoutWithholding(
+  payout: number,
+  paid: Array<{ date: string; amount: number }>,
+  plannedOn: string,
+  rules: Pick<ContractRules, "withholdingRate">,
+) {
+  const netByRate = new Map<number, number>();
+  for (const entry of paid) {
+    const rate = withholdingRateOn(entry.date, rules);
+    netByRate.set(rate, (netByRate.get(rate) ?? 0) + entry.amount);
+  }
+  const grossByRate = new Map<number, number>();
+  let left = payout;
+  for (const [rate, net] of netByRate) {
+    const gross = Math.min(left, Math.round((net * 100) / (100 - rate)));
+    // 사람별로 나눠 줄 때 생기는 원 단위 차이는 남은 돈으로 보지 않는다.
+    const counted = left - gross < SETTLED_WITHIN ? left : gross;
+    grossByRate.set(rate, counted);
+    left -= counted;
+  }
+  if (left > 0) {
+    const rate = withholdingRateOn(plannedOn, rules);
+    grossByRate.set(rate, (grossByRate.get(rate) ?? 0) + left);
+  }
+  return [...grossByRate].reduce((sum, [rate, gross]) => sum + withholdingOf(gross, rate), 0);
+}
+
+// 방학 정규 프로젝트의 인건비: 학회 규정상 팀원은 자기 프로젝트가 아니라 그 방학 정규 프로젝트 전체의 평균을 받는다.
+// 그래서 같은 분기(pool) 용역비를 모두 더해 참여 인원 수로 비례배분한다. 합계는 그대로다(원 단위까지).
+// 인원을 모르는 프로젝트가 하나라도 있으면 그 분기는 나눌 수 없어 프로젝트마다 자기 용역비를 그대로 둔다.
+export function poolPayouts(rows: Array<{ id: string; pool: string | null; payout: number; memberCount: number | null }>) {
+  const payouts = new Map(rows.map((row) => [row.id, row.payout]));
+  for (const pool of new Set(rows.flatMap((row) => (row.pool ? [row.pool] : [])))) {
+    const members = rows.filter((row) => row.pool === pool);
+    if (members.some((row) => !row.memberCount)) continue;
+    const total = members.reduce((sum, row) => sum + row.payout, 0);
+    const people = members.reduce((sum, row) => sum + row.memberCount!, 0);
+    let counted = 0;
+    let given = 0;
+    for (const row of members) {
+      counted += row.memberCount!;
+      const upTo = Math.round((total * counted) / people);
+      payouts.set(row.id, upTo - given);
+      given = upTo;
+    }
+  }
+  return payouts;
 }
 
 export type InstallmentInput = { date: string; supply: number };
@@ -83,7 +139,8 @@ export function contractNumbers(
   linked: { received: number; paidOut: number },
   periodEnd: string,
   // 대금과 따로 정한 때: 부가세 공급시기, 용역비 지급일. 없으면 입금 시기(periodEnd)를 따른다.
-  apart: { supplyDate?: string; payoutEnd?: string } = {},
+  // payout·withholding: 이 계약만 봐서는 모르는 값(방학 정규의 비례배분 용역비, 지급일별 율로 센 원천세). contractBook이 준다.
+  apart: { supplyDate?: string; payoutEnd?: string; payout?: number; withholding?: number } = {},
 ) {
   const internal = Boolean(contract.internal);
   const supply = internal ? 0 : contract.supplyAmount;
@@ -95,7 +152,7 @@ export function contractNumbers(
   const total = personal ? clubShare : supply + vat;
   // 용역비(원천징수 대상 지급액)는 학회 몫을 뺀 나머지. 팀원은 3.3%를 뗀 돈을 받고, 뗀 돈은 세무서로 간다 —
   // 그래서 학회 통장에서 나가는 돈은 용역비 전액이다.
-  const payout = personal ? 0 : supply - clubShare;
+  const payout = apart.payout ?? (personal ? 0 : supply - clubShare);
   const cancelled = contract.status === "cancelled";
   const outgoing = vat + payout;
   // 입금일을 적었는데(프로젝트 탭 '입금 완료') 이은 입금 거래가 없으면 받은 걸로 본다 — 더 받을 돈이 없다.
@@ -111,7 +168,7 @@ export function contractNumbers(
     share,
     clubShare,
     payout,
-    withholding: withholdingOf(payout, rules.withholdingRate),
+    withholding: apart.withholding ?? withholdingOf(payout, withholdingRateOn(apart.payoutEnd ?? periodEnd, rules)),
     // 용역비는 인건비 분기(따로 정했거나 이미 지급한 분기)의 말 달, 없으면 입금 시기의 말 달에 준다고 본다.
     payoutMonth: (apart.payoutEnd ?? periodEnd).slice(0, 7),
     received: linked.received,
@@ -514,7 +571,7 @@ export function periodPayout(
       const supply = Math.round((line.budget * 10) / 11);
       const payout = supply - Math.round((supply * rules.share[type]) / 100);
       return payout > 0
-        ? [{ name: line.name, group: payrollGroup(line.name), payout, withholding: withholdingOf(payout, rules.withholdingRate) }]
+        ? [{ name: line.name, group: payrollGroup(line.name), payout, withholding: withholdingOf(payout, withholdingRateOn(quarterEndOf(`${quarter.year}-${quarter.quarter}q`), rules)) }]
         : [];
     }),
   ];
@@ -600,6 +657,21 @@ export async function contractBook(db: Db = prisma) {
   ]);
   const linked = linkedSums(entries);
   const projectById = new Map(projects.map((project) => [project.id, project]));
+  const quarterOf = (contract: (typeof contracts)[number]) =>
+    contractQuarter(toContractInput(contract).type, contract.periodId, contract.pastProjectId ? projectById.get(contract.pastProjectId) : null);
+  const payouts = poolPayouts(
+    contracts.map((contract) => {
+      const input = toContractInput(contract);
+      const { year, quarter } = quarterOf(contract);
+      const pooled = input.type === "vacation" && !input.personal && !input.internal && input.status !== "cancelled";
+      return {
+        id: contract.id,
+        pool: pooled ? `${year}-${quarter}q` : null,
+        payout: contractNumbers(input, rules, { received: 0, paidOut: 0 }, periodEndOf(contract.periodId)).payout,
+        memberCount: contract.memberCount,
+      };
+    }),
+  );
   const rows = contracts.map((contract): BookRow & { quarter: { year: number; quarter: number }; pastProjectId: string | null } => {
     const input = toContractInput(contract);
     const incomes = entries.filter((entry) => entry.contractId === contract.id && entry.income > 0n);
@@ -608,7 +680,8 @@ export async function contractBook(db: Db = prisma) {
       receivedByPeriod.set(entry.periodId, (receivedByPeriod.get(entry.periodId) ?? 0) + Number(entry.income)),
     );
     const sums = linked.get(contract.id) ?? { received: 0, paidOut: 0 };
-    // 때와 상관없는 금액(부가세·용역비·원천세·더 받을 돈).
+    const payout = payouts.get(contract.id)!;
+    // 때와 상관없는 금액(부가세·용역비·더 받을 돈).
     const base = contractNumbers(input, rules, sums, periodEndOf(contract.periodId));
     const landing = receiptPeriod(
       { type: input.type, periodId: contract.periodId, receiptPeriodId: contract.receiptPeriodId },
@@ -616,7 +689,7 @@ export async function contractBook(db: Db = prisma) {
       base.toReceive > 0 ? contract.receiptQuarter : null,
     );
     const asEntry = (entry: (typeof entries)[number]) => ({ date: dateOnly(entry.transactionDate), periodId: entry.periodId });
-    const quarter = contractQuarter(input.type, contract.periodId, contract.pastProjectId ? projectById.get(contract.pastProjectId) : null);
+    const quarter = quarterOf(contract);
     // 입금 분기: 받은 거래·입금일의 분기, 아니면 직접 정한 분기(입금 반기와 맞을 때만), 아니면 반기에서 짐작한 분기.
     const knownQuarter =
       landing.source === "received"
@@ -638,9 +711,11 @@ export async function contractBook(db: Db = prisma) {
       expenses.filter((entry) => entry.bucket.includes(word)).map((entry) => ({ ...asEntry(entry), amount: Number(entry.expense) }));
     const withReceipt = { periodId: receipt.periodId, quarter: receipt.quarter, source: "receipt" as const };
     const vat = partTiming(base.vat, contract.vatQuarter, paid("부가세"), withReceipt);
-    const payroll = partTiming(base.payout - base.withholding, contract.payoutQuarter, paid("인건비"), withReceipt);
+    const paidPayroll = paid("인건비");
+    const tax = payoutWithholding(payout, paidPayroll, quarterEndOf(contract.payoutQuarter ?? receipt.quarter), rules);
+    const payroll = partTiming(payout - tax, contract.payoutQuarter, paidPayroll, withReceipt);
     // 원천세는 지급한 다음 달 10일에 내서 인건비와 반기가 갈릴 수 있다.
-    const withholding = partTiming(base.withholding, contract.withholdingQuarter, paid("원천"), {
+    const withholding = partTiming(tax, contract.withholdingQuarter, paid("원천"), {
       periodId: payroll.periodId,
       quarter: payroll.quarter,
       source: "payroll",
@@ -651,6 +726,8 @@ export async function contractBook(db: Db = prisma) {
     const numbers = contractNumbers({ ...input, receivedOn }, rules, sums, receiptEnd, {
       supplyDate: supplyDateFor(contract.vatQuarter, receivedOn ?? receiptEnd),
       payoutEnd: payroll.source !== "receipt" && payroll.quarter ? quarterEndOf(payroll.quarter) : undefined,
+      payout,
+      withholding: tax,
     });
     return {
       id: contract.id,
@@ -910,14 +987,15 @@ export function teamBudget(type: ContractType, memberCount: number | null, value
 }
 
 // 원천세 탭의 사업소득 지급액(세전). 손으로 적지 않고 회계 내역의 용역비 지급(인건비 항목 거래)에서 계산한다.
-// 거래 금액은 팀원이 받은 돈(3.3%를 뗀 돈)이라 세전으로 되돌린다: 그 프로젝트의 용역비 ÷ (용역비 − 원천세).
+// 거래 금액은 팀원이 받은 돈(원천세를 뗀 돈)이라 세전으로 되돌린다: 그 프로젝트의 용역비 ÷ (용역비 − 원천세).
+// 율은 지급한 달로 정한다(withholdingRateOn). 두 율에 걸쳐 준 계약은 계약 비율 대신 그 달의 율로 되돌린다.
 // 프로젝트는 이은 계약, 없으면 내용 속 프로젝트 이름(하나만 맞을 때)으로 찾고, 못 찾으면 원천징수율로 되돌린다.
 // 받는 사람은 내용 끝의 '(박지윤, 2)'에서 읽는다(간이지급명세서는 사람별). 같은 달·같은 사람·같은 프로젝트는 합쳐서 되돌린다
 // — 한 프로젝트의 용역비를 다 주면 세전 합계가 그 용역비와 맞는다.
 export function businessPayments(
   entries: Array<{ date: string; contractId: string | null; detail: string | null; expense: number }>,
   contracts: Array<{ id: string; name: string; payout: number; withholding: number }>,
-  ratePercent: number,
+  rules: Pick<ContractRules, "withholdingRate">,
 ) {
   const paying = contracts.filter((contract) => contract.payout > contract.withholding);
   const groups = new Map<string, { month: string; name: string; project?: string; net: number; ratio: number }>();
@@ -930,13 +1008,15 @@ export function businessPayments(
     }
     const name = /\(([^,()]+?)(?:,\s*\d+)?\)\s*$/.exec(entry.detail ?? "")?.[1]?.trim() || entry.detail?.trim() || "이름 없음";
     const month = entry.date.slice(0, 7);
+    const rate = withholdingRateOn(month, rules);
+    const sameRate = contract && Math.abs((contract.withholding / contract.payout) * 100 - rate) < 0.05;
     const key = [month, name, contract?.id ?? ""].join("|");
     const group = groups.get(key) ?? {
       month,
       name,
       project: contract?.name,
       net: 0,
-      ratio: contract ? contract.payout / (contract.payout - contract.withholding) : 100 / (100 - ratePercent),
+      ratio: contract && sameRate ? contract.payout / (contract.payout - contract.withholding) : 100 / (100 - rate),
     };
     group.net += entry.expense;
     groups.set(key, group);
@@ -946,7 +1026,7 @@ export function businessPayments(
     const paid = Math.round(group.net * group.ratio);
     const row = months.get(group.month) ?? { paid: 0, people: 0, lines: [] };
     row.paid += paid;
-    row.lines.push({ name: group.name, project: group.project, paid, tax: withholdingOf(paid, ratePercent) });
+    row.lines.push({ name: group.name, project: group.project, paid, tax: withholdingOf(paid, withholdingRateOn(group.month, rules)) });
     months.set(group.month, row);
   }
   for (const row of months.values()) row.people = new Set(row.lines.map((line) => line.name)).size;

@@ -45,7 +45,9 @@ describe("프로젝트 계약", () => {
   it("학회 몫과 원천징수율은 설정으로 바꾼다", () => {
     const rules = rulesFrom(new Map([["rule:share:side", 30], ["rule:withholding-rate", 2.2]]));
     expect(rules.share).toEqual({ regular: 100, vacation: 50, side: 30 });
-    const n = contractNumbers(contract({ type: "side" }), rules, none, PERIOD_END);
+    const n = contractNumbers(contract({ type: "side" }), rules, none, "2027-06-30");
+    // 설정은 2027년 지급분부터다. 그 전 지급분은 늘 3.3%.
+    expect(contractNumbers(contract({ type: "side" }), rules, none, "2026-12-31").withholding).toBe(withholdingOf(7_000_000, 3.3));
     expect(n.payout).toBe(7_000_000);
     expect(n.withholding).toBe(withholdingOf(7_000_000, 2.2));
     expect(withholdingOf(7_000_000, 2.2)).toBe(140_000 + 14_000);

@@ -844,7 +844,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   {/* 사업소득 지급액은 회계 내역의 용역비 지급에서 계산한다(세전으로 되돌린 값). 학회는 기타소득을 주지 않는다. */}
                   <div className="nut-tax__sub">
                     <dt>
-                      사업소득 (3.3%) 지급액 <LiveNumber>{money(row.business.paid)}</LiveNumber>
+                      사업소득 ({row.rate}%) 지급액 <LiveNumber>{money(row.business.paid)}</LiveNumber>
                       {row.people > 0 && (
                         <>
                           , <LiveNumber value={row.people} unit="명" />
@@ -862,7 +862,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   {row.forecast.paid > 0 && (
                     <div className="nut-tax__detail">
                       <dt>
-                        프로젝트 금액 예상 ({w.rate}%)
+                        프로젝트 금액 예상 ({row.rate}%)
                         <small>
                           {row.forecast.names.join(", ")} 용역비{" "}
                           <LiveNumber>{money(row.forecast.paid)}</LiveNumber>
@@ -876,7 +876,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   <Button
                     size="small"
                     onClick={() =>
-                      downloadXlsx(`원천세_${row.month}_신고자료.xlsx`, withholdingWorkbook(row, w.rate, w.semiannual))
+                      downloadXlsx(`원천세_${row.month}_신고자료.xlsx`, withholdingWorkbook(row, w.semiannual))
                     }
                   >
                     이행상황신고서·간이지급명세서 초안 (엑셀)

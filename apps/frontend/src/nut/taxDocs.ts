@@ -151,7 +151,7 @@ export function withheld(paid: number, ratePercent: number) {
   return { national, local: Math.floor((national * 0.1) / 10) * 10 };
 }
 
-export function withholdingWorkbook(row: WhMonth, ratePercent: number, semiannual: boolean): Sheet[] {
+export function withholdingWorkbook(row: WhMonth, semiannual: boolean): Sheet[] {
   const [year, month] = row.month.split("-");
   const b = row.business;
   // 간이지급명세서 줄: 회계 내역의 용역비 지급에서 계산한 받는 사람별 세전 지급액.
@@ -178,8 +178,8 @@ export function withholdingWorkbook(row: WhMonth, ratePercent: number, semiannua
         // 별지 제24호의4서식(2) 소득자 칸 순서(⑧~⑰).
         ["⑧ 귀속연도", "⑨ 귀속월", "⑩ 업종코드", "⑪ 성명", "⑫ 주민등록번호", "⑬ 외국인 여부", "⑭ 지급액", "⑮ 세율(%)", "⑯ 소득세", "⑰ 지방소득세", "메모"],
         ...lines.map((line) => {
-          const tax = withheld(line.paid, ratePercent);
-          return [year!, Number(month), "940909", line.name, null, "내국인", line.paid, Math.round((ratePercent / 1.1) * 10) / 10, tax.national, tax.local, line.memo];
+          const tax = withheld(line.paid, row.rate);
+          return [year!, Number(month), "940909", line.name, null, "내국인", line.paid, Math.round((row.rate / 1.1) * 10) / 10, tax.national, tax.local, line.memo];
         }),
         [],
         ["업종코드: 940909 기타인적용역은 맞는 코드가 없을 때만 써요. 940926 소프트웨어 프리랜서, 940600 자문·고문, 940903 학원강사(강사), 940100 저술가, 940200 화가관련(삽화 등) 중 맞는 것으로 바꾸세요."],

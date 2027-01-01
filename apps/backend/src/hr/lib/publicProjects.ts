@@ -15,6 +15,7 @@ import { z } from "zod";
 import data from "../data/publicProjects.json";
 import { prisma } from "@/lib/prisma";
 import { readSiteContent } from "@/lib/siteContent";
+import { getThumbnails } from "./whitepaperThumbnails";
 
 // 홈페이지 상세 페이지 본문을 순서대로 줄인 형태.
 export type PublicBlock =
@@ -66,11 +67,35 @@ export const normalizeId = (id: string) => id.replace(/-/g, "");
 let cached: { at: number; records: PublicProjectRecord[] } | null = null;
 const CACHE_MS = 60_000;
 
+/**
+ * 백서에서 가져온 썸네일(…/whitepapers/{페이지 id}-{올린 때}.jpg)은 저장된 주소 대신 그 백서의 지금 썸네일을 쓴다.
+ * 백서 썸네일은 모양을 바꾸면 새 주소로 다시 만들어지는데, 소개 요청·공개본에는 고를 때의 주소가 남아
+ * 늦게 승인하면 옛 모양이 홈페이지와 어드민에 되살아난다. 직접 올린 이미지와 홈페이지에서 옮긴 로고는 그대로 둔다.
+ */
+export function followWhitepaperThumbnails(
+  records: PublicProjectRecord[],
+  thumbnails: Record<string, { url: string | null; photo?: boolean }>,
+): PublicProjectRecord[] {
+  const current = new Map(Object.entries(thumbnails).map(([id, rec]) => [normalizeId(id), rec]));
+  return records.map((record) => {
+    const pageId = /\/whitepapers\/([0-9a-f-]{36})-[0-9a-z]+\.jpg/.exec(record.thumbnailUrl ?? "")?.[1];
+    const now = pageId ? current.get(normalizeId(pageId)) : undefined;
+    return now?.url && !now.photo && now.url !== record.thumbnailUrl ? { ...record, thumbnailUrl: now.url } : record;
+  });
+}
+
 // fresh: 고쳐서 다시 저장하기 직전엔 캐시를 건너뛴다(다른 인스턴스에서 막 저장한 걸 덮지 않게).
 export async function loadPublicProjects(fresh = false): Promise<PublicProjectRecord[]> {
   if (!fresh && cached && Date.now() - cached.at < CACHE_MS) return cached.records;
-  const row = await readSiteContent(STORE_KEY);
-  const records = Array.isArray(row?.data) ? (row.data as unknown as PublicProjectRecord[]) : fileProjects;
+  const [row, thumbnails] = await Promise.all([
+    readSiteContent(STORE_KEY),
+    getThumbnails().catch((error) => {
+      console.error("[public-projects] 백서 썸네일을 읽지 못해 저장된 주소를 그대로 씁니다", error);
+      return {};
+    }),
+  ]);
+  const stored = Array.isArray(row?.data) ? (row.data as unknown as PublicProjectRecord[]) : fileProjects;
+  const records = followWhitepaperThumbnails(stored, thumbnails);
   cached = { at: Date.now(), records };
   return records;
 }
