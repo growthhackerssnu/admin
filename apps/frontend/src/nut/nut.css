@@ -1660,7 +1660,6 @@ button.nut-tree__toggle:hover {
 }
 
 .nut-proj-group {
-  margin-bottom: var(--layout-group-gap);
   padding: 0;
   overflow: hidden;
 }
@@ -1669,7 +1668,7 @@ button.nut-tree__toggle:hover {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--ds-space-3);
-  padding: var(--ds-space-4) var(--ds-space-4) var(--ds-space-3);
+  padding: var(--ds-space-4);
 }
 .nut .nut-proj-group__head h2 {
   display: flex;
@@ -2184,7 +2183,7 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 /* 프로젝트 탭: 분기 묶음은 접을 수 있고(summary), 줄을 누르면 그 줄 아래에 편집 칸이 펼쳐진다. */
 .nut-proj-group > summary { list-style: none; cursor: pointer; }
 .nut-proj-group > summary::-webkit-details-marker { display: none; }
-.nut-proj-group__chevron { display: inline-block; align-self: center; flex: none; margin-right: 4px; color: var(--nut-muted); transition: rotate 0.15s ease; }
+.nut-proj-group__chevron { display: inline-block; align-self: center; flex: none; color: var(--nut-muted); transition: rotate 0.15s ease; }
 .nut-proj-group:not([open]) .nut-proj-group__chevron { rotate: -90deg; }
 .nut-proj-inline { padding: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); background: color-mix(in srgb, var(--ds-gray-100) 50%, transparent); }
 /* 펼친 편집 칸 안의 양식은 상자로 다시 감싸지 않는다(상자 안 상자). */

@@ -367,18 +367,20 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
               </>
             )}
           </p>
-          {quarters.map((quarter) => {
-            const list = rows.filter((row) => quarterKey(row) === quarter);
-            return (
-              <ProjectGroup
-                key={quarter}
-                title={quarter}
-                total={sum(list, (c) => c.total)}
-                rows={list}
-                item={item}
-              />
-            );
-          })}
+          <div className="nut-team-list">
+            {quarters.map((quarter) => {
+              const list = rows.filter((row) => quarterKey(row) === quarter);
+              return (
+                <ProjectGroup
+                  key={quarter}
+                  title={quarter}
+                  total={sum(list, (c) => c.total)}
+                  rows={list}
+                  item={item}
+                />
+              );
+            })}
+          </div>
         </>
       )}
       {unlinked.length > 0 && (
