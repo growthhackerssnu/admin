@@ -23,6 +23,7 @@
 // 필요한 환경변수: NOTION_API_KEY, NOTION_PEOPLE_DATABASE_ID
 // 컬럼명이 기본값(기수/Name/이메일)과 다르면 NOTION_COHORT_PROPERTY /
 // NOTION_NAME_PROPERTY / NOTION_EMAIL_PROPERTY로 지정한다.
+import type { PersonIcon } from "@/hr/lib/personIcons";
 import { prisma } from "@/lib/prisma";
 import { extractPropertyText, getNotionClient } from "@/portal/lib/notion";
 import { normalizeCohort, normalizeName } from "@/portal/lib/normalize";
@@ -73,6 +74,7 @@ export async function syncPeopleDirectory({ dryRun = false } = {}) {
   let updated = 0;
   const skipped: string[] = [];
   const pages: NotionOpsValues[] = [];
+  const icons: PersonIcon[] = [];
   const newRows: NewRow[] = [];
   let latestCohort = 0;
 
@@ -94,6 +96,7 @@ export async function syncPeopleDirectory({ dryRun = false } = {}) {
       const phone = hasPhoneProperty ? extractPropertyText(props[phoneProperty] as Record<string, unknown>) : null;
 
       pages.push(notionOpsValues(row.id, props));
+      if ("icon" in row) icons.push({ notionPageId: row.id, icon: row.icon as PersonIcon["icon"] });
       latestCohort = Math.max(latestCohort, Number(cohort ? normalizeCohort(cohort) : 0) || 0);
 
       if (!cohort || !name || !email) {
@@ -151,7 +154,7 @@ export async function syncPeopleDirectory({ dryRun = false } = {}) {
   }
   if (!dryRun) for (const member of created) await notifyNewMember(member);
 
-  return { imported, updated, skipped, created, linked, pages };
+  return { imported, updated, skipped, created, linked, pages, icons };
 }
 
 // 노션 이메일로 회원을 만들고 명단 행을 그 회원 것으로 표시한다. 이미 그 이메일의 회원이 있으면

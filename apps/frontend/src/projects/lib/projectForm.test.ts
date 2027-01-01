@@ -44,11 +44,12 @@ describe("matchesQuery (사람 고르기 검색)", () => {
 });
 
 describe("만들기 폼 → 서버 본문", () => {
-  const filled = { ...emptyProjectForm("c-1", "2026-4"), title: " 한 줄 ", industry: ["핀테크"], pmIds: ["p1"] };
+  const filled = { ...emptyProjectForm("c-1", "2026-4"), title: " 한 줄 ", nameEn: " Theta One ", industry: ["핀테크"], pmIds: ["p1"] };
 
   it("builds the same payload shape for both entry points", () => {
     expect(toCreateProjectPayload({ ...filled, pageName: " ", summary: "", resultUrl: "https://x.io" })).toEqual({
       company: { id: "c-1" },
+      nameEn: "Theta One",
       pageName: undefined,
       title: "한 줄",
       year: 2026,
@@ -77,7 +78,8 @@ describe("만들기 폼 → 서버 본문", () => {
   });
 
   it("lists missing or invalid fields", () => {
-    expect(projectFormProblems(emptyProjectForm("", "2026-4")).map((p) => p.field)).toEqual(["company", "title"]);
+    expect(projectFormProblems(emptyProjectForm("", "2026-4")).map((p) => p.field)).toEqual(["company", "nameEn", "title"]);
+    for (const nameEn of ["세타원", " ", "Theta 원"]) expect(projectFormProblems({ ...filled, nameEn }).map((p) => p.field)).toEqual(["nameEn"]);
     expect(projectFormProblems({ ...filled, company: "new: ", resultUrl: "javascript:alert(1)" }).map((p) => p.field)).toEqual([
       "company",
       "resultUrl",

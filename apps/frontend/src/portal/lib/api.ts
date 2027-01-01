@@ -248,6 +248,17 @@ export function cohortToAlumni(token: string, cohort: number) {
   });
 }
 
+export type OperatingCohort = {
+  cohort: number;
+  /** 마지막으로 운영 기수를 바꿨을 때 Notion을 맞춘 결과 */
+  notion: { from: number; to: number; state: "running" | "done" | "failed"; views: number; templates: number; missing: string[]; failed: string[] } | null;
+};
+
+export const getOperatingCohort = (token: string) => request<OperatingCohort>("/api/v1/admin/operating-cohort", { token });
+
+export const setOperatingCohort = (token: string, cohort: number) =>
+  request<OperatingCohort>("/api/v1/admin/operating-cohort", { method: "PUT", token, body: JSON.stringify({ cohort }) });
+
 export type Invitee = { email: string; name: string; cohort: number };
 export type InviteResult = Invitee & {
   status: "invited" | "registered" | "exists" | "failed";

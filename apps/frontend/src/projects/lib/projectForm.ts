@@ -98,6 +98,8 @@ export interface ProjectFormValues {
   /** 기존 기업 id 또는 "new:기업명". 비면 아직 안 고름. */
   company: string;
   companyDescription: string;
+  /** 기업 영문명. Slack 그룹 이름과 백서·공개 소개에 쓴다. */
+  nameEn: string;
   /** quarterChoices의 value("2026-4") */
   quarter: string;
   side: boolean;
@@ -120,6 +122,7 @@ export function emptyProjectForm(company = "", quarter = quarterChoices()[1]?.va
   return {
     company,
     companyDescription: "",
+    nameEn: "",
     quarter,
     side: false,
     pageName: "",
@@ -140,11 +143,15 @@ export function parseQuarterValue(value: string): { year: number; quarter: numbe
   return match ? { year: Number(match[1]), quarter: Number(match[2]) } : null;
 }
 
+/** 서버(createProjectBody.nameEn)와 같은 규칙: 영문 글자나 숫자가 있고 한글이 없다. */
+const isEnglishName = (text: string) => /[A-Za-z0-9]/.test(text) && /^[\x20-\x7e]+$/.test(text.trim());
+
 /** 비었거나 틀린 칸(필드 이름·화면 이름). 비면 보낼 수 있다. */
 export function projectFormProblems(values: ProjectFormValues): { field: keyof ProjectFormValues; label: string }[] {
   const newName = values.company.startsWith(NEW_COMPANY) ? values.company.slice(NEW_COMPANY.length).trim() : null;
   return [
     ...(!values.company || newName === "" ? [{ field: "company" as const, label: "기업" }] : []),
+    ...(!isEnglishName(values.nameEn) ? [{ field: "nameEn" as const, label: "기업 영문명" }] : []),
     ...(!parseQuarterValue(values.quarter) ? [{ field: "quarter" as const, label: "분기" }] : []),
     ...(!values.title.trim() ? [{ field: "title" as const, label: "한줄설명" }] : []),
     ...(values.resultUrl.trim() && !/^https?:\/\/\S+$/i.test(values.resultUrl.trim())
@@ -156,6 +163,7 @@ export function projectFormProblems(values: ProjectFormValues): { field: keyof P
 /** 서버 createProjectBody(apps/backend/src/dh/lib/projects.ts)와 같은 모양. 두 화면이 이것 하나를 보낸다. */
 export interface CreateProjectPayload {
   company: { id: string } | { name: string; description?: string };
+  nameEn: string;
   pageName?: string;
   title: string;
   year: number;
@@ -186,6 +194,7 @@ export function toCreateProjectPayload(values: ProjectFormValues): CreateProject
     company: values.company.startsWith(NEW_COMPANY)
       ? { name: values.company.slice(NEW_COMPANY.length).trim(), ...(description ? { description } : {}) }
       : { id: values.company },
+    nameEn: values.nameEn.trim(),
     pageName: trimmed(values.pageName),
     title: values.title.trim(),
     ...quarter,

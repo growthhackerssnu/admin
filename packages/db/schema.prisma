@@ -509,6 +509,8 @@ model Company {
   id                        String         @id @default(cuid())
   name                      String
   legalName                 String?        @map("legal_name")
+  // 영문명. 프로젝트를 만들 때 적는다. Slack 프로젝트 그룹 이름과 공개 소개 영문 기업명의 기본값.
+  nameEn                    String?        @map("name_en")
   aliases                   String[]       @default([])
   websiteUrl                String?        @map("website_url")
   canonicalDomain           String?        @map("canonical_domain")

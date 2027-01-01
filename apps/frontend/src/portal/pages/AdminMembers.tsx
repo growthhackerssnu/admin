@@ -23,6 +23,7 @@ import "@/components/ui/workspace-data.css";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { AppShell } from "@/components/ui/app-shell";
 import { AdminNav } from "../components/AdminNav";
+import { OperatingCohortButton } from "../components/OperatingCohort";
 import { InviteMembersButton } from "../components/InviteMembers";
 import { MemberActivityDialog } from "../components/MemberActivityDialog";
 import {
@@ -310,7 +311,7 @@ export function AdminMembers() {
     teams: [],
     initialTeams: [],
   });
-  // 운영 기수 변경(기수 단위 alumni 전환) 창: 고른 기수(undefined면 닫힘).
+  // 기수 졸업(기수 단위 alumni 전환) 창: 고른 기수(undefined면 닫힘).
   const [alumniCohort, setAlumniCohort] = useState<number>();
   // 운영팀 칸은 고르는 즉시 저장한다. 연달아 고르면 요청이 뒤섞이지 않게 차례로 보낸다.
   const opsSaveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -410,7 +411,7 @@ export function AdminMembers() {
       value: cohort,
       label: cohort ? `${cohort}기` : "기수 없음",
     }));
-  // 기수 단위 alumni 전환: acting이 남아 있는 기수들(오래된 순). 맨 앞이 지금 운영 기수다.
+  // 기수 단위 alumni 전환: acting이 남아 있는 기수들(오래된 순).
   const actingOf = (cohort: number) =>
     (members ?? []).filter((m) => m.role === "acting" && Number(m.cohort) === cohort);
   const actingCohorts = [
@@ -847,8 +848,9 @@ export function AdminMembers() {
           actions={
             <div className="flex flex-wrap gap-2">
               <InviteMembersButton onDone={() => void load()} />
-              <Button type="primary" danger disabled={busy || actingCohorts.length === 0} onClick={() => setAlumniCohort(actingCohorts[0])}>
-                운영 기수 변경
+              {token && <OperatingCohortButton token={token} cohorts={actingCohorts} />}
+              <Button danger disabled={busy || actingCohorts.length === 0} onClick={() => setAlumniCohort(actingCohorts[0])}>
+                기수 졸업
               </Button>
             </div>
           }
@@ -965,7 +967,7 @@ export function AdminMembers() {
         <Dialog open={alumniCohort !== undefined} onOpenChange={(open) => !open && setAlumniCohort(undefined)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>운영 기수 변경</DialogTitle>
+              <DialogTitle>기수 졸업</DialogTitle>
             </DialogHeader>
             <div className="flex w-full flex-col gap-2">
               <Select
@@ -1022,7 +1024,7 @@ export function AdminMembers() {
                     <TriangleAlertIcon />
                     <AlertTitle className="line-clamp-none">운영팀 직책·팀원은 모두 지워져요(노션 이력은 그대로).</AlertTitle>
                     <AlertDescription>
-                      운영 기수·홈페이지 회장단·대협 발신자는 다음 acting 기수로 넘어가요.
+                      Slack 팀 그룹에서도 빠져요. {alumniCohort}기가 아직 운영 기수면 다음 acting 기수로 넘어가요.
                     </AlertDescription>
                   </Alert>
                 </>

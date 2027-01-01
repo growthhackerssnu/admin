@@ -11,6 +11,8 @@ import { getNotionClient } from "@/portal/lib/notion";
 import { normalizeCohort, normalizeName } from "@/portal/lib/normalize";
 import { pickInviteEntry } from "@/portal/lib/signupMatch";
 import { notifyNewMember } from "@/portal/lib/newMemberNotice";
+import { ensurePeriodOption } from "@/hr/lib/notionOptions";
+import { DEFAULT_PERSON_ICON } from "@/hr/lib/personIcons";
 import { invalidatePeople } from "@/hr/lib/peopleCache";
 import { invalidateFieldOptions } from "@/hr/lib/fieldOptions";
 import { getStorageAdminClient } from "@/hr/lib/profileImage";
@@ -29,9 +31,11 @@ export async function registerMember({ name, cohort, email }: Invitee, role: "ac
   const databaseId = process.env.NOTION_PEOPLE_DATABASE_ID;
   if (!databaseId) throw new Error("NOTION_PEOPLE_DATABASE_ID가 설정되지 않았습니다.");
   const notion = getNotionClient();
-  // 기수는 노션에서 선택(select) 속성이다. 없는 기수면 노션이 선택지를 새로 만든다.
+  // 기수는 노션에서 선택(select) 속성이다. 새 기수면 쓰던 색 순서대로 선택지를 먼저 만든다.
+  await ensurePeriodOption(databaseId, process.env.NOTION_COHORT_PROPERTY ?? "기수", String(cohort));
   const page = await notion.pages.create({
     parent: { database_id: databaseId },
+    icon: DEFAULT_PERSON_ICON, // 사진을 올리면 다음 동기화가 사진으로 바꾼다
     properties: {
       [process.env.NOTION_NAME_PROPERTY ?? "Name"]: { title: [{ text: { content: name } }] },
       [process.env.NOTION_COHORT_PROPERTY ?? "기수"]: { select: { name: String(cohort) } },

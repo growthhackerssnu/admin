@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { prisma } from "@/lib/prisma";
 import { withApiHandler } from "@/hr/lib/apiHandler";
 import { ApiError, successBody } from "@/hr/lib/errors";
 import { getViewer, getWhitepaperFor } from "@/hr/lib/whitepapers";
@@ -28,13 +29,18 @@ export const GET = withApiHandler<{ notionPageId: string }>(async (_req, { membe
   // 무산 여부와 무산 처리 권한(관리자, 운영 기수의 대외협력 팀장·회장).
   const cancelled = (await cancelledProjectPages()).has(whitepaper.notionPageId.replace(/-/g, ""));
   const status = { cancelled, canCancel: canCancelProject(member) };
+  // 공개 소개를 처음 쓸 때 영문 기업명 기본값.
+  const dashed = whitepaper.notionPageId.replace(/-/g, "").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  const companyNameEn = canWriteIntro
+    ? (await prisma.pastProject.findUnique({ where: { notionPageId: dashed }, select: { company: { select: { nameEn: true } } } }))?.company.nameEn ?? null
+    : null;
   if (!whitepaper.canRead) return { body: successBody({ ...whitepaper, ...status, publicRequest: null, publicDraft: null, canEdit, canWriteIntro }, requestId) };
   const pending = pendingFor(await loadProjectRequests(), whitepaper.notionPageId);
   const publicRequest = pending ? await publicRequestView(pending, member, isPmOf(whitepaper, viewer)) : null;
   // 승인 전 임시 이미지는 비공개라 잠깐 쓰는 서명 주소로 바꿔 보낸다(introImages.ts).
   const draft = canWriteIntro ? await getIntroDraft(whitepaper.notionPageId, member.id) : null;
   const publicDraft = draft && { ...draft, record: await signIntroImages(draft.record) };
-  return { body: successBody({ ...whitepaper, ...status, publicRequest, publicDraft, canEdit, canWriteIntro }, requestId) };
+  return { body: successBody({ ...whitepaper, ...status, publicRequest, publicDraft, canEdit, canWriteIntro, companyNameEn }, requestId) };
 });
 
 const personIds = z.array(z.string().min(1).max(64)).max(50);

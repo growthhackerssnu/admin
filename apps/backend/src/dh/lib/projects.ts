@@ -3,6 +3,7 @@ import { Prisma, type OpsRole, type PastProject } from "@/generated/prisma";
 import { ApiError } from "@/dh/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { hasOpsRole } from "@/portal/lib/opsRoles";
+import { scheduleSlackGroups } from "@/portal/lib/slackGroups";
 import { getPeopleList } from "@/hr/lib/peopleCache";
 import { invalidateWhitepaperList } from "@/hr/lib/whitepapers";
 import { adoptPlaceholder } from "@/nut/lib/contracts";
@@ -113,6 +114,8 @@ export const createProjectBody = z.object({
     z.object({ id: z.string().min(1) }).strict(),
     z.object({ name: z.string().trim().min(1).max(200), description: z.string().trim().max(1000).optional() }).strict(),
   ]),
+  // 기업 영문명. 배포 직후 열려 있던 옛 화면은 안 보내므로 여기서는 선택이고, 폼이 필수로 받는다.
+  nameEn: z.string().trim().max(80).regex(/[A-Za-z0-9]/, "영문명은 영문으로 적어 주세요.").regex(/^[\x20-\x7e]+$/, "영문명은 영문으로 적어 주세요.").optional(),
   pageName: z.string().trim().max(200).optional(),
   title: projectFields.title, // 한줄설명
   year: projectFields.year,
@@ -149,6 +152,7 @@ export type CreateProjectInput = {
   year: number;
   quarter: number;
   side?: boolean;
+  nameEn?: string; // 기업 영문명(companies.name_en)
   pageName?: string; // Notion 제목. 없으면 "기업 (26.4Q)"
   technology?: string[];
   // 산업 분류는 기업의 값이다(Notion에선 기업 DB rollup). 기업의 지금 값에 더하고, 폼에서 뺀 것은 뺀다.
@@ -277,6 +281,7 @@ export async function createProject<R>(
       (await tx.company.create({
         data: { name: companyName, product: "description" in input.company ? (input.company.description ?? null) : null },
       })).id;
+    if (input.nameEn) await tx.company.update({ where: { id: companyId }, data: { nameEn: input.nameEn } });
     return tx.pastProject.create({
       data: {
         companyId,
@@ -327,6 +332,7 @@ export async function createProject<R>(
     );
   }
   await invalidateWhitepaperList().catch((err) => console.error("[createProject] 백서 캐시 비우기 실패", err));
+  scheduleSlackGroups(); // 새 프로젝트의 Slack 그룹
   return { result, templateCopied: page.templateCopied };
 }
 
