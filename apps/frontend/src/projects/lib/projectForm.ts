@@ -167,6 +167,8 @@ export interface CreateProjectPayload {
   technology: string[];
   industry: string[];
   industryRemoved?: string[];
+  /** 썸네일(uploadProjectImage가 준 id). 백서 맨 앞 이미지가 된다. */
+  imageId?: string;
   pmIds: string[];
   memberIds: string[];
   sourceOutreachId?: string;

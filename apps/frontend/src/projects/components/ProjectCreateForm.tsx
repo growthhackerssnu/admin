@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,7 +8,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CompanyLogo } from "@/components/ui/company-logo";
-import { getCompanyIndustry, searchCompanies as searchCompanyOptions, type CompanyOption } from "../api";
+import { getCompanyIndustry, searchCompanies as searchCompanyOptions, uploadProjectImage, type CompanyOption } from "../api";
 import { quarterChoices } from "../lib/quarters";
 import {
   autoPageName,
@@ -20,6 +20,7 @@ import {
   type ProjectFormValues,
 } from "../lib/projectForm";
 import { ChipPicker, forgetProjectOptions, PeoplePicker, TagPicker, usePeople, useProjectOptions } from "./ChipPicker";
+import { pickImage, ThumbnailField } from "./ThumbnailField";
 import "./ProjectCreateForm.css";
 
 // 프로젝트 만들기 폼 하나. 프로젝트 탭 "프로젝트 만들기"(antd 모달)와 기업 관리 "협업 추가"·"프로젝트 추가"
@@ -46,7 +47,7 @@ export function ProjectCreateForm({
   sources,
   defaultQuarter,
   searchCompanies = searchCompanyOptions,
-  submitting,
+  submitting: saving,
   onSubmit,
   onCancel,
   bodyClassName = "project-create-form__body",
@@ -77,6 +78,42 @@ export function ProjectCreateForm({
   const set = <K extends keyof ProjectFormValues>(key: K, value: ProjectFormValues[K]) =>
     setValues((prev) => ({ ...prev, [key]: value }));
   const [tried, setTried] = useState(false);
+  const [image, setImage] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const submitting = saving || uploading;
+  const [dragging, setDragging] = useState(false);
+  const chooseImage = (file: File | undefined) => {
+    const picked = submitting ? null : pickImage(file);
+    if (picked) setImage(picked);
+  };
+  // Ctrl+V: 창 안 어디에 커서가 있든 받는다. 글도 같이 복사된 것(워드 등)을 입력 칸에 붙일 때는 글로 둔다.
+  const paste = useRef(chooseImage);
+  paste.current = chooseImage;
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      if (!file || (typing && e.clipboardData?.types.includes("text/plain"))) return;
+      e.preventDefault();
+      paste.current(file);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
+  // 만들기가 실패해 다시 누를 때 같은 파일을 또 올리지 않는다(같은 본문이라 멱등 키도 맞는다). Notion은 안 붙인 파일을 한 시간 뒤 지운다.
+  const uploaded = useRef<{ file: File; id: string; at: number } | null>(null);
+  const uploadImage = async (file: File) => {
+    const last = uploaded.current;
+    if (last?.file === file && Date.now() - last.at < 50 * 60 * 1000) return last.id;
+    setUploading(true);
+    try {
+      const id = await uploadProjectImage(file);
+      uploaded.current = { file, id, at: Date.now() };
+      return id;
+    } finally {
+      setUploading(false);
+    }
+  };
 
   // 기업 검색(서버). 고른 기업 이름은 칩이 기억한다.
   const [companyQuery, setCompanyQuery] = useState("");
@@ -136,6 +173,14 @@ export function ProjectCreateForm({
       return;
     }
     const payload = toCreateProjectPayload(values);
+    if (image) {
+      try {
+        payload.imageId = await uploadImage(image);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "이미지를 올리지 못했어요.");
+        return;
+      }
+    }
     await onSubmit(payload);
     // 새 분류 이름은 Notion이 옵션으로 만든다 — 다음 폼에서 보이게.
     if ([...payload.industry, ...payload.technology].some((n) => !options.industry.includes(n) && !options.technology.includes(n)))
@@ -146,6 +191,19 @@ export function ProjectCreateForm({
     <form
       className="project-create-form"
       noValidate
+      // 이미지는 폼 아무 데나 끌어 놓아도 된다.
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDragging(false)}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDragging(false);
+        chooseImage(e.dataTransfer.files[0]);
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -280,6 +338,10 @@ export function ProjectCreateForm({
             onChange={(e) => set("pageName", e.target.value)}
             placeholder={autoPageName(companyName, values.quarter, values.side)}
           />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="pcf-image">썸네일</FieldLabel>
+          <ThumbnailField id="pcf-image" file={image} dragging={dragging} onPick={chooseImage} onRemove={() => setImage(null)} />
         </Field>
         <Field>
           <FieldLabel htmlFor="pcf-technology">기술 분류</FieldLabel>

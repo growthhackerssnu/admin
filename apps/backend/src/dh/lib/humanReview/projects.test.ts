@@ -87,7 +87,7 @@ describe("POST /projects", () => {
     expect(mocks.notion.findCompanyPage).toHaveBeenCalledWith(["알파", "Alpha"], true);
     expect(mocks.notion.createProjectPage).toHaveBeenCalledWith(expect.objectContaining({
       company: { property: "기업", pageId: "cp-1", created: false }, technology: ["AI"],
-    }));
+    }), undefined);
     expect(mocks.notion.writeCompanyIndustry).toHaveBeenCalledWith("cp-1", ["핀테크"], true, undefined);
     expect(mocks.tx.pastProject.create).toHaveBeenCalledWith({ data: expect.objectContaining({ industryCategory: "핀테크" }) });
   });
@@ -106,10 +106,17 @@ describe("POST /projects", () => {
     expect(mocks.invalidate).toHaveBeenCalled();
   });
 
+  it("passes the uploaded thumbnail to the Notion page and rejects ids that aren't upload ids", async () => {
+    const imageId = "3f2b8c1e-5a47-4d0e-9a51-0c6a1b2d3e4f";
+    await create({ imageId });
+    expect(mocks.notion.createProjectPage).toHaveBeenCalledWith(expect.anything(), imageId);
+    await expect(create({ imageId: "../x" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+
   it("still creates the project when the company page lookup fails", async () => {
     mocks.notion.findCompanyPage.mockRejectedValue(new Error("no access"));
     await create();
-    expect(mocks.notion.createProjectPage).toHaveBeenCalledWith(expect.not.objectContaining({ company: expect.anything() }));
+    expect(mocks.notion.createProjectPage).toHaveBeenCalledWith(expect.not.objectContaining({ company: expect.anything() }), undefined);
     expect(mocks.tx.pastProject.create).toHaveBeenCalled();
   });
 
@@ -122,7 +129,7 @@ describe("POST /projects", () => {
     await create();
     expect(mocks.notion.createProjectPage).toHaveBeenCalledWith(expect.objectContaining({
       name: "알파 (27.1Q)", quarter: "27-1Q", oneLiner: "신규 프로젝트",
-    }));
+    }), undefined);
     expect(mocks.tx.pastProject.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ notionPageId: "np-1", notionUrl: "https://notion.so/np-1" }),
     });

@@ -22,7 +22,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       Accept: "application/json",
-      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      // FormData는 브라우저가 Content-Type(경계 포함)을 정한다.
+      ...(init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
       ...(session?.access_token
         ? { Authorization: `Bearer ${session.access_token}` }
         : {}),
@@ -82,6 +83,7 @@ export interface WhitepaperBlock {
   type: string;
   richText?: RichTextSpan[];
   children?: WhitepaperBlock[];
+  toggleable?: boolean; // 접히는 제목(heading_1~4)
   checked?: boolean;
   icon?: string | null;
   url?: string | null;
@@ -263,6 +265,13 @@ export interface ProjectOptions {
 
 export function getProjectOptions(): Promise<ProjectOptions> {
   return request<ProjectOptions>("/api/v1/whitepapers/options");
+}
+
+/** 만들기 폼의 썸네일을 Notion에 올린다. 돌려받은 id를 만들기 본문의 imageId로 보낸다. */
+export async function uploadProjectImage(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("file", file);
+  return (await request<{ imageId: string }>("/api/v1/whitepapers/images", { method: "POST", body: form })).imageId;
 }
 
 export async function createProject(

@@ -126,6 +126,7 @@ export const createProjectBody = z.object({
   technology: names.optional(),
   industry: names.optional(),
   industryRemoved: names.optional(),
+  imageId: z.string().uuid().optional(),
   pmIds: personIds.optional(),
   memberIds: personIds.optional(),
   sourceOutreachId: z.string().min(1).optional(),
@@ -153,6 +154,7 @@ export type CreateProjectInput = {
   // 산업 분류는 기업의 값이다(Notion에선 기업 DB rollup). 기업의 지금 값에 더하고, 폼에서 뺀 것은 뺀다.
   industry?: string[];
   industryRemoved?: string[];
+  imageId?: string; // 썸네일: POST /api/v1/whitepapers/images가 준 id
   pmIds?: string[];
   memberIds?: string[];
   status?: z.infer<typeof projectStatus> | null;
@@ -263,7 +265,7 @@ export async function createProject<R>(
       pmIds: input.pmIds ?? [],
       memberIds: input.memberIds ?? [],
       ...(companyPage ? { company: companyPage } : {}),
-    });
+    }, input.imageId);
   } catch (err) {
     throw new ApiError("SERVICE_UNAVAILABLE", notionErrorMessage(err, "프로젝트 페이지를 만들"));
   }
