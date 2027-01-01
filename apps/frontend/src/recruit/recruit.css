@@ -37,7 +37,7 @@
 .recruit-score__total { font-weight: 600; text-align: right; }
 .recruit-grades__comment { white-space: pre-wrap; max-width: 280px; }
 
-.recruit-settings { display: flex; flex-direction: column; gap: var(--ds-space-4); margin-top: var(--ds-space-4); }
+.recruit-settings { display: flex; flex-direction: column; gap: var(--ds-space-4); }
 .recruit-settings fieldset { border: 0; padding: 0; margin: 0; }
 .recruit-settings__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-3); }
 .recruit-settings__row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -117,8 +117,7 @@
   .recruit-review__side { overflow: visible; }
 }
 /* 설정 머리: 설명 + 저장(오른쪽 위, 스크롤해도 따라온다) */
-.recruit-settings__head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; background: var(--ds-surface-canvas); }
-.recruit-settings__head > p { margin: 0; }
+.recruit-settings__head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 8px 0; background: var(--ds-surface-canvas); }
 /* 서류 채점: 문제별 */
 .recruit-views { display: flex; gap: 4px; margin: var(--ds-space-4) 0 var(--layout-group-gap); }
 .grade { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--ds-space-6); align-items: start; margin-top: var(--ds-space-4); }
@@ -193,9 +192,6 @@
 .decision--0, .decision--1 { color: var(--ds-danger-foreground); }
 .decision--2 { color: var(--ds-success-foreground); font-weight: 600; }
 .recruit-track { display: flex; gap: 2px; }
-.recruit-danger { margin-top: var(--ds-space-8); padding: var(--ds-space-4); border: 1px solid color-mix(in srgb, var(--ds-danger) 40%, transparent); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.recruit-danger h3 { margin: 0; font-size: var(--ds-type-body-1); font-weight: 600; }
-.recruit-danger p { margin: 0; }
 /* 타임테이블 한 화면에: 사람 고르기·날짜·시각 칸을 줄인다 */
 .tt__who > .relative { min-width: 124px !important; }
 .tt__table input[type="date"] { min-width: 132px !important; }
@@ -311,9 +307,8 @@
 .recruit-review__tab.is-extra { font-weight: 600; }
 .recruit-review__sep { width: 1px; align-self: stretch; background: var(--ds-gray-200); margin: 0 4px; }
 .script-view { max-width: 860px; }
-.idocs { display: flex; flex-direction: column; gap: 8px; margin-top: var(--ds-space-6); padding-top: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); }
-.idocs__head { display: flex; align-items: center; justify-content: space-between; }
-.idocs__head h3 { margin: 0; font-size: var(--ds-type-body-1); font-weight: 700; }
+.idocs { display: flex; flex-direction: column; gap: 8px; }
+.idocs__head { display: flex; align-items: center; justify-content: flex-end; }
 .idocs__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--ds-type-body-2); }
 .idocs__list li { display: flex; align-items: center; gap: 6px; }
 .idocs__list a { text-decoration: underline; }
@@ -401,3 +396,10 @@
 .ai-panel__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ai-panel__actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .ai-panel__fails { margin: 0; padding-left: 18px; font-size: var(--ds-type-caption); color: var(--ds-danger-foreground); list-style: disc; }
+
+/* /hr/settings HR 설정 */
+.hr-settings { gap: var(--layout-group-gap); }
+.hr-settings [data-slot="tabs-content"][data-state="inactive"] { display: none; }
+.hr-settings__purge { display: flex; align-items: center; gap: var(--ds-space-4); flex-wrap: wrap; font-size: var(--ds-type-body-2); }
+.hr-settings__purge [data-slot="select-trigger"] { width: auto; }
+.dl__linked > input { flex: 1; width: auto; min-width: 0; }

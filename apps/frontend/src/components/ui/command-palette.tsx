@@ -46,6 +46,15 @@ const TABS: { app: AppKey; label: string; path: string; can?: (a: Access) => boo
   { app: "dhSettings", label: "자동 제외된 기업", path: "/dh/settings?section=excluded" },
   { app: "hr", label: "디렉토리", path: "/hr/directory" },
   { app: "hr", label: "내 수정 요청", path: "/hr/requests", can: ({ role }) => role !== "admin" }, // HrNav
+  // recruit/Settings.tsx SECTIONS
+  { app: "hrSettings", label: "모집 설정", path: "/hr/settings?section=recruiting" },
+  { app: "hrSettings", label: "서류 평가 항목", path: "/hr/settings?section=document" },
+  { app: "hrSettings", label: "면접 평가 항목", path: "/hr/settings?section=interview" },
+  { app: "hrSettings", label: "면접 대본·자료", path: "/hr/settings?section=script" },
+  { app: "hrSettings", label: "퀘스트 데이터", path: "/hr/settings?section=quest" },
+  { app: "hrSettings", label: "드라이브 연결", path: "/hr/settings?section=drive" },
+  { app: "hrSettings", label: "Slack 초대 메일", path: "/hr/settings?section=invite" },
+  { app: "hrSettings", label: "기록 삭제", path: "/hr/settings?section=purge" },
   { app: "sitePublish", label: "페이지 변경", path: "/pr/publish?tab=pages" },
   { app: "sitePublish", label: "프로필 변경", path: "/pr/publish?tab=profiles" },
   { app: "sitePublish", label: "프로젝트 변경", path: "/pr/publish?tab=projects" },

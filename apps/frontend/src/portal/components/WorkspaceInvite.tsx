@@ -12,12 +12,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Spinner } from "@/components/ui/spinner";
 import { WorkspaceStatus, type WorkspaceTone } from "@/components/ui/workspace-status";
+import { reachableApps } from "@dhbot/ui-shell";
+import { useAppRole } from "@/components/ui/app-shell";
+import { useNavAccess } from "@/components/ui/use-nav-access";
 import { useSession } from "../../lib/useSession";
 import { getWorkspaceInvite, inviteToWorkspace, type InviteTarget, type WorkspaceInvite, type WorkspaceInviteResult, type WorkspacePerson } from "../lib/api";
 import "./workspace-invite.css";
 
 // 새 기수를 Slack이나 구글 드라이브에 초대한다(관리자·HR 팀장). Slack은 OT 때, 구드는 루키 발표 뒤라 하나씩 고른다.
-// 메일 문구는 지원자 검토 > 설정에서 고친다(recruit/InviteMailEditor.tsx).
+// 메일 문구는 HR 설정에서 고친다(recruit/InviteMailEditor.tsx).
 
 const day = (at: Date) => new Date(at.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const plusDays = (n: number) => day(new Date(Date.now() + n * 24 * 60 * 60 * 1000));
@@ -35,6 +38,8 @@ const waiting = (to: InviteTarget, people: WorkspacePerson[]) => new Set(people.
 
 export function WorkspaceInviteButton() {
   const token = useSession()?.access_token;
+  const role = useAppRole();
+  const canEditMail = reachableApps(role, useNavAccess(role)).includes("hrSettings");
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState<InviteTarget>("slack");
   const [data, setData] = useState<WorkspaceInvite>();
@@ -202,7 +207,7 @@ export function WorkspaceInviteButton() {
               </Button>
             ) : (
               <>
-                {to === "slack" && <Link className="ws-invite__mail" to="/hr/recruit?tab=settings#invite-mail">
+                {to === "slack" && canEditMail && <Link className="ws-invite__mail" to="/hr/settings?section=invite">
                   메일 문구 수정
                 </Link>}
                 <Button onClick={() => setOpen(false)} disabled={busy}>

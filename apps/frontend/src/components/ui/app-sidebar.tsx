@@ -63,6 +63,7 @@ const icons: Record<AppKey, typeof Wallet> = {
   hr: UsersRound,
   quest: ScrollText,
   recruit: ClipboardCheck,
+  hrSettings: Settings,
   projects: FolderKanban,
   nut: Wallet,
   nutBudget: PiggyBank,
