@@ -128,7 +128,7 @@ export interface ProjectDetail extends Project {
   canEdit?: boolean;
   /** 공개 소개를 쓰고 요청할 수 있는지(관리자·PR팀·이 프로젝트 참여자) */
   canWriteIntro?: boolean;
-  /** 기업 영문명. 공개 소개를 처음 쓸 때 채운다. */
+  /** 기업 영문명(적어 둔 것, 없으면 공개 소개에 쓴 것) */
   companyNameEn?: string | null;
   /** 무산 처리·되돌리기를 할 수 있는지(관리자·대외협력 팀장) */
   canCancel?: boolean;
@@ -293,6 +293,8 @@ export async function createProject(
 }
 
 export interface UpdateProjectInput {
+  /** 연결된 기업의 영문명 */
+  nameEn?: string;
   pmIds?: string[];
   memberIds?: string[];
   oneLiner?: string;
@@ -313,8 +315,8 @@ export async function updateProject(
     method: "PATCH",
     body: JSON.stringify(input),
   });
-  // 산업 분류는 기업의 값이라 같은 기업의 다른 프로젝트 상세도 낡는다.
-  if (input.industry) details.clear();
+  // 산업 분류·영문명은 기업의 값이라 같은 기업의 다른 프로젝트 상세도 낡는다.
+  if (input.industry || input.nameEn) details.clear();
   details.delete(`${userId}:${notionPageId}`);
   lastLists.clear();
 }

@@ -6,10 +6,11 @@ import { getViewer, getWhitepaperFor } from "@/hr/lib/whitepapers";
 import { canWritePublicIntro, getIntroDraft, loadProjectRequests, pendingFor } from "@/pr/projectRequests";
 import { signIntroImages } from "@/pr/introImages";
 import { isPmOf, publicRequestView } from "@/pr/publicIntroInput";
+import { scheduleSlackGroups } from "@/portal/lib/slackGroups";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { ApiError as DhApiError } from "@/dh/lib/errors";
 import { requireExternalReader } from "@/dh/lib/humanReview/access";
-import { cancelledProjectPages, canCancelProject, canEditProject, projectFields, updateProject } from "@/dh/lib/projects";
+import { cancelledProjectPages, canCancelProject, canEditProject, companyNameEn as nameEnField, projectFields, updateProject } from "@/dh/lib/projects";
 
 // GET /api/v1/whitepapers/:notionPageId — 백서 상세. 본문(blocks)은 canRead일 때만
 // 들어있다(alumni는 본인이 참여한 프로젝트만, whitepapers.ts 머리말 참고).
@@ -29,12 +30,11 @@ export const GET = withApiHandler<{ notionPageId: string }>(async (_req, { membe
   // 무산 여부와 무산 처리 권한(관리자, 운영 기수의 대외협력 팀장·회장).
   const cancelled = (await cancelledProjectPages()).has(whitepaper.notionPageId.replace(/-/g, ""));
   const status = { cancelled, canCancel: canCancelProject(member) };
-  // 공개 소개를 처음 쓸 때 영문 기업명 기본값.
+  // 기업 영문명: 적어 둔 것, 없으면 공개 소개에 쓴 것. 개요에 보이고, 공개 소개를 처음 쓸 때 기본값이 된다.
   const dashed = whitepaper.notionPageId.replace(/-/g, "").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
-  const companyNameEn = canWriteIntro
-    ? (await prisma.pastProject.findUnique({ where: { notionPageId: dashed }, select: { company: { select: { nameEn: true } } } }))?.company.nameEn ?? null
-    : null;
-  if (!whitepaper.canRead) return { body: successBody({ ...whitepaper, ...status, publicRequest: null, publicDraft: null, canEdit, canWriteIntro }, requestId) };
+  const row = await prisma.pastProject.findUnique({ where: { notionPageId: dashed }, select: { company: { select: { nameEn: true } } } });
+  const companyNameEn = row?.company.nameEn ?? whitepaper.publicInfo?.nameEn ?? null;
+  if (!whitepaper.canRead) return { body: successBody({ ...whitepaper, ...status, publicRequest: null, publicDraft: null, canEdit, canWriteIntro, companyNameEn }, requestId) };
   const pending = pendingFor(await loadProjectRequests(), whitepaper.notionPageId);
   const publicRequest = pending ? await publicRequestView(pending, member, isPmOf(whitepaper, viewer)) : null;
   // 승인 전 임시 이미지는 비공개라 잠깐 쓰는 서명 주소로 바꿔 보낸다(introImages.ts).
@@ -55,6 +55,7 @@ const patchInput = z.object({
   quarter: projectFields.quarter.optional(),
   side: z.boolean().optional(),
   companyId: z.string().min(1).max(64).optional(),
+  nameEn: nameEnField.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "수정할 필드가 없습니다.");
 
 // PATCH /api/v1/whitepapers/:notionPageId — 상세에서 PM·참여인원 연결과 한줄설명·기술분류·분기 수정.
@@ -65,5 +66,6 @@ export const PATCH = withListupApiHandler<{ notionPageId: string }>(async (req, 
   if (parsed.data.companyId) requireExternalReader(member); // 기업 목록은 대협 권한이 있어야 본다
   const viewer = await getViewer(member);
   await updateProject(params.notionPageId, parsed.data, member, viewer.notionPageId);
+  scheduleSlackGroups(); // 팀·영문명이 바뀌면 프로젝트 그룹도
   return { body: { data: { ok: true } } };
 });

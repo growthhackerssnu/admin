@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { createProject, updateProject, type ProjectDetail } from "../api";
+import { isEnglishName } from "../lib/projectForm";
 import { parseQuarterLabel, quarterChoices } from "../lib/quarters";
 import { ProjectCreateForm } from "./ProjectCreateForm";
 import { forgetProjectOptions, PeoplePicker, TagPicker, usePeople, useProjectOptions } from "./ChipPicker";
@@ -68,6 +69,7 @@ export function useProjectInlineItems({
       quarter: parseQuarterLabel(project.quarter)?.value,
       side: /-S\)\s*$/.test(project.title),
       oneLiner: project.oneLiner ?? "",
+      nameEn: project.companyNameEn ?? "",
       industry: project.industry,
       technology: project.technology,
       pmIds: project.members.filter((m) => m.isPm).map((m) => m.notionPageId),
@@ -82,7 +84,7 @@ export function useProjectInlineItems({
     try {
       await updateProject(project.notionPageId, userId, patch);
       if (patch.industry || patch.technology) forgetProjectOptions();
-      toast.success("저장했어요. Notion에도 반영됐어요.");
+      toast.success(patch.nameEn ? "저장했어요." : "저장했어요. Notion에도 반영됐어요.");
       onSaved();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "저장하지 못했어요.");
@@ -140,6 +142,29 @@ export function useProjectInlineItems({
           onBlur={() => {
             const text = form.oneLiner.trim();
             if (text && text !== initial.oneLiner) void save({ oneLiner: text });
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+          }}
+        />
+      ),
+    },
+    {
+      key: "nameEn",
+      label: "기업 영문명",
+      children: (
+        <Input
+          aria-label="기업 영문명"
+          placeholder="Theta One"
+          value={form.nameEn}
+          maxLength={80}
+          onChange={(e) => setForm((prev) => ({ ...prev, nameEn: e.target.value }))}
+          onBlur={() => {
+            const nameEn = form.nameEn.trim();
+            if (nameEn === initial.nameEn) return;
+            if (isEnglishName(nameEn)) return void save({ nameEn });
+            toast.warning("기업 영문명은 영문으로 적어 주세요.");
+            setForm((prev) => ({ ...prev, nameEn: initial.nameEn }));
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();

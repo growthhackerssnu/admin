@@ -239,6 +239,7 @@ export function ProjectDetail() {
           <Overview
             items={[
               !!view.quarter && { key: "quarter", label: "분기", children: view.quarter },
+              !!project?.companyNameEn && { key: "nameEn", label: "기업 영문명", children: project.companyNameEn },
               view.industry.length > 0 && {
                 key: "industry",
                 label: "산업 분류",
