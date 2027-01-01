@@ -24,6 +24,8 @@
 
 ### 출석체크 Slack 연결
 
+#출석체크의 그핵드인 봇 버튼이 기본이다(`src/nut/lib/rollCallSlack.ts`, 수신점 `/api/slack/ghedin/interactions`). 그룹 선택지를 `@gh`와 이번 쿼터 프로젝트에서 읽는다. 아래는 예전 워크플로 방식이다.
+
 '출석핑' 워크플로의 시트 단계 두 개를 GH NUT 앱의 커스텀 단계로 바꾼다(`slack-app/manifest.json`, `cd slack-app && slack install --app A0C802VMHK2`로 반영):
 
 - 출석체크 양식 다음: **NUT에 출석 기록**(`record_roll_call`) — 프로젝트명과 네 명단(사유결석·사유지각·무단결석·무단지각)을 넣는다. 사유는 일단 벌점 없음으로 들어가고, 부분 사유는 화면에서 고친다.
