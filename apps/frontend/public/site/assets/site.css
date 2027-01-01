@@ -248,3 +248,18 @@ html::-webkit-scrollbar-thumb { background-color: rgba(128, 128, 128, 0.45); bor
 /* 페이지마다 하나 있는 대표 제목(h1). 검색엔진·화면 읽기 프로그램용이라 화면엔 보이지 않는다(디자인은 그대로).
    상세 페이지(멤버·프로젝트·공지 글)는 site-page.js(_head.js)가 첫 HTML에서, site.js가 그린 뒤에 글자를 바꾼다. */
 .ghs-h1 { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* INDUSTRIAL COLLABORATION Recent Projects(site.js renderRecent). 로고 카드는 16:9에 로고가 폭의 52%까지라,
+   정사각형으로 채워도(가운데 56%) 로고가 잘리지 않는다. 좁은 화면에서는 위아래 빈칸을 줄인다. */
+[data-linked="recent"] .img-box img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #fff; }
+@media (max-width: 991px) { [data-linked="recent"] .img-box img { aspect-ratio: 4 / 3; } }
+@media (max-width: 767px) { [data-linked="recent"] .img-box img { aspect-ratio: 16 / 9; } }
+[data-linked="recent"] .grid:only-child { float: none; margin-left: auto; margin-right: auto; }
+.element[data-linked="recent"] .cl_caption { width: 100%; font-family: Pretendard, sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.element[data-linked="recent"] .ghs-recent__name { display: block; font-size: 16px; font-weight: 700; color: #000; }
+.element[data-linked="recent"] .ghs-recent__name::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.element[data-linked="recent"] .text-box, .element[data-linked="recent"] .inner-box { position: static; }
+.element[data-linked="recent"] .grid:hover .ghs-recent__name { text-decoration: underline; }
+.element[data-linked="recent"] .ghs-recent__headline { margin: 18px 0; font-size: 13px; line-height: 1.5; color: #000; }
+.element[data-linked="recent"] .ghs-recent__text { margin: 0; font-size: 13px; line-height: 1.5; color: #6e6e6e; }
+@media (min-width: 768px) and (max-width: 991px) { .element[data-linked="recent"] .grid { margin-bottom: 30px; } }

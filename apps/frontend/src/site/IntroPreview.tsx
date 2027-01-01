@@ -33,7 +33,7 @@ export function IntroPreview({ record }: { record: PublicProject }) {
     if (!site) return;
     if (showExample) {
       frame.current?.contentWindow?.postMessage(
-        { type: "ghs-data", content: site.content, stats: site.stats, projects: site.projects, people: site.people, leaders: site.leaders },
+        { type: "ghs-data", content: site.content, stats: site.stats, projects: site.projects, people: site.people, leaders: site.leaders, recent: site.recent },
         window.location.origin,
       );
       return;
@@ -42,7 +42,7 @@ export function IntroPreview({ record }: { record: PublicProject }) {
     const at = site.projects.findIndex((p) => norm(p.id) === norm(mine.id));
     const projects = at < 0 ? [mine, ...site.projects] : site.projects.map((p, i) => (i === at ? mine : p));
     frame.current?.contentWindow?.postMessage(
-      { type: "ghs-data", content: site.content, stats: site.stats, projects, people: site.people, leaders: site.leaders },
+      { type: "ghs-data", content: site.content, stats: site.stats, projects, people: site.people, leaders: site.leaders, recent: site.recent },
       window.location.origin,
     );
   }, [site, record, showExample]);
