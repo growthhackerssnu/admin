@@ -1,6 +1,6 @@
 // #출석체크의 출석체크. 그핵드인 봇의 메시지 버튼으로 연다(Workflow Builder '출석핑'을 대신한다).
 // 워크플로 양식은 그룹 선택지를 분기마다 사람이 고쳐야 했다. 여기는 열 때마다 @gh와 이번 쿼터 프로젝트 그룹을 읽는다.
-//   '출석체크 올리기' → 양식 → 출석 기록을 만들고 채널에 그룹을 불러 올린다. 올린 메시지에도 두 버튼이 있어 늘 맨 아래에서 누를 수 있다.
+//   '출석체크 올리기' 버튼이나 메시지 입력창의 바로가기 '출석체크' → 양식 → 출석 기록을 만들고 채널에 그룹을 불러 올린다. 올린 메시지에도 두 버튼이 있어 늘 맨 아래에서 누를 수 있다.
 //   '지각했어용' → 몇 분 늦었는지 → 그 출석체크 날짜의 본인 기록에 채운다.
 import { memberOfSlackUser, slackApi } from "@/hr/lib/slack";
 import { prisma } from "@/lib/prisma";
@@ -11,10 +11,12 @@ import { attendeeOfSlack, type SlackProfile } from "./slackPerson";
 
 export const ROLL_CALL_ACTION = "roll_call_open";
 export const LATE_ACTION = "roll_call_late";
+// Slack 앱 설정의 바로가기 callback_id와 같다(slack-app-ghedin/manifest.json).
+export const ROLL_CALL_SHORTCUT = "roll_call";
 export const ROLL_CALL_VIEW = "roll_call";
 export const LATE_VIEW = "roll_call_late";
 
-export type FormValues = Record<string, Record<string, { value?: string | null; selected_option?: { value: string } | null; selected_users?: string[] }>>;
+export type FormValues = Record<string, Record<string, { value?: string | null; selected_option?: { value: string } | null; selected_users?: string[]; selected_conversation?: string | null; files?: { id: string }[] }>>;
 type View = { id: string; private_metadata: string; state: { values: FormValues } };
 type Group = { id: string; handle: string; name: string };
 
@@ -38,13 +40,14 @@ export function rollCallGroups(groups: Group[], companies: { name: string; nameE
   return [...new Set(found.filter((g) => g !== undefined))];
 }
 
-export function rollCallMessage(input: { group: string; comment: string; by: string; date: string; lists: Record<string, string[]> }) {
+export function rollCallMessage(input: { group: string; comment: string; by: string; date: string; lists: Record<string, string[]>; photo?: string }) {
   const absent = LISTS.flatMap(({ id, label }) => (input.lists[id]?.length ? [`*${label}*  ${input.lists[id]!.map((u) => `<@${u}>`).join(" ")}`] : []));
   const text = [`<!subteam^${input.group}> ${escape(input.comment)}`, ...(absent.length ? ["", ...absent] : [])].join("\n");
   return {
     text,
     blocks: [
       { type: "section", text: { type: "mrkdwn", text } },
+      ...(input.photo ? [{ type: "image", slack_file: { id: input.photo }, alt_text: "출석 사진" }] : []),
       { type: "context", elements: [{ type: "mrkdwn", text: `<@${input.by}>` }] },
       { type: "actions", elements: [{ type: "button", action_id: LATE_ACTION, value: input.date, text: plain("지각했어용") }, openButton(false)] },
     ],
@@ -57,15 +60,16 @@ async function openView(triggerId: string, view: unknown) {
 }
 
 // Slack의 trigger_id는 3초만 산다. 그래서 읽을 것을 한꺼번에 읽는다.
-export async function openRollCall(triggerId: string, userId: string, channel: string) {
+// channel: 버튼이 있던 채널. 바로가기로 열면 모르므로 양식에서 고른다(지금 보고 있는 채널이 골라져 있다).
+export async function openRollCall(triggerId: string, userId: string, channel: string | null) {
   const [member, listed, companies] = await Promise.all([memberOfSlackUser(userId), slackApi("usergroups.list", {}), currentCompanies()]);
   if (!member || member.role === "alumni") throw new ApiError("FORBIDDEN", "활동 중인 회원만 출석체크를 올릴 수 있습니다.");
   if (!listed.ok) throw new Error(`usergroups.list: ${listed.error}`);
   const groups = rollCallGroups(listed.usergroups as Group[], companies);
-  await openView(triggerId, {
+  const view = (photo: boolean) => ({
     type: "modal",
     callback_id: ROLL_CALL_VIEW,
-    private_metadata: channel,
+    private_metadata: channel ?? "",
     title: plain("출석체크"),
     submit: plain("올리기"),
     close: plain("취소"),
@@ -76,10 +80,24 @@ export async function openRollCall(triggerId: string, userId: string, channel: s
         label: plain("프로젝트명"),
         element: { type: "static_select", action_id: "value", options: groups.map((g) => ({ text: plain(`@${g.handle} ${g.name}`.slice(0, 75)), value: `${g.id} ${g.handle}` })) },
       },
+      ...(channel
+        ? []
+        : [
+            {
+              type: "input",
+              block_id: "channel",
+              label: plain("올릴 채널"),
+              element: { type: "conversations_select", action_id: "value", default_to_current_conversation: true, filter: { include: ["public"], exclude_bot_users: true } },
+            },
+          ]),
       { type: "input", block_id: "comment", label: plain("출석멘트"), element: { type: "plain_text_input", action_id: "value", multiline: true, max_length: 2000 } },
+      // Slack 이미지 블록이 받는 형식만(HEIC는 안 된다).
+      ...(photo ? [{ type: "input", block_id: "photo", optional: true, label: plain("사진"), element: { type: "file_input", action_id: "value", filetypes: ["png", "jpg", "jpeg", "gif"], max_files: 1 } }] : []),
       ...LISTS.map(({ id, label }) => ({ type: "input", block_id: id, optional: true, label: plain(label), element: { type: "multi_users_select", action_id: "value" } })),
     ],
   });
+  // 앱에 files:read 권한이 없으면 사진 칸이 있는 양식은 열리지 않는다.
+  await openView(triggerId, view(true)).catch(() => openView(triggerId, view(false)));
 }
 
 async function currentCompanies() {
@@ -105,7 +123,12 @@ export async function submitRollCall(view: View, by: string) {
   try {
     const rows = await Promise.all(LISTS.map(async ({ id, type, excuse }) => ({ type, excuse, people: await Promise.all(lists[id]!.map((u) => attendee(u, date))) })));
     await recordRollCall(view.id, date, `@${handle}`, rows);
-    const res = await slackApi("chat.postMessage", { channel: view.private_metadata, ...rollCallMessage({ group, comment, by, date, lists }) });
+    const channel = view.private_metadata || values.channel?.value?.selected_conversation;
+    const photo = values.photo?.value?.files?.[0]?.id;
+    const post = (withPhoto?: string) => slackApi("chat.postMessage", { channel, ...rollCallMessage({ group, comment, by, date, lists, photo: withPhoto }) });
+    let res = await post(photo);
+    // 사진을 못 붙이면 사진 없이라도 올린다: 출석체크가 먼저다.
+    if (!res.ok && photo) res = await post();
     if (!res.ok) throw new Error(`chat.postMessage: ${res.error}`);
     return { response_action: "clear" };
   } catch (error) {

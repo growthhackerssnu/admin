@@ -57,6 +57,33 @@ it("올리면 기록하고, 그룹을 불러 채널에 올린다", async () => {
   expect(posted.text).toBe("<!subteam^S2> &lt;!channel&gt; 시작!\n\n*무단지각인원*  <@U9>");
 });
 
+it("바로가기로 열면 채널을 고르고, 사진 권한이 없으면 사진 칸 없이 연다", async () => {
+  h.memberOfSlackUser.mockResolvedValue({ role: "acting" });
+  h.slackApi.mockImplementation(async (method: string, body: { view?: unknown }) =>
+    method === "usergroups.list" ? { ok: true, usergroups: groups } : { ok: !JSON.stringify(body.view).includes("file_input"), error: "missing_scope" },
+  );
+  await openRollCall("t", "U1", null);
+  const opened = h.slackApi.mock.calls.filter((c) => c[0] === "views.open").map((c) => c[1].view.blocks.map((b: { block_id: string }) => b.block_id));
+  expect(opened).toHaveLength(2);
+  expect(opened[0]).toContain("photo");
+  expect(opened[1]).not.toContain("photo");
+  expect(opened[1]).toContain("channel");
+});
+
+it("사진을 붙여 고른 채널에 올리고, 사진이 안 붙으면 사진 없이 올린다", async () => {
+  h.slackApi.mockImplementation(async (_: string, body: { blocks: unknown }) => ({ ok: !JSON.stringify(body.blocks).includes("slack_file") }));
+  const values = {
+    group: { value: { selected_option: { value: "S1 gh" } } },
+    comment: { value: { value: "안녕" } },
+    channel: { value: { selected_conversation: "C7" } },
+    photo: { value: { files: [{ id: "F1" }] } },
+  };
+  expect(await submitRollCall(view(values, ""), "U1")).toEqual({ response_action: "clear" });
+  const posts = h.slackApi.mock.calls.map((c) => c[1]);
+  expect(posts.map((p) => p.channel)).toEqual(["C7", "C7"]);
+  expect(posts[0].blocks[1]).toMatchObject({ type: "image", slack_file: { id: "F1" } });
+});
+
 it("채널에 못 올리면 양식을 닫지 않는다", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   h.slackApi.mockResolvedValue({ ok: false, error: "x" });
