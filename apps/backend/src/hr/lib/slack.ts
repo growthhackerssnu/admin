@@ -26,8 +26,8 @@ type SlackResponse = { ok: boolean; error?: string; [key: string]: unknown };
 export async function slackApi(method: string, body: Record<string, unknown>): Promise<SlackResponse> {
   const token = process.env.SLACK_GHEDIN_BOT_TOKEN;
   if (!token) return { ok: false, error: "SLACK_GHEDIN_BOT_TOKEN not set" };
-  // users.info·users.lookupByEmail은 JSON 본문의 인자를 무시하므로 폼으로 보낸다.
-  const form = method === "users.info" || method === "users.lookupByEmail";
+  // 읽는 메서드(users.info·users.lookupByEmail·*.list)는 JSON 본문의 인자를 무시하므로 폼으로 보낸다.
+  const form = method === "users.info" || method === "users.lookupByEmail" || method.endsWith(".list");
   const response = await fetch(`https://slack.com/api/${method}`, {
     method: "POST",
     headers: {

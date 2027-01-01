@@ -432,7 +432,7 @@ function PublicIntroEditor({
           sourceUrl: "",
           label: "",
           nameKo: null,
-          nameEn: null,
+          nameEn: project.companyNameEn ?? null,
           headline: [project.publicTitle ?? ""],
           thumbnailUrl: null,
           blocks: [], // 편집기가 빈 소개는 기본 양식 구역으로 연다

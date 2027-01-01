@@ -7,6 +7,7 @@
 // "산업 분류"·"로고"는 기업 relation을 따라 끌어오는 rollup이라 프로젝트에선 못 쓴다 — 산업 분류는
 // 연결된 Companies 페이지의 multi_select에 쓴다(writeCompanyIndustry). relation 이름·Companies DB는
 // "산업 분류" rollup 설정에서 읽는다(companyLinkFromSchema).
+import { ensurePeriodOption } from "./notionOptions";
 import { callNotionRateLimited, getNotionClient } from "./notion";
 import { memoryDelete, memoryGet, memorySet } from "./memoryCache";
 import { listChildren, PROPERTY, projectsDatabaseId, sameNotionId, TEMPLATE_TITLE, type NotionBlock } from "./whitepapers";
@@ -330,6 +331,7 @@ export async function createProjectPage(
   input: ProjectPropertyInput,
   imageId?: string,
 ): Promise<{ id: string; url: string; templateCopied: boolean }> {
+  if (input.quarter) await ensurePeriodOption(projectsDatabaseId(), PROPERTY.quarter, input.quarter);
   const notion = getNotionClient();
   const { types, technologyOptions } = await getProjectsSchema();
   const page = await callNotionRateLimited(() =>
@@ -374,6 +376,7 @@ export async function createProjectPage(
 }
 
 export async function updateProjectPage(pageId: string, input: ProjectPropertyInput): Promise<void> {
+  if (input.quarter) await ensurePeriodOption(projectsDatabaseId(), PROPERTY.quarter, input.quarter);
   const notion = getNotionClient();
   const { types, technologyOptions } = await getProjectsSchema();
   const properties = toNotionProperties(input, types);

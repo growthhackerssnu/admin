@@ -7,6 +7,7 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 const pagesCreate = vi.hoisted(() => vi.fn());
+vi.mock("@/hr/lib/notionOptions", () => ({ ensurePeriodOption: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/portal/lib/notion", () => ({ getNotionClient: () => ({ pages: { create: pagesCreate, update: vi.fn() } }) }));
 vi.mock("@/portal/lib/newMemberNotice", () => ({ notifyNewMember: vi.fn() }));

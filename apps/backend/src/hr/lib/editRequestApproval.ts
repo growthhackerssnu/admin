@@ -1,5 +1,6 @@
 // 승인 큐(/hr/admin, ARCHITECTURE.md §12.4)의 승인/반려 처리. 승인하면 원본(hr.profiles)을 바꾸고
 // Notion 사본에도 복사한다 — 반려는 상태만 바꾼다.
+import { ensurePeriodOption } from "./notionOptions";
 import type { Member, Prisma } from "@/generated/prisma";
 import { ApiError } from "./errors";
 import { prisma } from "@/lib/prisma";
@@ -147,6 +148,7 @@ async function writeStructuredFields(
   const entries = Object.entries(structuredFields);
 
   const notion = getNotionClient();
+  if (process.env.NOTION_PEOPLE_DATABASE_ID) await ensurePeriodOption(process.env.NOTION_PEOPLE_DATABASE_ID, RECENT_UPDATE_PROPERTY, recentUpdateLabel(approvedAt));
   const properties: Record<string, unknown> = {
     // 어떤 변경이든 승인되면 항상 갱신(구조화 필드가 하나도 없고 본문만 바뀐 요청 포함).
     [RECENT_UPDATE_PROPERTY]: { select: { name: recentUpdateLabel(approvedAt) } },

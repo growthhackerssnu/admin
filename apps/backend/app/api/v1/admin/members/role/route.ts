@@ -6,7 +6,9 @@ import { withIdempotency } from "@/portal/lib/idempotency";
 import { cohortAlumniTargets, isOfficeOpsRole, nextTeams, opsRoleTitle, sortOpsRoles } from "@/portal/lib/opsRoles";
 import { bulkRoleChangeSchema } from "@/portal/lib/validation/admin";
 import { pushOpsRolesToNotion } from "@/portal/lib/opsRoleSync";
+import { scheduleSlackGroups } from "@/portal/lib/slackGroups";
 import { prisma } from "@/lib/prisma";
+import { settingsFrom } from "@/pr/site";
 import { memoryDelete } from "@/hr/lib/memoryCache";
 
 // PATCH /api/v1/admin/members/role — 여러 명을 한 번에 acting/alumni로 전환하고,
@@ -21,7 +23,7 @@ import { memoryDelete } from "@/hr/lib/memoryCache";
 //            office를 생략하면 각자 지금 직책을 그대로 둔다(여럿을 골라 팀원만 바꿀 때).
 //   alumni → 직책·팀원을 전부 지운다. 운영팀에서 나간 것이니 남겨둘 이유가 없다.
 //            memberIds 대신 cohort를 보내면 그 기수의 acting 전원이 대상이다(기수 단위 전환).
-//            운영 기수·홈페이지 임원·DH 발신자는 acting 기준이라 다음 기수로 저절로 넘어간다.
+//            운영 기수는 PUT /admin/operating-cohort로 따로 바꾼다. 안 바꾼 채 졸업시키면 남은 acting 기수로 넘어간다.
 //
 // acting이면 저장한 뒤 노션 "직책"·"소속팀"에도 쓴다(opsRoleSync.ts). alumni로 내릴 때는 노션을
 // 건드리지 않는다 — 노션의 직책·소속팀은 그 기수 때의 이력이다. 노션 쓰기가 실패해도 저장은 그대로고
@@ -179,14 +181,14 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
     };
   });
 
-  // 운영 기수 변경(기수 단위 alumni 전환): 예전에 홈페이지 편집에서 정해 둔 운영 기수(content.term)가 있으면 그게 이겨서
-  // 홈페이지 회장단·대협 발신자가 옛 기수에 남는다 — 지워서 남은 acting 기수를 따르게 한다(공개본·초안 모두).
+  // 기수 졸업: 정해 둔 운영 기수(content.term)가 졸업한 기수면 홈페이지 회장단·대협 발신자가 옛 기수에
+  // 남는다 — 지워서 남은 acting 기수를 따르게 한다(공개본·초안 모두). 이미 다음 기수로 바꿔 뒀으면 그대로 둔다.
   if (change.role === "alumni" && change.cohort !== undefined) {
     const rows = await prisma.prSiteContent.findMany({ where: { key: { in: ["home", "home:draft"] } } });
     for (const row of rows) {
       const data = row.data as Record<string, unknown> | null;
-      if (data && typeof data === "object" && "term" in data) {
-        const { term: _old, ...rest } = data;
+      if (settingsFrom(data).termCohort === change.cohort) {
+        const { term: _old, ...rest } = data!;
         await prisma.prSiteContent.update({ where: { key: row.key }, data: { data: rest as object } });
       }
     }
@@ -199,6 +201,7 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
     memoryDelete("list");
     await prisma.peopleCache.deleteMany({ where: { key: "list" } });
   }
+  scheduleSlackGroups();
   return result;
 });
 

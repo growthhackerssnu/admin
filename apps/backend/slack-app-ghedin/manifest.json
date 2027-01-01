@@ -17,7 +17,9 @@
         "chat:write",
         "chat:write.public",
         "users:read",
-        "users:read.email"
+        "users:read.email",
+        "usergroups:read",
+        "usergroups:write"
       ]
     }
   },

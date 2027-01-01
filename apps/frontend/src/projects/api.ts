@@ -128,6 +128,8 @@ export interface ProjectDetail extends Project {
   canEdit?: boolean;
   /** 공개 소개를 쓰고 요청할 수 있는지(관리자·PR팀·이 프로젝트 참여자) */
   canWriteIntro?: boolean;
+  /** 기업 영문명. 공개 소개를 처음 쓸 때 채운다. */
+  companyNameEn?: string | null;
   /** 무산 처리·되돌리기를 할 수 있는지(관리자·대외협력 팀장) */
   canCancel?: boolean;
   notionUrl?: string;
@@ -256,6 +258,11 @@ export function searchCompanies(query: string): Promise<CompanyOption[]> {
 /** 기업에 붙어 있는 산업 분류(그 기업의 모든 프로젝트가 같이 쓴다). */
 export function getCompanyIndustry(companyId: string): Promise<string[]> {
   return request<string[]>(`/api/v1/company-options/${encodeURIComponent(companyId)}/industry`);
+}
+
+/** 기업 영문명(적어 둔 것, 없으면 공개 소개에 쓴 것). */
+export function getCompanyNameEn(companyId: string): Promise<string | null> {
+  return request<string | null>(`/api/v1/company-options/${encodeURIComponent(companyId)}/name-en`);
 }
 
 export interface ProjectOptions {

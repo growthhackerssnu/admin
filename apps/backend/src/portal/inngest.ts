@@ -1,4 +1,5 @@
 import { inngest, SCHEDULED_SEND_EVENT } from "@/dh/inngest/client";
+import { COHORT_SWITCH_EVENT, runCohortSwitch, runQuarterSwitch } from "@/portal/lib/cohortSwitch";
 import { syncNotionMembers } from "@/portal/lib/notionMemberSync";
 import { triageInbox } from "@/dh/lib/mailTriage";
 import { sendDueScheduled } from "@/dh/lib/humanReview/emailSend";
@@ -14,6 +15,20 @@ export const syncNotionMembersCron = inngest.createFunction(
   { id: "portal-sync-notion-members", retries: 1, concurrency: { limit: 1 } },
   { cron: "*/10 * * * *" },
   () => syncNotionMembers(),
+);
+
+// 운영 기수를 바꾸면 Notion 보기 필터와 회의록 템플릿을 새 기수로(cohortSwitch.ts). 1분 남짓 걸려 응답 뒤에 돈다.
+export const cohortSwitchFn = inngest.createFunction(
+  { id: "portal-cohort-switch", retries: 2, concurrency: { limit: 1 } },
+  { event: COHORT_SWITCH_EVENT },
+  ({ event }) => runCohortSwitch(event.data.from as number, event.data.to as number),
+);
+
+// 분기 첫날 00:10(한국 시간), Notion 보기의 분기 필터를 새 분기로(cohortSwitch.ts).
+export const quarterSwitchCron = inngest.createFunction(
+  { id: "portal-quarter-switch", retries: 2, concurrency: { limit: 1 } },
+  { cron: "TZ=Asia/Seoul 10 0 1 1,4,7,10 *" },
+  () => runQuarterSwitch(),
 );
 
 // admin@ghsnu.com 받은편지함에서 대외협력 수주 메일을 골라 슬랙에 올린다(dh/lib/mailTriage). 5분마다, 한 번에 하나만.
