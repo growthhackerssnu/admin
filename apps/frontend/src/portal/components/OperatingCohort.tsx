@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
+import { CalendarSyncIcon, CircleAlertIcon, CircleCheckIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -61,9 +62,7 @@ export function OperatingCohortButton({ token, cohorts }: { token: string; cohor
 
   return (
     <>
-      <Button disabled={cohorts.length === 0} onClick={() => setOpen(true)}>
-        운영 기수 변경
-      </Button>
+      <HeaderIconButton icon={CalendarSyncIcon} label="운영 기수 변경" disabled={cohorts.length === 0} onClick={() => setOpen(true)} />
       <Dialog open={open} onOpenChange={(next) => !next && !busy && close()}>
         <DialogContent>
           <DialogHeader>

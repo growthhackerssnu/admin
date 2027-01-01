@@ -1,6 +1,7 @@
 import { useState, type ClipboardEvent } from "react";
-import { CircleAlertIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CircleAlertIcon, Trash2Icon, UserPlusIcon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog,
@@ -130,9 +131,7 @@ export function InviteMembersButton({ onDone }: { onDone?: () => void }) {
 
   return (
     <>
-      <Button type="primary" icon={<PlusIcon className="size-3.5" aria-hidden />} onClick={() => setOpen(true)}>
-        회원 초대
-      </Button>
+      <HeaderIconButton primary icon={UserPlusIcon} label="회원 초대" onClick={() => setOpen(true)} />
       <Dialog open={open} onOpenChange={(o) => !o && !busy && close()}>
         <DialogContent className="invite-dialog sm:max-w-2xl">
           <DialogHeader>
