@@ -209,7 +209,7 @@ export function fetchPublicSite(): Promise<PublicSite> {
     .then((response) => (response.ok ? response.json() : Promise.reject(new Error("홈페이지 내용을 불러오지 못했어요."))))
     .then((payload) => {
       const data = payload?.data ?? {};
-      return { content: data.content ?? null, stats: data.stats, projects: data.projects ?? [], people: data.people ?? [], leaders: data.leaders ?? null, recent: data.recent ?? null };
+      return { content: data.content ?? null, stats: data.stats, projects: data.projects ?? [], people: data.people ?? [], leaders: data.leaders ?? null, recent: data.recent ?? null, internal: data.internal ?? [] };
     })
     .catch((e) => {
       publicSite = null; // 다음에 다시 시도한다

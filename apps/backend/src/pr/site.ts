@@ -307,6 +307,7 @@ export async function getSiteLists(settings: SiteSettings, draftRecords?: Public
     records,
     projects,
     recent: recentProjects(counted, projects, internal),
+    internal: projects.filter((p) => internal.has(norm(p.id))).map((p) => p.id), // 첫 화면 기업 로고 띠에서 뺀다
     people: toSitePeople(people, acting, settings),
     leaders: await getSiteLeaders(people, acting, settings),
   };

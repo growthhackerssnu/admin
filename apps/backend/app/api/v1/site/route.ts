@@ -32,7 +32,7 @@ async function publicBody(requestId: string, draft = false) {
   // Notion이 잠깐 안 돼도 홈페이지 글은 보여준다.
   const lists = await getSiteLists(settings, row?.records).catch((error) => {
     console.error(`[${requestId}] site lists`, error);
-    return { records: [], projects: [], people: [], leaders: null, stats: null, recent: null };
+    return { records: [], projects: [], people: [], leaders: null, stats: null, recent: null, internal: [] };
   });
   return successBody(
     {
@@ -43,6 +43,7 @@ async function publicBody(requestId: string, draft = false) {
       leaders: lists.leaders,
       stats: lists.stats,
       recent: lists.recent,
+      internal: lists.internal,
     },
     requestId,
   );
@@ -53,7 +54,7 @@ async function editorBody(member: MemberWithOpsRoles, requestId: string) {
   const settings = settingsFrom(editable.content);
   const lists = await getSiteLists(settings, editable.publicProjects).catch((error) => {
     console.error(`[${requestId}] site lists`, error);
-    return { records: editable.publicProjects, projects: [], people: [], leaders: null, stats: null, recent: null };
+    return { records: editable.publicProjects, projects: [], people: [], leaders: null, stats: null, recent: null, internal: [] };
   });
   // 운영 기수를 초안에서 바꿨으면, 지금 공개된 화면의 회장단은 공개본 설정으로 따로 구한다.
   const liveSettings = settingsFrom(editable.published.content);
@@ -73,6 +74,7 @@ async function editorBody(member: MemberWithOpsRoles, requestId: string) {
       leaders: lists.leaders,
       stats: lists.stats,
       recent: lists.recent,
+      internal: lists.internal,
       publicProjects: editable.publicProjects,
       whitepapers,
       published: { ...editable.published, leaders: liveLeaders },

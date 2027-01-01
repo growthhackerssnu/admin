@@ -322,10 +322,10 @@
     };
   })();
 
-  function renderLogos(projects) {
+  function renderLogos(projects, internal) {
     if (!logoStrip) return;
     var items = projects
-      .filter(function (p) { return !p.hidden && p.thumbnailUrl; })
+      .filter(function (p) { return !p.hidden && p.thumbnailUrl && internal.indexOf(p.id) < 0; })
       .map(function (p) {
         return { href: "/site/project-view.html?id=" + encodeURIComponent(p.id), src: p.thumbnailUrl, name: p.title };
       });
@@ -1052,7 +1052,7 @@
     renderStats(data.stats);
     renderLeaders(data.leaders);
     renderProjects(data.projects || []);
-    renderLogos(data.projects || []);
+    renderLogos(data.projects || [], data.internal || []);
     renderRecent(data.recent, data.projects || []);
     renderPeople(data.people || []);
     if (PAGE === "project-view") renderProjectDetail(data.projects || []);
