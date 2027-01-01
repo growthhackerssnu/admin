@@ -34,7 +34,8 @@ const isReserved = (handle: string) => handle in TEAM_GROUPS || handle === ALL_G
 export const groupHandle = (nameEn: string) => nameEn.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 21);
 
 export type SlackUser = { id: string; email: string; name: string };
-export type GroupMember = { id: string; email: string; name: string; personId: string | null; cohort: number | null; acting: boolean; roles: OpsRole[] };
+/** otherEmail: 가입 이메일과 다른, NUT 명단에 적힌 이메일(대개 Slack·구드에 쓰는 학교 메일). */
+export type GroupMember = { id: string; email: string; otherEmail?: string | null; name: string; personId: string | null; cohort: number | null; acting: boolean; roles: OpsRole[] };
 export type SlackGroup = { id: string; handle: string; name: string; enabled: boolean; users: string[] };
 /** quarter: 연*4+분기. nameEn이 없으면 이미 있는 그룹만 맞춘다. */
 export type ProjectGroup = { company: string; nameEn: string | null; quarter: number; personIds: string[]; pmIds: string[] };
@@ -46,11 +47,12 @@ type MemberRow = {
   displayName: string;
   role: string;
   opsRoles: { opsRole: OpsRole }[];
-  claimedPersonEntry: { cohortNormalized: string | null; notionPageId: string } | null;
+  claimedPersonEntry: { cohortNormalized: string | null; notionPageId: string; nutRefundAccount?: { email: string | null } | null } | null;
 };
 export const toGroupMember = (m: MemberRow): GroupMember => ({
   id: m.id,
   email: m.email,
+  otherEmail: m.claimedPersonEntry?.nutRefundAccount?.email ?? null,
   name: m.displayName,
   personId: m.claimedPersonEntry?.notionPageId ?? null,
   cohort: Number(m.claimedPersonEntry?.cohortNormalized) || null,
@@ -58,12 +60,15 @@ export const toGroupMember = (m: MemberRow): GroupMember => ({
   roles: m.opsRoles.map((r) => r.opsRole),
 });
 
-/** 회원 → Slack 계정. 이메일이 먼저고, 다르면 이름이 양쪽에서 하나뿐일 때만 잇는다. */
+/** 그 사람이 쓰는 이메일(소문자). 가입 이메일이 먼저다. */
+export const emailsOf = (m: GroupMember) => [m.email, m.otherEmail].flatMap((email) => (email ? [email.trim().toLowerCase()] : []));
+
+/** 회원 → Slack 계정. 이메일(가입, NUT 명단 순)이 먼저고, 다르면 이름이 양쪽에서 하나뿐일 때만 잇는다. */
 export function matchSlackUsers(members: GroupMember[], users: SlackUser[]): Map<string, string> {
   const out = new Map<string, string>();
   const byEmail = new Map(users.filter((u) => u.email).map((u) => [u.email.toLowerCase(), u.id]));
   for (const m of members) {
-    const id = byEmail.get(m.email.toLowerCase());
+    const id = emailsOf(m).flatMap((email) => byEmail.get(email) ?? [])[0];
     if (id) out.set(m.id, id);
   }
   const taken = new Set(out.values());
@@ -201,7 +206,7 @@ export async function syncSlackGroups({ dryRun = false } = {}): Promise<{ change
     slackApi("usergroups.list", { include_users: true, include_disabled: true }),
     prisma.member.findMany({
       where: { active: true, master: false },
-      include: { opsRoles: true, claimedPersonEntry: { select: { cohortNormalized: true, notionPageId: true } } },
+      include: { opsRoles: true, claimedPersonEntry: { select: { cohortNormalized: true, notionPageId: true, nutRefundAccount: { select: { email: true } } } } },
     }),
     projectGroups(now),
   ]);
