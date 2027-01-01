@@ -157,14 +157,21 @@ export function ProjectCreateForm({
       setLoadingIndustry(false);
     };
   }, [values.company]);
-  // 영문명도 기업의 값이다. 불러오는 사이에 적은 것은 덮지 않는다.
+  // 영문명도 기업의 값이다: 이미 있으면(재수주) 보여만 주고, 없을 때만 적는다. 고치기는 프로젝트 상세에서 한다.
+  const [nameEnLocked, setNameEnLocked] = useState(false);
   useEffect(() => {
     set("nameEn", "");
+    setNameEnLocked(false);
     if (!values.company || values.company.startsWith(NEW_COMPANY)) return;
     let alive = true;
+    setNameEnLocked(true); // 불러오는 동안에도 적지 못하게
     getCompanyNameEn(values.company)
-      .then((nameEn) => alive && setValues((prev) => ({ ...prev, nameEn: prev.nameEn || (nameEn ?? "") })))
-      .catch(() => undefined); // 기본값일 뿐이라 못 불러오면 직접 적는다
+      .then((nameEn) => {
+        if (!alive) return;
+        set("nameEn", nameEn ?? "");
+        setNameEnLocked(Boolean(nameEn));
+      })
+      .catch(() => alive && setNameEnLocked(false)); // 못 불러오면 적게 둔다. 이미 있으면 서버가 지킨다
     return () => {
       alive = false;
     };
@@ -260,7 +267,7 @@ export function ProjectCreateForm({
           <Input
             id="pcf-nameEn"
             maxLength={80}
-            disabled={!values.company}
+            disabled={!values.company || nameEnLocked}
             aria-invalid={tried && problems.some((p) => p.field === "nameEn")}
             value={values.nameEn}
             onChange={(e) => set("nameEn", e.target.value)}

@@ -190,8 +190,8 @@ export function reachableApps(
       : role === "acting"
         ? [
             "mypage",
-            // 회장·부회장은 마이페이지 아래 관리자 화면(회원 관리·API 키·비용)도 쓴다.
-            ...(opsRoles.some((r) => r === "president" || r === "vice_president") ? (["admin"] as AppKey[]) : []),
+            // 회장·부회장·총무는 마이페이지 아래 관리자 화면(회원 관리·API 키·비용)도 쓴다.
+            ...(opsRoles.some((r) => r === "president" || r === "vice_president" || r === "treasurer") ? (["admin"] as AppKey[]) : []),
             ...ACTING_APPS.filter(
               (app) =>
                 (!TEAM_APPS[app] || TEAM_APPS[app]!.some((r) => opsRoles.includes(r))) &&

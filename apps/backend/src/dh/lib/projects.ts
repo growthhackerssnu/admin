@@ -284,7 +284,8 @@ export async function createProject<R>(
       (await tx.company.create({
         data: { name: companyName, product: "description" in input.company ? (input.company.description ?? null) : null },
       })).id;
-    if (input.nameEn) await tx.company.update({ where: { id: companyId }, data: { nameEn: input.nameEn } });
+    // 영문명은 기업의 값이다. 이미 있으면(재수주) 그대로 두고, 고치기는 프로젝트 상세에서 한다.
+    if (input.nameEn) await tx.company.updateMany({ where: { id: companyId, nameEn: null }, data: { nameEn: input.nameEn } });
     return tx.pastProject.create({
       data: {
         companyId,

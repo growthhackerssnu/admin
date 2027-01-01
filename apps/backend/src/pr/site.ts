@@ -99,16 +99,16 @@ export function operatingCohortOf(people: PersonSummary[], acting: Set<string>, 
 export const COHORT_SWITCH_KEY = "cohort-switch";
 
 /**
- * 안에서 쓰는 운영 기수: 회원 관리의 '운영 기수 변경'으로 정한 기수. 재무 반기·모집 기수·내부 알림·Notion이 따른다.
+ * 안에서 쓰는 운영 기수: 회원 관리의 '운영 기수 변경'으로 정한 기수. 재무 반기·모집 기수·대협 메일 발신자·내부 알림·Notion이 따른다.
  * 정한 적이 없거나 그 기수가 이미 졸업했으면 밖에 보이는 기수(loadSiteCohort)와 같다 — 안이 밖보다 뒤처지는 일은 없다.
  */
 export async function loadOperatingCohort(db: Pick<typeof prisma, "prSiteContent" | "member" | "peopleCache"> = prisma): Promise<number> {
-  const [site, row] = await Promise.all([loadSiteCohort(db), db.peopleCache.findUnique({ where: { key: COHORT_SWITCH_KEY } })]);
+  const [row, site] = await Promise.all([db.peopleCache.findUnique({ where: { key: COHORT_SWITCH_KEY } }), loadSiteCohort(db)]);
   return Math.max(site, Number((row?.data as { to?: number } | undefined)?.to) || 0);
 }
 
 /**
- * 밖에 보이는 기수(홈페이지 회장단·직책, 대협 메일 발신자): '기수 졸업'을 해야 넘어간다.
+ * 밖에 보이는 기수(홈페이지 회장단·직책): '기수 졸업'을 해야 넘어간다.
  * DB만으로 구한다(operatingCohortOf와 같은 기준, 노션 명단 없이).
  * /pr에서 정한 값, 없으면 활성 acting 회원 중 가장 오래된 기수, 그것도 없으면 오늘 기준.
  */

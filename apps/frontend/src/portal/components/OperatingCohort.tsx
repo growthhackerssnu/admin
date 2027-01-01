@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { ApiClientError, getOperatingCohort, setOperatingCohort, type OperatingCohort } from "../lib/api";
 
-// 운영 기수 변경. 회원의 권한·직책은 그대로 두고(그건 '기수 졸업') 안에서 쓰는 기준 기수(Notion·재무·모집)만 바꾼다.
+// 운영 기수 변경. 회원의 권한·직책은 그대로 두고(그건 '기수 졸업') 안에서 쓰는 기준 기수(Notion·재무·모집·대협 발신자)만 바꾼다.
 // Notion은 서버가 뒤에서 1분쯤 바꾼다 — 창을 닫아도 계속되고, 열어 두면 결과가 보인다.
 export function OperatingCohortButton({ token, cohorts }: { token: string; cohorts: number[] }) {
   const [open, setOpen] = useState(false);
@@ -89,7 +89,7 @@ export function OperatingCohortButton({ token, cohorts }: { token: string; cohor
               !error && <Spinner />
             )}
             {data && !same && (
-              <span>노션 기수 필터, 회의록 템플릿, 재무 반기, 모집 기수가 {picked}기 기준으로 바뀌어요. 홈페이지와 대협 메일 발신자는 기수 졸업 때 바뀌어요.</span>
+              <span>노션 기수 필터, 회의록 템플릿, 재무 반기, 모집 기수, 대협 메일 발신자가 {picked}기 기준으로 바뀌어요. 홈페이지는 기수 졸업 때 바뀌어요.</span>
             )}
             {same && running && (
               <span className="flex items-center gap-2 text-muted-foreground">
