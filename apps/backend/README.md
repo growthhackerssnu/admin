@@ -75,7 +75,7 @@ npm test -w apps/backend
 
 ## Cloud Run 배포 (`admin-backend-ebyvikzkma-du.a.run.app`)
 
-`main`에 백엔드 관련 변경(`apps/backend`, `packages/auth`, `packages/db/schema.prisma`, `package-lock.json`, `Dockerfile`)이 push되면 `.github/workflows/deploy-backend.yml`이 저장소 루트의 `Dockerfile`로 이미지를 빌드해 Artifact Registry에 올리고 Cloud Run 서비스 `admin-backend`에 배포한다. GCP 인증은 Workload Identity Federation이다(저장소 변수 `GCP_PROJECT_ID`·`GCP_REGION`·`GCP_WIF_PROVIDER`·`GCP_DEPLOY_SA`). 수동 배포는 Actions에서 `workflow_dispatch`.
+`main`에 백엔드 관련 변경(`apps/backend`, `packages/auth`, `packages/db/schema.prisma`, `package-lock.json`, `Dockerfile`)이 push되면 `.github/workflows/deploy-backend.yml`이 러너에서 빌드하고(의존성·컴파일 결과는 캐시, 타입 검사는 빌드와 동시에), 실행에 필요한 파일(`.next/standalone`)만 루트의 `Dockerfile`로 이미지에 담아 Artifact Registry에 올리고 Cloud Run 서비스 `admin-backend`에 배포한다. GCP 인증은 Workload Identity Federation이다(저장소 변수 `GCP_PROJECT_ID`·`GCP_REGION`·`GCP_WIF_PROVIDER`·`GCP_DEPLOY_SA`). 수동 배포는 Actions에서 `workflow_dispatch`. main이 아닌 브랜치에서 돌리면 트래픽 0%인 `preview` 태그 주소로만 올라간다.
 
 `staging` 브랜치에 push하면 같은 서비스에 트래픽 0%·`staging` 태그 리비전으로 올라간다(`https://staging---<서비스 주소>`, staging.ghsnu.com이 본다). 운영 DB·시크릿을 같이 쓴다.
 
@@ -89,7 +89,7 @@ npm test -w apps/backend
   gcloud run services update admin-backend --region asia-northeast3 --update-secrets=ADMIN_BACKEND_SECRETS=ADMIN_BACKEND_SECRETS:latest  # 새 리비전으로 다시 읽게
   gcloud secrets versions destroy <이전 버전 번호> --secret=ADMIN_BACKEND_SECRETS  # 이전 버전도 요금이 붙는다
   ```
-- `PORT`는 Cloud Run이 주입하고(기본 8080) `next start`가 그대로 쓴다.
+- `PORT`는 Cloud Run이 주입하고(기본 8080) standalone 서버(`scripts/start.mjs` → `server.js`)가 그대로 쓴다.
 - Inngest 앱 URL은 `https://admin-backend-ebyvikzkma-du.a.run.app/api/inngest`다. 함수를 추가·변경해 배포한 뒤엔 `curl -X PUT https://admin-backend-ebyvikzkma-du.a.run.app/api/inngest`로 다시 등록한다(대시보드의 Sync와 같다). 키(`INNGEST_SIGNING_KEY`·`INNGEST_EVENT_KEY`)는 `ADMIN_BACKEND_SECRETS` 묶음에 있다.
 - `api.ghsnu.com`은 ghbot 서비스(Caddy)가 이 서버로 중계한다. 예전 MCP 주소 `https://api.ghsnu.com/mcp`가 `app/mcp`로 와서 `/api/mcp`와 같은 서버를 연다.
 - MCP 인증은 OAuth(claude.ai 커넥터)다. 예전에 발급한 `ghbot_…` 키도 당분간 받는다(`ghbot.ghbot_access_tokens`의 해시 대조). 새 키 발급 화면은 없다.

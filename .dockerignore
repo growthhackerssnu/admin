@@ -1,12 +1,7 @@
-**/node_modules
-**/.next
-**/src/generated
+# 이미지에 넣는 것만 보낸다(Dockerfile의 COPY와 맞춘다).
+*
+!apps/backend/.next/standalone
+!apps/backend/scripts/start.mjs
+!apps/backend/src/generated/prisma
 **/.env
 **/.env.*
-!**/.env.example
-.git
-apps/frontend
-prototypes
-docs
-*.xlsx
-*.md
