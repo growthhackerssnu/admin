@@ -416,6 +416,7 @@ function PersonCard({
   person: PersonSummary;
   highlight?: boolean;
 }) {
+  const meta = [highlight && `${person.cohort}기`, person.jobField.join(", ")].filter(Boolean).join(" · ");
   return (
     <Link to={`/hr/people/${person.notionPageId}`} className="person-card-link">
       <Card
@@ -433,14 +434,10 @@ function PersonCard({
             </div>
             {/* 학과는 카드에 안 보여준다(2026-09-28 결정) — 복수전공이 많아
                 줄 길이가 들쭉날쭉해지고 카드 높이가 흔들려서 가독성이
-                떨어졌다. 기수+현재 직무 정도면 카드 용도(빠른 식별)엔 충분. */}
-            <div className="person-card-meta">
-              {person.cohort}기
-              {person.jobField.length > 0
-                ? ` · ${person.jobField.join(", ")}`
-                : ""}
-            </div>
-            {/* "20기 · 대학생" 아래 또 "대학생"이 붙지 않게, 직무 계열과 같은 한 줄 경력은 뺀다. */}
+                떨어졌다. 현재 직무 정도면 카드 용도(빠른 식별)엔 충분.
+                기수는 묶음 제목에 있어 묶음 밖에 있는 내 카드에만 쓴다. */}
+            {meta && <div className="person-card-meta">{meta}</div>}
+            {/* "대학생" 아래 또 "대학생"이 붙지 않게, 직무 계열과 같은 한 줄 경력은 뺀다. */}
             {person.currentCareerOneLine && !person.jobField.includes(person.currentCareerOneLine) && (
               <div className="person-card-career">
                 {person.currentCareerOneLine}
