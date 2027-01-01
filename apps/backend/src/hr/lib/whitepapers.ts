@@ -28,7 +28,8 @@ import { loadPublicProjects, publicProjectLookup, type PublicProjectRecord } fro
 
 type PublicLookup = ReturnType<typeof publicProjectLookup>;
 import { companyLogoUrl } from "./companyLogos";
-import { getThumbnailUrls, scheduleThumbnailSync, type ThumbnailCandidate } from "./whitepaperThumbnails";
+import { scheduleProjectIcons, type IconPage } from "./projectIcons";
+import { findThumbnailNow, getThumbnailUrls, scheduleThumbnailSync, type ThumbnailCandidate } from "./whitepaperThumbnails";
 import { copyWhitepaperImages, NOTION_URL_SAFE_MS, signWhitepaperImages } from "./whitepaperImages";
 
 export const PROPERTY = {
@@ -156,9 +157,13 @@ export async function listWhitepapersFor(viewer: Viewer): Promise<WhitepaperList
 
 // 프로젝트(Notion 페이지 id, 하이픈 없이) → 썸네일 URL. NUT 수입 계획 카드가 쓴다.
 export async function projectThumbnails(): Promise<Map<string, string>> {
-  const [list, thumbnails, publics] = await Promise.all([getWhitepaperList(), getThumbnailUrls(), loadPublicProjects()]);
-  const resolved = resolveThumbnails(list, thumbnails, publicProjectLookup(publics));
+  const resolved = await thumbnailsFor(await getWhitepaperList());
   return new Map([...resolved].map(([id, url]) => [sameIdKey(id), url]));
+}
+
+export async function thumbnailsFor(list: WhitepaperSummary[]): Promise<Map<string, string>> {
+  const [thumbnails, publics] = await Promise.all([getThumbnailUrls(), loadPublicProjects()]);
+  return resolveThumbnails(list, thumbnails, publicProjectLookup(publics));
 }
 
 export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Promise<WhitepaperView | null> {
@@ -172,8 +177,16 @@ export async function getWhitepaperFor(viewer: Viewer, notionPageId: string): Pr
   const summary = list.find((w) => sameNotionId(w.notionPageId, notionPageId));
   if (!summary) return null;
   const pub = getPublicProject(summary.notionPageId);
+  const resolved = resolveThumbnails(list, thumbnails, getPublicProject);
+  if (!resolved.has(summary.notionPageId)) {
+    const found = await findThumbnailNow(summary).catch((err) => {
+      console.error("[whitepapers] 썸네일 바로 찾기 실패", err);
+      return null;
+    });
+    if (found) resolved.set(summary.notionPageId, found);
+  }
   const item: WhitepaperView = withPhotos({
-    ...toListItem(summary, viewer, resolveThumbnails(list, thumbnails, getPublicProject), getPublicProject),
+    ...toListItem(summary, viewer, resolved, getPublicProject),
     publicInfo: pub ?? null,
   });
   // 본문을 못 보는 사람에겐 Notion 본문을 읽지도 않고 개요·공개 소개만 준다.
@@ -410,6 +423,7 @@ async function buildWhitepaperList(): Promise<WhitepaperSummary[]> {
 
   const list: WhitepaperSummary[] = [];
   const thumbnailCandidates: ThumbnailCandidate[] = [];
+  const iconPages: IconPage[] = [];
   let cursor: string | undefined;
   do {
     const page = await callNotionRateLimited(() =>
@@ -421,6 +435,7 @@ async function buildWhitepaperList(): Promise<WhitepaperSummary[]> {
       const summary = toSummary(row.id, props, people, "last_edited_time" in row ? row.last_edited_time : null);
       if (!summary) continue;
       list.push(summary);
+      if ("icon" in row) iconPages.push({ notionPageId: row.id, icon: row.icon as IconPage["icon"] });
       if ("last_edited_time" in row) {
         thumbnailCandidates.push({
           notionPageId: row.id,
@@ -438,6 +453,7 @@ async function buildWhitepaperList(): Promise<WhitepaperSummary[]> {
   // 최신 분기가 위로. 분기가 같으면 제목순.
   list.sort((a, b) => quarterKey(b.quarter) - quarterKey(a.quarter) || a.title.localeCompare(b.title, "ko"));
   schedulePrewarm(list);
+  scheduleProjectIcons(iconPages, () => thumbnailsFor(list));
   return list;
 }
 

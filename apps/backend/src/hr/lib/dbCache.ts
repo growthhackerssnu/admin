@@ -31,3 +31,11 @@ export async function readThrough<T>(key: string, build: () => Promise<T | null>
   }
   return data;
 }
+
+/** people_cache 한 행(JSON 객체)에 주어진 키만 합쳐 쓴다. 여러 곳이 동시에 써도 서로의 키를 지우지 않는다. */
+export async function mergeCacheRecord(key: string, records: object): Promise<void> {
+  const data = JSON.stringify(records);
+  await prisma.$executeRaw`
+    INSERT INTO "hr"."people_cache" ("key", "data", "fetched_at") VALUES (${key}, ${data}::jsonb, now())
+    ON CONFLICT ("key") DO UPDATE SET "data" = "people_cache"."data" || EXCLUDED."data", "fetched_at" = EXCLUDED."fetched_at"`;
+}

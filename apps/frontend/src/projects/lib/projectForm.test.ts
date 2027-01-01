@@ -64,6 +64,12 @@ describe("만들기 폼 → 서버 본문", () => {
     });
   });
 
+  it("removes from the company only the 산업 분류 taken out of its defaults", () => {
+    const company = { ...filled, companyIndustry: ["금융", "커머스"] };
+    expect(toCreateProjectPayload({ ...company, industry: ["금융", "AI"] })).toMatchObject({ industry: ["금융", "AI"], industryRemoved: ["커머스"] });
+    expect(toCreateProjectPayload({ ...company, industry: ["금융", "커머스"] })).not.toHaveProperty("industryRemoved");
+  });
+
   it("sends a new company by name and keeps the won-outreach source", () => {
     expect(
       toCreateProjectPayload({ ...filled, company: "new: 알파 ", companyDescription: "핀테크 스타트업", sourceOutreachId: "o-1", expectedSourceOutreachVersion: 3 }),
@@ -72,9 +78,8 @@ describe("만들기 폼 → 서버 본문", () => {
 
   it("lists missing or invalid fields", () => {
     expect(projectFormProblems(emptyProjectForm("", "2026-4")).map((p) => p.field)).toEqual(["company", "title"]);
-    expect(projectFormProblems({ ...filled, company: "new: ", status: "", resultUrl: "javascript:alert(1)" }).map((p) => p.field)).toEqual([
+    expect(projectFormProblems({ ...filled, company: "new: ", resultUrl: "javascript:alert(1)" }).map((p) => p.field)).toEqual([
       "company",
-      "status",
       "resultUrl",
     ]);
     expect(projectFormProblems(filled)).toEqual([]);

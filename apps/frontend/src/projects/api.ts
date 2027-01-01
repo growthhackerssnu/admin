@@ -162,6 +162,7 @@ export function peekProject(
 // 상세는 사용자별로 10분 동안 재사용한다(본문 이미지 서명 URL은 1시간 유효). 카드에
 // 마우스를 올리거나 누르는 순간 미리 받아 두면(prefetchProject) 클릭했을 때 바로 뜬다.
 const DETAIL_REUSE_MS = 10 * 60 * 1000;
+const NO_THUMBNAIL_REUSE_MS = 15 * 1000;
 const details = new Map<
   string,
   { at: number; promise: Promise<ProjectDetail> }
@@ -176,7 +177,14 @@ export function getProject(
   if (hit && Date.now() - hit.at < DETAIL_REUSE_MS) return hit.promise;
   const promise = request<ProjectDetail>(`/api/v1/whitepapers/${notionPageId}`);
   details.set(key, { at: Date.now(), promise });
-  promise.catch(() => details.delete(key)); // 실패는 재사용하지 않는다
+  promise.then(
+    // 썸네일이 아직 없으면 오래 들고 있지 않는다 — 방금 넣은 이미지가 다음에 열 때 보이게.
+    (project) => {
+      const entry = details.get(key);
+      if (!project.thumbnailUrl && entry?.promise === promise) entry.at = Date.now() - DETAIL_REUSE_MS + NO_THUMBNAIL_REUSE_MS;
+    },
+    () => details.delete(key), // 실패는 재사용하지 않는다
+  );
   return promise;
 }
 
@@ -243,6 +251,11 @@ export function searchCompanies(query: string): Promise<CompanyOption[]> {
   );
 }
 
+/** 기업에 붙어 있는 산업 분류(그 기업의 모든 프로젝트가 같이 쓴다). */
+export function getCompanyIndustry(companyId: string): Promise<string[]> {
+  return request<string[]>(`/api/v1/company-options/${encodeURIComponent(companyId)}/industry`);
+}
+
 export interface ProjectOptions {
   technology: string[];
   industry: string[];
@@ -284,6 +297,8 @@ export async function updateProject(
     method: "PATCH",
     body: JSON.stringify(input),
   });
+  // 산업 분류는 기업의 값이라 같은 기업의 다른 프로젝트 상세도 낡는다.
+  if (input.industry) details.clear();
   details.delete(`${userId}:${notionPageId}`);
   lastLists.clear();
 }

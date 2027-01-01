@@ -250,11 +250,11 @@ export async function findCompanyPage(
   return { property: schema.link.relation, pageId: page.id, created: true };
 }
 
-// Companies 페이지의 산업 분류(multi_select)를 쓴다. merge면 지금 값에 더하고, 아니면 바꾼다.
-// 없는 이름은 Notion이 옵션으로 만든다.
-export async function writeCompanyIndustry(pageId: string, names: string[], merge: boolean): Promise<void> {
+// Companies 페이지의 산업 분류(multi_select)를 쓴다. merge면 지금 값에 더하고(removed는 뺀다), 아니면 바꾼다.
+// 없는 이름은 Notion이 옵션으로 만든다. 기업에 남은 최종 값을 돌려준다(쓸 수 없는 DB면 null).
+export async function writeCompanyIndustry(pageId: string, names: string[], merge: boolean, removed: string[] = []): Promise<string[] | null> {
   const schema = await getCompaniesSchema();
-  if (!schema || schema.industryType !== "multi_select") return;
+  if (!schema || schema.industryType !== "multi_select") return null;
   const notion = getNotionClient();
   const property = schema.link.industryProperty;
   let current: string[] = [];
@@ -263,8 +263,8 @@ export async function writeCompanyIndustry(pageId: string, names: string[], merg
     const value = ("properties" in page ? page.properties[property] : undefined) as { multi_select?: { name: string }[] } | undefined;
     current = (value?.multi_select ?? []).map((o) => o.name);
   }
-  const next = mergeNames(current, names);
-  if (merge && next.length === current.length) return;
+  const next = mergeNames(current.filter((name) => !removed.includes(name)), names);
+  if (merge && next.length === current.length && next.every((name) => current.includes(name))) return current;
   await callNotionRateLimited(() =>
     notion.pages.update({
       page_id: pageId,
@@ -272,6 +272,7 @@ export async function writeCompanyIndustry(pageId: string, names: string[], merg
     }),
   );
   if (next.some((name) => !schema.industryOptions.includes(name))) forgetCompaniesSchema();
+  return next;
 }
 
 // 템플릿 행("백서 템플릿")의 본문을 새 페이지에 붙일 블록으로. Notion은 한 요청에 두 단계까지만

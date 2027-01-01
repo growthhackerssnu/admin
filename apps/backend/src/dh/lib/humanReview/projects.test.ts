@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
       findCompanyPage: vi.fn(), writeCompanyIndustry: vi.fn(),
     },
     invalidate: vi.fn(),
+    adopt: vi.fn(),
     prisma: { ...checks, pastProject: { findUnique: vi.fn(), updateMany: vi.fn() }, sentMessage: { findFirst: vi.fn() } },
     tx: { ...checks, pastProject: { create: vi.fn(), findUniqueOrThrow: vi.fn(), updateMany: vi.fn() } },
   };
@@ -35,6 +36,7 @@ vi.mock("@/hr/lib/projectNotion", async (importOriginal) => ({
   notionErrorMessage: () => "노션 오류",
 }));
 vi.mock("@/hr/lib/whitepapers", () => ({ invalidateWhitepaperList: mocks.invalidate }));
+vi.mock("@/nut/lib/contracts", () => ({ adoptPlaceholder: mocks.adopt }));
 vi.mock("@/hr/lib/peopleCache", () => ({ getPeopleList: async () => [{ notionPageId: "person-1" }] }));
 
 import { GET, POST } from "../../../../app/api/v1/projects/route";
@@ -72,10 +74,11 @@ describe("POST /projects", () => {
     mocks.tx.pastProject.create.mockImplementation(async ({ data }) => row(data));
     mocks.notion.createProjectPage.mockResolvedValue({ id: "np-1", url: "https://notion.so/np-1", templateCopied: true });
     mocks.notion.archiveProjectPage.mockResolvedValue(undefined);
-    mocks.prisma.pastProject.findUnique.mockResolvedValue({ id: "p-1" });
+    mocks.prisma.pastProject.findUnique.mockResolvedValue({ id: "p-1", companyId: "c-1" });
     mocks.invalidate.mockResolvedValue(undefined);
+    mocks.adopt.mockResolvedValue(false);
     mocks.notion.findCompanyPage.mockResolvedValue({ property: "기업", pageId: "cp-1", created: false });
-    mocks.notion.writeCompanyIndustry.mockResolvedValue(undefined);
+    mocks.notion.writeCompanyIndustry.mockResolvedValue(null);
   });
 
   it("links the Notion 기업 relation to the company page and adds 산업 분류 there", async () => {
@@ -85,8 +88,22 @@ describe("POST /projects", () => {
     expect(mocks.notion.createProjectPage).toHaveBeenCalledWith(expect.objectContaining({
       company: { property: "기업", pageId: "cp-1", created: false }, technology: ["AI"],
     }));
-    expect(mocks.notion.writeCompanyIndustry).toHaveBeenCalledWith("cp-1", ["핀테크"], true);
+    expect(mocks.notion.writeCompanyIndustry).toHaveBeenCalledWith("cp-1", ["핀테크"], true, undefined);
     expect(mocks.tx.pastProject.create).toHaveBeenCalledWith({ data: expect.objectContaining({ industryCategory: "핀테크" }) });
+  });
+
+  it("keeps 산업 분류 on the company: every project row of it follows the company's value", async () => {
+    mocks.notion.writeCompanyIndustry.mockResolvedValue(["금융", "핀테크"]);
+    await create({ industry: ["핀테크"], industryRemoved: ["커머스"] });
+    expect(mocks.notion.writeCompanyIndustry).toHaveBeenCalledWith("cp-1", ["핀테크"], true, ["커머스"]);
+    expect(mocks.prisma.pastProject.updateMany).toHaveBeenCalledWith({ where: { companyId: "c-1" }, data: { industryCategory: "금융, 핀테크" } });
+  });
+
+  it("moves a same-name dummy's income plan to the new project, and survives its failure", async () => {
+    mocks.adopt.mockRejectedValue(new Error("nut down"));
+    await create({ memberIds: ["person-1"], pmIds: ["person-1"] });
+    expect(mocks.adopt).toHaveBeenCalledWith("p-1", { side: false, memberCount: 1 });
+    expect(mocks.invalidate).toHaveBeenCalled();
   });
 
   it("still creates the project when the company page lookup fails", async () => {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -7,14 +8,13 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CompanyLogo } from "@/components/ui/company-logo";
-import { searchCompanies as searchCompanyOptions, type CompanyOption } from "../api";
+import { getCompanyIndustry, searchCompanies as searchCompanyOptions, type CompanyOption } from "../api";
 import { quarterChoices } from "../lib/quarters";
 import {
   autoPageName,
   emptyProjectForm,
   NEW_COMPANY,
   projectFormProblems,
-  projectStatusLabels,
   toCreateProjectPayload,
   type CreateProjectPayload,
   type ProjectFormValues,
@@ -103,6 +103,23 @@ export function ProjectCreateForm({
     () => companies.map((c) => ({ value: c.id, label: c.name, hint: c.description ?? undefined, avatar: <CompanyLogo name={c.name} domain={c.domain} size={20} /> })),
     [companies],
   );
+  // 산업 분류는 기업의 값이다: 기존 기업을 고르면 그 기업 것을 기본으로 채우고, 새 기업이면 비워 두고 적는다.
+  const [loadingIndustry, setLoadingIndustry] = useState(false);
+  useEffect(() => {
+    const fill = (industry: string[]) => setValues((prev) => ({ ...prev, industry, companyIndustry: industry }));
+    fill([]);
+    if (!values.company || values.company.startsWith(NEW_COMPANY)) return;
+    let alive = true;
+    setLoadingIndustry(true);
+    getCompanyIndustry(values.company)
+      .then((industry) => alive && fill(industry))
+      .catch(() => alive && toast.error("기업의 산업 분류를 불러오지 못했어요."))
+      .finally(() => alive && setLoadingIndustry(false));
+    return () => {
+      alive = false;
+      setLoadingIndustry(false);
+    };
+  }, [values.company]);
   const isNewCompany = values.company.startsWith(NEW_COMPANY);
   const companyName = lockedCompany?.name ?? (isNewCompany ? values.company.slice(NEW_COMPANY.length) : companyLabel);
 
@@ -177,6 +194,16 @@ export function ProjectCreateForm({
             />
           </Field>
         )}
+        <Field>
+          <FieldLabel htmlFor="pcf-industry">산업 분류</FieldLabel>
+          <TagPicker
+            id="pcf-industry"
+            options={options.industry}
+            value={values.industry}
+            onChange={(v) => set("industry", v)}
+            disabled={!values.company || loadingIndustry}
+          />
+        </Field>
         {sources && sources.some((s) => s.quarter) && (
           <Field>
             <FieldLabel htmlFor="pcf-source">연결할 수주 기록</FieldLabel>
@@ -226,29 +253,11 @@ export function ProjectCreateForm({
               </SelectContent>
             </Select>
           </Field>
-          <Field>
-            <FieldLabel htmlFor="pcf-status" required>
-              진행 상태
-            </FieldLabel>
-            <Select value={values.status} onValueChange={(v) => set("status", v as ProjectFormValues["status"])}>
-              <SelectTrigger id="pcf-status" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {/* 무산은 만든 뒤 프로젝트 페이지에서만 고른다. */}
-                {Object.entries(projectStatusLabels).filter(([value]) => value !== "cancelled").map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+          <label className="project-create-form__check">
+            <Checkbox checked={values.side} onCheckedChange={(checked) => set("side", checked === true)} />
+            Side 프로젝트
+          </label>
         </div>
-        <label className="project-create-form__check">
-          <Checkbox checked={values.side} onCheckedChange={(checked) => set("side", checked === true)} />
-          Side 프로젝트
-        </label>
         <Field>
           <FieldLabel htmlFor="pcf-title" required>
             한줄설명
@@ -271,10 +280,6 @@ export function ProjectCreateForm({
             onChange={(e) => set("pageName", e.target.value)}
             placeholder={autoPageName(companyName, values.quarter, values.side)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="pcf-industry">산업 분류</FieldLabel>
-          <TagPicker id="pcf-industry" options={options.industry} value={values.industry} onChange={(v) => set("industry", v)} />
         </Field>
         <Field>
           <FieldLabel htmlFor="pcf-technology">기술 분류</FieldLabel>

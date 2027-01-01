@@ -15,12 +15,15 @@
 // 목록을 Notion에서 다시 만들 때 응답을 먼저 돌려주고 백그라운드로 돌린다. 한 번에
 // 처리하는 양을 제한한다(다 못 하면 다음 재구성 때 이어서).
 import { prisma } from "@/lib/prisma";
-import { CACHE_TTL_MS, memoryDelete, memoryGet, memorySet } from "./memoryCache";
+import { memoryDelete, memoryGet, memorySet } from "./memoryCache";
+import { mergeCacheRecord } from "./dbCache";
 import { fetchFirstImage, getStorageAdminClient, uploadResizedImage } from "./profileImage";
 
 const STORE_KEY = "whitepaper-thumbnails";
 const MAX_PROBES_PER_RUN = 20; // 본문 첫 블록 확인(Notion 호출) 수 — 사용자 요청이 밀리지 않게
 const MAX_UPLOADS_PER_RUN = 8;
+// 이미지를 올린 인스턴스만 메모리를 비울 수 있어, 다른 인스턴스는 이 시간만큼 옛 값을 준다. DB 한 행이라 짧게 둔다.
+const URLS_TTL_MS = 15 * 1000;
 const WIDTH = 640;
 const HEIGHT = 360;
 
@@ -45,7 +48,7 @@ async function readStore(): Promise<ThumbnailStore> {
 
 // 목록·상세 응답에 붙일 썸네일 URL(프로젝트 ID → URL).
 export async function getThumbnailUrls(): Promise<Record<string, string>> {
-  const inMemory = memoryGet<Record<string, string>>(STORE_KEY, CACHE_TTL_MS);
+  const inMemory = memoryGet<Record<string, string>>(STORE_KEY, URLS_TTL_MS);
   if (inMemory) return inMemory;
   const store = await readStore();
   const urls = Object.fromEntries(
@@ -75,7 +78,7 @@ async function syncThumbnails(candidates: ThumbnailCandidate[]): Promise<void> {
   const store = await readStore();
   let probes = 0;
   let uploads = 0;
-  let changed = false;
+  const changed: ThumbnailStore = {};
 
   // 최근에 수정된 페이지부터.
   const ordered = [...candidates].sort((a, b) => b.lastEditedTime.localeCompare(a.lastEditedTime));
@@ -98,47 +101,75 @@ async function syncThumbnails(candidates: ThumbnailCandidate[]): Promise<void> {
     }
 
     if (!image) {
-      store[c.notionPageId] = { lastEditedTime: c.lastEditedTime, source: null, url: null };
-      changed = true;
+      changed[c.notionPageId] = { lastEditedTime: c.lastEditedTime, source: null, url: null };
       continue;
     }
     // 같은 이미지를 이미 올렸으면 건너뛴다. 실패했던 이미지는 페이지가 수정됐을 때만 다시 시도한다.
     const retryFailed = rec?.failed && rec.lastEditedTime !== c.lastEditedTime;
     if (rec?.source === image.source && !retryFailed) {
       if (rec.lastEditedTime !== c.lastEditedTime) {
-        store[c.notionPageId] = { ...rec, lastEditedTime: c.lastEditedTime };
-        changed = true;
+        changed[c.notionPageId] = { ...rec, lastEditedTime: c.lastEditedTime };
       }
       continue;
     }
 
     uploads++;
-    try {
-      const { publicUrl } = await uploadResizedImage(storage, {
-        // 같은 경로를 덮어쓰면 1년 캐시 때문에 안 바뀌어 보인다 — 올릴 때마다 새 이름.
-        path: `whitepapers/${c.notionPageId}-${Date.now().toString(36)}.jpg`,
-        sourceUrl: image.url,
-        width: WIDTH,
-        height: HEIGHT,
-        // 로고는 같은 여백 안에, 사진은 꽉 채워(logoThumbnail.ts).
-        fit: "logo",
-      });
-      store[c.notionPageId] = { lastEditedTime: c.lastEditedTime, source: image.source, url: publicUrl };
-    } catch (err) {
-      // 깨진 이미지를 5분마다 다시 시도하지 않도록 기록해두고, 페이지가 수정되면 다시 본다.
-      console.error(`[whitepaper-thumbnails] ${c.notionPageId} 업로드 실패`, err);
-      store[c.notionPageId] = { lastEditedTime: c.lastEditedTime, source: image.source, url: rec?.url ?? null, failed: true };
-    }
-    changed = true;
+    changed[c.notionPageId] = await upload(storage, c, image, rec);
   }
+  await saveRecords(changed);
+}
 
-  if (!changed) return;
-  await prisma.peopleCache.upsert({
-    where: { key: STORE_KEY },
-    create: { key: STORE_KEY, data: store as unknown as object, fetchedAt: new Date() },
-    update: { data: store as unknown as object, fetchedAt: new Date() },
-  });
+async function upload(
+  storage: NonNullable<ReturnType<typeof getStorageAdminClient>>,
+  page: { notionPageId: string; lastEditedTime: string },
+  image: { source: string; url: string },
+  previous: ThumbnailRecord | undefined,
+): Promise<ThumbnailRecord> {
+  const { notionPageId, lastEditedTime } = page;
+  try {
+    const { publicUrl } = await uploadResizedImage(storage, {
+      // 같은 경로를 덮어쓰면 1년 캐시 때문에 안 바뀌어 보인다 — 올릴 때마다 새 이름.
+      path: `whitepapers/${notionPageId}-${Date.now().toString(36)}.jpg`,
+      sourceUrl: image.url,
+      width: WIDTH,
+      height: HEIGHT,
+      // 로고는 같은 여백 안에, 사진은 꽉 채워(logoThumbnail.ts).
+      fit: "logo",
+    });
+    return { lastEditedTime, source: image.source, url: publicUrl };
+  } catch (err) {
+    // 깨진 이미지를 5분마다 다시 시도하지 않도록 기록해두고, 페이지가 수정되면 다시 본다.
+    console.error(`[whitepaper-thumbnails] ${notionPageId} 업로드 실패`, err);
+    return { lastEditedTime, source: image.source, url: previous?.url ?? null, failed: true };
+  }
+}
+
+// 바뀐 프로젝트만 합쳐 쓴다 — 통째로 덮어쓰면 그 사이 다른 쪽(상세를 연 요청·다른 인스턴스)이 쓴 기록이 사라진다.
+async function saveRecords(records: ThumbnailStore): Promise<void> {
+  if (!Object.keys(records).length) return;
+  await mergeCacheRecord(STORE_KEY, records);
   memoryDelete(STORE_KEY);
+}
+
+const PROBE_TTL_MS = 15 * 1000;
+
+/**
+ * 썸네일이 없는 프로젝트의 상세를 열 때: 본문 첫 이미지를 바로 확인해 올린다. 방금 노션에 넣은 이미지가
+ * 목록 재구성(5분)을 기다리지 않고 보인다. 이미지가 없거나 실패하면 null.
+ */
+export async function findThumbnailNow(page: { notionPageId: string; lastEditedTime: string | null }): Promise<string | null> {
+  const storage = getStorageAdminClient();
+  const probeKey = `whitepaper-thumbnail-probe:${page.notionPageId}`;
+  if (!storage || memoryGet(probeKey, PROBE_TTL_MS)) return null;
+  memorySet(probeKey, true);
+  const first = await fetchFirstImage(page.notionPageId);
+  if (!first) return null;
+  const source = `image:${first.blockId}:${first.blockEditedTime}`;
+  const rec = (await readStore())[page.notionPageId];
+  if (rec?.source === source && (rec.url || rec.failed)) return rec.url;
+  const saved = await upload(storage, { ...page, lastEditedTime: page.lastEditedTime ?? "" }, { source, url: first.url }, rec);
+  await saveRecords({ [page.notionPageId]: saved });
+  return saved.url;
 }
 
 function stripQuery(url: string): string {

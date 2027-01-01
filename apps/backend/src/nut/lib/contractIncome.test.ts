@@ -245,7 +245,7 @@ describe("더미 프로젝트", () => {
 
 describe("실제 금액을 적으면 지울 더미", () => {
   it("입금액이 가장 가까운 더미를 고른다", () => {
-    const list = [{ id: "a", name: "가", amount: 6_600_000n }, { id: "b", name: "나", amount: 5_500_000n }];
+    const list = [{ id: "a", name: "미정 프로젝트", amount: 6_600_000n }, { id: "b", name: "미정 프로젝트 2", amount: 5_500_000n }];
     expect(pickPlaceholder(list, 5_500_000, [])?.id).toBe("b");
     expect(pickPlaceholder([], 1, [])).toBeUndefined();
     // 이름이 같은 더미가 먼저: 인포시즈가 680만 원이어도 금액이 더 가까운 포인트쓰리를 지우지 않는다.
@@ -255,6 +255,7 @@ describe("실제 금액을 적으면 지울 더미", () => {
     ];
     expect(pickPlaceholder(winter, 6_800_000, ["인포시즈 (27.1Q)"])?.id).toBe("infocz");
     expect(pickPlaceholder(winter, 7_150_000, ["챗봇 고도화", "포인트쓰리"])?.id).toBe("point3");
-    expect(pickPlaceholder(winter, 6_800_000, ["새 회사"])?.id).toBe("point3");
+    // 다른 기업 이름이 적힌 더미는 새 회사의 금액을 적어도 남는다.
+    expect(pickPlaceholder(winter, 6_800_000, ["새 회사"])).toBeUndefined();
   });
 });
