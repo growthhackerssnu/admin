@@ -197,7 +197,6 @@ export function QueueAssignmentSettings({
                 ),
               },
               { key: "name", label: "팀원" },
-              { key: "cohort", label: "기수" },
               { key: "total", label: <span className="uw-num">배정</span> },
               { key: "unreviewed", label: <span className="uw-num">검토 전</span> },
               { key: "reviewing", label: <span className="uw-num">검토 중</span> },
@@ -227,7 +226,6 @@ export function QueueAssignmentSettings({
                   )}
                 </TableCell>
                 <TableCell><PersonName name={row.name} photo={row.photo ?? photoOf.get(row.memberId)} size={20} /></TableCell>
-                <TableCell className="uw-ops-cohort">{row.cohort ? (/^\d+$/.test(row.cohort) ? `${row.cohort}기` : row.cohort) : ""}</TableCell>
                 <TableCell className="uw-num"><LiveNumber value={row.total} /></TableCell>
                 <TableCell className="uw-num"><LiveNumber value={row.unreviewed} /></TableCell>
                 <TableCell className="uw-num"><LiveNumber value={row.reviewing} /></TableCell>

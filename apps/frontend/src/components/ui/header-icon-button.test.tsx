@@ -7,7 +7,7 @@ import { TooltipProvider } from "./tooltip";
 
 describe("HeaderIconButton", () => {
   it("is named by its label, and is off while loading", () => {
-    const html = renderToStaticMarkup(<TooltipProvider><HeaderIconButton primary loading icon={PlusIcon} label="저장" /></TooltipProvider>);
+    const html = renderToStaticMarkup(<TooltipProvider><HeaderIconButton loading icon={PlusIcon} label="저장" /></TooltipProvider>);
     expect(html).toContain('aria-label="저장"');
     expect(html).toContain("disabled");
   });

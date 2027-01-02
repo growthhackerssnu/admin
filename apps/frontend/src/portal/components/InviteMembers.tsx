@@ -131,7 +131,7 @@ export function InviteMembersButton({ onDone }: { onDone?: () => void }) {
 
   return (
     <>
-      <HeaderIconButton primary icon={UserPlusIcon} label="회원 초대" onClick={() => setOpen(true)} />
+      <HeaderIconButton icon={UserPlusIcon} label="회원 초대" onClick={() => setOpen(true)} />
       <Dialog open={open} onOpenChange={(o) => !o && !busy && close()}>
         <DialogContent className="invite-dialog sm:max-w-2xl">
           <DialogHeader>

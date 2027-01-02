@@ -217,7 +217,7 @@ export function SalesPipeline() {
           actions={
             <div className="sales-actions">
               {board && <SeasonPicker seasons={board.seasons} value={board.season} onChange={pickSeason} />}
-              <HeaderIconButton primary icon={Plus} label="컨택 추가" disabled={!people} onClick={() => setAdding(true)} />
+              <HeaderIconButton icon={Plus} label="컨택 추가" disabled={!people} onClick={() => setAdding(true)} />
             </div>
           }
         />
