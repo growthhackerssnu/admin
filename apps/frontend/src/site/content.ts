@@ -60,6 +60,7 @@ export type SiteProjectBlock =
 export type SiteProject = {
   id: string;
   title: string;
+  nameEn: string | null;
   headline: string;
   thumbnailUrl: string | null;
   blocks: SiteProjectBlock[];
@@ -101,12 +102,24 @@ const quarterKey = (label: string) => {
   const match = label.match(/^(\d{2})-(\d)Q/);
   return match ? Number(match[1]) * 100 + Number(match[2]) : -1;
 };
+// 영문 라벨을 한글명으로 바꾸는 규칙. 백엔드 src/pr/site.ts siteProjectName과 같다.
+const KEEP_LABEL = new Set(["365mc", "s-oil"]);
+export function siteProjectName(p: Pick<PublicProject, "label" | "nameKo" | "nameEn">): { title: string; nameEn: string | null } {
+  const bar = p.label.indexOf("|");
+  const name = p.label.slice(bar + 1).trim();
+  const ko = p.nameKo?.trim();
+  const en = p.nameEn?.trim();
+  if (!ko || KEEP_LABEL.has(name.toLowerCase())) return { title: p.label, nameEn: null };
+  const korean = name === ko || name.toLowerCase() === en?.toLowerCase();
+  if (!korean) return { title: p.label, nameEn: null };
+  return { title: bar < 0 ? ko : `${p.label.slice(0, bar).trim()} | ${ko}`, nameEn: en && en !== ko ? en : null };
+}
 export function projectsFromRecords(records: PublicProject[], hidden: string[]): SiteProject[] {
   return [...records]
     .sort((a, b) => quarterKey(b.label) - quarterKey(a.label))
     .map((p) => ({
       id: p.notionPageId,
-      title: p.label,
+      ...siteProjectName(p),
       headline: p.headline.join(" "),
       thumbnailUrl: p.thumbnailUrl,
       blocks: p.blocks,
