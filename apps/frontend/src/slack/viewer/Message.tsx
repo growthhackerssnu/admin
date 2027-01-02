@@ -6,7 +6,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { FileText } from "lucide-react";
+import { ChevronRight, FileText } from "lucide-react";
 import type { SlackFile, SlackMessage, SlackReaction } from "../types";
 import { fileKind, savedFilePaths } from "../files";
 import {
@@ -14,6 +14,7 @@ import {
   conversationLabel,
   dayLabel,
   messageAuthor,
+  shortTime,
   timeLabel,
   useFileUrl,
   userName,
@@ -69,6 +70,7 @@ export function EmojiChar({
 export function useMrkdwnContext(data: ExportData): MrkdwnContext {
   return useMemo(
     () => ({
+      me: data.manifest.exportedBy,
       userName: (id) => userName(data, id),
       userGroupName: (id) => data.userGroups.get(id) ?? null,
       channelName: (id) => {
@@ -177,12 +179,13 @@ function RepliesBar({
           <Avatar key={r.ts} data={data} message={r} small />
         ))}
       </span>
-      <b>답글 {replies.length}개</b>
+      <b>{replies.length}개의 댓글</b>
       {last && (
         <span className="slk-muted">
-          마지막 답글 {dayLabel(last.ts)} {timeLabel(last.ts)}
+          마지막 댓글 {dayLabel(last.ts)}
         </span>
       )}
+      <ChevronRight size={16} aria-hidden />
     </button>
   );
 }
@@ -283,14 +286,25 @@ function ReactionChip({
     <TooltipProvider delayDuration={100}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span className="slk-reaction" tabIndex={0}>
-            <EmojiChar data={data} name={reaction.name} /> {reaction.count}
+          <span className={users.includes(data.manifest.exportedBy) ? "slk-reaction slk-reaction-mine" : "slk-reaction"} tabIndex={0}>
+            <span><EmojiChar data={data} name={reaction.name} /></span>
+            {reaction.count}
           </span>
         </TooltipTrigger>
         <TooltipContent>{title}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );
+}
+
+// 참여·나가기·주제 변경 같은 알림 줄은 흐리게, 이모지만 보낸 메시지는 크게(슬랙처럼).
+const SYSTEM = /^(channel|group)_/;
+const EMOJI_ONLY = /^(?:\s*:[^\s:<>`]+(?:::skin-tone-\d)?:){1,23}\s*$/;
+
+// 사진 위의 작은 이름 줄: 한 장이면 파일 이름, 여럿이면 개수. 문서 하나는 카드에 이름이 있어 없다.
+function filesLabel(files: SlackFile[]) {
+  if (files.length > 1) return `파일 ${files.length}개`;
+  return fileKind(files[0]!) === "files" ? null : files[0]!.title || files[0]!.name;
 }
 
 // 한 달치 메시지를 한 번에 그리므로, 달을 더 불러와도 이미 그린 메시지는 다시 그리지 않게 memo.
@@ -323,7 +337,7 @@ export const MessageView = memo(function MessageView({
     >
       <div className="slk-gutter">
         {compact ? (
-          <span className="slk-hover-time">{timeLabel(message.ts)}</span>
+          <span className="slk-hover-time">{shortTime(message.ts)}</span>
         ) : (
           <Avatar data={data} message={message} />
         )}
@@ -337,7 +351,7 @@ export const MessageView = memo(function MessageView({
               message.thread_ts && onOpenBroadcastThread?.(message.thread_ts)
             }
           >
-            스레드에 답글:{" "}
+            스레드에 댓글을 달았습니다:{" "}
             <span>
               {(message.root?.text ?? "").replace(/\s+/g, " ").slice(0, 80)}
             </span>
@@ -346,21 +360,29 @@ export const MessageView = memo(function MessageView({
         {!compact && (
           <div className="slk-meta">
             <b>{messageAuthor(data, message)}</b>
+            {message.bot_id && <span className="slk-app">앱</span>}
             <span>{timeLabel(message.ts)}</span>
             {broadcast && inThread && (
-              <span className="slk-broadcast-tag">채널에도 보냄</span>
+              <span>채널에도 전송됨</span>
             )}
           </div>
         )}
         {message.text && (
-          <div className="slk-text">
+          <div className={`slk-text${SYSTEM.test(message.subtype ?? "") ? " slk-system" : ""}${EMOJI_ONLY.test(message.text) ? " slk-jumbo" : ""}`}>
             <Mrkdwn text={message.text} ctx={ctx} />
             {message.edited && <span className="slk-edited"> (편집됨)</span>}
           </div>
         )}
-        {message.files?.map((file) => (
-          <FileView key={file.id} data={data} file={file} />
-        ))}
+        {!!message.files?.length && (
+          <>
+            {filesLabel(message.files) && <div className="slk-files-label">{filesLabel(message.files)}</div>}
+            <div className="slk-files">
+              {message.files.map((file) => (
+                <FileView key={file.id} data={data} file={file} />
+              ))}
+            </div>
+          </>
+        )}
         {!!message.reactions?.length && (
           <div className="slk-reactions">
             {message.reactions.map((r) => (

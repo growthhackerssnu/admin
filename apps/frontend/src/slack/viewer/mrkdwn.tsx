@@ -3,6 +3,8 @@
 import { Fragment, type ReactNode } from "react";
 
 export type MrkdwnContext = {
+  /** 백업한 사람. 이 사람을 부른 멘션은 슬랙처럼 노랗게 칠한다. */
+  me?: string;
   userName: (id: string) => string;
   channelName: (id: string) => string;
   /** 사용자 그룹(@cm) 핸들. 모르면 null */
@@ -22,7 +24,7 @@ function link(inner: string, ctx: MrkdwnContext, key: number): ReactNode {
   const [target, label] = inner.split("|", 2);
   if (target.startsWith("@")) {
     const node = (
-      <span className="slk-mention">@{label ?? ctx.userName(target.slice(1))}</span>
+      <span className={target.slice(1) === ctx.me ? "slk-mention slk-mention-me" : "slk-mention"}>@{label ?? ctx.userName(target.slice(1))}</span>
     );
     return <Fragment key={key}>{ctx.mention?.("user", target.slice(1), node) ?? node}</Fragment>;
   }
@@ -42,13 +44,11 @@ function link(inner: string, ctx: MrkdwnContext, key: number): ReactNode {
   }
   if (target.startsWith("!")) {
     const special = target.slice(1).split("^")[0];
-    const text =
-      label ??
-      (["here", "channel", "everyone"].includes(special)
-        ? `@${special}`
-        : special);
+    const everyone = ["here", "channel", "everyone"].includes(special);
+    const text = label ?? (everyone ? `@${special}` : special);
+    // 날짜(<!date^…>) 같은 나머지는 슬랙에서도 그냥 글자다.
     return (
-      <span key={key} className="slk-mention">
+      <span key={key} className={everyone ? "slk-mention slk-mention-me" : undefined}>
         {unescape(text)}
       </span>
     );

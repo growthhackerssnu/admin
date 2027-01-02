@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Hash, Lock, Search, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { CalendarDays, Hash, Lock, Search, X } from "lucide-react";
 import type { SlackConversation, SlackMessage } from "../types";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { conversationLabel, dmUsers, type ExportData } from "./data";
@@ -21,13 +21,7 @@ function groups(data: ExportData): Group[] {
   return [
     {
       title: "채널",
-      items: active.filter((c) => c.is_channel && !c.is_private),
-    },
-    {
-      title: "비공개 채널",
-      items: active.filter(
-        (c) => !c.is_im && !c.is_mpim && (c.is_private || c.is_group),
-      ),
+      items: active.filter((c) => !c.is_im && !c.is_mpim),
     },
     {
       title: "다이렉트 메시지",
@@ -52,6 +46,7 @@ export function Viewer({ data }: { data: ExportData }) {
     parent: SlackMessage;
     focusTs?: string;
   }>();
+  const datePicker = useRef<HTMLInputElement>(null);
   const [searching, setSearching] = useState(false);
   const ctx = useMrkdwnContext(data);
   const selected = data.conversations.find((c) => c.id === selectedId);
@@ -84,13 +79,7 @@ export function Viewer({ data }: { data: ExportData }) {
                 className={c.id === selectedId ? "slk-active" : ""}
                 onClick={() => open(c.id)}
               >
-                {c.is_im || c.is_mpim ? (
-                  <DmAvatar data={data} users={dmUsers(data, c)} />
-                ) : c.is_private || c.is_group ? (
-                  <Lock size={14} />
-                ) : (
-                  <Hash size={14} />
-                )}
+                <ConversationIcon data={data} conversation={c} />
                 <span>{conversationLabel(data, c)}</span>
               </button>
             ))}
@@ -100,22 +89,26 @@ export function Viewer({ data }: { data: ExportData }) {
 
       <section className="slk-main">
         <header className="slk-header">
-          <b>
-            {selected ? conversationLabel(data, selected) : "대화를 고르세요"}
+          <b className="slk-title">
+            {selected && <ConversationIcon data={data} conversation={selected} />}
+            <span>{selected ? conversationLabel(data, selected) : "대화를 고르세요"}</span>
           </b>
           {selected && (
-            <label className="slk-date">
-              날짜로 이동
-              <input type="date" onChange={(e) => jumpToDate(e.target.value)} />
-            </label>
+            <span className="slk-date">
+              <input ref={datePicker} type="date" tabIndex={-1} aria-hidden onChange={(e) => jumpToDate(e.target.value)} />
+              <button type="button" className="slk-icon-button" aria-label="날짜로 이동" title="날짜로 이동" onClick={() => datePicker.current?.showPicker()}>
+                <CalendarDays size={18} />
+              </button>
+            </span>
           )}
           <button
             type="button"
             className="slk-icon-button"
             aria-label="검색"
+            title="검색"
             onClick={() => setSearching((v) => !v)}
           >
-            <Search size={16} />
+            <Search size={18} />
           </button>
         </header>
         {selected && (
@@ -135,7 +128,10 @@ export function Viewer({ data }: { data: ExportData }) {
       {(thread || searching) && (
         <aside className="slk-side">
           <header className="slk-header">
-            <b>{searching ? "검색" : "스레드"}</b>
+            <b className="slk-title">
+              {searching ? "검색" : "스레드"}
+              {!searching && selected && <small>{conversationLabel(data, selected)}</small>}
+            </b>
             <button
               type="button"
               className="slk-icon-button"
@@ -144,7 +140,7 @@ export function Viewer({ data }: { data: ExportData }) {
                 searching ? setSearching(false) : setThread(undefined)
               }
             >
-              <X size={16} />
+              <X size={18} />
             </button>
           </header>
           {searching ? (
@@ -172,8 +168,8 @@ export function Viewer({ data }: { data: ExportData }) {
                   message={thread.parent}
                   compact={false}
                 />
-                <div className="slk-day">
-                  답글 {thread.parent.replies?.length ?? 0}개
+                <div className="slk-reply-count">
+                  {thread.parent.replies?.length ?? 0}개의 댓글
                 </div>
                 {thread.parent.replies?.map((reply, i, all) => (
                   <MessageView
@@ -194,6 +190,11 @@ export function Viewer({ data }: { data: ExportData }) {
     </div>
     </TooltipProvider>
   );
+}
+
+function ConversationIcon({ data, conversation: c }: { data: ExportData; conversation: SlackConversation }) {
+  if (c.is_im || c.is_mpim) return <DmAvatar data={data} users={dmUsers(data, c)} />;
+  return c.is_private || c.is_group ? <Lock size={16} aria-label="비공개 채널" /> : <Hash size={16} aria-hidden />;
 }
 
 // DM은 상대 사진, 그룹 DM은 두 사람 사진을 겹쳐서(슬랙처럼).

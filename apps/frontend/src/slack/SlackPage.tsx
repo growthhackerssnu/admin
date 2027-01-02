@@ -213,7 +213,6 @@ export default function SlackPage() {
         <section className="slk-bar" aria-label="백업 상태">
           <div className="slk-bar-info">
             <button type="button" className="slk-folder" disabled={running} title="다른 폴더 열기" onClick={openFolder}><FolderOpenIcon size={16} aria-hidden /> {handle?.name}</button>
-            {manifest && <span className="slk-team-name">{manifest.team.name}</span>}
             {status && <span className={`slk-status slk-status--${status.tone}`}>{status.text}</span>}
           </div>
           <div className="slk-bar-actions">
