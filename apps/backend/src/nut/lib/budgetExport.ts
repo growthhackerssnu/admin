@@ -32,7 +32,9 @@ export type BudgetExportInput = {
   openingCash: number;
   currentCash: number;
   budgetTree: BudgetNodeIn[];
-  incomeLines: Array<{ name: string; budget: number; actual: number; sortOrder: number; note?: string; closed: boolean }>;
+  incomeLines: Array<{ name: string; budget: number; actual: number; sortOrder: number; note?: string; closed: boolean; closedByParent?: boolean; groupId?: string | null }>;
+  // 수입 대분류 순서(화면과 같은 순서로 적는다).
+  incomeGroups?: Array<{ id: string }>;
   parameters: ParameterIn[];
   derivedParameters: ParameterIn[];
   ledger: Array<{
@@ -158,15 +160,17 @@ export function budgetGrid(input: BudgetExportInput, mode: "budget" | "settlemen
   row++;
   ["No.", "내 역", "금 액 (원)", "비고"].forEach((label, i) => put(`${"BCDE"[i]}${row}`, label, "head"));
   const incomeRows: number[] = [];
+  const groupOrder = new Map((input.incomeGroups ?? []).map((group, i) => [group.id, i]));
+  const groupRank = (line: { groupId?: string | null }) => groupOrder.get(line.groupId ?? "") ?? groupOrder.size;
   [...input.incomeLines]
-    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .sort((a, b) => groupRank(a) - groupRank(b) || a.sortOrder - b.sortOrder)
     .forEach((line, i) => {
       row++;
       incomeRows.push(row);
       put(`B${row}`, i + 1, "no");
       put(`C${row}`, line.name, "text");
       put(`D${row}`, settle ? line.actual : line.budget, "incomeMoney");
-      put(`E${row}`, [line.closed && "잠금", line.note].filter(Boolean).join(" / ") || null, "text");
+      put(`E${row}`, [line.closed ? "잠금" : line.closedByParent && "상위 잠금", line.note].filter(Boolean).join(" / ") || null, "text");
     });
   row++;
   const incomeTotal = row;

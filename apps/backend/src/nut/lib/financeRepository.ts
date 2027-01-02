@@ -728,6 +728,7 @@ export async function getFinanceOverview(
   ).map((row) => ({ id: row.id, groupName: row.groupName, name: row.name, amount: toNumber(row.amount) }));
   if (!period)
     throw new Error(`NUT finance period ${periodId} was not found`);
+  const groupRows = await db.nutIncomeGroup.findMany({ where: { periodId }, orderBy: { sortOrder: "asc" } });
   // 청구인·환급 계좌 주인(명단 ID → 이름·그핵드인 페이지·사진).
   const people = await directoryPeople(
     [...rawLedger.map((entry) => entry.claimantId), ...claims.map((claim) => claim.claimantId), ...refundAccounts.map((account) => account.personId)],
@@ -790,10 +791,13 @@ export async function getFinanceOverview(
       ...placeholders.map((placeholder) => placeholder.groupName),
     ]),
   );
-  const allIncomeLines = [
-    ...merged.lines,
-    ...merged.added.map((line) => ({ ...line, note: null, taxClass: "taxable_gain" as const, closed: false })),
-  ];
+  const allIncomeLines = placeIncomeLines(
+    [
+      ...merged.lines,
+      ...merged.added.map((line) => ({ ...line, note: null, taxClass: "taxable_gain" as const, closed: false, groupId: null })),
+    ],
+    groupRows,
+  );
   // 예산 트리의 '부가세' 줄(가장 아래 지출 항목)은 손으로 적지 않고 이 반기에 들어오는 프로젝트 돈의 부가세로 계산한다.
   // 그래서 프로젝트를 다음 반기로 옮기면 이 반기 부가세 예산이 줄고 다음 반기 것이 는다. 저장된 금액은 쓰지 않는다(DB는 그대로).
   const parentIdSet = new Set(rawNodes.map((node) => node.parentId));
@@ -1044,7 +1048,7 @@ export async function getFinanceOverview(
     incomes: allIncomeLines.map((line) => ({
       budget: line.budget,
       actual: incomeByBucket.get(line.name) ?? 0,
-      closed: line.closed,
+      closed: line.closed || line.closedByParent,
     })),
   });
   const incomeBudget = allIncomeLines.reduce((sum, line) => sum + line.budget, 0);
@@ -1114,6 +1118,7 @@ export async function getFinanceOverview(
     derivedParameters,
     budgetLines: expenseLines,
     incomePlaceholders: placeholders,
+    incomeGroups: groupRows.map(({ id, name, sortOrder, closed, kind }) => ({ id, name, sortOrder, closed, kind: kind ?? undefined })),
     incomeLines: allIncomeLines.map((line) => {
       const budget = line.budget;
       const lineActual = incomeByBucket.get(line.name) ?? 0;
@@ -1127,7 +1132,9 @@ export async function getFinanceOverview(
         sortOrder: line.sortOrder,
         note: line.note ?? undefined,
         taxClass: line.taxClass,
+        groupId: line.groupId,
         closed: line.closed,
+        closedByParent: line.closedByParent,
         // 프로젝트 줄: 계획 금액은 이 반기에 들어올 계약 합계다(손으로 고치지 않는다).
         byContract: Boolean(line.contracts),
         contracts: line.contracts?.map((item) => ({
@@ -2070,11 +2077,12 @@ export async function createPeriod(input: {
         incomeBudget: source.incomeBudget,
       },
     });
-    const [parameters, sourceNodes, teams, incomeLines] = await Promise.all([
+    const [parameters, sourceNodes, teams, incomeLines, incomeGroups] = await Promise.all([
       tx.nutBudgetParameter.findMany({ where: { periodId: source.id } }),
       tx.nutBudgetNode.findMany({ where: { periodId: source.id, active: true } }),
       tx.nutAccountingSummary.findMany({ where: { periodId: source.id, scope: "team" } }),
-      tx.nutIncomeLine.findMany({ where: { periodId: source.id } }),
+      tx.nutIncomeLine.findMany({ where: { periodId: source.id }, orderBy: { sortOrder: "asc" } }),
+      tx.nutIncomeGroup.findMany({ where: { periodId: source.id } }),
     ]);
     // 설정은 기수에 묶이지 않으므로(운영/신입 기수) 그대로 복사하고, 항목 이름의 기수·학기만 한 칸 민다.
     await tx.nutBudgetParameter.createMany({ data: parameters.map((parameter) => ({ ...parameter, periodId: input.id })) });
@@ -2103,10 +2111,16 @@ export async function createPeriod(input: {
         entryCount: 0,
       })),
     });
+    const groupIds = new Map(incomeGroups.map((group) => [group.id, `income-group-${crypto.randomUUID()}`]));
+    await tx.nutIncomeGroup.createMany({
+      data: incomeGroups.map((group) => ({ ...group, id: groupIds.get(group.id)!, periodId: input.id, closed: false })),
+    });
+    const fines = incomeLines.find((line) => line.name.includes("벌금"));
     const copied = incomeLines.map((line) => ({
       ...line,
-      // 벌금 줄은 이름을 새 임기의 쿼터로 정한다(예전 이름이 어떻든).
-      name: line.name.includes("벌금") ? finesLineName(input.id) : advanceNames(line.name),
+      groupId: line.groupId ? (groupIds.get(line.groupId) ?? null) : null,
+      // 벌금 줄은 이름을 새 임기의 쿼터로 정한다(예전 이름이 어떻든). 벌금 줄이 여럿이면 첫 줄만 — 이름이 겹치면 수입을 두 번 센다.
+      name: line === fines ? finesLineName(input.id) : advanceNames(line.name),
       id: `income-${crypto.randomUUID()}`,
       periodId: input.id,
       actual: 0n,
@@ -2129,6 +2143,7 @@ export async function createPeriod(input: {
           taxClass: "taxable_gain",
           closed: false,
           carryAuto: true,
+          groupId: groupIds.get(incomeGroups.find((group) => group.kind === "carry")?.id ?? "") ?? null,
         });
     }
     await tx.nutIncomeLine.createMany({ data: copied });
@@ -2238,9 +2253,11 @@ export async function deleteRefundAccounts(ids: string[]) {
 
 export async function saveIncomeLine(
   periodId: string,
-  input: { id?: string; name: string; budget: number; note?: string | null; closed?: boolean; carryAuto?: boolean },
+  input: { id?: string; name: string; budget: number; note?: string | null; closed?: boolean; carryAuto?: boolean; groupId?: string },
 ) {
   return prisma.$transaction(async (tx) => {
+    if (input.groupId && !(await tx.nutIncomeGroup.findFirst({ where: { id: input.groupId, periodId } })))
+      throw new ApiError("BAD_REQUEST", "이 반기의 대분류가 아닙니다.");
     if (input.id) {
       const before = await tx.nutIncomeLine.findUniqueOrThrow({ where: { id: input.id } });
       await tx.nutIncomeLine.update({
@@ -2271,10 +2288,71 @@ export async function saveIncomeLine(
         sortOrder: (last?.sortOrder ?? 0) + 1,
         note: input.note ?? null,
         taxClass: "taxable_gain",
+        closed: input.closed ?? false,
         carryAuto: input.carryAuto ?? false,
+        groupId: input.groupId ?? null,
       },
     });
     return periodId;
+  });
+}
+
+export async function reorderIncomeLines(ids: string[]) {
+  return prisma.$transaction(async (tx) => {
+    const lines = await tx.nutIncomeLine.findMany({ where: { id: { in: ids } } });
+    if (!lines.length || lines.length !== ids.length) throw new ApiError("BAD_REQUEST", "정렬할 항목을 찾을 수 없습니다.");
+    if (lines.some((line) => line.groupId !== lines[0]!.groupId || line.periodId !== lines[0]!.periodId))
+      throw new ApiError("BAD_REQUEST", "같은 대분류의 항목만 정렬할 수 있습니다.");
+    await Promise.all(ids.map((id, index) => tx.nutIncomeLine.update({ where: { id }, data: { sortOrder: index + 1 } })));
+    return lines[0]!.periodId;
+  });
+}
+
+// ---------- 수입 계획: 대분류 ----------
+
+/** 줄마다 대분류를 정한다. 저장된 대분류가 없으면(계약에서 자동으로 생긴 줄 등) 프로젝트 줄은 프로젝트 수입, 나머지는 마지막 대분류. */
+export function placeIncomeLines<T extends { name: string; groupId: string | null }>(
+  lines: T[],
+  groups: Array<{ id: string; closed: boolean; kind: string | null }>,
+) {
+  const byId = new Map(groups.map((group) => [group.id, group]));
+  const project = groups.find((group) => group.kind === "project");
+  return lines.map((line) => {
+    const group = byId.get(line.groupId ?? "") ?? (groupQuarter(line.name) ? project : undefined) ?? groups.at(-1);
+    return { ...line, groupId: group?.id ?? null, closedByParent: group?.closed ?? false };
+  });
+}
+
+export async function createIncomeGroup(periodId: string, name: string) {
+  const last = await prisma.nutIncomeGroup.findFirst({ where: { periodId }, orderBy: { sortOrder: "desc" } });
+  await prisma.nutIncomeGroup.create({
+    data: { id: `income-group-${crypto.randomUUID()}`, periodId, name, sortOrder: (last?.sortOrder ?? 0) + 1 },
+  });
+  return periodId;
+}
+
+export async function updateIncomeGroup(id: string, data: { name?: string; closed?: boolean }) {
+  return (await prisma.nutIncomeGroup.update({ where: { id }, data })).periodId;
+}
+
+export async function reorderIncomeGroups(ids: string[]) {
+  return prisma.$transaction(async (tx) => {
+    const groups = await tx.nutIncomeGroup.findMany({ where: { id: { in: ids } } });
+    if (!groups.length || groups.length !== ids.length || groups.some((group) => group.periodId !== groups[0]!.periodId))
+      throw new ApiError("BAD_REQUEST", "정렬할 대분류를 찾을 수 없습니다.");
+    await Promise.all(ids.map((id, index) => tx.nutIncomeGroup.update({ where: { id }, data: { sortOrder: index + 1 } })));
+    return groups[0]!.periodId;
+  });
+}
+
+/** 대분류를 예산에서 뺀다. 아래 줄도 같이 빠지고, 기록된 수입 거래는 남는다. */
+export async function deleteIncomeGroup(id: string) {
+  return prisma.$transaction(async (tx) => {
+    const group = await tx.nutIncomeGroup.findUniqueOrThrow({ where: { id } });
+    if (group.kind === "project") throw new ApiError("BAD_REQUEST", "프로젝트 수입은 프로젝트 탭과 이어져 있어 뺄 수 없어요.");
+    await tx.nutIncomeLine.deleteMany({ where: { groupId: id } });
+    await tx.nutIncomeGroup.delete({ where: { id } });
+    return group.periodId;
   });
 }
 
