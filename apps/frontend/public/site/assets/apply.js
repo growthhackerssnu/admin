@@ -260,7 +260,7 @@
   function showSaved() {
     if (blocked) state(blocked.message, true);
     else if (edits !== savedEdits) state("저장 중…");
-    else state(app.version ? "저장됨 " + when(app.savedAt, true) : "쓰는 대로 저장돼요");
+    else state(app.version ? "저장됨 " + when(app.savedAt, true) : "지원서 자동 저장 중");
   }
   function focusTop(id) {
     $(id).focus({ preventScroll: true });
