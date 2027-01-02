@@ -90,14 +90,8 @@
     node.textContent = text;
     node.classList.toggle("is-bad", !!bad);
   }
-  function changed(noticeItself) {
+  function changed() {
     edits += 1;
-    // 제출한 뒤 고치면 유의 사항을 다시 확인하고 제출하게 한다.
-    if (!noticeItself && app.submitted && draft.noticeConfirmed) {
-      delete draft.noticeConfirmed;
-      var box = root.querySelector('[data-field="noticeConfirmed"] input');
-      if (box) box.checked = false;
-    }
     if (blocked) return;
     state("저장 중…");
     clearTimeout(timer);
@@ -121,7 +115,7 @@
       function (error) {
         saving = null;
         if (error.code === "UNAUTHENTICATED") signedOut();
-        else if (error.code === "CONFLICT") { blocked = error; state(error.message, true); }
+        else if (error.code === "CONFLICT") { blocked = error; state(error.message, true); showIfSubmitted(); }
         else if (error.code === "FORBIDDEN" || error.code === "VALIDATION_ERROR") state(error.message, true);
         else { state("저장하지 못했어요. 다시 시도하는 중이에요.", true); timer = setTimeout(function () { save().catch(function () {}); }, 4000); }
         throw error;
@@ -129,9 +123,18 @@
     );
     return saving;
   }
+  /** 다른 창이나 기기에서 이미 최종 제출했으면 접수 안내로 바꾼다. */
+  function showIfSubmitted() {
+    request("GET", "/me").then(function (next) {
+      if (!next.submitted) return;
+      savedEdits = edits;
+      accept(next);
+    }, function () { /* 상태 줄에 이유가 이미 보인다 */ });
+  }
   function accept(next) {
     app = next;
-    drawDone();
+    if (app.submitted) { drawReceipt(); return; }
+    drawButtons();
     drawFiles();
   }
   window.addEventListener("beforeunload", function (event) { if (app && (savedEdits !== edits || uploading)) { event.preventDefault(); event.returnValue = ""; } });
@@ -192,7 +195,7 @@
     auth.scrollIntoView();
   }
   function opened(next) {
-    if (app && app.email === next.email && edits !== savedEdits) {
+    if (app && app.email === next.email && edits !== savedEdits && !next.submitted) {
       // 쓰던 글이 남아 있다: 그 사이 다른 곳에서 안 고쳤으면 이어서 저장한다.
       var same = app.version === next.version;
       $("ap-auth").hidden = true;
@@ -322,11 +325,11 @@
   function checkConsent() { problem("consent", draft.consent === "no" ? "개인정보 수집·이용에 동의해야 지원할 수 있어요." : ""); }
 
   function drawForm() {
+    if (app.submitted) { drawReceipt(); return; }
     if (!draft.track) { drawTrack(); focusTop("ap-track-title"); return; }
     var form = clearForm();
     var track = spec.tracks.filter(function (t) { return t.id === draft.track; })[0];
     [
-      el("div", { id: "ap-done", class: "ap-done", hidden: true, tabindex: "-1" }),
       account(),
       el("div", { id: "ap-page-1" }, [
       el("p", { id: "ap-page-1-title", class: "ap-sub", tabindex: "-1", text: "1 / 2 페이지" }),
@@ -345,7 +348,7 @@
       ]),
       el("div", { id: "ap-page-2", hidden: true }, drawSecondPage()),
       el("div", { id: "ap-page-3", hidden: true }, drawNotice()),
-      el("div", { id: "ap-pages", class: "ap-bar ap-pages" }, [
+      el("div", { class: "ap-bar ap-pages" }, [
         el("button", { id: "ap-prev", class: "ap-button is-plain", type: "button", text: "이전 페이지", onclick: function () { turnPage(page - 1); } }),
         el("span", { id: "ap-state", class: "ap-state", role: "status" }),
         el("button", { id: "ap-next", class: "ap-button", type: "button", text: "다음 페이지", onclick: function () { turnPage(2); } }),
@@ -360,7 +363,7 @@
     showSaved();
   }
 
-  // 0은 막 제출한 뒤(접수 안내만 보인다). 1·2페이지와 유의 사항(3)을 모두 그려 두고 하나만 보인다. 넘겨도 쓰던 내용과 올리던 파일이 그대로다.
+  // 1·2페이지와 유의 사항(3)을 모두 그려 두고 하나만 보인다. 넘겨도 쓰던 내용과 올리던 파일이 그대로다.
   var page = 1;
   function showPage(next) {
     page = next;
@@ -370,8 +373,7 @@
     $("ap-submit").hidden = page !== 3;
     $("ap-prev").hidden = page === 1;
     $("ap-save").hidden = page !== 2;
-    $("ap-pages").hidden = page === 0;
-    drawDone();
+    drawButtons();
   }
   /** 비워도 제출되지만 깜빡하기 쉬운 것을 마지막 화면에서 알린다. 막지는 않는다. */
   function drawEmpty() {
@@ -381,7 +383,7 @@
     var box = $("ap-empty");
     box.textContent = "";
     box.hidden = !names.length;
-    $("ap-not-yet").textContent = (names.length ? "아직 제출되지 않은 항목이 있어요." : app.submitted ? "고친 내용은 아직 제출되지 않았어요." : "아직 제출되지 않았어요.") + " 아래 내용을 확인하고 최종 제출을 눌러 주세요.";
+    $("ap-not-yet").textContent = (names.length ? "아직 제출되지 않은 항목이 있어요." : "아직 제출되지 않았어요.") + " 아래 내용을 확인하고 최종 제출을 눌러 주세요.";
     box.appendChild(el("ul", {}, names.map(function (name) { return el("li", { text: name }); })));
   }
   function turnPage(next) {
@@ -397,7 +399,7 @@
   function confirmBox(id, text) {
     var input = el("input", { type: "checkbox", "aria-required": "true", "aria-describedby": "ap-" + id + "-error" });
     input.checked = draft[id] === "yes";
-    input.addEventListener("change", function () { if (input.checked) draft[id] = "yes"; else delete draft[id]; problem(id, ""); changed(id === "noticeConfirmed"); });
+    input.addEventListener("change", function () { if (input.checked) draft[id] = "yes"; else delete draft[id]; problem(id, ""); changed(); });
     return [el("label", { class: "ap-consent" }, [input, text, id === "noticeConfirmed" && star()]), el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", id: "ap-" + id + "-error" })])];
   }
   function drawSource(question) {
@@ -486,6 +488,7 @@
     return [
       el("section", {}, [el("h3", { id: "ap-page-3-title", tabindex: "-1", text: "유의 사항" }), el("p", { id: "ap-not-yet", class: "ap-warn" }), el("div", { id: "ap-empty", class: "ap-empty", hidden: true })].concat(
         notice.paragraphs.map(function (p) { return el("p", { class: "ap-lines" }, [el(p.bold ? "b" : "span", { text: p.text.replace("{due}", due) })]); }),
+        el("p", { class: "ap-once", text: "최종 제출한 뒤에는 내용을 고치거나 다시 제출할 수 없어요." }),
         el("div", { "data-field": "noticeConfirmed" }, confirmBox("noticeConfirmed", notice.confirm)),
       )),
     ];
@@ -537,17 +540,16 @@
     var failed = null;
     work()
       .then(function (next) {
-        // 그 사이 저장이 진행됐을 수 있으니 파일과 제출 상태만 가져온다.
+        // 그 사이 저장이 진행됐을 수 있으니 파일만 가져온다.
         app.files = next.files;
-        app.submitted = next.submitted;
       }, function (error) { failed = error; })
       .then(function () {
         uploading = 0;
         drawFiles();
-        drawDone();
+        drawButtons();
         $("ap-next").disabled = false;
-        if (!failed && app.submitted && draft.noticeConfirmed) changed();
         if (failed && failed.code === "UNAUTHENTICATED") signedOut();
+        else if (failed && failed.code === "CONFLICT") { problem(slot.id, failed.message); showIfSubmitted(); }
         else if (failed) problem(slot.id, failed.code === "NETWORK" ? "올리지 못했어요. 인터넷 연결을 확인하고 다시 올려 주세요." : failed.message);
       });
   }
@@ -565,16 +567,13 @@
   }
 
   // ---------- 제출 ----------
-  function drawDone() {
-    var box = $("ap-done");
-    if (!box) return;
-    var done = app.submitted;
-    // 제출한 뒤 고친 것이 없으면 다시 낼 것도 없다.
-    $("ap-submit").disabled = $("ap-check").disabled = !!(uploading || submitting || (done && !done.changed));
-    box.hidden = !done || page === 3;
-    if (!done) return;
-    box.textContent = "";
-    [
+  function drawButtons() {
+    if ($("ap-submit")) $("ap-submit").disabled = $("ap-check").disabled = !!(uploading || submitting);
+  }
+  /** 최종 제출한 지원서: 접수 안내만 보인다. 더는 고칠 수 없다. */
+  function drawReceipt() {
+    var form = clearForm(), done = app.submitted;
+    form.appendChild(el("div", { id: "ap-done", class: "ap-done", tabindex: "-1" }, [
       el("h3", { text: DEMO ? "데모: 접수되면 이렇게 보여요" : "지원서가 접수됐어요" }),
       el("p", { class: "ap-receipt", text: done.receiptNo }),
       el("p", { class: "ap-sub", text: when(done.at, true) + " 접수" }),
@@ -583,11 +582,9 @@
         : done.mailed
         ? el("p", { text: app.email + "로 접수 확인 메일을 보냈어요." })
         : el("p", {}, [el("span", { class: "ap-warn", text: "접수는 끝났지만 확인 메일을 보내지 못했어요. " }), el("button", { class: "ap-link", type: "button", text: "메일 다시 받기", onclick: resend })]),
-      done.changed
-        ? el("p", { class: "ap-warn", text: "제출한 뒤 고친 내용이 있어요. 다시 제출해야 반영돼요." })
-        : el("p", { text: "마감 전까지 고치고 다시 제출할 수 있어요." }),
-      page === 0 && el("button", { class: "ap-button is-plain", type: "button", text: "지원서 보기·고치기", onclick: function () { turnPage(1); } }),
-    ].forEach(function (node) { if (node) box.appendChild(node); });
+      el("p", { text: "최종 제출한 지원서는 고치거나 다시 제출할 수 없어요. 문의는 카카오톡 플러스친구 Growth Hackers(@ghsnu)로 해 주세요." }),
+    ]));
+    form.appendChild(account());
   }
   function resend(event) {
     var button = event.target;
@@ -595,7 +592,7 @@
     request("POST", "/me/receipt").then(accept, function (error) {
       button.disabled = false;
       if (error.code === "UNAUTHENTICATED") signedOut();
-      else state(error.message, true);
+      else if (!$("ap-resend-error")) button.parentNode.appendChild(el("span", { id: "ap-resend-error", class: "ap-error", role: "alert", text: " " + error.message }));
     });
   }
 
@@ -613,10 +610,8 @@
       .then(
         function (next) {
           submitting = false;
-          if (checking) { showSaved(); turnPage(3); return; }
+          if (checking && !next.submitted) { drawButtons(); showSaved(); turnPage(3); return; }
           accept(next);
-          showPage(0);
-          state("제출됨 " + when(next.submitted.at));
           $("ap-done").scrollIntoView({ block: "center" });
           $("ap-done").focus({ preventScroll: true });
         },
@@ -626,6 +621,7 @@
           if (error.code === "UNAUTHENTICATED") { if (token) signedOut(); return; }
           if (error.code === "NETWORK") { state(checking ? "확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요." : "제출됐는지 확인하지 못했어요. 버튼을 다시 눌러 주세요.", true); return; }
           state(error.message, true);
+          if (error.code === "CONFLICT") showIfSubmitted();
           var ids = Object.keys(error.fields || {});
           ids.forEach(function (id) { problem(id, error.fields[id]); });
           // 화면에서 가장 위에 있는 칸으로

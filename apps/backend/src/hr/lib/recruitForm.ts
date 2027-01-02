@@ -168,12 +168,6 @@ const DraftInput = z.object({
 
 type FormWithFiles = RecruitForm & { files: RecruitFormFile[] };
 
-const sameFiles = (snapshot: Snapshot, files: RecruitFormFile[], track: string | undefined) => {
-  const ids = (list: { id: string }[]) => list.map((f) => f.id).sort().join();
-  const slots = new Set(slotsFor(track).map((s) => s.id));
-  return ids(snapshot.files) === ids(files.filter((f) => slots.has(f.slot)));
-};
-
 function view(form: FormWithFiles) {
   const submitted = form.submitted as Snapshot | null;
   const draft = (form.draft ?? {}) as Draft;
@@ -188,8 +182,6 @@ function view(form: FormWithFiles) {
           at: form.submittedAt,
           receiptNo: form.receiptNo,
           mailed: !!form.receiptMailAt,
-          /** 제출한 뒤 고친 내용이 있다 — 다시 제출해야 반영된다 */
-          changed: form.version !== form.submittedVersion || !sameFiles(submitted, form.files, draft.track),
         }
       : null,
   };
@@ -199,11 +191,15 @@ export async function loadForm(formId: string) {
   return view(await prisma.recruitForm.findUniqueOrThrow({ where: { id: formId }, include: { files: true } }));
 }
 
+/** 최종 제출은 한 번뿐이다. 그 뒤로는 답도 파일도 고치지 못한다. */
+const alreadySubmitted = () => new ApiError("CONFLICT", "이미 최종 제출한 지원서라 고칠 수 없어요.");
+
 /** 임시저장. 화면이 본 version과 지금이 다르면(다른 창에서 고침) 덮어쓰지 않는다. */
 export async function saveDraft(formId: string, body: unknown) {
   requireOpen();
   const { version, draft } = parseInput(DraftInput, body);
-  const saved = await prisma.recruitForm.updateMany({ where: { id: formId, version }, data: { draft, version: { increment: 1 } } });
+  const saved = await prisma.recruitForm.updateMany({ where: { id: formId, version, submittedAt: null }, data: { draft, version: { increment: 1 } } });
+  if (!saved.count && (await isSubmitted(prisma, formId))) throw alreadySubmitted();
   if (!saved.count) throw new ApiError("CONFLICT", "다른 창이나 기기에서 먼저 고쳤어요. 새로고침하면 그 내용을 볼 수 있어요.");
   return loadForm(formId);
 }
@@ -234,14 +230,19 @@ function bucket() {
   return { storage, files: storage.storage.from(RECRUIT_BUCKET) };
 }
 
+const isSubmitted = async (db: Prisma.TransactionClient, formId: string) => !!(await db.recruitForm.findUniqueOrThrow({ where: { id: formId }, select: { submittedAt: true } })).submittedAt;
 const lockForm = (tx: Prisma.TransactionClient, formId: string) => tx.$queryRaw`SELECT id FROM hr.recruit_forms WHERE id = ${formId} FOR UPDATE`;
 
-/** 제출한 사본이 쓰는 파일은 지우지 않는다. 못 지운 파일은 남을 뿐이라 기록만 한다. */
-async function removeUnused(paths: string[], submitted: Snapshot | null) {
-  const keep = new Set(submitted?.files.map((f) => f.path));
-  const unused = paths.filter((p) => !keep.has(p));
-  if (!unused.length) return;
-  const { error } = await bucket().files.remove(unused);
+/** 잠그고, 제출한 지원서면 멈춘다. 제출과 파일 바꾸기가 겹쳐도 제출한 사본의 파일이 지워지지 않는다. */
+async function lockToEdit(tx: Prisma.TransactionClient, formId: string) {
+  await lockForm(tx, formId);
+  if (await isSubmitted(tx, formId)) throw alreadySubmitted();
+}
+
+/** 못 지운 파일은 남을 뿐이라 기록만 한다. */
+async function removeFiles(paths: string[]) {
+  if (!paths.length) return;
+  const { error } = await bucket().files.remove(paths);
   if (error) console.error("[apply] file cleanup failed", error.message);
 }
 
@@ -256,9 +257,11 @@ export async function putFile(formId: string, slotId: string, fileName: string, 
   const problem = fileProblem(extension, bytes);
   if (problem) throw new ApiError("VALIDATION_ERROR", problem);
 
+  if (await isSubmitted(prisma, formId)) throw alreadySubmitted();
+
   const { storage, files } = bucket();
   const contentType = TYPES[extension] ?? "application/octet-stream";
-  // 늘 새 경로에 올린다. 제출한 사본의 파일을 덮지 않는다.
+  // 늘 새 경로에 올린다. 올리는 사이 제출돼도 제출한 사본의 파일을 덮지 않는다.
   const path = `${period.cohort}/forms/${formId}/${randomBytes(12).toString("hex")}.${extension}`;
   let { error } = await files.upload(path, bytes, { contentType });
   if (error && /bucket not found/i.test(error.message)) {
@@ -268,25 +271,29 @@ export async function putFile(formId: string, slotId: string, fileName: string, 
   if (error) throw new Error(`지원서 파일 저장 실패: ${error.message}`);
 
   const { old, form } = await prisma.$transaction(async (tx) => {
-    await lockForm(tx, formId);
+    await lockToEdit(tx, formId);
     const old = await tx.recruitFormFile.findMany({ where: { formId, slot: slotId } });
     await tx.recruitFormFile.deleteMany({ where: { formId, slot: slotId } });
     await tx.recruitFormFile.create({ data: { formId, slot: slotId, name, path, contentType, size: bytes.length } });
     return { old, form: await tx.recruitForm.findUniqueOrThrow({ where: { id: formId }, include: { files: true } }) };
+  }).catch(async (error) => {
+    // 올리는 사이 제출됐으면 방금 올린 파일만 치운다.
+    if (error instanceof ApiError) await removeFiles([path]).catch(() => {});
+    throw error;
   });
-  await removeUnused(old.map((f) => f.path), form.submitted as Snapshot | null);
+  await removeFiles(old.map((f) => f.path));
   return view(form);
 }
 
 export async function deleteFile(formId: string, slotId: string) {
   requireOpen();
   const { old, form } = await prisma.$transaction(async (tx) => {
-    await lockForm(tx, formId);
+    await lockToEdit(tx, formId);
     const old = await tx.recruitFormFile.findMany({ where: { formId, slot: slotId } });
     await tx.recruitFormFile.deleteMany({ where: { formId, slot: slotId } });
     return { old, form: await tx.recruitForm.findUniqueOrThrow({ where: { id: formId }, include: { files: true } }) };
   });
-  await removeUnused(old.map((f) => f.path), form.submitted as Snapshot | null);
+  await removeFiles(old.map((f) => f.path));
   return view(form);
 }
 
@@ -423,11 +430,13 @@ export function checkProblems(draft: Draft) {
   return problems;
 }
 
-/** 제출(다시 제출 포함). check면 유의 사항을 보이기 전에 빠진 칸만 확인하고 제출하지 않는다. 지원자 검토 등록까지 한 트랜잭션이라, 접수번호가 나왔으면 반드시 지원자 목록에 있다. */
+/** 최종 제출. 한 번만 된다. check면 유의 사항을 보이기 전에 빠진 칸만 확인하고 제출하지 않는다. 지원자 검토 등록까지 한 트랜잭션이라, 접수번호가 나왔으면 반드시 지원자 목록에 있다. */
 export async function submitForm(formId: string, body: unknown) {
   const period = requireOpen();
   const { version, check } = parseInput(z.object({ version: z.number().int().min(0), check: z.boolean().optional() }), body);
   const before = await prisma.recruitForm.findUniqueOrThrow({ where: { id: formId }, include: { files: true } });
+  // 두 번 눌렀거나 응답을 못 받아 다시 보낸 것: 이미 접수된 그대로 알린다(접수번호도 메일도 하나).
+  if (before.submittedAt) return view(before);
   const draft = (before.draft ?? {}) as Draft;
   const slots = slotsFor(draft.track);
   const files = before.files.filter((f) => slots.some((s) => s.id === f.slot));
@@ -445,25 +454,20 @@ export async function submitForm(formId: string, body: unknown) {
   const attachments: RecruitAttachment[] = slots.flatMap((slot) =>
     files.filter((f) => f.slot === slot.id).map((f) => ({ name: `${slot.label.replace(/[()]/g, "")} - ${f.name}`, path: f.path, contentType: f.contentType, size: f.size })),
   );
-  const { already, previous } = await prisma.$transaction(async (tx) => {
+  const already = await prisma.$transaction(async (tx) => {
     await lockForm(tx, formId);
-    // 확인하는 사이 내용이나 파일이 바뀌었으면 제출하지 않는다.
     const locked = await tx.recruitForm.findUniqueOrThrow({ where: { id: formId }, include: { files: true } });
+    if (locked.submittedAt) return true;
+    // 확인하는 사이 내용이나 파일이 바뀌었으면 제출하지 않는다.
     const ids = (list: RecruitFormFile[]) => list.map((f) => f.id).sort().join();
     if (locked.version !== version || before.version !== version || ids(locked.files) !== ids(before.files))
       throw new ApiError("CONFLICT", "다른 창이나 기기에서 먼저 고쳤어요. 새로고침해서 확인한 뒤 제출해 주세요.");
-    const previous = locked.submitted as Snapshot | null;
-    // 두 번 눌렀거나 응답을 못 받아 다시 보낸 것: 이미 접수된 그대로 둔다(접수번호도 메일도 하나).
-    if (previous && locked.submittedVersion === version && sameFiles(previous, locked.files, track)) return { already: true, previous };
-    // 접수번호는 잠근 뒤에 정한다 — 동시에 처음 제출해도 번호가 둘이 되지 않게.
-    const receipt = locked.receiptNo ?? receiptNo(period.label, track);
-    // 면접 가능 시간은 답이 바뀐 때만 넣는다 — 관리자가 손으로 고친 값을 다시 제출이 덮지 않게.
-    const times = draft.interviewUnavailable ?? "";
-    const availability = previous && (previous.draft.interviewUnavailable ?? "") === times ? {} : { availability: availabilityOf(times) };
+    const receipt = receiptNo(period.label, track);
+    const availability = availabilityOf(draft.interviewUnavailable);
     const applicant = await tx.recruitApplicant.upsert({
       where: { cohort_email: { cohort: period.cohort, email: before.email } },
-      create: { cohort: period.cohort, email: before.email, name: draft.name!.trim(), track, ...availability },
-      update: { name: draft.name!.trim(), track, ...availability },
+      create: { cohort: period.cohort, email: before.email, name: draft.name!.trim(), track, availability },
+      update: { name: draft.name!.trim(), track, availability },
       select: { id: true },
     });
     const mail = {
@@ -482,12 +486,9 @@ export async function submitForm(formId: string, body: unknown) {
       where: { id: formId },
       data: { submitted: snapshot as unknown as Prisma.InputJsonValue, submittedVersion: version, submittedAt: now, receiptNo: receipt, receiptMailAt: null },
     });
-    return { already: false, previous };
+    return false;
   });
   if (already) return loadForm(formId);
-  // 지난 제출본에만 있던 파일을 지운다(지금 붙어 있는 파일은 남긴다).
-  const current = new Set(before.files.map((f) => f.path));
-  await removeUnused((previous?.files ?? []).map((f) => f.path).filter((p) => !current.has(p)), snapshot).catch((error) => console.error("[apply] cleanup failed", error));
   // 메일이 안 나가도 접수는 끝났다. 화면이 그 사실을 알리고 다시 보낼 수 있다.
   await sendReceipt(formId).catch((error) => console.error("[apply] receipt mail failed", formId, error instanceof Error ? error.message : error));
   return loadForm(formId);
@@ -509,7 +510,7 @@ async function sendReceipt(formId: string) {
   const form = await prisma.recruitForm.findUniqueOrThrow({ where: { id: formId } });
   const snapshot = form.submitted as Snapshot | null;
   if (!snapshot || !form.submittedAt) throw new ApiError("VALIDATION_ERROR", "아직 제출하지 않았어요.");
-  const { label, closesAt } = formPeriod();
+  const { label } = formPeriod();
   const { missing, lines } = receiptFiles(snapshot.draft.track, snapshot.files);
   await sendApplicantMail({
     to: form.email,
@@ -523,15 +524,14 @@ async function sendReceipt(formId: string) {
       `전형: ${snapshot.draft.track} (${TRACK_LABELS[snapshot.draft.track!]})`,
       ...lines,
       "",
-      `${closesAt ? `${deadlineText(closesAt)} 마감 전까지는` : "마감 전까지는"} 같은 이메일로 인증해 고치고 다시 제출할 수 있습니다. 마지막으로 제출한 내용이 심사됩니다.`,
+      "최종 제출한 지원서는 고치거나 다시 제출할 수 없습니다.",
       "문의: 카카오톡 플러스친구 @ghsnu",
       "",
       "──────── 제출한 내용 ────────",
       renderApplication(form.email, snapshot.draft),
     ].join("\n"),
   });
-  // 보내는 사이 다시 제출했으면 그 제출본의 메일이 아니므로 적지 않는다.
-  await prisma.recruitForm.updateMany({ where: { id: formId, submittedAt: form.submittedAt }, data: { receiptMailAt: new Date() } });
+  await prisma.recruitForm.update({ where: { id: formId }, data: { receiptMailAt: new Date() } });
 }
 
 /** 확인 메일이 안 나갔을 때만 다시 보낸다. */

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+const db = vi.hoisted(() => ({ prisma: {} as Record<string, unknown> }));
+vi.mock("@/lib/prisma", () => db);
 
-import { checkProblems, deadlineText, fileProblem, formInterviewDays, formPeriod, availabilityOf, receiptFiles, renderApplication, submitProblems, type Draft } from "./recruitForm";
+import { checkProblems, deadlineText, deleteFile, putFile, saveDraft, submitForm, fileProblem, formInterviewDays, formPeriod, availabilityOf, receiptFiles, renderApplication, submitProblems, type Draft } from "./recruitForm";
 import { FORM_PERIOD, slotsFor } from "./recruitFormSpec";
 import { gradable } from "./recruitAi";
 import { allBlocks } from "./recruitForms";
@@ -98,6 +99,27 @@ describe("온라인 지원서", () => {
     const start = (value: string) => autoSchedule({ days, pool: {}, members, applicants: [{ ...applicant, availability: availabilityOf(value) }] }).assigned[0]?.start;
     expect(start("")).toBe("2027-03-06T10:00");
     expect(start("day1 10:00,day1 11:20")).toBe("2027-03-06T12:00");
+  });
+
+  it("최종 제출한 지원서는 답도 파일도 고치지 못하고, 다시 제출해도 그대로다", async () => {
+    vi.stubEnv("PREVIEW_REVISION", "1");
+    const submittedAt = new Date("2027-02-10T00:00:00Z");
+    const form = { id: "f", email: "a@snu.ac.kr", version: 3, draft: draft(), files: [], submitted: { draft: draft(), files: [] }, submittedAt, receiptNo: "GH21-DS-ABC", receiptMailAt: submittedAt, updatedAt: submittedAt };
+    const deleteMany = vi.fn();
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
+    const tx = { $queryRaw: vi.fn(), recruitForm: { findUniqueOrThrow: vi.fn().mockResolvedValue(form), updateMany }, recruitFormFile: { findMany: vi.fn().mockResolvedValue([]), deleteMany } };
+    const transaction = vi.fn((work: (t: typeof tx) => unknown) => Promise.resolve(work(tx)));
+    Object.assign(db.prisma, tx, { $transaction: transaction });
+    const locked = { code: "CONFLICT", message: "이미 최종 제출한 지원서라 고칠 수 없어요." };
+    await expect(saveDraft("f", { version: 3, draft: {} })).rejects.toMatchObject(locked);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "f", version: 3, submittedAt: null } }));
+    await expect(putFile("f", "quest1", "a.ipynb", Buffer.from('{"cells":[{}]}'))).rejects.toMatchObject(locked);
+    await expect(deleteFile("f", "quest1")).rejects.toMatchObject(locked);
+    expect(deleteMany).not.toHaveBeenCalled();
+    transaction.mockClear();
+    for (const body of [{ version: 3 }, { version: 9 }, { version: 3, check: true }])
+      expect(await submitForm("f", body)).toMatchObject({ submitted: { receiptNo: "GH21-DS-ABC", at: submittedAt } });
+    expect(transaction).not.toHaveBeenCalled();
   });
 
   it("확인 메일에 받은 파일과 올리지 않은 파일을 적는다", () => {

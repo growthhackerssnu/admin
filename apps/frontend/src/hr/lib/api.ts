@@ -513,7 +513,7 @@ export interface RecruitApplicantRow {
 }
 export interface RecruitBoard {
   /** 온라인 지원서 중 아직 접수되지 않았거나 챙겨야 하는 것 */
-  forms?: { email: string; name: string; track: RecruitTrack | null; state: "작성 중" | "확인 메일 실패" | "제출 후 수정 중"; updatedAt: string }[];
+  forms?: { email: string; name: string; track: RecruitTrack | null; state: "작성 중" | "확인 메일 실패"; updatedAt: string }[];
   setting: RecruitSetting;
   cohorts: number[];
   applicants: RecruitApplicantRow[];

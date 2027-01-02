@@ -304,14 +304,10 @@
     return error;
   }
   function slotsFor(track) { return SPEC.slots.filter(function (s) { return !s.track || s.track === track; }); }
-  function filesKey(form) {
-    var ids = slotsFor(form.draft.track).map(function (s) { return s.id; });
-    return form.files.filter(function (f) { return ids.indexOf(f.slot) >= 0; }).map(function (f) { return f.id; }).sort().join();
-  }
   function view(form) {
     return JSON.parse(JSON.stringify({
       email: form.email, version: form.version, draft: form.draft, files: form.files, savedAt: form.savedAt,
-      submitted: form.done && { at: form.done.at, receiptNo: form.done.receiptNo, mailed: false, changed: form.done.version !== form.version || form.done.files !== filesKey(form) },
+      submitted: form.done && { at: form.done.at, receiptNo: form.done.receiptNo, mailed: false },
     }));
   }
 
@@ -376,6 +372,8 @@
     var form = store.forms[store.email];
     if (!form) throw fail("UNAUTHENTICATED", "다시 인증해 주세요.");
     if (route === "GET /me") return view(form);
+    if (form.done && route === "POST /me/submit") return view(form);
+    if (form.done && method !== "GET") throw fail("CONFLICT", "이미 최종 제출한 지원서라 고칠 수 없어요.");
     if (route === "PUT /me") {
       form.draft = JSON.parse(JSON.stringify(json.draft));
       form.version += 1;
@@ -388,7 +386,7 @@
       if (json.check) delete found.noticeConfirmed;
       if (Object.keys(found).length) throw fail("VALIDATION_ERROR", "아직 채우지 않았거나 고칠 칸이 있어요.", found);
       if (json.check) return { ok: true };
-      form.done = { at: new Date().toISOString(), receiptNo: "DEMO-" + form.draft.track + "-000000", version: form.version, files: filesKey(form) };
+      form.done = { at: new Date().toISOString(), receiptNo: "DEMO-" + form.draft.track + "-000000" };
       keep();
       return view(form);
     }
