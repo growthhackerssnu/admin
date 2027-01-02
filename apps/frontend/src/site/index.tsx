@@ -303,7 +303,7 @@ export default function SiteEditor() {
             <>{savedAt ? `마지막 저장 ${stamp(savedAt)}` : "아직 저장 안 함"}</>
           }
           actions={
-            <HeaderIconButton primary icon={SaveIcon} label="저장" loading={saving} disabled={!dirty} onClick={() => void save()} />
+            <HeaderIconButton icon={SaveIcon} label="저장" loading={saving} disabled={!dirty} onClick={() => void save()} />
           }
         />
         {error && (

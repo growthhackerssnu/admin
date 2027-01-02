@@ -149,7 +149,7 @@ export function ProjectList() {
           title="프로젝트"
           actions={
             canCreate && (
-              <HeaderIconButton primary icon={PlusIcon} label="프로젝트 만들기" onClick={() => setCreating(true)} />
+              <HeaderIconButton icon={PlusIcon} label="프로젝트 만들기" onClick={() => setCreating(true)} />
             )
           }
         />

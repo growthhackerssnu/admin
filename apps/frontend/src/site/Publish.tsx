@@ -130,7 +130,7 @@ export default function Publish() {
                 okText="공개"
                 onConfirm={() => run(publishAll, "공개했어요.")}
               >
-                <HeaderIconButton primary icon={GlobeIcon} label="공개" loading={busy} disabled={!pending} />
+                <HeaderIconButton icon={GlobeIcon} label="공개" loading={busy} disabled={!pending} />
               </ConfirmDialog>
             ) : undefined
           }
