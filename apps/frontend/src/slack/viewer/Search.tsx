@@ -18,7 +18,7 @@ import {
   type ExportData,
 } from "./data";
 import { Mrkdwn } from "./mrkdwn";
-import { useMrkdwnContext } from "./Message";
+import { Avatar, useMrkdwnContext } from "./Message";
 
 // 필터 비우기 항목 값(검색창에서 찾을 수 있게 placeholder를 라벨로 쓴다).
 const ALL = "__all";
@@ -182,14 +182,20 @@ export function SearchPanel({
                       })
                     }
                   >
-                    <span className="slk-muted">
-                      {c ? conversationLabel(data, c) : hit.conversationId} ·{" "}
-                      {dayLabel(hit.message.ts)} {timeLabel(hit.message.ts)}
-                      {hit.parent && " · 스레드"}
+                    <span className="slk-hit-where">
+                      <b>{c && !c.is_im && !c.is_mpim && "# "}{c ? conversationLabel(data, c) : hit.conversationId}</b>{" "}
+                      {hit.parent && "스레드 "}
+                      {dayLabel(hit.message.ts)}
                     </span>
-                    <b>{messageAuthor(data, hit.message)}</b>
-                    <span className="slk-hit-text">
-                      <Mrkdwn text={hit.message.text ?? ""} ctx={ctx} />
+                    <Avatar data={data} message={hit.message} />
+                    <span className="slk-body">
+                      <span className="slk-meta">
+                        <b>{messageAuthor(data, hit.message)}</b>
+                        <span>{timeLabel(hit.message.ts)}</span>
+                      </span>
+                      <span className="slk-text">
+                        <Mrkdwn text={hit.message.text ?? ""} ctx={ctx} />
+                      </span>
                     </span>
                   </button>
                 </li>

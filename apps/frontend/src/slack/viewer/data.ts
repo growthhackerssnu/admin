@@ -177,17 +177,22 @@ export function useFileUrl(
 const KST = "Asia/Seoul";
 export const dayKey = (ts: string) =>
   new Date(Number(ts) * 1000).toLocaleDateString("sv-SE", { timeZone: KST });
-export const dayLabel = (ts: string) =>
-  new Date(Number(ts) * 1000).toLocaleDateString("ko-KR", {
+/** 슬랙처럼 "1월 2일 토요일". 올해가 아니면 연도를 붙인다. */
+export const dayLabel = (ts: string) => {
+  const sameYear = dayKey(ts).slice(0, 4) === dayKey(String(Date.now() / 1000)).slice(0, 4);
+  return new Date(Number(ts) * 1000).toLocaleDateString("ko-KR", {
     timeZone: KST,
-    year: "numeric",
+    year: sameYear ? undefined : "numeric",
     month: "long",
     day: "numeric",
-    weekday: "short",
+    weekday: "long",
   });
+};
 export const timeLabel = (ts: string) =>
   new Date(Number(ts) * 1000).toLocaleTimeString("ko-KR", {
     timeZone: KST,
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
   });
+/** 이어 쓴 메시지 왼쪽에 뜨는 시각. 오전·오후 없이 "11:50"(붙이면 좁은 칸에서 두 줄이 되어 메시지가 벌어진다). */
+export const shortTime = (ts: string) => timeLabel(ts).replace(/^\S+\s/, "");

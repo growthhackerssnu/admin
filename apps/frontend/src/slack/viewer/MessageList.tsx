@@ -170,7 +170,7 @@ export function MessageList({
         const newDay = !previous || dayKey(previous.ts) !== dayKey(message.ts);
         return (
           <Fragment key={message.ts}>
-            {newDay && <div className="slk-day">{dayLabel(message.ts)}</div>}
+            {newDay && <div className="slk-day"><span>{dayLabel(message.ts)}</span></div>}
             <MessageView
               data={data}
               ctx={ctx}

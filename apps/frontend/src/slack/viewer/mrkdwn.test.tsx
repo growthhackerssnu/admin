@@ -32,7 +32,7 @@ describe("Mrkdwn", () => {
         "<https://x.com|site> <https://y.com> <@U1> <#C1> <#C2|random> <!here>",
       ),
     ).toBe(
-      '<a href="https://x.com" target="_blank" rel="noreferrer">site</a> <a href="https://y.com" target="_blank" rel="noreferrer">https://y.com</a> <span class="slk-mention">@jay</span> <span class="slk-mention">#general</span> <span class="slk-mention">#random</span> <span class="slk-mention">@here</span>',
+      '<a href="https://x.com" target="_blank" rel="noreferrer">site</a> <a href="https://y.com" target="_blank" rel="noreferrer">https://y.com</a> <span class="slk-mention">@jay</span> <span class="slk-mention">#general</span> <span class="slk-mention">#random</span> <span class="slk-mention slk-mention-me">@here</span>',
     );
   });
   it("unescapes entities and renders quotes and code blocks", () => {
