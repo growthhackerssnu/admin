@@ -30,9 +30,12 @@ const BANKS: [logo: string, name: string, aliases: string[]][] = [
   ["kdb", "산업은행", ["산업", "kdb"]],
 ];
 
+/** 고르는 칸에 보일 은행 목록. */
+export const BANK_LIST: Bank[] = BANKS.map(([logo, name]) => ({ name, logo: `/banks/${logo}.png` }));
+
 const PREFIX = "(?:nh|kb|ibk|mg|sc|bnk|dgb|kdb|한국|지역|단위)?\\s?";
-const PATTERNS = BANKS.map(([logo, name, aliases]) => ({
-  bank: { name, logo: `/banks/${logo}.png` },
+const PATTERNS = BANKS.map(([, , aliases], i) => ({
+  bank: BANK_LIST[i]!,
   // 앞뒤에 다른 글자가 붙은 낱말(사람 이름, 증권사)은 은행으로 보지 않는다.
   pattern: new RegExp(`(?<![가-힣a-z])${PREFIX}(?:${aliases.join("|")})\\s?(?:은행|뱅크|bank)?(?![가-힣a-z])`, "i"),
 }));
@@ -49,4 +52,12 @@ export function splitBank(account: string): { bank: Bank | null; rest: string } 
     if (/\d/.test(rest)) return { bank, rest };
   }
   return { bank: null, rest: account };
+}
+
+/** 고른 은행과 계좌번호를 저장할 글자로 합친다. 은행 없이 번호만 있으면 아직 덜 적은 것이라 빈 값이다. */
+export function joinBank(bank: string, number: string): string {
+  const text = number.trim();
+  if (!text) return "";
+  if (bank) return `${bank} ${text}`;
+  return /[가-힣a-z]/i.test(text) ? text : "";
 }

@@ -471,7 +471,8 @@
   grid-column: span 2;
   flex: 1 1 280px;
 }
-.nut-inline-form label {
+.nut-inline-form label,
+.nut-inline-form__field {
   display: flex;
   flex-direction: column;
   gap: var(--layout-label-gap);
@@ -492,6 +493,7 @@
   font-size: var(--ds-type-body-2);
   font-weight: 400;
 }
+.nut-inline-form :is(label, .nut-inline-form__field) input { font-weight: 400; }
 .nut-inline-form label small {
   color: var(--nut-muted);
   font-weight: 400;
@@ -1427,9 +1429,9 @@ button.nut-tree__toggle:hover {
 }
 /* 환급 계좌: 기수마다 표가 따로라 열 폭을 고정해 세로줄을 맞춘다. 사람은 기수 제목보다 조금 안쪽에 둔다. */
 .nut-accounts__table--people { table-layout: fixed; }
-.nut-accounts__table--people :is(th, td):first-child { width: 26%; padding-inline-start: var(--ds-space-4); }
+.nut-accounts__table--people :is(th, td):first-child { width: 24%; padding-inline-start: var(--ds-space-4); }
 .nut-accounts__table--people td[colspan] { padding-inline: 0; }
-.nut-accounts__table--people thead th:nth-child(2) { width: 34%; }
+.nut-accounts__table--people thead th:nth-child(2) { width: 28%; }
 .nut-accounts__table--people thead th:last-child { width: 88px; }
 .nut-accounts__table thead th {
   color: var(--nut-muted);
@@ -2295,6 +2297,11 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
   align-items: center;
   gap: var(--ds-space-1);
 }
+/* 은행 고르기 + 계좌번호 한 줄. */
+.nut-bank-input { display: flex; gap: var(--ds-space-2); width: 100%; }
+.nut-bank-input__bank { flex: 0 0 148px; min-width: 0; }
+.nut-bank-input__bank .nut-bank { margin-right: 0; }
+.nut-accounts__bank .nut-bank-input__bank { flex-basis: 128px; }
 .nut-bank { flex: none; width: 20px; height: 20px; margin-right: var(--ds-space-1); border-radius: 50%; }
 .nut-copy__btn {
   display: inline-flex;
@@ -2386,6 +2393,11 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 /* 폰: 환급 계좌 표는 이름과 계좌만(이메일은 줄을 누르면 보인다). */
 @media (max-width: 640px) {
   .nut-accounts__table :is(th, td):nth-child(2):not([colspan]) { display: none; }
-  .nut-accounts__table--people thead th:first-child { width: 38%; }
-  .nut-accounts__table--people thead th:last-child { width: 24px; }
+  /* 이메일 열은 지우지 않고 폭만 0으로 접는다. 지우면 수정 칸(네 열을 합친 칸)이 빈 열을 하나 더 만든다. */
+  .nut-accounts__table--people :is(th, td):nth-child(2):not([colspan]) { display: table-cell; width: 0; padding-inline: 0; overflow: hidden; font-size: 0; }
+  .nut-accounts__table--people :is(th, td):first-child:not([colspan]) { width: 33%; padding-inline: var(--ds-space-3) 0; }
+  .nut-accounts__table--people :is(th, td):nth-child(3) { padding-inline: var(--ds-space-2) 0; }
+  .nut-accounts__table--people :is(th, td):last-child:not([colspan]) { width: 48px; padding-inline: 0; }
+  .nut-accounts__bank .nut-copy { white-space: nowrap; }
+  .nut-accounts__bank .nut-bank-input { flex-wrap: wrap; }
 }
