@@ -183,6 +183,15 @@ describe("겹치는 반기 예산", () => {
     await expect(actOnClaim(id, { type: "period", periodId: "p2" }, "reviewer")).rejects.toThrow("거래 내역에서");
   });
 
+  it("개인카드로 바꾸면 세금계산서 체크가 풀리고, 다른 수단으로 바꾸면 그대로다", async () => {
+    const id = await createClaim("p2", { ...claim, payMethod: "biz_transfer" });
+    await actOnClaim(id, { type: "taxInvoice", value: true }, "reviewer");
+    await actOnClaim(id, { type: "card", payMethod: "biz_card" }, "reviewer");
+    expect(tables.nutClaim![0]).toMatchObject({ payMethod: "biz_card", prepaid: false, taxInvoice: true });
+    await actOnClaim(id, { type: "card", payMethod: "personal_card" }, "reviewer");
+    expect(tables.nutClaim![0]).toMatchObject({ payMethod: "personal_card", prepaid: true, taxInvoice: false });
+  });
+
   it("지급하면서 지난 반기를 고르면 청구서와 거래가 같이 그 예산으로 간다", async () => {
     const id = await createClaim("p2", claim);
     await expect(actOnClaim(id, { type: "pay", date: "2027-01-06", periodId: "p1", budgetNodeId: "slack-next" }, "reviewer")).rejects.toThrow(/같은 반기/);

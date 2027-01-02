@@ -1705,11 +1705,15 @@ export async function updateLedgerEntry(id: string, { periodId: target, ...input
 
 const payMethodOf = (value: string | null | undefined) => (value ? toPayMethod(value) : undefined);
 
+// 개인카드에는 세금계산서 체크 칸이 없다. 개인카드로 바꾸면 해 둔 체크를 풀어 안 보이는 채로 공제되지 않게 한다.
+const payMethodData = (payMethod: PayMethod) =>
+  payMethod === "personal_card" ? { payMethod, prepaid: true, taxInvoice: false } : { payMethod, prepaid: false };
+
 // 거래의 결제 수단. 청구서에서 온 행이면 청구서에(청구서 화면의 칩과 같다), 아니면 거래에 적는다.
 export async function setLedgerPayMethod(id: string, value: PayMethod) {
   const claim = await prisma.nutClaim.findFirst({ where: { ledgerEntryId: id }, select: { id: true } });
   if (claim)
-    await prisma.nutClaim.update({ where: { id: claim.id }, data: { payMethod: value, prepaid: value === "personal_card" } });
+    await prisma.nutClaim.update({ where: { id: claim.id }, data: payMethodData(value) });
   else await prisma.nutLedgerEntry.update({ where: { id }, data: { payMethod: value } });
 }
 
@@ -1821,7 +1825,7 @@ export async function actOnClaim(
     const reviewed = { reviewedByMemberId: reviewerMemberId, reviewedAt: new Date() };
     if (action.type === "card") {
       // 결제 수단은 상태와 상관없이 고친다(Slack 양식에서 잘못 체크한 경우).
-      await tx.nutClaim.update({ where: { id }, data: { payMethod: action.payMethod, prepaid: action.payMethod === "personal_card" } });
+      await tx.nutClaim.update({ where: { id }, data: payMethodData(action.payMethod) });
     } else if (action.type === "taxInvoice") {
       await tx.nutClaim.update({ where: { id }, data: { taxInvoice: action.value } });
     } else if (action.type === "overseas") {
