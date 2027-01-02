@@ -153,9 +153,10 @@ export const claimApi = {
   // 어느 반기 예산에서 나갈 돈인지 바꾼다.
   setPeriod: (view: string, id: string, periodId: string) =>
     send("claims", "PATCH", { view, id, type: "period", periodId }),
+  // periodId: 어느 반기 예산에서 나가는지. 청구서의 반기와 다르면 옮기면서 지급한다.
   // budgetNodeId를 안 주면 청구서에 이미 정해진 항목으로 지급한다.
-  pay: (view: string, id: string, date: string, budgetNodeId?: string, teamId?: string | null, contractId?: string | null) =>
-    send("claims", "PATCH", { view, id, type: "pay", date, budgetNodeId, teamId, contractId }),
+  pay: (view: string, id: string, date: string, periodId: string, budgetNodeId?: string, teamId?: string | null, contractId?: string | null) =>
+    send("claims", "PATCH", { view, id, type: "pay", date, periodId, budgetNodeId, teamId, contractId }),
 };
 
 export type TeamInput = {
