@@ -1,4 +1,5 @@
-import { Plus } from "lucide-react";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
+import { Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -89,7 +90,33 @@ export function AcquisitionQuarterSettings({
       attempts.current.set(signature, crypto.randomUUID());
     return attempts.current.get(signature)!;
   };
-  const selectedQuarter = quarters.find((item) => item.id === selected);
+  /** 고른 분기를 바로 확인 창으로 묻고 적용한다. 그만두면 지금 분기로 돌아간다. */
+  const apply = async (id: string) => {
+    setSelected(id);
+    setNotice("");
+    const description = round
+      ? "현재 수주 분기가 종료돼요. 기존 메시지 업무는 읽기 전용으로 전환되고, 발송 후 수주 결과가 미정인 기업은 미확인으로 기록돼요. 새 수주 분기를 적용할까요?"
+      : "선택한 분기를 팀의 수주 분기로 적용할까요?";
+    if (!(await confirm(description, "수주 분기 적용", "적용"))) {
+      setSelected(round?.targetQuarter.id ?? "");
+      return;
+    }
+    const expected = round?.id ?? null;
+    const signature = JSON.stringify({ selected: id, expected });
+    try {
+      const result = await api.set(id, expected, keyFor(signature));
+      setRound(result.currentRound);
+      setSelected(result.currentRound.targetQuarter.id);
+      setNotice(
+        result.closedRoundId
+          ? `수주 분기를 변경했어요. 미확인 전환 ${result.unresolvedCount}건.`
+          : "수주 분기를 설정했어요.",
+      );
+    } catch (failure) {
+      setSelected(round?.targetQuarter.id ?? "");
+      throw failure;
+    }
+  };
   return (
     <section className="uw-ops-section" aria-labelledby="ops-quarter-title">
       {dialog}
@@ -103,72 +130,27 @@ export function AcquisitionQuarterSettings({
       )}
       {ready && (
         <>
-          <p className="uw-ops-current-quarter">
-            현재 ·{" "}
-            {round
-              ? `${quarterLabel(round.targetQuarter).replace("-Q", "년 ")}분기`
-              : "미설정"}
-          </p>
           <div className="uw-ops-quarter-controls">
-            <Field>
-              <FieldLabel htmlFor="ops-quarter" required>
-                수주 분기
-              </FieldLabel>
-              <Select
-                value={selected}
-                disabled={busy}
-                onValueChange={setSelected}
-              >
-                <SelectTrigger id="ops-quarter" aria-required="true">
-                  <SelectValue placeholder="분기 선택" />
-                </SelectTrigger>
-                <SelectContent position="popper" className="dw-select-content">
-                  {quarters.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {quarterLabel(item).replace("-Q", "년 ")}분기
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Button
-              disabled={
-                busy || !selectedQuarter || selected === round?.targetQuarter.id
-              }
-              onClick={() =>
-                void act(async () => {
-                  if (!selectedQuarter) return;
-                  const description = round
-                    ? "현재 수주 분기가 종료돼요. 기존 메시지 업무는 읽기 전용으로 전환되고, 발송 후 수주 결과가 미정인 기업은 미확인으로 기록돼요. 새 수주 분기를 적용할까요?"
-                    : "선택한 분기를 팀의 수주 분기로 적용할까요?";
-                  if (!(await confirm(description, "수주 분기 적용", "적용")))
-                    return;
-                  const expected = round?.id ?? null;
-                  const signature = JSON.stringify({ selected, expected });
-                  const result = await api.set(
-                    selected,
-                    expected,
-                    keyFor(signature),
-                  );
-                  setRound(result.currentRound);
-                  setSelected(result.currentRound.targetQuarter.id);
-                  setNotice(
-                    result.closedRoundId
-                      ? `수주 분기를 변경했어요. 미확인 전환 ${result.unresolvedCount}건.`
-                      : "수주 분기를 설정했어요.",
-                  );
-                })
-              }
-            >
-              {busy && <Spinner />} 적용
-            </Button>
-            <Button
-              variant="ghost"
+            <Select
+              value={selected}
               disabled={busy}
-              onClick={() => setAdding(!adding)}
+              onValueChange={(id) => {
+                if (id && id !== round?.targetQuarter.id) void act(() => apply(id));
+              }}
             >
-              <Plus size={15} aria-hidden /> 분기 추가
-            </Button>
+              <SelectTrigger className="uw-ops-quarter-select" aria-labelledby="ops-quarter-title">
+                <SelectValue placeholder="분기 선택" />
+              </SelectTrigger>
+              <SelectContent position="popper" className="dw-select-content">
+                {quarters.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {quarterLabel(item).replace("-Q", "년 ")}분기
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <HeaderIconButton icon={adding ? X : Plus} label={adding ? "닫기" : "분기 추가"} disabled={busy} aria-expanded={adding} onClick={() => setAdding(!adding)} />
+            {busy && <Spinner aria-label="저장 중" />}
           </div>
           {adding && (
             <div className="uw-ops-quarter-controls">
@@ -225,11 +207,8 @@ export function AcquisitionQuarterSettings({
                         (a, b) => a.year - b.year || a.quarter - b.quarter,
                       ),
                     );
-                    setSelected(registered.id);
                     setAdding(false);
-                    setNotice(
-                      "분기를 추가했어요. 적용하면 팀의 수주 분기가 변경돼요.",
-                    );
+                    await apply(registered.id);
                   })
                 }
               >

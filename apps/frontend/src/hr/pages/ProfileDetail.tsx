@@ -451,17 +451,17 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
         </dl>
 
         <ProfileSection
-          title="Careers"
+          title="경력"
           text={shown.careersText}
           edit={editable ? { pending: isPending("careersText"), placeholder: "- 회사 | 직무 | 기간", onSave: (careersText) => saveField({ careersText }) } : undefined}
         />
         <ProfileSection
-          title="Activities"
+          title="활동"
           text={shown.activitiesText}
           edit={editable ? { pending: isPending("activitiesText"), onSave: (activitiesText) => saveField({ activitiesText }) } : undefined}
         />
         <ProfileSection
-          title="Projects"
+          title="프로젝트"
           text={shown.projectsText}
           edit={editable ? { pending: isPending("projectsText"), onSave: (projectsText) => saveField({ projectsText }) } : undefined}
         >

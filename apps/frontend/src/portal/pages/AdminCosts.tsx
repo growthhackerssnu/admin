@@ -197,7 +197,7 @@ export function AdminCosts() {
                         {CATEGORY_LABEL[row.category]}
                       </Tag>
                     </TableCell>
-                    <TableCell>{row.name}</TableCell>
+                    <TableCell className="admin-costs-name">{row.name}</TableCell>
                     <TableCell>
                       {row.error ? (
                         <span className="text-destructive">{row.error}</span>
@@ -238,49 +238,44 @@ function LlmLimitPanel({
         : 0;
   return (
     <section className="admin-costs-limit">
-      <h5 className="ds-headline-6">LLM 월 한도</h5>
-      {limit.limitUsd === null ? (
-        <p className="text-muted-foreground">
-          한도 없음 · 이번 달 <LiveNumber>{usd(limit.spentUsd)}</LiveNumber> 사용
-        </p>
-      ) : (
-        <>
-          <div className="flex items-center gap-3">
-            <Progress
-              value={percent}
-              className={percent >= 100 ? "[&>[data-slot=progress-indicator]]:bg-destructive" : undefined}
+      <div className="admin-costs-limit__head">
+        <h5 className="ds-headline-6">LLM 월 한도</h5>
+        <div className="flex flex-wrap items-center gap-2">
+          <InputGroup className="w-[200px]">
+            <InputGroupAddon>
+              <InputGroupText>$</InputGroupText>
+            </InputGroupAddon>
+            <InputGroupInput
+              type="number"
+              min={0}
+              step={1}
+              aria-label="LLM 월 한도 (USD)"
+              placeholder="한도 없음"
+              value={value ?? ""}
+              onChange={(event) => {
+                const next = event.target.valueAsNumber;
+                onChange(Number.isFinite(next) ? Math.max(0, next) : null);
+              }}
+              // 저장 버튼 없이: 칸을 벗어나거나 Enter를 누르면 바로 저장(바뀌었을 때만).
+              onBlur={() => value !== limit.limitUsd && onSave()}
+              onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
             />
-            <span className="ds-caption tabular-nums whitespace-nowrap"><LiveNumber value={Math.round(percent * 10) / 10} unit="%" /></span>
-          </div>
-          <p className="text-muted-foreground">
-            <LiveNumber>{usd(limit.spentUsd)}</LiveNumber> / {usd(limit.limitUsd)}
-            {limit.alerted ? " · 50% 알림 보냄" : ""}
-          </p>
-        </>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="w-[200px]">
-          <InputGroupAddon>
-            <InputGroupText>$</InputGroupText>
-          </InputGroupAddon>
-          <InputGroupInput
-            type="number"
-            min={0}
-            step={1}
-            aria-label="LLM 월 한도 (USD)"
-            placeholder="한도 없음"
-            value={value ?? ""}
-            onChange={(event) => {
-              const next = event.target.valueAsNumber;
-              onChange(Number.isFinite(next) ? Math.max(0, next) : null);
-            }}
-            // 저장 버튼 없이: 칸을 벗어나거나 Enter를 누르면 바로 저장(바뀌었을 때만).
-            onBlur={() => value !== limit.limitUsd && onSave()}
-            onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-          />
-        </InputGroup>
-        {saving && <Spinner aria-label="저장 중" />}
+          </InputGroup>
+          {saving && <Spinner aria-label="저장 중" />}
+        </div>
       </div>
+      {limit.limitUsd !== null && (
+        <Progress
+          value={percent}
+          aria-label="LLM 월 한도 사용"
+          className={percent >= 100 ? "[&>[data-slot=progress-indicator]]:bg-destructive" : undefined}
+        />
+      )}
+      <p className="text-muted-foreground">
+        이번 달 <LiveNumber>{usd(limit.spentUsd)}</LiveNumber>
+        {limit.limitUsd !== null && <> · <LiveNumber value={Math.round(percent * 10) / 10} unit="%" /></>}
+        {limit.alerted ? " · 50% 알림 보냄" : ""}
+      </p>
     </section>
   );
 }
