@@ -404,7 +404,6 @@ export default function ContractsView({ initialOpen }: { initialOpen?: string } 
         title="운영팀 지원비"
         teams={opsTeams}
         projects={[]}
-        addable
       />
 
       {/* 줄이 없는(프로젝트에 안 이은) 금액만 옆 패널로 연다. 줄이 있으면 줄 아래에 펼친다. */}
@@ -809,7 +808,6 @@ export function EditorBody({
               )}
               <TeamForm
                 key={team?.id ?? project.id}
-                scope="project"
                 term={team?.term || project.team.term}
                 team={team}
                 project={team ? undefined : project}

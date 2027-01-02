@@ -1,47 +1,37 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { LiveNumber } from "@/components/ui/live-number";
-import { ChevronDown, ChevronRight, Plus, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
-import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Input } from "@/components/ui/input";
 import { accountingApi } from "../api";
 import { LabelSelect, Meter, NumberInput, ProjectMeta, money, projectName, useNut } from "../shared";
 import type { AccountingSummary, LedgerEntry, ProjectSuggestion } from "../types";
 import { LedgerDays } from "./LedgerView";
 
-type Scope = "project" | "team";
 type Term = "summer" | "regular";
 
 // 팀 지원비 조각: 거래 내역에서 팀을 지정한 회계 행을 팀별로 모은다(그래서 거래 내역과 늘 같다).
 // 따로 화면은 없다 — 프로젝트 화면(ContractsView)이 쓴다. 프로젝트 팀은 프로젝트 줄 편집기에서 적고,
 // 여기 것은 운영팀(프로젝트와 상관없는 팀)과 프로젝트에 아직 안 이은 예전 팀 지원비를 보여준다.
-// 팀 지원비 목록. addable이면 운영팀 칸 — '팀 추가'로 프로젝트 없는 팀을 만든다.
-// 프로젝트 팀은 여기서 만들지 않는다(프로젝트 줄 편집기에서 적는다).
+// 팀 지원비 목록. 여기서 팀을 새로 만들지 않는다(프로젝트 팀은 프로젝트 줄 편집기에서 적는다).
 export function TeamColumn({
   title,
   teams,
   projects,
-  addable = false,
 }: {
   title: string;
   teams: AccountingSummary[];
   // 이 반기 프로젝트 전부(연결 고르기용). 운영팀 칸은 빈 배열.
   projects: ProjectSuggestion[];
-  addable?: boolean;
 }) {
   const { data } = useNut();
-  const [adding, setAdding] = useState(false);
   return (
     <section className="nut-term-column" aria-label={title}>
       <header className="nut-term-column__head">
         <h2>{title}</h2>
-        {data.viewer.canEdit && addable && !adding && (
-          <HeaderIconButton icon={Plus} label="팀 추가" onClick={() => setAdding(true)} />
-        )}
       </header>
-      {adding && <TeamForm scope="team" term="" onDone={() => setAdding(false)} />}
-      {teams.length === 0 && !adding ? (
+      {teams.length === 0 ? (
         <p className="nut-empty">등록된 팀이 없어요.</p>
       ) : (
         <div className="nut-team-list">
@@ -72,7 +62,6 @@ export function TeamSection({
   const { data, run } = useNut();
   const project = projects.find((row) => row.id === team.pastProjectId);
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
   // 운영팀은 지원비 하나뿐이다. 프로젝트 팀은 팀지원비·기술지원비.
   const categories =
     team.scope === "team"
@@ -95,17 +84,6 @@ export function TeamSection({
           <strong>{team.name}</strong>
           <span className="nut-team__count">내역 <LiveNumber value={team.entryCount} unit="건" /></span>
         </button>
-        {/* 고치기는 팀을 펼쳤을 때만 보인다. */}
-        {data.viewer.canEdit && open && (
-          <Button
-            type="text"
-            size="small"
-            aria-label={team.scope === "team" ? "팀 수정" : "예산 수정"}
-            title={team.scope === "team" ? "팀 수정" : "예산 수정"}
-            icon={<Pencil size={14} aria-hidden />}
-            onClick={() => setEditing((value) => !value)}
-          />
-        )}
       </header>
       {project ? (
         <ProjectMeta project={project} />
@@ -139,14 +117,6 @@ export function TeamSection({
         ) : (
           <small className="nut-hint">프로젝트 연결 필요</small>
         ))
-      )}
-      {editing && (
-        <TeamForm
-          scope={team.scope}
-          term={team.term}
-          team={team}
-          onDone={() => setEditing(false)}
-        />
       )}
       <div className="nut-team__meters">
         {categories.map(({ key, label }) => {
@@ -183,43 +153,39 @@ export function TeamSection({
   );
 }
 
-// 팀 예산 폼. project를 주면 '이 프로젝트 팀 지원비' — 이름·학기는 프로젝트에서 온다.
-// 있는 팀(또는 프로젝트 팀)은 저장 버튼 없이 칸을 벗어나면 바로 저장한다. 새 운영팀만 '추가'로 만든다.
+// 프로젝트 팀 지원비 폼(프로젝트 줄 편집기). 이름·학기는 프로젝트에서 온다. 저장 버튼 없이 칸을 벗어나면 바로 저장한다.
+// 운영팀 지원비는 예산 탭에서만 정하므로 여기서 만들거나 고치지 않는다.
 // 프로젝트 팀 예산: 비워 두면 예산안 설정으로 계산(흐린 글씨로 그 값을 보여 준다), 적으면 적은 값, 둘 다 지우면 다시 자동.
 type Budgets = { supportBudget: number | null; technicalBudget: number | null };
 export function TeamForm({
-  scope,
   term,
   team,
   project,
   onDone,
 }: {
-  scope: Scope;
   term: Term | "";
   team?: AccountingSummary;
   project?: ProjectSuggestion;
   onDone: () => void;
 }) {
   const { data, run } = useNut();
-  const isProject = scope === "project";
-  const auto = isProject && (team ? Boolean(team.budgetAuto) : true);
-  const autosave = Boolean(team || project);
-  const [name, setName] = useState(team?.name ?? (project ? project.team.name : ""));
+  const auto = team ? Boolean(team.budgetAuto) : true;
+  const [name, setName] = useState(team?.name ?? project?.team.name ?? "");
   const [value, setValue] = useState<Budgets>({
     supportBudget: auto ? null : (team?.supportBudget ?? null),
     technicalBudget: auto ? null : (team?.technicalBudget ?? null),
   });
   const request = (budgets: Budgets, teamName = name) => {
-    const budgetAuto = isProject && budgets.supportBudget === null && budgets.technicalBudget === null;
+    const budgetAuto = budgets.supportBudget === null && budgets.technicalBudget === null;
     return accountingApi.saveTeam(data.period.id, {
       id: team?.id,
-      scope,
+      scope: "project",
       term: project ? project.team.term : term,
       name: teamName.trim(),
       ...(project && { pastProjectId: project.id }),
       supportBudget: budgetAuto ? 0 : (budgets.supportBudget ?? 0),
-      technicalBudget: scope === "team" || budgetAuto ? 0 : (budgets.technicalBudget ?? 0),
-      ...(isProject && { budgetAuto }),
+      technicalBudget: budgetAuto ? 0 : (budgets.technicalBudget ?? 0),
+      budgetAuto,
     });
   };
   const commit = (key: keyof Budgets, input: number | null) => {
@@ -230,7 +196,7 @@ export function TeamForm({
     if (value.supportBudget === null && value.technicalBudget === null && input !== null && team?.budgetAuto)
       next[other] = team[other];
     setValue(next);
-    if (autosave && name.trim()) void run(() => request(next), null);
+    if (name.trim()) void run(() => request(next), null);
   };
   const amount = (key: keyof Budgets, label: string) => (
     <label>
@@ -241,7 +207,7 @@ export function TeamForm({
         suffix="원"
         value={value[key]}
         placeholder={
-          value.supportBudget === null && value.technicalBudget === null && isProject
+          value.supportBudget === null && value.technicalBudget === null
             ? team?.budgetAuto ? money(team[key]).replace(/원$/, "") : "자동 계산"
             : "0"
         }
@@ -253,18 +219,13 @@ export function TeamForm({
   return (
     <form
       className="nut-inline-form"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (autosave) return;
-        if (await run(() => request(value), `${name.trim()}을 추가했어요.`)) onDone();
-      }}
+      onSubmit={(event) => event.preventDefault()}
     >
       {/* 프로젝트 팀 이름은 프로젝트 이름이라 따로 적지 않는다. */}
       {!project && !team?.pastProjectId && (
         <label>
           팀 이름
           <Input
-            autoFocus={!team}
             value={name}
             onChange={(event) => setName(event.target.value)}
             onBlur={() => {
@@ -273,11 +234,8 @@ export function TeamForm({
           />
         </label>
       )}
-      {/* 예산안에 그 팀 항목이 있으면 금액은 예산안에서만 고친다. */}
-      {scope === "team"
-        ? !team?.budgetAuto && amount("supportBudget", "지원비 예산")
-        : amount("supportBudget", "팀지원비 예산")}
-      {isProject && amount("technicalBudget", "기술지원비 예산")}
+      {amount("supportBudget", "팀지원비 예산")}
+      {amount("technicalBudget", "기술지원비 예산")}
       <div className="nut-form-actions">
         {team && team.entryCount === 0 && (
           <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
@@ -296,15 +254,6 @@ export function TeamForm({
               팀 삭제
             </Button>
           </ConfirmDialog>
-        )}
-        {!autosave && (
-          <>
-            <span className="nut-spacer" />
-            <Button onClick={onDone}>취소</Button>
-            <Button type="primary" htmlType="submit" disabled={!name.trim()}>
-              추가
-            </Button>
-          </>
         )}
       </div>
     </form>

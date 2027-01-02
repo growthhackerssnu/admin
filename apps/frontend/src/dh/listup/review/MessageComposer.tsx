@@ -13,8 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { useAlignedScroll } from "@/design-system/use-aligned-scroll";
 import { projectSchedule } from "../messageTemplate";
-import { canCopy, draftCurrent, type Actor, type Candidate, type AcquisitionRound, quarterLabel } from "./contracts";
-import { type Change } from "./CandidateReview";
+import { canCopy, draftCurrent, type Actor, type Candidate, type CandidateCommand, type AcquisitionRound, quarterLabel } from "./contracts";
+
+type Change = (candidate: Candidate, command: CandidateCommand) => Promise<boolean>;
 import { TemplateSelect, useTemplateChoice } from "./MessageTemplateChoice";
 import { needsManualInput } from "./messageTemplates";
 import { ReplyStatusSection } from "./ReplyStatusSection";

@@ -1,8 +1,5 @@
-import {
-  CircleAlertIcon,
-  InfoIcon,
-  LockIcon,
-} from "lucide-react";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
+import { CircleAlertIcon, InfoIcon, LockIcon, CircleX, ExternalLink, Undo2 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -218,11 +215,14 @@ export function ProjectDetail() {
               </span>
             )}
           </div>
-          {project?.canCancel && (
-            <Button className="project-hero-action" size="small" danger={!cancelled} disabled={cancelling} onClick={() => void toggleCancelled(!cancelled)}>
-              {cancelled ? "무산 취소" : "무산 처리"}
-            </Button>
-          )}
+          <div className="project-hero-action">
+            {project?.canRead && project.notionUrl && (
+              <HeaderIconButton icon={ExternalLink} label="노션에서 열기" onClick={() => window.open(project.notionUrl!, "_blank", "noopener,noreferrer")} />
+            )}
+            {project?.canCancel && (
+              <HeaderIconButton danger={!cancelled} icon={cancelled ? Undo2 : CircleX} label={cancelled ? "무산 취소" : "무산 처리"} disabled={cancelling} onClick={() => void toggleCancelled(!cancelled)} />
+            )}
+          </div>
         </div>
         {project?.canEdit ? (
           <InlineOverview
@@ -342,11 +342,6 @@ export function ProjectDetail() {
                     </div>
                   ) : (
                     readBody
-                  )}
-                  {project.notionUrl && (
-                    <a href={project.notionUrl} target="_blank" rel="noreferrer">
-                      Notion 원본에서 보기 ↗
-                    </a>
                   )}
                 </>
               ) : (

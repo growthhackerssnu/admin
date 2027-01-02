@@ -24,8 +24,8 @@ import {
   ProjectsApiError,
   type Project,
 } from "../api";
-import { groupByQuarter, matchesProject } from "../lib/filter";
-import { ProjectThumbnail } from "../components/ProjectThumbnail";
+import { groupByQuarter, isSideProject, matchesProject } from "../lib/filter";
+import { companyName, ProjectThumbnail } from "../components/ProjectThumbnail";
 import { MemberStack } from "../components/MemberAvatars";
 import { ProjectCreateModal } from "../components/ProjectForm";
 import { FacetButton } from "@/components/ui/facet-filter";
@@ -183,7 +183,7 @@ export function ProjectList() {
           <InputGroup className="project-search">
             <InputGroupInput
               type="search"
-              placeholder="기업·참여자·산업으로 검색"
+              placeholder="검색"
               aria-label="기업·참여자·산업으로 검색"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -271,7 +271,8 @@ export function ProjectCard({
         <ProjectThumbnail project={project} />
         <div className="project-card-body">
           <div className="project-card-title">
-            {project.title}
+            {companyName(project.title)}
+            {isSideProject(project) && <Tag>사이드</Tag>}
           </div>
           {(project.oneLiner ?? project.publicTitle) && (
             <div className="project-card-oneliner">
