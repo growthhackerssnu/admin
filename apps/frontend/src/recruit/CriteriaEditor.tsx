@@ -1,5 +1,6 @@
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { useState } from "react";
-import { ChevronDownIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, PlusIcon, Trash2 } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -91,7 +92,7 @@ export function CriteriaEditor({
                     value={grp.group}
                     onChange={(e) => rename((c) => c.category === cat.category && c.group === grp.group, { group: e.target.value })}
                   />
-                  <span className="recruit-sub">{fmtPoint(total(grp.items))}점</span>
+                  {cat.groups.length > 1 && <span className="recruit-sub">{fmtPoint(total(grp.items))}점</span>}
                 </div>
                 {grp.items.map((c) => (
                   <div key={c.id} className="crit__item">
@@ -116,18 +117,15 @@ export function CriteriaEditor({
                         onChange={(e) => update(c.id, { max: e.target.value.replace(/[^0-9.]/g, "") })}
                       />
                       <span className="recruit-sub">점</span>
-                      <Button type="text" aria-label="채점 규칙" onClick={() => toggleRule(c.id)} className={c.rule ? "crit__rule-btn has-rule" : "crit__rule-btn"}>
+                      <Button type="text" aria-label="채점 규칙" aria-expanded={openRules.has(c.id)} title="채점 규칙" onClick={() => toggleRule(c.id)} className={c.rule ? "crit__rule-btn has-rule" : "crit__rule-btn"}>
                         {openRules.has(c.id) ? <ChevronDownIcon className="size-4" aria-hidden /> : <ChevronRightIcon className="size-4" aria-hidden />}
-                        규칙
                       </Button>
-                      {!disabled && (
-                        <Button type="text" aria-label="항목 지우기" onClick={() => onChange(value.filter((x) => x.id !== c.id))}>
-                          <Trash2Icon className="size-4" aria-hidden />
-                        </Button>
-                      )}
                     </div>
                     {openRules.has(c.id) && (
-                      <Textarea className="crit__rule" placeholder={ruleHint} value={c.rule} onChange={(e) => update(c.id, { rule: e.target.value })} />
+                      <div className="crit__detail">
+                        <Textarea className="crit__rule" placeholder={ruleHint} value={c.rule} onChange={(e) => update(c.id, { rule: e.target.value })} />
+                        {!disabled && <HeaderIconButton danger icon={Trash2} label="항목 삭제" onClick={() => onChange(value.filter((x) => x.id !== c.id))} />}
+                      </div>
                     )}
                   </div>
                 ))}

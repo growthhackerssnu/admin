@@ -1,8 +1,8 @@
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Trash2Icon } from "lucide-react";
-import { AppButton as Button } from "@/components/ui/app-button";
+import { Trash2 } from "lucide-react";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { Input } from "@/components/ui/input";
@@ -17,23 +17,22 @@ import { CriteriaEditor, type CriterionDraft } from "./CriteriaEditor";
 import { DriveLinks } from "./DriveLinks";
 import { InterviewDocs, QuestData } from "./InterviewDocs";
 import { InviteMailEditor } from "./InviteMailEditor";
+import { SaveBar } from "./SaveBar";
 import "./recruit.css";
 
 // /hr/settings — HR 설정(관리자·HR 팀장, roleNav TEAM_APPS.hrSettings). 탭은 주소의 ?section=에 남는다.
 // 설정은 늘 지금 모집하는 기수(운영 기수 + 1)에 저장된다. 기수를 고르는 것은 기록 삭제뿐이다.
 
+// 탭 하나에 비슷한 구역을 모은다. ?section=에는 구역 이름을 그대로 써도 그 구역이 든 탭이 열린다(검색·메일 문구 수정 링크).
 export const SECTIONS = [
-  { value: "recruiting", label: "모집 설정" },
-  { value: "document", label: "서류 평가 항목" },
-  { value: "interview", label: "면접 평가 항목" },
-  { value: "script", label: "면접 대본·자료" },
-  { value: "quest", label: "퀘스트 데이터" },
-  { value: "drive", label: "드라이브 연결" },
-  { value: "invite", label: "Slack 초대 메일" },
-  { value: "purge", label: "기록 삭제" },
+  { value: "recruiting", label: "모집", parts: [{ value: "recruiting", label: "" }, { value: "purge", label: "기록 삭제" }] },
+  { value: "criteria", label: "평가 항목", parts: [{ value: "document", label: "서류" }, { value: "interview", label: "면접" }] },
+  { value: "materials", label: "자료", parts: [{ value: "script", label: "면접 대본·자료" }, { value: "quest", label: "퀘스트 데이터" }, { value: "drive", label: "드라이브 연결" }] },
+  { value: "invite", label: "Slack 초대 메일", parts: [{ value: "invite", label: "" }] },
 ] as const;
 type Section = (typeof SECTIONS)[number]["value"];
-export const sectionOf = (value: string | null): Section => SECTIONS.find((s) => s.value === value)?.value ?? "recruiting";
+export const sectionOf = (value: string | null): Section =>
+  SECTIONS.find((s) => s.value === value || s.parts.some((part) => part.value === value))?.value ?? "recruiting";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.message : fallback);
 
@@ -47,6 +46,13 @@ export default function HrSettings() {
     if (token) getRecruitBoard(token).then(setBoard, (e) => setError(errorText(e, "설정을 불러오지 못했어요.")));
   };
   useEffect(load, [token]);
+
+  // 검색에서 탭 안의 한 구역(?section=purge 등)으로 오면 그 구역까지 내려간다.
+  const ready = Boolean(board);
+  useEffect(() => {
+    const at = params.get("section");
+    if (ready && at && !SECTIONS.some((s) => s.value === at || s.parts[0].value === at)) document.getElementById(`hr-${at}`)?.scrollIntoView({ block: "start" });
+  }, [ready, params]);
 
   if (!error && (!board || !token)) return <LoadingScreen />;
   return (
@@ -64,8 +70,11 @@ export default function HrSettings() {
               ))}
             </TabsList>
             {/* 탭을 옮겨도 쓰던 내용이 남도록 모두 마운트해 두고 숨기기만 한다(recruit.css .hr-settings). */}
-            {SECTIONS.map(({ value }) => (
-              <TabsContent key={value} value={value} forceMount>
+            {SECTIONS.map((section) => (
+              <TabsContent key={section.value} value={section.value} forceMount>
+                {section.parts.map(({ value, label }) => (
+                <section key={value} id={`hr-${value}`} className="hr-settings__part" aria-label={label || section.label}>
+                {label && value !== "script" && value !== "quest" && <h2>{label}</h2>}
                 {value === "recruiting" ? (
                   <RecruitingPane token={token} setting={board.setting} onSaved={load} />
                 ) : value === "document" || value === "interview" ? (
@@ -81,6 +90,8 @@ export default function HrSettings() {
                 ) : (
                   <PurgePane token={token} current={board} onPurged={load} />
                 )}
+                </section>
+                ))}
               </TabsContent>
             ))}
           </Tabs>
@@ -114,7 +125,7 @@ function useDraft<T>(stored: T) {
   const [draft, setDraft] = useState(stored);
   const key = JSON.stringify(stored);
   useEffect(() => setDraft(stored), [key]);
-  return [draft, setDraft, JSON.stringify(draft) !== key] as const;
+  return [draft, setDraft, JSON.stringify(draft) !== key, () => setDraft(stored)] as const;
 }
 
 const text = (value: number | null) => (value === null ? "" : String(value));
@@ -133,20 +144,10 @@ function NumberField({ label, value, onChange, suffix }: { label: string; value:
   );
 }
 
-function SaveBar({ onSave, saving, disabled }: { onSave: () => void; saving: boolean; disabled: boolean }) {
-  return (
-    <div className="recruit-settings__head">
-      <Button type="primary" onClick={onSave} disabled={saving || disabled}>
-        저장
-      </Button>
-    </div>
-  );
-}
-
 function RecruitingPane({ token, setting, onSaved }: { token: string; setting: RecruitSetting; onSaved: () => void }) {
   const { saving, save } = useSaveSetting(token, setting, onSaved);
   // 숫자 칸은 글자로 들고 있는다(Number로 바로 바꾸면 지운 칸이 0이 돼 "60"을 치면 "060"이 된다).
-  const [draft, setDraft, dirty] = useDraft({
+  const [draft, setDraft, dirty, reset] = useDraft({
     documentWeight: String(setting.documentWeight),
     interviewCount: text(setting.interviewCount),
     scorePassCount: text(setting.scorePassCount),
@@ -156,18 +157,6 @@ function RecruitingPane({ token, setting, onSaved }: { token: string; setting: R
   const field = (key: keyof typeof draft) => ({ value: draft[key], onChange: (v: string) => setDraft({ ...draft, [key]: v }) });
   return (
     <div className="recruit-settings">
-      <SaveBar
-        saving={saving}
-        disabled={!dirty || !weightOk}
-        onSave={() =>
-          void save({
-            documentWeight: Number(draft.documentWeight),
-            interviewCount: count(draft.interviewCount),
-            scorePassCount: count(draft.scorePassCount),
-            totalSelect: count(draft.totalSelect),
-          })
-        }
-      />
       <div className="recruit-settings__row">
         <NumberField label="서류 비중" suffix="%" {...field("documentWeight")} />
         <label>
@@ -180,6 +169,20 @@ function RecruitingPane({ token, setting, onSaved }: { token: string; setting: R
         <NumberField label="점수로 합격 (전형별 상위)" suffix="명" {...field("scorePassCount")} />
         <NumberField label="총 선발 (전형별)" suffix="명" {...field("totalSelect")} />
       </div>
+      <SaveBar
+        saving={saving}
+        dirty={dirty}
+        onReset={reset}
+        disabled={!weightOk}
+        onSave={() =>
+          void save({
+            documentWeight: Number(draft.documentWeight),
+            interviewCount: count(draft.interviewCount),
+            scorePassCount: count(draft.scorePassCount),
+            totalSelect: count(draft.totalSelect),
+          })
+        }
+      />
     </div>
   );
 }
@@ -197,20 +200,22 @@ const toDraft = (c: RecruitCriterion): CriterionDraft => ({
 function CriteriaPane({ token, setting, stage, onSaved }: { token: string; setting: RecruitSetting; stage: "document" | "interview"; onSaved: () => void }) {
   const { saving, save } = useSaveSetting(token, setting, onSaved);
   const field = stage === "document" ? "documentCriteria" : "interviewCriteria";
-  const [draft, setDraft, dirty] = useDraft(setting[field].map(toDraft));
+  const [draft, setDraft, dirty, reset] = useDraft(setting[field].map(toDraft));
   const ok = draft.every((c) => c.name.trim() && Number(c.max) > 0 && Number(c.max) <= 1000);
   return (
     <div className="recruit-settings">
-      <SaveBar
-        saving={saving}
-        disabled={!dirty || !ok}
-        onSave={() => void save({ [field]: draft.map((c) => ({ ...c, name: c.name.trim(), max: Number(c.max), category: c.category.trim(), group: c.group.trim() })) })}
-      />
       <CriteriaEditor
         label={stage === "document" ? "서류" : "면접"}
         value={draft}
         onChange={setDraft}
         ruleHint="채점 규칙"
+      />
+      <SaveBar
+        saving={saving}
+        dirty={dirty}
+        onReset={reset}
+        disabled={!ok}
+        onSave={() => void save({ [field]: draft.map((c) => ({ ...c, name: c.name.trim(), max: Number(c.max), category: c.category.trim(), group: c.group.trim() })) })}
       />
     </div>
   );
@@ -266,9 +271,7 @@ function PurgePane({ token, current, onPurged }: { token: string; current: Recru
         </SelectContent>
       </Select>
       <span>지원자 {board ? <LiveNumber value={people} /> : "–"}명</span>
-      <Button danger onClick={() => void purge()} disabled={busy || !people || !board?.canPurge}>
-        <Trash2Icon className="size-4" aria-hidden /> 기록 모두 삭제
-      </Button>
+      <HeaderIconButton danger icon={Trash2} label="기록 모두 삭제" onClick={() => void purge()} disabled={busy || !people || !board?.canPurge} />
       {dialog}
     </div>
   );

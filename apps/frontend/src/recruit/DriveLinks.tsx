@@ -1,6 +1,7 @@
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { useState } from "react";
 import { toast } from "sonner";
-import { LinkIcon, RefreshCwIcon, XIcon } from "lucide-react";
+import { LinkIcon, RefreshCw, X } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { ApiClientError, saveRecruitDriveLink, syncRecruitDriveLink, type RecruitBoard, type RecruitDriveKey } from "../hr/lib/api";
@@ -51,27 +52,24 @@ export function DriveLinks({ board, token, canEdit, onSaved }: { board: RecruitB
                   <span className="recruit-sub">{link.syncedAt ? `${new Date(link.syncedAt).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 가져옴` : "아직 안 가져옴"}</span>
                   {canEdit && (
                     <>
-                      <Button
-                        type="primary"
-                        disabled={busy === r.key}
+                      <HeaderIconButton
+                        icon={RefreshCw}
+                        label="지금 가져오기"
+                        loading={busy === r.key}
                         onClick={() =>
                           void run(r.key, () => syncRecruitDriveLink(r.key, token), (res) => {
                             const { updated, unmatched } = res as { updated: number; unmatched: string[] };
                             return `${updated}건 넣었어요.${unmatched.length ? ` 못 찾은 이름: ${unmatched.slice(0, 5).join(", ")}${unmatched.length > 5 ? " …" : ""}` : ""}`;
                           })
                         }
-                      >
-                        <RefreshCwIcon className="size-4" aria-hidden /> 지금 가져오기
-                      </Button>
-                      <Button type="text" aria-label="연결 끊기" onClick={() => void run(r.key, () => saveRecruitDriveLink(r.key, null, token), () => "연결을 끊었어요.")}>
-                        <XIcon className="size-4" aria-hidden />
-                      </Button>
+                      />
+                      <HeaderIconButton icon={X} label="연결 끊기" onClick={() => void run(r.key, () => saveRecruitDriveLink(r.key, null, token), () => "연결을 끊었어요.")} />
                     </>
                   )}
                 </div>
               ) : canEdit ? (
                 <div className="dl__linked">
-                  <Input placeholder="드라이브 링크 붙여 넣기" value={urls[r.key] ?? ""} onChange={(e) => setUrls({ ...urls, [r.key]: e.target.value })} />
+                  <Input placeholder="드라이브 링크" value={urls[r.key] ?? ""} onChange={(e) => setUrls({ ...urls, [r.key]: e.target.value })} />
                   <Button
                     disabled={!urls[r.key]?.trim() || busy === r.key}
                     onClick={() => void run(r.key, () => saveRecruitDriveLink(r.key, urls[r.key]!.trim(), token), () => `${r.label} 파일을 연결했어요.`)}

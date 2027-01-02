@@ -366,7 +366,6 @@ function Overview({
             <tr>
               <th className="overview__rank">#</th>
               <th>이름</th>
-              <th>이메일</th>
               {head("received", "받은 때")}
               {head("document", "서류")}
               {head("interview", "면접(보정)", "면접관마다 후한 정도를 맞춘 점수(같은 지원자를 본 다른 면접관과 비교)")}
@@ -379,7 +378,7 @@ function Overview({
           <tbody key={sec.track ?? "none"}>
             {sections.length > 1 && (
               <tr className="overview__section">
-                <td colSpan={9}>
+                <td colSpan={8}>
                   {sec.track ?? "전형 모름"} <span className="recruit-sub"><LiveNumber value={sec.rows.length} unit="명" /></span>
                 </td>
               </tr>
@@ -387,16 +386,15 @@ function Overview({
             {sec.rows.map((row, index) => (
               <tr key={row.id} data-nav-row aria-current={row.id === selected || undefined} className={row.id === selected ? "is-selected" : undefined} onClick={() => onSelect(row.id)}>
                 <td className="overview__rank recruit-sub">{index + 1}</td>
-                <td>
+                <td title={row.email}>
                   <div className="recruit-name">
                     {row.name}
-                    <TrackTag className="ml-2">{row.track ?? "전형?"}</TrackTag>
+                    {sections.length === 1 && <TrackTag className="ml-2">{row.track ?? "전형?"}</TrackTag>}
                     {sort === "final" && board.setting.scorePassCount !== null && row.final !== null && index < board.setting.scorePassCount && (
                       <WorkspaceStatus tone="success" className="ml-2">점수 합격</WorkspaceStatus>
                     )}
                   </div>
                 </td>
-                <td className="recruit-sub">{row.email}</td>
                 <td className="recruit-sub">{fmtDate(row.lastMailAt)}</td>
                 <td>{row.document.average === null ? <span className="recruit-sub"><LiveNumber value={row.document.done} />/{row.document.total}항목</span> : <LiveNumber>{fmtScore(row.document.average)}</LiveNumber>}</td>
                 <td title={row.interview.raw === null ? undefined : `원점수 ${fmtScore(row.interview.raw)}`}>{row.interview.average === null ? "–" : <LiveNumber>{fmtScore(row.interview.average)}</LiveNumber>}</td>
@@ -615,6 +613,7 @@ function ScoreSheet({
           {row.name} <TrackTag className="ml-2">{row.track ?? "?"}</TrackTag>
         </DialogTitle>
         <div className="ss__summary">
+          <a href={`mailto:${row.email}`}>{row.email}</a>
           <span>
             서류 <strong><LiveNumber>{fmtScore(row.document.average)}</LiveNumber></strong>
           </span>

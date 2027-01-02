@@ -1,3 +1,4 @@
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { TrackTag } from "@/components/ui/track-tag";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -161,9 +162,7 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
                     <Faces people={board.graders} done={row.documentGraders[criterion.id] ?? []} pending={assignedTo(board, criterion)} />
                   </td>
                   <td>
-                    <Button type="text" onClick={() => setOpen(index)}>
-                      <FileTextIcon className="size-4" aria-hidden /> 파일 보기
-                    </Button>
+                    <HeaderIconButton icon={FileTextIcon} label="파일 보기" onClick={() => setOpen(index)} />
                   </td>
                 </tr>
               ))}
