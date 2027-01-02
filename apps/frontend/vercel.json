@@ -394,7 +394,7 @@
       "**": false,
       "main": true,
       "staging": true,
-      "claude/project-thread-wpnroi": true
+      "nalim/applyonline": true
     }
   }
 }
