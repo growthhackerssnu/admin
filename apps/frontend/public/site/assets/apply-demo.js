@@ -1,0 +1,285 @@
+// 온라인 지원서 데모. Vercel 미리보기 주소에서만 apply.js가 부른다 — 운영(ghsnu.com)과 staging은 이 파일을 쓰지 않는다.
+// 서버 대신 이 탭(sessionStorage) 안에서만 답한다. 아무것도 서버로 보내지 않고 메일도 보내지 않는다.
+// SPEC은 apps/backend/src/hr/lib/recruitFormSpec.ts의 사본, problems()는 recruitForm.ts submitProblems의 사본이다. 문항을 고치면 둘 다 고친다.
+(function () {
+  "use strict";
+
+  var SPEC = {
+    "cohort": 21,
+    "open": true,
+    "preview": true,
+    "opensAt": null,
+    "closesAt": null,
+    "tracks": [
+      {
+        "id": "DA",
+        "label": "Data Analyst"
+      },
+      {
+        "id": "DS",
+        "label": "Data Scientist"
+      }
+    ],
+    "profile": [
+      {
+        "id": "name",
+        "label": "성명",
+        "type": "text",
+        "required": true,
+        "max": 40
+      },
+      {
+        "id": "gender",
+        "label": "성별",
+        "type": "select",
+        "options": [
+          "여성",
+          "남성",
+          "기타·응답하지 않음"
+        ],
+        "required": true,
+        "max": 20
+      },
+      {
+        "id": "birthdate",
+        "label": "생년월일",
+        "type": "date",
+        "required": true,
+        "max": 10
+      },
+      {
+        "id": "phone",
+        "label": "연락처",
+        "type": "tel",
+        "required": true,
+        "max": 20
+      },
+      {
+        "id": "admissionYear",
+        "label": "입학연도",
+        "type": "number",
+        "required": true,
+        "max": 4
+      },
+      {
+        "id": "completedSemesters",
+        "label": "수료 학기 수",
+        "type": "number",
+        "required": true,
+        "max": 2
+      },
+      {
+        "id": "remainingSemesters",
+        "label": "남은 학기 수",
+        "type": "number",
+        "required": true,
+        "max": 2
+      },
+      {
+        "id": "major",
+        "label": "주전공",
+        "type": "text",
+        "required": true,
+        "max": 60
+      },
+      {
+        "id": "secondMajor",
+        "label": "복수·부·연합전공",
+        "type": "text",
+        "required": false,
+        "max": 100
+      }
+    ],
+    "extra": [
+      {
+        "id": "courses",
+        "label": "학교에서 혹은 개인적으로 수강한 Data Science(통계, 머신러닝, 딥러닝 등) / Business 관련 과목이 있다면 과목명과 수강 일시를 적어주세요.",
+        "type": "textarea",
+        "required": false,
+        "max": 3000
+      },
+      {
+        "id": "experience",
+        "label": "Growth Hackers의 주요 역량은 데이터를 분석/해석함으로써 비즈니스적인 관점에서 문제를 정의하고 해결하는 것입니다. 학회 활동에 도움이 될 수 있는 비즈니스 데이터 분석과 관련된 경험이 있다면 자유롭게 작성해 주세요. 예를 들어, 컨설팅 RA, 인턴십, 공모전, 비즈니스 문제 해결 경험 등이 포함될 수 있습니다.",
+        "type": "textarea",
+        "required": false,
+        "max": 3000,
+        "hint": "작성 예시) 00공모전 – 00 주제에 대한 분석 진행"
+      },
+      {
+        "id": "absences",
+        "label": "예정된 학회 기간 중 참여하지 못하는 날이 있다면 사유와 함께 적어주시기 바랍니다. 학회 활동 시간에 중대한 사유가 아닌 불참 및 지각의 경우, 벌금 및 벌점이 부과됩니다.",
+        "type": "textarea",
+        "required": false,
+        "max": 3000
+      }
+    ],
+    "essays": [
+      {
+        "id": "motivation",
+        "label": "Growth Hackers에 지원하게 된 동기 및 목적을 작성해 주세요.",
+        "type": "textarea",
+        "required": true,
+        "max": 200
+      },
+      {
+        "id": "project",
+        "label": "수업이나 대외활동, 인턴 등을 통해 데이터 분석/비즈니스 관련하여 진행하였던 프로젝트 중 가장 인상 깊었던 경험에 대해서 적어주세요. 자신이 수행했던 역할은 무엇이었는지, 어떤 문제를 마주했고 이를 어떻게 극복하였는지 상세히 적어주세요. 해당 주제 관련 프로젝트 경험이 없다면 다른 주제의 프로젝트나 팀 프로젝트 등에 대해 적으면 됩니다.",
+        "type": "textarea",
+        "required": true,
+        "max": 500
+      },
+      {
+        "id": "passion",
+        "label": "2번 답변을 제외하고, 다양한 분야의 경험 중 본인이 지금까지 가장 열정을 가지고 몰두했던 일을 한 가지만 작성해 주세요. 해당 활동으로 어떤 성장을 이룰 수 있었는지도 작성해 주세요.",
+        "type": "textarea",
+        "required": true,
+        "max": 500
+      }
+    ],
+    "slots": [
+      {
+        "id": "quest1",
+        "label": "Quest 1 (공통)",
+        "track": null,
+        "extensions": [
+          "ipynb"
+        ]
+      },
+      {
+        "id": "quest2-da",
+        "label": "Quest 2 (DA)",
+        "track": "DA",
+        "extensions": [
+          "ipynb"
+        ]
+      },
+      {
+        "id": "quest2-ds",
+        "label": "Quest 2 (DS)",
+        "track": "DS",
+        "extensions": [
+          "ipynb"
+        ]
+      }
+    ],
+    "materialsUrl": "https://drive.google.com/drive/folders/1jIFwE6Xpfp5gNjS5lN7WrdEhsslb3HNq",
+    "maxFileBytes": 20971520
+  };
+  var KEY = "ghs-apply-demo";
+  var TOKEN = "demo";
+  var contents = {}; // 파일 내용은 새로고침하면 사라진다(이름과 크기만 남는다)
+
+  var store = { email: null, forms: {} };
+  try { store = JSON.parse(sessionStorage.getItem(KEY)) || store; } catch (e) { /* 저장을 막은 브라우저: 새로고침하면 처음부터 */ }
+  function keep() { try { sessionStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 위와 같다 */ } }
+
+  function fail(code, message, fields) {
+    var error = new Error(message);
+    error.code = code;
+    error.fields = fields || {};
+    return error;
+  }
+  function slotsFor(track) { return SPEC.slots.filter(function (s) { return !s.track || s.track === track; }); }
+  function filesKey(form) {
+    var ids = slotsFor(form.draft.track).map(function (s) { return s.id; });
+    return form.files.filter(function (f) { return ids.indexOf(f.slot) >= 0; }).map(function (f) { return f.id; }).sort().join();
+  }
+  function view(form) {
+    return JSON.parse(JSON.stringify({
+      email: form.email, version: form.version, draft: form.draft, files: form.files, savedAt: form.savedAt,
+      submitted: form.done && { at: form.done.at, receiptNo: form.done.receiptNo, mailed: false, changed: form.done.version !== form.version || form.done.files !== filesKey(form) },
+    }));
+  }
+
+  function problems(form) {
+    var draft = form.draft, out = {};
+    if (!draft.track) out.track = "전형을 골라 주세요.";
+    SPEC.profile.concat(SPEC.extra, SPEC.essays).forEach(function (field) {
+      var value = draft[field.id] || "", n = Array.from(value).length;
+      if (field.required && !value.trim()) out[field.id] = "입력해 주세요.";
+      else if (n > field.max) out[field.id] = field.max + "자까지 쓸 수 있어요. 지금 " + n + "자예요.";
+      else if (value && field.type === "number" && !/^\d+$/.test(value.trim())) out[field.id] = "숫자로 입력해 주세요.";
+    });
+    if (draft.birthdate && !out.birthdate) {
+      var day = new Date(draft.birthdate + "T00:00:00Z");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.birthdate) || isNaN(day) || day > new Date() || day.getUTCFullYear() < 1940) out.birthdate = "생년월일을 확인해 주세요.";
+    }
+    if (draft.admissionYear && !out.admissionYear && !/^(19[5-9]\d|20\d\d)$/.test(draft.admissionYear.trim())) out.admissionYear = "네 자리 연도로 입력해 주세요.";
+    if (draft.phone && !out.phone && !/^\+?\d{9,15}$/.test(draft.phone.replace(/[\s()-]/g, ""))) out.phone = "전화번호를 확인해 주세요.";
+    if (draft.track) slotsFor(draft.track).forEach(function (slot) { if (!form.files.some(function (f) { return f.slot === slot.id; })) out[slot.id] = "파일을 올려 주세요."; });
+    if (draft.consent !== "yes") out.consent = "개인정보 수집·이용에 동의해 주세요.";
+    return out;
+  }
+
+  function putFile(form, slot, query, file) {
+    return file.text().then(function (text) {
+      var ok = false;
+      try { var book = JSON.parse(text.replace(/^\uFEFF/, "")); ok = Array.isArray(book.cells) ? book.cells.length > 0 : Array.isArray(book.worksheets); } catch (e) { /* 아래에서 알린다 */ }
+      if (!file.size) throw fail("VALIDATION_ERROR", "빈 파일이에요.");
+      if (!ok) throw fail("VALIDATION_ERROR", "노트북(.ipynb)이 아니거나 깨진 파일이에요. 주피터·코랩에서 다시 내려받아 주세요.");
+      contents[form.email + slot] = file;
+      form.files = form.files.filter(function (f) { return f.slot !== slot; }).concat({ id: String(Date.now()) + Math.random(), slot: slot, name: new URLSearchParams(query).get("name"), size: file.size });
+      keep();
+      return view(form);
+    });
+  }
+
+  function answer(method, path, options) {
+    var at = path.indexOf("?"), query = at < 0 ? "" : path.slice(at + 1);
+    var route = method + " " + (at < 0 ? path : path.slice(0, at));
+    var json = options.json || {};
+    if (route === "GET ") return SPEC;
+    if (route === "POST /code") return { sent: true };
+    if (route === "POST /session") {
+      var email = json.email.trim().toLowerCase();
+      store.email = email;
+      if (!store.forms[email]) store.forms[email] = { email: email, version: 0, draft: {}, files: [], savedAt: new Date().toISOString(), done: null };
+      keep();
+      return { token: TOKEN, application: view(store.forms[email]) };
+    }
+    if (route === "DELETE /session") { store.email = null; keep(); return { closed: true }; }
+
+    var form = store.forms[store.email];
+    if (!form) throw fail("UNAUTHENTICATED", "다시 인증해 주세요.");
+    if (route === "GET /me") return view(form);
+    if (route === "PUT /me") {
+      form.draft = JSON.parse(JSON.stringify(json.draft));
+      form.version += 1;
+      form.savedAt = new Date().toISOString();
+      keep();
+      return view(form);
+    }
+    if (route === "POST /me/submit") {
+      var found = problems(form);
+      if (Object.keys(found).length) throw fail("VALIDATION_ERROR", "아직 채우지 않았거나 고칠 칸이 있어요.", found);
+      form.done = { at: new Date().toISOString(), receiptNo: "DEMO-" + form.draft.track + "-000000", version: form.version, files: filesKey(form) };
+      keep();
+      return view(form);
+    }
+    var slot = (/ \/me\/files\/([\w-]+)$/.exec(route) || [])[1];
+    if (slot && method === "PUT") return putFile(form, slot, query, options.body);
+    if (slot && method === "DELETE") {
+      form.files = form.files.filter(function (f) { return f.slot !== slot; });
+      delete contents[form.email + slot];
+      keep();
+      return view(form);
+    }
+    if (slot && method === "GET") {
+      var file = contents[form.email + slot];
+      if (!file) throw fail("NOT_FOUND", "데모에서는 새로고침하면 파일 내용이 남지 않아요. 다시 올려 주세요.");
+      var link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = file.name;
+      link.click();
+      setTimeout(function () { URL.revokeObjectURL(link.href); }, 10000);
+      return { url: "#ap-files" };
+    }
+    throw fail("NOT_FOUND", "데모에서는 쓸 수 없어요.");
+  }
+
+  /** apply.js의 request와 같은 모양으로 답한다. */
+  window.applyDemo = function (method, path, options) {
+    return new Promise(function (resolve) { setTimeout(resolve, 250); }).then(function () { return answer(method, path, options); });
+  };
+})();

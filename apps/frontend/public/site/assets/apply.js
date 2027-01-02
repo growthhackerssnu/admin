@@ -13,6 +13,9 @@
         : /\.vercel\.app$/.test(host)
           ? "https://preview---" + RUN
           : "https://" + RUN) + "/api/v1/apply";
+  // 데모: 서버 없이 화면만 눌러 본다(apply-demo.js). Vercel 미리보기 주소에서만 켜지고, 주소에 ?server를 붙이면 preview 백엔드를 쓴다.
+  var query = new URLSearchParams(location.search);
+  var DEMO = /\.vercel\.app$/.test(host) ? !query.has("server") : /^(localhost|127\.0\.0\.1)$/.test(host) && query.has("demo");
   var TOKEN = "ghs-apply-token";
   var root = document.getElementById("apply");
 
@@ -42,6 +45,7 @@
 
   function request(method, path, options) {
     options = options || {};
+    if (DEMO) return window.applyDemo(method, path, options);
     var headers = {};
     if (token) headers.Authorization = "Bearer " + token;
     if (options.json) headers["Content-Type"] = "application/json";
@@ -132,7 +136,7 @@
     var error = el("p", { class: "ap-error", role: "alert", text: message || "" });
     var send = el("button", { class: "ap-button", type: "submit", text: "인증 코드 받기" });
     var codeBox = el("form", { hidden: true, novalidate: true }, [
-      el("label", { class: "ap-label", for: "ap-code", text: "메일로 받은 6자리 코드" }), code,
+      el("label", { class: "ap-label", for: "ap-code", text: DEMO ? "데모: 아무 숫자 6자리나 입력하세요(메일은 가지 않아요)" : "메일로 받은 6자리 코드" }), code,
       el("button", { class: "ap-button", type: "submit", text: "확인" }),
       el("button", { class: "ap-link", type: "button", text: "다른 이메일 쓰기 · 코드 다시 받기", onclick: function () { codeBox.hidden = true; emailBox.hidden = false; error.textContent = ""; email.focus(); } }),
     ]);
@@ -366,10 +370,12 @@
     if (!done) return;
     box.textContent = "";
     [
-      el("h3", { text: "지원서가 접수됐어요" }),
+      el("h3", { text: DEMO ? "데모: 접수되면 이렇게 보여요" : "지원서가 접수됐어요" }),
       el("p", { class: "ap-receipt", text: done.receiptNo }),
       el("p", { class: "ap-sub", text: when(done.at, true) + " 접수" }),
-      done.mailed
+      DEMO
+        ? el("p", { class: "ap-warn", text: "실제로 접수되지 않았고 메일도 보내지 않았어요. 실제로는 " + app.email + "로 접수 확인 메일이 가요." })
+        : done.mailed
         ? el("p", { text: app.email + "로 접수 확인 메일을 보냈어요." })
         : el("p", {}, [el("span", { class: "ap-warn", text: "접수는 끝났지만 확인 메일을 보내지 못했어요. " }), el("button", { class: "ap-link", type: "button", text: "메일 다시 받기", onclick: resend })]),
       done.changed
@@ -434,10 +440,17 @@
   }
 
   // ---------- 시작 ----------
-  request("GET", "").then(function (data) {
+  function ready() {
+    if (!DEMO) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      document.head.appendChild(el("script", { src: "/site/assets/apply-demo.js", onload: resolve, onerror: function () { reject(new Error("데모를 불러오지 못했어요. 새로고침해 주세요.")); } }));
+    });
+  }
+  ready().then(function () { return request("GET", ""); }).then(function (data) {
     spec = data;
     $("ap-title").textContent = "Growth Hackers " + spec.cohort + "기 지원서";
     $("ap-preview").hidden = !spec.preview;
+    if (DEMO) $("ap-preview").textContent = "데모예요. 입력한 내용과 파일은 서버로 보내지 않고 이 탭에만 있다가 탭을 닫으면 사라져요. 메일도 가지 않아요.";
     if (spec.closesAt) { $("ap-deadline").textContent = when(spec.closesAt, true) + " 마감"; $("ap-deadline").hidden = false; }
     if (!spec.open) { $("ap-closed").hidden = false; return; }
     function start(message) { $("ap-auth").appendChild(drawAuth(message)); $("ap-auth").hidden = false; }
