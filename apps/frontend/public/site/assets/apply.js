@@ -379,7 +379,7 @@
     var box = $("ap-empty");
     box.textContent = "";
     box.hidden = !names.length;
-    box.appendChild(el("p", { text: "비어 있는 항목이 있어요. 이대로 제출해도 되지만, 빠뜨린 것이 없는지 확인해 주세요." }));
+    $("ap-not-yet").textContent = (names.length ? "아직 제출되지 않은 항목이 있어요." : app.submitted ? "고친 내용은 아직 제출되지 않았어요." : "아직 제출되지 않았어요.") + " 아래 내용을 확인하고 최종 제출을 눌러 주세요.";
     box.appendChild(el("ul", {}, names.map(function (name) { return el("li", { text: name }); })));
   }
   function turnPage(next) {
@@ -569,7 +569,6 @@
     var done = app.submitted;
     // 제출한 뒤 고친 것이 없으면 다시 낼 것도 없다.
     $("ap-submit").disabled = $("ap-check").disabled = !!(uploading || submitting || (done && !done.changed));
-    $("ap-not-yet").textContent = (done ? "고친 내용은 아직 제출되지 않았어요." : "아직 제출되지 않았어요.") + " 아래 내용을 확인하고 최종 제출을 눌러 주세요.";
     box.hidden = !done || page === 3;
     if (!done) return;
     box.textContent = "";

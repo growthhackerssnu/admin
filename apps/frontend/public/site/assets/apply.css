@@ -74,7 +74,7 @@
 #apply .ap-other { margin: 12px 0 0 30px; }
 #apply .ap-times { margin-top: 28px; }
 #apply .ap-times > div + div:not(.ap-meta) { margin-top: 44px; }
-#apply .ap-no { color: #c62828; }
+#apply .ap-no, #apply #ap-not-yet { color: #c62828; }
 #apply .ap-times table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 #apply .ap-times th, #apply .ap-times td { padding: 0; border-bottom: 1px solid #ddd; text-align: center; font-size: 16px; font-weight: 400; color: #222; }
 #apply .ap-times thead th { padding: 8px 0; font-size: 14px; color: #6e6e6e; }
@@ -86,7 +86,6 @@
 #apply .ap-done h3 { margin-bottom: 8px; }
 #apply .ap-receipt { margin: 0 0 8px; font-size: 24px; font-weight: 700; color: #01397c; letter-spacing: 0.02em; }
 #apply .ap-empty { margin: 0 0 20px; padding: 16px 20px; border-radius: 12px; background: #fff6ec; }
-#apply .ap-empty p { margin: 0 0 8px; font-weight: 600; }
 #apply .ap-empty ul { margin: 0; padding-left: 20px; list-style: disc; }
 #apply .ap-warn { color: #a04400; font-weight: 600; }
 
