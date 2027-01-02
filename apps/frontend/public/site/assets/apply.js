@@ -371,7 +371,19 @@
     $("ap-pages").hidden = page === 0;
     drawDone();
   }
+  /** 비워도 제출되지만 깜빡하기 쉬운 것을 마지막 화면에서 알린다. 막지는 않는다. */
+  function drawEmpty() {
+    var names = spec.essays.map(function (f, i) { return !(draft[f.id] || "").trim() && "자기소개서 " + (i + 1) + "번"; })
+      .concat(spec.slots.map(function (slot) { return (!slot.track || slot.track === draft.track) && !fileOf(slot.id) && slot.label; }), draft.interviewInPerson !== "yes" && "대면 면접 확인")
+      .filter(Boolean);
+    var box = $("ap-empty");
+    box.textContent = "";
+    box.hidden = !names.length;
+    box.appendChild(el("p", { text: "비어 있는 항목이 있어요. 이대로 제출해도 되지만, 빠뜨린 것이 없는지 확인해 주세요." }));
+    box.appendChild(el("ul", {}, names.map(function (name) { return el("li", { text: name }); })));
+  }
   function turnPage(next) {
+    if (next === 3) drawEmpty();
     showPage(next);
     focusTop("ap-page-" + next + "-title");
     save().catch(function () {});
@@ -442,7 +454,7 @@
     return [
       el("p", { id: "ap-page-2-title", class: "ap-sub", tabindex: "-1", text: "2 / 2 페이지" }),
       section("6. 면접", [
-        el("div", { "data-field": "interviewInPerson" }, [el("p", { class: "ap-label", text: questions.interviewInPerson.label })].concat(confirmBox("interviewInPerson", questions.interviewInPerson.confirm))),
+        el("div", { "data-field": "interviewInPerson" }, [el("p", { class: "ap-label" }, [questions.interviewInPerson.label, el("span", { class: "ap-optional", text: "선택" })])].concat(confirmBox("interviewInPerson", questions.interviewInPerson.confirm))),
         drawTimes(questions.interviewUnavailable),
       ]),
       section("7. 개인정보 수집·이용 동의", [
@@ -470,7 +482,7 @@
     var notice = spec.questions.noticeConfirmed;
     var due = spec.closesAt ? "(~" + deadline(spec.closesAt) + ")" : "";
     return [
-      el("section", {}, [el("h3", { id: "ap-page-3-title", tabindex: "-1", text: "유의 사항" }), el("p", { id: "ap-not-yet", class: "ap-warn" })].concat(
+      el("section", {}, [el("h3", { id: "ap-page-3-title", tabindex: "-1", text: "유의 사항" }), el("p", { id: "ap-not-yet", class: "ap-warn" }), el("div", { id: "ap-empty", class: "ap-empty", hidden: true })].concat(
         notice.paragraphs.map(function (p) { return el("p", { class: "ap-lines" }, [el(p.bold ? "b" : "span", { text: p.text.replace("{due}", due) })]); }),
         el("div", { "data-field": "noticeConfirmed" }, confirmBox("noticeConfirmed", notice.confirm)),
       )),
@@ -508,7 +520,7 @@
     ["dragenter", "dragover"].forEach(function (type) { row.addEventListener(type, function (e) { e.preventDefault(); row.classList.add("is-over"); }); });
     row.addEventListener("dragleave", function () { row.classList.remove("is-over"); });
     row.addEventListener("drop", function (e) { e.preventDefault(); row.classList.remove("is-over"); if (e.dataTransfer.files[0]) upload(slot, e.dataTransfer.files[0]); });
-    return el("div", { class: "ap-slot", "data-field": slot.id }, [el("span", { class: "ap-label", text: slot.label }), slot.hint && el("p", { class: "ap-hint", id: "ap-" + slot.id + "-hint", text: slot.hint }), row, el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", role: "alert" })])]);
+    return el("div", { class: "ap-slot", "data-field": slot.id }, [el("span", { class: "ap-label" }, [slot.label, el("span", { class: "ap-optional", text: "선택" })]), slot.hint && el("p", { class: "ap-hint", id: "ap-" + slot.id + "-hint", text: slot.hint }), row, el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", role: "alert" })])]);
   }
   // 칸 밖에 떨어뜨리면 브라우저가 파일을 열며 페이지를 떠나지 않게.
   ["dragover", "drop"].forEach(function (type) { window.addEventListener(type, function (e) { if (app) e.preventDefault(); }); });

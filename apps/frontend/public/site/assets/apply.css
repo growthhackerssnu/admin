@@ -85,6 +85,9 @@
 #apply .ap-done { margin: 0 0 40px; padding: 28px; border-radius: 12px; background: #f3f7fc; }
 #apply .ap-done h3 { margin-bottom: 8px; }
 #apply .ap-receipt { margin: 0 0 8px; font-size: 24px; font-weight: 700; color: #01397c; letter-spacing: 0.02em; }
+#apply .ap-empty { margin: 0 0 20px; padding: 16px 20px; border-radius: 12px; background: #fff6ec; }
+#apply .ap-empty p { margin: 0 0 8px; font-weight: 600; }
+#apply .ap-empty ul { margin: 0; padding-left: 20px; list-style: disc; }
 #apply .ap-warn { color: #a04400; font-weight: 600; }
 
 /* 저장 상태와 제출: 늘 화면 아래에 */

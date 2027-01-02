@@ -302,7 +302,7 @@ export async function fileUrl(formId: string, slotId: string) {
 // --- 제출 ---
 
 /** 제출해도 되는지. 칸 id → 고칠 점. 비어 있으면 통과. */
-export function submitProblems(draft: Draft, slots: string[], now = new Date()): Record<string, string> {
+export function submitProblems(draft: Draft, now = new Date()): Record<string, string> {
   const problems: Record<string, string> = {};
   if (!draft.track) problems.track = "전형을 골라 주세요.";
   for (const field of ALL_FIELDS) {
@@ -319,7 +319,6 @@ export function submitProblems(draft: Draft, slots: string[], now = new Date()):
   }
   if (draft.admissionYear && !problems.admissionYear && !/^(19[5-9]\d|20\d\d)$/.test(draft.admissionYear.trim())) problems.admissionYear = "네 자리 연도로 입력해 주세요.";
   if (draft.phone?.trim() && !/^010-\d{4}-\d{4}$/.test(draft.phone)) problems.phone = "010-1234-5678 형식으로 입력해 주세요.";
-  for (const slot of draft.track ? slotsFor(draft.track) : []) if (!slots.includes(slot.id)) problems[slot.id] = "파일을 올려 주세요.";
   if (draft.consent !== "yes") problems.consent = draft.consent === "no" ? "개인정보 수집·이용에 동의해야 지원할 수 있어요." : "동의 여부를 골라 주세요.";
   if (!QUESTIONS.source.options.includes(draft.source ?? "")) problems.source = "하나를 골라 주세요.";
   else if (draft.source === SOURCE_OTHER) {
@@ -327,7 +326,6 @@ export function submitProblems(draft: Draft, slots: string[], now = new Date()):
     if (!other) problems.source = "어떤 경로인지 적어 주세요.";
     else if (length(other) > SOURCE_OTHER_MAX) problems.source = `${SOURCE_OTHER_MAX}자까지 쓸 수 있어요. 지금 ${length(other)}자예요.`;
   }
-  if (draft.interviewInPerson !== "yes") problems.interviewInPerson = "확인해 주세요.";
   if (draft.interviewUnavailable?.split(",").some((t) => t && !INTERVIEW_TIMES.has(t))) problems.interviewUnavailable = "시간을 다시 골라 주세요.";
   if (draft.noticeConfirmed !== "yes") problems.noticeConfirmed = "확인해 주세요.";
   return problems;
@@ -418,8 +416,8 @@ async function missingFiles(files: RecruitFormFile[]) {
 }
 
 /** 유의 사항을 보이기 전(2페이지 "제출")에 보는 것: 유의 사항 확인만 빼고 제출과 같다 */
-export function checkProblems(draft: Draft, slots: string[]) {
-  const problems = submitProblems(draft, slots);
+export function checkProblems(draft: Draft) {
+  const problems = submitProblems(draft);
   delete problems.noticeConfirmed;
   return problems;
 }
@@ -432,7 +430,7 @@ export async function submitForm(formId: string, body: unknown) {
   const draft = (before.draft ?? {}) as Draft;
   const slots = slotsFor(draft.track);
   const files = before.files.filter((f) => slots.some((s) => s.id === f.slot));
-  const problems = (check ? checkProblems : submitProblems)(draft, files.map((f) => f.slot));
+  const problems = check ? checkProblems(draft) : submitProblems(draft);
   if (!Object.keys(problems).length) for (const slot of await missingFiles(files)) problems[slot] = "파일이 제대로 올라가지 않았어요. 다시 올려 주세요.";
   if (Object.keys(problems).length) throw new ApiError("VALIDATION_ERROR", "아직 채우지 않았거나 고칠 칸이 있어요.", { fieldErrors: problems });
   if (check) {
@@ -494,24 +492,35 @@ export async function submitForm(formId: string, body: unknown) {
   return loadForm(formId);
 }
 
+/** 확인 메일에 적는 파일: 받은 것과, 그 전형에서 올리지 않은 것 */
+export function receiptFiles(track: string | undefined, files: { slot: string; name: string; size: number }[]) {
+  const missing = slotsFor(track).filter((s) => !files.some((f) => f.slot === s.id)).map((s) => s.label);
+  const lines = [
+    files.length ? "받은 파일:" : "받은 파일: 없음",
+    ...files.map((f) => `- ${FORM_SLOTS.find((s) => s.id === f.slot)?.label ?? f.slot}: ${f.name} (${Math.max(1, Math.round(f.size / 1024)).toLocaleString("ko-KR")}KB)`),
+    ...(missing.length ? [`올리지 않은 파일: ${missing.join(", ")}`] : []),
+  ];
+  return { missing, lines };
+}
+
 /** 접수 확인 메일. 보낸 때를 적는다. */
 async function sendReceipt(formId: string) {
   const form = await prisma.recruitForm.findUniqueOrThrow({ where: { id: formId } });
   const snapshot = form.submitted as Snapshot | null;
   if (!snapshot || !form.submittedAt) throw new ApiError("VALIDATION_ERROR", "아직 제출하지 않았어요.");
   const { label, closesAt } = formPeriod();
+  const { missing, lines } = receiptFiles(snapshot.draft.track, snapshot.files);
   await sendApplicantMail({
     to: form.email,
     subject: `[Growth Hackers] ${label}기 지원서가 접수되었습니다 (${form.receiptNo})`,
     text: [
       `${snapshot.draft.name}님, Growth Hackers ${label}기에 지원해 주셔서 감사합니다.`,
-      "지원서와 퀘스트 파일이 모두 접수되었습니다.",
+      missing.length ? "지원서가 접수되었습니다." : "지원서와 퀘스트 파일이 모두 접수되었습니다.",
       "",
       `접수번호: ${form.receiptNo}`,
       `접수 시각: ${seoul(form.submittedAt)}`,
       `전형: ${snapshot.draft.track} (${TRACK_LABELS[snapshot.draft.track!]})`,
-      "받은 파일:",
-      ...snapshot.files.map((f) => `- ${FORM_SLOTS.find((s) => s.id === f.slot)?.label ?? f.slot}: ${f.name} (${Math.max(1, Math.round(f.size / 1024)).toLocaleString("ko-KR")}KB)`),
+      ...lines,
       "",
       `${closesAt ? `${deadlineText(closesAt)} 마감 전까지는` : "마감 전까지는"} 같은 이메일로 인증해 고치고 다시 제출할 수 있습니다. 마지막으로 제출한 내용이 심사됩니다.`,
       "문의: 카카오톡 플러스친구 @ghsnu",

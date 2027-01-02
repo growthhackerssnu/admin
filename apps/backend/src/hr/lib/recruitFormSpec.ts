@@ -37,6 +37,7 @@ export const PROFILE_FIELDS: FormField[] = [
   { id: "secondMajor", label: "복수·부·연합전공", type: "text", required: false, max: 100 },
 ];
 
+// 꼭 채울 것은 인적 사항·지원 경로·개인정보 동의·유의 사항 확인뿐이다. 추가 사항·자기소개서·퀘스트·면접은 비워도 제출된다.
 export const EXTRA_FIELDS: FormField[] = [
   {
     id: "courses",
@@ -62,13 +63,13 @@ export const EXTRA_FIELDS: FormField[] = [
 ];
 
 export const ESSAY_FIELDS: FormField[] = [
-  { id: "motivation", label: "Growth Hackers에 지원하게 된 동기 및 목적을 작성해 주세요.", type: "textarea", required: true, max: 200 },
+  { id: "motivation", label: "Growth Hackers에 지원하게 된 동기 및 목적을 작성해 주세요.", type: "textarea", required: false, max: 200 },
   {
     id: "project",
     label:
       "수업이나 대외활동, 인턴 등을 통해 데이터 분석/비즈니스 관련하여 진행하였던 프로젝트 중 가장 인상 깊었던 경험에 대해서 적어주세요. 자신이 수행했던 역할은 무엇이었는지, 어떤 문제를 마주했고 이를 어떻게 극복하였는지 상세히 적어주세요. 해당 주제 관련 프로젝트 경험이 없다면 다른 주제의 프로젝트나 팀 프로젝트 등에 대해 적으면 됩니다.",
     type: "textarea",
-    required: true,
+    required: false,
     max: 500,
   },
   {
@@ -76,7 +77,7 @@ export const ESSAY_FIELDS: FormField[] = [
     label:
       "2번 답변을 제외하고, 다양한 분야의 경험 중 본인이 지금까지 가장 열정을 가지고 몰두했던 일을 한 가지만 작성해 주세요. 해당 활동으로 어떤 성장을 이룰 수 있었는지도 작성해 주세요.",
     type: "textarea",
-    required: true,
+    required: false,
     max: 500,
   },
 ];

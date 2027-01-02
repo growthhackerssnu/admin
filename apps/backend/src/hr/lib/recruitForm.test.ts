@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { checkProblems, deadlineText, fileProblem, formInterviewDays, formPeriod, availabilityOf, renderApplication, submitProblems, type Draft } from "./recruitForm";
+import { checkProblems, deadlineText, fileProblem, formInterviewDays, formPeriod, availabilityOf, receiptFiles, renderApplication, submitProblems, type Draft } from "./recruitForm";
 import { FORM_PERIOD, slotsFor } from "./recruitFormSpec";
 import { gradable } from "./recruitAi";
 import { allBlocks } from "./recruitForms";
@@ -36,43 +36,38 @@ describe("온라인 지원서", () => {
   it("전형마다 공통 퀘스트와 그 전형 퀘스트만 받는다", () => {
     expect(slotsFor("DS").map((s) => s.id)).toEqual(["quest1", "quest2-ds"]);
     expect(slotsFor("DA").map((s) => s.id)).toEqual(["quest1", "quest2-da", "quest2-da-report"]);
-    expect(submitProblems(draft(), ["quest1", "quest2-ds"], now)).toEqual({});
-    expect(Object.keys(submitProblems(draft({ track: "DA" }), ["quest1", "quest2-ds"], now))).toEqual(["quest2-da", "quest2-da-report"]);
-    expect(Object.keys(submitProblems(draft({ track: "DA" }), ["quest1", "quest2-da"], now))).toEqual(["quest2-da-report"]);
-    expect(submitProblems(draft({ track: "DA" }), ["quest1", "quest2-da", "quest2-da-report"], now)).toEqual({});
   });
 
   it("글자 수는 공백 포함, 이모지도 한 글자로 센다", () => {
-    const files = ["quest1", "quest2-ds"];
-    expect(submitProblems(draft({ motivation: "가 ".repeat(100) }), files, now)).toEqual({});
-    expect(submitProblems(draft({ motivation: "😀".repeat(200) }), files, now)).toEqual({});
-    expect(submitProblems(draft({ motivation: "가".repeat(201) }), files, now).motivation).toContain("201자");
+    expect(submitProblems(draft({ motivation: "가 ".repeat(100) }), now)).toEqual({});
+    expect(submitProblems(draft({ motivation: "😀".repeat(200) }), now)).toEqual({});
+    expect(submitProblems(draft({ motivation: "가".repeat(201) }), now).motivation).toContain("201자");
     // 추가 사항은 분량 제한이 없다
-    expect(submitProblems(draft({ courses: "가".repeat(20_000) }), files, now)).toEqual({});
+    expect(submitProblems(draft({ courses: "가".repeat(20_000) }), now)).toEqual({});
   });
 
   it("빠진 칸과 잘못된 값을 칸마다 알린다", () => {
-    expect(Object.keys(submitProblems({} as Draft, [], now))).toEqual(
-      expect.arrayContaining(["track", "name", "birthdate", "phone", "motivation", "project", "passion", "consent"]),
+    expect(Object.keys(submitProblems({} as Draft, now)).sort()).toEqual(
+      ["track", "name", "gender", "birthdate", "phone", "admissionYear", "completedSemesters", "remainingSemesters", "major", "source", "consent", "noticeConfirmed"].sort(),
     );
-    const files = ["quest1", "quest2-ds"];
-    expect(Object.keys(submitProblems(draft({ birthdate: "2003-02-30" }), files, now))).toEqual(["birthdate"]);
+    // 추가 사항·자기소개서·퀘스트·면접은 비워도 된다
+    expect(submitProblems(draft({ motivation: undefined, project: "", passion: " ", interviewInPerson: undefined }), now)).toEqual({});
+    expect(Object.keys(submitProblems(draft({ birthdate: "2003-02-30" }), now))).toEqual(["birthdate"]);
     for (const phone of ["1234", "01012345678", "010 1234 5678", "011-1234-5678", "010-123-4567", "010-1234-56789"])
-      expect(submitProblems(draft({ phone }), files, now)).toEqual({ phone: "010-1234-5678 형식으로 입력해 주세요." });
-    expect(submitProblems(draft({ consent: "no" }), files, now)).toEqual({ consent: "개인정보 수집·이용에 동의해야 지원할 수 있어요." });
-    expect(Object.keys(submitProblems(draft({ consent: undefined }), files, now))).toEqual(["consent"]);
-    for (const gender of ["여성", "남성"]) expect(submitProblems(draft({ gender }), files, now)).toEqual({});
-    expect(Object.keys(submitProblems(draft({ gender: "기타·응답하지 않음" }), files, now))).toEqual(["gender"]);
-    expect(Object.keys(submitProblems(draft({ admissionYear: "22" }), files, now))).toEqual(["admissionYear"]);
+      expect(submitProblems(draft({ phone }), now)).toEqual({ phone: "010-1234-5678 형식으로 입력해 주세요." });
+    expect(submitProblems(draft({ consent: "no" }), now)).toEqual({ consent: "개인정보 수집·이용에 동의해야 지원할 수 있어요." });
+    expect(Object.keys(submitProblems(draft({ consent: undefined }), now))).toEqual(["consent"]);
+    for (const gender of ["여성", "남성"]) expect(submitProblems(draft({ gender }), now)).toEqual({});
+    expect(Object.keys(submitProblems(draft({ gender: "기타·응답하지 않음" }), now))).toEqual(["gender"]);
+    expect(Object.keys(submitProblems(draft({ admissionYear: "22" }), now))).toEqual(["admissionYear"]);
   });
 
-  it("2페이지: 경로·대면 면접·유의 사항은 꼭, 불가능 시간은 없어도 된다", () => {
-    const files = ["quest1", "quest2-ds"];
-    const keys = (patch: Partial<Draft>) => Object.keys(submitProblems(draft(patch), files, now));
-    expect(keys({ source: undefined, interviewInPerson: undefined, noticeConfirmed: undefined })).toEqual(["source", "interviewInPerson", "noticeConfirmed"]);
+  it("2페이지: 경로와 유의 사항은 꼭, 면접은 없어도 된다", () => {
+    const keys = (patch: Partial<Draft>) => Object.keys(submitProblems(draft(patch), now));
+    expect(keys({ source: undefined, interviewInPerson: undefined, noticeConfirmed: undefined })).toEqual(["source", "noticeConfirmed"]);
     // 2페이지 "제출"은 유의 사항만 빼고 모두 본다
-    expect(Object.keys(checkProblems(draft({ source: undefined, noticeConfirmed: undefined }), files))).toEqual(["source"]);
-    expect(checkProblems(draft({ noticeConfirmed: undefined }), files)).toEqual({});
+    expect(Object.keys(checkProblems(draft({ source: undefined, noticeConfirmed: undefined })))).toEqual(["source"]);
+    expect(checkProblems(draft({ noticeConfirmed: undefined }))).toEqual({});
     expect(keys({ source: "없는 경로" })).toEqual(["source"]);
     expect(keys({ source: "기타", sourceOther: " " })).toEqual(["source"]);
     expect(keys({ source: "기타", sourceOther: "가".repeat(101) })).toEqual(["source"]);
@@ -103,6 +98,13 @@ describe("온라인 지원서", () => {
     const start = (value: string) => autoSchedule({ days, pool: {}, members, applicants: [{ ...applicant, availability: availabilityOf(value) }] }).assigned[0]?.start;
     expect(start("")).toBe("2027-03-06T10:00");
     expect(start("day1 10:00,day1 11:20")).toBe("2027-03-06T12:00");
+  });
+
+  it("확인 메일에 받은 파일과 올리지 않은 파일을 적는다", () => {
+    const file = (slot: string) => ({ slot, name: `${slot}.ipynb`, size: 2048 });
+    expect(receiptFiles("DS", [file("quest1"), file("quest2-ds")])).toEqual({ missing: [], lines: ["받은 파일:", "- Quest 1 코드: quest1.ipynb (2KB)", "- Quest 2 코드: quest2-ds.ipynb (2KB)"] });
+    expect(receiptFiles("DA", [file("quest1")]).lines.at(-1)).toBe("올리지 않은 파일: Quest 2 코드, Quest 2 답안");
+    expect(receiptFiles("DS", []).lines).toEqual(["받은 파일: 없음", "올리지 않은 파일: Quest 1 코드, Quest 2 코드"]);
   });
 
   it("깨진 파일은 받지 않는다", () => {

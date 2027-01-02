@@ -116,21 +116,21 @@
         "id": "motivation",
         "label": "Growth Hackers에 지원하게 된 동기 및 목적을 작성해 주세요.",
         "type": "textarea",
-        "required": true,
+        "required": false,
         "max": 200
       },
       {
         "id": "project",
         "label": "수업이나 대외활동, 인턴 등을 통해 데이터 분석/비즈니스 관련하여 진행하였던 프로젝트 중 가장 인상 깊었던 경험에 대해서 적어주세요. 자신이 수행했던 역할은 무엇이었는지, 어떤 문제를 마주했고 이를 어떻게 극복하였는지 상세히 적어주세요. 해당 주제 관련 프로젝트 경험이 없다면 다른 주제의 프로젝트나 팀 프로젝트 등에 대해 적으면 됩니다.",
         "type": "textarea",
-        "required": true,
+        "required": false,
         "max": 500
       },
       {
         "id": "passion",
         "label": "2번 답변을 제외하고, 다양한 분야의 경험 중 본인이 지금까지 가장 열정을 가지고 몰두했던 일을 한 가지만 작성해 주세요. 해당 활동으로 어떤 성장을 이룰 수 있었는지도 작성해 주세요.",
         "type": "textarea",
-        "required": true,
+        "required": false,
         "max": 500
       }
     ],
@@ -331,13 +331,11 @@
     }
     if (draft.admissionYear && !out.admissionYear && !/^(19[5-9]\d|20\d\d)$/.test(draft.admissionYear.trim())) out.admissionYear = "네 자리 연도로 입력해 주세요.";
     if (draft.phone && draft.phone.trim() && !/^010-\d{4}-\d{4}$/.test(draft.phone)) out.phone = "010-1234-5678 형식으로 입력해 주세요.";
-    if (draft.track) slotsFor(draft.track).forEach(function (slot) { if (!form.files.some(function (f) { return f.slot === slot.id; })) out[slot.id] = "파일을 올려 주세요."; });
     if (draft.consent !== "yes") out.consent = draft.consent === "no" ? "개인정보 수집·이용에 동의해야 지원할 수 있어요." : "동의 여부를 골라 주세요.";
     var second = SPEC.questions, other = (draft.sourceOther || "").trim(), times = second.interviewUnavailable;
     if (second.source.options.indexOf(draft.source) < 0) out.source = "하나를 골라 주세요.";
     else if (draft.source === second.source.other && !other) out.source = "어떤 경로인지 적어 주세요.";
     else if (draft.source === second.source.other && Array.from(other).length > second.source.otherMax) out.source = second.source.otherMax + "자까지 쓸 수 있어요. 지금 " + Array.from(other).length + "자예요.";
-    if (draft.interviewInPerson !== "yes") out.interviewInPerson = "확인해 주세요.";
     if ((draft.interviewUnavailable || "").split(",").some(function (t) {
       return t && !times.days.some(function (d) { return d.hours.some(function (h) { return times.parts.some(function (p) { return t === d.id + " " + h + ":" + p.start; }); }); });
     })) out.interviewUnavailable = "시간을 다시 골라 주세요.";
