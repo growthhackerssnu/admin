@@ -11,7 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, Plus, Settings, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Settings, Trash2, X } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -303,6 +303,7 @@ export default function AttendancePage() {
           <RecordCalendar
             records={data.records}
             quarter={data.quarter}
+            personOf={personOf}
             onAdd={canEdit ? setAddingOn : undefined}
             onOpen={setOpenRecord}
           />
@@ -718,9 +719,11 @@ export function calendarLabel(record: Pick<AttendanceRecord, "type" | "excuse">)
 function RecordCalendar({
   records,
   quarter,
+  personOf,
   onAdd,
   onOpen,
 }: {
+  personOf: Map<string, AttendanceData["roster"][number]>;
   records: AttendanceRecord[];
   quarter: AttendanceData["quarter"];
   // 날짜를 우클릭·두 번 클릭하면 그날 기록 추가(편집 권한자만).
@@ -737,9 +740,14 @@ function RecordCalendar({
     const [y, mo] = m.split("-").map(Number) as [number, number];
     m = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7);
   }
+  const [monthPick, setMonthPick] = useState<string | null>(null);
+  const now = today().slice(0, 7);
+  const shown = monthPick && months.includes(monthPick) ? monthPick : months.includes(now) ? now : months.at(-1)!;
+  const at = months.indexOf(shown);
   return (
     <div className="att-calendar">
-      {months.map((month) => {
+      {/* 한 번에 한 달만. 처음에는 오늘이 든 달(지난 쿼터면 마지막 달). */}
+      {[shown].map((month) => {
         const [y, mo] = month.split("-").map(Number) as [number, number];
         const first = new Date(Date.UTC(y, mo - 1, 1)).getUTCDay();
         const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
@@ -749,9 +757,13 @@ function RecordCalendar({
         ];
         return (
           <section key={month} className="att-calendar__month" aria-label={`${y}년 ${mo}월`}>
-            <h3>
-              {y}년 {mo}월
-            </h3>
+            <div className="att-calendar__head">
+              <h3>
+                {y}년 {mo}월
+              </h3>
+              <HeaderIconButton icon={ChevronLeft} label="이전 달" disabled={at <= 0} onClick={() => setMonthPick(months[at - 1]!)} />
+              <HeaderIconButton icon={ChevronRight} label="다음 달" disabled={at >= months.length - 1} onClick={() => setMonthPick(months[at + 1]!)} />
+            </div>
             <div className="att-calendar__grid">
               {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
                 <span key={day} className="att-calendar__dow">
@@ -792,7 +804,8 @@ function RecordCalendar({
                         onClick={() => onOpen(record)}
                         onDoubleClick={(event) => event.stopPropagation()}
                       >
-                        {record.name} {calendarLabel(record)}
+                        <RoundAvatar src={record.email ? personOf.get(record.email)?.photo : undefined} size={16} name={record.name} />
+                        <span>{record.name} {calendarLabel(record)}</span>
                       </button>
                     ))}
                   </div>

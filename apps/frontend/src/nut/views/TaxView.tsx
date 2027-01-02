@@ -2,7 +2,7 @@ import { LoadingScreen } from "@/lib/LoadingScreen";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { createPortal } from "react-dom";
 import { LiveNumber } from "@/components/ui/live-number";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, Download } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { claimApi, fetchTax, ledgerApi, saveTaxInput } from "../api";
@@ -265,16 +266,15 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
         <section className="nut-panel" aria-labelledby="balance">
           <header className="nut-panel__head">
             <div>
-              <h2 id="balance">표준재무상태표 ({tax.range.end} 기준)</h2>
+              <h2 id="balance">표준재무상태표</h2>
             </div>
-            <Button
-              size="small"
+            <HeaderIconButton
+              icon={Download}
+              label="세무사 전달용 엑셀"
               onClick={() =>
                 downloadXlsx(`법인세_세무사전달_${tax.fiscalYear}.xlsx`, corporateWorkbook(tax))
               }
-            >
-              세무사 전달용 엑셀
-            </Button>
+            />
           </header>
           <dl className="nut-tax__lines">
             {bs.lines.map((line) => (
@@ -325,11 +325,11 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <dd><LiveNumber>{money(is.operating)}</LiveNumber></dd>
             </div>
             <div>
-              <dt>법인세비용 (법인세 + 지방소득세)</dt>
+              <dt>법인세비용</dt>
               <dd><LiveNumber>{money(is.corporateTax)}</LiveNumber></dd>
             </div>
             <div className="nut-tax__sub">
-              <dt>당기순손익 (재무상태표 381, 결손금처리계산서와 같음)</dt>
+              <dt>당기순손익</dt>
               <dd><LiveNumber>{money(is.netIncome)}</LiveNumber></dd>
             </div>
           </dl>
@@ -340,13 +340,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             <div>
               <h2 id="corporate">법인세 계산</h2>
               <p className="nut-panel__sub">
-                세율{" "}
-                {c.rates.map((rate) => `${Math.round(rate * 100)}%`).join(" · ")}{" "}
-                (
-                {c.newRates
-                  ? "2026년 이후 시작한 사업연도"
-                  : "2025년 이전 시작한 사업연도"}
-                )
+                세율 {c.rates.map((rate) => `${Math.round(rate * 100)}%`).join(" · ")}
               </p>
             </div>
             <strong className="nut-tax__total"><LiveNumber>{money(c.total)}</LiveNumber></strong>
@@ -369,7 +363,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               </div>
             )}
             <div className="nut-tax__detail">
-              <dt>− 매출 부가세 (수익 아님)</dt>
+              <dt>− 매출 부가세</dt>
               <dd><LiveNumber>{money(c.outputVat)}</LiveNumber></dd>
             </div>
             <div>
@@ -377,11 +371,11 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <dd><LiveNumber>{money(tax.totals.deductibleExpenses)}</LiveNumber></dd>
             </div>
             <div className="nut-tax__detail">
-              <dt>+ 공제받는 매입세액 (비용 아님)</dt>
+              <dt>+ 공제받는 매입세액</dt>
               <dd><LiveNumber>{money(c.inputVat)}</LiveNumber></dd>
             </div>
             <div className="nut-tax__sub">
-              <dt>소득 (결손이면 0)</dt>
+              <dt>소득</dt>
               <dd><LiveNumber>{money(c.businessIncome)}</LiveNumber></dd>
             </div>
             {c.lossIn > 0 && (
@@ -408,7 +402,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <dd><LiveNumber>{money(c.tax)}</LiveNumber></dd>
             </div>
             <div>
-              <dt>지방소득세 (법인세의 10%, 따로 신고)</dt>
+              <dt>지방소득세</dt>
               <dd><LiveNumber>{money(c.local)}</LiveNumber></dd>
             </div>
           </dl>
@@ -417,13 +411,14 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
         <section className="nut-panel" aria-labelledby="classes">
           <header className="nut-panel__head">
             <div>
-              <h2 id="classes">분류 확인 (구분경리)</h2>
+              <h2 id="classes">분류 확인</h2>
               <p className="nut-panel__sub">
                 <LiveNumber value={tax.entries.length} unit="건" />
               </p>
             </div>
-            <Button
-              size="small"
+            <HeaderIconButton
+              icon={Download}
+              label="거래 CSV"
               onClick={() =>
                 downloadCsv(`법인세_거래_${tax.fiscalYear}.csv`, [
                   ["날짜", "구분", "항목", "내용", "금액", "세금 분류", "결제 수단", "선수금"],
@@ -443,9 +438,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                   ]),
                 ])
               }
-            >
-              CSV 내려받기
-            </Button>
+            />
           </header>
           <div className="nut-toolbar">
             <Segments
@@ -609,21 +602,13 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
           <header className="nut-panel__head">
             <div>
               <h2 id="vat">{vatLabel(period.key)} 부가세 계산</h2>
-              <p className="nut-panel__sub">
-                {dotted(period.start)} – {dotted(period.end)} · 확정신고{" "}
-                {dotted(period.due)}
-                {period.prelim &&
-                  (period.prelim.notice
-                    ? <> · 직전 과세기간 공급가액 <LiveNumber>{money(period.prelim.prevSupply)}</LiveNumber> (1.5억 미만) → 예정고지 대상, {dotted(period.prelim.due)}까지 고지서 납부</>
-                    : <> · 직전 과세기간 공급가액 <LiveNumber>{money(period.prelim.prevSupply)}</LiveNumber> → {dotted(period.prelim.end)}까지분 예정신고 {dotted(period.prelim.due)}</>)}
-              </p>
             </div>
-            <Button size="small" onClick={vatDoc}>
-              신고서 요약·합계표 (엑셀)
-            </Button>
-            <strong className="nut-tax__total">
-              <LiveNumber>{money(Math.abs(period.payable))}</LiveNumber>
-            </strong>
+            <div className="flex items-center gap-2">
+              <strong className="nut-tax__total">
+                <LiveNumber>{money(Math.abs(period.payable))}</LiveNumber>
+              </strong>
+              <HeaderIconButton icon={Download} label="신고 자료 엑셀" onClick={vatDoc} />
+            </div>
           </header>
           <dl className="nut-tax__lines">
             <div>
@@ -651,7 +636,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
             {period.contracts.lines.length > 0 && (
               <div className="nut-tax__detail">
                 <dt>
-                  프로젝트 금액 기준 (입금일, 없으면 입금 반기 말 = 공급시기)
+                  프로젝트 금액 기준
                   <small>
                     {period.contracts.lines
                       .map((line) => `${shortDate(line.date)} ${line.name} ${money(line.supply)}`)
@@ -709,7 +694,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
         <section className="nut-panel" aria-labelledby="vat-sales">
           <header className="nut-panel__head">
             <div>
-              <h2 id="vat-sales">매출 — 세금계산서 발급 확인</h2>
+              <h2 id="vat-sales">매출 세금계산서</h2>
               <p className="nut-panel__sub">
                 <LiveNumber value={period.salesRows.length} unit="건" /> ·{" "}
                 <LiveNumber>{money(sum(period.salesRows))}</LiveNumber>
@@ -739,13 +724,6 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                 <LiveNumber value={period.expenseRows.length} unit="건" />
               </p>
             </div>
-            <Button
-              size="small"
-              disabled={!period.salesRows.length && !period.expenseRows.length}
-              onClick={() => vatDoc()}
-            >
-              엑셀 내려받기
-            </Button>
           </header>
           <div className="nut-toolbar">
             <Segments
@@ -810,11 +788,8 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
 
         <section className="nut-panel" aria-labelledby="wh-semiannual">
           <header className="nut-panel__head">
-            <div>
-              <h2 id="wh-semiannual">반기별 납부</h2>
-            </div>
-            <label className="nut-tax__toggle">
-              반기별 납부 승인
+            <h2 id="wh-semiannual">반기별 납부 승인</h2>
+            <label className="nut-tax__toggle" aria-labelledby="wh-semiannual">
               <Switch
                 size="sm"
                 checked={w.semiannual}
@@ -835,10 +810,13 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
               <section key={row.month} className="nut-panel nut-vat">
                 <div className="nut-vat__head">
                   <strong>{monthLabel(row.month)} 지급분</strong>
-                  <span>
-                    신고·납부 {shortDate(row.due)}
-                    {paid && ` (${dDayLabel(row.due, today())})`}
-                  </span>
+                  {paid && (
+                    <HeaderIconButton
+                      icon={Download}
+                      label="신고 자료 엑셀"
+                      onClick={() => downloadXlsx(`원천세_${row.month}_신고자료.xlsx`, withholdingWorkbook(row, w.semiannual))}
+                    />
+                  )}
                 </div>
                 <dl className="nut-tax__lines">
                   {/* 사업소득 지급액은 회계 내역의 용역비 지급에서 계산한다(세전으로 되돌린 값). 학회는 기타소득을 주지 않는다. */}
@@ -872,18 +850,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
                     </div>
                   )}
                 </dl>
-                {paid ? (
-                  <Button
-                    size="small"
-                    onClick={() =>
-                      downloadXlsx(`원천세_${row.month}_신고자료.xlsx`, withholdingWorkbook(row, w.semiannual))
-                    }
-                  >
-                    이행상황신고서·간이지급명세서 초안 (엑셀)
-                  </Button>
-                ) : (
-                  <p className="nut-hint">지급이 없으면 신고할 것이 없어요.</p>
-                )}
+                {!paid && <p className="nut-hint">지급이 없으면 신고할 것이 없어요.</p>}
               </section>
             );
           })}
@@ -892,7 +859,7 @@ export default function TaxView({ kind }: { kind: TaxKind }) {
         <section className="nut-panel" aria-labelledby="wh-statements">
           <header className="nut-panel__head">
             <div>
-              <h2 id="wh-statements">지급명세서 (지급한 해 기준)</h2>
+              <h2 id="wh-statements">지급명세서</h2>
             </div>
           </header>
           <dl className="nut-tax__lines">

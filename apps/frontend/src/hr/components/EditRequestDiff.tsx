@@ -1,4 +1,4 @@
-import { TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { EditRequest } from "../lib/api";
 import { RoundAvatar } from "@/components/ui/person-avatar";
@@ -29,7 +29,7 @@ export function EditRequestDiff({
     <div className="stack">
       {newOptionEntries.length > 0 && (
         <Alert variant="warning">
-          <TriangleAlertIcon />
+          <CircleAlertIcon />
           <AlertTitle>승인하면 Notion에 새 옵션이 만들어져요</AlertTitle>
           <AlertDescription>
             {newOptionEntries.map(([label, values]) => `${label}: ${values.join(", ")}`).join(" / ")}
@@ -56,7 +56,6 @@ export function EditRequestDiff({
       )}
       {structuredEntries.length > 0 && (
         <div>
-          <strong>구조화 필드</strong>
           <ul className="diff-field-list">
             {structuredEntries.map(([key, entry]) => (
               <li key={key}>

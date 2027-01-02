@@ -6,8 +6,22 @@ import "../listup/review/crm.css";
 import "./sales.css";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  ArrowRight, ArrowUpRight, BellPlus, BellRing, CalendarDays, ChevronDown, CircleX, ExternalLink, Mail, MessageSquareText, NotebookPen,
-  Pencil, Phone, PhoneCall, Search, Send, Trash2, UserRound, type LucideIcon,
+  ArrowRight,
+  ExternalLink,
+  Bell,
+  CalendarDays,
+  ChevronDown,
+  CircleX,
+  Mail,
+  MessageSquareText,
+  NotebookPen,
+  Pencil,
+  Phone,
+  Search,
+  Send,
+  Trash2,
+  UserRound,
+  type LucideIcon,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -198,7 +212,7 @@ export function SalesDeal() {
                   {engagement.notionUrl && (
                     <HeaderIconButton icon={ExternalLink} label="노션에서 열기" onClick={() => window.open(engagement.notionUrl!, "_blank", "noopener,noreferrer")} />
                   )}
-                  {!recontactSet && <HeaderIconButton icon={BellPlus} label="재연락 알림" onClick={() => setDialog("recontact")} />}
+                  {!recontactSet && <HeaderIconButton icon={Bell} label="재연락 알림" onClick={() => setDialog("recontact")} />}
                   {column !== "lost" && <HeaderIconButton danger icon={CircleX} label="무산 처리" onClick={() => setDialog("lost")} />}
                   {/* 실수로 만든 컨택(기록·노션 행 없음)은 무산 대신 지운다. */}
                   {!engagement.notionUrl && engagement.source !== "outbound_bot" && activities.every((a) => a.type === "stage_change") && (
@@ -269,7 +283,7 @@ export function SalesDeal() {
                     <h2>타임라인</h2>
                     <div className="sales-head-actions">
                       <HeaderIconButton icon={NotebookPen} label="메모" onClick={() => setDialog("note")} />
-                      <HeaderIconButton icon={PhoneCall} label="통화·메일 기록" onClick={() => setDialog("log")} />
+                      <HeaderIconButton icon={Phone} label="통화·메일 기록" onClick={() => setDialog("log")} />
                     </div>
                   </div>
                   {engagement.latestStatus && <TimelineItem icon={MessageSquareText} title="최근 상태" body={engagement.latestStatus} />}
@@ -310,7 +324,7 @@ export function SalesDeal() {
                   {contact?.email && <InfoRow icon={Mail} label="메일"><a href={`mailto:${contact.email}`}>{contact.email}</a></InfoRow>}
                   {contact?.phone && <InfoRow icon={Phone} label="전화"><a href={`tel:${contact.phone}`}>{contact.phone}</a></InfoRow>}
                   {recontactSet && (
-                    <InfoRow icon={BellRing} label="재연락" onClick={() => setDialog("recontact")}>{shortDay(engagement.recontactOn!)}</InfoRow>
+                    <InfoRow icon={Bell} label="재연락" onClick={() => setDialog("recontact")}>{shortDay(engagement.recontactOn!)}</InfoRow>
                   )}
                   {column === "lost" && (
                     <InfoRow icon={CircleX} label="무산 사유">{engagement.lostReason ? lostReasonLabels[engagement.lostReason as LostReason] : "미기록"}</InfoRow>
@@ -454,7 +468,7 @@ function TimelineItem({ icon: Icon, tone, title, body, people, href, onClick }: 
     <>
       <Icon className="sales-tl-icon" data-tone={tone} aria-hidden />
       <span className="sales-tl-text">
-        <strong>{title}{href && <ArrowUpRight aria-label="메일함에서 열기" />}</strong>
+        <strong>{title}{href && <ExternalLink aria-label="메일함에서 열기" />}</strong>
         {body && <span>{body}</span>}
         {people && <span className="sales-tl-people">{people}</span>}
       </span>

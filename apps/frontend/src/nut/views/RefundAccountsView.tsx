@@ -1,6 +1,6 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
-import { Pencil, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
@@ -103,7 +103,7 @@ export default function RefundAccountsView() {
       <div className="nut-toolbar">
         <SearchInput
           className="nut-toolbar__search"
-          placeholder="이름, 기수, 이메일로 찾기"
+          placeholder="검색"
           value={query}
           onChange={setQuery}
         />
@@ -148,7 +148,6 @@ export default function RefundAccountsView() {
                   <thead>
                     <tr>
                       <th scope="col">이름</th>
-                      <th scope="col">기수</th>
                       <th scope="col">Slack 이메일</th>
                       <th scope="col">환급 계좌</th>
                       <th scope="col">
@@ -204,7 +203,6 @@ function PlaceholderRow({
       <th scope="row">
         <PersonLink avatar name={placeholder.name} cohort={cohort} />
       </th>
-      <td>{cohort ?? "−"}</td>
       <td className="nut-accounts__email">
         {placeholder.email ?? <span className="nut-hint">이메일 없음</span>}
       </td>
@@ -219,56 +217,48 @@ function PlaceholderRow({
         />
       </td>
       <td className="nut-accounts__actions">
-        <Button size="small" disabled={!value.trim()} onClick={onSave}>
-          저장
-        </Button>
+        {value.trim() && (
+          <Button size="small" onClick={onSave}>
+            저장
+          </Button>
+        )}
       </td>
     </tr>
   );
 }
 
 function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: string[] }) {
-  const { data, run } = useNut();
   const [editing, setEditing] = useState(false);
   if (editing)
     return (
       <tr>
-        <td colSpan={5}>
+        <td colSpan={4}>
           <AccountForm account={account} cohorts={cohorts} onDone={() => setEditing(false)} />
         </td>
       </tr>
     );
+  // 줄을 누르면 고치는 칸이 열리고 삭제는 그 안에 있다. 이름 링크·복사 버튼은 제 일을 한다.
+  const open = () => setEditing(true);
   return (
-    <tr>
+    <tr
+      className="nut-accounts__row"
+      tabIndex={0}
+      aria-label={`${account.name} 계좌 수정`}
+      onClick={(event) => {
+        if (!(event.target as HTMLElement).closest("a, button")) open();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.target === event.currentTarget) open();
+      }}
+    >
       <th scope="row">
         <PersonLink avatar name={account.name} cohort={account.cohort} personId={account.personId} photo={account.photo} />
       </th>
-      <td>{account.cohort ?? "−"}</td>
       <td className="nut-accounts__email">
         {account.email ?? <span className="nut-hint">이메일 없음</span>}
       </td>
       <td className="nut-accounts__bank"><CopyAccount account={account.bankAccount} /></td>
-      <td className="nut-accounts__actions">
-        <Button
-          type="text"
-          size="small"
-          aria-label={`${account.name} 계좌 수정`}
-          title="수정"
-          icon={<Pencil size={14} aria-hidden />}
-          onClick={() => setEditing(true)}
-        />
-        <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
-          title={`${account.name} 계좌를 삭제할까요?`}
-          onConfirm={() =>
-            void run(
-              () => refundApi.remove(data.period.id, account.id),
-              `${account.name} 계좌를 삭제했어요.`,
-            )
-          }
-        >
-          <Button type="text" size="small" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-        </ConfirmDialog>
-      </td>
+      <td className="nut-accounts__actions" />
     </tr>
   );
 }

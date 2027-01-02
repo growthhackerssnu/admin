@@ -1,4 +1,6 @@
 .pr-editor { display: flex; flex-direction: column; gap: var(--ds-space-4, 16px); }
+/* 제목과 탭 사이는 모든 화면이 같다(layout.css). */
+.app-shell-content .pr-editor > .page-header { margin-bottom: calc(var(--layout-group-gap) - var(--ds-space-4, 16px)); }
 /* 탭(페이지 · 프로젝트 · 공지 · FAQ · 내려받기 파일). 페이지 미리보기는 다른 탭일 때 숨기기만 한다(고친 내용·스크롤 유지). */
 .pr-editor__tab { min-width: 0; }
 .pr-editor__preview-wrap[hidden] { display: none; }
@@ -48,7 +50,7 @@
   .pr-editor__stage { height: 70vh; }
 }
 
-.pr-projects { margin: 8px 0; background: var(--background); }
+.pr-projects { margin: 0; }
 .pr-list__tools > span:empty { margin-right: auto; }
 
 .app-shell-content > main.pr-viewer { max-width: none; display: flex; flex-direction: column; gap: 12px; }
@@ -236,3 +238,14 @@
     position: static;
   }
 }
+
+/* 승인 화면(/pr/publish): 탭·필터·목록 사이를 띄우고, 요청을 펼치면 오른쪽 위에 편집·반려·승인 아이콘. */
+.pr-editor [data-slot="tabs-content"] { padding-top: var(--ds-space-4); }
+.pr-editor .filters { margin: 0 0 var(--ds-space-5); }
+.pr-request-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-4); min-height: 36px; }
+.pr-request-bar > strong { min-width: 0; font-size: var(--ds-type-body-1); }
+.app-shell-layout .pr-publish .pr-request-bar h3 { margin: 0; }
+.pr-request-bar__tools { display: flex; align-items: center; gap: var(--ds-space-2); margin-left: auto; }
+.pr-projects [data-slot="accordion-content"] > div { padding: var(--ds-space-2) 0 var(--ds-space-8) 32px; }
+@media (max-width: 640px) { .pr-projects [data-slot="accordion-content"] > div { padding-left: 0; } }
+.pr-projects .pr-group { gap: var(--ds-space-5); }

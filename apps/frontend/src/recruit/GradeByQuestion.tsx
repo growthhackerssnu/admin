@@ -1,7 +1,7 @@
 import { TrackTag } from "@/components/ui/track-tag";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, TriangleAlertIcon } from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, CircleAlertIcon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -150,7 +150,7 @@ export function MyQuestions({ board, token, onSaved }: { board: RecruitBoard; to
                       <div className="ai-reason" title={row.ai.items[criterion.id]!.evidence}>
                         {row.ai.flags.length > 0 && (
                           <span className="ai-flag" title={row.ai.flags.join("\n")}>
-                            <TriangleAlertIcon className="ai-flag__icon" aria-label="AI 주의" />{" "}
+                            <CircleAlertIcon className="ai-flag__icon" aria-label="AI 주의" />{" "}
                           </span>
                         )}
                         {row.ai.items[criterion.id]!.reason}
@@ -353,7 +353,7 @@ function FocusReview({
                   {row.ai.items[criterion.id]!.evidence && <blockquote>{row.ai.items[criterion.id]!.evidence}</blockquote>}
                   {row.ai.flags.map((f) => (
                     <p key={f} className="ai-flag">
-                      <TriangleAlertIcon className="ai-flag__icon" aria-hidden /> {f}
+                      <CircleAlertIcon className="ai-flag__icon" aria-hidden /> {f}
                     </p>
                   ))}
                 </div>

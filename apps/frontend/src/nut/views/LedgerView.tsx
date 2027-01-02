@@ -1,10 +1,11 @@
 import { LiveNumber } from "@/components/ui/live-number";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Plus, FileText, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { loadDirectory } from "@/lib/PersonLink";
 import { PersonSelect, type PersonOption } from "@/components/ui/person-select";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Input } from "@/components/ui/input";
 import { ledgerApi, type LedgerInput } from "../api";
 import {
@@ -53,13 +54,15 @@ function emptyDraft(date: string): Draft {
   };
 }
 
-// 거래 내역: 가계부처럼 날짜별로 묶어서 보여주고, 맨 위에서 바로 기록한다.
+// 거래 내역: 가계부처럼 날짜별로 묶어서 보여주고, 찾기 줄의 +로 기록한다.
 export default function LedgerView() {
   const { data, run } = useNut();
   const canEdit = data.viewer.canEdit;
   const [draft, setDraft] = useState<Draft>(() =>
     emptyDraft(today()),
   );
+  // 기록 칸은 +를 눌렀을 때만 편다(늘 떠 있으면 바로 아래 찾기 줄과 헷갈린다).
+  const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -229,7 +232,75 @@ export default function LedgerView() {
 
   return (
     <div className="nut-ledger">
-      {canEdit && (
+      <div className="nut-toolbar">
+        <SearchInput
+          className="nut-toolbar__search"
+          placeholder="검색"
+          value={query}
+          onChange={setQuery}
+        />
+        <Choice<typeof type>
+          value={type}
+          options={[
+            { value: "all", label: "전체" },
+            { value: "expense", label: "지출" },
+            { value: "income", label: "수입" },
+          ]}
+          onChange={setType}
+        />
+        <PlainSelect
+          className="nut-toolbar__select"
+          aria-label="달"
+          placeholder="모든 달"
+          value={month === null ? undefined : String(month)}
+          options={months.map((value) => ({ value: String(value), label: `${value}월` }))}
+          onChange={(value) => setMonth(Number(value))}
+          onClear={() => setMonth(null)}
+        />
+        <LabelSelect
+          className="nut-toolbar__select nut-toolbar__select--wide"
+          aria-label="항목"
+          placeholder="모든 항목"
+          value={nodeScope ? `node:${node}` : incomePick ? "node:income" : (category ?? undefined)}
+          options={[
+            ...(nodeScope ? [{ value: `node:${node}`, label: nodeScope.name }] : []),
+            ...(incomePick ? [{ value: "node:income", label: incomePick.label }] : []),
+            ...[...new Set(data.ledger.map((entry) => entry.bucket))]
+              .filter((value) => (!nodeScope || value !== nodeScope.name) && (!incomePick || value !== incomePick.label))
+              .map((value) => ({ value, label: value })),
+          ]}
+          onChange={(value) => {
+            if (value.startsWith("node:")) return;
+            clearNode();
+            setCategory(value);
+          }}
+          onClear={() => {
+            clearNode();
+            setCategory(null);
+          }}
+        />
+        {teamOptions.length > 0 && (
+          <LabelSelect
+            aria-label="팀"
+            className="nut-toolbar__select nut-toolbar__select--wide"
+            placeholder="모든 팀"
+            value={team ?? undefined}
+            options={teamOptions}
+            onChange={setTeam}
+            onClear={() => setTeam(null)}
+          />
+        )}
+        {canEdit && (
+          <HeaderIconButton
+            icon={adding ? X : Plus}
+            label={adding ? "닫기" : "거래 기록"}
+            aria-expanded={adding}
+            onClick={() => setAdding((value) => !value)}
+          />
+        )}
+      </div>
+
+      {canEdit && adding && (
         <form
           className="nut-quick-add"
           aria-label="거래 기록"
@@ -349,66 +420,6 @@ export default function LedgerView() {
         </form>
       )}
 
-      <div className="nut-toolbar">
-        <SearchInput
-          className="nut-toolbar__search"
-          placeholder="내용, 항목, 청구인, 팀으로 찾기"
-          value={query}
-          onChange={setQuery}
-        />
-        <Choice<typeof type>
-          value={type}
-          options={[
-            { value: "all", label: "전체" },
-            { value: "expense", label: "지출" },
-            { value: "income", label: "수입" },
-          ]}
-          onChange={setType}
-        />
-        <PlainSelect
-          className="nut-toolbar__select"
-          aria-label="달"
-          placeholder="모든 달"
-          value={month === null ? undefined : String(month)}
-          options={months.map((value) => ({ value: String(value), label: `${value}월` }))}
-          onChange={(value) => setMonth(Number(value))}
-          onClear={() => setMonth(null)}
-        />
-        <LabelSelect
-          className="nut-toolbar__select nut-toolbar__select--wide"
-          aria-label="항목"
-          placeholder="모든 항목"
-          value={nodeScope ? `node:${node}` : incomePick ? "node:income" : (category ?? undefined)}
-          options={[
-            ...(nodeScope ? [{ value: `node:${node}`, label: nodeScope.name }] : []),
-            ...(incomePick ? [{ value: "node:income", label: incomePick.label }] : []),
-            ...[...new Set(data.ledger.map((entry) => entry.bucket))]
-              .filter((value) => (!nodeScope || value !== nodeScope.name) && (!incomePick || value !== incomePick.label))
-              .map((value) => ({ value, label: value })),
-          ]}
-          onChange={(value) => {
-            if (value.startsWith("node:")) return;
-            clearNode();
-            setCategory(value);
-          }}
-          onClear={() => {
-            clearNode();
-            setCategory(null);
-          }}
-        />
-        {teamOptions.length > 0 && (
-          <LabelSelect
-            aria-label="팀"
-            className="nut-toolbar__select nut-toolbar__select--wide"
-            placeholder="모든 팀"
-            value={team ?? undefined}
-            options={teamOptions}
-            onChange={setTeam}
-            onClear={() => setTeam(null)}
-          />
-        )}
-      </div>
-
       <p className="nut-summary-line" aria-live="polite">
         {filtering && <>찾은 거래 <LiveNumber value={filtered.length} unit="건" /> · </>}
         수입 <b><LiveNumber>{money(totals.income)}</LiveNumber></b> · 지출{" "}
@@ -483,7 +494,7 @@ export function LedgerDays({ entries, empty }: { entries: LedgerEntry[]; empty: 
 export function LedgerRow({ entry, canEdit, onEdit }: { entry: LedgerEntry; canEdit: boolean; onEdit: () => void }) {
   const { data } = useNut();
   return (
-    <li>
+    <li className="nut-entry-row">
       <EntryShell canEdit={canEdit} onEdit={onEdit} label={`${entry.detail} 수정`}>
         <span className="nut-entry__thumb">
           {entry.claimant ? (
@@ -558,8 +569,8 @@ function ClaimThreadLink({ claimId }: { claimId?: string }) {
   const { data } = useNut();
   const link = data.claims.find((item) => item.id === claimId)?.slackLink;
   return link ? (
-    <a className="nut-entry__link" href={link} target="_blank" rel="noreferrer">
-      Slack 스레드 (영수증)
+    <a className="nut-entry__link" href={link} target="_blank" rel="noreferrer" aria-label="Slack 스레드 (영수증)" title="Slack 스레드 (영수증)">
+      <FileText size={16} aria-hidden />
     </a>
   ) : null;
 }

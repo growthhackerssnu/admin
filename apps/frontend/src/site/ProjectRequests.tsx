@@ -6,9 +6,18 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { AppButton as Button } from "@/components/ui/app-button";
-import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
+import { Textarea } from "@/components/ui/textarea";
 import { useMemo, useState } from "react";
-import { SearchIcon } from "lucide-react";
+import { Check, CircleX, Pencil, Save, SearchIcon, X } from "lucide-react";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import {
   InputGroup,
@@ -47,7 +56,8 @@ export function ProjectRequests({
   onChanged: (request: ProjectRequest) => void;
   onApproved: (record: PublicProject) => void;
 }) {
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [rejecting, setRejecting] = useState<ProjectRequest>();
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState<string>();
   const [statusFilter, setStatusFilter] = useState<
     "all" | ProjectRequest["status"]
@@ -71,10 +81,12 @@ export function ProjectRequests({
       const done = await reviewProjectRequest(
         request.id,
         action,
-        notes[request.id]?.trim() || undefined,
+        action === "reject" ? note.trim() || undefined : undefined,
         action === "approve" ? requestVersion(request) : undefined,
       );
       onChanged(done);
+      setRejecting(undefined);
+      setNote("");
       if (action === "approve") onApproved(done.record);
       toast.success(
         action === "approve"
@@ -111,7 +123,7 @@ export function ProjectRequests({
         <InputGroup>
           <InputGroupInput
             type="search"
-            placeholder="요청자 이름 검색"
+            placeholder="검색"
             aria-label="요청자 이름 검색"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -131,7 +143,7 @@ export function ProjectRequests({
         <Accordion type="multiple" className="pr-projects">
           {shown.map((request) => (
             <AccordionItem key={request.id} value={request.id}>
-              <AccordionTrigger className="py-2">
+              <AccordionTrigger className="py-4">
                 <span className="pr-request-head">
                   {/* 기업 로고(공개 소개 썸네일) — 어느 프로젝트인지 한눈에. 없으면 자리 없이 이름만. */}
                   {request.record.thumbnailUrl && (
@@ -141,7 +153,7 @@ export function ProjectRequests({
                       alt=""
                     />
                   )}
-                  <EditRequestStatusTag status={request.status} />
+                  {statusFilter === "all" && <EditRequestStatusTag status={request.status} />}
                   {request.record.label || "(이름 없음)"}{" "}
                   <small className="pr-hint">
                     <PersonLink
@@ -163,10 +175,21 @@ export function ProjectRequests({
                   />
                 ) : (
                   <div className="pr-group">
-                    <div className="notion-body">
-                      {request.record.headline.join(" ") && (
-                        <strong>{request.record.headline.join(" ")}</strong>
+                    <div className="pr-request-bar">
+                      <strong>{request.record.headline.join(" ")}</strong>
+                      {request.status === "pending" && (
+                        <div className="pr-request-bar__tools">
+                          <HeaderIconButton icon={Pencil} label="편집" disabled={!!busy} onClick={() => setEditing(request.id)} />
+                          {canReview && (
+                            <>
+                              <HeaderIconButton danger icon={CircleX} label="반려" disabled={!!busy} onClick={() => setRejecting(request)} />
+                              <HeaderIconButton icon={Check} label="승인" disabled={!!busy} loading={busy === request.id} onClick={() => void review(request, "approve")} />
+                            </>
+                          )}
+                        </div>
                       )}
+                    </div>
+                    <div className="notion-body">
                       {request.record.thumbnailUrl && (
                         <img
                           className="pr-image-preview"
@@ -191,55 +214,6 @@ export function ProjectRequests({
                         {request.editedAt && ` · ${stamp(request.editedAt)}`}
                       </p>
                     )}
-                    {request.status === "pending" && (
-                      <>
-                        {canReview && (
-                          <Input
-                            className="h-8"
-                            placeholder="반려 사유 (선택)"
-                            value={notes[request.id] ?? ""}
-                            onChange={(e) =>
-                              setNotes({
-                                ...notes,
-                                [request.id]: e.target.value,
-                              })
-                            }
-                          />
-                        )}
-                        <div className="pr-list__tools">
-                          <span />
-                          <Button
-                            size="small"
-                            disabled={!!busy}
-                            onClick={() => setEditing(request.id)}
-                          >
-                            편집
-                          </Button>
-                          {canReview && (
-                            <>
-                              <Button
-                                size="small"
-                                danger
-                                disabled={!!busy}
-                                loading={busy === request.id}
-                                onClick={() => void review(request, "reject")}
-                              >
-                                반려
-                              </Button>
-                              <Button
-                                size="small"
-                                type="primary"
-                                disabled={!!busy}
-                                loading={busy === request.id}
-                                onClick={() => void review(request, "approve")}
-                              >
-                                승인
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </>
-                    )}
                   </div>
                 )}
               </AccordionContent>
@@ -247,6 +221,20 @@ export function ProjectRequests({
           ))}
         </Accordion>
       )}
+      <AlertDialog open={!!rejecting} onOpenChange={(open) => !open && !busy && (setRejecting(undefined), setNote(""))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{rejecting?.record.label || "이 요청"} 반려</AlertDialogTitle>
+          </AlertDialogHeader>
+          <Textarea rows={3} aria-label="반려 사유" placeholder="사유" value={note} onChange={(e) => setNote(e.target.value)} />
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={!!busy}>취소</AlertDialogCancel>
+            <Button type="primary" danger loading={!!busy} onClick={() => rejecting && void review(rejecting, "reject")}>
+              반려
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
@@ -282,19 +270,12 @@ function RequestEditor({
 
   return (
     <div className="pr-group">
-      <div className="pr-list__tools">
+      <div className="pr-request-bar">
         <span />
-        <Button size="small" disabled={saving} onClick={onClose}>
-          취소
-        </Button>
-        <Button
-          size="small"
-          type="primary"
-          loading={saving}
-          onClick={() => void save()}
-        >
-          저장
-        </Button>
+        <div className="pr-request-bar__tools">
+          <HeaderIconButton icon={X} label="취소" disabled={saving} onClick={onClose} />
+          <HeaderIconButton icon={Save} label="저장" loading={saving} onClick={() => void save()} />
+        </div>
       </div>
       <div className="project-intro-split">
         <div className="project-intro-split__write">

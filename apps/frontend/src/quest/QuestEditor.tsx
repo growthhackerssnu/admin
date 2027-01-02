@@ -3,7 +3,7 @@ import {
   BoldIcon,
   CheckIcon,
   CircleAlertIcon,
-  CloudUploadIcon,
+  UploadIcon,
   CodeIcon,
   DownloadIcon,
   HistoryIcon,
@@ -12,7 +12,6 @@ import {
   PaperclipIcon,
   TableIcon,
   Trash2,
-  TriangleAlertIcon,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -387,7 +386,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
             {canEdit && (
               <>
                 <Tip title="서비스 계정에 HR 폴더 편집 권한이 있을 때만 돼요. 없으면 내려받아 직접 올려 주세요.">
-                  <Button icon={<CloudUploadIcon size="1em" />} loading={busy === "drive"} onClick={() => void toDrive()}>
+                  <Button icon={<UploadIcon size="1em" />} loading={busy === "drive"} onClick={() => void toDrive()}>
                     {draft.driveFileId ? "드라이브 다시 올리기" : "드라이브에 올리기"}
                   </Button>
                 </Tip>
@@ -417,7 +416,7 @@ export function QuestEditor({ draft, token, canEdit, board = [], onSaved, onDele
 
         {(saveState === "conflict" || saveState === "error") && (
           <Alert variant={saveState === "conflict" ? "default" : "destructive"} className="quest-editor-alert">
-            {saveState === "conflict" ? <TriangleAlertIcon /> : <CircleAlertIcon />}
+            {saveState === "conflict" ? <CircleAlertIcon /> : <CircleAlertIcon />}
             <AlertTitle>{saveError}</AlertTitle>
             <AlertDescription>
               {saveState === "conflict" ? (

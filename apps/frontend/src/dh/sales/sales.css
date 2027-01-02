@@ -13,7 +13,8 @@
   font-size: var(--ds-type-body-2);
 }
 .sales-page a { color: var(--ds-link); }
-.sales-page .page-header { margin-bottom: 0; }
+/* 제목과 탭 사이는 모든 화면이 같다(layout.css). 이 화면의 세로 간격만큼 뺀다. */
+.app-shell-content .sales-page .page-header { margin-bottom: calc(var(--layout-group-gap) - var(--layout-field-gap)); }
 .sales-muted { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .sales-caption { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .sales-caption[data-warn] { color: var(--sales-warning); }

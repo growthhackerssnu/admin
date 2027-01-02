@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ExternalLink, ChevronDown } from "lucide-react";
 import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { LoadingScreen } from "@/lib/LoadingScreen";
@@ -76,7 +76,7 @@ export function CompanyProfile({
         {site && p?.website && (
           <a className="cp-site" href={p.website} target="_blank" rel="noreferrer" title={p.website}>
             {hostOf(p.website)}
-            <ArrowUpRight size={13} aria-hidden />
+            <ExternalLink size={13} aria-hidden />
           </a>
         )}
         {(actions || detail) && (

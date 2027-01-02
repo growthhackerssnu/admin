@@ -49,6 +49,7 @@ export function useTabIndicator(key: string, { pill = false }: { pill?: boolean 
 
     // 같은 화면 안에서 탭이 바뀌면(속성 변경) 미끄러지고, 크기가 바뀌면(글꼴·창 크기) 바로 맞춘다.
     const mo = new MutationObserver(() => place(true));
+    // 탭 이름 옆 숫자가 나중에 떠도 밑줄이 따라가게 탭 하나하나의 폭도 본다.
     mo.observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-current", "data-state", "aria-pressed", "aria-selected"] });
     // ResizeObserver는 observe하자마자 한 번 부른다 — 그때 바로 맞추면 막 시작한 미끄러짐이 끊기므로 첫 번은 건너뛴다.
     let first = true;
@@ -58,6 +59,7 @@ export function useTabIndicator(key: string, { pill = false }: { pill?: boolean 
       place(true);
     });
     ro.observe(nav);
+    for (const child of nav.children) if (child !== bar) ro.observe(child);
     return () => {
       cancelAnimationFrame(frame);
       mo.disconnect();

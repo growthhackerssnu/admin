@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
-import { Bold, Code, ImagePlus, Italic, Link2, Lock, Strikethrough, Underline } from "lucide-react";
+import { Bold, Code, ImagePlus, Italic, Link as LinkIcon, Lock, Strikethrough, Underline } from "lucide-react";
 import type { MarkType, Node, Schema } from "prosemirror-model";
 import { EditorState, Plugin, TextSelection, type Command, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView, type NodeView } from "prosemirror-view";
@@ -703,7 +703,7 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
                 else setPrompt({ kind: "link", value: "https://", at: sel.from });
               }}
             >
-              <Link2 size={15} />
+              <LinkIcon size={15} />
             </button>
           )}
         </div>

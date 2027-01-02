@@ -2,7 +2,7 @@ import { NoAccess } from "@/components/ui/no-access";
 import { LiveNumber } from "@/components/ui/live-number";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
-import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -163,7 +163,7 @@ export function AdminCosts() {
         )}
         {summary && !summary.totals.complete && (
           <Alert variant="warning" className="feedback">
-            <TriangleAlertIcon />
+            <CircleAlertIcon />
             <AlertTitle>일부 항목을 불러오지 못해 합계에서 빠졌어요.</AlertTitle>
           </Alert>
         )}

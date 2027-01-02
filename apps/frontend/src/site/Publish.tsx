@@ -1,10 +1,9 @@
 import { LoadingScreen } from "@/lib/LoadingScreen";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { useCallback, useEffect, useState } from "react";
-import { CircleAlertIcon, GlobeIcon } from "lucide-react";
+import { CircleAlertIcon, GlobeIcon, ExternalLinkIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { AppButton as Button } from "@/components/ui/app-button";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -160,8 +159,20 @@ export default function Publish() {
           <div className="pr-editor__body">
             <div className="pr-editor__form pr-group pr-publish">
               <section className="pr-list">
-                <h3>공개 대기 중인 변경</h3>
-                {!pending && <p className="pr-hint">공개할 변경이 없어요. ghsnu.com이 최신이에요.</p>}
+                <div className="pr-request-bar">
+                  <h3>공개 대기</h3>
+                  {saved.draft.pending && (
+                    <ConfirmDialog
+                      title="초안을 버리고 지금 공개된 내용으로 돌아갈까요?"
+                      okText="버리기"
+                      danger
+                      onConfirm={() => run(discardDraft, "초안을 버렸어요.")}
+                    >
+                      <HeaderIconButton danger icon={Trash2Icon} label="초안 버리기" disabled={busy} />
+                    </ConfirmDialog>
+                  )}
+                </div>
+                {!pending && <p className="pr-hint">공개할 변경이 없어요.</p>}
                 {commits.length > 0 && (
                   <>
                     <p className="pr-hint">디자인·기능 (개발)</p>
@@ -182,22 +193,11 @@ export default function Publish() {
                         <li key={line}>{line}</li>
                       ))}
                     </ul>
-
-                    <ConfirmDialog
-                      title="초안을 버리고 지금 공개된 내용으로 돌아갈까요?"
-                      okText="버리기"
-                      danger
-                      onConfirm={() => run(discardDraft, "초안을 버렸어요.")}
-                    >
-                      <Button size="small" danger disabled={busy}>
-                        초안 버리기
-                      </Button>
-                    </ConfirmDialog>
                   </>
                 )}
               </section>
               <section className="pr-list">
-                <h3>글·사진 공개 기록</h3>
+                <h3>공개 기록</h3>
                 {history.length === 0 ? (
                   <p className="pr-hint">아직 이 화면에서 공개한 적이 없어요.</p>
                 ) : (
@@ -216,9 +216,7 @@ export default function Publish() {
                             okText="되돌리기"
                             onConfirm={() => run(() => restoreSite(record.id), "그 버전으로 되돌렸어요.")}
                           >
-                            <Button size="small" type="link" disabled={busy}>
-                              되돌리기
-                            </Button>
+                            <HeaderIconButton icon={Undo2Icon} label="이 버전으로 되돌리기" disabled={busy} />
                           </ConfirmDialog>
                         )}
                       </li>
@@ -235,7 +233,7 @@ export default function Publish() {
                   value={version}
                   onValueChange={(value) => value && setVersion(value as "draft" | "live")}
                 >
-                  <ToggleGroupItem value="draft">{pending ? "공개 전" : "공개 전 = 지금"}</ToggleGroupItem>
+                  <ToggleGroupItem value="draft">공개 전</ToggleGroupItem>
                   <ToggleGroupItem value="live">지금 ghsnu.com</ToggleGroupItem>
                 </ToggleGroup>
                 <Select value={file} onValueChange={setFile}>
@@ -250,9 +248,7 @@ export default function Publish() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Button type="text" href={url} target="_blank">
-                  새 창
-                </Button>
+                <HeaderIconButton icon={ExternalLinkIcon} label="새 창" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} />
               </div>
               <iframe key={url} className="pr-editor__preview pr-publish__frame" title="홈페이지 미리보기" src={url} />
             </section>

@@ -1,3 +1,4 @@
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LoadingScreen } from "@/lib/LoadingScreen";
 import { CompanyName } from "@/components/ui/company-logo";
 import { useDhParams } from "@/dh/dhRoutes";
@@ -5,7 +6,7 @@ import { LiveNumber } from "@/components/ui/live-number";
 import { PersonName } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Download, FolderPlus, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, RefreshCw, Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ListFilter } from "@/components/ui/list-filter";
@@ -614,23 +615,30 @@ export function HistoryWorkspace({
           }
           actions={
             <div className="sales-actions">
-              {repository.crm && data && (
-                <HeaderIconButton icon={Plus} label="컨택 추가" onClick={() => setAddingDeal(true)} />
-              )}
               {data?.canManage && repository.crm && (
-                <HeaderIconButton icon={Download} label="노션에서 가져오기" loading={importingNotion} onClick={() => void importFromNotion()} />
+                <HeaderIconButton icon={RefreshCw} label="노션에서 가져오기" loading={importingNotion} onClick={() => void importFromNotion()} />
               )}
-              {data?.canManage && (
-                <HeaderIconButton
-                  icon={FolderPlus}
-                  label="협업 추가"
-                  onClick={() => {
-                    onSelect(null);
-                    setAddingProject(true);
-                    setMode("project");
-                    setProject(undefined);
-                  }}
-                />
+              {data && (repository.crm || data.canManage) && (
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <HeaderIconButton icon={Plus} label="추가" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {repository.crm && <DropdownMenuItem onSelect={() => setAddingDeal(true)}>컨택</DropdownMenuItem>}
+                    {data.canManage && (
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          onSelect(null);
+                          setAddingProject(true);
+                          setMode("project");
+                          setProject(undefined);
+                        }}
+                      >
+                        협업
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
           }

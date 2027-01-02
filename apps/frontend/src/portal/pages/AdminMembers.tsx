@@ -1,6 +1,16 @@
 import { formatStamp } from "@/lib/date";
 import { NoAccess } from "@/components/ui/no-access";
-import { ArrowDownIcon, ArrowUpIcon, Check, ChevronsUpDown, CircleAlertIcon, GraduationCapIcon, History, Trash2, TriangleAlertIcon, XIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  Check,
+  ChevronsUpDown,
+  CircleAlertIcon,
+  GraduationCapIcon,
+  History,
+  Trash2,
+  XIcon,
+} from "lucide-react";
 import { PersonLink } from "../../lib/PersonLink";
 import { PersonName } from "@/components/ui/person-avatar";
 import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
@@ -1031,7 +1041,7 @@ export function AdminMembers() {
                     ))}
                   </ul>
                   <Alert variant="warning">
-                    <TriangleAlertIcon />
+                    <CircleAlertIcon />
                     <AlertTitle className="line-clamp-none">운영팀 직책·팀원은 모두 지워져요(노션 이력은 그대로).</AlertTitle>
                     <AlertDescription>
                       Slack 팀 그룹에서도 빠지고, 홈페이지 회장단·직책이 다음 기수로 바뀌어요.
