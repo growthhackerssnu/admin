@@ -1,3 +1,4 @@
+import { companySite } from "@/dh/lib/companyLogo";
 import type { Prisma } from "@/generated/prisma";
 import { companyStage } from "@/dh/lib/humanReview/stage";
 import { resendCutoff } from "@/dh/lib/humanReview/resend";
@@ -15,7 +16,7 @@ const person = (m: Person, photo: PhotoFinder) => ({
 });
 
 export const reviewCandidateInclude = {
-  company: { select: { id: true, name: true, websiteUrl: true } },
+  company: { select: { id: true, name: true, websiteUrl: true, canonicalDomain: true } },
   reviewOwner: { select: personSelect },
   originCollectedCompany: {
     include: { item: { include: { source: { select: { id: true, name: true } } } } },
@@ -86,7 +87,7 @@ export function serializeReviewCandidate(row: ReviewCandidateRow, viewerId: stri
       id: row.company.id,
       name: row.company.name,
       summary: origin?.summary ?? null,
-      websiteUrl: row.company.websiteUrl,
+      websiteUrl: companySite(row.company),
     },
     discovery: {
       sourceId: origin?.item.source.id ?? null,

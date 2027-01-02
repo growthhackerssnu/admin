@@ -171,3 +171,6 @@
   margin: var(--layout-label-gap) 0 0;
   font-size: var(--ds-type-caption);
 }
+.crm-delete { margin-right: auto; color: var(--ds-danger-foreground); }
+/* 창 안에서는 창이 이미 상자라 폼을 다시 감싸지 않는다. */
+.crm-dialog .crm-activity-form { margin: 0; padding: 0; border: 0; background: none; }

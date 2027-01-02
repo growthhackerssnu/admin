@@ -6,7 +6,7 @@ import "../listup/review/crm.css";
 import "./sales.css";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  ArrowRight, BellPlus, BellRing, CalendarDays, CircleX, ExternalLink, Mail, MessageSquareText, NotebookPen,
+  ArrowRight, ArrowUpRight, BellPlus, BellRing, CalendarDays, ChevronDown, CircleX, ExternalLink, Mail, MessageSquareText, NotebookPen,
   Pencil, Phone, PhoneCall, Search, Send, Trash2, UserRound, type LucideIcon,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -23,6 +23,7 @@ import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonName } from "@/components/ui/person-avatar";
+import { ProjectThumbnail } from "@/projects/components/ProjectThumbnail";
 import { CompanyName } from "@/components/ui/company-logo";
 import { activityLabels, localDate, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
@@ -83,6 +84,7 @@ export function SalesDeal() {
   const [profile, setProfile] = useState<CompanyProfileData | null>();
   const [people, setPeople] = useState<{ me: Actor; members: Actor[] } | null>(null);
   const [error, setError] = useState("");
+  const [allActivities, setAllActivities] = useState(false);
   const [editingActivity, setEditingActivity] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "done" | "plan" | "note" | "log" | "template" | "lost" | "researcher" | "owner" | "recontact">(null);
   const [moveTo, setMoveTo] = useState<SalesColumn | null>(null);
@@ -117,8 +119,11 @@ export function SalesDeal() {
   useEffect(() => { void api.members().then(setPeople).catch(() => setPeople(null)); }, [api]);
 
   const engagement = crm?.engagements.find((e) => e.id === id) ?? null;
-  const photoOf = (memberId: string) => people?.members.find((m) => m.id === memberId)?.photo;
+  const photoOf = (memberId: string) => crm?.photos?.[memberId] ?? people?.members.find((m) => m.id === memberId)?.photo;
   const activities = (crm?.activities ?? []).filter((a) => a.engagementId === id);
+  const recent = [...activities].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  const shownActivities = allActivities ? recent : recent.slice(0, RECENT);
+  const editing = activities.find((a) => a.id === editingActivity) ?? null;
   const deal = board?.deals.find((d) => d.id === id) ?? null;
   const now = Date.now();
   const meetings = activities.filter((a) => a.type === "meeting").map((a) => a.occurredAt).sort();
@@ -130,7 +135,7 @@ export function SalesDeal() {
   const lastTouch = deal?.lastTouchAt ?? engagement?.startedAt;
   const recontactSet = Boolean(engagement?.recontactOn && engagement.recontactOn >= localDate());
   const website = profile?.website ?? crm?.company.websiteUrl ?? null;
-  const companyDomain = crm?.company.websiteUrl ?? profile?.website ?? crm?.company.emailDomains?.[0];
+  const companyDomain = crm?.company.domain ?? website;
   const suggestion = deal?.suggestion ?? board?.moveDefaults[column] ?? { action: "", dueDate: addDays(today, 4) };
 
   // 단계 막대의 날짜: 첫 연락 · 논의 시작(회신) · 미팅 · 지난 미팅 · 확정.
@@ -269,38 +274,23 @@ export function SalesDeal() {
                   </div>
                   {engagement.latestStatus && <TimelineItem icon={MessageSquareText} title="최근 상태" body={engagement.latestStatus} />}
                   {engagement.notes && <TimelineItem icon={NotebookPen} title="주제 및 특이사항" body={engagement.notes} />}
-                  {[...activities].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).map((a) =>
-                    editingActivity === a.id ? (
-                      <ActivityForm
-                        key={a.id}
-                        crm={crm}
-                        members={people?.members ?? []}
-                        activity={a}
-                        onCancel={() => setEditingActivity(null)}
-                        onSave={async (_engagementId, input) => {
-                          await api.crm.updateActivity(a.id, input);
-                          toast.success("기록을 고쳤어요.");
-                          setEditingActivity(null);
-                          await reload();
-                        }}
-                      />
-                    ) : (
-                      <ActivityRow
-                        key={a.id}
-                        activity={a}
-                        // 관리자·팀장은 모든 기록, 팀원은 자기가 쓴 기록만 고친다(단계 변경은 자동 기록이라 못 고친다).
-                        canEdit={a.type !== "stage_change" && (crm.canManage === true || a.author.id === crm.viewerId)}
-                        onEdit={() => setEditingActivity(a.id)}
-                        onDelete={async () => {
-                          if (!(await confirm({ title: "이 기록을 삭제할까요?", description: "되돌릴 수 없어요.", okText: "삭제", danger: true }))) return;
-                          await api.crm.deleteActivity(a.id);
-                          toast.success("기록을 삭제했어요.");
-                          await reload();
-                        }}
-                      />
-                    ),
+                  {shownActivities.map((a) => (
+                    <ActivityRow
+                      key={a.id}
+                      activity={a}
+                      photoOf={photoOf}
+                      // 관리자·팀장은 모든 기록, 팀원은 자기가 쓴 기록만 고친다(단계 변경은 자동 기록이라 못 고친다).
+                      onEdit={a.type !== "stage_change" && (crm.canManage === true || a.author.id === crm.viewerId) ? () => setEditingActivity(a.id) : undefined}
+                    />
+                  ))}
+                  {(allActivities || recent.length <= RECENT) && (
+                    <TimelineItem icon={Send} title={`첫 연락 · ${day(engagement.startedAt)}`} body={sourceLabels[engagement.source]} />
                   )}
-                  <TimelineItem icon={Send} title={`첫 연락 · ${day(engagement.startedAt)}`} body={sourceLabels[engagement.source]} />
+                  {recent.length > RECENT && (
+                    <button type="button" className="sales-tl-more" aria-expanded={allActivities} onClick={() => setAllActivities(!allActivities)}>
+                      <ChevronDown aria-hidden /> {allActivities ? "접기" : `전체 ${recent.length}개`}
+                    </button>
+                  )}
                 </section>
               </div>
 
@@ -372,6 +362,39 @@ export function SalesDeal() {
               toast.success(`${shortDay(date)}에 재연락 알림을 걸었어요.`);
             }}
           />
+          <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditingActivity(null)}>
+            <DialogContent className="ds-workspace crm-dialog" aria-describedby={undefined}>
+              <DialogHeader>
+                <DialogTitle>기록</DialogTitle>
+              </DialogHeader>
+              {editing && (
+                <ActivityForm
+                  key={editing.id}
+                  crm={crm!}
+                  members={people?.members ?? []}
+                  activity={editing}
+                  onCancel={() => setEditingActivity(null)}
+                  onSave={async (_engagementId, input) => {
+                    await api.crm.updateActivity(editing.id, input);
+                    toast.success("기록을 고쳤어요.");
+                    setEditingActivity(null);
+                    await reload();
+                  }}
+                  onDelete={async () => {
+                    if (!(await confirm({ title: "이 기록을 삭제할까요?", description: "되돌릴 수 없어요.", okText: "삭제", danger: true }))) return;
+                    try {
+                      await api.crm.deleteActivity(editing.id);
+                      toast.success("기록을 삭제했어요.");
+                      setEditingActivity(null);
+                      await reload();
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "지우지 못했어요.");
+                    }
+                  }}
+                />
+              )}
+            </DialogContent>
+          </Dialog>
           <ActivityDialog open={dialog === "note" || dialog === "log"} kind={dialog === "note" ? "note" : "log"} onClose={() => setDialog(null)} onSubmit={add} />
           {people && (
             <AssignDialog
@@ -394,6 +417,9 @@ export function SalesDeal() {
   );
 }
 
+/** 처음에 보이는 타임라인 기록 수. */
+const RECENT = 5;
+
 /** 이 기업과 한 지난 프로젝트. 없으면 구역째 숨긴다. */
 function PastProjects({ projects }: { projects: Project[] }) {
   if (!projects.length) return null;
@@ -404,7 +430,8 @@ function PastProjects({ projects }: { projects: Project[] }) {
         {projects.map((p) => {
           const body = (
             <>
-              <span>{p.title}</span>
+              <ProjectThumbnail className="sales-project-thumb" project={{ title: p.title, thumbnailUrl: p.thumbnailUrl ?? null }} />
+              <span className="sales-project-title">{p.title}</span>
               {p.year && <span className="sales-info-value">{String(p.year).slice(2)}-{p.quarter}Q</span>}
             </>
           );
@@ -421,32 +448,36 @@ function PastProjects({ projects }: { projects: Project[] }) {
 
 const activityIcons: Record<Activity["type"], LucideIcon> = { note: NotebookPen, meeting: CalendarDays, call: Phone, email: Mail, stage_change: ArrowRight };
 
-function TimelineItem({ icon: Icon, tone, title, body, actions }: { icon: LucideIcon; tone?: "info"; title: string; body?: string | null; actions?: ReactNode }) {
-  return (
-    <div className="sales-tl">
+/** 타임라인 한 줄. href면 그 주소를 새 창으로, onClick이면 고치는 창을 연다. 둘 다 있으면 줄은 주소로 가고 연필은 올렸을 때만 뜬다. */
+function TimelineItem({ icon: Icon, tone, title, body, people, href, onClick }: { icon: LucideIcon; tone?: "info"; title: string; body?: string | null; people?: ReactNode; href?: string | null; onClick?: () => void }) {
+  const content = (
+    <>
       <Icon className="sales-tl-icon" data-tone={tone} aria-hidden />
-      <div>
-        <strong>
-          {title}
-          {actions && <span className="sales-tl-actions">{actions}</span>}
-        </strong>
+      <span className="sales-tl-text">
+        <strong>{title}{href && <ArrowUpRight aria-label="메일함에서 열기" />}</strong>
         {body && <span>{body}</span>}
-      </div>
+        {people && <span className="sales-tl-people">{people}</span>}
+      </span>
+    </>
+  );
+  return (
+    <div className="sales-tl-row">
+      {href ? (
+        <a className="sales-tl" href={href} target="_blank" rel="noreferrer">{content}</a>
+      ) : onClick ? (
+        <button type="button" className="sales-tl" onClick={onClick}>{content}</button>
+      ) : (
+        <div className="sales-tl">{content}</div>
+      )}
+      {href && onClick && (
+        <Button variant="ghost" size="icon-sm" className="sales-tl-edit" aria-label="기록 고치기" title="수정" onClick={onClick}>
+          <Pencil aria-hidden />
+        </Button>
+      )}
     </div>
   );
 }
-function ActivityRow({
-  activity: a,
-  canEdit = false,
-  onEdit,
-  onDelete,
-}: {
-  activity: Activity;
-  canEdit?: boolean;
-  onEdit?: () => void;
-  onDelete?: () => void;
-}) {
-  const fromNotion = a.body === "노션 미팅";
+function ActivityRow({ activity: a, photoOf, onEdit }: { activity: Activity; photoOf: (id: string) => string | null | undefined; onEdit?: () => void }) {
   const title =
     a.type === "meeting"
       ? `${Date.parse(a.occurredAt) > Date.now() ? "미팅 예정" : "미팅"} · ${meetingLabel(a.occurredAt)}`
@@ -455,28 +486,21 @@ function ActivityRow({
         : `${activityLabels[a.type]} · ${meetingLabel(a.occurredAt)}`;
   const body =
     a.type === "meeting"
-      ? [a.ourAttendees.length ? `참석 ${a.ourAttendees.map((p) => p.name).join(", ")}` : null, fromNotion ? "노션에서 가져옴" : a.body, a.location].filter(Boolean).join(" · ")
+      ? [a.body === "노션 미팅" ? "노션에서 가져옴" : a.body, a.location].filter(Boolean).join(" · ")
       : a.type === "stage_change"
-        ? `${a.author.name} · 자동 기록`
-        : `${a.body ?? ""}${a.author ? ` — ${a.author.name}` : ""}`;
+        ? null
+        : a.body;
+  // 미팅은 참석자, 나머지는 기록한 사람.
+  const people = a.type === "meeting" ? a.ourAttendees : [a.author];
   return (
     <TimelineItem
       icon={activityIcons[a.type]}
       tone={a.type === "meeting" ? "info" : undefined}
       title={title}
       body={body}
-      actions={
-        canEdit && (
-          <>
-            <Button variant="ghost" size="icon-xs" aria-label="기록 고치기" title="수정" onClick={onEdit}>
-              <Pencil aria-hidden />
-            </Button>
-            <Button variant="ghost" size="icon-xs" aria-label="기록 삭제" title="삭제" onClick={onDelete}>
-              <Trash2 aria-hidden />
-            </Button>
-          </>
-        )
-      }
+      people={people.length > 0 && people.map((p) => <PersonName key={p.id} name={p.name} photo={photoOf(p.id)} size={16} />)}
+      href={a.mailUrl}
+      onClick={onEdit}
     />
   );
 }

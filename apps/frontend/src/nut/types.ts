@@ -261,6 +261,7 @@ export interface ProjectContract {
 export interface ProjectSuggestion {
   id: string;
   notionPageId: string | null;
+  thumbnailUrl?: string | null;
   // DH 프로젝트 상태(won·in_progress·completed·cancelled). 과거에 가져온 행은 null.
   status?: string | null;
   title: string;

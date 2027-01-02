@@ -25,6 +25,7 @@ import {
   type DealFacts,
   type LostReason,
 } from "@/dh/lib/crm/sales";
+import { memberPhotos } from "@/hr/lib/memberPhotos";
 import { prisma } from "@/lib/prisma";
 import { awaitingFirstReply, facts, quarterWhere, salesInclude } from "@/dh/lib/crm/salesRows";
 import { recontactList } from "@/dh/lib/crm/recontactList";
@@ -68,7 +69,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         id: true,
         occurredAt: true,
         ourAttendeeIds: true,
-        engagement: { select: { id: true, companyId: true, ownerId: true, company: { select: { name: true, ...companyLogoSelect } }, researcher: { select: { displayName: true } } } },
+        engagement: { select: { id: true, companyId: true, ownerId: true, company: { select: { name: true, ...companyLogoSelect } }, researcher: { select: { id: true, displayName: true } } } },
       },
       orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
     }),
@@ -76,9 +77,10 @@ export const GET = withListupApiHandler(async (req, { member }) => {
   const companyIds = [...new Set(rows.map((r) => r.companyId))];
   const pastCounts = await prisma.pastProject.groupBy({ by: ["companyId"], where: { companyId: { in: companyIds } }, _count: true });
   const hasPast = new Set(pastCounts.map((p) => p.companyId));
-  const names = await memberNames(prisma, [
-    ...rows.flatMap(ownerIdsOf),
-    ...weekMeetings.flatMap((m) => [m.engagement.ownerId, ...m.ourAttendeeIds]),
+  const memberIds = [...rows.flatMap(ownerIdsOf), ...weekMeetings.flatMap((m) => [m.engagement.ownerId, ...m.ourAttendeeIds])];
+  const [names, photos] = await Promise.all([
+    memberNames(prisma, memberIds),
+    memberPhotos([...memberIds, ...weekMeetings.map((m) => m.engagement.researcher?.id)]),
   ]);
 
   const inSeason = (p: { year: number | null; quarter: number | null }, label: string) =>
@@ -240,7 +242,11 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         attendees: m.ourAttendeeIds.map((id) => names.get(id) ?? "알 수 없음"),
         owner: names.get(m.engagement.ownerId) ?? null,
         researcher: m.engagement.researcher?.displayName ?? null,
+        // 이름 옆 사진용: 참석자(없으면 담당자)와 사전조사 담당자의 회원 id.
+        personId: m.ourAttendeeIds[0] ?? m.engagement.ownerId,
+        researcherId: m.engagement.researcher?.id ?? null,
       })),
+      photos,
       rehire,
       lost: [...lostCounts].map(([reason, n]) => ({ reason, count: n })).sort((a, b) => b.count - a.count),
       moveDefaults,

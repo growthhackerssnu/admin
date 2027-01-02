@@ -54,7 +54,9 @@ export interface SalesBoard {
   funnel: { column: SalesColumn; label: string; count: number; hint: string; warn: boolean }[];
   sections: { key: QueueSection; ids: string[] }[];
   deals: Deal[];
-  meetings: { id: string; engagementId: string; company: { id: string; name: string; domain?: string | null }; occurredAt: string; attendees: string[]; owner: string | null; researcher: string | null }[];
+  meetings: { id: string; engagementId: string; company: { id: string; name: string; domain?: string | null }; occurredAt: string; attendees: string[]; owner: string | null; researcher: string | null; personId?: string; researcherId?: string | null }[];
+  /** 회원 id → 프로필 사진. */
+  photos?: Record<string, string>;
   /** 재컨택할 곳: 프로젝트·미팅·답장이 있었던 지난 기업 중 이번 시즌 컨택이 없는 곳(지난 담당자와 함께). */
   rehire: {
     company: { id: string; name: string; domain?: string | null };
@@ -281,7 +283,7 @@ export class SalesApi {
     return this.people;
   }
   async projects(companyId: string) {
-    const res = await this.api.request<{ projects: { id: string; notionPageId: string | null; title: string; year: number | null; quarter: number | null; status: string | null }[] }>(
+    const res = await this.api.request<{ projects: { id: string; notionPageId: string | null; title: string; year: number | null; quarter: number | null; status: string | null; thumbnailUrl?: string | null }[] }>(
       `/companies/${encodeURIComponent(companyId)}/projects?limit=20`,
     );
     return res.data.projects;

@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Braces, Eye, History, Pencil, Plus, Sparkles, UserRoundPen } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import {
   Field,
   FieldError,
@@ -8,12 +18,11 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { TableCell, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirmation } from "@/components/ui/confirmation-dialog";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
-import { WorkspaceTable } from "@/components/ui/workspace-table";
+import { LoadingScreen } from "@/lib/LoadingScreen";
 import { HumanReviewApiError } from "./humanReviewApi";
 import { TemplateHighlight } from "./TemplateHighlight";
 import {
@@ -74,7 +83,7 @@ function Preview({ text, autoFields }: { text: string; autoFields: AutoField[] }
   );
 }
 
-/** 설정 > 메일 양식. 경우별 목록, 편집기, 쓸 수 있는 자리 안내, 미리보기, 수정 이력. */
+/** 설정 > 메일 양식. 왼쪽은 경우별 양식 이름, 오른쪽은 편집기. 자리 넣기는 메뉴, 미리보기는 같은 자리에서 전환, 수정 이력은 창으로 연다. */
 export function MessageTemplateSettings({
   store,
   data,
@@ -98,7 +107,9 @@ export function MessageTemplateSettings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [previewing, setPreviewing] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const afterMenu = useRef<(() => void) | null>(null);
   const [versions, setVersions] = useState<MessageTemplateVersion[] | null>(
     null,
   );
@@ -176,7 +187,7 @@ export function MessageTemplateSettings({
     setForm(toForm(template));
     setError("");
     setConflict(false);
-    setNotice("");
+    setPreviewing(false);
   };
   const discardConfirmed = async () =>
     !dirty ||
@@ -212,14 +223,15 @@ export function MessageTemplateSettings({
       : result.cursor;
     const to = selectInside ? from + selectInside.length : result.cursor;
     cursor.current = { field, start: from, end: to };
-    requestAnimationFrame(() => {
+    // 메뉴가 닫히며 초점을 버튼으로 돌려놓지 않게, 닫힌 뒤에 편집 칸으로 옮긴다.
+    afterMenu.current = () => {
       const element = document.getElementById(fieldIds[field]) as
         | HTMLInputElement
         | HTMLTextAreaElement
         | null;
       element?.focus();
       element?.setSelectionRange(from, to);
-    });
+    };
   };
   const save = async () => {
     if (!form || !selected) return;
@@ -234,7 +246,6 @@ export function MessageTemplateSettings({
     setBusy(true);
     setError("");
     setConflict(false);
-    setNotice("");
     try {
       const saved = await store.update(selected.id, input, keyFor(signature));
       keys.current.delete(signature);
@@ -245,7 +256,7 @@ export function MessageTemplateSettings({
         ),
       });
       setForm(toForm(saved));
-      setNotice("저장했어요. 이후 만드는 초안부터 적용돼요.");
+      toast.success("저장했어요. 이후 만드는 초안부터 적용돼요.");
       void loadVersions(saved);
     } catch (failure) {
       const conflicted =
@@ -267,7 +278,6 @@ export function MessageTemplateSettings({
     if (!name) return;
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       const created = await store.create(
         kind,
@@ -279,14 +289,13 @@ export function MessageTemplateSettings({
       setAdding(null);
       setNewName("");
       open(created);
-      setNotice("양식을 추가했어요. 제목과 본문을 채운 뒤 저장하세요.");
     } catch (failure) {
       setError(message(failure, "양식을 추가하지 못했어요."));
     } finally {
       setBusy(false);
     }
   };
-  const viewed = versions?.find((item) => item.version === viewing);
+  const viewed = versions?.find((item) => item.version === viewing) ?? versions?.[0];
 
   return (
     <div className="uw-tpl">
@@ -296,10 +305,22 @@ export function MessageTemplateSettings({
           const items = data.templates.filter((item) => item.kind === kind);
           return (
             <section key={kind} aria-labelledby={`tpl-kind-${kind}`}>
-              <h3 id={`tpl-kind-${kind}`}>{templateKindLabels[kind]}</h3>
-              {!items.length && (
-                <p className="uw-tpl-muted">등록된 양식이 없어요.</p>
-              )}
+              <div className="uw-tpl-list-head">
+                <h3 id={`tpl-kind-${kind}`}>{templateKindLabels[kind]}</h3>
+                {!readOnly && (
+                  <HeaderIconButton
+                    icon={Plus}
+                    label="양식 추가"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (!(await discardConfirmed())) return;
+                      if (selected) setForm(toForm(selected));
+                      setNewName("");
+                      setAdding(kind);
+                    }}
+                  />
+                )}
+              </div>
               <ul>
                 {items.map((item) => (
                   <li key={item.id}>
@@ -313,103 +334,97 @@ export function MessageTemplateSettings({
                         if (await discardConfirmed()) open(item);
                       }}
                     >
-                      <strong>{item.name}</strong>
-                      {item.version === 0 ? (
-                        <WorkspaceStatus tone="warning">비어 있음</WorkspaceStatus>
-                      ) : (
-                        <span>
-                          버전 {item.version} ·{" "}
-                          {item.updatedBy ?? "수정자 미확인"} ·{" "}
-                          {dateTime(item.updatedAt)}
-                        </span>
-                      )}
+                      <span>{item.name}</span>
+                      {item.version === 0 && <WorkspaceStatus tone="warning">비어 있음</WorkspaceStatus>}
                     </button>
                   </li>
                 ))}
               </ul>
-              {!readOnly &&
-                (adding === kind ? (
-                  <form
-                    className="uw-tpl-add"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void create(kind);
-                    }}
-                  >
-                    <Field>
-                      <FieldLabel htmlFor={`tpl-new-${kind}`} required>
-                        새 양식 이름
-                      </FieldLabel>
-                      <Input
-                        id={`tpl-new-${kind}`}
-                        aria-required="true"
-                        autoFocus
-                        maxLength={80}
-                        value={newName}
-                        disabled={busy}
-                        onChange={(event) => setNewName(event.target.value)}
-                      />
-                    </Field>
-                    <div className="uw-tpl-add-actions">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => setAdding(null)}
-                      >
-                        취소
-                      </Button>
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={busy || !newName.trim()}
-                      >
-                        추가
-                      </Button>
-                    </div>
-                  </form>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
+              {adding === kind && (
+                // Enter로 추가, Esc나 빈 채로 벗어나면 취소.
+                <form
+                  className="uw-tpl-add"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void create(kind);
+                  }}
+                >
+                  <Input
+                    aria-label="새 양식 이름"
+                    placeholder="양식 이름"
+                    autoFocus
+                    maxLength={80}
+                    value={newName}
                     disabled={busy}
-                    onClick={async () => {
-                      if (!(await discardConfirmed())) return;
-                      if (selected) setForm(toForm(selected));
-                      setNewName("");
-                      setAdding(kind);
-                    }}
-                  >
-                    <Plus /> 양식 추가
-                  </Button>
-                ))}
+                    onChange={(event) => setNewName(event.target.value)}
+                    onKeyDown={(event) => event.key === "Escape" && setAdding(null)}
+                    onBlur={() => !newName.trim() && setAdding(null)}
+                  />
+                </form>
+              )}
             </section>
           );
         })}
       </nav>
 
-      {!selected || !form ? (
-        <p className="uw-tpl-muted uw-tpl-editor">
-          왼쪽에서 양식을 고르거나 새로 추가하세요.
-        </p>
-      ) : (
+      {!selected || !form ? null : (
         <div className="uw-tpl-editor">
           <header className="uw-tpl-editor-head">
-            <div>
-              <h2>{selected.name}</h2>
-              <p>
-                {templateKindLabels[selected.kind]} ·{" "}
-                {selected.version === 0
-                  ? "아직 내용이 없어요"
-                  : `버전 ${selected.version}`}
-              </p>
-            </div>
-            {!readOnly && (
-              <div className="uw-tpl-editor-actions">
-                {dirty && (
+            <Input
+              id="tpl-name"
+              className="uw-tpl-name"
+              aria-label="양식 이름"
+              aria-required="true"
+              placeholder="양식 이름"
+              maxLength={80}
+              value={form.name}
+              readOnly={readOnly}
+              disabled={busy}
+              onChange={(event) => setForm({ ...form, name: event.target.value })}
+            />
+            <div className="uw-tpl-editor-actions">
+              {!readOnly && !previewing && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <HeaderIconButton icon={Braces} label="자리 넣기" disabled={busy} />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="uw-tpl-insert"
+                    onCloseAutoFocus={(event) => {
+                      if (!afterMenu.current) return;
+                      event.preventDefault();
+                      afterMenu.current();
+                      afterMenu.current = null;
+                    }}
+                  >
+                    <DropdownMenuItem onSelect={() => insert("{{AI:구간 이름}}", "구간 이름")}>
+                      <Sparkles aria-hidden /> AI가 쓰는 구간
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => insert("{{입력:항목 이름}}", "항목 이름")}>
+                      <UserRoundPen aria-hidden /> 담당자가 채울 칸
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    {data.autoFields.map((field) => (
+                      <DropdownMenuItem key={field.name} title={field.description} onSelect={() => insert(`{{${field.name}}}`)}>
+                        <span>{field.name}</span>
+                        <small>{field.sample}</small>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              <HeaderIconButton
+                icon={previewing ? Pencil : Eye}
+                label={previewing ? "편집" : "미리보기"}
+                onClick={() => setPreviewing(!previewing)}
+              />
+              {!readOnly && selected.version > 0 && (
+                <HeaderIconButton icon={History} label="수정 이력" onClick={() => setHistoryOpen(true)} />
+              )}
+              {!readOnly && dirty && (<>
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     disabled={busy}
                     onClick={async () => {
                       if (
@@ -425,13 +440,11 @@ export function MessageTemplateSettings({
                       }
                     }}
                   >
-                    수정 취소
+                    취소
                   </Button>
-                )}
                 <Button
                   disabled={
                     busy ||
-                    !dirty ||
                     missing.length > 0 ||
                     unknown.length > 0 ||
                     unnamed.length > 0
@@ -440,8 +453,8 @@ export function MessageTemplateSettings({
                 >
                   {busy && <Spinner />} 저장
                 </Button>
-              </div>
-            )}
+              </>)}
+            </div>
           </header>
           {error && (
             <WorkspaceError
@@ -453,9 +466,7 @@ export function MessageTemplateSettings({
                         .then(() => {
                           setConflict(false);
                           setError("");
-                          setNotice(
-                            "최신 내용을 불러왔어요. 내 수정은 편집기에 남아 있어요. 수정 이력에서 바뀐 내용을 확인한 뒤 다시 저장하세요.",
-                          );
+                          toast.info("최신 내용을 불러왔어요. 내 수정은 그대로 있어요.");
                           void loadVersions(selected);
                         })
                         .catch((failure) =>
@@ -467,41 +478,24 @@ export function MessageTemplateSettings({
               }
             />
           )}
-          {notice && (
-            <p className="uw-ops-notice" role="status">
-              {notice}
-            </p>
-          )}
           {unknown.length > 0 && (
             <FieldError id="tpl-unknown" role="alert">
-              쓸 수 없는 자동 입력 이름이 있어 저장할 수 없어요:{" "}
-              {unknown.map((name) => `{{${name}}}`).join(", ")}. 오른쪽 목록에
-              있는 이름만 쓸 수 있어요.
+              없는 자리예요: {unknown.map((name) => `{{${name}}}`).join(", ")}
             </FieldError>
           )}
           {unnamed.length > 0 && (
             <FieldError role="alert">
-              이름이 비어 있는 자리가 있어요: {unnamed.join(", ")}. 콜론 뒤에
-              이름을 적어 주세요.
+              콜론 뒤에 이름을 적어 주세요: {unnamed.join(", ")}
             </FieldError>
           )}
+          {previewing ? (
+            <div className="uw-tpl-preview">
+              <strong><Preview text={form.subject} autoFields={data.autoFields} /></strong>
+              <p><Preview text={form.body} autoFields={data.autoFields} /></p>
+            </div>
+          ) : (
+          <>
           <div className="uw-tpl-fields">
-            <Field>
-              <FieldLabel htmlFor="tpl-name" required>
-                양식 이름
-              </FieldLabel>
-              <Input
-                id="tpl-name"
-                aria-required="true"
-                maxLength={80}
-                value={form.name}
-                readOnly={readOnly}
-                disabled={busy}
-                onChange={(event) =>
-                  setForm({ ...form, name: event.target.value })
-                }
-              />
-            </Field>
             <Field>
               <FieldLabel htmlFor="tpl-subject" required>
                 제목
@@ -553,9 +547,9 @@ export function MessageTemplateSettings({
             </Field>
           </div>
 
-          <section className="uw-tpl-block" aria-labelledby="tpl-ai-title">
-            <h3 id="tpl-ai-title">AI 구간별 기본 지시문</h3>
-            {aiNames.length ? (
+          {aiNames.length > 0 && (
+            <section className="uw-tpl-block" aria-labelledby="tpl-ai-title">
+              <h3 id="tpl-ai-title">AI 지시문</h3>
               <div className="uw-tpl-fields">
                 {aiNames.map((name, index) => (
                   <Field key={name}>
@@ -567,216 +561,93 @@ export function MessageTemplateSettings({
                       value={form.aiInstructions[name] ?? ""}
                       readOnly={readOnly}
                       disabled={busy}
-                      placeholder="이 구간에 AI가 무엇을 어떻게 쓸지 적으세요"
                       onChange={(event) =>
                         setForm({
                           ...form,
-                          aiInstructions: {
-                            ...form.aiInstructions,
-                            [name]: event.target.value,
-                          },
+                          aiInstructions: { ...form.aiInstructions, [name]: event.target.value },
                         })
                       }
                     />
                   </Field>
                 ))}
-                <p className="uw-tpl-muted">
-                  제목과 본문에서 빠진 구간의 지시문은 저장할 때 지워져요.
-                </p>
               </div>
-            ) : (
-              <p className="uw-tpl-muted">
-                제목이나 본문에 AI 구간을 넣으면 구간마다 지시문 입력란이
-                생겨요.
-              </p>
-            )}
-          </section>
-
-          <section className="uw-tpl-block" aria-labelledby="tpl-preview-title">
-            <h3 id="tpl-preview-title">미리보기</h3>
-            <p className="uw-tpl-muted">
-              자동 입력은 예시 값으로 채웠어요. AI 구간과 담당자 입력 자리는
-              표시만 해요.
-            </p>
-            <div className="uw-tpl-preview">
-              <strong>
-                {form.subject ? (
-                  <Preview text={form.subject} autoFields={data.autoFields} />
-                ) : (
-                  "제목 없음"
-                )}
-              </strong>
-              <p>
-                {form.body ? (
-                  <Preview text={form.body} autoFields={data.autoFields} />
-                ) : (
-                  "본문 없음"
-                )}
-              </p>
-            </div>
-          </section>
-
-          {!readOnly && (
-            <section className="uw-tpl-block" aria-labelledby="tpl-history-title">
-              <h3 id="tpl-history-title">수정 이력</h3>
-              {versionsError && (
-                <WorkspaceError
-                  message={versionsError}
-                  onRetry={() => void loadVersions(selected)}
-                />
-              )}
-              {!versionsError && (
-                <WorkspaceTable
-                  caption={`${selected.name} 수정 이력`}
-                  className="uw-tpl-history"
-                  columns={[
-                    { key: "version", label: "버전" },
-                    { key: "by", label: "수정자" },
-                    { key: "at", label: "수정 시각" },
-                    { key: "open", label: <span className="sr-only">내용</span> },
-                  ]}
-                  loading={versions === null}
-                  empty={versions?.length === 0}
-                  emptyTitle="아직 저장한 버전이 없어요."
-                >
-                  {versions?.map((item) => (
-                    <TableRow
-                      key={item.version}
-                      data-state={item.version === viewing ? "selected" : undefined}
-                    >
-                      <TableCell className="ds-table-primary">
-                        버전 {item.version}
-                        {item.version === selected.version ? " (현재)" : ""}
-                      </TableCell>
-                      <TableCell>{item.createdBy ?? "수정자 미확인"}</TableCell>
-                      <TableCell>{dateTime(item.createdAt)}</TableCell>
-                      <TableCell>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-expanded={item.version === viewing}
-                          onClick={() =>
-                            setViewing(
-                              item.version === viewing ? null : item.version,
-                            )
-                          }
-                        >
-                          {item.version === viewing ? "닫기" : "보기"}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </WorkspaceTable>
-              )}
-              {viewed && (
-                <div
-                  className="uw-tpl-version"
-                  aria-label={`버전 ${viewed.version} 내용`}
-                >
-                  <div className="uw-tpl-version-head">
-                    <h3>버전 {viewed.version} 내용</h3>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => {
-                        setForm({
-                          ...form,
-                          subject: viewed.subject,
-                          body: viewed.body,
-                          aiInstructions: { ...viewed.aiInstructions },
-                        });
-                        setNotice(
-                          `버전 ${viewed.version} 내용을 편집기로 불러왔어요. 저장해야 적용돼요.`,
-                        );
-                        document.getElementById("tpl-name")?.scrollIntoView({
-                          block: "center",
-                        });
-                      }}
-                    >
-                      이 내용을 편집기로 불러오기
-                    </Button>
-                  </div>
-                  <div className="uw-tpl-preview">
-                    <strong>{viewed.subject || "제목 없음"}</strong>
-                    <p>{viewed.body || "본문 없음"}</p>
-                  </div>
-                  {Object.entries(viewed.aiInstructions).length > 0 && (
-                    <dl className="uw-tpl-instructions">
-                      {Object.entries(viewed.aiInstructions).map(
-                        ([name, text]) => (
-                          <div key={name}>
-                            <dt>{name}</dt>
-                            <dd>{text || "지시문 없음"}</dd>
-                          </div>
-                        ),
-                      )}
-                    </dl>
-                  )}
-                </div>
-              )}
             </section>
+          )}
+          </>
           )}
         </div>
       )}
 
-      <aside className="uw-tpl-guide" aria-labelledby="tpl-guide-title">
-        <h2 id="tpl-guide-title">쓸 수 있는 자리</h2>
-        <section aria-labelledby="tpl-guide-auto">
-          <h3 id="tpl-guide-auto">자동 입력</h3>
-          <p className="uw-tpl-muted">
-            초안을 만들 때 서버가 채워요. 누르면 커서 위치에 들어가요.
-          </p>
-          <ul className="uw-tpl-auto">
-            {data.autoFields.map((field) => (
-              <li key={field.name}>
-                <button
-                  type="button"
-                  disabled={readOnly || busy || !form}
-                  onClick={() => insert(`{{${field.name}}}`)}
-                >
-                  <code>{`{{${field.name}}}`}</code>
-                  <span>
-                    {field.description}
-                    {field.sample ? ` · 예: ${field.sample}` : ""}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section aria-labelledby="tpl-guide-ai">
-          <h3 id="tpl-guide-ai">AI 작성</h3>
-          <p className="uw-tpl-muted">
-            <code>{"{{AI:제안 동기}}"}</code>처럼 쓰면 그 자리를 AI가 써요.
-            구간 이름마다 기본 지시문을 적을 수 있어요.
-          </p>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={readOnly || busy || !form}
-            onClick={() => insert("{{AI:구간 이름}}", "구간 이름")}
-          >
-            <Plus /> AI 구간 넣기
-          </Button>
-        </section>
-        <section aria-labelledby="tpl-guide-input">
-          <h3 id="tpl-guide-input">담당자 입력</h3>
-          <p className="uw-tpl-muted">
-            <code>{"{{입력:불발 사유}}"}</code>처럼 쓰면 기록이 없을 때 초안에{" "}
-            <code>[입력 필요: 불발 사유]</code>로 남아요. 담당자가 채워야 발송을
-            기록할 수 있어요.
-          </p>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={readOnly || busy || !form}
-            onClick={() => insert("{{입력:항목 이름}}", "항목 이름")}
-          >
-            <Plus /> 담당자 입력 넣기
-          </Button>
-        </section>
-      </aside>
+      {selected && form && (
+        <Dialog open={historyOpen} onOpenChange={(next) => { setHistoryOpen(next); if (!next) setViewing(null); }}>
+          <DialogContent className="ds-workspace uw-tpl-history" aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>수정 이력</DialogTitle>
+            </DialogHeader>
+            {versionsError ? (
+              <WorkspaceError message={versionsError} onRetry={() => void loadVersions(selected)} />
+            ) : versions === null ? (
+              <LoadingScreen inline />
+            ) : (
+              <div className="uw-tpl-history-body">
+                <ul>
+                  {versions.map((item) => (
+                    <li key={item.version}>
+                      <button
+                        type="button"
+                        className="uw-tpl-item"
+                        aria-current={item.version === viewed?.version ? "true" : undefined}
+                        onClick={() => setViewing(item.version)}
+                      >
+                        <span>{dateTime(item.createdAt)}</span>
+                        <small>{item.createdBy ?? "수정자 미확인"}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {viewed && (
+                  <div className="uw-tpl-version" aria-label={`버전 ${viewed.version} 내용`}>
+                    <div className="uw-tpl-preview">
+                      <strong>{viewed.subject}</strong>
+                      <p>{viewed.body}</p>
+                    </div>
+                    {Object.entries(viewed.aiInstructions).some(([, text]) => text) && (
+                      <dl className="uw-tpl-instructions">
+                        {Object.entries(viewed.aiInstructions).filter(([, text]) => text).map(([name, text]) => (
+                          <div key={name}>
+                            <dt>{name}</dt>
+                            <dd>{text}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                    {viewed.version !== selected.version && (
+                      <Button
+                        className="uw-tpl-restore"
+                        disabled={busy}
+                        onClick={() => {
+                          setForm({
+                            ...form,
+                            subject: viewed.subject,
+                            body: viewed.body,
+                            aiInstructions: { ...viewed.aiInstructions },
+                          });
+                          setPreviewing(false);
+                          setHistoryOpen(false);
+                          setViewing(null);
+                          toast.info("편집기로 불러왔어요. 저장해야 적용돼요.");
+                        }}
+                      >
+                        불러오기
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

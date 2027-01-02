@@ -486,7 +486,7 @@ export function MergeDialog({
           {preview && (
             <div className="crm-merge-preview" aria-live="polite">
               <p>
-                <strong><CompanyName name={preview.source.name} /></strong> → <strong><CompanyName name={preview.target.name} /></strong>
+                <strong><CompanyName name={preview.source.name} domain={source?.domain} /></strong> → <strong><CompanyName name={preview.target.name} domain={target.domain} /></strong>
               </p>
               {moved.length ? (
                 <ul>

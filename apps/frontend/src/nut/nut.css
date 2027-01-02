@@ -67,9 +67,8 @@
   /* 구역은 제목 + 여백으로 나눈다. 안에 목록·표·입력 칸이 이미 선을 가지고 있어 바깥 카드를 두르면 상자가 겹친다. */
   min-width: 0;
 }
-/* 테두리를 남기는 것: 표·트리처럼 줄과 칸이 촘촘한 것(예산 트리. 출석은 2026-12-13, 환급 계좌는 2026-12-14 벗김), 팀별 카드(목록의 한 칸), 끌어 놓는 분기 묶음. */
-.nut-panel--framed,
-.nut-panel.nut-proj-group {
+/* 테두리를 남기는 것: 표·트리처럼 줄과 칸이 촘촘한 것(예산 트리. 출석은 2026-12-13, 환급 계좌는 2026-12-14 벗김), 팀별 카드(목록의 한 칸). */
+.nut-panel--framed {
   border: 1px solid var(--nut-line);
   border-radius: var(--radius);
   background: var(--background);
@@ -911,8 +910,9 @@ button.nut-tree__toggle:hover {
 .nut-team-list {
   display: flex;
   flex-direction: column;
-  gap: var(--ds-space-3);
+  gap: var(--ds-space-8);
 }
+.nut-term-column { margin-top: var(--ds-space-6); }
 .nut-team__head {
   display: flex;
   align-items: center;
@@ -1797,16 +1797,12 @@ button.nut-tree__toggle:hover {
   gap: 2px;
 }
 
-.nut-proj-group {
-  padding: 0;
-  overflow: hidden;
-}
 .nut-proj-group__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--ds-space-3);
-  padding: var(--ds-space-4);
+  padding: var(--ds-space-3) 0;
 }
 .nut .nut-proj-group__head h2 {
   display: flex;
@@ -1841,7 +1837,7 @@ button.nut-tree__toggle:hover {
   gap: var(--ds-space-3);
   width: 100%;
   margin: 0;
-  padding: var(--ds-space-3) var(--ds-space-4);
+  padding: var(--ds-space-4) 0;
   border: 0;
   border-top: 1px solid var(--nut-line);
   border-radius: 0;
@@ -1866,7 +1862,7 @@ button.nut-tree__toggle:hover {
 .nut-proj-row--head {
   padding-top: var(--ds-space-2);
   padding-bottom: var(--ds-space-2);
-  background: var(--ds-surface-canvas);
+  border-top: 0;
   color: var(--nut-muted);
   font-size: var(--ds-type-caption);
   font-weight: 600;
@@ -1883,6 +1879,22 @@ button.nut-tree__toggle:hover {
   outline: 2px solid var(--ds-focus);
   outline-offset: -2px;
 }
+/* 이름 칸: 왼쪽 썸네일, 오른쪽에 이름과 칩 두 줄. */
+.nut-proj-row > .nut-proj-row__name {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px var(--ds-space-3);
+}
+.nut-proj-row__name .nut-proj-row__thumb {
+  grid-row: 1 / 3;
+  border: 1px solid var(--nut-line);
+  border-radius: var(--ds-radius-sm);
+}
+.nut-proj-row__thumb.project-thumb-fallback { padding: var(--ds-space-1); }
+.nut-proj-row__thumb.project-thumb-fallback span { font-size: var(--ds-type-overline); }
+.nut-proj-row__name > strong { align-self: end; }
+.nut-proj-row__name > .nut-proj-row__chips { align-self: start; }
 .nut-proj-row__name strong {
   overflow: hidden;
   color: var(--ds-text-strong);
@@ -2024,10 +2036,10 @@ body.nut-dragging * {
     grid-template-areas:
       "name receipt"
       "amount team";
-    gap: var(--ds-space-2) var(--ds-space-3);
-    padding: var(--ds-space-4);
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-4) 0;
   }
-  .nut-proj-row__name { grid-area: name; }
+  .nut-proj-row > .nut-proj-row__name { grid-area: name; grid-template-columns: 64px minmax(0, 1fr); }
   .nut-proj-row__receipt { grid-area: receipt; align-items: flex-end; }
   .nut-proj-row__receipt .nut-receipt-chip { align-self: flex-end; }
   .nut-proj-row__amount { grid-area: amount; }
@@ -2322,12 +2334,10 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .nut-proj-group > summary::-webkit-details-marker { display: none; }
 .nut-proj-group__chevron { display: inline-block; align-self: center; flex: none; color: var(--nut-muted); transition: rotate 0.15s ease; }
 .nut-proj-group:not([open]) .nut-proj-group__chevron { rotate: -90deg; }
-.nut-proj-inline { padding: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); background: color-mix(in srgb, var(--ds-gray-100) 50%, transparent); }
+.nut-proj-inline { padding: var(--ds-space-2) 0 var(--ds-space-6); }
 /* 펼친 편집 칸 안의 양식은 상자로 다시 감싸지 않는다(상자 안 상자). */
 .nut-proj-inline .nut-inline-form { margin: 0; padding: 0; background: none; }
 /* 프로젝트 페이지 예산 현황: 색 바탕·카드 없이, 요약 줄 아래 가는 선 하나로 나눈다. */
-.nut-budget .nut-proj-row { padding-left: 0; padding-right: 0; }
-.nut-budget .nut-proj-row--head { border-top: 0; background: none; }
 .nut-budget .nut-proj-inline { margin-top: var(--layout-group-gap); padding: var(--layout-group-gap) 0 0; border-top: 1px solid var(--nut-line); background: none; }
 .nut-proj-row--noname { grid-template-columns: minmax(9rem, 1.3fr) minmax(8rem, 1fr) minmax(8rem, 1.2fr); }
 @media (max-width: 720px) {

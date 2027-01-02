@@ -18,6 +18,12 @@ export async function loadPhotoFinder() {
   return photoFinder(await getPeopleList().catch(() => []));
 }
 
+/** 회원 ID → 사진 URL(사진 있는 사람만). 응답에 그대로 싣는다. */
+export async function memberPhotos(memberIds: (string | null | undefined)[]): Promise<Record<string, string>> {
+  const people = await memberPeople(memberIds).catch(() => new Map<string, MemberPerson>());
+  return Object.fromEntries([...people].flatMap(([id, p]) => (p.photo ? [[id, p.photo]] : [])));
+}
+
 /** 회원 ID → 그핵드인 페이지·사진. 프로필을 인증하지 않은 회원은 빠진다. */
 export async function memberPeople(memberIds: (string | null | undefined)[]): Promise<Map<string, MemberPerson>> {
   const ids = [...new Set(memberIds.filter((id): id is string => !!id))];
