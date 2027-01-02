@@ -207,14 +207,27 @@
     if (input) message ? input.setAttribute("aria-invalid", "true") : input.removeAttribute("aria-invalid");
   }
 
+  /** 숫자만 남겨 010-1234-5678 꼴로. 가운데를 고쳐도 커서가 제자리에 있게 한다. */
+  function formatPhone(input) {
+    var digits = function (text) { return text.replace(/^\s*\+82[\s-]*0?/, "0").replace(/\D/g, ""); };
+    var before = digits(input.value.slice(0, input.selectionStart)).length;
+    var all = digits(input.value).slice(0, 11);
+    var next = [all.slice(0, 3), all.slice(3, 7), all.slice(7)].filter(Boolean).join("-");
+    if (next === input.value) return;
+    input.value = next;
+    before = Math.min(before, all.length);
+    var at = before + (before > 7 ? 2 : before > 3 ? 1 : 0);
+    input.setSelectionRange(at, at);
+  }
+
   function drawField(field, wide) {
     var id = "ap-" + field.id, input;
     var value = draft[field.id] || "";
-    var props = { id: id, "aria-describedby": id + "-error" };
+    var props = { id: id, "aria-describedby": (field.hint ? id + "-hint " : "") + id + "-error" };
     if (field.type === "textarea") input = el("textarea", Object.assign(props, { rows: field.max > 200 ? 9 : 5 }));
     else if (field.type === "select")
       input = el("select", props, [el("option", { value: "", text: "" })].concat(field.options.map(function (o) { return el("option", { value: o, text: o }); })));
-    else input = el("input", Object.assign(props, { type: field.type === "number" ? "text" : field.type, inputmode: field.type === "number" ? "numeric" : null, maxlength: field.type === "date" ? null : field.max, autocomplete: { name: "name", phone: "tel", birthdate: "bday" }[field.id] || "off" }));
+    else input = el("input", Object.assign(props, { type: field.type === "number" ? "text" : field.type, inputmode: field.type === "number" ? "numeric" : null, maxlength: field.type === "date" || field.type === "tel" ? null : field.max, autocomplete: { name: "name", phone: "tel", birthdate: "bday" }[field.id] || "off" }));
     input.value = value;
     var counter = field.type === "textarea" && el("span", { class: "ap-count" });
     function recount() {
@@ -224,10 +237,10 @@
       counter.classList.toggle("is-over", n > field.max);
     }
     recount();
-    input.addEventListener("input", function () { draft[field.id] = input.value; recount(); problem(field.id, ""); changed(); });
+    input.addEventListener("input", function () { if (field.type === "tel") formatPhone(input); draft[field.id] = input.value; recount(); problem(field.id, ""); changed(); });
     return el("div", { class: "ap-field" + (wide ? " ap-wide" : ""), "data-field": field.id }, [
       el("label", { class: "ap-label", for: id }, [field.label, !field.required && el("span", { class: "ap-optional", text: "선택" })]),
-      field.hint && el("p", { class: "ap-hint", text: field.hint }),
+      field.hint && el("p", { class: "ap-hint", id: id + "-hint", text: field.hint }),
       input,
       el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", id: id + "-error" }), counter || null]),
     ]);
@@ -235,25 +248,73 @@
 
   function section(title, children) { return el("section", {}, [el("h3", { text: title })].concat(children)); }
 
-  function drawForm() {
+  function clearForm() {
     var form = $("ap-form");
     form.textContent = "";
     $("ap-auth").hidden = true;
     $("ap-intro").hidden = true;
     form.hidden = false;
+    return form;
+  }
+  function account() { return el("p", { class: "ap-sub" }, [app.email + " ", el("button", { class: "ap-link", type: "button", text: "나가기", onclick: leave })]); }
+  function showSaved() {
+    if (blocked) state(blocked.message, true);
+    else if (edits !== savedEdits) state("저장 중…");
+    else state(app.version ? "저장됨 " + when(app.savedAt, true) : "쓰는 대로 저장돼요");
+  }
+  function focusTop(id) {
+    $(id).focus({ preventScroll: true });
+    root.scrollIntoView();
+  }
+
+  /** 첫 단계: 전형. 고르기 전에는 나머지를 보이지 않는다. */
+  function drawTrack() {
+    var form = clearForm(), chosen = draft.track;
+    var next = el("button", { class: "ap-button", type: "submit", text: "다음", disabled: !chosen });
+    var step = el("form", { novalidate: true }, [
+      el("h3", { id: "ap-track-title", tabindex: "-1", text: "전형을 골라 주세요" }),
+      el("p", { text: "고른 전형에 따라 다음에 나오는 문항과 퀘스트가 달라요." }),
+      el("div", { class: "ap-tracks", role: "radiogroup", "aria-labelledby": "ap-track-title" }, spec.tracks.map(function (track) {
+        var input = el("input", { type: "radio", name: "track", value: track.id });
+        input.checked = chosen === track.id;
+        input.addEventListener("change", function () { chosen = track.id; next.disabled = false; });
+        return el("label", { class: "ap-track" }, [input, el("b", { text: track.id }), track.label]);
+      })),
+      el("div", { class: "ap-bar ap-next" }, [
+        el("span", { id: "ap-state", class: "ap-state", role: "status" }),
+        draft.track && el("button", { class: "ap-link", type: "button", text: "돌아가기", onclick: function () { drawForm(); focusTop("ap-form-track"); } }),
+        next,
+      ]),
+    ]);
+    step.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (!chosen) return;
+      var moved = draft.track !== chosen;
+      draft.track = chosen;
+      drawForm();
+      focusTop("ap-form-track");
+      if (moved) { changed(); save().catch(function () {}); }
+    });
+    form.appendChild(account());
+    form.appendChild(step);
+    showSaved();
+  }
+  function changeTrack() {
+    if (uploading || submitting) { state(uploading ? "파일이 끝난 뒤 전형을 바꿀 수 있어요." : "제출이 끝난 뒤 전형을 바꿀 수 있어요.", true); return; }
+    drawTrack();
+    focusTop("ap-track-title");
+  }
+
+  function drawForm() {
+    if (!draft.track) { drawTrack(); focusTop("ap-track-title"); return; }
+    var form = clearForm();
+    var track = spec.tracks.filter(function (t) { return t.id === draft.track; })[0];
     [
       el("div", { id: "ap-done", class: "ap-done", hidden: true, tabindex: "-1" }),
-      el("p", { class: "ap-sub" }, [app.email + " ", el("button", { class: "ap-link", type: "button", text: "나가기", onclick: leave })]),
-      section("전형", [
-        el("div", { "data-field": "track" }, [
-          el("div", { class: "ap-tracks", role: "radiogroup", "aria-label": "전형" }, spec.tracks.map(function (track) {
-            var input = el("input", { type: "radio", name: "track", value: track.id });
-            input.checked = draft.track === track.id;
-            input.addEventListener("change", function () { draft.track = track.id; problem("track", ""); drawFiles(); changed(); });
-            return el("label", { class: "ap-track" }, [input, el("b", { text: track.id }), track.label]);
-          })),
-          el("div", { class: "ap-meta" }, [el("span", { class: "ap-error" })]),
-        ]),
+      account(),
+      el("p", { class: "ap-form-track" }, [
+        el("span", { id: "ap-form-track", tabindex: "-1", text: "전형: " + track.id + " · " + track.label }),
+        el("button", { class: "ap-link", type: "button", text: "전형 바꾸기", onclick: changeTrack }),
       ]),
       section("1. 기본 인적 사항", [el("div", { class: "ap-grid" }, spec.profile.map(function (f) { return drawField(f); }))]),
       section("2. 추가 사항", [el("p", { class: "ap-sub", text: "지원서 당락에는 영향이 없지만, 면접 시 질의 사항이 될 수 있습니다." })].concat(spec.extra.map(function (f) { return drawField(f, true); }))),
@@ -283,7 +344,7 @@
     ].forEach(function (node) { form.appendChild(node); });
     drawDone();
     drawFiles();
-    state(app.version ? "저장됨 " + when(app.savedAt, true) : "쓰는 대로 저장돼요");
+    showSaved();
   }
 
   // ---------- 파일 ----------
@@ -294,7 +355,6 @@
     var errors = {};
     box.querySelectorAll("[data-field]").forEach(function (node) { var e = node.querySelector(".ap-error"); if (e && e.textContent) errors[node.getAttribute("data-field")] = e.textContent; });
     box.textContent = "";
-    if (!draft.track) { box.appendChild(el("p", { class: "ap-sub", text: "전형을 먼저 골라 주세요." })); return; }
     spec.slots.filter(function (slot) { return !slot.track || slot.track === draft.track; }).forEach(function (slot) {
       box.appendChild(drawSlot(slot));
       if (errors[slot.id] && !fileOf(slot.id)) problem(slot.id, errors[slot.id]);

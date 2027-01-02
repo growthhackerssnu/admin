@@ -16,6 +16,7 @@
 #apply .ap-notes li::before { content: ""; position: absolute; left: 2px; top: 0.72em; width: 4px; height: 4px; border-radius: 50%; background: #888; }
 
 #apply .ap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 20px; }
+#apply .ap-grid .ap-label, #apply .ap-grid .ap-hint { display: inline-block; margin: 0 10px 8px 0; }
 #apply .ap-field { margin: 0; min-width: 0; }
 #apply .ap-field + .ap-field.ap-wide { margin-top: 36px; }
 #apply .ap-label { display: block; margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.6; color: #000; }
@@ -51,6 +52,10 @@
 #apply .ap-track input { position: absolute; opacity: 0; }
 #apply .ap-track b { display: block; font-size: 24px; color: #000; }
 #apply .ap-track:has(input:checked) { border-color: #01397c; box-shadow: inset 0 0 0 1px #01397c; background: #f3f7fc; }
+
+#apply .ap-bar.ap-next { margin-top: 28px; }
+#apply .ap-form-track { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 32px; font-size: 18px; font-weight: 600; color: #000; }
+#apply .ap-form-track .ap-link { font-size: 16px; font-weight: 400; }
 
 #apply .ap-slot + .ap-slot { margin-top: 24px; }
 #apply .ap-file { position: relative; display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 14px 16px; border: 1px dashed #999; border-radius: 12px; }

@@ -27,9 +27,9 @@ export const TRACK_LABELS: Record<Track, string> = { DA: "Data Analyst", DS: "Da
 
 export const PROFILE_FIELDS: FormField[] = [
   { id: "name", label: "성명", type: "text", required: true, max: 40 },
-  { id: "gender", label: "성별", type: "select", options: ["여성", "남성", "기타·응답하지 않음"], required: true, max: 20 },
+  { id: "gender", label: "성별", type: "select", options: ["여성", "남성"], required: true, max: 20 },
   { id: "birthdate", label: "생년월일", type: "date", required: true, max: 10 },
-  { id: "phone", label: "연락처", type: "tel", required: true, max: 20 },
+  { id: "phone", label: "연락처", type: "tel", required: true, max: 13, hint: "010-1234-5678 형식으로 적어 주세요." },
   { id: "admissionYear", label: "입학연도", type: "number", required: true, max: 4 },
   { id: "completedSemesters", label: "수료 학기 수", type: "number", required: true, max: 2 },
   { id: "remainingSemesters", label: "남은 학기 수", type: "number", required: true, max: 2 },

@@ -311,7 +311,7 @@ export function submitProblems(draft: Draft, slots: string[], now = new Date()):
     if (!valid || day > now || day.getUTCFullYear() < 1940) problems.birthdate = "생년월일을 확인해 주세요.";
   }
   if (draft.admissionYear && !problems.admissionYear && !/^(19[5-9]\d|20\d\d)$/.test(draft.admissionYear.trim())) problems.admissionYear = "네 자리 연도로 입력해 주세요.";
-  if (draft.phone && !problems.phone && !/^\+?\d{9,15}$/.test(draft.phone.replace(/[\s()-]/g, ""))) problems.phone = "전화번호를 확인해 주세요.";
+  if (draft.phone?.trim() && !/^010-\d{4}-\d{4}$/.test(draft.phone)) problems.phone = "010-1234-5678 형식으로 입력해 주세요.";
   for (const slot of draft.track ? slotsFor(draft.track) : []) if (!slots.includes(slot.id)) problems[slot.id] = "파일을 올려 주세요.";
   if (draft.consent !== "yes") problems.consent = "개인정보 수집·이용에 동의해 주세요.";
   return problems;

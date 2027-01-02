@@ -34,8 +34,7 @@
         "type": "select",
         "options": [
           "여성",
-          "남성",
-          "기타·응답하지 않음"
+          "남성"
         ],
         "required": true,
         "max": 20
@@ -52,7 +51,8 @@
         "label": "연락처",
         "type": "tel",
         "required": true,
-        "max": 20
+        "max": 13,
+        "hint": "010-1234-5678 형식으로 적어 주세요."
       },
       {
         "id": "admissionYear",
@@ -199,6 +199,7 @@
       var value = draft[field.id] || "", n = Array.from(value).length;
       if (field.required && !value.trim()) out[field.id] = "입력해 주세요.";
       else if (n > field.max) out[field.id] = field.max + "자까지 쓸 수 있어요. 지금 " + n + "자예요.";
+      else if (value && field.options && field.options.indexOf(value) < 0) out[field.id] = "목록에서 골라 주세요.";
       else if (value && field.type === "number" && !/^\d+$/.test(value.trim())) out[field.id] = "숫자로 입력해 주세요.";
     });
     if (draft.birthdate && !out.birthdate) {
@@ -206,7 +207,7 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.birthdate) || isNaN(day) || day > new Date() || day.getUTCFullYear() < 1940) out.birthdate = "생년월일을 확인해 주세요.";
     }
     if (draft.admissionYear && !out.admissionYear && !/^(19[5-9]\d|20\d\d)$/.test(draft.admissionYear.trim())) out.admissionYear = "네 자리 연도로 입력해 주세요.";
-    if (draft.phone && !out.phone && !/^\+?\d{9,15}$/.test(draft.phone.replace(/[\s()-]/g, ""))) out.phone = "전화번호를 확인해 주세요.";
+    if (draft.phone && draft.phone.trim() && !/^010-\d{4}-\d{4}$/.test(draft.phone)) out.phone = "010-1234-5678 형식으로 입력해 주세요.";
     if (draft.track) slotsFor(draft.track).forEach(function (slot) { if (!form.files.some(function (f) { return f.slot === slot.id; })) out[slot.id] = "파일을 올려 주세요."; });
     if (draft.consent !== "yes") out.consent = "개인정보 수집·이용에 동의해 주세요.";
     return out;
