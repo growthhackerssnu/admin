@@ -1425,6 +1425,12 @@ button.nut-tree__toggle:hover {
   text-align: left;
   vertical-align: middle;
 }
+/* 환급 계좌: 기수마다 표가 따로라 열 폭을 고정해 세로줄을 맞춘다. 사람은 기수 제목보다 조금 안쪽에 둔다. */
+.nut-accounts__table--people { table-layout: fixed; }
+.nut-accounts__table--people :is(th, td):first-child { width: 26%; padding-inline-start: var(--ds-space-4); }
+.nut-accounts__table--people td[colspan] { padding-inline: 0; }
+.nut-accounts__table--people thead th:nth-child(2) { width: 34%; }
+.nut-accounts__table--people thead th:last-child { width: 88px; }
 .nut-accounts__table thead th {
   color: var(--nut-muted);
   font-size: var(--ds-type-caption);
@@ -2285,9 +2291,11 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 /* 계좌번호 + 복사 아이콘 */
 .nut-copy {
   display: inline-flex;
+  vertical-align: middle;
   align-items: center;
   gap: var(--ds-space-1);
 }
+.nut-bank { flex: none; width: 20px; height: 20px; margin-right: var(--ds-space-1); border-radius: 50%; }
 .nut-copy__btn {
   display: inline-flex;
   align-items: center;
@@ -2378,4 +2386,6 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 /* 폰: 환급 계좌 표는 이름과 계좌만(이메일은 줄을 누르면 보인다). */
 @media (max-width: 640px) {
   .nut-accounts__table :is(th, td):nth-child(2):not([colspan]) { display: none; }
+  .nut-accounts__table--people thead th:first-child { width: 38%; }
+  .nut-accounts__table--people thead th:last-child { width: 24px; }
 }

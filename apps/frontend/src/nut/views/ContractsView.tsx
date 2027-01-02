@@ -492,7 +492,8 @@ export function TimingControl({ contract, part }: { contract: ProjectContract; p
   if (!timing?.quarter) return null;
   const { values, current, auto } = timingChoices(timing, contract.periodId);
   const chosen = timing.source === "set" ? (timing.quarter ?? null) : null;
-  const chip = <span className={`nut-receipt-chip nut-receipt-chip--${timing.settled ? "done" : chosen ? "now" : "next"}`}>{quarterLabel(timing.quarter)}</span>;
+  // 색은 입금 칸과 같은 뜻: 끝났으면 초록, 보고 있는 반기면 파랑, 그 뒤면 회색. 직접 골랐는지는 색으로 나누지 않는다.
+  const chip = <span className={`nut-receipt-chip nut-receipt-chip--${timing.settled ? "done" : periodOfQuarter(timing.quarter) > data.period.id ? "next" : "now"}`}>{quarterLabel(timing.quarter)}</span>;
   if (timing.settled)
     return (
       <span className="nut-receipt-lock" title="다 낸 돈이라 지급한 거래의 분기로 정해져요.">
