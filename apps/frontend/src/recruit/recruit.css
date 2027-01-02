@@ -412,3 +412,8 @@
 .hr-settings__part h2 { margin: 0 0 var(--ds-space-4); font-size: var(--ds-type-subtitle-1); font-weight: 700; color: var(--ds-text-strong); }
 .hr-settings__part .idocs__head h2 { margin: 0; }
 .invite-mail__label { display: flex; align-items: center; justify-content: space-between; }
+
+/* 지원자 탭 아래: 아직 제출하지 않은 온라인 지원서 */
+.recruit-forms { margin-top: var(--ds-space-8); }
+.recruit-forms h2 { margin: 0 0 var(--ds-space-2); font-size: var(--ds-type-headline-6); font-weight: 600; }
+.recruit-forms .recruit-list tbody tr { cursor: default; }

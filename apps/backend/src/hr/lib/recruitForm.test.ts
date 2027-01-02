@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+
+import { fileProblem, formPeriod, renderApplication, submitProblems, type Draft } from "./recruitForm";
+import { slotsFor } from "./recruitFormSpec";
+import { gradable } from "./recruitAi";
+
+const draft = (patch: Partial<Draft> = {}) =>
+  ({
+    track: "DS",
+    consent: "yes",
+    name: "홍길동",
+    gender: "남성",
+    birthdate: "2003-02-28",
+    phone: "010-1234-5678",
+    admissionYear: "2022",
+    completedSemesters: "4",
+    remainingSemesters: "4",
+    major: "경영학과",
+    motivation: "가".repeat(200),
+    project: "나".repeat(500),
+    passion: "다",
+    ...patch,
+  }) as Draft;
+const now = new Date("2027-01-02T00:00:00Z");
+
+describe("온라인 지원서", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("전형마다 공통 퀘스트와 그 전형 퀘스트만 받는다", () => {
+    expect(slotsFor("DS").map((s) => s.id)).toEqual(["quest1", "quest2-ds"]);
+    expect(slotsFor("DA").map((s) => s.id)).toEqual(["quest1", "quest2-da"]);
+    expect(submitProblems(draft(), ["quest1", "quest2-ds"], now)).toEqual({});
+    expect(Object.keys(submitProblems(draft({ track: "DA" }), ["quest1", "quest2-ds"], now))).toEqual(["quest2-da"]);
+  });
+
+  it("글자 수는 공백 포함, 이모지도 한 글자로 센다", () => {
+    const files = ["quest1", "quest2-ds"];
+    expect(submitProblems(draft({ motivation: "가 ".repeat(100) }), files, now)).toEqual({});
+    expect(submitProblems(draft({ motivation: "😀".repeat(200) }), files, now)).toEqual({});
+    expect(submitProblems(draft({ motivation: "가".repeat(201) }), files, now).motivation).toContain("201자");
+  });
+
+  it("빠진 칸과 잘못된 값을 칸마다 알린다", () => {
+    expect(Object.keys(submitProblems({} as Draft, [], now))).toEqual(
+      expect.arrayContaining(["track", "name", "birthdate", "phone", "motivation", "project", "passion", "consent"]),
+    );
+    const files = ["quest1", "quest2-ds"];
+    expect(Object.keys(submitProblems(draft({ birthdate: "2003-02-30" }), files, now))).toEqual(["birthdate"]);
+    expect(Object.keys(submitProblems(draft({ phone: "1234" }), files, now))).toEqual(["phone"]);
+    expect(Object.keys(submitProblems(draft({ admissionYear: "22" }), files, now))).toEqual(["admissionYear"]);
+  });
+
+  it("깨진 파일은 받지 않는다", () => {
+    expect(fileProblem("ipynb", Buffer.from('{"cells":[{"cell_type":"code","source":[]}]}'))).toBeNull();
+    expect(fileProblem("ipynb", Buffer.from('{"cells":[]}'))).not.toBeNull();
+    expect(fileProblem("ipynb", Buffer.from('{"cells":[{"cell_ty'))).not.toBeNull();
+    expect(fileProblem("ipynb", Buffer.from("null"))).not.toBeNull();
+    expect(fileProblem("ipynb", Buffer.alloc(0))).not.toBeNull();
+    expect(fileProblem("pdf", Buffer.from("%PDF-1.7"))).toBeNull();
+    expect(fileProblem("pdf", Buffer.from("hello"))).not.toBeNull();
+  });
+
+  it("기간을 정하기 전에는 운영에서 열리지 않고, 미리보기는 테스트 기수로 간다", () => {
+    expect(formPeriod(now, false).open).toBe(false);
+    expect(formPeriod(now, true)).toMatchObject({ open: true, cohort: 999 });
+  });
+
+  it("사본에 이메일과 답이 모두 들어간다", () => {
+    const text = renderApplication("a@snu.ac.kr", draft());
+    for (const part of ["전형: DS", "성명: 홍길동", "이메일: a@snu.ac.kr", "가".repeat(200), "나".repeat(500)]) expect(text).toContain(part);
+  });
+
+  it("이름에 '지원'이 든 퀘스트 파일도 AI 가채점에서 빠지지 않는다", () => {
+    expect(gradable({ name: "Quest 1 공통 - 홍길동_지원.ipynb", path: "", contentType: "", size: 1 })).toBe(true);
+  });
+});

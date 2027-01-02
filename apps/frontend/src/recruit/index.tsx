@@ -160,7 +160,7 @@ export default function Recruit() {
   const setting = board.setting;
   const allBoard = board;
   const count = (t: RecruitTrack) => allBoard.applicants.filter((a) => a.track === t).length;
-  const view: RecruitBoard = trackFilter ? { ...board, applicants: board.applicants.filter((a) => a.track === trackFilter) } : board;
+  const view: RecruitBoard = trackFilter ? { ...board, applicants: board.applicants.filter((a) => a.track === trackFilter), forms: board.forms?.filter((f) => f.track === trackFilter) } : board;
 
   return (
     <AppShell role={role} current="recruit">
@@ -309,6 +309,43 @@ export function VerdictFaces({ row, people }: { row: RecruitApplicantRow; people
   );
 }
 
+/** 온라인 지원서 중 아직 제출하지 않았거나 확인 메일이 안 나간 사람. 놓친 지원서가 없는지 본다. */
+function UnfinishedForms({ forms }: { forms: RecruitBoard["forms"] }) {
+  if (!forms?.length) return null;
+  return (
+    <section className="recruit-forms">
+      <h2>
+        미완료 지원서 <LiveNumber value={forms.length} unit="명" />
+      </h2>
+      <div className="overview__scroll">
+        <table className="recruit-list">
+          <thead>
+            <tr>
+              <th>이름</th>
+              <th>이메일</th>
+              <th>상태</th>
+              <th>마지막 저장</th>
+            </tr>
+          </thead>
+          <tbody>
+            {forms.map((f) => (
+              <tr key={f.email}>
+                <td>
+                  {f.name || "–"}
+                  {f.track && <TrackTag className="ml-2">{f.track}</TrackTag>}
+                </td>
+                <td className="recruit-sub">{f.email}</td>
+                <td>{f.state}</td>
+                <td className="recruit-sub">{fmtDate(f.updatedAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function Overview({
   board,
   token,
@@ -352,11 +389,14 @@ function Overview({
 
   if (!rows.length)
     return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>아직 들어온 지원 메일이 없어요.</EmptyTitle>
-        </EmptyHeader>
-      </Empty>
+      <>
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>아직 들어온 지원서가 없어요.</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+        <UnfinishedForms forms={board.forms} />
+      </>
     );
   return (
     <>
@@ -427,6 +467,7 @@ function Overview({
           ))}
         </table>
       </div>
+      <UnfinishedForms forms={board.forms} />
       <Dialog open={!!open} onOpenChange={(next) => !next && onSelect(null)}>
         <DialogContent className="recruit-review-sheet is-lg" aria-describedby={undefined}>
           {open && <ScoreSheet key={open.id} row={open} board={board} token={token} people={people} />}

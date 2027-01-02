@@ -2611,6 +2611,75 @@ model RecruitMail {
   @@schema("hr")
 }
 
+/// 온라인 지원서(ghsnu.com/site/APPLY). draft는 쓰는 중인 내용, submitted는 마지막으로 제출한 사본(파일 목록 포함).
+/// 제출하면 recruit_applicants·recruit_mails(message_id "form:<id>")에 넣어 지원자 검토에서 메일 지원자와 같이 본다.
+model RecruitForm {
+  id               String               @id @default(cuid())
+  cohort           Int
+  email            String // 인증한 주소(소문자)
+  version          Int                  @default(0) // 저장할 때마다 1씩. 다른 창에서 먼저 저장했으면 막는다
+  draft            Json                 @default("{}")
+  submitted        Json?
+  submittedVersion Int?                 @map("submitted_version")
+  submittedAt      DateTime?            @map("submitted_at")
+  receiptNo        String?              @unique @map("receipt_no")
+  receiptMailAt    DateTime?            @map("receipt_mail_at") // 지금 제출본의 확인 메일을 보낸 때. 못 보냈으면 NULL
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+  files            RecruitFormFile[]
+  sessions         RecruitFormSession[]
+
+  @@unique([cohort, email])
+  @@map("recruit_forms")
+  @@schema("hr")
+}
+
+/// 지원서에 지금 붙어 있는 파일(칸마다 하나). 버킷 hr-recruit-files.
+model RecruitFormFile {
+  id          String      @id @default(cuid())
+  formId      String      @map("form_id")
+  form        RecruitForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  slot        String
+  name        String
+  path        String
+  contentType String      @map("content_type")
+  size        Int
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  @@unique([formId, slot])
+  @@map("recruit_form_files")
+  @@schema("hr")
+}
+
+/// 지원서 이메일 인증 코드(해시만)
+model RecruitFormCode {
+  id        String    @id @default(cuid())
+  email     String
+  codeHash  String    @map("code_hash")
+  ipHash    String    @map("ip_hash")
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at")
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([email, createdAt])
+  @@index([ipHash, createdAt])
+  @@map("recruit_form_codes")
+  @@schema("hr")
+}
+
+/// 지원서 로그인 세션(토큰은 해시만)
+model RecruitFormSession {
+  tokenHash String      @id @map("token_hash")
+  formId    String      @map("form_id")
+  form      RecruitForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  expiresAt DateTime    @map("expires_at")
+
+  @@index([formId])
+  @@map("recruit_form_sessions")
+  @@schema("hr")
+}
+
 // 면접 일정과 면접관(HR 팀장이 지원자마다 배정). 슬롯은 starts_at부터 90분(문제풀이 25 → 면접 50 → 정리 15).
 // 면접관 id는 core.members.id. 배정된 면접관(과 HR 팀장·관리자)만 그 지원자의 면접 점수를 매긴다.
 model RecruitInterview {

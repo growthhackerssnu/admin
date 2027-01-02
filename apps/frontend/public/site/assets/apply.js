@@ -1,0 +1,453 @@
+// 온라인 지원서(APPLY.html). 문항·파일 칸·기간은 GET /api/v1/apply가 주는 대로 그린다(백엔드 src/hr/lib/recruitFormSpec.ts).
+// 쓰는 대로 서버에 저장한다. 공용 컴퓨터에 남지 않게 내용은 브라우저에 저장하지 않고, 세션 토큰만 이 탭(sessionStorage)에 둔다.
+(function () {
+  "use strict";
+
+  var host = location.hostname;
+  var RUN = "admin-backend-ebyvikzkma-du.a.run.app";
+  var API =
+    (/^(localhost|127\.0\.0\.1)$/.test(host)
+      ? "http://localhost:3000"
+      : host === "staging.ghsnu.com"
+        ? "https://staging---" + RUN
+        : /\.vercel\.app$/.test(host)
+          ? "https://preview---" + RUN
+          : "https://" + RUN) + "/api/v1/apply";
+  var TOKEN = "ghs-apply-token";
+  var root = document.getElementById("apply");
+
+  var spec, app, draft = {};
+  var token = null;
+  try { token = sessionStorage.getItem(TOKEN); } catch (e) { /* 저장을 막은 브라우저: 새로고침하면 다시 인증한다 */ }
+
+  // ---------- 도구 ----------
+  function el(tag, props, children) {
+    var node = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (key) {
+      if (key === "class") node.className = props[key];
+      else if (key === "text") node.textContent = props[key];
+      else if (key.slice(0, 2) === "on") node.addEventListener(key.slice(2), props[key]);
+      else if (props[key] === true) node.setAttribute(key, "");
+      else if (props[key] !== false && props[key] != null) node.setAttribute(key, props[key]);
+    });
+    (children || []).forEach(function (child) { if (child) node.appendChild(typeof child === "string" ? document.createTextNode(child) : child); });
+    return node;
+  }
+  function $(id) { return document.getElementById(id); }
+  function count(text) { return Array.from(text || "").length; }
+  function fileSize(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(bytes / 1024)) + "KB"; }
+  function when(iso, withDate) {
+    return new Date(iso).toLocaleString("ko-KR", withDate ? { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" } : { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" });
+  }
+
+  function request(method, path, options) {
+    options = options || {};
+    var headers = {};
+    if (token) headers.Authorization = "Bearer " + token;
+    if (options.json) headers["Content-Type"] = "application/json";
+    else if (options.body) headers["Content-Type"] = "application/octet-stream";
+    return fetch(API + path, { method: method, headers: headers, body: options.json ? JSON.stringify(options.json) : options.body, keepalive: !!options.keepalive, cache: "no-store" }).then(
+      function (response) {
+        return response.json().catch(function () { return null; }).then(function (payload) {
+          if (response.ok && payload && payload.data) return payload.data;
+          var info = (payload && payload.error) || {};
+          var error = new Error(info.message || "잠시 문제가 생겼어요. 다시 시도해 주세요.");
+          error.code = info.code;
+          error.fields = info.fieldErrors || {};
+          throw error;
+        });
+      },
+      function () {
+        var error = new Error("인터넷 연결을 확인해 주세요.");
+        error.code = "NETWORK";
+        throw error;
+      },
+    );
+  }
+  function setToken(value) {
+    token = value;
+    try { value ? sessionStorage.setItem(TOKEN, value) : sessionStorage.removeItem(TOKEN); } catch (e) { /* 위와 같다 */ }
+  }
+
+  // ---------- 저장 ----------
+  var edits = 0; // 고칠 때마다 1씩
+  var savedEdits = 0; // 서버에 들어간 데까지
+  var timer = null, saving = null, blocked = false;
+
+  function state(text, bad) {
+    var node = $("ap-state");
+    if (!node) return;
+    node.textContent = text;
+    node.classList.toggle("is-bad", !!bad);
+  }
+  function changed() {
+    edits += 1;
+    if (blocked) return;
+    state("저장 중…");
+    clearTimeout(timer);
+    timer = setTimeout(function () { save().catch(function () {}); }, 800);
+  }
+  /** 고친 게 모두 저장되면 끝난다. 한 번에 하나만 보낸다. */
+  function save() {
+    clearTimeout(timer);
+    if (saving) return saving.then(save);
+    if (savedEdits === edits) return Promise.resolve();
+    if (blocked) return Promise.reject(blocked);
+    var upTo = edits;
+    saving = request("PUT", "/me", { json: { version: app.version, draft: draft } }).then(
+      function (next) {
+        saving = null;
+        savedEdits = upTo;
+        accept(next);
+        if (savedEdits === edits) state("저장됨 " + when(next.savedAt));
+        else return save();
+      },
+      function (error) {
+        saving = null;
+        if (error.code === "UNAUTHENTICATED") signedOut();
+        else if (error.code === "CONFLICT") { blocked = error; state(error.message, true); }
+        else if (error.code === "FORBIDDEN" || error.code === "VALIDATION_ERROR") state(error.message, true);
+        else { state("저장하지 못했어요. 다시 시도하는 중이에요.", true); timer = setTimeout(function () { save().catch(function () {}); }, 4000); }
+        throw error;
+      },
+    );
+    return saving;
+  }
+  function accept(next) {
+    app = next;
+    drawDone();
+    drawFiles();
+  }
+  window.addEventListener("beforeunload", function (event) { if (app && (savedEdits !== edits || uploading)) { event.preventDefault(); event.returnValue = ""; } });
+  document.addEventListener("visibilitychange", function () {
+    // 탭을 떠나는 순간 아직 안 보낸 내용을 바로 보낸다.
+    if (document.visibilityState === "hidden" && app && savedEdits !== edits && !saving) save().catch(function () {});
+  });
+  window.addEventListener("online", function () { if (app) save().catch(function () {}); });
+
+  // ---------- 본인 확인 ----------
+  function drawAuth(message) {
+    var email = el("input", { id: "ap-email", type: "email", autocomplete: "email", inputmode: "email", maxlength: "200", required: true });
+    var code = el("input", { id: "ap-code", type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", pattern: "[0-9]{6}" });
+    var error = el("p", { class: "ap-error", role: "alert", text: message || "" });
+    var send = el("button", { class: "ap-button", type: "submit", text: "인증 코드 받기" });
+    var codeBox = el("form", { hidden: true, novalidate: true }, [
+      el("label", { class: "ap-label", for: "ap-code", text: "메일로 받은 6자리 코드" }), code,
+      el("button", { class: "ap-button", type: "submit", text: "확인" }),
+      el("button", { class: "ap-link", type: "button", text: "다른 이메일 쓰기 · 코드 다시 받기", onclick: function () { codeBox.hidden = true; emailBox.hidden = false; error.textContent = ""; email.focus(); } }),
+    ]);
+    var emailBox = el("form", { novalidate: true }, [el("label", { class: "ap-label", for: "ap-email", text: "이메일" }), email, send]);
+    emailBox.addEventListener("submit", function (event) {
+      event.preventDefault();
+      error.textContent = "";
+      if (!email.value.trim() || !email.checkValidity()) { error.textContent = "이메일 주소를 확인해 주세요."; email.focus(); return; }
+      send.disabled = true;
+      request("POST", "/code", { json: { email: email.value } })
+        .then(function () { emailBox.hidden = true; codeBox.hidden = false; code.value = ""; code.focus(); })
+        .catch(function (e) { error.textContent = e.fields && e.fields.email ? e.fields.email : e.message; })
+        .then(function () { send.disabled = false; });
+    });
+    var checking = false;
+    function check(event) {
+      if (event) event.preventDefault();
+      if (checking) return;
+      error.textContent = "";
+      if (!/^\d{6}$/.test(code.value.trim())) { error.textContent = "숫자 6자리를 입력해 주세요."; return; }
+      checking = true;
+      request("POST", "/session", { json: { email: email.value, code: code.value } })
+        .then(function (data) { setToken(data.token); opened(data.application); })
+        .catch(function (e) { error.textContent = e.message; code.select(); })
+        .then(function () { checking = false; });
+    }
+    codeBox.addEventListener("submit", check);
+    code.addEventListener("input", function () { if (/^\d{6}$/.test(code.value)) check(); });
+    if (app) email.value = app.email;
+    return el("div", { class: "ap-auth" }, [emailBox, codeBox, error]);
+  }
+  /** 세션이 끝났다. 쓰던 글은 이 탭에 그대로 있고, 다시 인증하면 이어서 저장한다. */
+  function signedOut() {
+    setToken(null);
+    var auth = $("ap-auth");
+    auth.textContent = "";
+    auth.appendChild(el("h3", { text: "다시 인증해 주세요" }));
+    auth.appendChild(drawAuth());
+    auth.hidden = false;
+    $("ap-form").hidden = true;
+    auth.scrollIntoView();
+  }
+  function opened(next) {
+    if (app && app.email === next.email && edits !== savedEdits) {
+      // 쓰던 글이 남아 있다: 그 사이 다른 곳에서 안 고쳤으면 이어서 저장한다.
+      var same = app.version === next.version;
+      $("ap-auth").hidden = true;
+      $("ap-form").hidden = false;
+      if (same) { app = next; save().catch(function () {}); }
+      else { blocked = new Error("다른 창이나 기기에서 먼저 고쳤어요. 쓰던 글을 복사해 두고 새로고침해 주세요."); state(blocked.message, true); }
+      return;
+    }
+    app = next;
+    draft = Object.assign({}, next.draft);
+    edits = savedEdits = 0;
+    blocked = false;
+    drawForm();
+  }
+
+  // ---------- 지원서 ----------
+  function problem(id, message) {
+    var box = root.querySelector('[data-field="' + id + '"]');
+    if (!box) return;
+    box.classList.toggle("is-invalid", !!message);
+    var node = box.querySelector(".ap-error");
+    if (node) node.textContent = message || "";
+    var input = box.querySelector("input, select, textarea");
+    if (input) message ? input.setAttribute("aria-invalid", "true") : input.removeAttribute("aria-invalid");
+  }
+
+  function drawField(field, wide) {
+    var id = "ap-" + field.id, input;
+    var value = draft[field.id] || "";
+    var props = { id: id, "aria-describedby": id + "-error" };
+    if (field.type === "textarea") input = el("textarea", Object.assign(props, { rows: field.max > 200 ? 9 : 5 }));
+    else if (field.type === "select")
+      input = el("select", props, [el("option", { value: "", text: "" })].concat(field.options.map(function (o) { return el("option", { value: o, text: o }); })));
+    else input = el("input", Object.assign(props, { type: field.type === "number" ? "text" : field.type, inputmode: field.type === "number" ? "numeric" : null, maxlength: field.type === "date" ? null : field.max, autocomplete: { name: "name", phone: "tel", birthdate: "bday" }[field.id] || "off" }));
+    input.value = value;
+    var counter = field.type === "textarea" && el("span", { class: "ap-count" });
+    function recount() {
+      if (!counter) return;
+      var n = count(input.value);
+      counter.textContent = n.toLocaleString() + " / " + field.max.toLocaleString() + "자";
+      counter.classList.toggle("is-over", n > field.max);
+    }
+    recount();
+    input.addEventListener("input", function () { draft[field.id] = input.value; recount(); problem(field.id, ""); changed(); });
+    return el("div", { class: "ap-field" + (wide ? " ap-wide" : ""), "data-field": field.id }, [
+      el("label", { class: "ap-label", for: id }, [field.label, !field.required && el("span", { class: "ap-optional", text: "선택" })]),
+      field.hint && el("p", { class: "ap-hint", text: field.hint }),
+      input,
+      el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", id: id + "-error" }), counter || null]),
+    ]);
+  }
+
+  function section(title, children) { return el("section", {}, [el("h3", { text: title })].concat(children)); }
+
+  function drawForm() {
+    var form = $("ap-form");
+    form.textContent = "";
+    $("ap-auth").hidden = true;
+    $("ap-intro").hidden = true;
+    form.hidden = false;
+    [
+      el("div", { id: "ap-done", class: "ap-done", hidden: true, tabindex: "-1" }),
+      el("p", { class: "ap-sub" }, [app.email + " ", el("button", { class: "ap-link", type: "button", text: "나가기", onclick: leave })]),
+      section("전형", [
+        el("div", { "data-field": "track" }, [
+          el("div", { class: "ap-tracks", role: "radiogroup", "aria-label": "전형" }, spec.tracks.map(function (track) {
+            var input = el("input", { type: "radio", name: "track", value: track.id });
+            input.checked = draft.track === track.id;
+            input.addEventListener("change", function () { draft.track = track.id; problem("track", ""); drawFiles(); changed(); });
+            return el("label", { class: "ap-track" }, [input, el("b", { text: track.id }), track.label]);
+          })),
+          el("div", { class: "ap-meta" }, [el("span", { class: "ap-error" })]),
+        ]),
+      ]),
+      section("1. 기본 인적 사항", [el("div", { class: "ap-grid" }, spec.profile.map(function (f) { return drawField(f); }))]),
+      section("2. 추가 사항", [el("p", { class: "ap-sub", text: "지원서 당락에는 영향이 없지만, 면접 시 질의 사항이 될 수 있습니다." })].concat(spec.extra.map(function (f) { return drawField(f, true); }))),
+      section("3. 자기소개서", spec.essays.map(function (f, i) { return drawField(Object.assign({}, f, { label: i + 1 + ". " + f.label }), true); })),
+      section("4. 퀘스트", [
+        el("p", {}, [el("a", { href: spec.materialsUrl, target: "_blank", rel: "noopener", text: "퀘스트 안내문·데이터·답안 양식 받기" })]),
+        el("div", { id: "ap-files" }),
+      ]),
+      section("5. 개인정보 수집·이용 동의", [
+        el("ul", { class: "ap-notes" }, [
+          el("li", { text: "수집 항목: 이 지원서에 적은 인적 사항과 답변, 퀘스트 파일" }),
+          el("li", { text: "이용 목적: 신입 학회원 선발과 지원 관련 연락" }),
+          el("li", { text: "보유 기간: 모든 선발 절차가 끝날 때까지. 끝나면 즉시 폐기합니다." }),
+          el("li", { text: "동의하지 않을 수 있지만, 그러면 지원할 수 없습니다." }),
+        ]),
+        (function () {
+          var input = el("input", { type: "checkbox" });
+          input.checked = draft.consent === "yes";
+          input.addEventListener("change", function () { if (input.checked) draft.consent = "yes"; else delete draft.consent; problem("consent", ""); changed(); });
+          return el("div", { "data-field": "consent" }, [el("label", { class: "ap-consent" }, [input, "동의합니다"]), el("div", { class: "ap-meta" }, [el("span", { class: "ap-error" })])]);
+        })(),
+      ]),
+      el("div", { class: "ap-bar" }, [
+        el("span", { id: "ap-state", class: "ap-state", role: "status" }),
+        el("button", { id: "ap-submit", class: "ap-button", type: "button", onclick: submit }),
+      ]),
+    ].forEach(function (node) { form.appendChild(node); });
+    drawDone();
+    drawFiles();
+    state(app.version ? "저장됨 " + when(app.savedAt, true) : "쓰는 대로 저장돼요");
+  }
+
+  // ---------- 파일 ----------
+  var uploading = 0;
+  function drawFiles() {
+    var box = $("ap-files");
+    if (!box || uploading) return;
+    var errors = {};
+    box.querySelectorAll("[data-field]").forEach(function (node) { var e = node.querySelector(".ap-error"); if (e && e.textContent) errors[node.getAttribute("data-field")] = e.textContent; });
+    box.textContent = "";
+    if (!draft.track) { box.appendChild(el("p", { class: "ap-sub", text: "전형을 먼저 골라 주세요." })); return; }
+    spec.slots.filter(function (slot) { return !slot.track || slot.track === draft.track; }).forEach(function (slot) {
+      box.appendChild(drawSlot(slot));
+      if (errors[slot.id] && !fileOf(slot.id)) problem(slot.id, errors[slot.id]);
+    });
+  }
+  function fileOf(slotId) { return app.files.filter(function (f) { return f.slot === slotId; })[0]; }
+
+  function drawSlot(slot) {
+    var file = fileOf(slot.id);
+    var accept = slot.extensions.map(function (x) { return "." + x; }).join(",");
+    var input = el("input", { type: "file", accept: accept, "aria-label": slot.label + " 파일" });
+    input.addEventListener("change", function () { if (input.files[0]) upload(slot, input.files[0]); });
+    var row = el("div", { class: "ap-file" + (file ? " is-filled" : "") }, [
+      el("div", { class: "ap-file-name" }, file ? [file.name + " ", el("span", { class: "ap-sub", text: fileSize(file.size) })] : [el("span", { class: "ap-sub", text: accept + " 파일을 끌어다 놓거나 골라 주세요." })]),
+      el("div", { class: "ap-file-actions" }, [
+        file && el("button", { class: "ap-link", type: "button", text: "받아 보기", onclick: function () { download(slot); } }),
+        el("label", { class: "ap-pick" }, [input, file ? "바꾸기" : "파일 고르기"]),
+        file && el("button", { class: "ap-link", type: "button", text: "빼기", onclick: function () { remove(slot); } }),
+      ]),
+    ]);
+    ["dragenter", "dragover"].forEach(function (type) { row.addEventListener(type, function (e) { e.preventDefault(); row.classList.add("is-over"); }); });
+    row.addEventListener("dragleave", function () { row.classList.remove("is-over"); });
+    row.addEventListener("drop", function (e) { e.preventDefault(); row.classList.remove("is-over"); if (e.dataTransfer.files[0]) upload(slot, e.dataTransfer.files[0]); });
+    return el("div", { class: "ap-slot", "data-field": slot.id }, [el("span", { class: "ap-label", text: slot.label }), row, el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", role: "alert" })])]);
+  }
+  // 칸 밖에 떨어뜨리면 브라우저가 파일을 열며 페이지를 떠나지 않게.
+  ["dragover", "drop"].forEach(function (type) { window.addEventListener(type, function (e) { if (app) e.preventDefault(); }); });
+
+  function fileStep(slot, text, work) {
+    if (uploading) { problem(slot.id, "다른 파일이 끝난 뒤 다시 해 주세요."); return; }
+    uploading = 1;
+    problem(slot.id, "");
+    var name = root.querySelector('[data-field="' + slot.id + '"] .ap-file-name');
+    if (name) name.textContent = text;
+    $("ap-submit").disabled = true;
+    var failed = null;
+    work()
+      .then(function (next) {
+        // 그 사이 저장이 진행됐을 수 있으니 파일과 제출 상태만 가져온다.
+        app.files = next.files;
+        app.submitted = next.submitted;
+      }, function (error) { failed = error; })
+      .then(function () {
+        uploading = 0;
+        drawFiles();
+        drawDone();
+        $("ap-submit").disabled = false;
+        if (failed && failed.code === "UNAUTHENTICATED") signedOut();
+        else if (failed) problem(slot.id, failed.code === "NETWORK" ? "올리지 못했어요. 인터넷 연결을 확인하고 다시 올려 주세요." : failed.message);
+      });
+  }
+  function upload(slot, file) {
+    var extension = (/\.([a-z0-9]+)$/i.exec(file.name) || [])[1] || "";
+    if (slot.extensions.indexOf(extension.toLowerCase()) < 0) return problem(slot.id, slot.extensions.map(function (x) { return "." + x; }).join(", ") + " 파일만 올릴 수 있어요.");
+    if (file.size > spec.maxFileBytes) return problem(slot.id, "파일이 너무 커요. " + spec.maxFileBytes / 1048576 + "MB까지 올릴 수 있어요.");
+    fileStep(slot, file.name + " 올리는 중…", function () { return request("PUT", "/me/files/" + slot.id + "?name=" + encodeURIComponent(file.name), { body: file }); });
+  }
+  function remove(slot) { fileStep(slot, "빼는 중…", function () { return request("DELETE", "/me/files/" + slot.id); }); }
+  function download(slot) {
+    request("GET", "/me/files/" + slot.id)
+      .then(function (data) { location.href = data.url; })
+      .catch(function (error) { error.code === "UNAUTHENTICATED" ? signedOut() : problem(slot.id, error.message); });
+  }
+
+  // ---------- 제출 ----------
+  function drawDone() {
+    var box = $("ap-done");
+    if (!box) return;
+    var done = app.submitted;
+    $("ap-submit").textContent = done ? "다시 제출하기" : "제출하기";
+    $("ap-submit").disabled = !!(uploading || submitting || (done && !done.changed));
+    box.hidden = !done;
+    if (!done) return;
+    box.textContent = "";
+    [
+      el("h3", { text: "지원서가 접수됐어요" }),
+      el("p", { class: "ap-receipt", text: done.receiptNo }),
+      el("p", { class: "ap-sub", text: when(done.at, true) + " 접수" }),
+      done.mailed
+        ? el("p", { text: app.email + "로 접수 확인 메일을 보냈어요." })
+        : el("p", {}, [el("span", { class: "ap-warn", text: "접수는 끝났지만 확인 메일을 보내지 못했어요. " }), el("button", { class: "ap-link", type: "button", text: "메일 다시 받기", onclick: resend })]),
+      done.changed
+        ? el("p", { class: "ap-warn", text: "제출한 뒤 고친 내용이 있어요. 다시 제출해야 반영돼요." })
+        : el("p", { text: "마감 전까지 고치고 다시 제출할 수 있어요." }),
+    ].forEach(function (node) { box.appendChild(node); });
+  }
+  function resend(event) {
+    var button = event.target;
+    button.disabled = true;
+    request("POST", "/me/receipt").then(accept, function (error) {
+      button.disabled = false;
+      if (error.code === "UNAUTHENTICATED") signedOut();
+      else state(error.message, true);
+    });
+  }
+
+  var submitting = false;
+  function submit() {
+    if (submitting || uploading) return;
+    submitting = true;
+    var button = $("ap-submit");
+    button.disabled = true;
+    root.querySelectorAll("[data-field]").forEach(function (node) { problem(node.getAttribute("data-field"), ""); });
+    save()
+      .then(function () { state("제출하는 중…"); return request("POST", "/me/submit", { json: { version: app.version } }); })
+      .then(
+        function (next) {
+          submitting = false;
+          accept(next);
+          state("제출됨 " + when(next.submitted.at));
+          $("ap-done").scrollIntoView({ block: "center" });
+          $("ap-done").focus({ preventScroll: true });
+        },
+        function (error) {
+          submitting = false;
+          button.disabled = false;
+          if (error.code === "UNAUTHENTICATED") { if (token) signedOut(); return; }
+          if (error.code === "NETWORK") { state("제출됐는지 확인하지 못했어요. 제출하기를 다시 눌러 주세요.", true); return; }
+          state(error.message, true);
+          var ids = Object.keys(error.fields || {});
+          ids.forEach(function (id) { problem(id, error.fields[id]); });
+          // 화면에서 가장 위에 있는 칸으로
+          var first = root.querySelector(".is-invalid");
+          if (first) {
+            first.scrollIntoView({ block: "center" });
+            var input = first.querySelector("input, select, textarea");
+            if (input) input.focus({ preventScroll: true });
+          }
+        },
+      );
+  }
+
+  function leave() {
+    save().then(function () {
+      return request("DELETE", "/session").catch(function () {});
+    }).then(function () {
+      setToken(null);
+      savedEdits = edits;
+      location.reload();
+    }, function () { /* 저장을 못 했으면 나가지 않는다(상태 줄에 이유가 보인다) */ });
+  }
+
+  // ---------- 시작 ----------
+  request("GET", "").then(function (data) {
+    spec = data;
+    $("ap-title").textContent = "Growth Hackers " + spec.cohort + "기 지원서";
+    $("ap-preview").hidden = !spec.preview;
+    if (spec.closesAt) { $("ap-deadline").textContent = when(spec.closesAt, true) + " 마감"; $("ap-deadline").hidden = false; }
+    if (!spec.open) { $("ap-closed").hidden = false; return; }
+    function start(message) { $("ap-auth").appendChild(drawAuth(message)); $("ap-auth").hidden = false; }
+    if (!token) return start();
+    return request("GET", "/me").then(opened, function (error) {
+      if (error.code === "UNAUTHENTICATED") { setToken(null); start(); }
+      else throw error;
+    });
+  }).catch(function (error) {
+    $("ap-failed").textContent = error.code === "NETWORK" ? "지원서를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요." : error.message;
+    $("ap-failed").hidden = false;
+  });
+})();

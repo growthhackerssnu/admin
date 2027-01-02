@@ -1,0 +1,88 @@
+/* 온라인 지원서(APPLY.html). 머리·푸터는 다른 페이지와 같고, 이 파일은 #apply 안만 꾸민다. */
+#apply {
+  max-width: 760px; margin: 0 auto; padding: 56px 20px 120px;
+  font-family: Pretendard, "Noto Sans KR", sans-serif; font-size: 16px; line-height: 1.6; color: #222;
+  letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: anywhere;
+}
+#apply [hidden] { display: none !important; }
+#apply h2 { margin: 0 0 12px; font: 700 40px/1.25 Pretendard, sans-serif; color: #000; letter-spacing: -0.03em; }
+#apply h3 { margin: 0 0 24px; font: 700 24px/1.4 Pretendard, sans-serif; color: #000; letter-spacing: -0.02em; }
+#apply p { margin: 0 0 12px; font-size: inherit; line-height: inherit; }
+#apply a { color: #01397c; text-decoration: underline; text-underline-offset: 3px; }
+#apply section { padding: 44px 0; border-top: 1px solid #ddd; }
+#apply .ap-sub { color: #6e6e6e; }
+#apply ul.ap-notes { margin: 0; padding: 0; list-style: none; }
+#apply .ap-notes li { position: relative; margin: 0 0 8px; padding-left: 16px; }
+#apply .ap-notes li::before { content: ""; position: absolute; left: 2px; top: 0.72em; width: 4px; height: 4px; border-radius: 50%; background: #888; }
+
+#apply .ap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 20px; }
+#apply .ap-field { margin: 0; min-width: 0; }
+#apply .ap-field + .ap-field.ap-wide { margin-top: 36px; }
+#apply .ap-label { display: block; margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.6; color: #000; }
+#apply .ap-optional { margin-left: 6px; font-size: 14px; font-weight: 400; color: #6e6e6e; }
+#apply .ap-hint { margin: -2px 0 8px; font-size: 14px; color: #6e6e6e; }
+#apply input:not([type="radio"]):not([type="checkbox"]):not([type="file"]), #apply select, #apply textarea {
+  display: block; width: 100%; height: 48px; margin: 0; padding: 0 14px; border: 1px solid #bbb; border-radius: 8px;
+  background: #fff; color: #000; font: 400 16px/1.6 Pretendard, sans-serif; letter-spacing: -0.01em; box-shadow: none;
+}
+#apply textarea { height: auto; min-height: 168px; padding: 12px 14px; resize: vertical; }
+#apply input:focus-visible, #apply select:focus-visible, #apply textarea:focus-visible, #apply button:focus-visible,
+#apply .ap-track:focus-within, #apply .ap-file:focus-within { outline: 2px solid #01397c; outline-offset: 1px; }
+#apply .ap-meta { display: flex; justify-content: space-between; gap: 12px; min-height: 22px; margin-top: 6px; font-size: 14px; color: #6e6e6e; }
+#apply .ap-count { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#apply .ap-error, #apply .ap-count.is-over { color: #c62828; }
+#apply .is-invalid input, #apply .is-invalid select, #apply .is-invalid textarea, #apply .is-invalid .ap-file, #apply .is-invalid .ap-track { border-color: #c62828 !important; }
+
+#apply .ap-button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 32px; border: 1px solid #081818; border-radius: 24px;
+  background: #081818; color: #fff; font: 500 16px/1.4 Pretendard, sans-serif; cursor: pointer; text-decoration: none;
+}
+#apply .ap-button:disabled { opacity: 0.45; cursor: default; }
+#apply .ap-button.is-plain { background: #fff; color: #081818; }
+#apply .ap-link { padding: 6px 0; border: 0; background: none; color: #01397c; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#apply .ap-link:disabled { color: #888; cursor: default; }
+
+#apply .ap-auth { max-width: 420px; }
+#apply .ap-auth .ap-button { width: 100%; margin-top: 8px; }
+#apply #ap-code { font-size: 22px; letter-spacing: 0.3em; }
+
+#apply .ap-tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#apply .ap-track { position: relative; margin: 0; padding: 20px; border: 1px solid #bbb; border-radius: 12px; cursor: pointer; font-weight: 400; }
+#apply .ap-track input { position: absolute; opacity: 0; }
+#apply .ap-track b { display: block; font-size: 24px; color: #000; }
+#apply .ap-track:has(input:checked) { border-color: #01397c; box-shadow: inset 0 0 0 1px #01397c; background: #f3f7fc; }
+
+#apply .ap-slot + .ap-slot { margin-top: 24px; }
+#apply .ap-file { position: relative; display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 14px 16px; border: 1px dashed #999; border-radius: 12px; }
+#apply .ap-file.is-filled { border-style: solid; border-color: #bbb; }
+#apply .ap-file.is-over { border-color: #01397c; background: #f3f7fc; }
+#apply .ap-file-name { flex: 1 1 auto; min-width: 0; }
+#apply .ap-file-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 14px; }
+#apply .ap-pick { margin: 0; font-weight: 400; color: #01397c; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#apply .ap-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+#apply .ap-consent { display: flex; align-items: flex-start; gap: 10px; margin: 20px 0 0; font-weight: 600; color: #000; cursor: pointer; }
+#apply .ap-consent input { flex: 0 0 auto; width: 20px; height: 20px; margin: 3px 0 0; accent-color: #01397c; }
+
+#apply .ap-done { margin: 0 0 40px; padding: 28px; border-radius: 12px; background: #f3f7fc; }
+#apply .ap-done h3 { margin-bottom: 8px; }
+#apply .ap-receipt { margin: 0 0 8px; font-size: 24px; font-weight: 700; color: #01397c; letter-spacing: 0.02em; }
+#apply .ap-warn { color: #a04400; font-weight: 600; }
+
+/* 저장 상태와 제출: 늘 화면 아래에 */
+#apply .ap-bar {
+  position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 16px; margin: 0 -20px; padding: 14px 20px;
+  border-top: 1px solid #ddd; background: #fff;
+}
+#apply .ap-state { flex: 1 1 auto; min-width: 0; font-size: 14px; color: #6e6e6e; }
+#apply .ap-state.is-bad { color: #c62828; font-weight: 600; }
+
+@media (max-width: 767px) {
+  #apply { padding-top: 36px; }
+  #apply h2 { font-size: 30px; }
+  #apply h3 { font-size: 21px; }
+  #apply .ap-grid { grid-template-columns: 1fr; }
+  #apply .ap-file { flex-wrap: wrap; }
+  #apply .ap-file-name { flex-basis: 100%; }
+  #apply .ap-button { padding: 10px 24px; }
+}

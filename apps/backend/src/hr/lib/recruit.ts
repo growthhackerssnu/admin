@@ -7,6 +7,7 @@ import { loadOperatingCohort } from "@/pr/site";
 import { getAttachment, getMessage, listInboxSince, type GmailPart } from "@/dh/lib/mailTriage/gmail";
 import { emailOf, parseMessage } from "@/dh/lib/mailTriage/parse";
 import { ApiError } from "./errors";
+import { formStatus } from "./recruitFormStatus";
 import { memberPeople } from "./memberPhotos";
 import { allBlocks, driveFileId, matchPerson, parseAcquaintance, parseCsv, parseTimeGrid } from "./recruitForms";
 import { DRIVE, driveToken } from "./quests";
@@ -873,12 +874,13 @@ export async function board(member: MemberWithOpsRoles, cohort?: number) {
   const all = [...new Set([await recruitCohort(), ...cohorts.map((c) => c.cohort)])].sort((a, b) => b - a);
   const [graders, interviewers] = await Promise.all([canEdit ? graderCandidates() : [], interviewerCandidates()]);
   const bias = [...calibration.bias].map(([id, b]) => ({ id, bias: b.bias, n: b.n }));
-  const [materials, todo, questData] = await Promise.all([
+  const [materials, todo, questData, forms] = await Promise.all([
     signMaterials(setting.interviewMaterials),
     recruitTodo(member),
     signMaterials(setting.questData).then((list) => list.map((d, i) => ({ ...d, track: setting.questData[i]!.track }))),
+    formStatus(setting.cohort),
   ]);
-  return { setting, cohorts: all, applicants, canEdit, canEditSettings, canPurge: canPurgeRecruit(member), graders, interviewers, interviewerBias: bias, materials, questData, todo, me: member.id };
+  return { setting, cohorts: all, applicants, canEdit, canEditSettings, canPurge: canPurgeRecruit(member), graders, interviewers, interviewerBias: bias, materials, questData, todo, forms, me: member.id };
 }
 
 export async function applicantDetail(member: MemberWithOpsRoles, id: string) {
@@ -976,7 +978,9 @@ export const PurgeInput = z.object({ cohort: z.number().int().min(1).max(999) })
 export async function purgeCohort(body: unknown) {
   const { cohort } = parseInput(PurgeInput, body);
   const mails = await prisma.recruitMail.findMany({ where: { applicant: { cohort } }, select: { attachments: true } });
-  const paths = mails.flatMap((m) => ((m.attachments ?? []) as RecruitAttachment[]).map((a) => a.path));
+  const formFiles = await prisma.recruitFormFile.findMany({ where: { form: { cohort } }, select: { path: true } });
+  // 제출한 지원서의 파일은 recruit_mails와 지원서 양쪽에 있다
+  const paths = [...new Set([...mails.flatMap((m) => ((m.attachments ?? []) as RecruitAttachment[]).map((a) => a.path)), ...formFiles.map((f) => f.path)])];
   const storage = getStorageAdminClient();
   if (paths.length && !storage) throw new ApiError("INTERNAL_ERROR", "파일 저장소에 연결하지 못해 지우지 않았습니다. 잠시 후 다시 시도하세요.");
   for (let i = 0; i < paths.length; i += 100) {
@@ -987,6 +991,9 @@ export async function purgeCohort(body: unknown) {
   const [{ count }] = await prisma.$transaction([
     // 메일·점수·면접 일정은 지원자에 딸려(onDelete: Cascade) 같이 지워진다
     prisma.recruitApplicant.deleteMany({ where: { cohort } }),
+    // 온라인 지원서도(작성 중인 것 포함). 파일 목록·세션은 딸려 지워진다
+    prisma.recruitForm.deleteMany({ where: { cohort } }),
+    prisma.recruitFormCode.deleteMany({}),
     prisma.recruitSetting.upsert({
       where: { cohort },
       create: { cohort, purgedAt: now },
@@ -1122,7 +1129,8 @@ export async function syncRecruitMail() {
 
   await expandStoredZips(storage, setting.cohort);
 
-  const last = await prisma.recruitMail.findFirst({ orderBy: { receivedAt: "desc" }, select: { receivedAt: true } });
+  // 온라인 지원서("form:…")는 메일이 아니라 시각 기준에서 뺀다 — 메일 수집이 밀렸을 때 그 사이 메일을 건너뛰지 않게.
+  const last = await prisma.recruitMail.findFirst({ where: { NOT: { messageId: { startsWith: "form:" } } }, orderBy: { receivedAt: "desc" }, select: { receivedAt: true } });
   const since = Math.max(
     last ? last.receivedAt.getTime() - OVERLAP_MS : Date.now() - FIRST_LOOKBACK_MS,
     // 기록을 지웠으면 그 뒤에 온 메일만 본다

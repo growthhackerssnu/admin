@@ -248,6 +248,9 @@ RLS는 모든 테이블에 켜져 있고, 정책은 없다.
 | `recruit_mails` | 지원 메일 본문과 첨부 경로(Gmail 메시지 id 기준). 메일함을 지원 기간 뒤 지우므로 복사해 둔다. 첨부는 비공개 Storage 버킷 `hr-recruit-files` | 아니오 |
 | `recruit_scores` | 채점자(`core.members`)별 지원자·단계(서류/면접) 항목 점수 JSON과 코멘트 | 아니오 |
 | `recruit_interviews` | 면접 일정과 면접관(HR 팀장이 지원자마다 배정) | 아니오 |
+| `recruit_forms` | 온라인 지원서(ghsnu.com/site/APPLY). 기수+인증한 메일 주소가 유일. `draft`는 쓰는 중인 내용, `submitted`는 마지막 제출 사본. 제출하면 `recruit_applicants`·`recruit_mails`(`message_id` = `form:<id>`)에도 넣는다. 개인정보(인적 사항·연락처). 기수 999는 미리보기 테스트. 2027-01-02 추가 | 아니오 |
+| `recruit_form_files` | 지원서에 붙은 파일(칸마다 하나). 버킷 `hr-recruit-files`의 `<기수>/forms/` | 아니오 |
+| `recruit_form_codes`, `recruit_form_sessions` | 지원서 이메일 인증 코드와 로그인 세션. 해시만 저장한다 | 아니오 |
 | `tree_letters` | 19기 트리 꾸미기 편지(트리 주인 Notion 페이지 ID, 쓴 사람 `core.members`, 편지봉투/선물상자, 편지지, 본문, 트리 위 자리, 쓴 사람이 적은 서명 `signature`, 받는 사람이 연 시각 `opened_at`). 내용은 쓴 사람·마스터·받는 사람만 읽고, 받는 사람은 2027-01-16 18시 KST 전엔 하루에 한 통씩 연다. 지우면 `deleted_at`. 2026-12-17 추가 | 아니오 |
 | `tree_decorations` | 19기 트리에 편지 없이 붙인 스티커(슬랙 커스텀 이모지·크리스마스 장식 키, 자리). 2026-12-17 추가 | 아니오 |
 

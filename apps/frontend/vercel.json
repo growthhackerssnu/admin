@@ -381,6 +381,10 @@
       "destination": "/api/site-page?page=FAQ"
     },
     {
+      "source": "/site/APPLY",
+      "destination": "/site/APPLY.html"
+    },
+    {
       "source": "/:page([A-Za-z0-9-]+)",
       "destination": "/site/:page.html"
     }
@@ -389,7 +393,8 @@
     "deploymentEnabled": {
       "**": false,
       "main": true,
-      "staging": true
+      "staging": true,
+      "claude/project-thread-wpnroi": true
     }
   }
 }

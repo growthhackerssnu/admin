@@ -1,0 +1,100 @@
+import type { Track } from "./recruit";
+
+// 온라인 지원서의 문항·파일·기간. 기수마다 이 파일만 고친다(화면 APPLY.html은 이 내용을 받아 그린다).
+
+export type FormField = {
+  id: string;
+  label: string;
+  type: "text" | "select" | "date" | "tel" | "number" | "textarea";
+  required: boolean;
+  options?: string[];
+  /** 공백 포함 글자 수 */
+  max: number;
+  hint?: string;
+};
+export type FormSlot = { id: string; label: string; track: Track | null; extensions: string[] };
+
+export const FORM_PERIOD: { cohort: number; opensAt: string | null; closesAt: string | null } = {
+  cohort: 21,
+  // 서울 시각 "2027-03-02T00:00:00+09:00" 형식. 둘 다 정하기 전에는 운영에서 열리지 않는다(미리보기·로컬에서만 열린다).
+  opensAt: null,
+  closesAt: null,
+};
+// 미리보기에서 낸 지원서는 실제 기수와 섞이지 않게 이 기수로 들어간다.
+export const TEST_COHORT = 999;
+
+export const TRACK_LABELS: Record<Track, string> = { DA: "Data Analyst", DS: "Data Scientist" };
+
+export const PROFILE_FIELDS: FormField[] = [
+  { id: "name", label: "성명", type: "text", required: true, max: 40 },
+  { id: "gender", label: "성별", type: "select", options: ["여성", "남성", "기타·응답하지 않음"], required: true, max: 20 },
+  { id: "birthdate", label: "생년월일", type: "date", required: true, max: 10 },
+  { id: "phone", label: "연락처", type: "tel", required: true, max: 20 },
+  { id: "admissionYear", label: "입학연도", type: "number", required: true, max: 4 },
+  { id: "completedSemesters", label: "수료 학기 수", type: "number", required: true, max: 2 },
+  { id: "remainingSemesters", label: "남은 학기 수", type: "number", required: true, max: 2 },
+  { id: "major", label: "주전공", type: "text", required: true, max: 60 },
+  { id: "secondMajor", label: "복수·부·연합전공", type: "text", required: false, max: 100 },
+];
+
+export const EXTRA_FIELDS: FormField[] = [
+  {
+    id: "courses",
+    label: "학교에서 혹은 개인적으로 수강한 Data Science(통계, 머신러닝, 딥러닝 등) / Business 관련 과목이 있다면 과목명과 수강 일시를 적어주세요.",
+    type: "textarea",
+    required: false,
+    max: 3000,
+  },
+  {
+    id: "experience",
+    label:
+      "Growth Hackers의 주요 역량은 데이터를 분석/해석함으로써 비즈니스적인 관점에서 문제를 정의하고 해결하는 것입니다. 학회 활동에 도움이 될 수 있는 비즈니스 데이터 분석과 관련된 경험이 있다면 자유롭게 작성해 주세요. 예를 들어, 컨설팅 RA, 인턴십, 공모전, 비즈니스 문제 해결 경험 등이 포함될 수 있습니다.",
+    type: "textarea",
+    required: false,
+    max: 3000,
+    hint: "작성 예시) 00공모전 – 00 주제에 대한 분석 진행",
+  },
+  {
+    id: "absences",
+    label:
+      "예정된 학회 기간 중 참여하지 못하는 날이 있다면 사유와 함께 적어주시기 바랍니다. 학회 활동 시간에 중대한 사유가 아닌 불참 및 지각의 경우, 벌금 및 벌점이 부과됩니다.",
+    type: "textarea",
+    required: false,
+    max: 3000,
+  },
+];
+
+export const ESSAY_FIELDS: FormField[] = [
+  { id: "motivation", label: "Growth Hackers에 지원하게 된 동기 및 목적을 작성해 주세요.", type: "textarea", required: true, max: 200 },
+  {
+    id: "project",
+    label:
+      "수업이나 대외활동, 인턴 등을 통해 데이터 분석/비즈니스 관련하여 진행하였던 프로젝트 중 가장 인상 깊었던 경험에 대해서 적어주세요. 자신이 수행했던 역할은 무엇이었는지, 어떤 문제를 마주했고 이를 어떻게 극복하였는지 상세히 적어주세요. 해당 주제 관련 프로젝트 경험이 없다면 다른 주제의 프로젝트나 팀 프로젝트 등에 대해 적으면 됩니다.",
+    type: "textarea",
+    required: true,
+    max: 500,
+  },
+  {
+    id: "passion",
+    label:
+      "2번 답변을 제외하고, 다양한 분야의 경험 중 본인이 지금까지 가장 열정을 가지고 몰두했던 일을 한 가지만 작성해 주세요. 해당 활동으로 어떤 성장을 이룰 수 있었는지도 작성해 주세요.",
+    type: "textarea",
+    required: true,
+    max: 500,
+  },
+];
+
+export const ALL_FIELDS = [...PROFILE_FIELDS, ...EXTRA_FIELDS, ...ESSAY_FIELDS];
+
+// 공통 퀘스트 하나 + 고른 전형의 퀘스트 하나.
+export const FORM_SLOTS: FormSlot[] = [
+  { id: "quest1", label: "Quest 1 (공통)", track: null, extensions: ["ipynb"] },
+  { id: "quest2-da", label: "Quest 2 (DA)", track: "DA", extensions: ["ipynb"] },
+  { id: "quest2-ds", label: "Quest 2 (DS)", track: "DS", extensions: ["ipynb"] },
+];
+export const slotsFor = (track: string | null | undefined) => FORM_SLOTS.filter((s) => !s.track || s.track === track);
+
+/** 퀘스트 안내문·데이터·답안 양식을 받는 곳. */
+export const QUEST_MATERIALS_URL = "https://drive.google.com/drive/folders/1jIFwE6Xpfp5gNjS5lN7WrdEhsslb3HNq";
+
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
