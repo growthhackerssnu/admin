@@ -118,7 +118,7 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> 내 면접만
           </label>
           {editable && (
-            <HeaderIconButton primary icon={SparklesIcon} label="자동 배정" onClick={() => void runAuto(false)} disabled={busy || !days.length} />
+            <HeaderIconButton icon={SparklesIcon} label="자동 배정" onClick={() => void runAuto(false)} disabled={busy || !days.length} />
           )}
         </span>
       </div>

@@ -622,7 +622,6 @@ export function HistoryWorkspace({
               )}
               {data?.canManage && (
                 <HeaderIconButton
-                  primary
                   icon={FolderPlus}
                   label="협업 추가"
                   onClick={() => {

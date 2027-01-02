@@ -221,7 +221,7 @@ export function AnnouncementsEditor({
   return (
     <div className="pr-posts">
       <div className="pr-posts__head">
-        <HeaderIconButton primary icon={Plus} label="공지 추가" onClick={() => setEditing({ id: newId(), title: "", date: today(), thumbnail: null, html: "" })} />
+        <HeaderIconButton icon={Plus} label="공지 추가" onClick={() => setEditing({ id: newId(), title: "", date: today(), thumbnail: null, html: "" })} />
       </div>
       {!boards.announcements.length ? (
         <p className="pr-hint">공지가 없어요.</p>
@@ -308,7 +308,7 @@ export function FaqEditor({
   return (
     <div className="pr-posts">
       <div className="pr-posts__head">
-        <HeaderIconButton primary icon={Plus} label="질문 추가" onClick={() => setEditing({ id: newId(), question: "", html: "" })} />
+        <HeaderIconButton icon={Plus} label="질문 추가" onClick={() => setEditing({ id: newId(), question: "", html: "" })} />
       </div>
       {!boards.faq.length ? (
         <p className="pr-hint">질문이 없어요.</p>

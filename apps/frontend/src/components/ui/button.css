@@ -38,7 +38,17 @@
   background: color-mix(in srgb, var(--icon-fill, var(--ds-brand-300)) 16%, transparent);
   color: var(--icon-fill, var(--ds-brand-300));
 }
-.ds-button[aria-label].ds-button.ds-danger-outline { --icon-fill: var(--ds-danger-foreground); }
+/* 제목 줄 버튼(HeaderIconButton): 브랜드 색으로 꽉 차고 아이콘은 희게. */
+.ds-button.ds-button[aria-label][data-fill]:has(> svg:only-child):hover:not(:disabled) {
+  background: var(--ds-action-primary, var(--primary));
+  color: var(--primary-foreground);
+}
+/* 되돌리기 어려운 버튼(졸업·삭제): 브랜드 색이 아니라 빨강으로 꽉 차고 아이콘은 희게. */
+.ds-button.ds-button[aria-label]:is([data-danger], .ds-danger-outline):has(> svg:only-child):hover:not(:disabled) {
+  background: #d70015;
+  border-color: transparent;
+  color: #fff;
+}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .ds-button[aria-label]:has(> svg:only-child):hover:not(:disabled) > svg:not(.animate-spin) { transform: var(--icon-move, scale(1.12)); }
 }

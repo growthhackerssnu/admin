@@ -107,27 +107,16 @@
 .uw-excluded-list small { color: var(--ds-gray-700); }
 
 /* 대협 설정 > 자동 제외된 기업 탭 머리 */
-.uw-excluded-head {
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 12px;
-}
 
 /* 대협봇 파이프라인 수도꼭지: 수집 → 자동 제외 → 조사 */
-.uw-valves { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.uw-valve { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--ds-gray-200); border-radius: var(--ds-radius-md); background: var(--background); }
-.uw-valve[data-paused] { background: var(--ds-surface-canvas); }
-.uw-valve-head { display: flex; align-items: flex-start; gap: 10px; }
-.uw-valve-head > div { flex: 1; display: flex; flex-direction: column; }
-.uw-valve-head small { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.uw-valves { list-style: none; margin: var(--ds-space-4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--layout-group-gap) var(--ds-space-8, 32px); }
+.uw-valve { display: flex; flex-direction: column; gap: 8px; }
+.uw-valve-head { display: flex; align-items: center; gap: 10px; }
+.uw-valve-head > strong { flex: 1; }
 .uw-valve-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ds-gray-100); font-size: var(--ds-type-caption); font-weight: 600; }
 .uw-valve-body { display: flex; flex-direction: column; gap: 4px; font-size: var(--ds-type-body-2); }
-.uw-valve-cost { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
 .uw-valve-limit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--ds-type-body-2); }
 .uw-valve-limit input { width: 96px; }
-.uw-valve-limit small { color: var(--ds-gray-700); }
 .uw-valve-limit label { white-space: nowrap; }
 .uw-valve-switch { display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: var(--ds-type-caption); color: var(--ds-gray-700); cursor: pointer; }
 .uw-valve[data-paused] .uw-valve-switch span { color: var(--ds-warning-foreground); font-weight: 600; }
@@ -141,7 +130,6 @@
 .uw-ops-member-stats span.uw-num { display: block; text-align: center; }
 .uw-ops-member-stats td.uw-num { text-align: center; font-variant-numeric: tabular-nums; }
 .uw-ops-member-stats input[type="checkbox"] { display: block; margin: 0; accent-color: var(--ds-action-primary); width: var(--ds-space-4); height: var(--ds-space-4); cursor: pointer; }
-.uw-ops-cohort { color: var(--ds-gray-700); }
 .uw-ops-assign { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--layout-control-gap) var(--layout-group-gap); margin-top: var(--ds-space-8); }
 .uw-ops-assign [data-slot="field"] { width: auto; align-items: center; }
 .uw-ops-assign input[type="number"] { width: 80px; }

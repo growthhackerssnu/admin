@@ -3,7 +3,6 @@ import { LiveNumber } from "@/components/ui/live-number";
 import "@/design-system/globals.css";
 import "./operations.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -53,9 +52,6 @@ export function AutoExcludedPanel({ repository }: { repository: AutoExcludedRepo
   };
 
   return <div className="uw-settings-panel">
-      <div className="uw-excluded-head">
-        <Button variant="outline" size="sm" disabled={rows === null} onClick={() => { setRows(null); void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "새로고침에 실패했어요.")); }}><RefreshCw size={15} /> 새로고침</Button>
-      </div>
       {error && <p className="uw-ops-error" role="alert">{error}</p>}
       {notice && <p className="uw-ops-notice" role="status">{notice}</p>}
       {rows === null ? <LoadingScreen inline /> : <>
