@@ -10,19 +10,21 @@ type VatPeriod = TaxOverview["vat"][number];
 type WhMonth = TaxOverview["withholding"]["months"][number];
 
 // ── 증빙 ──
-// card = 법인카드 전표, invoice = 세금계산서·지출증빙 받음, missing = 개인카드·계좌이체인데 못 받음,
-// unknown = 청구서 없이 직접 적은 거래(결제 수단·증빙을 모른다).
-export type Evidence = "card" | "invoice" | "missing" | "unknown";
+// card = 법인카드 전표, invoice = 세금계산서·지출증빙 받음, missing = 계좌이체인데 못 받음·개인카드인데 영수증 스레드 없음,
+// excluded = 개인카드(공제에 넣지 않는다, 영수증 스레드 있음), unknown = 청구서 없이 직접 적은 거래(결제 수단·증빙을 모른다).
+export type Evidence = "card" | "invoice" | "missing" | "excluded" | "unknown";
 export const evidenceLabel: Record<Evidence, string> = {
   card: "카드 전표",
   invoice: "세금계산서·지출증빙",
   missing: "증빙 없음",
+  excluded: "공제 안 함",
   unknown: "직접 기록 — 확인 필요",
 };
-export function evidenceOf(row: { payMethod?: PayMethod; taxInvoice?: boolean }): Evidence {
+export function evidenceOf(row: { payMethod?: PayMethod; taxInvoice?: boolean; slackLink?: string }): Evidence {
   if (!row.payMethod) return "unknown";
   if (row.payMethod === "biz_card") return "card";
-  return row.taxInvoice ? "invoice" : "missing";
+  if (row.taxInvoice) return "invoice";
+  return row.payMethod === "personal_card" && row.slackLink ? "excluded" : "missing";
 }
 // '증빙 없음' 필터: 공제 증빙이 없거나 모르는 것, 개인카드인데 영수증 스레드가 없는 것.
 export const needsEvidence = (row: { payMethod?: PayMethod; taxInvoice?: boolean; slackLink?: string }) =>

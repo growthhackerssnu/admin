@@ -951,7 +951,7 @@ function RowMeta({ row }: { row: TaxRow }) {
       {row.payMethod && ` · ${payMethodLabel[row.payMethod]}`}
       {row.payMethod &&
         row.payMethod !== "biz_card" &&
-        (row.taxInvoice ? " · 세금계산서 받음" : " · 세금계산서 없음")}
+        (row.taxInvoice ? " · 세금계산서 받음" : row.payMethod === "biz_transfer" && " · 세금계산서 없음")}
       {row.slackLink ? (
         <>
           {" · "}

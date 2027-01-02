@@ -35,7 +35,7 @@ import {
   shortDate,
   teamsFor,
   useNut, LabelSelect, PlainSelect, SuggestedCategories, CopyAccount } from "../shared";
-import type { Claim, PayMethod } from "../types";
+import type { Claim, FinanceOverview, PayMethod } from "../types";
 import { statusLabel, statusTone } from "./OverviewView";
 
 // 청구서: Slack 청구서 워크플로로 들어온 청구를 총무가 승인·지급한다. 반려하면 지운다.
@@ -71,7 +71,9 @@ function ClaimRow({ claim }: { claim: Claim }) {
     setForm((current) => (current === next ? null : next));
   // 지난 임기를 보고 있으면 지급 양식도 그 임기 예산으로 연다. 양식이 열린 동안 칩도 같은 예산을 보여 준다.
   const [picked, setPicked] = useState<{ view: string; periodId: string } | null>(null);
+  // 그 반기 예산은 줄이 보일 때 미리 읽어 둔다. 지급을 누른 뒤에 읽으면 양식이 늦게 떠 깜빡인다.
   const payPeriodId = claimBudgetPeriod({ id: data.period.id, isPast: isPastPeriod }, claim.periodId, picked);
+  const payData = usePeriodOverview(payPeriodId);
   return (
     <li className="nut-claim">
       <div className="nut-claim__main">
@@ -154,7 +156,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
             )}
         </div>
       </div>
-      {form === "pay" && <PayFormFor key={payPeriodId} claim={claim} periodId={payPeriodId} onDone={() => setForm(null)} />}
+      {form === "pay" && <PayFormFor key={payPeriodId} data={payData} claim={claim} periodId={payPeriodId} onDone={() => setForm(null)} />}
     </li>
   );
 }
@@ -294,10 +296,15 @@ function PeriodChip({ claim, value, onPick }: { claim: Claim; value: string; onP
 type FormProps = { claim: Claim; periodId: string; onDone: () => void };
 
 // 지급 양식은 지급할 반기(periodId)의 항목·팀·프로젝트에서 고르고, 저장하면 보던 반기 화면으로 돌아온다.
-function PayFormFor(props: FormProps) {
+function PayFormFor({ data, ...props }: FormProps & { data: FinanceOverview | null }) {
   const context = useNut();
-  const data = usePeriodOverview(props.periodId);
-  if (!data) return <LoadingScreen inline />;
+  // 아직 못 읽었으면 양식과 같은 자리·크기로 기다려 옆 글자가 밀리지 않는다.
+  if (!data)
+    return (
+      <div className="nut-inline-form nut-claim__form nut-claim__form--loading">
+        <LoadingScreen inline />
+      </div>
+    );
   return (
     <NutContext.Provider value={{ ...context, data }}>
       <PayForm {...props} view={context.data.period.id} />

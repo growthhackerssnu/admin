@@ -127,6 +127,8 @@ export type LedgerInput = {
   overseas?: boolean;
   // 지출의 결제 수단. 청구서에서 온 행이면 청구서 값을 고친다.
   payMethod?: PayMethod;
+  // 세금계산서·지출증빙을 받았는지. 청구서에서 온 거래를 고칠 때만 보낸다.
+  taxInvoice?: boolean;
 };
 
 export const ledgerApi = {

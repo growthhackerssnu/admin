@@ -73,6 +73,11 @@ describe("NUT tax", () => {
       { expense: 22_000, taxClass: "tax_deductible_expense", payMethod: "biz_card", bucket: "알럼나이 사업", detail: "커피챗 선물" },
       { expense: 33_000, taxClass: "tax_deductible_expense", payMethod: "biz_card", bucket: "Slack", detail: "슬랙" },
       { expense: 44_000, taxClass: "tax_deductible_expense", payMethod: "biz_card", bucket: "26-4Q 정규 프로젝트 기술 지원비", detail: "NNT 티로" },
+      // LinkedIn Sales Navigator는 어떻게 적어도 해외다. 모두싸인 같은 국내 서비스는 들어간다.
+      { expense: 110_000, taxClass: "tax_deductible_expense", payMethod: "biz_card", bucket: "수주 진행 비용", detail: "세일즈내비" },
+      { expense: 110_000, taxClass: "tax_deductible_expense", payMethod: "biz_card", bucket: "수주 진행 비용", detail: "Sales Navigator 12월" },
+      // 서비스 항목이 아니어도 해외로 고르면 빠진다
+      { expense: 11_000, taxClass: "tax_deductible_expense", payMethod: "biz_card", bucket: "신년회", detail: "해외 배송 소품", overseas: true },
     ]);
     expect(result).toEqual({ spend: 187_000, count: 5, tax: 17_000 }); // 택시·접대비·해외 서비스는 빠지고 국내 티로는 들어간다
   });

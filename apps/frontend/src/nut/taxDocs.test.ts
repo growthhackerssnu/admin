@@ -62,6 +62,10 @@ describe("evidence", () => {
     expect(evidenceOf({ payMethod: "biz_transfer", taxInvoice: true })).toBe("invoice");
     expect(evidenceOf({ payMethod: "biz_transfer" })).toBe("missing");
     expect(evidenceOf({})).toBe("unknown");
+    // 개인카드는 공제에 넣지 않으니 영수증 스레드만 있으면 챙길 게 없다.
+    expect(evidenceOf({ payMethod: "personal_card", slackLink: "x" })).toBe("excluded");
+    expect(needsEvidence({ payMethod: "personal_card", slackLink: "x" })).toBe(false);
+    expect(evidenceOf({ payMethod: "personal_card" })).toBe("missing");
     // 세금계산서는 받았어도 개인카드 영수증 스레드가 없으면 챙겨야 한다.
     expect(needsEvidence({ payMethod: "personal_card", taxInvoice: true })).toBe(true);
     expect(needsEvidence({ payMethod: "personal_card", taxInvoice: true, slackLink: "x" })).toBe(false);
