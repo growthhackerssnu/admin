@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { withApiHandler } from "@/nut/lib/apiHandler";
-import { createLedgerEntry, deleteLedgerEntry, setLedgerOverseas, setLedgerPayMethod, updateLedgerEntry } from "@/nut/lib/financeRepository";
+import { createLedgerEntry, deleteLedgerEntry, setLedgerOverseas, setLedgerPayMethod, setLedgerTaxInvoice, updateLedgerEntry } from "@/nut/lib/financeRepository";
 import { PAY_METHODS } from "@/nut/lib/payMethod";
 import { dateString, overviewBody, parseBody, periodFrom } from "@/nut/lib/respond";
 
@@ -32,13 +32,15 @@ export const POST = withApiHandler(async (req, { member, requestId }) => {
 });
 
 export const PATCH = withApiHandler(async (req, { member, requestId }) => {
-  const { id, overseas, payMethod: pay, ...input } = await parseBody(
+  const { id, overseas, payMethod: pay, taxInvoice, ...input } = await parseBody(
     req,
     // periodId: 다른 반기 예산으로 옮긴다(날짜는 그대로).
-    entry.partial().extend({ id: z.string().min(1), periodId: z.string().optional(), overseas: z.boolean().optional(), payMethod: payMethod.optional() }),
+    entry.partial().extend({ id: z.string().min(1), periodId: z.string().optional(), overseas: z.boolean().optional(), taxInvoice: z.boolean().optional(), payMethod: payMethod.optional() }),
   );
   if (overseas !== undefined) await setLedgerOverseas(id, overseas);
   if (pay !== undefined) await setLedgerPayMethod(id, pay);
+  // 개인카드로 바꾸면 체크가 풀리므로 결제 수단 다음에 적는다.
+  if (taxInvoice !== undefined) await setLedgerTaxInvoice(id, taxInvoice);
   return { body: await overviewBody(await updateLedgerEntry(id, input), member, requestId) };
 });
 

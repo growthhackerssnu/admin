@@ -599,7 +599,7 @@ export function spendingByNode(
 
 // 화면에 보일 항목 이름: 이은 항목의 지금 이름. 기록 당시 이름과 다르면 bucketRecorded로 같이 준다(툴팁).
 // 서비스 지출의 국내·해외 추정: 이름에 해외 서비스가 있거나, 기술 지원비인데 국내 업체가 아니면 해외.
-const FOREIGN = /slack|슬랙|openai|claude|클로드|gemini|runpod|google|구글|g-suite|linkedin|링크드인|jev|notion|figma|aws|vercel/i;
+const FOREIGN = /slack|슬랙|openai|claude|클로드|gemini|runpod|google|구글|g-suite|linkedin|링크드인|sales\s*nav|세일즈\s*[내네]비|jev|notion|figma|aws|vercel/i;
 const DOMESTIC = /티로|tiro/i;
 // 국내·해외를 나누는 서비스 지출 항목(표준손익계산서 105/106). 항목을 정하기 전(미분류)에도 고를 수 있다.
 export const SERVICE_BUCKET = /G-SUITE|Slack|기술 지원비|수주 진행/i;
@@ -959,7 +959,8 @@ export async function getFinanceOverview(
       source: entry.source,
       taxClass: entry.taxClass,
       contractId: entry.contractId ?? undefined,
-      // 서비스 지출만: 고른 값(청구서 → 거래), 없으면 내용으로 추정한 값.
+      // 서비스 지출: 고른 값(청구서 → 거래), 없으면 내용으로 추정한 값. 다른 지출은 해외로 고른 것만 내려준다.
+      ...(entry.type === "expense" && (claimOverseas.get(entry.id) ?? entry.overseas) && { overseas: true }),
       ...(isServiceExpense(entry.type, bucketView(entry, nodeNames).bucket) && {
         overseas: claimOverseas.get(entry.id) ?? entry.overseas ?? guessOverseas(entry.detail, bucketView(entry, nodeNames).bucket),
       }),
@@ -1705,11 +1706,15 @@ export async function updateLedgerEntry(id: string, { periodId: target, ...input
 
 const payMethodOf = (value: string | null | undefined) => (value ? toPayMethod(value) : undefined);
 
+// 개인카드에는 세금계산서 체크 칸이 없다. 개인카드로 바꾸면 해 둔 체크를 풀어 안 보이는 채로 공제되지 않게 한다.
+const payMethodData = (payMethod: PayMethod) =>
+  payMethod === "personal_card" ? { payMethod, prepaid: true, taxInvoice: false } : { payMethod, prepaid: false };
+
 // 거래의 결제 수단. 청구서에서 온 행이면 청구서에(청구서 화면의 칩과 같다), 아니면 거래에 적는다.
 export async function setLedgerPayMethod(id: string, value: PayMethod) {
   const claim = await prisma.nutClaim.findFirst({ where: { ledgerEntryId: id }, select: { id: true } });
   if (claim)
-    await prisma.nutClaim.update({ where: { id: claim.id }, data: { payMethod: value, prepaid: value === "personal_card" } });
+    await prisma.nutClaim.update({ where: { id: claim.id }, data: payMethodData(value) });
   else await prisma.nutLedgerEntry.update({ where: { id }, data: { payMethod: value } });
 }
 
@@ -1718,6 +1723,12 @@ export async function setLedgerOverseas(id: string, value: boolean) {
   const claim = await prisma.nutClaim.findFirst({ where: { ledgerEntryId: id }, select: { id: true } });
   if (claim) await prisma.nutClaim.update({ where: { id: claim.id }, data: { overseas: value } });
   else await prisma.nutLedgerEntry.update({ where: { id }, data: { overseas: value } });
+}
+
+// 거래의 세금계산서·지출증빙 여부. 청구서에만 적는 값이라 직접 적은 거래에는 없다.
+export async function setLedgerTaxInvoice(id: string, value: boolean) {
+  const { count } = await prisma.nutClaim.updateMany({ where: { ledgerEntryId: id }, data: { taxInvoice: value } });
+  if (!count) throw new ClaimStateError("청구서에서 온 거래만 세금계산서 여부를 적을 수 있습니다.");
 }
 
 // 청구서 지급으로 생긴 내역을 지우면 청구서는 '승인'으로 되돌린다(지급 취소).
@@ -1802,26 +1813,26 @@ export async function actOnClaim(
     | { type: "taxInvoice"; value: boolean }
     | { type: "overseas"; value: boolean }
     | { type: "period"; periodId: string }
-    | { type: "pay"; date: string; bucket?: string; budgetNodeId?: string; teamId?: string | null; contractId?: string | null },
+    | { type: "pay"; date: string; periodId?: string; bucket?: string; budgetNodeId?: string; teamId?: string | null; contractId?: string | null },
   reviewerMemberId: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const claim = await tx.nutClaim.findUniqueOrThrow({ where: { id } });
     // 승인·지급하면서 예산 항목을 정할 수 있다(Slack 청구서는 '미분류'로 들어온다). 화면은 항목 id를 보낸다.
     // 안 고르면 이미 이은 항목(지금 이름) 또는 적힌 이름 그대로.
-    const pickLink = () => {
+    const pickLink = async (periodId = claim.periodId) => {
       const picked: { bucket?: string; budgetNodeId?: string } = action.type === "approve" || action.type === "pay" ? action : {};
-      return resolveBudgetNode(tx, claim.periodId, {
-        type: "expense",
-        ...(picked.budgetNodeId || picked.bucket
-          ? { budgetNodeId: picked.budgetNodeId, bucket: picked.bucket }
-          : { budgetNodeId: claim.budgetNodeId, bucket: claim.bucket }),
-      });
+      if (picked.budgetNodeId || picked.bucket)
+        return resolveBudgetNode(tx, periodId, { type: "expense", budgetNodeId: picked.budgetNodeId, bucket: picked.bucket });
+      // 다른 반기 예산으로 지급하면 이은 항목 id는 못 쓰니 지금 이름으로 그 반기 항목을 찾는다.
+      return resolveBudgetNode(tx, periodId, periodId === claim.periodId
+        ? { type: "expense", budgetNodeId: claim.budgetNodeId, bucket: claim.bucket }
+        : { type: "expense", bucket: await currentClaimBucket(tx, claim) });
     };
     const reviewed = { reviewedByMemberId: reviewerMemberId, reviewedAt: new Date() };
     if (action.type === "card") {
       // 결제 수단은 상태와 상관없이 고친다(Slack 양식에서 잘못 체크한 경우).
-      await tx.nutClaim.update({ where: { id }, data: { payMethod: action.payMethod, prepaid: action.payMethod === "personal_card" } });
+      await tx.nutClaim.update({ where: { id }, data: payMethodData(action.payMethod) });
     } else if (action.type === "taxInvoice") {
       await tx.nutClaim.update({ where: { id }, data: { taxInvoice: action.value } });
     } else if (action.type === "overseas") {
@@ -1842,9 +1853,12 @@ export async function actOnClaim(
     } else {
       if (claim.status !== "review" && claim.status !== "approved")
         throw new ClaimStateError("검토 중이거나 승인된 청구서만 지급할 수 있습니다.");
-      const { bucket, budgetNodeId, node } = await pickLink();
+      // 지난 임기 화면에서 지급하면 그 반기 예산으로 옮기면서 기록한다.
+      const periodId = action.periodId ? await resolvePeriodId(action.periodId, tx) : claim.periodId;
+      const { bucket, budgetNodeId, node } = await pickLink(periodId);
+      if (periodId !== claim.periodId && !budgetNodeId) throw new ClaimStateError("지급하기 전에 예산 항목을 정하세요.");
       if (!budgetNodeId && bucket === "미분류") throw new ClaimStateError("지급하기 전에 예산 항목을 정하세요.");
-      const entry = await insertLedgerEntry(tx, claim.periodId, {
+      const entry = await insertLedgerEntry(tx, periodId, {
         date: action.date,
         type: "expense",
         bucket,
@@ -1861,7 +1875,7 @@ export async function actOnClaim(
       });
       await tx.nutClaim.update({
         where: { id },
-        data: { status: "paid", bucket, budgetNodeId, paidAt: new Date(), ledgerEntryId: entry.id, ...reviewed },
+        data: { status: "paid", periodId, bucket, budgetNodeId, paidAt: new Date(), ledgerEntryId: entry.id, ...reviewed },
       });
     }
     return claim.periodId;

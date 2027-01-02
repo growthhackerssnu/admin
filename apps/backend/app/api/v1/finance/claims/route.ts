@@ -16,7 +16,7 @@ export const PATCH = withApiHandler(async (req, { member, requestId }) => {
       z.object({ id: z.string(), type: z.literal("card"), payMethod: z.enum(PAY_METHODS) }),
       z.object({ id: z.string(), type: z.literal("taxInvoice"), value: z.boolean() }),
       z.object({ id: z.string(), type: z.literal("overseas"), value: z.boolean() }),
-      z.object({ id: z.string(), type: z.literal("pay"), date: dateString, bucket: z.string().trim().optional(), budgetNodeId: z.string().optional(), teamId: z.string().nullish(), contractId: z.string().nullish() }),
+      z.object({ id: z.string(), type: z.literal("pay"), date: dateString, periodId: z.string().min(1).optional(), bucket: z.string().trim().optional(), budgetNodeId: z.string().optional(), teamId: z.string().nullish(), contractId: z.string().nullish() }),
       // 어느 반기 예산에서 나갈 돈인지
       z.object({ id: z.string(), type: z.literal("period"), periodId: z.string().min(1) }),
     ])),

@@ -1,11 +1,14 @@
 /* NUT 재무. 색·간격·글씨는 공통 디자인 토큰(design-system/tokens.css)을 따른다.
    화면 전용 값은 아래 세 가지뿐: 수입 파랑, 초과 빨강, 빠듯함 주황. */
-.nut {
+.nut,
+.nut-dialog {
   --nut-income: var(--ds-brand-400);
   --nut-over: var(--ds-action-reject);
   --nut-near: var(--ds-warning-foreground);
   --nut-line: var(--ds-gray-200);
   --nut-muted: var(--ds-gray-700);
+}
+.nut {
   /* 폭·좌우 여백은 다른 앱 화면처럼 main(layout.css)이 정한다. */
   padding: 0 0 64px;
   color: var(--ds-text-strong);
@@ -448,7 +451,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.nut-entry-editor,
 .nut-inline-form {
   display: flex;
   flex-direction: column;
@@ -471,17 +473,10 @@
 .nut-inline-form > small {
   flex: 1 1 100%;
 }
-.nut-entry-editor__fields {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--ds-space-3);
-}
-.nut-entry-editor__wide,
 .nut-inline-form__wide {
   grid-column: span 2;
   flex: 1 1 280px;
 }
-.nut-entry-editor label,
 .nut-inline-form label {
   display: flex;
   flex-direction: column;
@@ -503,12 +498,10 @@
   font-size: var(--ds-type-body-2);
   font-weight: 400;
 }
-.nut-entry-editor label small,
 .nut-inline-form label small {
   color: var(--nut-muted);
   font-weight: 400;
 }
-.nut-entry-editor__actions,
 .nut-form-actions {
   display: flex;
   flex-wrap: wrap;
@@ -574,6 +567,92 @@
 .nut-claim__form {
   flex: 1 1 100%;
   margin: 0;
+}
+
+/* 다른 반기 예산을 읽는 동안: 양식이 들어올 자리를 그대로 차지한다. */
+.nut-claim__form--loading {
+  min-height: 173px;
+  align-items: center;
+  justify-content: center;
+}
+.nut-claim__form--loading .app-loading {
+  min-height: 0;
+}
+
+/* ---------- 거래 고치는 창 ---------- */
+.nut-dialog__form,
+.nut-dialog__fields > label,
+.nut-dialog__field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.nut-dialog__form {
+  gap: var(--ds-space-5);
+}
+.nut-dialog__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-4);
+}
+.nut-dialog__fields > label,
+.nut-dialog__field {
+  gap: var(--layout-label-gap);
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 500;
+}
+.nut-dialog__wide {
+  grid-column: 1 / -1;
+}
+.nut-dialog .nut-select {
+  display: flex;
+}
+/* 입력 칸·고르기 칸·검색 칸이 서로 다른 바탕과 글자 굵기를 쓰지 않게 한 가지로 맞춘다. */
+.nut-dialog__fields :is([data-slot="input"], [data-slot="input-group"], [data-slot="select-trigger"], .nut-select__trigger, .ds-combobox-trigger) {
+  height: 36px;
+  border-color: var(--input);
+  background: var(--ds-surface-canvas);
+  box-shadow: none;
+  color: var(--ds-text-strong);
+  font-size: var(--ds-type-body-2);
+  font-weight: 400;
+}
+.nut-dialog__fields [data-slot="input-group"] input {
+  height: 100%;
+  background: none;
+}
+.nut-dialog__fields .nut-choice {
+  height: 36px;
+}
+.nut-dialog__fields .nut-choice [data-slot="toggle-group-item"] {
+  height: 100%;
+  min-height: 0;
+}
+.nut-dialog__tax {
+  padding-top: var(--ds-space-5);
+  border-top: 1px solid var(--nut-line);
+}
+.nut-dialog__checks {
+  display: flex;
+  flex-direction: column;
+  align-self: end;
+  justify-content: space-between;
+  min-height: 52px;
+}
+.nut-dialog__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+@media (max-width: 640px) {
+  .nut-dialog {
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+  }
+  .nut-dialog__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ---------- 예산 ---------- */
@@ -914,9 +993,6 @@ button.nut-tree__toggle:hover {
     opacity: 1 !important;
   }
   .nut-tree__actions:empty { display: none; }
-  .nut-entry-editor__fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 640px) {
   .nut {
@@ -936,12 +1012,8 @@ button.nut-tree__toggle:hover {
     width: auto !important;
     min-width: 0;
   }
-  .nut-entry-editor__fields,
 .nut-team__meters {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .nut-entry-editor__wide {
-    grid-column: auto;
   }
   .nut-claim {
     flex-direction: column;
@@ -2133,7 +2205,6 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .nut-select__clear:hover {
   background: var(--ds-gray-200);
 }
-.nut-entry-editor label .nut-select,
 .nut-inline-form label .nut-select {
   display: flex;
 }

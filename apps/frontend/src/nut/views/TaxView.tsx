@@ -951,7 +951,7 @@ function RowMeta({ row }: { row: TaxRow }) {
       {row.payMethod && ` · ${payMethodLabel[row.payMethod]}`}
       {row.payMethod &&
         row.payMethod !== "biz_card" &&
-        (row.taxInvoice ? " · 세금계산서 받음" : " · 세금계산서 없음")}
+        (row.taxInvoice ? " · 세금계산서 받음" : row.payMethod === "biz_transfer" && " · 세금계산서 없음")}
       {row.slackLink ? (
         <>
           {" · "}
@@ -968,8 +968,8 @@ function RowMeta({ row }: { row: TaxRow }) {
   );
 }
 
-// 지출 한 줄의 증빙 상태와 바로 고치는 곳. 개인카드·법인계좌이체는 세금계산서·지출증빙을 받았는지
-// 여기서 체크하고(청구서의 같은 칸), 거래 내역 화면으로 가서 영수증을 붙인다.
+// 지출 한 줄의 증빙 상태와 바로 고치는 곳. 법인계좌이체는 세금계산서·지출증빙을 받았는지
+// 여기서 체크하고(청구서의 같은 칸, 개인카드는 공제에 넣지 않아 칸이 없다), 거래 내역 화면으로 가서 영수증을 붙인다.
 function EvidenceTools({
   row,
   canEdit,
@@ -988,7 +988,7 @@ function EvidenceTools({
       <WorkspaceStatus tone={needsEvidence(row) ? "warning" : "neutral"}>
         {evidenceLabel[kind]}
       </WorkspaceStatus>
-      {row.claimId && row.payMethod !== "biz_card" && canEdit && (
+      {row.claimId && row.payMethod === "biz_transfer" && canEdit && (
         <CheckLabel
           checked={!!row.taxInvoice}
           onChange={(on) => onInvoice(row.claimId!, on)}

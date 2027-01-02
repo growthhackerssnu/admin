@@ -469,7 +469,9 @@
       titleDesc.innerHTML =
         '<div style="text-align:center"><span style="color:#000"><span style="font-family:Pretendard;font-weight:700" class="fsize60">' +
         escapeHtml(company) +
-        "</span></span></div><div><br></div>" +
+        "</span>" +
+        (project.nameEn ? '<span style="font-family:Pretendard;font-weight:400" class="fsize25">&nbsp;| ' + escapeHtml(project.nameEn) + "</span>" : "") +
+        "</span></div><div><br></div>" +
         '<div style="text-align:center"><span style="color:#000"><span style="font-family:Pretendard;font-weight:400" class="fsize22">' +
         escapeHtml(project.headline) +
         "</span></span></div>";

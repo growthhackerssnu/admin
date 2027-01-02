@@ -461,6 +461,8 @@ export type SyncSummary = {
   stageMapping: Record<string, number>;
   meetings: { created: string[]; moved: string[] };
   notionUpdates: string[];
+  /** 노션 행이 휴지통에 있어 같은 기업·시즌의 다른 컨택으로 합친 것 */
+  engagementsMerged: string[];
   ownersUnmatched: string[];
   errors: { title: string; message: string }[];
   plans: RowPlan[];
@@ -478,7 +480,7 @@ export async function syncFromNotion(
   const ctx = await buildContext(db, { actorId: opts.actorId, offline: opts.offline });
   const s: SyncSummary = {
     rows: pages.length, skipped: [], companiesCreated: [], engagementsCreated: [], engagementsLinked: [], engagementsUpdated: [],
-    stageMapping: {}, meetings: { created: [], moved: [] }, notionUpdates: [], ownersUnmatched: [], errors: [], plans: [],
+    stageMapping: {}, meetings: { created: [], moved: [] }, notionUpdates: [], engagementsMerged: [], ownersUnmatched: [], errors: [], plans: [],
   };
   for (const page of pages) {
     const row = parseRow(page);
@@ -512,7 +514,54 @@ export async function syncFromNotion(
       console.error("[notionPipeline] 행 동기화 실패", row.pageId, err);
     }
   }
+  // 스냅샷(pages)으로 가져올 때는 지금 노션에 무엇이 남아 있는지 알 수 없어 하지 않는다.
+  if (opts.apply && !opts.pages)
+    s.engagementsMerged = await mergeTrashedDuplicates(db, pages.map((p) => p.id)).catch((err) => {
+      console.error("[notionPipeline] 지운 행의 컨택을 합치지 못했습니다", err);
+      return [];
+    });
   return s;
+}
+
+/**
+ * 노션에서 겹친 행을 지우면(휴지통) 그 행의 컨택도 합친다: 같은 기업·시즌에 노션 행이 살아 있는 컨택이 딱 하나 있을 때만
+ * 활동을 그쪽으로 옮기고 지운다. 짝이 없으면 실수로 지운 행일 수 있어 그대로 둔다. 대협봇 컨택은 발송 기록이 걸려 있어 두고,
+ * 목록에 안 보이는 것만으로는 지웠다고 보지 않고 페이지가 휴지통에 있는지 한 번 더 확인한다.
+ */
+export async function mergeTrashedDuplicates(db: PrismaClient, livePageIds: string[]): Promise<string[]> {
+  if (!livePageIds.length) return [];
+  const missing = await db.engagement.findMany({
+    where: { AND: [{ notionPageId: { not: null } }, { notionPageId: { notIn: livePageIds } }], outreachId: null, targetQuarterId: { not: null } },
+    include: { company: { select: { name: true } } },
+  });
+  const merged: string[] = [];
+  for (const gone of missing) {
+    const keeps = await db.engagement.findMany({
+      where: { companyId: gone.companyId, targetQuarterId: gone.targetQuarterId, notionPageId: { in: livePageIds } },
+    });
+    if (keeps.length !== 1) continue;
+    const page = await notion((c) => c.pages.retrieve({ page_id: gone.notionPageId! })).catch(() => null);
+    if (!page || !("archived" in page) || !page.archived) continue;
+    const keep = keeps[0]!;
+    await db.$transaction(async (tx) => {
+      // 단계 변경 기록은 지운 컨택의 흐름이라 옮기지 않는다(남는 컨택의 단계 날짜가 섞인다).
+      await tx.engagementActivity.updateMany({ where: { engagementId: gone.id, type: { not: "stage_change" } }, data: { engagementId: keep.id } });
+      await tx.engagementActivity.deleteMany({ where: { engagementId: gone.id } });
+      // 앱에만 있는 값은 남는 컨택이 비어 있을 때만 채운다. 노션과 맞추는 값은 남은 노션 행을 따른다.
+      await tx.engagement.update({
+        where: { id: keep.id },
+        data: {
+          ...(keep.nextAction || !gone.nextAction ? {} : { nextAction: gone.nextAction, nextActionDueDate: gone.nextActionDueDate }),
+          ...(keep.contractSignedAt || !gone.contractSignedAt ? {} : { contractSignedAt: gone.contractSignedAt }),
+          ...(keep.counterpartContactId || !gone.counterpartContactId ? {} : { counterpartContactId: gone.counterpartContactId }),
+          ...(keep.preResearch || !gone.preResearch ? {} : { preResearch: gone.preResearch, preResearchAt: gone.preResearchAt }),
+        },
+      });
+      await tx.engagement.delete({ where: { id: gone.id } });
+    });
+    merged.push(`${gone.company.name}: ${gone.id} → ${keep.id}`);
+  }
+  return merged;
 }
 
 // --- 앱 → 노션(컨택 한 건) ---
