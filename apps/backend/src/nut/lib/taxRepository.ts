@@ -76,6 +76,7 @@ export const isVatSale = (row: { taxClass: string; bucket?: string; detail?: str
 
 export const inputTaxEligible = (row: { taxClass: string; payMethod?: PayMethod; taxInvoice?: boolean; detail?: string; bucket?: string; overseas?: boolean }) =>
   row.taxClass === "tax_deductible_expense" &&
+  row.overseas !== true &&
   !NO_INPUT_TAX.has(accountOf({ type: "expense", taxClass: row.taxClass, bucket: row.bucket ?? "", detail: row.detail ?? "", overseas: row.overseas })?.code ?? "") &&
   (row.payMethod === undefined || row.payMethod === "biz_card" || row.taxInvoice === true);
 

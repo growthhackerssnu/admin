@@ -1,13 +1,12 @@
-import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { LiveNumber } from "@/components/ui/live-number";
-import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { RoundAvatar } from "@/components/ui/person-avatar";
 import { loadDirectory } from "@/lib/PersonLink";
 import { PersonSelect, type PersonOption } from "@/components/ui/person-select";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
-import { claimApi, ledgerApi, type LedgerInput } from "../api";
+import { ledgerApi, type LedgerInput } from "../api";
 import {
   BucketName,
   dateLabel,
@@ -30,6 +29,7 @@ import {
   isPayroll,
   useNut, Choice, LabelSelect, NumberInput, PlainSelect, SearchInput, byOpsTeamOrder } from "../shared";
 import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
+import { LedgerEditDialog } from "./LedgerEditDialog";
 import { SuggestedCategories, UNLINKED_PROJECT, projectLineKey, projectLineOf } from "../shared";
 import type { FinanceOverview, LedgerEntry, PayMethod, TaxClass } from "../types";
 
@@ -441,11 +441,11 @@ export default function LedgerView() {
 const teamName = (data: FinanceOverview, entry: LedgerEntry) =>
   entry.teamId ? data.accountingSummaries.find((team) => team.id === entry.teamId)?.name : undefined;
 
-// 거래 목록: 날짜별로 묶고 최근 날짜가 위. 줄을 누르면 그 자리에서 고친다.
+// 거래 목록: 날짜별로 묶고 최근 날짜가 위. 줄을 누르면 고치는 창이 뜬다(LedgerEditDialog).
 // 거래 내역 탭과 프로젝트 탭의 팀별 사용 내역이 같이 쓴다(같은 줄, 같은 모양).
 export function LedgerDays({ entries, empty }: { entries: LedgerEntry[]; empty: string }) {
   const { data } = useNut();
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<LedgerEntry | null>(null);
   const groups = useMemo(() => {
     const byDate = new Map<string, LedgerEntry[]>();
     [...entries]
@@ -467,17 +467,14 @@ export function LedgerDays({ entries, empty }: { entries: LedgerEntry[]; empty: 
               <span>{signed(net)}</span>
             </header>
             <ul className="nut-list">
-              {rows.map((entry) =>
-                editing === entry.id ? (
-                  <LedgerEditor key={entry.id} entry={entry} onDone={() => setEditing(null)} />
-                ) : (
-                  <LedgerRow key={entry.id} entry={entry} canEdit={data.viewer.canEdit} onEdit={() => setEditing(entry.id)} />
-                ),
-              )}
+              {rows.map((entry) => (
+                <LedgerRow key={entry.id} entry={entry} canEdit={data.viewer.canEdit} onEdit={() => setEditing(entry)} />
+              ))}
             </ul>
           </section>
         );
       })}
+      {editing && <LedgerEditDialog key={editing.id} entry={editing} onDone={() => setEditing(null)} />}
     </div>
   );
 }
@@ -551,258 +548,6 @@ export function EntryShell({
   );
 }
 
-function LedgerEditor({
-  entry,
-  onDone,
-}: {
-  entry: LedgerEntry;
-  onDone: () => void;
-}) {
-  const { data: viewing, run } = useNut();
-  // 어느 반기 예산에서 나간 돈인지. 바꾸면 항목·팀·프로젝트를 그 반기 것에서 고른다.
-  const [periodId, setPeriodId] = useState(viewing.period.id);
-  const target = usePeriodOverview(periodId);
-  const data = target ?? viewing;
-  const periodOptions = budgetPeriodOptions(viewing, viewing.period.id);
-  const [value, setValue] = useState({
-    date: entry.date,
-    bucket: entry.bucket,
-    budgetNodeId: entry.budgetNodeId ?? null,
-    detail: entry.detail,
-    amount: entry.amount,
-    claimant: entry.claimant ?? "",
-    claimantPersonId: entry.claimantPersonId ?? null,
-    note: entry.note ?? "",
-    teamId: entry.teamId ?? null,
-    contractId: entry.contractId ?? null,
-    taxClass: entry.taxClass,
-  });
-  const suggested = useMemo(
-    () => suggestCategories(data, entry.type, value.detail),
-    [data, entry.type, value.detail],
-  );
-  const pickValue = (picked: string) => {
-    const next = pickCategory(data, picked);
-    setValue((current) => ({
-      ...current,
-      ...next,
-      teamId: defaultTeamId(data, next.bucket) ?? null,
-      contractId: null,
-    }));
-  };
-  // 지출의 결제 수단(법인카드/개인카드/법인계좌이체). 청구서에서 온 행은 청구서 값을, 직접 적은 행은 거래 값을 고친다.
-  const claim = viewing.claims.find((item) => item.id === entry.claimId);
-  const [payMethod, setPayMethod] = useState(claim?.payMethod ?? entry.payMethod);
-  const [overseas, setOverseas] = useState(entry.overseas);
-  const teams = teamsFor(data, value.bucket);
-  const contracts = contractsFor(data, entry.type, value.bucket, value.budgetNodeId);
-
-  return (
-    <li className="nut-entry-editor">
-      <div className="nut-entry-editor__fields">
-        <label>
-          날짜
-          <Input
-            type="date"
-            value={value.date}
-            onChange={(event) =>
-              setValue({ ...value, date: event.target.value })
-            }
-          />
-        </label>
-        {periodOptions.length > 1 && (
-          <label>
-            예산
-            <PlainSelect
-              value={periodId}
-              options={periodOptions}
-              onChange={(next) => {
-                setPeriodId(next);
-                setValue({
-                  ...value,
-                  ...(next === viewing.period.id
-                    ? { bucket: entry.bucket, budgetNodeId: entry.budgetNodeId ?? null, teamId: entry.teamId ?? null, contractId: entry.contractId ?? null }
-                    : { bucket: "", budgetNodeId: null, teamId: null, contractId: null }),
-                });
-              }}
-            />
-          </label>
-        )}
-        <label>
-          항목
-          <LabelSelect
-            placeholder={entry.type === "expense" ? "어느 예산에서?" : "어떤 수입?"}
-            disabled={!target}
-            value={value.budgetNodeId ?? (value.bucket || undefined)}
-            options={withSuggested(rankedCategories(data, entry.type), suggested)}
-            onChange={pickValue}
-          />
-          <SuggestedCategories
-            options={suggested}
-            current={value.budgetNodeId ?? value.bucket}
-            onPick={pickValue}
-          />
-          {entry.bucketRecorded && (
-            <small className="nut-hint">
-              기록 당시 이름: {entry.bucketRecorded}
-            </small>
-          )}
-        </label>
-        <label className="nut-entry-editor__wide">
-          내용
-          <Input
-            value={value.detail}
-            onChange={(event) =>
-              setValue({ ...value, detail: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          금액
-          <NumberInput
-            integer
-            min={0}
-            value={value.amount}
-            suffix="원"
-            onChange={(amount) => setValue({ ...value, amount: amount ?? 0 })}
-          />
-        </label>
-        {teams.length > 0 && (
-          <label>
-            팀
-            <PlainSelect
-              placeholder="어느 팀?"
-              value={value.teamId ?? undefined}
-              options={teams.map((team) => ({
-                value: team.id,
-                label: team.name,
-              }))}
-              onChange={(teamId) => setValue({ ...value, teamId })}
-            />
-          </label>
-        )}
-        {(contracts.length > 0 || value.contractId) && (
-          <label>
-            {entry.type === "income" ? "프로젝트 수입" : "프로젝트 용역비"}
-            <PlainSelect
-              placeholder="어느 프로젝트?"
-              value={value.contractId ?? undefined}
-              options={contractOptions(
-                contracts.length
-                  ? contracts
-                  : [...data.contracts, ...(data.incomingContracts ?? [])].filter((c) => c.id === value.contractId),
-                entry.type,
-              )}
-              onChange={(contractId) => setValue({ ...value, contractId })}
-              onClear={() => setValue({ ...value, contractId: null })}
-            />
-          </label>
-        )}
-        <label>
-          세금 분류
-          <PlainSelect<TaxClass>
-            value={value.taxClass}
-            options={(entry.type === "income"
-              ? (["taxable_gain", "non_taxable_gain"] as const)
-              : ([
-                  "tax_deductible_expense",
-                  "non_tax_deductible_expense",
-                  "tax",
-                ] as const)
-            ).map((taxClass) => ({
-              value: taxClass,
-              label: taxClassLabel[taxClass],
-            }))}
-            onChange={(taxClass) => setValue({ ...value, taxClass })}
-          />
-        </label>
-        {(claim || entry.type === "expense") && (
-          <label>
-            결제 수단
-            <Choice<PayMethod>
-              block
-              value={payMethod}
-              options={payMethodOptions}
-              onChange={setPayMethod}
-            />
-          </label>
-        )}
-        {entry.overseas !== undefined && (
-          <label>
-            서비스
-            <Choice<"domestic" | "overseas">
-              block
-              value={overseas ? "overseas" : "domestic"}
-              options={[
-                { value: "domestic", label: "국내" },
-                { value: "overseas", label: "해외", title: "해외 서비스는 부가세 매입세액 공제가 안 돼요" },
-              ]}
-              onChange={(next) => setOverseas(next === "overseas")}
-            />
-          </label>
-        )}
-        <label>
-          청구인
-          <ClaimantSelect
-            value={{ personId: value.claimantPersonId, name: value.claimant }}
-            onChange={(picked) => setValue({ ...value, ...picked })}
-          />
-        </label>
-        <label className="nut-entry-editor__wide">
-          메모
-          <Input
-            value={value.note}
-            onChange={(event) =>
-              setValue({ ...value, note: event.target.value })
-            }
-          />
-        </label>
-      </div>
-      <div className="nut-entry-editor__actions">
-        <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"
-          title="이 거래를 삭제할까요?"
-          description={
-            entry.claimId
-              ? "청구서로 지급한 거래예요. 지우면 청구서는 '승인'으로 돌아가요."
-              : "지운 거래는 되돌릴 수 없어요."
-          }
-          onConfirm={async () => {
-            if (
-              await run(() => ledgerApi.remove(entry.id), "거래를 삭제했어요.")
-            )
-              onDone();
-          }}
-        >
-          <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-        </ConfirmDialog>
-        <span className="nut-spacer" />
-        <Button onClick={onDone}>취소</Button>
-        <Button
-          type="primary"
-          disabled={!target || !value.detail.trim() || !value.bucket || (periodId !== viewing.period.id && teams.length > 0 && !value.teamId)}
-          onClick={async () => {
-            if (
-              await run(async () => {
-                if (claim && payMethod && payMethod !== claim.payMethod)
-                  await claimApi.setCard(viewing.period.id, claim.id, payMethod);
-                return ledgerApi.update(entry.id, {
-                  ...value,
-                  ...(periodId !== viewing.period.id && { periodId }),
-                  ...(!claim && payMethod && payMethod !== entry.payMethod && { payMethod }),
-                  ...(overseas !== undefined && overseas !== entry.overseas && { overseas }),
-                });
-              }, periodId === viewing.period.id ? "거래를 고쳤어요." : `${data.period.operatingCohort}기 예산으로 옮겼어요.`)
-            )
-              onDone();
-          }}
-        >
-          저장
-        </Button>
-      </div>
-    </li>
-  );
-}
-
 // 지출의 결제 수단 칩. 청구서에서 온 행은 청구서 값, 직접 적은 행은 거래 값(예전에 적어 결제 수단이 없는 행은 칩이 없다).
 function CardChip({ payMethod }: { payMethod?: PayMethod }) {
   if (!payMethod) return null;
@@ -824,7 +569,7 @@ function ClaimThreadLink({ claimId }: { claimId?: string }) {
 type ClaimantValue = { personId?: string | null; name?: string | null };
 const UNLISTED = "name:";
 
-function ClaimantSelect({
+export function ClaimantSelect({
   value,
   onChange,
   placeholder = "이름으로 검색",

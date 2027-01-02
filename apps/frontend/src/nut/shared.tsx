@@ -89,6 +89,15 @@ export const overlapLines = ({ overlap }: Pick<FinanceOverview, "overlap">) =>
     : [];
 
 // 다른 반기 예산으로 적을 때 그 반기의 항목·팀·프로젝트를 고르게 한다. 보고 있는 반기면 화면 데이터 그대로, 읽는 중이면 null.
+// 같은 반기를 여러 줄이 한꺼번에 부르면 한 번만 읽는다.
+const overviewInflight = new Map<string, Promise<FinanceOverview>>();
+function fetchPeriodOverview(periodId: string) {
+  const running = overviewInflight.get(periodId);
+  if (running) return running;
+  const next = fetchOverview(periodId).finally(() => overviewInflight.delete(periodId));
+  overviewInflight.set(periodId, next);
+  return next;
+}
 export function usePeriodOverview(periodId: string) {
   const { data } = useNut();
   const [other, setOther] = useState<FinanceOverview | null>(null);
@@ -96,7 +105,7 @@ export function usePeriodOverview(periodId: string) {
   useEffect(() => {
     if (periodId === viewing) return;
     let alive = true;
-    fetchOverview(periodId).then(
+    fetchPeriodOverview(periodId).then(
       (next) => alive && setOther(next),
       (error: unknown) => alive && toast.error(error instanceof Error ? error.message : "예산을 불러오지 못했어요."),
     );
