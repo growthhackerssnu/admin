@@ -60,6 +60,21 @@ export function opsRolesFromNotion(position: string | null, teams: readonly stri
   );
 }
 
+type DirectoryPerson = { notionPageId: string; name: string; cohort: number; position: string | null; team: string[]; profileImageUrl: string | null };
+const idKey = (id: string) => id.replace(/-/g, "");
+
+/** 노션 명단의 직책·소속팀(역대 이력). 회원 관리 전체 보기의 운영팀 필터가 쓴다. of: 그 페이지의 이력, unregistered: 이력은 있지만 회원이 아닌 사람. */
+export function pastOpsRoles(people: readonly DirectoryPerson[], claimedPageIds: readonly string[]) {
+  const roles = new Map(people.map((p) => [idKey(p.notionPageId), opsRolesFromNotion(p.position, p.team)]));
+  const claimed = new Set(claimedPageIds.map(idKey));
+  return {
+    of: (notionPageId: string) => roles.get(idKey(notionPageId)) ?? [],
+    unregistered: people
+      .filter((p) => !claimed.has(idKey(p.notionPageId)) && roles.get(idKey(p.notionPageId))!.length > 0)
+      .map((p) => ({ personId: p.notionPageId, displayName: p.name, cohort: String(p.cohort), photo: p.profileImageUrl, pastRoles: roles.get(idKey(p.notionPageId))! })),
+  };
+}
+
 // 운영팀 직책을 노션 값으로. NUT은 직책에서 정하고, 소속팀 중 짝이 없는 값은 그대로 둔다.
 export function opsRolesToNotion(
   roles: readonly OpsRole[],

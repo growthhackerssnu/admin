@@ -20,7 +20,7 @@ import { useSession } from "../../lib/useSession";
 import { getWorkspaceInvite, inviteToWorkspace, type InviteTarget, type WorkspaceInvite, type WorkspaceInviteResult, type WorkspacePerson } from "../lib/api";
 import "./workspace-invite.css";
 
-// 새 기수를 Slack이나 구글 드라이브에 초대한다(관리자·HR 팀장). Slack은 OT 때, 구드는 루키 발표 뒤라 하나씩 고른다.
+// 새 기수를 Slack이나 구글 드라이브에 초대한다(관리자·HR 팀장). Slack은 OT 때, 드라이브는 루키 발표 뒤라 하나씩 고른다.
 // 메일 문구는 HR 설정에서 고친다(recruit/InviteMailEditor.tsx).
 
 const day = (at: Date) => new Date(at.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -98,11 +98,11 @@ export function WorkspaceInviteButton() {
 
   return (
     <>
-      <HeaderIconButton icon={MailPlusIcon} label="Slack·구드 초대" onClick={() => setOpen(true)} disabled={!token} />
+      <HeaderIconButton icon={MailPlusIcon} label="Slack·드라이브 초대" onClick={() => setOpen(true)} disabled={!token} />
       <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Slack·구드 초대</DialogTitle>
+            <DialogTitle>Slack·드라이브 초대</DialogTitle>
           </DialogHeader>
           <div className="ws-invite">
             {data && !results && (
@@ -120,7 +120,7 @@ export function WorkspaceInviteButton() {
                 }}
               >
                 <ToggleGroupItem value="slack">Slack</ToggleGroupItem>
-                <ToggleGroupItem value="drive">구드</ToggleGroupItem>
+                <ToggleGroupItem value="drive">드라이브</ToggleGroupItem>
               </ToggleGroup>
             )}
             {data && !results && (
@@ -163,7 +163,7 @@ export function WorkspaceInviteButton() {
                     <span />
                     <span>{data.cohort}기</span>
                     <span>Slack</span>
-                    <span>구드</span>
+                    <span>드라이브</span>
                   </li>
                   {people
                     .filter((p) => !results || results.has(p.id))
@@ -189,7 +189,7 @@ export function WorkspaceInviteButton() {
             {data && !loading && to === "drive" && !data.drive?.canShare && (
               <Alert variant="destructive">
                 <CircleAlertIcon />
-                <AlertTitle className="line-clamp-none">구드 폴더에 초대할 권한이 없어요. 폴더 공유 설정을 확인하세요.</AlertTitle>
+                <AlertTitle className="line-clamp-none">드라이브 폴더에 초대할 권한이 없어요. 폴더 공유 설정을 확인하세요.</AlertTitle>
               </Alert>
             )}
             {error && (

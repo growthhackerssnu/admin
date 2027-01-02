@@ -41,7 +41,7 @@ import {
   OPS_ROLE_LABEL,
 } from "../lib/api";
 import { useIsAdmin } from "../lib/useIsAdmin";
-import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft } from "../lib/opsRoles";
+import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft, shownRoles, unregisteredRow } from "../lib/opsRoles";
 import { useSession } from "../../lib/useSession";
 import { LoadingScreen } from "../../lib/LoadingScreen";
 import "./AdminMembers.css";
@@ -193,13 +193,15 @@ function byDate(a: string | null, b: string | null) {
   return (a ? Date.parse(a) : 0) - (b ? Date.parse(b) : 0);
 }
 
+const withShownRoles = (m: AdminMember) => ({ ...m, opsRoles: shownRoles(m) });
+
 type SortKey = "cohort" | "member" | "ops" | "createdAt" | "lastLoginAt";
 type SortState = { key?: SortKey; order?: "ascend" | "descend" };
 const SORTERS: Record<SortKey, (a: AdminMember, b: AdminMember) => number> = {
   cohort: (a, b) => (Number(a.cohort) || 0) - (Number(b.cohort) || 0),
   member: (a, b) => a.displayName.localeCompare(b.displayName, "ko"),
   // 회장 → 부회장 → … → 팀원 → 미지정. 칸에서 고치면 바로 다시 정렬된다.
-  ops: compareByOpsRank,
+  ops: (a, b) => compareByOpsRank(withShownRoles(a), withShownRoles(b)),
   createdAt: (a, b) => byDate(a.createdAt, b.createdAt),
   // 한 번도 접속하지 않은 회원은 가장 오래된 것으로 친다(최근순이면 맨 뒤).
   lastLoginAt: (a, b) => byDate(a.lastLoginAt, b.lastLoginAt),
@@ -276,6 +278,7 @@ function MultiFilter({
 }
 
 let membersCache: AdminMember[] | undefined;
+let unregisteredCache: AdminMember[] = [];
 
 export function AdminMembers() {
   const session = useSession();
@@ -286,6 +289,8 @@ export function AdminMembers() {
   // 탭을 오갈 때 지난 명단을 먼저 보여준다(깜빡임 방지). 바꾼 값도 같이 기억한다.
   const setMembers: typeof setMembersState = (next) =>
     setMembersState((prev) => (membersCache = typeof next === "function" ? next(prev) : next));
+  // 노션에 직책 이력이 있지만 가입하지 않은 사람. 전체 보기에서 직책으로 거를 때만 보인다.
+  const [unregistered, setUnregistered] = useState(unregisteredCache);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -293,7 +298,7 @@ export function AdminMembers() {
   const [view, setView] = useState<"all" | "acting" | "alumni">("all");
   // 기수 필터(여럿 고르면 그중 하나). 비어 있으면 전체.
   const [cohortFilter, setCohortFilter] = useState<string[]>([]);
-  // 운영팀 필터(여럿 고르면 그중 하나라도 가진 사람). UNASSIGNED는 직책·팀이 없는 acting.
+  // 운영팀 필터(여럿 고르면 그중 하나라도 가진 사람). 지난 기수는 노션 직책 이력으로 거른다. UNASSIGNED는 직책·팀이 없는 acting.
   const [opsFilter, setOpsFilter] = useState<string[]>([]);
   // 표 정렬은 여기서 들고 있는다 — 저장 후 명단을 다시 불러와도 정렬이 풀리지 않게.
   const [sort, setSort] = useState<SortState>({});
@@ -335,6 +340,7 @@ export function AdminMembers() {
     try {
       const result = await listAdminMembers(token);
       setMembers(result.items);
+      setUnregistered((unregisteredCache = (result.unregistered ?? []).map(unregisteredRow)));
       setCanPromote(result.canPromote === true);
       setCanViewActivity(result.canViewActivity === true);
       return result.items;
@@ -407,7 +413,9 @@ export function AdminMembers() {
     acting: listed.filter((m) => m.role === "acting").length,
     alumni: listed.filter((m) => m.role === "alumni").length,
   };
+  // 0기(운영용 계정)는 고르는 목록에 두지 않는다.
   const cohortOptions = [...new Set((members ?? []).map((m) => m.cohort ?? ""))]
+    .filter((cohort) => cohort !== "0")
     .sort((a, b) => (Number(b) || -1) - (Number(a) || -1))
     .map((cohort) => ({
       value: cohort,
@@ -449,15 +457,16 @@ export function AdminMembers() {
         label: OPS_ROLE_LABEL[role],
       })),
     },
-    { options: [{ value: UNASSIGNED, label: "미지정 (acting인데 직책·팀 없음)" }] },
+    { options: [{ value: UNASSIGNED, label: "미지정" }] },
   ];
   // 기본 순서는 기수 내림차순 → 홈페이지 임원 순 → 이름. 칸 정렬을 고르면 표가 그 위에 다시 정렬한다.
-  const visibleMembers = [...(members ?? [])].sort(compareMembersDefault).filter((m) => {
+  const rows = view === "all" && opsFilter.length > 0 ? [...(members ?? []), ...unregistered] : [...(members ?? [])];
+  const visibleMembers = rows.sort((a, b) => compareMembersDefault(withShownRoles(a), withShownRoles(b))).filter((m) => {
     if (cohortFilter.length > 0 && !cohortFilter.includes(m.cohort ?? ""))
       return false;
     if (
       opsFilter.length > 0 &&
-      !m.opsRoles.some((r) => opsFilter.includes(r.opsRole)) &&
+      !shownRoles(m).some((r) => opsFilter.includes(r.opsRole)) &&
       !(
         opsFilter.includes(UNASSIGNED) &&
         m.role === "acting" &&
@@ -706,7 +715,7 @@ export function AdminMembers() {
   ];
 
   function memberRow(m: AdminMember) {
-    const { role, opsRoles } = m;
+    const { role } = m;
     return (
       <TableRow key={m.id} data-state={selectedIds.includes(m.id) ? "selected" : undefined}>
         <TableCell className="w-10">
@@ -738,7 +747,7 @@ export function AdminMembers() {
                 />
               )}
             </div>
-            <div className="meta">{m.email}</div>
+            <div className="meta">{m.unregistered ? "미가입" : m.email}</div>
           </div>
         </TableCell>
         <TableCell className="w-[110px]">
@@ -756,7 +765,7 @@ export function AdminMembers() {
               (value) => changeRoleInline(m, value),
             )}
           >
-            <Tag color={ROLE_COLOR[role]}>{ROLE_LABEL[role]}</Tag>
+            {m.unregistered ? "—" : <Tag color={ROLE_COLOR[role]}>{ROLE_LABEL[role]}</Tag>}
           </InlineCell>
         </TableCell>
         <TableCell className="w-[220px]">
@@ -785,12 +794,12 @@ export function AdminMembers() {
               </div>
             }
           >
-            {opsRolesView(opsRoles, m)}
+            {opsRolesView(shownRoles(m), m)}
           </InlineCell>
         </TableCell>
         <TableCell className="w-[150px] whitespace-nowrap tabular-nums">{formatDate(m.createdAt)}</TableCell>
-        <TableCell className="w-[150px] whitespace-nowrap tabular-nums">
-          {canViewActivity ? (
+        <TableCell className="w-[190px] whitespace-nowrap tabular-nums">
+          {canViewActivity && !m.unregistered ? (
             <span className="inline-flex items-center gap-1">
               {formatDate(m.lastLoginAt)}
               <PlainButton
@@ -812,7 +821,7 @@ export function AdminMembers() {
     );
   }
 
-  // 운영팀 칸에 보이는 태그들 — 권한만 보여준다. 직책(회장·부회장·총무·팀장)은 옅은 주 색, 팀원은 회색.
+  // 운영팀 칸에 보이는 태그들. acting의 직책(회장·부회장·총무·팀장)은 옅은 주 색, 팀원과 지난 기수의 노션 이력은 회색.
   // 같은 팀 팀장이면 팀원 칩은 숨긴다(팀장 권한이 팀원 권한을 포함한다 — 다음 기수 팀장이 지금은 팀원으로도 잡혀 있는 경우).
   function opsRolesView(opsRoles: AdminMember["opsRoles"], m: AdminMember) {
     // acting인데 직책이 비어 있으면 아직 직책을 지정하지 않은 회원이다.
@@ -820,7 +829,7 @@ export function AdminMembers() {
       return m.role === "acting" ? <Tag color="orange">미지정</Tag> : "—";
     const leadTeams = new Set(opsRoles.filter((r) => r.opsRole.endsWith("_lead")).map((r) => r.opsRole.replace("_lead", "")));
     const shown = opsRoles.filter((r) => !(r.opsRole.endsWith("_member") && leadTeams.has(r.opsRole.replace("_member", ""))));
-    const color = (role: OpsRole) => (OFFICE_ROLES.has(role) ? "blue" : "default");
+    const color = (role: OpsRole) => (m.role === "acting" && OFFICE_ROLES.has(role) ? "blue" : "default");
     return (
       <div className="flex flex-wrap gap-1.5">
         {shown.map((r) =>
