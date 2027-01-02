@@ -1,3 +1,4 @@
+import { ProjectThumbnail } from "../../projects/components/ProjectThumbnail";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { LoadingScreen } from "@/lib/LoadingScreen";
 import { LiveNumber } from "@/components/ui/live-number";
@@ -632,6 +633,7 @@ export function ProjectRow({ row, status, readOnly, noName }: { row: Row; status
   const cells = (
     <>
       {!noName && <span className="nut-proj-row__name" role="cell">
+        <ProjectThumbnail className="nut-proj-row__thumb" project={{ title: row.name, thumbnailUrl: contract?.thumbnailUrl ?? project?.thumbnailUrl ?? null }} />
         <strong>{row.name}</strong>
         <span className="nut-proj-row__chips">
           <span className="nut-card-chip">{row.quarter.replace(/ Side$/i, "")}</span>

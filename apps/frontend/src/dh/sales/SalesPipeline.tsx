@@ -15,7 +15,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
-import { RoundAvatar } from "@/components/ui/person-avatar";
 import { CompanyLogo } from "@/components/ui/company-logo";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
 import type { Priority } from "../listup/review/crm";
@@ -30,7 +29,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AssignDialog, MoveDialog, ProjectDialog } from "./SalesDialogs";
-import { PrioritySelect, SalesToolbar, SeasonPicker, SalesTabs } from "./SalesParts";
+import { OwnersName, PrioritySelect, SalesToolbar, SeasonPicker, SalesTabs } from "./SalesParts";
 import { sharedFiltersOf } from "./salesRoutes";
 import {
   averageDays,
@@ -44,7 +43,6 @@ import {
   type Deal,
   type SalesColumn,
   ownersOf,
-  ownersLabel,
 } from "./salesApi";
 import { useIsExternalLead, useSales } from "./useSales";
 
@@ -177,8 +175,7 @@ export function SalesPipeline() {
           <span className="sales-deal-line" data-tone="danger">사전조사 담당자 없음</span>
         ) : null}
         <span className="sales-deal-meta" title={`${ownersOf(deal).map((o) => o.name).join(", ")} 담당 · ${shortSource[deal.source]}`}>
-          <RoundAvatar src={people?.members.find((m) => m.id === deal.owner.id)?.photo} name={deal.owner.name} size={16} />
-          <span className="sales-deal-owner">{ownersLabel(deal)}</span>
+          <OwnersName deal={deal} size={16} photoOf={(id) => board?.photos?.[id] ?? people?.members.find((m) => m.id === id)?.photo} />
           <span className="sales-deal-meta-rest">
             {shortSource[deal.source]}
             {deal.column === "after" && deal.lastMeetingAt ? ` · 미팅 ${deal.daysInStage}일 지남` : deal.column !== "won" && deal.column !== "meeting" ? ` · ${deal.daysInStage}일째` : ""}

@@ -150,7 +150,7 @@ export function CompanyCrmPanel({
           <dl className="crm-facts">
             <dt>기업명</dt>
             <dd>
-              <CompanyName name={crm.company.name} domain={crm.company.websiteUrl ?? crm.company.emailDomains?.[0]} />
+              <CompanyName name={crm.company.name} domain={crm.company.domain} />
             </dd>
             <dt>별칭</dt>
             <dd>{crm.company.aliases.length ? crm.company.aliases.join(", ") : <span className="hw-muted">없음</span>}</dd>
@@ -263,7 +263,7 @@ export function CompanyCrmPanel({
           open={merging}
           onOpenChange={setMerging}
           api={api}
-          target={{ id: crm.company.id, name: crm.company.name }}
+          target={{ id: crm.company.id, name: crm.company.name, domain: crm.company.domain }}
           searchCompanies={searchCompanies}
           onMerged={() => void changed()}
         />
@@ -546,7 +546,7 @@ function EngagementCard({
               </Select>
             </dd>
             <dt>담당</dt>
-            <dd>{e.owner.name}</dd>
+            <dd><PersonName name={e.owner.name} photo={crm.photos?.[e.owner.id] ?? members.find((m) => m.id === e.owner.id)?.photo} /></dd>
             <dt>상대 담당자</dt>
             <dd>
               {e.counterpart ? (
@@ -636,10 +636,12 @@ export function ActivityForm({
   activity,
   onSave,
   onCancel,
+  onDelete,
 }: {
   crm: CompanyCrm;
   members: Actor[];
   activity?: Activity;
+  onDelete?: () => void;
   onSave: (engagementId: string, input: ActivityInput) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -754,6 +756,11 @@ export function ActivityForm({
         <Textarea id="crm-act-body" rows={3} disabled={pending} value={body} onChange={(e) => setBody(e.target.value)} />
       </Field>
       <div className="hw-inline-actions">
+        {onDelete && (
+          <Button type="button" variant="ghost" size="sm" className="crm-delete" disabled={pending} onClick={onDelete}>
+            <Trash2 /> 삭제
+          </Button>
+        )}
         <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onCancel}>
           취소
         </Button>
@@ -845,7 +852,7 @@ function ActivityItem({
           </p>
         )}
         <p className="hw-muted crm-activity-meta">
-          {a.author.name}
+          <PersonName name={a.author.name} photo={crm.photos?.[a.author.id] ?? members.find((m) => m.id === a.author.id)?.photo} size={16} />
           {crm.engagements.length > 1 && engagement ? ` · ${engagementLabel(engagement)}` : ""}
         </p>
         {error && <WorkspaceError message={error} />}

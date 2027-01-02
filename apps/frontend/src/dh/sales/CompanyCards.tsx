@@ -20,7 +20,8 @@ import { CompanyForm } from "../listup/review/CompanyCrmPanel";
 import { EngagementDialog, MergeDialog } from "../listup/review/CrmDialogs";
 import type { CompanyCrm, Engagement } from "../listup/review/crm";
 import { pipelineStageLabel } from "../listup/review/historyContracts";
-import { ownersLabel, seasonOfQuarter } from "./salesApi";
+import { OwnersName } from "./SalesParts";
+import { seasonOfQuarter } from "./salesApi";
 import type { Actor } from "../listup/review/contracts";
 import { salesPath, type SalesApi } from "./salesApi";
 
@@ -87,7 +88,7 @@ export function CompanyInfoCard({ api, crm, website, onChanged, children }: { ap
           open={merging}
           onOpenChange={setMerging}
           api={api.crm}
-          target={{ id: crm.company.id, name: crm.company.name }}
+          target={{ id: crm.company.id, name: crm.company.name, domain: crm.company.domain }}
           searchCompanies={(query) => api.searchCompanies(query)}
           onMerged={() => void onChanged()}
         />
@@ -113,6 +114,7 @@ export function EngagementsCard({
   members: Actor[];
 }) {
   const [adding, setAdding] = useState(false);
+  const photoOf = (id: string) => crm.photos?.[id] ?? members.find((m) => m.id === id)?.photo;
   return (
     <section className="sales-side-card" aria-label="이 기업의 컨택">
       <div className="sales-side-head">
@@ -125,7 +127,7 @@ export function EngagementsCard({
         {crm.engagements.map((e) => (
           <Link key={e.id} className="sales-info-row" aria-current={e.id === currentId ? "page" : undefined} to={salesPath.deal(crm.company.id, e.id)}>
             <span>{engagementTitle(e)}</span>
-            <span className="sales-info-value">{ownersLabel(e)}</span>
+            <span className="sales-info-value"><OwnersName deal={e} photoOf={photoOf} /></span>
           </Link>
         ))}
       </div>

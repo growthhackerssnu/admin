@@ -5,6 +5,7 @@ import { serializeOutcomeEvent } from "@/dh/lib/humanReview/outcome";
 import { ApiError } from "@/dh/lib/errors";
 import { decodeCursor, encodeCursor, parseLimit } from "@/dh/lib/pagination";
 import { prisma } from "@/lib/prisma";
+import { logoDomain } from "@/dh/lib/companyLogo";
 import { companyProfile } from "@/dh/lib/crm/companyProfile";
 
 type Actor = { id: string; displayName: string } | null;
@@ -38,6 +39,7 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (req, { mem
         domain: true,
         websiteUrl: true,
         canonicalDomain: true,
+        emailDomains: true,
         industryCodes: true,
         contacts: {
           orderBy: { createdAt: "asc" },
@@ -140,7 +142,7 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (req, { mem
   return {
     body: {
       data: {
-        company: { id: company.id, name: company.name, description: company.product },
+        company: { id: company.id, name: company.name, description: company.product, domain: logoDomain(company) },
         contacts: company.contacts.flatMap((contact) =>
           contact.endpoints.map((endpoint) => ({
             contactId: contact.id,

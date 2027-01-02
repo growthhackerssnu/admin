@@ -64,6 +64,9 @@ body {
   font-size: var(--ds-type-body-2);
   line-height: 1.5;
 }
+/* 로고가 든 제목은 키가 커서 위(뒤로 가기)·아래(칩 줄)를 더 띄운다. */
+.app-shell-content .page-header:has(.page-header__title .company-name--title) .page-header__eyebrow { margin-bottom: var(--ds-space-4); }
+.app-shell-content .page-header:has(.page-header__title .company-name--title) .page-header__subtitle { margin-top: var(--ds-space-4); }
 .app-shell-content .page-header__actions {
   display: flex;
   flex-wrap: wrap;

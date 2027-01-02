@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
+import { PersonName } from "@/components/ui/person-avatar";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -73,8 +74,12 @@ export function SalesHome() {
                         <CompanyLogo name={m.company.name} domain={m.company.domain} size={20} />
                         <span className="sales-ellipsis">{m.company.name} · {meetingLabel(m.occurredAt).split(" ").pop()}</span>
                       </strong>
-                      <span className="sales-muted">{m.attendees.length ? `${m.attendees[0]}${m.attendees.length > 1 ? ` 외 ${m.attendees.length - 1}명` : ""}` : (m.owner ?? "참석자 미정")}</span>
-                      <span className="sales-when" data-tone={m.researcher ? "success" : "danger"}>{m.researcher ? `사전조사 ${m.researcher}` : "사전조사 담당자 없음"}</span>
+                      <span className="sales-muted">
+                        {m.attendees.length || m.owner ? (
+                          <PersonName size={16} photo={m.personId && board.photos?.[m.personId]} name={m.attendees.length ? `${m.attendees[0]}${m.attendees.length > 1 ? ` 외 ${m.attendees.length - 1}명` : ""}` : m.owner!} />
+                        ) : "참석자 미정"}
+                      </span>
+                      <span className="sales-when" data-tone={m.researcher ? "success" : "danger"}>{m.researcher ? <>사전조사 <PersonName size={16} photo={m.researcherId && board.photos?.[m.researcherId]} name={m.researcher} /></> : "사전조사 담당자 없음"}</span>
                     </div>
                   </Link>
                 );

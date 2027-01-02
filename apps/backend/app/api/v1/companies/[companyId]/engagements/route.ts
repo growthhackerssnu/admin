@@ -9,7 +9,10 @@ import {
   serializeEngagement,
   visibleEngagementWhere,
 } from "@/dh/lib/crm/engagement";
+import { logoDomain } from "@/dh/lib/companyLogo";
+import { mailLinks } from "@/dh/lib/crm/mailLinks";
 import { ApiError } from "@/dh/lib/errors";
+import { memberPhotos } from "@/hr/lib/memberPhotos";
 import { prisma } from "@/lib/prisma";
 import { hasOpsRole } from "@/portal/lib/opsRoles";
 
@@ -25,6 +28,7 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (_req, { me
         name: true,
         aliases: true,
         emailDomains: true,
+        canonicalDomain: true,
         product: true,
         websiteUrl: true,
         contacts: {
@@ -51,9 +55,11 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (_req, { me
     }),
   ]);
   if (!company) throw new ApiError("NOT_FOUND", "기업을 찾을 수 없습니다.");
-  const names = await memberNames(prisma, [
-    ...engagements.flatMap(ownerIdsOf),
-    ...activities.flatMap((a) => [a.authorId, ...a.ourAttendeeIds]),
+  const memberIds = [...engagements.flatMap(ownerIdsOf), ...activities.flatMap((a) => [a.authorId, ...a.ourAttendeeIds])];
+  const [names, photos, links] = await Promise.all([
+    memberNames(prisma, memberIds),
+    memberPhotos([...memberIds, ...engagements.map((e) => e.researcherId)]),
+    mailLinks(activities),
   ]);
   const contactNames = new Map(company.contacts.map((c) => [c.id, c.name]));
   return {
@@ -64,11 +70,14 @@ export const GET = withListupApiHandler<{ companyId: string }>(async (_req, { me
         aliases: company.aliases,
         emailDomains: company.emailDomains,
         description: company.product,
+        domain: logoDomain(company),
         websiteUrl: company.websiteUrl,
       },
       contacts: company.contacts.map(({ endpoints, ...c }) => ({ ...c, email: endpoints[0]?.address ?? null })),
       engagements: engagements.map((e) => serializeEngagement(e, names)),
-      activities: activities.map((a) => serializeActivity(a, names, contactNames)),
+      activities: activities.map((a) => ({ ...serializeActivity(a, names, contactNames), mailUrl: links.get(a.id) ?? null })),
+      // 회원 id → 프로필 사진(팀을 나간 담당자도).
+      photos,
       // 관리자·대외협력 팀장: 기업 합치기와 남의 활동 기록 고치기·삭제(컨택 상세 화면이 버튼을 보이고 숨긴다).
       canManage: member.role === "admin" || (member.role === "acting" && hasOpsRole(member, "external_lead")),
       viewerId: member.id,

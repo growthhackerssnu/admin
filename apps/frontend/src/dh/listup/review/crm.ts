@@ -107,17 +107,21 @@ export interface Activity {
   fromStage: PipelineStage | null;
   toStage: PipelineStage | null;
   author: Actor;
+  /** 자동으로 남긴 메일 기록의 원본 Gmail 대화. */
+  mailUrl?: string | null;
   createdAt: string;
   updatedAt: string;
 }
 export interface CompanyCrm {
-  company: { id: string; name: string; aliases: string[]; emailDomains: string[]; description: string | null; websiteUrl: string | null };
+  company: { id: string; name: string; aliases: string[]; emailDomains: string[]; description: string | null; websiteUrl: string | null; domain?: string | null };
   contacts: CrmContact[];
   engagements: Engagement[];
   activities: Activity[];
   /** 관리자·대외협력 팀장(기업 합치기, 남의 기록 고치기). */
   canManage?: boolean;
   viewerId?: string;
+  /** 회원 id → 프로필 사진. */
+  photos?: Record<string, string>;
 }
 export interface Agenda {
   upcomingMeetings: {

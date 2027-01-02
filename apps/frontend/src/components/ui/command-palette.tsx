@@ -71,7 +71,7 @@ function match(_value: string, search: string, keywords: string[] = []) {
 }
 
 type Look = "person" | "project" | "company";
-type Hit = { key: string; label: string; sub?: string; path: string; photo?: string | null };
+type Hit = { key: string; label: string; sub?: string; path: string; photo?: string | null; domain?: string | null };
 type Recent = Hit & { heading: string; look: Look };
 
 // 최근 고른 회원·프로젝트·기업(이 브라우저, 계정마다 따로). 아무것도 안 쳤을 때 맨 위에 보인다.
@@ -165,7 +165,7 @@ function Palette({ go, icons, onPickApp, ...access }: Props & { go: (path: strin
       void import("@/dh/sales/salesApi").then(({ SalesApi, salesPath }) =>
         new SalesApi()
           .searchCompanies(query)
-          .then((rows) => !stale && setCompanies(rows.map((c) => ({ key: c.id, label: c.name, sub: c.description, path: salesPath.company(c.id) }))))
+          .then((rows) => !stale && setCompanies(rows.map((c) => ({ key: c.id, label: c.name, sub: c.description, path: salesPath.company(c.id), domain: c.domain }))))
           .catch(() => !stale && setCompanies([])),
       );
     }, 200);
@@ -198,7 +198,7 @@ function Palette({ go, icons, onPickApp, ...access }: Props & { go: (path: strin
         pick(hit.path);
       }}
     >
-      {look === "company" ? <CompanyLogo name={hit.label} size={24} /> : <RoundAvatar src={hit.photo} size={24} name={hit.label} square={look === "project"} />}
+      {look === "company" ? <CompanyLogo name={hit.label} domain={hit.domain} size={24} /> : <RoundAvatar src={hit.photo} size={24} name={hit.label} square={look === "project"} />}
       <span>{hit.label}</span>
       {hit.sub && <span className="ml-auto text-muted-foreground">{hit.sub}</span>}
     </CommandItem>

@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { priorities, priorityLabels, type Priority } from "../listup/review/crm";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { salesPath, type SalesBoard, type SalesSettings } from "./salesApi";
+import { ownersLabel, ownersOf, salesPath, type SalesBoard, type SalesSettings } from "./salesApi";
 import { Input } from "@/components/ui/input";
 import "./sales.css";
 
@@ -222,6 +222,18 @@ export function SalesToolbar({ lens, owners, children }: { lens: SalesLens; owne
  * 우선순위(노션 수주 현황의 "우선순위"). 고르면 바로 저장하고, 서버가 노션에도 반영한다(PATCH /engagements/{id}).
  * compact: 카드·줄 안에서 "우선 2"처럼 짧게 보인다. 펼치면 노션 선택지 이름 전체가 보인다.
  */
+/** 담당자: 모두의 사진 + "이름 외 N명". */
+export function OwnersName({ deal, photoOf, size = 20 }: { deal: { owner: Actor; owners?: Actor[] }; photoOf: (id: string) => string | null | undefined; size?: number }) {
+  return (
+    <span className="sales-owners" title={ownersOf(deal).map((o) => o.name).join(", ")}>
+      <span className="sales-owners-photos">
+        {ownersOf(deal).slice(0, 3).map((o) => <RoundAvatar key={o.id} src={photoOf(o.id)} name={o.name} size={size} />)}
+      </span>
+      <span className="sales-ellipsis">{ownersLabel(deal)}</span>
+    </span>
+  );
+}
+
 export function PrioritySelect({
   value,
   onSave,

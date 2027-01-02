@@ -5,17 +5,17 @@ import "../listup/review/crm.css";
 import "./sales.css";
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
 import { CompanyLogo } from "@/components/ui/company-logo";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
 import { localDate } from "../listup/review/crm";
 import { SeasonPicker, SalesTabs } from "./SalesParts";
-import type { SalesBoard } from "./salesApi";
+import { salesPath, type SalesBoard } from "./salesApi";
 import { useSales } from "./useSales";
 
 // ③ 재컨택할 곳 — 대협 수주 시도 ② 과거 기업 재컨택(노션 Company_DB "유의미한 컨택").
@@ -103,18 +103,15 @@ export function SalesRecontact() {
                 <summary><h3>{quarter} <span>{items.length}</span></h3></summary>
                 <div className="sales-recontact-grid">
                   {items.map((r) => (
-                    <article key={r.company.id} className="sales-recontact-card">
-                      <CompanyLogo name={r.company.name} domain={r.company.domain} size={36} />
-                      <div className="sales-recontact-body">
-                        <strong className="sales-ellipsis" title={r.company.name}>{r.company.name}</strong>
-                        <span className="sales-recontact-meta">
-                          <span className="sales-recontact-reason" data-reason={r.reason}>{REASON[r.reason]}</span>
-                          {r.counterpart && <span className="sales-ellipsis">지난 담당자 {r.counterpart.name}</span>}
+                    <article key={r.company.id} className="sales-recontact-row">
+                      <Link to={salesPath.company(r.company.id)} className="sales-recontact-link">
+                        <CompanyLogo name={r.company.name} domain={r.company.domain} size={32} />
+                        <span className="sales-recontact-body">
+                          <strong className="sales-ellipsis" title={r.company.name}>{r.company.name}</strong>
+                          <span className="sales-ellipsis">{[REASON[r.reason], r.counterpart?.name].filter(Boolean).join(" · ")}</span>
                         </span>
-                      </div>
-                      <Button variant="outline" size="sm" disabled={!people || busy === r.company.id} onClick={() => void start(r)}>
-                        컨택 시작
-                      </Button>
+                      </Link>
+                      <HeaderIconButton icon={Plus} label="컨택 시작" aria-label={`${r.company.name} 컨택 시작`} loading={busy === r.company.id} disabled={!people || busy !== null} onClick={() => void start(r)} />
                     </article>
                   ))}
                 </div>

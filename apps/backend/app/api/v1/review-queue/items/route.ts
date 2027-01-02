@@ -1,3 +1,4 @@
+import { companySite } from "@/dh/lib/companyLogo";
 import { withListupApiHandler } from "@/dh/lib/listup/apiHandler";
 import { assignableCandidateWhere, requireExternalLead } from "@/dh/lib/humanReview/access";
 import { personSelect } from "@/dh/lib/humanReview/serializers";
@@ -12,7 +13,7 @@ const candidateSelect = {
   id: true,
   researchStatus: true,
   createdAt: true,
-  company: { select: { name: true, websiteUrl: true } },
+  company: { select: { name: true, websiteUrl: true, canonicalDomain: true } },
   originCollectedCompany: { select: { summary: true, item: { select: { extractedAt: true, publishedAt: true, source: { select: { name: true } } } } } },
 } as const;
 
@@ -37,7 +38,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         data: rows.map((row) => ({
           candidateId: row.id,
           name: row.company.name,
-          website: row.company.websiteUrl,
+          website: companySite(row.company),
           summary: row.originCollectedCompany?.summary ?? null,
           source: row.originCollectedCompany?.item.source.name ?? null,
           at: (row.originCollectedCompany?.item.extractedAt ?? row.originCollectedCompany?.item.publishedAt ?? row.createdAt).toISOString(),
@@ -65,7 +66,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         outreach: {
           select: {
             candidateId: true,
-            company: { select: { name: true, websiteUrl: true } },
+            company: { select: { name: true, websiteUrl: true, canonicalDomain: true } },
             owner: { select: personSelect },
             candidate: { select: { originCollectedCompany: { select: { summary: true, item: { select: { source: { select: { name: true } } } } } } } },
           },
@@ -84,7 +85,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
         return {
           candidateId: row.outreach.candidateId,
           name: row.outreach.company.name,
-          website: row.outreach.company.websiteUrl,
+          website: companySite(row.outreach.company),
           summary: origin?.summary ?? null,
           source: origin?.item.source.name ?? null,
           at: row.sentAt.toISOString(),

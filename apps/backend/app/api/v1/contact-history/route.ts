@@ -6,6 +6,7 @@ import { buildCurrentWork } from "@/dh/lib/humanReview/currentWork";
 import { ApiError } from "@/dh/lib/errors";
 import { decodeSortCursor, encodeSortCursor, parseLimit } from "@/dh/lib/pagination";
 import { getActiveRound, serializeRound } from "@/dh/lib/rounds";
+import { logoDomain } from "@/dh/lib/companyLogo";
 import { prisma } from "@/lib/prisma";
 import { companyListMeta } from "@/dh/lib/humanReview/recontact";
 
@@ -33,6 +34,9 @@ type Row = {
   company_id: string;
   name: string;
   description: string | null;
+  canonical_domain: string | null;
+  website_url: string | null;
+  email_domains: string[] | null;
   last_sent_at: Date;
   prev_outreach_id: string | null;
   prev_sent_at: Date | null;
@@ -132,7 +136,7 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       FROM "dh"."engagements"
       ORDER BY company_id, started_at DESC, id DESC
     )
-    SELECT c.id AS company_id, c.name, c.product AS description, ${sortAt} AS last_sent_at,
+    SELECT c.id AS company_id, c.name, c.product AS description, c.canonical_domain, c.website_url, c.email_domains, ${sortAt} AS last_sent_at,
            p.outreach_id AS prev_outreach_id, p.sent_at AS prev_sent_at, p.target_quarter_id AS prev_quarter_id,
            p.owner_id AS prev_owner_id, p.outcome_status::text AS prev_outcome, cur.id AS cur_id,
            COALESCE(pc.cnt, 0) AS project_count, ${won} AS has_won,
@@ -174,7 +178,12 @@ export const GET = withListupApiHandler(async (req, { member }) => {
       data: page.map((row) => {
         const work = row.cur_id ? workById.get(row.cur_id) : undefined;
         return {
-          company: { id: row.company_id, name: row.name, description: row.description },
+          company: {
+            id: row.company_id,
+            name: row.name,
+            description: row.description,
+            domain: logoDomain({ canonicalDomain: row.canonical_domain, websiteUrl: row.website_url, emailDomains: row.email_domains }),
+          },
           projectCount: row.project_count ?? 0,
           hasWon: Boolean(row.has_won),
           // 가장 최근 컨택(수주 관리 파이프라인의 카드). 목록에서 단계·우선순위를 함께 본다.
