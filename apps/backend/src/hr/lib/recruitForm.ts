@@ -6,7 +6,7 @@ import { ApiError } from "./errors";
 import { getStorageAdminClient } from "./profileImage";
 import { parseInput } from "./questDrafts";
 import { RECRUIT_BUCKET, TRACKS, type RecruitAttachment, type Track } from "./recruit";
-import { ALL_FIELDS, ESSAY_FIELDS, EXTRA_FIELDS, FORM_PERIOD, FORM_SLOTS, INTERVIEW_DAYS, INTERVIEW_PARTS, MAX_FILE_BYTES, PROFILE_FIELDS, QUEST_MATERIALS_URL, SECOND_PAGE, slotsFor, SOURCE_OTHER, SOURCE_OTHER_MAX, TEST_COHORT, TRACK_LABELS } from "./recruitFormSpec";
+import { ALL_FIELDS, ESSAY_FIELDS, EXTRA_FIELDS, FORM_PERIOD, FORM_SLOTS, INTERVIEW_DAYS, INTERVIEW_PARTS, MAX_FILE_BYTES, PROFILE_FIELDS, QUEST_MATERIALS_URL, QUESTIONS, slotsFor, SOURCE_OTHER, SOURCE_OTHER_MAX, TEST_COHORT, TRACK_LABELS } from "./recruitFormSpec";
 import { sendApplicantMail } from "./recruitMail";
 
 // 온라인 지원서(ghsnu.com/site/APPLY). 로그인 대신 이메일로 받은 6자리 코드로 본인을 확인하고, 그 주소의 지원서 하나만 연다.
@@ -53,7 +53,7 @@ export function formSpec() {
     profile: PROFILE_FIELDS,
     extra: EXTRA_FIELDS,
     essays: ESSAY_FIELDS,
-    secondPage: SECOND_PAGE,
+    questions: QUESTIONS,
     slots: FORM_SLOTS,
     materialsUrl: QUEST_MATERIALS_URL,
     maxFileBytes: MAX_FILE_BYTES,
@@ -321,7 +321,7 @@ export function submitProblems(draft: Draft, slots: string[], now = new Date()):
   if (draft.phone?.trim() && !/^010-\d{4}-\d{4}$/.test(draft.phone)) problems.phone = "010-1234-5678 형식으로 입력해 주세요.";
   for (const slot of draft.track ? slotsFor(draft.track) : []) if (!slots.includes(slot.id)) problems[slot.id] = "파일을 올려 주세요.";
   if (draft.consent !== "yes") problems.consent = draft.consent === "no" ? "개인정보 수집·이용에 동의해야 지원할 수 있어요." : "동의 여부를 골라 주세요.";
-  if (!SECOND_PAGE.source.options.includes(draft.source ?? "")) problems.source = "하나를 골라 주세요.";
+  if (!QUESTIONS.source.options.includes(draft.source ?? "")) problems.source = "하나를 골라 주세요.";
   else if (draft.source === SOURCE_OTHER) {
     const other = (draft.sourceOther ?? "").trim();
     if (!other) problems.source = "어떤 경로인지 적어 주세요.";
@@ -357,6 +357,21 @@ export function deadlineText(iso: string) {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${"일월화수목금토"[d.getUTCDay()]}) ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
 }
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** 불가능 시간(20분 칸) → 면접 자동 배정이 읽는 가능 시간(30분 블록 "2027-03-06T10:00"). 조금이라도 겹치는 블록은 뺀다. */
+export function availabilityOf(value: string | undefined): string[] {
+  const picked = new Set((value ?? "").split(","));
+  return INTERVIEW_DAYS.flatMap((day) =>
+    day.hours.flatMap((hour) =>
+      [0, 30]
+        .filter((from) => !INTERVIEW_PARTS.some((p) => picked.has(`${day.id} ${hour}:${p.start}`) && Number(p.start) < from + 30 && Number(p.end) > from))
+        .map((from) => `${day.date}T${pad2(hour)}:${pad2(from)}`),
+    ),
+  );
+}
+/** 지원서가 물은 면접 날짜·시간대. 관리자가 면접 날짜를 아직 안 정했을 때만 채워 넣는다. */
+export const formInterviewDays = () => INTERVIEW_DAYS.map((d) => ({ date: d.date, from: `${pad2(Math.min(...d.hours))}:00`, to: `${pad2(Math.max(...d.hours) + 1)}:00` }));
+
 const seoul = (d: Date) => d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "long", timeStyle: "short" });
 
 /** 지원자 검토에 보일 글이자 확인 메일에 넣을 사본 */
@@ -368,12 +383,14 @@ export function renderApplication(email: string, draft: Draft) {
     ...PROFILE_FIELDS.map((f) => `${f.label}: ${answer(f.id)}`),
     `이메일: ${email}`,
     "",
+    "[지원 경로]",
+    `${QUESTIONS.source.label}: ${draft.source === SOURCE_OTHER ? `${SOURCE_OTHER} - ${answer("sourceOther")}` : answer("source")}`,
+    "",
     "[추가 사항]",
     ...EXTRA_FIELDS.flatMap((f) => [`Q. ${f.label}`, answer(f.id), ""]),
     "[자기소개서]",
     ...ESSAY_FIELDS.flatMap((f, i) => [`${i + 1}. ${f.label}`, answer(f.id), ""]),
-    "[추가 질문]",
-    `${SECOND_PAGE.source.label}: ${draft.source === SOURCE_OTHER ? `${SOURCE_OTHER} - ${answer("sourceOther")}` : answer("source")}`,
+    "[면접·확인]",
     `대면 면접 확인: ${draft.interviewInPerson === "yes" ? "확인함" : "-"}`,
     "면접 불가능 시간:",
     ...unavailableText(draft.interviewUnavailable),
@@ -400,17 +417,28 @@ async function missingFiles(files: RecruitFormFile[]) {
   return results.filter((slot): slot is string => !!slot);
 }
 
-/** 제출(다시 제출 포함). 지원자 검토 등록까지 한 트랜잭션이라, 접수번호가 나왔으면 반드시 지원자 목록에 있다. */
+/** 유의 사항을 보이기 전(2페이지 "제출")에 보는 것: 유의 사항 확인만 빼고 제출과 같다 */
+export function checkProblems(draft: Draft, slots: string[]) {
+  const problems = submitProblems(draft, slots);
+  delete problems.noticeConfirmed;
+  return problems;
+}
+
+/** 제출(다시 제출 포함). check면 유의 사항을 보이기 전에 빠진 칸만 확인하고 제출하지 않는다. 지원자 검토 등록까지 한 트랜잭션이라, 접수번호가 나왔으면 반드시 지원자 목록에 있다. */
 export async function submitForm(formId: string, body: unknown) {
   const period = requireOpen();
-  const { version } = parseInput(z.object({ version: z.number().int().min(0) }), body);
+  const { version, check } = parseInput(z.object({ version: z.number().int().min(0), check: z.boolean().optional() }), body);
   const before = await prisma.recruitForm.findUniqueOrThrow({ where: { id: formId }, include: { files: true } });
   const draft = (before.draft ?? {}) as Draft;
   const slots = slotsFor(draft.track);
   const files = before.files.filter((f) => slots.some((s) => s.id === f.slot));
-  const problems = submitProblems(draft, files.map((f) => f.slot));
+  const problems = (check ? checkProblems : submitProblems)(draft, files.map((f) => f.slot));
   if (!Object.keys(problems).length) for (const slot of await missingFiles(files)) problems[slot] = "파일이 제대로 올라가지 않았어요. 다시 올려 주세요.";
   if (Object.keys(problems).length) throw new ApiError("VALIDATION_ERROR", "아직 채우지 않았거나 고칠 칸이 있어요.", { fieldErrors: problems });
+  if (check) {
+    if (before.version !== version) throw new ApiError("CONFLICT", "다른 창이나 기기에서 먼저 고쳤어요. 새로고침해서 확인한 뒤 제출해 주세요.");
+    return { ok: true };
+  }
 
   const track = draft.track!;
   const now = new Date();
@@ -430,10 +458,13 @@ export async function submitForm(formId: string, body: unknown) {
     if (previous && locked.submittedVersion === version && sameFiles(previous, locked.files, track)) return { already: true, previous };
     // 접수번호는 잠근 뒤에 정한다 — 동시에 처음 제출해도 번호가 둘이 되지 않게.
     const receipt = locked.receiptNo ?? receiptNo(period.label, track);
+    // 면접 가능 시간은 답이 바뀐 때만 넣는다 — 관리자가 손으로 고친 값을 다시 제출이 덮지 않게.
+    const times = draft.interviewUnavailable ?? "";
+    const availability = previous && (previous.draft.interviewUnavailable ?? "") === times ? {} : { availability: availabilityOf(times) };
     const applicant = await tx.recruitApplicant.upsert({
       where: { cohort_email: { cohort: period.cohort, email: before.email } },
-      create: { cohort: period.cohort, email: before.email, name: draft.name!.trim(), track },
-      update: { name: draft.name!.trim(), track },
+      create: { cohort: period.cohort, email: before.email, name: draft.name!.trim(), track, ...availability },
+      update: { name: draft.name!.trim(), track, ...availability },
       select: { id: true },
     });
     const mail = {
@@ -445,7 +476,9 @@ export async function submitForm(formId: string, body: unknown) {
     };
     await tx.recruitMail.upsert({ where: { messageId: `form:${formId}` }, create: { messageId: `form:${formId}`, ...mail }, update: mail });
     // 기수 고르기 목록에 나오려면 설정 줄이 있어야 한다(미리보기용 999기).
-    await tx.recruitSetting.upsert({ where: { cohort: period.cohort }, create: { cohort: period.cohort }, update: {} });
+    const setting = await tx.recruitSetting.upsert({ where: { cohort: period.cohort }, create: { cohort: period.cohort }, update: {}, select: { interviewPlan: true } });
+    if (!(setting.interviewPlan as { days?: unknown[] } | null)?.days?.length)
+      await tx.recruitSetting.update({ where: { cohort: period.cohort }, data: { interviewPlan: { days: formInterviewDays() } } });
     await tx.recruitForm.update({
       where: { id: formId },
       data: { submitted: snapshot as unknown as Prisma.InputJsonValue, submittedVersion: version, submittedAt: now, receiptNo: receipt, receiptMailAt: null },

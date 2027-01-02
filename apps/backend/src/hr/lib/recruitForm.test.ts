@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { deadlineText, fileProblem, formPeriod, renderApplication, submitProblems, type Draft } from "./recruitForm";
+import { checkProblems, deadlineText, fileProblem, formInterviewDays, formPeriod, availabilityOf, renderApplication, submitProblems, type Draft } from "./recruitForm";
 import { FORM_PERIOD, slotsFor } from "./recruitFormSpec";
 import { gradable } from "./recruitAi";
+import { allBlocks } from "./recruitForms";
+import { autoSchedule } from "./recruitSchedule";
 
 const draft = (patch: Partial<Draft> = {}) =>
   ({
@@ -68,6 +70,9 @@ describe("온라인 지원서", () => {
     const files = ["quest1", "quest2-ds"];
     const keys = (patch: Partial<Draft>) => Object.keys(submitProblems(draft(patch), files, now));
     expect(keys({ source: undefined, interviewInPerson: undefined, noticeConfirmed: undefined })).toEqual(["source", "interviewInPerson", "noticeConfirmed"]);
+    // 2페이지 "제출"은 유의 사항만 빼고 모두 본다
+    expect(Object.keys(checkProblems(draft({ source: undefined, noticeConfirmed: undefined }), files))).toEqual(["source"]);
+    expect(checkProblems(draft({ noticeConfirmed: undefined }), files)).toEqual({});
     expect(keys({ source: "없는 경로" })).toEqual(["source"]);
     expect(keys({ source: "기타", sourceOther: " " })).toEqual(["source"]);
     expect(keys({ source: "기타", sourceOther: "가".repeat(101) })).toEqual(["source"]);
@@ -80,6 +85,26 @@ describe("온라인 지원서", () => {
     expect(renderApplication("a@snu.ac.kr", draft())).toContain("면접 불가능 시간:\n없음(모두 가능)");
   });
 
+  it("불가능 시간이 면접 자동 배정으로 이어진다", () => {
+    const days = formInterviewDays();
+    expect(days).toEqual([
+      { date: "2027-03-06", from: "10:00", to: "22:00" },
+      { date: "2027-03-07", from: "10:00", to: "22:00" },
+      { date: "2027-03-08", from: "18:00", to: "22:00" },
+    ]);
+    expect(availabilityOf("")).toEqual(allBlocks(days));
+    // 20~40분은 30분 블록 둘에 걸친다
+    const gone = (value: string) => allBlocks(days).filter((b) => !availabilityOf(value).includes(b));
+    expect(gone("day1 10:00")).toEqual(["2027-03-06T10:00"]);
+    expect(gone("day1 10:20")).toEqual(["2027-03-06T10:00", "2027-03-06T10:30"]);
+    expect(gone("day3 21:40")).toEqual(["2027-03-08T21:30"]);
+    const members = ["a", "b", "c", "d"];
+    const applicant = { id: "x", track: "DA" as const, excluded: [], start: null, panel: {} };
+    const start = (value: string) => autoSchedule({ days, pool: {}, members, applicants: [{ ...applicant, availability: availabilityOf(value) }] }).assigned[0]?.start;
+    expect(start("")).toBe("2027-03-06T10:00");
+    expect(start("day1 10:00,day1 11:20")).toBe("2027-03-06T12:00");
+  });
+
   it("깨진 파일은 받지 않는다", () => {
     expect(fileProblem("ipynb", Buffer.from('{"cells":[{"cell_type":"code","source":[]}]}'))).toBeNull();
     expect(fileProblem("ipynb", Buffer.from('{"cells":[]}'))).not.toBeNull();
@@ -90,15 +115,15 @@ describe("온라인 지원서", () => {
     expect(fileProblem("pdf", Buffer.from("hello"))).not.toBeNull();
   });
 
-  it("기간을 정하기 전에는 운영에서 열리지 않고, 미리보기는 테스트 기수로 간다", () => {
+  it("지원 기간 전에는 운영에서 열리지 않고, 미리보기는 테스트 기수로 간다", () => {
     expect(formPeriod(now, false).open).toBe(false);
     expect(formPeriod(now, true)).toMatchObject({ open: true, cohort: 999 });
   });
 
-  it("3월 3일 23:59까지 받고 그 뒤에는 닫힌다", () => {
-    const period = { ...FORM_PERIOD, opensAt: "2027-02-01T00:00:00+09:00" };
-    const open = (at: string) => formPeriod(new Date(at), false, period).open;
-    expect(open("2027-01-31T23:59:59+09:00")).toBe(false);
+  it("2월 4일 0시부터 3월 3일 23:59까지 받고 그 뒤에는 닫힌다", () => {
+    const open = (at: string) => formPeriod(new Date(at), false).open;
+    expect(open("2027-02-03T23:59:59+09:00")).toBe(false);
+    expect(open("2027-02-04T00:00:00+09:00")).toBe(true);
     expect(open("2027-03-03T23:59:30+09:00")).toBe(true);
     expect(open("2027-03-04T00:00:00+09:00")).toBe(false);
     expect(deadlineText(FORM_PERIOD.closesAt!)).toBe("3월 3일 (수) 23:59");

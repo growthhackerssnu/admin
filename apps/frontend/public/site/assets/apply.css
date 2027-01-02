@@ -99,7 +99,7 @@
   #apply .ap-pages { flex-wrap: wrap; gap: 8px 10px; }
   #apply .ap-pages .ap-state { order: -1; flex-basis: 100%; }
   #apply .ap-pages .ap-button { padding: 10px 16px; }
-  #apply .ap-pages #ap-next, #apply .ap-pages #ap-save { margin-left: auto; }
+  #apply .ap-pages #ap-next, #apply .ap-pages #ap-save, #apply .ap-pages #ap-submit { margin-left: auto; }
   #apply { padding-top: 36px; }
   #apply h2 { font-size: 30px; }
   #apply h3 { font-size: 21px; }

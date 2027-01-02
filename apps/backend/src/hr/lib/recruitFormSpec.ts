@@ -17,7 +17,7 @@ export type FormSlot = { id: string; label: string; track: Track | null; extensi
 export const FORM_PERIOD: { cohort: number; opensAt: string | null; closesAt: string | null } = {
   cohort: 21,
   // 서울 시각 "2027-03-02T00:00:00+09:00" 형식. 둘 다 정하기 전에는 운영에서 열리지 않는다(미리보기·로컬에서만 열린다).
-  opensAt: null,
+  opensAt: "2027-02-04T00:00:00+09:00",
   closesAt: "2027-03-03T23:59:59+09:00",
 };
 // 미리보기에서 낸 지원서는 실제 기수와 섞이지 않게 이 기수로 들어간다.
@@ -81,22 +81,23 @@ export const ESSAY_FIELDS: FormField[] = [
   },
 ];
 
-// 2페이지의 추가 질문
+// 지원 경로(1페이지), 면접(2페이지), 유의 사항(제출을 누르면 나오는 마지막 화면)
 export const SOURCE_OTHER = "기타";
 export const SOURCE_OTHER_MAX = 100;
 // 면접일. 날마다 표가 하나 나오고 hours가 그 표의 줄이다. id는 저장된 답에 쓰이니 지원을 연 뒤에는 바꾸지 않는다.
+// 제출하면 면접 자동 배정의 가능 시간으로도 들어간다(recruitForm.ts availabilityOf).
 const WEEKEND_HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
-export const INTERVIEW_DAYS: { id: string; label: string; hours: number[] }[] = [
-  { id: "day1", label: "3월 6일 토요일", hours: WEEKEND_HOURS },
-  { id: "day2", label: "3월 7일 일요일", hours: WEEKEND_HOURS },
-  { id: "day3", label: "3월 8일 월요일", hours: [18, 19, 20, 21] },
+export const INTERVIEW_DAYS: { id: string; date: string; label: string; hours: number[] }[] = [
+  { id: "day1", date: "2027-03-06", label: "3월 6일 토요일", hours: WEEKEND_HOURS },
+  { id: "day2", date: "2027-03-07", label: "3월 7일 일요일", hours: WEEKEND_HOURS },
+  { id: "day3", date: "2027-03-08", label: "3월 8일 월요일", hours: [18, 19, 20, 21] },
 ];
 export const INTERVIEW_PARTS = [
   { start: "00", end: "20", label: "0분~20분" },
   { start: "20", end: "40", label: "20분~40분" },
   { start: "40", end: "60", label: "40분~" },
 ];
-export const SECOND_PAGE = {
+export const QUESTIONS = {
   source: {
     label: "Growth Hackers를 알게 된 경로",
     options: ["Growth Hackers 공식 홈페이지", "Growth Hackers 인스타그램 계정", "에브리타임 게시글", "카카오톡 단톡방 홍보물", "교내에 부착된 포스터", "지인 소개 및 추천", SOURCE_OTHER],
@@ -105,13 +106,13 @@ export const SECOND_PAGE = {
     otherHint: "어떤 경로인지 적어 주세요.",
   },
   interviewInPerson: { label: `${FORM_PERIOD.cohort}기 면접의 경우, 대면으로 면접을 진행합니다.`, confirm: "확인했습니다." },
-  interviewUnavailable: { label: "면접 '불가능' 시간 모두 체크해주세요", emphasis: "'불가능'", hint: "모두 가능하면 비워 두세요.", days: INTERVIEW_DAYS, parts: INTERVIEW_PARTS },
+  interviewUnavailable: { label: "면접 '불가능' 시간 모두 체크해주세요", emphasis: "'불가능'", days: INTERVIEW_DAYS, parts: INTERVIEW_PARTS },
   // {due}에는 마감이 정해졌을 때 "(~3월 2일 오후 11:59)"이 들어간다
   noticeConfirmed: {
     paragraphs: [
       { text: "Growth Hackers에 보내주신 지원자님의 큰 관심과 애정에 깊은 감사의 말씀을 드립니다." },
       { text: "※ 마지막으로 유의 사항 전달 드립니다. 가장 중요한 부분이니 꼼꼼히 읽고 확인 부탁드립니다!", bold: true },
-      { text: "1. 지원서와 퀘스트 (1페이지)\n2. 추가 질문 (2페이지)" },
+      { text: "1. 지원서와 퀘스트 (1페이지)\n2. 면접 시간과 개인정보 동의 (2페이지)" },
       {
         text: "1, 2번 모두 기한{due} 내에 작성하고 '최종 제출'까지 눌러주셔야 지원이 성공적으로 마무리됩니다. 매년 실수로 안타깝게 떨어지는 분들이 계시니 제출 전에 꼭 한 번씩 파일은 제대로 첨부되었는지, 답변은 제대로 작성되었는지 확인해주시기 바랍니다!",
       },

@@ -8,7 +8,7 @@
     "cohort": 21,
     "open": true,
     "preview": true,
-    "opensAt": null,
+    "opensAt": "2027-02-04T00:00:00+09:00",
     "closesAt": "2027-03-03T23:59:59+09:00",
     "tracks": [
       {
@@ -134,7 +134,7 @@
         "max": 500
       }
     ],
-    "secondPage": {
+    "questions": {
       "source": {
         "label": "Growth Hackers를 알게 된 경로",
         "options": [
@@ -157,10 +157,10 @@
       "interviewUnavailable": {
         "label": "면접 '불가능' 시간 모두 체크해주세요",
         "emphasis": "'불가능'",
-        "hint": "모두 가능하면 비워 두세요.",
         "days": [
           {
             "id": "day1",
+            "date": "2027-03-06",
             "label": "3월 6일 토요일",
             "hours": [
               10,
@@ -179,6 +179,7 @@
           },
           {
             "id": "day2",
+            "date": "2027-03-07",
             "label": "3월 7일 일요일",
             "hours": [
               10,
@@ -197,6 +198,7 @@
           },
           {
             "id": "day3",
+            "date": "2027-03-08",
             "label": "3월 8일 월요일",
             "hours": [
               18,
@@ -234,7 +236,7 @@
             "bold": true
           },
           {
-            "text": "1. 지원서와 퀘스트 (1페이지)\n2. 추가 질문 (2페이지)"
+            "text": "1. 지원서와 퀘스트 (1페이지)\n2. 면접 시간과 개인정보 동의 (2페이지)"
           },
           {
             "text": "1, 2번 모두 기한{due} 내에 작성하고 '최종 제출'까지 눌러주셔야 지원이 성공적으로 마무리됩니다. 매년 실수로 안타깝게 떨어지는 분들이 계시니 제출 전에 꼭 한 번씩 파일은 제대로 첨부되었는지, 답변은 제대로 작성되었는지 확인해주시기 바랍니다!"
@@ -331,7 +333,7 @@
     if (draft.phone && draft.phone.trim() && !/^010-\d{4}-\d{4}$/.test(draft.phone)) out.phone = "010-1234-5678 형식으로 입력해 주세요.";
     if (draft.track) slotsFor(draft.track).forEach(function (slot) { if (!form.files.some(function (f) { return f.slot === slot.id; })) out[slot.id] = "파일을 올려 주세요."; });
     if (draft.consent !== "yes") out.consent = draft.consent === "no" ? "개인정보 수집·이용에 동의해야 지원할 수 있어요." : "동의 여부를 골라 주세요.";
-    var second = SPEC.secondPage, other = (draft.sourceOther || "").trim(), times = second.interviewUnavailable;
+    var second = SPEC.questions, other = (draft.sourceOther || "").trim(), times = second.interviewUnavailable;
     if (second.source.options.indexOf(draft.source) < 0) out.source = "하나를 골라 주세요.";
     else if (draft.source === second.source.other && !other) out.source = "어떤 경로인지 적어 주세요.";
     else if (draft.source === second.source.other && Array.from(other).length > second.source.otherMax) out.source = second.source.otherMax + "자까지 쓸 수 있어요. 지금 " + Array.from(other).length + "자예요.";
@@ -384,7 +386,9 @@
     }
     if (route === "POST /me/submit") {
       var found = problems(form);
+      if (json.check) delete found.noticeConfirmed;
       if (Object.keys(found).length) throw fail("VALIDATION_ERROR", "아직 채우지 않았거나 고칠 칸이 있어요.", found);
+      if (json.check) return { ok: true };
       form.done = { at: new Date().toISOString(), receiptNo: "DEMO-" + form.draft.track + "-000000", version: form.version, files: filesKey(form) };
       keep();
       return view(form);
