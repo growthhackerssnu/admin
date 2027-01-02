@@ -33,6 +33,7 @@ import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import "./ProjectList.css";
 import "@/components/ui/group-collapse.css";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 
 // 프로젝트(/projects) — Notion Projects DB의 프로젝트 백서 목록. 서버가 최신 분기순으로
@@ -148,9 +149,7 @@ export function ProjectList() {
           title="프로젝트"
           actions={
             canCreate && (
-              <Button type="primary" icon={<PlusIcon className="size-3.5" />} onClick={() => setCreating(true)}>
-                프로젝트 만들기
-              </Button>
+              <HeaderIconButton primary icon={PlusIcon} label="프로젝트 만들기" onClick={() => setCreating(true)} />
             )
           }
         />

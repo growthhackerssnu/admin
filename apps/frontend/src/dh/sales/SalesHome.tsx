@@ -8,8 +8,8 @@ import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { CompanyLogo } from "@/components/ui/company-logo";
 import { EngagementDialog } from "../listup/review/CrmDialogs";
@@ -34,7 +34,7 @@ export function SalesHome() {
           actions={
             <div className="sales-actions">
               {board && <SeasonPicker seasons={board.seasons} value={board.season} onChange={pickSeason} />}
-              <Button disabled={!people} onClick={() => setAdding(true)}><Plus size={15} /> 컨택 추가</Button>
+              <HeaderIconButton primary icon={Plus} label="컨택 추가" disabled={!people} onClick={() => setAdding(true)} />
             </div>
           }
         />

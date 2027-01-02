@@ -12,6 +12,7 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -191,9 +192,7 @@ export default function Recruit() {
                 </Select>
               )}
               {board.canEdit && (
-                <Button type="text" onClick={sync} disabled={syncing}>
-                  <RefreshCwIcon className="size-4" aria-hidden /> 메일 가져오기
-                </Button>
+                <HeaderIconButton icon={RefreshCwIcon} label="메일 가져오기" loading={syncing} onClick={sync} />
               )}
             </div>
           }

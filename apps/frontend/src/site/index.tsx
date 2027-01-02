@@ -2,6 +2,7 @@ import { LoadingScreen } from "@/lib/LoadingScreen";
 import {
   CircleAlertIcon,
   InfoIcon,
+  SaveIcon,
   Monitor,
   Smartphone,
 } from "lucide-react";
@@ -52,6 +53,7 @@ import {
 } from "./ProjectsEditor";
 import "./editor.css";
 import { DESKTOP_WIDTH, MOBILE_WIDTH, useFit } from "./useFit";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 
@@ -301,16 +303,7 @@ export default function SiteEditor() {
             <>{savedAt ? `마지막 저장 ${stamp(savedAt)}` : "아직 저장 안 함"}</>
           }
           actions={
-            <>
-              <Button
-                type="primary"
-                loading={saving}
-                disabled={!dirty}
-                onClick={() => void save()}
-              >
-                저장
-              </Button>
-            </>
+            <HeaderIconButton primary icon={SaveIcon} label="저장" loading={saving} disabled={!dirty} onClick={() => void save()} />
           }
         />
         {error && (

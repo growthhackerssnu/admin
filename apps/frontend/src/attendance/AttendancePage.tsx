@@ -26,6 +26,7 @@ import type {
   AttendanceType,
   Excuse,
 } from "../nut/types";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useSearchParams } from "react-router-dom";
@@ -165,13 +166,7 @@ export default function AttendancePage() {
                 }}
               />
             )}
-            <Button
-              type="text"
-              icon={<Settings size={14} aria-hidden />}
-              onClick={() => setRulesOpen(true)}
-            >
-              기간·벌점 기준
-            </Button>
+            <HeaderIconButton icon={Settings} label="기간·벌점 기준" onClick={() => setRulesOpen(true)} />
           </>
         }
       />
