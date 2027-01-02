@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { RefreshCw, Sparkles } from "lucide-react";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import type { SalesApi } from "./salesApi";
 
 // 사전조사봇 결과(백엔드 preResearch.ts). 노션 수주 현황 행 본문에도 같은 내용이 있다.
@@ -25,20 +26,8 @@ const host = (url: string) => {
   }
 };
 
-/** "사전조사" 카드(CompanyProfile)의 "상세 보기" 안: 사전조사봇 결과와 돌리기 버튼. */
-export function PreResearchDetail({
-  api,
-  engagementId,
-  value,
-  at,
-  onDone,
-}: {
-  api: SalesApi;
-  engagementId: string;
-  value: PreResearch | null;
-  at: string | null;
-  onDone: () => void;
-}) {
+/** "사전조사" 제목 옆 버튼: 사전조사봇을 지금 돌린다. 비용이 들어 이름에 금액을 적는다. */
+export function PreResearchButton({ api, engagementId, done, onDone }: { api: SalesApi; engagementId: string; done: boolean; onDone: () => void }) {
   const [running, setRunning] = useState(false);
   const run = async () => {
     setRunning(true);
@@ -52,21 +41,14 @@ export function PreResearchDetail({
       setRunning(false);
     }
   };
-  const r = value;
+  return <HeaderIconButton icon={done ? RefreshCw : Sparkles} label={running ? "조사하는 중…" : done ? "다시 조사 (약 30원)" : "사전조사 돌리기 (약 30원)"} loading={running} onClick={() => void run()} />;
+}
+
+/** 사전조사봇 결과. "사전조사"(CompanyProfile)에서 펼친다. */
+export function PreResearchDetail({ value: r, at }: { value: PreResearch; at: string | null }) {
   return (
     <div className="sales-pre" aria-label="상세 사전조사">
-      <div className="sales-pre-head">
-        <strong>상세 사전조사</strong>
-        {at && <span className="sales-muted">사전조사봇 · {new Date(at).toLocaleDateString("ko-KR")}</span>}
-        <Button variant="outline" size="sm" disabled={running} onClick={() => void run()}>
-          {running ? "조사하는 중…" : r ? "다시 조사" : "사전조사 돌리기"}
-        </Button>
-      </div>
-      {!r ? (
-        <p className="sales-muted">
-          미팅 전에 필요한 것만 웹에서 찾아 정리해요(회사·서비스·수익 모델·KPI·프로젝트 아이디어·미팅 질문). 노션 수주 현황 행의 사전조사 템플릿에도 채워요. 한 번에 약 30원.
-        </p>
-      ) : (
+      {at && <span className="sales-muted">{new Date(at).toLocaleDateString("ko-KR")}</span>}
         <div className="sales-pre-body">
           <p>{r.oneLiner}</p>
           {[r.company.founded && `설립 ${r.company.founded}`, r.company.ceo && `대표 ${r.company.ceo}`, r.company.funding && `투자 ${r.company.funding}`]
@@ -102,7 +84,6 @@ export function PreResearchDetail({
             </>
           )}
         </div>
-      )}
     </div>
   );
 }

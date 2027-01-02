@@ -20,7 +20,6 @@
 .sales-back { color: var(--ds-gray-700) !important; text-decoration: none; }
 .sales-back:hover { color: var(--ds-text-strong) !important; }
 .sales-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-label-gap); }
-.sales-danger-button { color: var(--sales-danger); }
 
 /* 탭(NUT 화면 탭과 같은 밑줄 탭) */
 
@@ -28,24 +27,14 @@
 .sales-card {
   min-width: 0;
 }
-.sales-card > .cp {
-  padding: 0;
-}
-.sales-main > * + *,
-.sales-side > * + * {
-  padding-top: var(--layout-field-gap);
-  border-top: 1px solid var(--ds-gray-200);
-}
-.sales-columns { display: flex; flex-wrap: wrap; gap: var(--layout-field-gap); align-items: flex-start; }
-.sales-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: var(--layout-field-gap); }
-.sales-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: var(--layout-field-gap); }
+.sales-columns { display: flex; flex-wrap: wrap; gap: var(--ds-space-10, 40px) var(--ds-space-12, 48px); align-items: flex-start; }
+.sales-main { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-10, 40px); }
+.sales-side { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: var(--layout-section-gap); }
 .sales-side-card { display: flex; flex-direction: column; gap: var(--layout-label-gap); }
 /* 앱 셸의 h2·h1 크기(layout.css)보다 이 화면의 크기가 이기도록 셸 선택자를 앞에 붙인다. */
 .app-shell-layout .app-shell-content .sales-page h2 { margin: 0; font-size: var(--ds-type-subtitle-1); font-weight: 600; line-height: 1.4; color: var(--ds-text-strong); }
 .app-shell-layout .app-shell-content .sales-page .sales-column h2 { font-size: var(--ds-type-body-2); font-weight: 600; }
 .sales-side-card > .sales-muted { margin: 0; }
-/* 옆 카드의 작은 동작 단추(바꾸기·정하기): 카드 폭으로 늘이지 않고 글자만큼. */
-.sales-side-card > .sales-side-action, .sales-side-card > button[data-slot="button"] { align-self: flex-start; }
 .sales-counterpart-menu { min-width: 220px; }
 .sales-counterpart-option { display: flex; flex-direction: column; line-height: 1.35; }
 .sales-counterpart-option b { font-weight: 500; }
@@ -224,8 +213,8 @@
 .sales-lens a:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 1px; }
 
 /* 이 기업은(기업 상세·컨택 상세 맨 위): 한 줄 소개를 크게, 사전조사는 질문-답 두 칸 목록, 출처는 작은 링크. */
-.cp { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-5); min-width: 0; }
-.cp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--layout-label-gap) var(--ds-space-3); }
+.cp { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; }
+.cp-head { display: flex; flex-wrap: wrap; align-items: center; min-height: 36px; gap: var(--layout-label-gap) var(--ds-space-3); }
 .app-shell-layout .app-shell-content .sales-page .cp-title, .cp-title { margin: 0; color: var(--ds-text-strong); font-size: var(--ds-type-subtitle-1); font-weight: 700; line-height: 1.4; }
 .cp-site { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; max-width: 100%; min-width: 0; overflow: hidden; color: var(--ds-link) !important; font-size: var(--ds-type-caption); text-overflow: ellipsis; white-space: nowrap; }
 .cp-lead { margin: 0; max-width: 68ch; color: var(--ds-text-strong); font-size: var(--ds-type-body-1); font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; word-break: keep-all; }
@@ -250,32 +239,34 @@
 
 /* 컨택 상세 */
 .sales-deal-meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--ds-type-caption); }
-.sales-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
-/* 단계 막대: 지난 단계는 진한 글씨, 지금 단계는 선택 색(목록에서 고른 줄과 같은 색), 남은 단계는 흐리게. */
-.sales-steps li { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); color: var(--ds-gray-600); font-size: var(--ds-type-caption); min-width: 0; }
-.sales-steps li strong { font-size: var(--ds-type-body-2); font-weight: 600; overflow-wrap: anywhere; }
-.sales-steps li[data-state="done"] { color: var(--ds-gray-800); }
+/* 단계: 상자 없이 얇은 막대 + 이름. 지나온 단계와 지금 단계의 막대만 색이 찬다. */
+.sales-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+.sales-steps li { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: var(--ds-space-3); color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.sales-steps li::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 999px; background: var(--ds-gray-200); transition: background-color 160ms ease-out; }
+.sales-steps li[data-state="done"]::before { background: color-mix(in srgb, var(--ds-action-primary) 45%, var(--background)); }
+.sales-steps li[data-state="current"]::before { background: var(--ds-action-primary); }
+.sales-steps li strong { font-size: var(--ds-type-body-2); font-weight: 500; overflow-wrap: anywhere; }
+.sales-steps li[data-state="done"] strong { color: var(--ds-gray-900); }
+.sales-steps li[data-state="current"] strong { color: var(--ds-text-strong); font-weight: 600; }
 /* 단계 칸 전체가 버튼(눌러 그 단계로 옮긴다). 지금 단계는 누를 수 없다. */
-.sales-steps li { position: relative; }
-.sales-step-button { position: absolute; inset: 0; border-radius: inherit; background: none; border: 0; cursor: pointer; }
+.sales-step-button { position: absolute; inset: 0; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; }
 .sales-step-button:disabled { cursor: default; }
-.sales-steps li:has(.sales-step-button:not(:disabled):hover) { border-color: var(--ds-gray-400); }
+.sales-steps li:has(.sales-step-button:not(:disabled):hover)::before { background: color-mix(in srgb, var(--ds-action-primary) 70%, var(--background)); }
+.sales-steps li:has(.sales-step-button:not(:disabled):hover) strong { color: var(--ds-text-strong); }
 .sales-step-button:focus-visible { outline: 2px solid var(--ds-action-primary); outline-offset: 2px; }
-.sales-steps li[data-state="done"] strong { color: var(--ds-text-strong); }
-.sales-steps li[data-state="current"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); }
 .sales-next { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-5); }
 .sales-next-head { display: flex; justify-content: space-between; align-items: center; gap: var(--layout-label-gap); flex-wrap: wrap; }
 .sales-next-text { margin: 0; color: var(--ds-text-strong); font-size: var(--ds-type-body-1); font-weight: 600; overflow-wrap: anywhere; }
 .sales-next-text[data-tone="warning"] { color: var(--sales-warning); }
 .sales-guide-box { display: flex; flex-direction: column; gap: 4px; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--radius-md); background: var(--ds-surface-canvas); color: var(--ds-gray-800); font-size: var(--ds-type-caption); }
 .sales-guide-box strong { color: var(--ds-text-strong); }
-.sales-timeline { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.sales-timeline { display: flex; flex-direction: column; gap: var(--ds-space-5); }
 .sales-tl { display: flex; gap: var(--ds-space-3); }
 .sales-tl > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sales-tl strong { color: var(--ds-text-strong); }
-.sales-tl span:not(.sales-tl-dot) { color: var(--ds-gray-800); font-size: var(--ds-type-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
-.sales-tl-dot { width: 8px; height: 8px; margin-top: 7px; flex: none; border-radius: 50%; background: var(--ds-gray-500); }
-.sales-tl-dot[data-tone="info"] { background: var(--sales-info); }
+.sales-tl span { color: var(--ds-gray-800); font-size: var(--ds-type-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sales-tl-icon { width: 16px; height: 16px; margin-top: 3px; flex: none; color: var(--ds-gray-600); }
+.sales-tl-icon[data-tone="info"] { color: var(--sales-info); }
 .sales-templates { display: flex; flex-direction: column; gap: var(--ds-space-4); max-height: 60vh; overflow-y: auto; }
 .sales-templates pre { margin: var(--ds-space-2) 0 0; padding: var(--ds-space-3); border-radius: var(--radius-md); background: var(--ds-surface-canvas); color: var(--ds-text-strong); font: inherit; font-size: var(--ds-type-caption); white-space: pre-wrap; }
 .sales-project-dialog { max-width: 640px; }
@@ -309,10 +300,28 @@
 .sales-row .sales-row-action { font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
 
 /* 컨택 상세(기업 페이지): 기업 정보·컨택 카드 머리, 상대 담당자 고르기·추가, 타임라인 기록 고치기 */
-.sales-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sales-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+.sales-head-actions { display: flex; align-items: center; gap: var(--ds-space-1); margin-left: auto; margin-right: -10px; }
+/* 오른쪽 정보 줄: 아이콘 + 이름 | 값. 누를 수 있는 줄만 올리면 옅게 바탕이 깔린다. */
+.sales-deal-page { gap: var(--layout-section-gap); }
+.sales-info { display: flex; flex-direction: column; gap: 2px; margin-inline: -8px; }
+.sales-info-row { display: flex; align-items: center; gap: var(--ds-space-3); width: 100%; min-height: 36px; padding: 6px 8px; border: 0; border-radius: var(--radius-md); background: none; color: var(--ds-text-strong) !important; font: inherit; text-align: left; text-decoration: none; transition: background-color 140ms ease-out; }
+:is(button, a).sales-info-row { cursor: pointer; }
+:is(button, a).sales-info-row:not(:disabled):hover, .sales-info-row[data-state="open"] { background: color-mix(in srgb, var(--ds-gray-500) 12%, transparent); }
+:is(button, a).sales-info-row:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+.sales-info-row[aria-current="page"] { font-weight: 600; }
+.sales-info-label { display: inline-flex; flex: 0 0 112px; align-items: center; gap: var(--ds-space-2); color: var(--ds-gray-700); font-weight: 400; }
+.sales-info-label svg { width: 16px; height: 16px; flex: none; }
+.sales-info-value { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px var(--ds-space-3); min-width: 0; overflow-wrap: anywhere; }
+a.sales-info-row .sales-info-value, .sales-info-row > :first-child:not(.sales-info-label) + .sales-info-value { flex: none; margin-left: auto; color: var(--ds-gray-700); font-weight: 400; }
+.sales-info-value small { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
+.sales-info-empty { color: var(--ds-gray-600); }
+.sales-info-empty[data-tone="danger"] { color: var(--sales-danger); }
+.cp-toggle svg { transition: transform 160ms ease-out; }
+.cp-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .sales-side-head h2 { margin: 0; }
 .sales-select { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--ds-gray-300); border-radius: var(--ds-radius-sm); background: var(--background); color: inherit; }
-.sales-counterpart-form { display: flex; flex-direction: column; gap: 6px; }
+.sales-counterpart-form { display: flex; flex-direction: column; gap: 6px; padding: 4px 8px 8px; }
 .sales-tl-actions { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; opacity: 0.6; }
 .sales-tl:hover .sales-tl-actions { opacity: 1; }
 
@@ -350,8 +359,6 @@
 /* 사전조사 카드의 "상세 보기"(사전조사봇). 위 대협봇 요약과 같은 글자 크기·간격. */
 .cp-detail { margin-top: var(--ds-space-3); padding-top: var(--ds-space-4); border-top: 1px solid var(--ds-gray-200); }
 .sales-pre { display: flex; flex-direction: column; gap: var(--ds-space-3); }
-.sales-pre-head { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; }
-.sales-pre-head > button { margin-left: auto; }
 .sales-pre-body { display: flex; flex-direction: column; gap: var(--ds-space-2); font-size: var(--ds-type-body-2); line-height: 1.65; }
 .sales-pre-body h3 { margin: var(--ds-space-3) 0 0; font-size: var(--ds-type-body-2); font-weight: 600; color: var(--ds-text-strong); }
 .sales-pre-body ul, .sales-pre-body ol { margin: 0; padding-left: 1.25em; display: flex; flex-direction: column; gap: 4px; }
