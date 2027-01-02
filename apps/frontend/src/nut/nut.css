@@ -1203,6 +1203,11 @@ button.nut-tree__toggle:hover {
   max-width: none;
   table-layout: fixed;
 }
+.nut-attendance__rules + :is(.nut-attendance__rules, tfoot)::before {
+  content: "";
+  display: block;
+  height: var(--ds-space-4);
+}
 .nut-attendance__cohort + .nut-attendance__cohort {
   margin-top: var(--ds-space-3);
 }
@@ -1332,17 +1337,85 @@ button.nut-tree__toggle:hover {
   font-size: var(--ds-type-caption);
   font-weight: 600;
 }
-.nut-attendance__records td[colspan="8"] {
-  height: auto;
-  padding: var(--ds-space-3) 0;
-  white-space: normal;
+/* 줄을 누르면 기록이 열린다. */
+.nut-attendance__row {
+  position: relative;
+  cursor: pointer;
+}
+.nut-attendance__row:hover {
+  background: var(--ds-surface-selected);
+}
+/* 줄 경계의 누르는 자리(12px). 칸이 아니라 줄 전체 너비에 걸친다. */
+.nut-attendance__insert {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary-foreground);
+  cursor: copy;
+  opacity: 0;
+}
+.nut-attendance__insert--top { top: -6px; }
+.nut-attendance__insert--bottom { bottom: -6px; }
+.nut-attendance__insert:hover { opacity: 1; }
+.nut-attendance__insert::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--primary);
+}
+.nut-attendance__insert svg {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  padding: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.nut-attendance__records .nut-attendance__blank td {
+  padding: 0;
+  border-bottom: 0;
+}
+.nut-attendance__blank button {
+  display: flex;
+  width: 100%;
+  height: 44px;
+  align-items: center;
+  padding: 0 var(--ds-space-2);
+  border: 0;
+  background: none;
+  color: var(--nut-muted);
+  cursor: pointer;
+}
+.nut-attendance__blank button:hover {
+  background: var(--ds-surface-selected);
+}
+.nut-attendance__records .nut-attendance__draft td {
+  height: 52px;
+  padding: 0 var(--ds-space-1);
   overflow: visible;
 }
+.nut-attendance__draft td > :is(span, div, button) { width: 100%; min-width: 0; }
+.nut-attendance__draft .nut-select__trigger { width: 100%; }
+.nut-attendance__draft-end {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+}
 .nut-attendance__col-date {
-  width: 112px;
+  width: 144px;
 }
 .nut-attendance__col-name {
-  width: 150px;
+  width: 172px;
 }
 .nut-attendance__col-type {
   width: 132px;
@@ -1356,9 +1429,6 @@ button.nut-tree__toggle:hover {
 .nut-attendance__col-fine {
   width: 92px;
 }
-.nut-attendance__col-action {
-  width: 76px;
-}
 .nut-attendance__records .nut-attendance__num {
   text-align: right;
 }
@@ -1370,10 +1440,6 @@ button.nut-tree__toggle:hover {
 .nut-attendance__minutes {
   margin-left: 6px;
   color: var(--nut-muted);
-}
-.nut-attendance__records .nut-attendance__action {
-  overflow: visible;
-  text-align: right;
 }
 
 /* ---------- 환급 계좌 ---------- */
@@ -2297,4 +2363,8 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .nut-copy__btn:hover {
   background: var(--ds-gray-200);
   color: inherit;
+}
+.nut-attendance__blank svg { transition: transform 0.2s ease-out; }
+@media (prefers-reduced-motion: no-preference) {
+  .nut-attendance__blank button:hover svg { transform: rotate(90deg); }
 }

@@ -1,4 +1,4 @@
-import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import { ChevronsLeftIcon, ChevronsRightIcon } from "lucide-react";
 import appIcon from "@/design-system/assets/brand/GH_APP_ICON.png";
 import { useSeason } from "@/lib/season";
 import { SidebarHeader, useSidebar } from "./sidebar";
@@ -35,7 +35,7 @@ export function SidebarBrand() {
             title={`사이드바 펼치기 (${SHORTCUT})`}
           >
             <BrandIcon alt="" />
-            <PanelLeftOpenIcon className="ds-sidebar-brand__expand-icon" aria-hidden />
+            <ChevronsRightIcon strokeWidth={1.5} className="ds-sidebar-brand__expand-icon" aria-hidden />
           </button>
         ) : (
           <>
@@ -51,7 +51,7 @@ export function SidebarBrand() {
                 aria-label={`사이드바 접기 (${SHORTCUT})`}
                 title={`사이드바 접기 (${SHORTCUT})`}
               >
-                <PanelLeftCloseIcon aria-hidden />
+                <ChevronsLeftIcon strokeWidth={1.5} aria-hidden />
               </button>
             )}
           </>
