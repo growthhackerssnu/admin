@@ -273,7 +273,7 @@
     var next = el("button", { class: "ap-button", type: "submit", text: "다음", disabled: !chosen });
     var step = el("form", { novalidate: true }, [
       el("h3", { id: "ap-track-title", tabindex: "-1", text: "전형을 골라 주세요" }),
-      el("p", { text: "고른 전형에 따라 다음에 나오는 문항과 퀘스트가 달라요." }),
+      el("p", { text: "리크루팅 퀘스트는 DA(Data Analyst)/DS(Data Scientist) 두 전형으로 구분되며, 하나를 선택해서 지원해주시면 됩니다." }),
       el("div", { class: "ap-tracks", role: "radiogroup", "aria-labelledby": "ap-track-title" }, spec.tracks.map(function (track) {
         var input = el("input", { type: "radio", name: "track", value: track.id });
         input.checked = chosen === track.id;
@@ -365,7 +365,7 @@
   function drawSlot(slot) {
     var file = fileOf(slot.id);
     var accept = slot.extensions.map(function (x) { return "." + x; }).join(",");
-    var input = el("input", { type: "file", accept: accept, "aria-label": slot.label + " 파일" });
+    var input = el("input", { type: "file", accept: accept, "aria-label": slot.label + " 파일", "aria-describedby": slot.hint ? "ap-" + slot.id + "-hint" : null });
     input.addEventListener("change", function () { if (input.files[0]) upload(slot, input.files[0]); });
     var row = el("div", { class: "ap-file" + (file ? " is-filled" : "") }, [
       el("div", { class: "ap-file-name" }, file ? [file.name + " ", el("span", { class: "ap-sub", text: fileSize(file.size) })] : [el("span", { class: "ap-sub", text: accept + " 파일을 끌어다 놓거나 골라 주세요." })]),
@@ -378,7 +378,7 @@
     ["dragenter", "dragover"].forEach(function (type) { row.addEventListener(type, function (e) { e.preventDefault(); row.classList.add("is-over"); }); });
     row.addEventListener("dragleave", function () { row.classList.remove("is-over"); });
     row.addEventListener("drop", function (e) { e.preventDefault(); row.classList.remove("is-over"); if (e.dataTransfer.files[0]) upload(slot, e.dataTransfer.files[0]); });
-    return el("div", { class: "ap-slot", "data-field": slot.id }, [el("span", { class: "ap-label", text: slot.label }), row, el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", role: "alert" })])]);
+    return el("div", { class: "ap-slot", "data-field": slot.id }, [el("span", { class: "ap-label", text: slot.label }), slot.hint && el("p", { class: "ap-hint", id: "ap-" + slot.id + "-hint", text: slot.hint }), row, el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", role: "alert" })])]);
   }
   // 칸 밖에 떨어뜨리면 브라우저가 파일을 열며 페이지를 떠나지 않게.
   ["dragover", "drop"].forEach(function (type) { window.addEventListener(type, function (e) { if (app) e.preventDefault(); }); });

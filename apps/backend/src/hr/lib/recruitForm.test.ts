@@ -30,9 +30,11 @@ describe("온라인 지원서", () => {
 
   it("전형마다 공통 퀘스트와 그 전형 퀘스트만 받는다", () => {
     expect(slotsFor("DS").map((s) => s.id)).toEqual(["quest1", "quest2-ds"]);
-    expect(slotsFor("DA").map((s) => s.id)).toEqual(["quest1", "quest2-da"]);
+    expect(slotsFor("DA").map((s) => s.id)).toEqual(["quest1", "quest2-da", "quest2-da-report"]);
     expect(submitProblems(draft(), ["quest1", "quest2-ds"], now)).toEqual({});
-    expect(Object.keys(submitProblems(draft({ track: "DA" }), ["quest1", "quest2-ds"], now))).toEqual(["quest2-da"]);
+    expect(Object.keys(submitProblems(draft({ track: "DA" }), ["quest1", "quest2-ds"], now))).toEqual(["quest2-da", "quest2-da-report"]);
+    expect(Object.keys(submitProblems(draft({ track: "DA" }), ["quest1", "quest2-da"], now))).toEqual(["quest2-da-report"]);
+    expect(submitProblems(draft({ track: "DA" }), ["quest1", "quest2-da", "quest2-da-report"], now)).toEqual({});
   });
 
   it("글자 수는 공백 포함, 이모지도 한 글자로 센다", () => {
@@ -76,6 +78,7 @@ describe("온라인 지원서", () => {
   });
 
   it("이름에 '지원'이 든 퀘스트 파일도 AI 가채점에서 빠지지 않는다", () => {
-    expect(gradable({ name: "Quest 1 공통 - 홍길동_지원.ipynb", path: "", contentType: "", size: 1 })).toBe(true);
+    expect(gradable({ name: "Quest 1 코드 - 홍길동_지원.ipynb", path: "", contentType: "", size: 1 })).toBe(true);
+    expect(gradable({ name: "Quest 2 답안 - 홍길동_지원.pdf", path: "", contentType: "application/pdf", size: 1 })).toBe(true);
   });
 });

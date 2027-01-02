@@ -12,7 +12,7 @@ export type FormField = {
   max: number;
   hint?: string;
 };
-export type FormSlot = { id: string; label: string; track: Track | null; extensions: string[] };
+export type FormSlot = { id: string; label: string; track: Track | null; extensions: string[]; hint?: string };
 
 export const FORM_PERIOD: { cohort: number; opensAt: string | null; closesAt: string | null } = {
   cohort: 21,
@@ -86,11 +86,18 @@ export const ESSAY_FIELDS: FormField[] = [
 
 export const ALL_FIELDS = [...PROFILE_FIELDS, ...EXTRA_FIELDS, ...ESSAY_FIELDS];
 
-// 공통 퀘스트 하나 + 고른 전형의 퀘스트 하나.
+// 공통 퀘스트 + 고른 전형의 퀘스트. DA는 Quest 2에 코드와 PDF 답안을 둘 다 낸다(파일 셋), DS는 코드만(파일 둘).
 export const FORM_SLOTS: FormSlot[] = [
-  { id: "quest1", label: "Quest 1 (공통)", track: null, extensions: ["ipynb"] },
-  { id: "quest2-da", label: "Quest 2 (DA)", track: "DA", extensions: ["ipynb"] },
-  { id: "quest2-ds", label: "Quest 2 (DS)", track: "DS", extensions: ["ipynb"] },
+  { id: "quest1", label: "Quest 1 코드", track: null, extensions: ["ipynb"], hint: "Quest_1.ipynb에 답을 작성해 올려 주세요." },
+  { id: "quest2-da", label: "Quest 2 코드", track: "DA", extensions: ["ipynb"], hint: "DA_Quest_2.ipynb에 코드를 작성해 올려 주세요." },
+  {
+    id: "quest2-da-report",
+    label: "Quest 2 답안",
+    track: "DA",
+    extensions: ["pdf"],
+    hint: "PDF로 올려 주세요. 4페이지 이내를 권장하고, 최대 6페이지까지예요. 7페이지부터는 채점에 반영되지 않아요.",
+  },
+  { id: "quest2-ds", label: "Quest 2 코드", track: "DS", extensions: ["ipynb"], hint: "DS_Quest_2.ipynb에 답을 작성해 올려 주세요." },
 ];
 export const slotsFor = (track: string | null | undefined) => FORM_SLOTS.filter((s) => !s.track || s.track === track);
 

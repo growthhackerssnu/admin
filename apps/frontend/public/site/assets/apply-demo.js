@@ -140,27 +140,39 @@
     "slots": [
       {
         "id": "quest1",
-        "label": "Quest 1 (공통)",
+        "label": "Quest 1 코드",
         "track": null,
         "extensions": [
           "ipynb"
-        ]
+        ],
+        "hint": "Quest_1.ipynb에 답을 작성해 올려 주세요."
       },
       {
         "id": "quest2-da",
-        "label": "Quest 2 (DA)",
+        "label": "Quest 2 코드",
         "track": "DA",
         "extensions": [
           "ipynb"
-        ]
+        ],
+        "hint": "DA_Quest_2.ipynb에 코드를 작성해 올려 주세요."
+      },
+      {
+        "id": "quest2-da-report",
+        "label": "Quest 2 답안",
+        "track": "DA",
+        "extensions": [
+          "pdf"
+        ],
+        "hint": "PDF로 올려 주세요. 4페이지 이내를 권장하고, 최대 6페이지까지예요. 7페이지부터는 채점에 반영되지 않아요."
       },
       {
         "id": "quest2-ds",
-        "label": "Quest 2 (DS)",
+        "label": "Quest 2 코드",
         "track": "DS",
         "extensions": [
           "ipynb"
-        ]
+        ],
+        "hint": "DS_Quest_2.ipynb에 답을 작성해 올려 주세요."
       }
     ],
     "materialsUrl": "https://drive.google.com/drive/folders/1jIFwE6Xpfp5gNjS5lN7WrdEhsslb3HNq",
@@ -213,14 +225,15 @@
     return out;
   }
 
+  function slotFile(query) { return new URLSearchParams(query).get("name") || ""; }
   function putFile(form, slot, query, file) {
     return file.text().then(function (text) {
-      var ok = false;
-      try { var book = JSON.parse(text.replace(/^\uFEFF/, "")); ok = Array.isArray(book.cells) ? book.cells.length > 0 : Array.isArray(book.worksheets); } catch (e) { /* 아래에서 알린다 */ }
+      var pdf = /\.pdf$/i.test(slotFile(query)), ok = pdf && text.slice(0, 1024).indexOf("%PDF-") >= 0;
+      if (!pdf) try { var book = JSON.parse(text.replace(/^\uFEFF/, "")); ok = Array.isArray(book.cells) ? book.cells.length > 0 : Array.isArray(book.worksheets); } catch (e) { /* 아래에서 알린다 */ }
       if (!file.size) throw fail("VALIDATION_ERROR", "빈 파일이에요.");
-      if (!ok) throw fail("VALIDATION_ERROR", "노트북(.ipynb)이 아니거나 깨진 파일이에요. 주피터·코랩에서 다시 내려받아 주세요.");
+      if (!ok) throw fail("VALIDATION_ERROR", pdf ? "PDF 파일이 아니거나 깨진 파일이에요." : "노트북(.ipynb)이 아니거나 깨진 파일이에요. 주피터·코랩에서 다시 내려받아 주세요.");
       contents[form.email + slot] = file;
-      form.files = form.files.filter(function (f) { return f.slot !== slot; }).concat({ id: String(Date.now()) + Math.random(), slot: slot, name: new URLSearchParams(query).get("name"), size: file.size });
+      form.files = form.files.filter(function (f) { return f.slot !== slot; }).concat({ id: String(Date.now()) + Math.random(), slot: slot, name: slotFile(query), size: file.size });
       keep();
       return view(form);
     });
