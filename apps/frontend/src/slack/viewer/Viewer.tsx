@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Hash, Lock, Search, X } from "lucide-react";
 import type { SlackConversation, SlackMessage } from "../types";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -46,6 +46,12 @@ export function Viewer({ data }: { data: ExportData }) {
     parent: SlackMessage;
     focusTs?: string;
   }>();
+  // 스레드를 열면 찾던 댓글이 보이는 자리로 내린다.
+  const threadPane = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!thread?.focusTs) return;
+    threadPane.current?.querySelector(`[data-ts="${thread.focusTs}"]`)?.scrollIntoView({ block: "center" });
+  }, [thread]);
   const datePicker = useRef<HTMLInputElement>(null);
   const [searching, setSearching] = useState(false);
   const ctx = useMrkdwnContext(data);
@@ -117,9 +123,9 @@ export function Viewer({ data }: { data: ExportData }) {
             data={data}
             conversation={selected}
             target={target}
-            onOpenThread={(parent) => {
+            onOpenThread={(parent, focusTs) => {
               setSearching(false);
-              setThread({ parent });
+              setThread({ parent, focusTs });
             }}
           />
         )}
@@ -161,7 +167,7 @@ export function Viewer({ data }: { data: ExportData }) {
             />
           ) : (
             thread && (
-              <div className="slk-messages">
+              <div className="slk-messages" ref={threadPane}>
                 <MessageView
                   data={data}
                   ctx={ctx}

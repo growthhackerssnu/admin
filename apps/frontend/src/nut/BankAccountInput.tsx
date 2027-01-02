@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { WorkspaceCombobox } from "@/components/ui/workspace-combobox";
-import { BANK_LIST, joinBank, splitBank } from "./bank";
+import { BANK_LIST, hyphenate, joinBank, splitBank } from "./bank";
 
 const OPTIONS = BANK_LIST.map(({ name, logo }) => ({
   value: name,
@@ -22,7 +22,7 @@ export function BankAccountInput({ initial, label, onChange, onEnter }: { initia
   return (
     <span className="nut-bank-input">
       <span className="nut-bank-input__bank">
-        <WorkspaceCombobox value={value.bank} options={OPTIONS} placeholder="은행" searchLabel="은행 검색" onChange={(bank) => update({ ...value, bank })} />
+        <WorkspaceCombobox value={value.bank} options={OPTIONS} placeholder="은행" searchLabel="은행 검색" onChange={(bank) => update({ bank, number: hyphenate(bank, value.number) })} />
       </span>
       <Input
         aria-label={`${label} 계좌번호`}
@@ -33,6 +33,7 @@ export function BankAccountInput({ initial, label, onChange, onEnter }: { initia
           const { bank, rest } = splitBank(event.target.value);
           update(bank ? { bank: bank.name, number: rest } : { ...value, number: event.target.value });
         }}
+        onBlur={() => setValue({ ...value, number: hyphenate(value.bank, value.number) })}
         onKeyDown={(event) => event.key === "Enter" && onEnter?.()}
       />
     </span>
