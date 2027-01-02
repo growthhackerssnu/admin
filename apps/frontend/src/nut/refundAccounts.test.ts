@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRefundGroups, cohortLabel, cohortsNewestFirst } from "./refundAccounts";
+import { buildRefundGroups, cohortLabel } from "./refundAccounts";
 
 const account = (id: string, name: string, cohort?: string, email?: string) => ({
   id,
@@ -53,16 +53,5 @@ describe("refund account groups", () => {
       "기수 미상": ["한카타"],
     });
     expect(groups.find((g) => g.cohort === "20기")!.placeholders[0]!.email).toBe("j@x.com");
-  });
-
-  it("lists roster cohorts newest first", () => {
-    expect(
-      cohortsNewestFirst([
-        { name: "a", cohort: "19기" },
-        { name: "b", cohort: "21기" },
-        { name: "c", cohort: "20기" },
-        { name: "d", cohort: "21기" },
-      ]),
-    ).toEqual(["21기", "20기", "19기"]);
   });
 });

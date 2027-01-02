@@ -1,7 +1,9 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { EMAIL_ERROR, isEmailOrEmpty } from "@/lib/email";
 import { Trash2 } from "lucide-react";
-import { PersonLink } from "../../lib/PersonLink";
+import { loadDirectory, PersonLink } from "../../lib/PersonLink";
+import { PersonSelect, type PersonOption } from "@/components/ui/person-select";
+import { BankAccountInput } from "../BankAccountInput";
 import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -9,24 +11,23 @@ import { Input } from "@/components/ui/input";
 import { refundApi, type RefundAccountInput } from "../api";
 import {
   buildRefundGroups,
-  cohortsNewestFirst,
   UNKNOWN_COHORT,
   type RefundCandidate,
   type RefundCohortGroup,
 } from "../refundAccounts";
-import { CopyAccount, PlainSelect, SearchInput, useNut } from "../shared";
+import { CopyAccount, useNut } from "../shared";
 import type { RefundAccount } from "../types";
+
+// 그핵드인 명단에 없는 사람(이름만 적힌 계좌)의 고르기 값.
+const UNLISTED = "unlisted";
 
 type Placeholder = RefundCohortGroup["placeholders"][number];
 
 // 환급 계좌: Slack으로 들어온 청구서에 계좌가 없으면 여기서 청구인의 이메일(없으면 이름)로 찾아 채운다.
 // 총무·admin만 이 탭을 본다.
 // 활동 회원 중 계좌가 없는 사람은 빈 칸으로 미리 보여 준다(화면에만 있고, 계좌를 넣고 저장해야 행이 생긴다).
-// '새 기수 불러오기'는 그핵드인 명단에서 고른 기수 사람들의 빈 칸을 더한다.
 export default function RefundAccountsView() {
   const { data, run } = useNut();
-  // 기수 전체 삭제를 묻는 중인 기수.
-  const [query, setQuery] = useState("");
   const [roster, setRoster] = useState<{
     members: RefundCandidate[];
     people: RefundCandidate[];
@@ -45,32 +46,11 @@ export default function RefundAccountsView() {
       );
   }, []);
 
-  const cohorts = useMemo(
-    () => cohortsNewestFirst(roster.people),
-    [roster.people],
-  );
   const groups = useMemo(
     () =>
       buildRefundGroups(data.refundAccounts, roster.members),
     [data.refundAccounts, roster],
   );
-  const visible = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    const match = (values: (string | undefined | null)[]) =>
-      !term || values.some((value) => value?.toLowerCase().includes(term));
-    return groups
-      .map((group) => ({
-        group,
-        accounts: group.accounts.filter((a) =>
-          match([a.name, group.cohort, a.email]),
-        ),
-        placeholders: group.placeholders.filter((p) =>
-          match([p.name, group.cohort, p.email]),
-        ),
-      }))
-      .filter((g) => g.accounts.length + g.placeholders.length > 0);
-  }, [groups, query]);
-
   async function saveDrafts(placeholders: Placeholder[]) {
     const ready = placeholders.filter((p) => drafts[p.key]?.trim());
     if (ready.length === 0) return;
@@ -100,21 +80,14 @@ export default function RefundAccountsView() {
 
   return (
     <div className="nut-accounts">
-      <div className="nut-toolbar">
-        <SearchInput
-          className="nut-toolbar__search"
-          placeholder="검색"
-          value={query}
-          onChange={setQuery}
-        />
-      </div>
-      {visible.length === 0 ? (
+      {groups.length === 0 ? (
         <p className="nut-empty">
-          {query ? "찾는 사람이 없어요." : "등록된 환급 계좌가 없어요."}
+          등록된 환급 계좌가 없어요.
         </p>
       ) : (
         // 기수별로 접고 편다(출석체크 표와 같은 모양).
-        visible.map(({ group, accounts, placeholders }) => {
+        groups.map((group) => {
+          const { accounts, placeholders } = group;
           const filled = placeholders.filter((p) => drafts[p.key]?.trim());
           return (
             <details
@@ -157,7 +130,7 @@ export default function RefundAccountsView() {
                   </thead>
                   <tbody>
                     {accounts.map((account) => (
-                      <AccountRow key={account.id} account={account} cohorts={cohorts} />
+                      <AccountRow key={account.id} account={account} />
                     ))}
                     {placeholders.map((placeholder) => (
                       <PlaceholderRow
@@ -207,14 +180,7 @@ function PlaceholderRow({
         {placeholder.email ?? <span className="nut-hint">이메일 없음</span>}
       </td>
       <td className="nut-accounts__bank">
-        <Input
-          className="h-8"
-          aria-label={`${placeholder.name} 환급 계좌`}
-          maxLength={100}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => event.key === "Enter" && onSave()}
-        />
+        <BankAccountInput initial={value} label={placeholder.name} onChange={onChange} onEnter={onSave} />
       </td>
       <td className="nut-accounts__actions">
         {value.trim() && (
@@ -227,13 +193,13 @@ function PlaceholderRow({
   );
 }
 
-function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: string[] }) {
+function AccountRow({ account }: { account: RefundAccount }) {
   const [editing, setEditing] = useState(false);
   if (editing)
     return (
       <tr>
         <td colSpan={4}>
-          <AccountForm account={account} cohorts={cohorts} onDone={() => setEditing(false)} />
+          <AccountForm account={account} onDone={() => setEditing(false)} />
         </td>
       </tr>
     );
@@ -265,22 +231,43 @@ function AccountRow({ account, cohorts }: { account: RefundAccount; cohorts: str
 
 function AccountForm({
   account,
-  cohorts,
   onDone,
 }: {
   account?: RefundAccount;
-  // 고를 수 있는 기수: 그핵드인 명단의 기수(새 기수가 등록되면 바로 생긴다).
-  cohorts: string[];
   onDone: () => void;
 }) {
   const { data, run } = useNut();
   const [value, setValue] = useState<RefundAccountInput>({
     id: account?.id,
+    personId: account?.personId ?? null,
     name: account?.name ?? "",
     cohort: account?.cohort ?? "",
     email: account?.email ?? "",
     bankAccount: account?.bankAccount ?? "",
   });
+  // 이름·기수를 따로 적지 않고 그핵드인 사람을 고른다. 명단에 없는 사람은 지금 이름 그대로 맨 위에 둔다.
+  const [people, setPeople] = useState<PersonOption[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void loadDirectory().then((byName) => {
+      if (!alive) return;
+      setPeople(
+        [...byName.values()]
+          .flat()
+          .sort((a, b) => b.cohort - a.cohort || a.name.localeCompare(b.name, "ko"))
+          .map((person) => ({ id: person.notionPageId, name: person.name, photo: person.profileImageUrl, hint: `${person.cohort}기` })),
+      );
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const list = people ?? [];
+  const current = value.personId || (value.name ? UNLISTED : "");
+  const options =
+    current && !list.some((person) => person.id === current)
+      ? [{ id: current, name: value.name, photo: account?.photo, hint: value.cohort || undefined }, ...list]
+      : list;
   const emailOk = isEmailOrEmpty(value.email);
   const ready = value.name.trim() && value.bankAccount.trim() && emailOk;
   return (
@@ -289,10 +276,8 @@ function AccountForm({
       onSubmit={async (event) => {
         event.preventDefault();
         if (!ready) return;
-        // 이름·기수를 그대로 두면 같은 사람(그핵드인 페이지)으로 저장한다.
-        const same = account?.personId && value.name === account.name && (value.cohort ?? "") === (account.cohort ?? "");
         const ok = await run(
-          () => refundApi.save(data.period.id, { ...value, personId: same ? account.personId : null }),
+          () => refundApi.save(data.period.id, value),
           `${value.name} 계좌를 저장했어요.`,
         );
         if (ok) onDone();
@@ -300,23 +285,14 @@ function AccountForm({
     >
       <label>
         이름
-        <Input
-          autoFocus
-          value={value.name}
-          onChange={(event) => setValue({ ...value, name: event.target.value })}
-        />
-      </label>
-      <label>
-        기수
-        <PlainSelect
-          placeholder="기수"
-          value={value.cohort || undefined}
-          onClear={() => setValue({ ...value, cohort: "" })}
-          options={[...new Set([...cohorts, ...(value.cohort ? [value.cohort] : [])])].map((cohort) => ({
-            value: cohort,
-            label: cohort,
-          }))}
-          onChange={(cohort) => setValue({ ...value, cohort })}
+        <PersonSelect
+          people={options}
+          loading={people === null}
+          value={current || null}
+          onChange={(id) => {
+            const picked = options.find((person) => person.id === id);
+            setValue({ ...value, personId: id === UNLISTED ? null : id, name: picked?.name ?? "", cohort: picked?.hint ?? "" });
+          }}
         />
       </label>
       <label>
@@ -332,15 +308,10 @@ function AccountForm({
         />
         {!emailOk && <small className="nut-negative">{EMAIL_ERROR}</small>}
       </label>
-      <label className="nut-inline-form__wide">
+      <div className="nut-inline-form__wide nut-inline-form__field">
         환급 계좌
-        <Input
-          value={value.bankAccount}
-          onChange={(event) =>
-            setValue({ ...value, bankAccount: event.target.value })
-          }
-        />
-      </label>
+        <BankAccountInput initial={value.bankAccount} label={value.name} onChange={(bankAccount) => setValue({ ...value, bankAccount })} />
+      </div>
       <div className="nut-form-actions">
         {account && (
           <ConfirmDialog danger okText="삭제" cancelText="그대로 두기"

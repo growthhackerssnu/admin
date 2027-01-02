@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitBank } from "./bank";
+import { BANK_LIST, joinBank, splitBank } from "./bank";
 
 const read = (text: string) => {
   const { bank, rest } = splitBank(text);
@@ -24,5 +24,15 @@ describe("splitBank", () => {
   it("은행이 아니거나 모르면 그대로 둔다", () => {
     for (const text of ["토스증권 000-00", "000-00 김하나", "000-00", "예시은행 000-00", "신한"])
       expect(read(text)).toEqual([null, text]);
+  });
+
+  it("고른 은행 이름으로 저장하면 다시 같은 은행으로 읽힌다", () => {
+    for (const { name } of BANK_LIST) expect(read(joinBank(name, "110-00-0000"))).toEqual([name, "110-00-0000"]);
+  });
+
+  it("은행 없이 번호만 적으면 저장하지 않는다", () => {
+    expect(joinBank("", "110-00")).toBe("");
+    expect(joinBank("신한은행", " ")).toBe("");
+    expect(joinBank("", "토스증권 110-00")).toBe("토스증권 110-00");
   });
 });

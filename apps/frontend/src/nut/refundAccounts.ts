@@ -85,10 +85,3 @@ export function buildRefundGroups(
     }))
     .sort((a, b) => order(a.cohort) - order(b.cohort));
 }
-
-// 그핵드인 명단에 있는 기수(최신순). '새 기수 불러오기' 기본값은 맨 앞(가장 최근 기수).
-export function cohortsNewestFirst(people: RefundCandidate[]) {
-  return [...new Set(people.map((p) => cohortLabel(p.cohort)))]
-    .filter((cohort) => cohort !== UNKNOWN_COHORT)
-    .sort((a, b) => (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0));
-}
