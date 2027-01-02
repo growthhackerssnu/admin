@@ -115,7 +115,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
         {claim.prepaid && claim.bankAccount && (
           <span className="nut-claim__meta">입금 계좌 <CopyAccount account={claim.bankAccount} /></span>
         )}
-        {claim.payMethod !== "biz_card" && (
+        {claim.payMethod === "biz_transfer" && (
           <TaxInvoiceCheck claim={claim} />
         )}
         {(uncategorized || SERVICE_BUCKET.test(claim.bucket)) && <OverseasCheck claim={claim} />}
@@ -159,7 +159,8 @@ function ClaimRow({ claim }: { claim: Claim }) {
   );
 }
 
-// 개인카드·법인계좌이체는 학회 사업자번호로 세금계산서·지출증빙을 받아야 부가세 매입세액으로 공제된다.
+// 법인계좌이체는 학회 사업자번호로 세금계산서·지출증빙을 받아야 부가세 매입세액으로 공제된다.
+// 개인카드는 공제에 넣지 않으므로 이 칸을 보이지 않는다.
 function TaxInvoiceCheck({ claim }: { claim: Claim }) {
   const { data, run } = useNut();
   if (!data.viewer.canEdit)

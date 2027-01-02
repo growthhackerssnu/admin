@@ -448,7 +448,7 @@ Slack 워크플로로 들어온 청구를 총무가 처리한다. 검토 중·�
 | 입금 계좌 | 개인카드(선결제 후지급)면 계좌를 보여 준다. 옆 복사 아이콘을 누르면 계좌를 클립보드에 넣는다 | 총무·admin |
 | 예산 칩 드롭다운(19기 예산 / 20기 예산) | 어느 반기 예산에서 나갈 돈인지 바꾼다. 처음엔 사용일이 든 반기다. 새 반기에 같은 이름의 항목이 없으면 항목이 '미정'이 된다. 지급 양식은 그 반기의 항목·팀·프로젝트를 보여 준다. 위에서 지난 임기를 골라 두면 지급 양식은 청구서의 반기와 상관없이 그 임기 예산으로 열리고(열린 동안 칩도 그 예산), 칩에서 직접 고르면 고른 쪽을 따른다. `PATCH …/claims` type: period | 총무·admin |
 | 결제 수단 칩 드롭다운(법인카드 / 개인카드 / 법인계좌이체) | `PATCH /api/v1/finance/claims` type: card | 총무·admin |
-| `세금계산서·지출증빙 받음 (부가세 매입세액 공제)` 체크 | 법인카드가 아닐 때 나온다. `PATCH …/claims` type: taxInvoice | 총무·admin |
+| `세금계산서·지출증빙 받음 (부가세 매입세액 공제)` 체크 | 법인계좌이체일 때만 나온다. 개인카드는 공제에 넣지 않아 칸이 없고, 개인카드로 바꾸면 해 둔 체크가 풀린다. `PATCH …/claims` type: taxInvoice | 총무·admin |
 | `해외 서비스 (Slack, OpenAI 등 — 부가세 공제 안 됨)` 체크 | 항목이 미분류이거나 기술 지원비·G-SUITE·Slack·구독일 때 나온다. `PATCH …/claims` type: overseas | 총무·admin |
 | `반려` | 확인 없이 바로 청구서를 지운다("반려해서 지웠어요."). `PATCH …/claims` type: reject | 총무·admin |
 | `승인` | 검토 중이고 항목이 정해진 청구서에만 나온다. `PATCH …/claims` type: approve | 총무·admin |
@@ -635,7 +635,7 @@ Slack 청구서에 계좌가 없을 때 채울 회원 계좌 명단이다. 총�
 | 분류 확인: `전체`/법인카드/개인카드/법인계좌이체/`증빙 없음 ○` | 화면 안에서 거르고, 건수·합계·"영수증 스레드 없음 ○건"을 보여 준다 | 모두 |
 | 거래 줄: `선수금` 체크(수입) | `POST /api/v1/finance/tax` key `deferred:<id>` | 총무·admin(다른 사람은 꺼진 체크) |
 | 거래 줄: 세금 분류 고르기 | `PATCH /api/v1/finance/ledger` taxClass. 다른 사람에게는 칩만 보인다 | 총무·admin |
-| 거래 줄: 증빙 칩, `세금계산서·지출증빙 받음`, `해외 서비스` | 두 체크는 `PATCH /api/v1/finance/claims` taxInvoice·overseas로 저장한다. 해외 서비스는 계정 105/106 지출에만 나온다 | 총무·admin |
+| 거래 줄: 증빙 칩, `세금계산서·지출증빙 받음`, `해외 서비스` | 두 체크는 `PATCH /api/v1/finance/claims` taxInvoice·overseas로 저장한다. 세금계산서 체크는 법인계좌이체에만 나온다. 해외 서비스는 계정 105/106 지출에만 나온다 | 총무·admin |
 | `거래 내역에서 보기` / `거래 내역에서 보기` | `/nut/overview?tab=claims|ledger&period=`로 옮긴다 | 모두 |
 
 
