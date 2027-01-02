@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { rankedCategories, stripPeriod, suggestCategories, suggestTeams, withSuggested } from "./suggest";
+import { groupedCategories, stripPeriod, suggestCategories, suggestTeams, withSuggested } from "./suggest";
 import type { FinanceOverview } from "./types";
 
-const node = (id: string, name: string) => ({ id, name, kind: "expense", parentId: null });
+const node = (id: string, name: string, parentId: string | null = null, order = 1) => ({ id, name, kind: "expense", parentId, order });
 const data = {
   budgetTree: [node("mt", "리크루팅 MT 지원비"), node("team", "26-2 정규 프로젝트 팀 지원비"), node("tech", "26-2 정규 프로젝트 기술 지원비"), node("dh", "대외협력팀 지원비")],
   incomeLines: [],
@@ -27,15 +27,24 @@ describe("항목 추천", () => {
   it("내용이 짧으면 추천하지 않고, 추천은 옵션 맨 위로 한 번만", () => {
     expect(suggestCategories(data, "expense", "a")).toEqual([]);
     const options = [{ value: "a", label: "A" }, { value: "b", label: "B" }];
-    expect(withSuggested(options, [{ value: "b", label: "B" }])).toEqual([
-      { label: "추천", title: "추천", options: [{ value: "b", label: "B" }] },
-      { label: "전체", title: "전체", options: [{ value: "a", label: "A" }] },
+    expect(withSuggested([{ label: "", options }], [{ value: "b", label: "B" }])).toEqual([
+      { label: "추천", options: [{ value: "b", label: "B" }] },
+      { label: "전체", options: [{ value: "a", label: "A" }] },
     ]);
   });
-  it("항목 목록은 이 반기에 자주 쓴 항목부터, 같으면 예산 순서", () => {
-    expect(rankedCategories(data, "expense").map((o) => o.value)).toEqual(["mt", "team", "tech", "dh"]);
-    const more = { ...data, ledger: [...data.ledger, { id: "2", type: "expense", budgetNodeId: "tech" }, { id: "3", type: "expense", budgetNodeId: "tech" }] } as unknown as FinanceOverview;
-    expect(rankedCategories(more, "expense").map((o) => o.value)).toEqual(["tech", "mt", "team", "dh"]);
+  it("항목 목록은 예산안 순서대로 대분류로 묶는다(자주 쓴 항목을 올리지 않는다)", () => {
+    // 서버는 order만으로 줄 세워 준다: 묶음이 섞여 온다.
+    const tree = [node("fixed", "고정지출"), node("g1", "GoDaddy", "fixed"), node("p1", "팀 지원비", "proj"), node("proj", "프로젝트 지원비", null, 2), node("g2", "Slack", "fixed", 2), node("p2", "기술 지원비", "proj", 2)];
+    const mixed = { ...data, budgetTree: tree, ledger: [{ id: "1", type: "expense", budgetNodeId: "p2" }] } as unknown as FinanceOverview;
+    expect(groupedCategories(mixed, "expense").map((g) => [g.label, g.options.map((o) => o.value)])).toEqual([
+      ["고정지출", ["g1", "g2"]],
+      ["프로젝트 지원비", ["p1", "p2"]],
+    ]);
+  });
+  it("수입은 잔금·프로젝트·벌금·이자·기타 순서, 자동으로 이어진 잔금은 뺀다", () => {
+    const incomeLines = [{ name: "부가세 환급" }, { name: "26-2 잔금", carryAuto: true }, { name: "벌금" }, { name: "26-2 정규 프로젝트", projectGroup: true }];
+    const income = { ...data, incomeLines } as unknown as FinanceOverview;
+    expect(groupedCategories(income, "income")[0].options.map((o) => o.value)).toEqual(["26-2 정규 프로젝트", "벌금", "부가세 환급"]);
   });
   it("프로젝트·팀 지원비면 팀도 추천한다", () => {
     const team = (id: string, name: string, scope = "project") => ({ id, name, scope, term: "regular" });

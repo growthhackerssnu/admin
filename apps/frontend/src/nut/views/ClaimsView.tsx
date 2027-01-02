@@ -2,7 +2,7 @@ import { LoadingScreen } from "@/lib/LoadingScreen";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { PersonLink } from "../../lib/PersonLink";
 import { useMemo, useState } from "react";
-import { suggestCategories, suggestTeams, withSuggested } from "../suggest";
+import { groupedCategories, suggestCategories, suggestTeams, withSuggested } from "../suggest";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -23,7 +23,6 @@ import {
   usePeriodOverview,
   defaultTeamId,
   BucketName,
-  categoryOptions,
   contractOptions,
   contractsFor,
   isPayroll,
@@ -371,7 +370,7 @@ function PayForm({ claim, periodId, onDone, view }: FormProps & { view: string }
         <LabelSelect
           placeholder="예산 항목"
           value={budgetNodeId ?? (bucket || undefined)}
-          options={withSuggested(categoryOptions(data, "expense"), suggested)}
+          options={withSuggested(groupedCategories(data, "expense"), suggested)}
           onChange={pick}
         />
         <SuggestedCategories

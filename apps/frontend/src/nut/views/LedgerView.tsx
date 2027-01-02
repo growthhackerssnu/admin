@@ -28,7 +28,7 @@ import {
   contractsFor,
   isPayroll,
   useNut, Choice, LabelSelect, NumberInput, PlainSelect, SearchInput, byOpsTeamOrder } from "../shared";
-import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
+import { groupedCategories, suggestCategories, withSuggested } from "../suggest";
 import { LedgerEditDialog } from "./LedgerEditDialog";
 import { SuggestedCategories, UNLINKED_PROJECT, projectLineKey, projectLineOf } from "../shared";
 import type { FinanceOverview, LedgerEntry, PayMethod, TaxClass } from "../types";
@@ -269,7 +269,7 @@ export default function LedgerView() {
               draft.type === "expense" ? "예산 항목" : "수입 항목"
             }
             value={draft.budgetNodeId ?? (draft.bucket || undefined)}
-            options={withSuggested(rankedCategories(data, draft.type), suggested)}
+            options={withSuggested(groupedCategories(data, draft.type), suggested)}
             onChange={pickDraft}
           />
           {teamsFor(data, draft.bucket).length > 0 && (

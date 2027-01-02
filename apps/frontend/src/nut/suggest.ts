@@ -9,6 +9,7 @@ import { categoryOptions, teamsFor } from "./shared";
 import type { FinanceOverview, LedgerType } from "./types";
 
 type Option = { value: string; label: string };
+type OptionGroup = { label: string; options: Option[] };
 type Record_ = { grams: Set<string>; bucket: string; value?: string };
 
 const squash = (text: string) => text.toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
@@ -176,25 +177,30 @@ export function suggestTeams(
     .map((team) => ({ value: team.id, label: team.name }));
 }
 
-/** 항목 칸 목록 순서: 이 반기에 자주 쓴 항목부터(같으면 예산 순서). 내용으로 고른 추천은 withSuggested가 맨 위에 둔다. */
-export function rankedCategories(data: FinanceOverview, type: LedgerType): Option[] {
-  const uses = new Map<string, number>();
-  data.ledger
-    .filter((entry) => entry.type === type)
-    .forEach((entry) => {
-      const value = (type === "expense" ? entry.budgetNodeId : entry.bucket) ?? "";
-      uses.set(value, (uses.get(value) ?? 0) + 1);
-    });
-  // sort는 안정 정렬이라 횟수가 같으면 원래(예산) 순서가 남는다.
-  return [...(categoryOptions(data, type) as Option[])].sort((a, b) => (uses.get(b.value) ?? 0) - (uses.get(a.value) ?? 0));
+/** 항목 칸 목록: 예산안과 같은 순서. 지출은 대분류(고정지출·프로젝트 지원비 …)로 묶는다. */
+export function groupedCategories(data: FinanceOverview, type: LedgerType): OptionGroup[] {
+  const options = categoryOptions(data, type) as Option[];
+  if (type === "income") return [{ label: "", options }];
+  const nodes = new Map(data.budgetTree.map((node) => [node.id, node]));
+  const groups = new Map<string, OptionGroup>();
+  options.forEach((option) => {
+    let root = nodes.get(option.value)!;
+    while (root.parentId && nodes.has(root.parentId)) root = nodes.get(root.parentId)!;
+    const group = groups.get(root.id) ?? { label: root.name, options: [] };
+    group.options.push(option);
+    groups.set(root.id, group);
+  });
+  return [...groups.values()];
 }
 
-/** Select 옵션: 추천이 있으면 맨 위 "추천" 묶음, 나머지는 "전체"(같은 항목을 두 번 넣지 않는다). */
-export function withSuggested(options: Option[], suggested: Option[]) {
-  if (!suggested.length) return options;
+/** 추천이 있으면 맨 위 "추천" 묶음에 두고, 아래 묶음에서는 뺀다(같은 항목을 두 번 넣지 않는다). */
+export function withSuggested(groups: OptionGroup[], suggested: Option[]): OptionGroup[] {
+  if (!suggested.length) return groups;
   const picked = new Set(suggested.map((o) => o.value));
   return [
-    { label: "추천", title: "추천", options: suggested },
-    { label: "전체", title: "전체", options: options.filter((o) => !picked.has(o.value)) },
+    { label: "추천", options: suggested },
+    ...groups
+      .map((group) => ({ label: group.label || "전체", options: group.options.filter((o) => !picked.has(o.value)) }))
+      .filter((group) => group.options.length),
   ];
 }
