@@ -235,7 +235,7 @@
   function drawField(field, wide) {
     var id = "ap-" + field.id, input;
     var value = draft[field.id] || "";
-    var props = { id: id, "aria-describedby": (field.hint ? id + "-hint " : "") + id + "-error" };
+    var props = { id: id, "aria-describedby": (field.hint ? id + "-hint " : "") + id + "-error", "aria-required": field.required ? "true" : null };
     if (field.type === "textarea") input = el("textarea", Object.assign(props, { rows: !field.max || field.max > 200 ? 9 : 5 }));
     else if (field.type === "select")
       input = el("select", props, [el("option", { value: "", text: "" })].concat(field.options.map(function (o) { return el("option", { value: o, text: o }); })));
@@ -251,13 +251,15 @@
     recount();
     input.addEventListener("input", function () { if (field.type === "tel") formatPhone(input); draft[field.id] = input.value; recount(); problem(field.id, ""); changed(); });
     return el("div", { class: "ap-field" + (wide ? " ap-wide" : ""), "data-field": field.id }, [
-      el("label", { class: "ap-label", for: id }, [field.label, !field.required && el("span", { class: "ap-optional", text: "선택" })]),
+      el("label", { class: "ap-label", for: id }, [field.label, field.required && star()]),
       field.hint && el("p", { class: "ap-hint", id: id + "-hint", text: field.hint }),
       input,
       el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", id: id + "-error" }), counter || null]),
     ]);
   }
 
+  /** 필수 항목 표시 */
+  function star() { return el("span", { class: "ap-star", "aria-hidden": "true", text: "*" }); }
   function section(title, children) { return el("section", {}, [el("h3", { text: title })].concat(children)); }
 
   function clearForm() {
@@ -374,7 +376,7 @@
   /** 비워도 제출되지만 깜빡하기 쉬운 것을 마지막 화면에서 알린다. 막지는 않는다. */
   function drawEmpty() {
     var names = spec.essays.map(function (f, i) { return !(draft[f.id] || "").trim() && "자기소개서 " + (i + 1) + "번"; })
-      .concat(spec.slots.map(function (slot) { return (!slot.track || slot.track === draft.track) && !fileOf(slot.id) && slot.label; }), draft.interviewInPerson !== "yes" && "대면 면접 확인")
+      .concat(spec.slots.map(function (slot) { return (!slot.track || slot.track === draft.track) && !fileOf(slot.id) && slot.label; }))
       .filter(Boolean);
     var box = $("ap-empty");
     box.textContent = "";
@@ -393,10 +395,10 @@
   }
 
   function confirmBox(id, text) {
-    var input = el("input", { type: "checkbox", "aria-describedby": "ap-" + id + "-error" });
+    var input = el("input", { type: "checkbox", "aria-required": "true", "aria-describedby": "ap-" + id + "-error" });
     input.checked = draft[id] === "yes";
     input.addEventListener("change", function () { if (input.checked) draft[id] = "yes"; else delete draft[id]; problem(id, ""); changed(id === "noticeConfirmed"); });
-    return [el("label", { class: "ap-consent" }, [input, text]), el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", id: "ap-" + id + "-error" })])];
+    return [el("label", { class: "ap-consent" }, [input, text, id === "noticeConfirmed" && star()]), el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", id: "ap-" + id + "-error" })])];
   }
   function drawSource(question) {
     var other = el("input", { type: "text", maxlength: question.otherMax, "aria-label": question.otherHint, "aria-describedby": "ap-source-error", placeholder: question.otherHint });
@@ -404,8 +406,8 @@
     other.hidden = draft.source !== question.other;
     other.addEventListener("input", function () { draft.sourceOther = other.value; problem("source", ""); changed(); });
     return el("div", { "data-field": "source" }, [
-      el("p", { id: "ap-source-title", class: "ap-label", text: question.label }),
-      el("div", { role: "radiogroup", "aria-labelledby": "ap-source-title", "aria-describedby": "ap-source-error" }, question.options.map(function (option) {
+      el("p", { id: "ap-source-title", class: "ap-label" }, [question.label, star()]),
+      el("div", { role: "radiogroup", "aria-required": "true", "aria-labelledby": "ap-source-title", "aria-describedby": "ap-source-error" }, question.options.map(function (option) {
         var input = el("input", { type: "radio", name: "source", value: option });
         input.checked = draft.source === option;
         input.addEventListener("change", function () {
@@ -427,7 +429,7 @@
     return el("div", { class: "ap-times", "data-field": "interviewUnavailable" }, question.days.map(function (day) {
       var title = "ap-times-" + day.id;
       return el("div", {}, [
-        el("p", { id: title, class: "ap-label" }, [day.label + " " + words[0], el("span", { class: "ap-no", text: question.emphasis }), words[1], el("span", { class: "ap-optional", text: "선택" })]),
+        el("p", { id: title, class: "ap-label" }, [day.label + " " + words[0], el("span", { class: "ap-no", text: question.emphasis }), words[1]]),
         el("table", { "aria-labelledby": title }, [
           el("thead", {}, [el("tr", {}, [el("td", {})].concat(question.parts.map(function (part) { return el("th", { scope: "col", text: part.label }); })))]),
           el("tbody", {}, day.hours.map(function (hour) {
@@ -454,7 +456,7 @@
     return [
       el("p", { id: "ap-page-2-title", class: "ap-sub", tabindex: "-1", text: "2 / 2 페이지" }),
       section("6. 면접", [
-        el("div", { "data-field": "interviewInPerson" }, [el("p", { class: "ap-label" }, [questions.interviewInPerson.label, el("span", { class: "ap-optional", text: "선택" })])].concat(confirmBox("interviewInPerson", questions.interviewInPerson.confirm))),
+        el("div", { "data-field": "interviewInPerson" }, [el("p", { class: "ap-label" }, [questions.interviewInPerson.label, star()])].concat(confirmBox("interviewInPerson", questions.interviewInPerson.confirm))),
         drawTimes(questions.interviewUnavailable),
       ]),
       section("7. 개인정보 수집·이용 동의", [
@@ -465,8 +467,8 @@
         ]),
         el("p", { class: "ap-refuse", text: "※ 지원자는 개인정보 수집·이용에 동의하지 않을 권리가 있으며, 동의 거부 시 학회 지원 및 선발 전형(서류·면접) 참여가 제한됩니다." }),
         el("div", { "data-field": "consent" }, [
-          el("p", { id: "ap-consent-title", class: "ap-label", text: "위 내용을 확인하였으며, 개인정보 수집·이용에 동의하십니까?" }),
-          el("div", { role: "radiogroup", "aria-labelledby": "ap-consent-title", "aria-describedby": "ap-consent-error" }, [["yes", "동의합니다"], ["no", "동의하지 않습니다"]].map(function (choice) {
+          el("p", { id: "ap-consent-title", class: "ap-label" }, ["위 내용을 확인하였으며, 개인정보 수집·이용에 동의하십니까?", star()]),
+          el("div", { role: "radiogroup", "aria-required": "true", "aria-labelledby": "ap-consent-title", "aria-describedby": "ap-consent-error" }, [["yes", "동의합니다"], ["no", "동의하지 않습니다"]].map(function (choice) {
             var input = el("input", { type: "radio", name: "consent", value: choice[0] });
             input.checked = draft.consent === choice[0];
             input.addEventListener("change", function () { draft.consent = choice[0]; checkConsent(); changed(); });
@@ -520,7 +522,7 @@
     ["dragenter", "dragover"].forEach(function (type) { row.addEventListener(type, function (e) { e.preventDefault(); row.classList.add("is-over"); }); });
     row.addEventListener("dragleave", function () { row.classList.remove("is-over"); });
     row.addEventListener("drop", function (e) { e.preventDefault(); row.classList.remove("is-over"); if (e.dataTransfer.files[0]) upload(slot, e.dataTransfer.files[0]); });
-    return el("div", { class: "ap-slot", "data-field": slot.id }, [el("span", { class: "ap-label" }, [slot.label, el("span", { class: "ap-optional", text: "선택" })]), slot.hint && el("p", { class: "ap-hint", id: "ap-" + slot.id + "-hint", text: slot.hint }), row, el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", role: "alert" })])]);
+    return el("div", { class: "ap-slot", "data-field": slot.id }, [el("span", { class: "ap-label", text: slot.label }), slot.hint && el("p", { class: "ap-hint", id: "ap-" + slot.id + "-hint", text: slot.hint }), row, el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", role: "alert" })])]);
   }
   // 칸 밖에 떨어뜨리면 브라우저가 파일을 열며 페이지를 떠나지 않게.
   ["dragover", "drop"].forEach(function (type) { window.addEventListener(type, function (e) { if (app) e.preventDefault(); }); });

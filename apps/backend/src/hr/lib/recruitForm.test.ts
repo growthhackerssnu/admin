@@ -48,10 +48,10 @@ describe("온라인 지원서", () => {
 
   it("빠진 칸과 잘못된 값을 칸마다 알린다", () => {
     expect(Object.keys(submitProblems({} as Draft, now)).sort()).toEqual(
-      ["track", "name", "gender", "birthdate", "phone", "admissionYear", "completedSemesters", "remainingSemesters", "major", "source", "consent", "noticeConfirmed"].sort(),
+      ["track", "name", "gender", "birthdate", "phone", "admissionYear", "completedSemesters", "remainingSemesters", "major", "source", "interviewInPerson", "consent", "noticeConfirmed"].sort(),
     );
-    // 추가 사항·자기소개서·퀘스트·면접은 비워도 된다
-    expect(submitProblems(draft({ motivation: undefined, project: "", passion: " ", interviewInPerson: undefined }), now)).toEqual({});
+    // 추가 사항·자기소개서·퀘스트·불가능 시간은 비워도 된다
+    expect(submitProblems(draft({ motivation: undefined, project: "", passion: " " }), now)).toEqual({});
     expect(Object.keys(submitProblems(draft({ birthdate: "2003-02-30" }), now))).toEqual(["birthdate"]);
     for (const phone of ["1234", "01012345678", "010 1234 5678", "011-1234-5678", "010-123-4567", "010-1234-56789"])
       expect(submitProblems(draft({ phone }), now)).toEqual({ phone: "010-1234-5678 형식으로 입력해 주세요." });
@@ -62,9 +62,9 @@ describe("온라인 지원서", () => {
     expect(Object.keys(submitProblems(draft({ admissionYear: "22" }), now))).toEqual(["admissionYear"]);
   });
 
-  it("2페이지: 경로와 유의 사항은 꼭, 면접은 없어도 된다", () => {
+  it("2페이지: 경로·대면 면접·유의 사항은 꼭, 불가능 시간은 없어도 된다", () => {
     const keys = (patch: Partial<Draft>) => Object.keys(submitProblems(draft(patch), now));
-    expect(keys({ source: undefined, interviewInPerson: undefined, noticeConfirmed: undefined })).toEqual(["source", "noticeConfirmed"]);
+    expect(keys({ source: undefined, interviewInPerson: undefined, noticeConfirmed: undefined })).toEqual(["source", "interviewInPerson", "noticeConfirmed"]);
     // 2페이지 "제출"은 유의 사항만 빼고 모두 본다
     expect(Object.keys(checkProblems(draft({ source: undefined, noticeConfirmed: undefined })))).toEqual(["source"]);
     expect(checkProblems(draft({ noticeConfirmed: undefined }))).toEqual({});

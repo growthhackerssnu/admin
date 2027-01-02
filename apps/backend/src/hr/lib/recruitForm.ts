@@ -326,6 +326,7 @@ export function submitProblems(draft: Draft, now = new Date()): Record<string, s
     if (!other) problems.source = "어떤 경로인지 적어 주세요.";
     else if (length(other) > SOURCE_OTHER_MAX) problems.source = `${SOURCE_OTHER_MAX}자까지 쓸 수 있어요. 지금 ${length(other)}자예요.`;
   }
+  if (draft.interviewInPerson !== "yes") problems.interviewInPerson = "확인해 주세요.";
   if (draft.interviewUnavailable?.split(",").some((t) => t && !INTERVIEW_TIMES.has(t))) problems.interviewUnavailable = "시간을 다시 골라 주세요.";
   if (draft.noticeConfirmed !== "yes") problems.noticeConfirmed = "확인해 주세요.";
   return problems;

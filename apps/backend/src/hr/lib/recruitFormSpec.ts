@@ -37,7 +37,7 @@ export const PROFILE_FIELDS: FormField[] = [
   { id: "secondMajor", label: "복수·부·연합전공", type: "text", required: false, max: 100 },
 ];
 
-// 꼭 채울 것은 인적 사항·지원 경로·개인정보 동의·유의 사항 확인뿐이다. 추가 사항·자기소개서·퀘스트·면접은 비워도 제출된다.
+// 꼭 채울 것은 인적 사항·지원 경로·대면 면접 확인·개인정보 동의·유의 사항 확인뿐이다(화면에 *로 표시). 추가 사항·자기소개서·퀘스트·면접 불가능 시간은 비워도 제출된다.
 export const EXTRA_FIELDS: FormField[] = [
   {
     id: "courses",

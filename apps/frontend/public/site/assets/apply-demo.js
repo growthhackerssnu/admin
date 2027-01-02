@@ -336,6 +336,7 @@
     if (second.source.options.indexOf(draft.source) < 0) out.source = "하나를 골라 주세요.";
     else if (draft.source === second.source.other && !other) out.source = "어떤 경로인지 적어 주세요.";
     else if (draft.source === second.source.other && Array.from(other).length > second.source.otherMax) out.source = second.source.otherMax + "자까지 쓸 수 있어요. 지금 " + Array.from(other).length + "자예요.";
+    if (draft.interviewInPerson !== "yes") out.interviewInPerson = "확인해 주세요.";
     if ((draft.interviewUnavailable || "").split(",").some(function (t) {
       return t && !times.days.some(function (d) { return d.hours.some(function (h) { return times.parts.some(function (p) { return t === d.id + " " + h + ":" + p.start; }); }); });
     })) out.interviewUnavailable = "시간을 다시 골라 주세요.";
