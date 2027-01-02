@@ -147,17 +147,12 @@ export function inBudgetOrder<T extends { id: string; parentId?: string | null; 
   return walk("");
 }
 
-// 수입 계획의 대분류 순서(예산안 화면과 같다): 잔금, 프로젝트 수입, 벌금, 이자, 기타.
-function incomeRank(line: { name: string; projectGroup?: unknown }) {
-  if (line.name.includes("잔금")) return 0;
-  if (line.projectGroup || line.name.includes("인턴 학회비")) return 1;
-  if (line.name.includes("벌금")) return 2;
-  return line.name.includes("이자") ? 3 : 4;
-}
-
 export function incomeCategories(data: FinanceOverview) {
   // 지난 반기와 자동으로 이어진 잔금은 따로 기록하지 않는다.
-  const names = new Set<string>([...data.incomeLines].filter((line) => !line.carryAuto).sort((a, b) => incomeRank(a) - incomeRank(b)).map((line) => line.name));
+  const names = new Set<string>(data.incomeGroups
+      .flatMap((group) => data.incomeLines.filter((line) => line.groupId === group.id))
+      .filter((line) => !line.carryAuto)
+      .map((line) => line.name));
   data.ledger
     .filter((entry) => entry.type === "income")
     .forEach((entry) => names.add(entry.bucket));

@@ -13,6 +13,7 @@ import {
   createPeriod,
   downloadBudgetExcel,
   incomeApi,
+  incomeGroupApi,
   placeholderApi,
 } from "../api";
 import { ProjectThumbnail } from "../../projects/components/ProjectThumbnail";
@@ -33,6 +34,7 @@ import type {
   Billing,
   BudgetNode,
   FinanceOverview,
+  IncomeGroup,
   IncomeLine,
   ProjectContract,
 } from "../types";
@@ -177,6 +179,7 @@ export default function BudgetView() {
           </div>
           <div className="nut-panel__tools">
             <Button
+              type="text"
               loading={exporting}
               icon={<Download size={14} aria-hidden />}
               onClick={() => {
@@ -195,6 +198,7 @@ export default function BudgetView() {
               엑셀로 내보내기
             </Button>
             <Button
+              type="text"
               icon={collapsed.size ? <ChevronsUpDown size={14} aria-hidden /> : <ChevronsDownUp size={14} aria-hidden />}
               onClick={() =>
                 setCollapsed(
@@ -212,6 +216,7 @@ export default function BudgetView() {
             </Button>
             {data.viewer.canEdit && (
               <Button
+              type="text"
                 icon={<Plus size={14} aria-hidden />}
                 onClick={() => setAdding({ parent: null })}
               >
@@ -516,6 +521,114 @@ function ComputedRow({
   );
 }
 
+// 지출 예산과 수입 계획이 같이 쓰는 줄 버튼: 위로·아래로 → 추가 → 잠금 → 수정.
+function RowActions({
+  name,
+  index,
+  count,
+  onMove,
+  addLabel,
+  onAdd,
+  lock,
+  onEdit,
+}: {
+  name: string;
+  // 같은 부모 안의 자리와 개수. onMove가 없으면 순서 버튼을 두지 않는다.
+  index?: number;
+  count?: number;
+  onMove?: (offset: number) => void;
+  addLabel?: string;
+  onAdd?: () => void;
+  lock?: { closed: boolean; hasChildren: boolean; direction: "나갈" | "들어올"; onToggle: () => void };
+  onEdit?: () => void;
+}) {
+  return (
+    <>
+      {onMove && (
+        <>
+          <Button type="text" size="small" disabled={index! <= 0} aria-label={`${name} 위로`} title="위로" icon={<ArrowUp size={14} aria-hidden />} onClick={() => onMove(-1)} />
+          <Button type="text" size="small" disabled={index! >= count! - 1} aria-label={`${name} 아래로`} title="아래로" icon={<ArrowDown size={14} aria-hidden />} onClick={() => onMove(1)} />
+        </>
+      )}
+      {onAdd && (
+        <Button type="text" size="small" aria-label={`${name} 아래 ${addLabel}`} title={addLabel} icon={<Plus size={14} aria-hidden />} onClick={onAdd} />
+      )}
+      {lock && (
+        <Button
+          type="text"
+          size="small"
+          aria-pressed={lock.closed}
+          aria-label={lock.closed ? `${name} 잠금 풀기` : `${name} 잠그기`}
+          title={
+            lock.closed
+              ? "잠금 풀기"
+              : `잠그기 — 이번 반기에 이 항목${lock.hasChildren ? "과 아래 항목" : ""}으로 더 ${lock.direction} 돈이 없어요.`
+          }
+          icon={lock.closed ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
+          onClick={lock.onToggle}
+        />
+      )}
+      {onEdit && (
+        <Button type="text" size="small" aria-label={`${name} 수정`} title="수정" icon={<Pencil size={14} aria-hidden />} onClick={onEdit} />
+      )}
+    </>
+  );
+}
+
+function LockChip({ closed, closedByParent }: { closed?: boolean; closedByParent?: boolean }) {
+  if (!closed && !closedByParent) return null;
+  return <WorkspaceStatus className="ml-2">{closed ? "잠금" : "상위 잠금"}</WorkspaceStatus>;
+}
+
+const moved = (ids: string[], index: number, offset: number) => {
+  const next = [...ids];
+  const [item] = next.splice(index, 1);
+  next.splice(index + offset, 0, item!);
+  return next;
+};
+
+// 새 항목 양식. 지출·수입, 대분류·아래 항목이 모두 같다. amountLabel이 없으면 이름만 받는다.
+function AddForm({
+  nameLabel,
+  amountLabel,
+  onAdd,
+  onDone,
+}: {
+  nameLabel: string;
+  amountLabel?: string;
+  onAdd: (name: string, amount: number) => Promise<unknown>;
+  onDone: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState<number | null>(null);
+  return (
+    <form
+      className="nut-inline-form"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (name.trim() && (await onAdd(name.trim(), amount ?? 0))) onDone();
+      }}
+    >
+      <label>
+        {nameLabel}
+        <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} />
+      </label>
+      {amountLabel && (
+        <label>
+          {amountLabel}
+          <NumberInput min={0} money suffix="원" value={amount} onChange={setAmount} />
+        </label>
+      )}
+      <div className="nut-form-actions">
+        <Button onClick={onDone}>취소</Button>
+        <Button type="primary" htmlType="submit" disabled={!name.trim()}>
+          추가
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function TreeRow({
   node,
   depth,
@@ -551,13 +664,6 @@ function TreeRow({
       return next;
     });
   const index = siblings.findIndex((item) => item.id === node.id);
-  const move = (offset: number) => {
-    const ids = siblings.map((item) => item.id);
-    const [moved] = ids.splice(index, 1);
-    ids.splice(index + offset, 0, moved!);
-    void run(() => budgetApi.reorder(ids), "순서를 바꿨어요.");
-  };
-
   // 부가세·인건비·원천징수세 줄은 프로젝트별 하위 줄을 접고 편다(손으로 만든 하위 항목처럼).
   const projectLines = node.projectLines ?? [];
   const foldable = hasChildren || projectLines.length > 0;
@@ -658,10 +764,7 @@ function TreeRow({
               >
                 {node.name}
               </button>
-              {node.closed && <WorkspaceStatus className="ml-2">잠금</WorkspaceStatus>}
-              {node.closedByParent && (
-                <WorkspaceStatus className="ml-2">상위 잠금</WorkspaceStatus>
-              )}
+              <LockChip closed={node.closed} closedByParent={node.closedByParent} />
             </strong>
             {node.billing !== "every" && (
               <small className="nut-billing">
@@ -715,70 +818,31 @@ function TreeRow({
         </span>
         <span role="gridcell" className="nut-tree__actions">
           {canEdit && (
-            <>
-              <Button
-                type="text"
-                size="small"
-                disabled={index <= 0}
-                aria-label={`${node.name} 위로`}
-                title="위로"
-                icon={<ArrowUp size={14} aria-hidden />}
-                onClick={() => move(-1)}
-              />
-              <Button
-                type="text"
-                size="small"
-                disabled={index >= siblings.length - 1}
-                aria-label={`${node.name} 아래로`}
-                title="아래로"
-                icon={<ArrowDown size={14} aria-hidden />}
-                onClick={() => move(1)}
-              />
-              {node.level !== "minor" && (
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={`${node.name} 아래 ${levelName[levelBelow[node.level]]} 추가`}
-                  title={`${levelName[levelBelow[node.level]]} 추가`}
-                  icon={<Plus size={14} aria-hidden />}
-                  onClick={onAddChild}
-                />
-              )}
-              {node.kind === "expense" && !node.closedByParent && (
-                <Button
-                  type="text"
-                  size="small"
-                  aria-pressed={!!node.closed}
-                  aria-label={node.closed ? `${node.name} 잠금 풀기` : `${node.name} 잠그기`}
-                  title={
-                    node.closed
-                      ? "잠금 풀기 — 다시 남은 예산을 쓴다고 보고 계산해요."
-                      : hasChildren
-                        ? "잠그기 — 이번 반기에 이 항목과 아래 항목으로 더 나갈 돈이 없어요."
-                        : "잠그기 — 이번 반기에 이 항목으로 더 나갈 돈이 없어요."
-                  }
-                  onClick={() =>
-                    void run(
-                      () =>
-                        budgetApi.updateNode(node.id, { closed: !node.closed }),
-                      node.closed
-                        ? `${node.name} 잠금을 풀었어요.`
-                        : `${node.name}을 잠갔어요.`,
-                    )
-                  }
-                >
-                  {node.closed ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
-                </Button>
-              )}
-              <Button
-                type="text"
-                size="small"
-                aria-label={`${node.name} 수정`}
-                title="수정"
-                icon={<Pencil size={14} aria-hidden />}
-                onClick={() => setEditing((value) => !value)}
-              />
-            </>
+            <RowActions
+              name={node.name}
+              index={index}
+              count={siblings.length}
+              onMove={(offset) =>
+                void run(() => budgetApi.reorder(moved(siblings.map((item) => item.id), index, offset)), "순서를 바꿨어요.")
+              }
+              addLabel={node.level === "minor" ? undefined : `${levelName[levelBelow[node.level]]} 추가`}
+              onAdd={node.level === "minor" ? undefined : onAddChild}
+              lock={
+                node.kind === "expense" && !node.closedByParent
+                  ? {
+                      closed: Boolean(node.closed),
+                      hasChildren,
+                      direction: "나갈",
+                      onToggle: () =>
+                        void run(
+                          () => budgetApi.updateNode(node.id, { closed: !node.closed }),
+                          node.closed ? `${node.name} 잠금을 풀었어요.` : `${node.name}을 잠갔어요.`,
+                        ),
+                    }
+                  : undefined
+              }
+              onEdit={() => setEditing((value) => !value)}
+            />
           )}
         </span>
       </div>
@@ -1204,62 +1268,36 @@ function NodeEditor({
           )}
         </div>
       </details>
-      <div className="nut-form-actions">
-        <ConfirmDialog danger cancelText="그대로 두기"
-          title={`'${node.name}'을 예산에서 뺄까요?`}
-          description={
-            hasChildren
-              ? "하위 항목도 함께 보이지 않게 돼요."
-              : "이 항목으로 기록된 거래는 그대로 남아요."
-          }
-          okText="빼기"
-          onConfirm={async () => {
-            if (
-              await run(
-                () => budgetApi.removeNode(node.id),
-                `${node.name}을 예산에서 뺐어요.`,
-              )
-            )
-              onDone();
-          }}
-        >
-          <Button type="text" danger>
-            예산에서 빼기
-          </Button>
-        </ConfirmDialog>
-        <span className="nut-spacer" />
-        <Button onClick={onDone}>취소</Button>
-        <Button
-          type="primary"
-          disabled={!value.name.trim() || formulaError}
-          onClick={async () => {
-            const ok = await run(
-              () =>
-                budgetApi.updateNode(node.id, {
-                  name: value.name.trim(),
-                  note: value.note || null,
-                  billing: value.billing,
-                  ...(expense ? { closed: value.closed } : {}),
-                  ...(leafExpense
-                    ? {
-                        recurringAmount: value.recurringAmount || null,
-                        recurringCount: value.recurringCount || null,
-                      }
-                    : {}),
-                  ...(hasChildren || node.projectLines
-                    ? {}
-                    : expression !== null
-                      ? { formulaExpression: expression }
-                      : { budget: value.budget, formulaExpression: null }),
-                }),
-              "예산을 고쳤어요.",
-            );
-            if (ok) onDone();
-          }}
-        >
-          저장
-        </Button>
-      </div>
+      <EditorActions
+        name={node.name}
+        description={hasChildren ? "하위 항목도 함께 빠져요. 기록된 거래는 그대로 남아요." : "이 항목으로 기록된 거래는 그대로 남아요."}
+        onRemove={() => run(() => budgetApi.removeNode(node.id), `${node.name}을 예산에서 뺐어요.`)}
+        onDone={onDone}
+        disabled={!value.name.trim() || formulaError}
+        onSave={() =>
+          run(
+            () =>
+              budgetApi.updateNode(node.id, {
+                name: value.name.trim(),
+                note: value.note || null,
+                billing: value.billing,
+                ...(expense ? { closed: value.closed } : {}),
+                ...(leafExpense
+                  ? {
+                      recurringAmount: value.recurringAmount || null,
+                      recurringCount: value.recurringCount || null,
+                    }
+                  : {}),
+                ...(hasChildren || node.projectLines
+                  ? {}
+                  : expression !== null
+                    ? { formulaExpression: expression }
+                    : { budget: value.budget, formulaExpression: null }),
+              }),
+            "예산을 고쳤어요.",
+          )
+        }
+      />
     </div>
   );
 }
@@ -1275,59 +1313,31 @@ function NodeForm({
   const level = parent
     ? levelBelow[parent.level as "major" | "middle"]
     : "major";
-  const [name, setName] = useState("");
-  const [budget, setBudget] = useState<number | null>(null);
+  const kind = parent?.kind ?? "expense";
   return (
-    <form
-      className="nut-inline-form"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (!name.trim()) return;
-        const kind = parent?.kind ?? "expense";
-        const ok = await run(
+    <AddForm
+      nameLabel={parent ? `${parent.name} 아래 ${levelName[level]} 이름` : "새 대분류 이름"}
+      amountLabel="예산"
+      onAdd={(name, budget) =>
+        run(
           () =>
             budgetApi.createNode(data.period.id, {
-              name: name.trim(),
+              name,
               parentId: parent?.id ?? null,
               level,
               kind,
               taxClass: parent?.taxClass ?? taxClassFor(kind),
-              budget: budget ?? 0,
+              budget,
             }),
           `${name}을 추가했어요.`,
-        );
-        if (ok) onDone();
-      }}
-    >
-      <label>
-        {parent ? `${parent.name} 아래 ${levelName[level]}` : "새 대분류"} 이름
-        <Input
-          autoFocus
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </label>
-      <label>
-        예산
-        <NumberInput
-          min={0}
-          money
-          suffix="원"
-          value={budget}
-          onChange={setBudget}
-        />
-      </label>
-      <div className="nut-form-actions">
-        <Button onClick={onDone}>취소</Button>
-        <Button type="primary" htmlType="submit" disabled={!name.trim()}>
-          추가
-        </Button>
-      </div>
-    </form>
+        )
+      }
+      onDone={onDone}
+    />
   );
 }
 
-// 수입 계획: 잔금 → 프로젝트 수입(중분류별 프로젝트 카드) → 벌금 → 이자 → 기타.
+// 수입 계획: 저장된 대분류(IncomeGroup) 아래 수입 줄. 줄·잠금·추가·순서는 지출 예산과 같은 조각을 쓴다.
 // 실제 수입은 같은 이름의 회계 수입을 더한 값.
 
 // 이 반기에 들어오는 프로젝트 수입의 중분류(수입 줄 이름). 상반기(1–6월)면 지난 2학기·겨울방학·이번 1학기,
@@ -1374,38 +1384,21 @@ function IncomePlan() {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
   const [dummyFor, setDummyFor] = useState<string | null>(null);
-  // 대분류 줄의 +로 그 밑에 중분류(수입 줄)를 더하는 중인 대분류 키.
+  // 대분류 줄의 +로 그 밑에 중분류(수입 줄)를 더하는 중인 대분류 id.
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const lines = data.incomeLines;
   const actualOf = (line?: IncomeLine) => line?.actual ?? 0;
   const sum = (list: IncomeLine[], pick: (line: IncomeLine) => number) => list.reduce((total, line) => total + pick(line), 0);
 
   const middles = projectMiddles(data.period.id);
-  const used = new Set<string>();
-  const take = (test: (line: IncomeLine) => boolean) =>
-    lines.filter((line) => {
-      if (used.has(line.id) || !test(line)) return false;
-      used.add(line.id);
-      return true;
-    });
-  const carry = take((line) => line.name.includes("잔금"));
-  const project = take((line) => Boolean(line.projectGroup) || line.name.includes("인턴 학회비"));
-  const fine = take((line) => line.name.includes("벌금"));
-  const interest = take((line) => line.name.includes("이자"));
-  const other = take(() => true);
-  const groups = [
+  const sections = data.incomeGroups.map((group) => ({ group, lines: lines.filter((line) => line.groupId === group.id) }));
+  const project = sections.find((section) => section.group.kind === "project")?.lines ?? [];
+  // 프로젝트 수입의 중분류: 이 반기의 학기·방학별 줄(아직 없어도 보인다) → 그 밖의 줄.
+  const middleRows = [
     ...middles.map((middle) => ({ ...middle, line: project.find((line) => line.name === middle.name) })),
     ...project
       .filter((line) => !middles.some((middle) => middle.name === line.name))
       .map((line) => ({ name: line.name, label: line.name, line })),
-  ];
-  // keyword: 대분류는 이름으로 나눈다(잔금·벌금·이자). 그 밑에 더할 때 이름에 없으면 뒤에 붙여 같은 대분류에 남게 한다.
-  const sections: Array<{ key: string; title: string; lines: IncomeLine[]; keyword?: string }> = [
-    { key: "carry", title: "잔금", lines: carry, keyword: "잔금" },
-    { key: "project", title: "프로젝트 수입", lines: project },
-    { key: "fine", title: "벌금", lines: fine, keyword: "벌금" },
-    { key: "interest", title: "이자", lines: interest, keyword: "이자" },
-    { key: "other", title: "기타", lines: other },
   ];
   const toggle = (key: string) =>
     setCollapsed((current) => {
@@ -1418,7 +1411,7 @@ function IncomePlan() {
   const actual = sum(lines, actualOf);
   // 더 들어올 돈: 잠근 줄은 0, 계획보다 더 들어온 줄도 0(음수로 두면 '남은 돈'이 마이너스로 보여 헷갈린다).
   // 서버 예상 잔액도 같은 기준이다(잠금이면 받은 돈, 아니면 max(계획, 받은 돈)).
-  const toCome = (line?: IncomeLine) => (!line || line.closed ? 0 : Math.max(0, line.budget - actualOf(line)));
+  const toCome = (line?: IncomeLine) => (!line || line.closed || line.closedByParent ? 0 : Math.max(0, line.budget - actualOf(line)));
 
   // 한 줄: 항목 | 계획 | 들어온 돈 | 남은 돈 | 관리 (지출 예산과 같은 칸).
   const row = (opts: {
@@ -1429,8 +1422,10 @@ function IncomePlan() {
     // name이 글자가 아닐 때(태그를 붙인 줄) 접기 버튼 이름.
     label?: string;
     sub?: ReactNode;
+    // 이름 옆 칩(잠금).
+    chip?: ReactNode;
     budget: number;
-    // 계획 금액이 다른 데이터에서 오는 줄(잔금 연동). 상위 줄은 합계라 늘 바뀐다.
+    // 계획 금액이 다른 데이터에서 오는 줄(잔금 연동·프로젝트·대분류 합계).
     live?: boolean;
     actual?: number;
     toCome?: number;
@@ -1449,7 +1444,7 @@ function IncomePlan() {
         className={`nut-tree__row nut-tree__row--${opts.level}${opts.closed ? " nut-tree__row--dim" : ""}`}
         role="row"
       >
-        <span className="nut-tree__name" role="gridcell" style={{ paddingLeft: opts.depth * 20 }}>
+        <span className="nut-tree__name" role="gridcell" style={{ "--depth": opts.depth } as CSSProperties}>
           {opts.toggleKey ? (
             <button
               type="button"
@@ -1464,28 +1459,31 @@ function IncomePlan() {
             <span className="nut-tree__toggle" aria-hidden />
           )}
           <span>
-            {opts.onOpen ? (
-              <button
-                type="button"
-                className="nut-tree__link"
-                title={`${opts.label ?? opts.name} 거래 내역 보기`}
-                onClick={opts.onOpen}
-              >
-                <strong>{opts.name}</strong>
-              </button>
-            ) : (
-              <strong>{opts.name}</strong>
-            )}
+            <strong>
+              {opts.onOpen ? (
+                <button
+                  type="button"
+                  className="nut-tree__link"
+                  title={`${opts.label ?? opts.name} 거래 내역 보기`}
+                  onClick={opts.onOpen}
+                >
+                  {opts.name}
+                </button>
+              ) : (
+                opts.name
+              )}
+              {opts.chip}
+            </strong>
             {opts.sub && <small>{opts.sub}</small>}
           </span>
         </span>
-        <span role="gridcell" className="nut-tree__num">
-          {opts.level === "minor" && !opts.live ? money(opts.budget) : <LiveNumber>{money(opts.budget)}</LiveNumber>}
+        <span role="gridcell" className="nut-tree__num" data-label="계획">
+          {!opts.live ? money(opts.budget) : <LiveNumber>{money(opts.budget)}</LiveNumber>}
         </span>
-        <span role="gridcell" className="nut-tree__num">
+        <span role="gridcell" className="nut-tree__num" data-label="들어온 돈">
           {opts.actual === undefined ? "" : <LiveNumber>{money(opts.actual)}</LiveNumber>}
         </span>
-        <span role="gridcell" className="nut-tree__num">
+        <span role="gridcell" className="nut-tree__num" data-label="남은 돈">
           {opts.actual === undefined ? "" : <LiveNumber>{money(opts.toCome ?? 0)}</LiveNumber>}
           {opts.actual !== undefined && extra > 0 && (
             <small className="nut-tree__projection"><LiveNumber>{money(extra)}</LiveNumber> 초과</small>
@@ -1495,79 +1493,147 @@ function IncomePlan() {
       </div>
     );
   };
-  const editButton = (key: string, label: string) => (
-    <Button
-      type="text"
-      size="small"
-      aria-label={`${label} 수정`}
-      title="수정"
-      icon={<Pencil size={14} aria-hidden />}
-      onClick={() => setEditing(editing === key ? null : key)}
-    />
-  );
-  // 지출 예산의 잠금과 같은 자물쇠 버튼. 계약에서 자동으로 생긴 줄(auto:)은 저장된 줄이 아니라 잠글 수 없다.
-  const lockButton = (line?: IncomeLine) =>
-    line && !line.id.startsWith("auto:") ? (
-      <Button
-        type="text"
-        size="small"
-        aria-pressed={line.closed}
-        aria-label={line.closed ? `${line.name} 잠금 풀기` : `${line.name} 잠그기`}
-        title={
-          line.closed
-            ? "잠금 풀기 — 다시 남은 계획 금액이 들어온다고 보고 계산해요."
-            : "잠그기 — 이번 반기에 이 항목으로 더 들어올 돈이 없어요."
-        }
-        onClick={() =>
-          void run(
-            () =>
-              incomeApi.save(data.period.id, {
-                id: line.id,
-                name: line.name,
-                budget: line.budget,
-                note: line.note ?? null,
-                closed: !line.closed,
-                ...(line.name.includes("잔금") ? { carryAuto: line.carryAuto } : {}),
-              }),
-            line.closed ? `${line.name} 잠금을 풀었어요.` : `${line.name}을 잠갔어요.`,
-          )
-        }
-      >
-        {line.closed ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
-      </Button>
-    ) : null;
-  const lineRows = (line: IncomeLine, depth: number) => [
-    row({
-      key: line.id,
-      level: "minor",
-      depth,
-      label: line.name,
-      onOpen: () => openIncome(line.name, [line.name]),
-      name: (
-        <>
-          {line.name}
-          {line.closed && <WorkspaceStatus className="ml-2">잠금</WorkspaceStatus>}
-        </>
-      ),
-      sub: line.carryAuto ? "지난 반기 예상 잔액 연동" : line.note,
-      budget: line.budget,
-      live: line.carryAuto,
-      actual: actualOf(line),
-      toCome: toCome(line),
-      closed: line.closed,
-      actions: (
-        <>
-          {lockButton(line)}
-          {!line.byContract && editButton(line.id, line.name)}
-        </>
-      ),
-    }),
-    editing === line.id && (
-      <div key={`${line.id}-edit`} className="nut-tree__editor">
-        <IncomeForm line={line} onDone={() => setEditing(null)} />
-      </div>
-    ),
-  ];
+  const startEdit = (key: string) => setEditing(editing === key ? null : key);
+  const projectGroup = data.incomeGroups.find((group) => group.kind === "project");
+  // 줄 잠금. 계약에서 자동으로 생긴 줄(auto:)이나 아직 없는 프로젝트 줄은 저장된 줄이 아니라서, 잠글 때 줄을 만든다.
+  const lineLock = (name: string, line?: IncomeLine) =>
+    line?.closedByParent || (!line && projectGroup?.closed)
+      ? undefined
+      : {
+          closed: Boolean(line?.closed),
+          hasChildren: false,
+          direction: "들어올" as const,
+          onToggle: () =>
+            void run(
+              () =>
+                line && !line.id.startsWith("auto:")
+                  ? incomeApi.save(data.period.id, {
+                      id: line.id,
+                      name: line.name,
+                      budget: line.budget,
+                      note: line.note ?? null,
+                      closed: !line.closed,
+                    })
+                  : incomeApi.save(data.period.id, { name: line?.name ?? name, budget: 0, closed: true, groupId: projectGroup?.id }),
+              line?.closed ? `${name} 잠금을 풀었어요.` : `${name}을 잠갔어요.`,
+            ),
+        };
+  const lineRows = (line: IncomeLine, siblings: IncomeLine[]) => {
+    const index = siblings.indexOf(line);
+    return [
+      row({
+        key: line.id,
+        level: "middle",
+        depth: 1,
+        name: line.name,
+        label: line.name,
+        chip: <LockChip closed={line.closed} closedByParent={line.closedByParent} />,
+        onOpen: () => openIncome(line.name, [line.name]),
+        sub: line.carryAuto ? "지난 반기 예상 잔액 연동" : line.note,
+        budget: line.budget,
+        live: line.carryAuto,
+        actual: actualOf(line),
+        toCome: toCome(line),
+        closed: line.closed || line.closedByParent,
+        actions: (
+          <RowActions
+            name={line.name}
+            index={index}
+            count={siblings.length}
+            onMove={(offset) =>
+              void run(() => incomeApi.reorder(moved(siblings.map((item) => item.id), index, offset)), "순서를 바꿨어요.")
+            }
+            lock={lineLock(line.name, line)}
+            onEdit={line.byContract ? undefined : () => startEdit(line.id)}
+          />
+        ),
+      }),
+      editing === line.id && <IncomeEditor key={`${line.id}-edit`} line={line} onDone={() => setEditing(null)} />,
+    ];
+  };
+  // 프로젝트 수입: 학기·방학 줄 아래에 이은 프로젝트와 더미 프로젝트.
+  const projectRows = () =>
+    middleRows.flatMap(({ name, label, line }) => {
+      const key = `group:${name}`;
+      const contracts = line?.contracts ?? [];
+      const dummies = (data.incomePlaceholders ?? []).filter((item) => item.groupName === name);
+      const termRow = middles.some((middle) => middle.name === name) && !name.includes("인턴 학회비");
+      const locked = Boolean(line?.closed || line?.closedByParent || projectGroup?.closed);
+      const hasKids = contracts.length + dummies.length > 0 || dummyFor === name;
+      const open = !collapsed.has(key);
+      return [
+        row({
+          key,
+          level: "middle",
+          depth: 1,
+          name: label,
+          label,
+          chip: <LockChip closed={line?.closed} closedByParent={projectGroup?.closed} />,
+          onOpen: () => openIncome(label, [line?.name ?? name]),
+          sub: line?.byContract ? undefined : line?.note,
+          budget: line?.budget ?? 0,
+          live: line?.byContract,
+          actual: actualOf(line),
+          toCome: toCome(line),
+          closed: locked,
+          toggleKey: hasKids ? key : undefined,
+          actions: (
+            <RowActions
+              name={label}
+              addLabel="더미 프로젝트 추가"
+              onAdd={
+                termRow || line?.projectGroup
+                  ? () => {
+                      setDummyFor(name);
+                      if (!open) toggle(key);
+                    }
+                  : undefined
+              }
+              lock={lineLock(name, line)}
+              onEdit={line?.byContract ? undefined : () => startEdit(key)}
+            />
+          ),
+        }),
+        editing === key && (
+          <IncomeEditor key={`${key}-edit`} line={line} presetName={name} groupId={projectGroup?.id} onDone={() => setEditing(null)} />
+        ),
+        ...(open
+          ? [
+              ...contracts.map((item) =>
+                row({
+                  key: item.id,
+                  level: "minor",
+                  depth: 2,
+                  name: <ProjectName name={item.name} contract={contractOf(data, item.id)} />,
+                  label: item.name,
+                  onOpen: () => openIncome(item.name, [], item.id),
+                  budget: item.amount,
+                  closed: locked,
+                  status: receiptOf(item.id),
+                }),
+              ),
+              ...dummies.map((dummy) =>
+                editing === dummy.id ? (
+                  <DummyForm key={dummy.id} dummy={dummy} onDone={() => setEditing(null)} />
+                ) : (
+                  row({
+                    key: dummy.id,
+                    level: "minor",
+                    depth: 2,
+                    // 칩이 '더미'라고 하니 이름 끝의 '(더미)'는 뗀다.
+                    name: dummy.name.replace(/\s*\(더미\)\s*$/, ""),
+                    chip: <WorkspaceStatus className="ml-2">더미</WorkspaceStatus>,
+                    budget: dummy.amount,
+                    closed: locked,
+                    actions: <RowActions name={dummy.name} onEdit={() => startEdit(dummy.id)} />,
+                  })
+                ),
+              ),
+              dummyFor === name && <DummyForm key={`${key}-dummy`} groupName={name} onDone={() => setDummyFor(null)} />,
+            ]
+          : []),
+      ];
+    });
 
   return (
     <section className="nut-panel" aria-labelledby="income-plan">
@@ -1580,19 +1646,26 @@ function IncomePlan() {
         </div>
         <div className="nut-panel__tools">
           <Button
-            type="text"
-            onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(sections.map((section) => section.key)))}
+              type="text"
+            icon={collapsed.size ? <ChevronsUpDown size={14} aria-hidden /> : <ChevronsDownUp size={14} aria-hidden />}
+            onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(data.incomeGroups.map((group) => group.id)))}
           >
             {collapsed.size ? "모두 펼치기" : "대분류만 보기"}
           </Button>
-          {canEdit && !adding && (
-            <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
-              수입
+          {canEdit && (
+            <Button type="text" icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
+              대분류
             </Button>
           )}
         </div>
       </header>
-      {adding && <IncomeForm onDone={() => setAdding(false)} />}
+      {adding && (
+        <AddForm
+          nameLabel="새 대분류 이름"
+          onAdd={(name) => run(() => incomeGroupApi.create(data.period.id, name), `${name}을 추가했어요.`)}
+          onDone={() => setAdding(false)}
+        />
+      )}
       <div className="nut-tree" role="treegrid" aria-label="수입 계획">
         <div className="nut-tree__row nut-tree__row--head" role="row">
           <span role="columnheader">항목</span>
@@ -1601,144 +1674,144 @@ function IncomePlan() {
           <span role="columnheader">남은 돈</span>
           <span role="columnheader" className="nut-visually-hidden">관리</span>
         </div>
-        {sections.map((section) => {
-          if (section.key !== "project" && !section.lines.length) return null;
-          const open = !collapsed.has(section.key);
+        {sections.map(({ group, lines: groupLines }, index) => {
+          const isProject = group.kind === "project";
           return [
             row({
-              key: section.key,
+              key: group.id,
               level: "major",
               depth: 0,
-              name: section.title,
-              budget: sum(section.lines, (line) => line.budget),
-              actual: sum(section.lines, actualOf),
-              toCome: sum(section.lines, toCome),
-              toggleKey: section.key,
-              onOpen: () => openIncome(section.title, section.lines.map((line) => line.name)),
-              // 프로젝트 수입의 중분류는 학기·방학별로 정해져 있다(그 밑엔 더미 프로젝트를 더한다).
-              actions:
-                section.key !== "project" ? (
-                  <Button
-                    type="text"
-                    size="small"
-                    aria-label={`${section.title}에 중분류 추가`}
-                    title="중분류 추가"
-                    icon={<Plus size={14} aria-hidden />}
-                    onClick={() => {
-                      setAddingTo(section.key);
-                      if (collapsed.has(section.key)) toggle(section.key);
-                    }}
-                  />
-                ) : undefined,
-            }),
-            addingTo === section.key && (
-              <div key={`${section.key}-add`} className="nut-tree__editor">
-                <IncomeForm keyword={section.keyword} onDone={() => setAddingTo(null)} />
-              </div>
-            ),
-            open &&
-              (section.key !== "project"
-                ? section.lines.flatMap((line) => lineRows(line, 1))
-                : groups.flatMap((group) => {
-                    const key = `group:${group.name}`;
-                    const contracts = group.line?.contracts ?? [];
-                    const dummies = (data.incomePlaceholders ?? []).filter((item) => item.groupName === group.name);
-                    const isProject = !group.name.includes("인턴 학회비");
-                    const manual = !group.line?.byContract;
-                    const hasKids = contracts.length + dummies.length > 0 || dummyFor === group.name;
-                    const groupOpen = !collapsed.has(key);
-                    return [
-                      row({
-                        key,
-                        level: "middle",
-                        depth: 1,
-                        name: (
-                          <>
-                            {group.label}
-                            {group.line?.closed && <WorkspaceStatus className="ml-2">잠금</WorkspaceStatus>}
-                          </>
-                        ),
-                        label: group.label,
-                        onOpen: () => openIncome(group.label, [group.line?.name ?? group.name]),
-                        sub: manual ? group.line?.note : undefined,
-                        budget: group.line?.budget ?? 0,
-                        actual: actualOf(group.line),
-                        toCome: toCome(group.line),
-                        closed: group.line?.closed,
-                        toggleKey: hasKids ? key : undefined,
-                        actions: (
-                          <>
-                            {isProject && (
-                              <Button
-                                type="text"
-                                size="small"
-                                aria-label={`${group.label}에 더미 프로젝트 추가`}
-                                title="더미 프로젝트 추가"
-                                icon={<Plus size={14} aria-hidden />}
-                                onClick={() => setDummyFor(group.name)}
-                              />
-                            )}
-                            {lockButton(group.line)}
-                            {manual && editButton(key, group.label)}
-                          </>
-                        ),
-                      }),
-                      editing === key && (
-                        <div key={`${key}-edit`} className="nut-tree__editor">
-                          <IncomeForm line={group.line} presetName={group.name} onDone={() => setEditing(null)} />
-                        </div>
+              name: group.name,
+              label: group.name,
+              chip: <LockChip closed={group.closed} />,
+              budget: sum(groupLines, (line) => line.budget),
+              live: true,
+              actual: sum(groupLines, actualOf),
+              toCome: sum(groupLines, toCome),
+              closed: group.closed,
+              toggleKey: isProject || groupLines.length ? group.id : undefined,
+              onOpen: groupLines.length ? () => openIncome(group.name, groupLines.map((line) => line.name)) : undefined,
+              actions: (
+                <RowActions
+                  name={group.name}
+                  index={index}
+                  count={sections.length}
+                  onMove={(offset) =>
+                    void run(
+                      () => incomeGroupApi.reorder(moved(sections.map((section) => section.group.id), index, offset)),
+                      "순서를 바꿨어요.",
+                    )
+                  }
+                  addLabel="중분류 추가"
+                  onAdd={() => {
+                    setAddingTo(group.id);
+                    if (collapsed.has(group.id)) toggle(group.id);
+                  }}
+                  lock={{
+                    closed: group.closed,
+                    hasChildren: isProject || groupLines.length > 0,
+                    direction: "들어올",
+                    onToggle: () =>
+                      void run(
+                        () => incomeGroupApi.update(group.id, { closed: !group.closed }),
+                        group.closed ? `${group.name} 잠금을 풀었어요.` : `${group.name}을 잠갔어요.`,
                       ),
-                      ...(groupOpen
-                        ? [
-                            ...contracts.map((item) =>
-                              row({
-                                key: item.id,
-                                level: "minor",
-                                depth: 2,
-                                name: (
-                                  <ProjectName name={item.name} contract={contractOf(data, item.id)} />
-                                ),
-                                label: item.name,
-                                onOpen: () => openIncome(item.name, [], item.id),
-                                budget: item.amount,
-                                status: receiptOf(item.id),
-                              }),
-                            ),
-                            ...dummies.map((dummy) =>
-                              editing === dummy.id ? (
-                                <div key={dummy.id} className="nut-tree__editor">
-                                  <DummyForm dummy={dummy} onDone={() => setEditing(null)} />
-                                </div>
-                              ) : (
-                                row({
-                                  key: dummy.id,
-                                  level: "minor",
-                                  depth: 2,
-                                  name: (
-                                    <>
-                                      {/* 칩이 '더미'라고 하니 이름 끝의 '(더미)'는 뗀다. */}
-                                      {dummy.name.replace(/\s*\(더미\)\s*$/, "")}
-                                      <WorkspaceStatus className="ml-2">더미</WorkspaceStatus>
-                                    </>
-                                  ),
-                                  budget: dummy.amount,
-                                  actions: editButton(dummy.id, dummy.name),
-                                })
-                              ),
-                            ),
-                            dummyFor === group.name && (
-                              <div key={`${key}-dummy`} className="nut-tree__editor">
-                                <DummyForm groupName={group.name} onDone={() => setDummyFor(null)} />
-                              </div>
-                            ),
-                          ]
-                        : []),
-                    ];
-                  })),
+                  }}
+                  onEdit={() => startEdit(group.id)}
+                />
+              ),
+            }),
+            editing === group.id && <IncomeGroupEditor key={`${group.id}-edit`} group={group} onDone={() => setEditing(null)} />,
+            addingTo === group.id && (
+              <AddForm
+                key={`${group.id}-add`}
+                nameLabel={`${group.name} 아래 중분류 이름`}
+                amountLabel="계획 금액"
+                onAdd={(name, budget) =>
+                  run(() => incomeApi.save(data.period.id, { name, budget, groupId: group.id }), `${name}을 추가했어요.`)
+                }
+                onDone={() => setAddingTo(null)}
+              />
+            ),
+            !collapsed.has(group.id) && (isProject ? projectRows() : groupLines.flatMap((line) => lineRows(line, groupLines))),
           ];
         })}
       </div>
     </section>
+  );
+}
+
+// 편집 칸의 아래 단추: 예산에서 빼기(지출과 같은 말·같은 확인) · 취소 · 저장.
+function EditorActions({
+  name,
+  description,
+  onRemove,
+  onDone,
+  disabled,
+  onSave,
+}: {
+  name: string;
+  description: string;
+  onRemove?: () => Promise<unknown>;
+  onDone: () => void;
+  disabled: boolean;
+  onSave: () => Promise<unknown>;
+}) {
+  return (
+    <div className="nut-form-actions">
+      {onRemove && (
+        <ConfirmDialog danger cancelText="그대로 두기" okText="빼기"
+          title={`'${name}'을 예산에서 뺄까요?`}
+          description={description}
+          onConfirm={async () => {
+            if (await onRemove()) onDone();
+          }}
+        >
+          <Button type="text" danger>예산에서 빼기</Button>
+        </ConfirmDialog>
+      )}
+      <span className="nut-spacer" />
+      <Button onClick={onDone}>취소</Button>
+      <Button
+        type="primary"
+        disabled={disabled}
+        onClick={async () => {
+          if (await onSave()) onDone();
+        }}
+      >
+        저장
+      </Button>
+    </div>
+  );
+}
+
+function IncomeGroupEditor({ group, onDone }: { group: IncomeGroup; onDone: () => void }) {
+  const { run } = useNut();
+  const [value, setValue] = useState({ name: group.name, closed: group.closed });
+  return (
+    <div className="nut-inline-form nut-node-editor">
+      <label className="nut-node-editor__name">
+        이름
+        <Input value={value.name} onChange={(event) => setValue({ ...value, name: event.target.value })} />
+      </label>
+      <details className="nut-more" open={group.closed}>
+        <summary>더보기 <small>잠금</small></summary>
+        <div className="nut-more__body">
+          <CheckLabel checked={value.closed} onChange={(closed) => setValue({ ...value, closed })}>
+            잠금 — 이번 반기에 더 들어올 돈 없음 (아래 항목도 모두 잠근 것으로 봐요)
+          </CheckLabel>
+        </div>
+      </details>
+      <EditorActions
+        name={group.name}
+        description="하위 항목도 함께 빠져요. 기록된 수입 거래는 그대로 남아요."
+        // 프로젝트 수입은 프로젝트 탭에서 생긴 줄이 들어오는 곳이라 뺄 수 없다.
+        onRemove={group.kind === "project" ? undefined : () => run(() => incomeGroupApi.remove(group.id), `${group.name}을 예산에서 뺐어요.`)}
+        onDone={onDone}
+        disabled={!value.name.trim()}
+        onSave={() => run(() => incomeGroupApi.update(group.id, { name: value.name.trim(), closed: value.closed }), "예산을 고쳤어요.")}
+      />
+    </div>
   );
 }
 
@@ -1810,17 +1883,16 @@ function DummyForm({
   );
 }
 
-function IncomeForm({
+function IncomeEditor({
   line,
   presetName,
-  keyword,
+  groupId,
   onDone,
 }: {
   line?: IncomeLine;
   // 프로젝트 수입 중분류처럼 이름이 정해진 줄을 처음 적을 때.
   presetName?: string;
-  // 대분류(잔금·벌금·이자) 밑에 더할 때: 이름에 이 말이 없으면 뒤에 붙인다.
-  keyword?: string;
+  groupId?: string;
   onDone: () => void;
 }) {
   const { data, run } = useNut();
@@ -1831,44 +1903,15 @@ function IncomeForm({
     closed: line?.closed ?? false,
     carryAuto: line?.carryAuto ?? false,
   });
-  const isCarry = value.name.includes("잔금") || keyword === "잔금";
+  const isCarry =
+    value.name.includes("잔금") || data.incomeGroups.find((group) => group.id === line?.groupId)?.kind === "carry";
   return (
-    <form
-      className="nut-inline-form"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const typed = value.name.trim();
-        if (!typed) return;
-        const name = keyword && !typed.includes(keyword) ? `${typed} ${keyword}` : typed;
-        const ok = await run(
-          () =>
-            incomeApi.save(data.period.id, {
-              id: line?.id,
-              name,
-              budget: value.budget,
-              note: value.note || null,
-              closed: value.closed,
-              ...(isCarry ? { carryAuto: value.carryAuto } : {}),
-            }),
-          line
-            ? `${name}을 고쳤어요.`
-            : `${name}을 추가했어요.`,
-        );
-        if (ok) onDone();
-      }}
-    >
-      <label>
+    <div className="nut-inline-form nut-node-editor">
+      <label className="nut-node-editor__name">
         이름
-        <Input
-          autoFocus
-          value={value.name}
-          onChange={(event) => setValue({ ...value, name: event.target.value })}
-        />
-        {line && (
-          <small>이름을 바꾸면 이 이름으로 기록된 수입도 같이 바뀌어요.</small>
-        )}
+        <Input value={value.name} onChange={(event) => setValue({ ...value, name: event.target.value })} />
       </label>
-      <label>
+      <label className="nut-node-editor__name">
         계획 금액
         <NumberInput
           min={0}
@@ -1876,59 +1919,50 @@ function IncomeForm({
           suffix="원"
           disabled={isCarry && value.carryAuto}
           value={value.budget}
-          onChange={(input) => setValue({ ...value, budget: input ?? 0 })}
+          onChange={(budget) => setValue({ ...value, budget: budget ?? 0 })}
         />
       </label>
       {isCarry && (
-        <CheckLabel
-          className="nut-inline-form__wide"
-          checked={value.carryAuto}
-          onChange={(carryAuto) => setValue({ ...value, carryAuto })}
-        >
+        <CheckLabel checked={value.carryAuto} onChange={(carryAuto) => setValue({ ...value, carryAuto })}>
           지난 반기 '지금 기준 예상 잔액'과 자동 연동
         </CheckLabel>
       )}
-      <label className="nut-inline-form__wide">
-        메모
-        <Input
-          value={value.note}
-          onChange={(event) => setValue({ ...value, note: event.target.value })}
-        />
-      </label>
-      <CheckLabel
-        className="nut-inline-form__wide"
-        checked={value.closed}
-        onChange={(closed) => setValue({ ...value, closed })}
-      >
-        잠금 — 이번 반기에 더 들어올 돈 없음(남은 계획 금액을 예상 잔액에 더하지
-        않아요)
-      </CheckLabel>
-      <div className="nut-form-actions">
-        {line && (
-          <ConfirmDialog danger cancelText="그대로 두기"
-            title={`'${line.name}'을 수입 계획에서 삭제할까요?`}
-            description="이 이름으로 기록된 수입 거래는 그대로 남아요."
-            okText="삭제"
-            onConfirm={async () => {
-              if (
-                await run(
-                  () => incomeApi.remove(line.id),
-                  `${line.name}을 삭제했어요.`,
-                )
-              )
-                onDone();
-            }}
-          >
-            <Button type="text" danger icon={<Trash2 size={14} aria-hidden />} aria-label="삭제" title="삭제" />
-          </ConfirmDialog>
-        )}
-        <span className="nut-spacer" />
-        <Button onClick={onDone}>취소</Button>
-        <Button type="primary" htmlType="submit" disabled={!value.name.trim()}>
-          저장
-        </Button>
-      </div>
-    </form>
+      <details className="nut-more" open={Boolean(value.note || line?.closed)}>
+        <summary>더보기 <small>메모 · 잠금</small></summary>
+        <div className="nut-more__body">
+          <label className="nut-inline-form__wide">
+            메모
+            <Input value={value.note} onChange={(event) => setValue({ ...value, note: event.target.value })} />
+          </label>
+          <CheckLabel checked={value.closed} onChange={(closed) => setValue({ ...value, closed })}>
+            잠금 — 이번 반기에 더 들어올 돈 없음
+          </CheckLabel>
+          {line?.closedByParent && <small>상위 항목이 잠겨서 이 항목도 잠근 것으로 봐요.</small>}
+        </div>
+      </details>
+      <EditorActions
+        name={line?.name ?? value.name}
+        description="이 항목으로 기록된 거래는 그대로 남아요."
+        onRemove={line ? () => run(() => incomeApi.remove(line.id), `${line.name}을 예산에서 뺐어요.`) : undefined}
+        onDone={onDone}
+        disabled={!value.name.trim()}
+        onSave={() =>
+          run(
+            () =>
+              incomeApi.save(data.period.id, {
+                id: line?.id,
+                name: value.name.trim(),
+                budget: value.budget,
+                note: value.note || null,
+                closed: value.closed,
+                groupId,
+                ...(isCarry ? { carryAuto: value.carryAuto } : {}),
+              }),
+            "예산을 고쳤어요.",
+          )
+        }
+      />
+    </div>
   );
 }
 

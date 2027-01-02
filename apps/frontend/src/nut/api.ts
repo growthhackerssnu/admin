@@ -189,10 +189,19 @@ export const incomeApi = {
       note?: string | null;
       closed?: boolean;
       carryAuto?: boolean;
+      groupId?: string;
     },
   ) =>
     send("income-lines", input.id ? "PATCH" : "POST", { periodId, ...input }),
+  reorder: (ids: string[]) => send("income-lines", "PATCH", { ids }),
   remove: (id: string) => send("income-lines", "DELETE", { id }),
+};
+
+export const incomeGroupApi = {
+  create: (periodId: string, name: string) => send("income-groups", "POST", { periodId, name }),
+  update: (id: string, input: { name?: string; closed?: boolean }) => send("income-groups", "PATCH", { id, ...input }),
+  reorder: (ids: string[]) => send("income-groups", "PATCH", { ids }),
+  remove: (id: string) => send("income-groups", "DELETE", { id }),
 };
 
 export const placeholderApi = {

@@ -5,6 +5,7 @@ import type { FinanceOverview } from "./types";
 const node = (id: string, name: string, parentId: string | null = null, order = 1) => ({ id, name, kind: "expense", parentId, order });
 const data = {
   budgetTree: [node("mt", "리크루팅 MT 지원비"), node("team", "26-2 정규 프로젝트 팀 지원비"), node("tech", "26-2 정규 프로젝트 기술 지원비"), node("dh", "대외협력팀 지원비")],
+  incomeGroups: [],
   incomeLines: [],
   ledger: [{ id: "1", type: "expense", bucket: "리크루팅 MT 지원비", budgetNodeId: "mt", detail: "리크루팅 MT 장보기" }],
   categoryHints: [
@@ -41,10 +42,15 @@ describe("항목 추천", () => {
       ["프로젝트 지원비", ["p1", "p2"]],
     ]);
   });
-  it("수입은 잔금·프로젝트·벌금·이자·기타 순서, 자동으로 이어진 잔금은 뺀다", () => {
-    const incomeLines = [{ name: "부가세 환급" }, { name: "26-2 잔금", carryAuto: true }, { name: "벌금" }, { name: "26-2 정규 프로젝트", projectGroup: true }];
-    const income = { ...data, incomeLines } as unknown as FinanceOverview;
-    expect(groupedCategories(income, "income")[0].options.map((o) => o.value)).toEqual(["26-2 정규 프로젝트", "벌금", "부가세 환급"]);
+  it("수입도 대분류 순서대로 묶고, 자동으로 이어진 잔금은 뺀다", () => {
+    const incomeGroups = [{ id: "carry", name: "잔금" }, { id: "project", name: "프로젝트 수입" }, { id: "fine", name: "벌금" }];
+    const incomeLines = [{ name: "벌금 총계", groupId: "fine" }, { name: "26-2 잔금", carryAuto: true, groupId: "carry" }, { name: "26-2 정규 프로젝트", groupId: "project" }];
+    const income = { ...data, incomeGroups, incomeLines, ledger: [{ type: "income", bucket: "옛 이자" }] } as unknown as FinanceOverview;
+    expect(groupedCategories(income, "income").map((g) => [g.label, g.options.map((o) => o.value)])).toEqual([
+      ["프로젝트 수입", ["26-2 정규 프로젝트"]],
+      ["벌금", ["벌금 총계"]],
+      ["예산에 없는 수입", ["옛 이자"]],
+    ]);
   });
   it("프로젝트·팀 지원비면 팀도 추천한다", () => {
     const team = (id: string, name: string, scope = "project") => ({ id, name, scope, term: "regular" });

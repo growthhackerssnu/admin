@@ -177,10 +177,16 @@ export function suggestTeams(
     .map((team) => ({ value: team.id, label: team.name }));
 }
 
-/** 항목 칸 목록: 예산안과 같은 순서. 지출은 대분류(고정지출·프로젝트 지원비 …)로 묶는다. */
+/** 항목 칸 목록: 예산안과 같은 순서. 대분류(고정지출·프로젝트 수입 …)로 묶는다. */
 export function groupedCategories(data: FinanceOverview, type: LedgerType): OptionGroup[] {
   const options = categoryOptions(data, type) as Option[];
-  if (type === "income") return [{ label: "", options }];
+  if (type === "income") {
+    const groupOf = new Map(data.incomeLines.map((line) => [line.name, line.groupId]));
+    return [
+      ...data.incomeGroups.map((group) => ({ label: group.name, options: options.filter((o) => groupOf.get(o.value) === group.id) })),
+      { label: "예산에 없는 수입", options: options.filter((o) => !groupOf.has(o.value)) },
+    ].filter((group) => group.options.length);
+  }
   const nodes = new Map(data.budgetTree.map((node) => [node.id, node]));
   const groups = new Map<string, OptionGroup>();
   options.forEach((option) => {

@@ -2087,9 +2087,27 @@ model NutIncomeLine {
   closed    Boolean     @default(false)
   // 잔금 줄: 계획 금액을 지난 반기의 '지금 기준 예상 잔액'에서 가져온다(저장된 budget은 쓰지 않는다). 손으로 고치면 false.
   carryAuto Boolean     @default(false) @map("carry_auto")
+  // 대분류(NutIncomeGroup). 비어 있으면 프로젝트 줄은 프로젝트 수입, 나머지는 마지막 대분류로 본다.
+  groupId   String?     @map("group_id")
 
   @@index([periodId, sortOrder])
   @@map("income_lines")
+  @@schema("nut")
+}
+
+// 수입 계획의 대분류(잔금·프로젝트 수입·벌금 …). 지출 예산의 대분류처럼 더하고·잠그고·순서를 바꾼다.
+model NutIncomeGroup {
+  id        String  @id
+  periodId  String  @map("period_id")
+  name      String
+  sortOrder Int     @map("sort_order")
+  // 잠그면 아래 줄도 모두 잠근 것으로 본다.
+  closed    Boolean @default(false)
+  // project: 계약에서 자동으로 생긴 줄이 들어가는 곳(지울 수 없다), carry: 잔금 줄이 들어가는 곳.
+  kind      String?
+
+  @@index([periodId, sortOrder])
+  @@map("income_groups")
   @@schema("nut")
 }
 

@@ -104,8 +104,11 @@ export interface IncomeLine {
   sortOrder: number;
   note?: string;
   taxClass: TaxClass;
-  // 이번 반기에 더 들어올 돈 없음.
+  // 대분류(IncomeGroup) id.
+  groupId: string | null;
+  // 이번 반기에 더 들어올 돈 없음. closedByParent는 대분류가 잠겨서 잠근 것으로 보는지.
   closed: boolean;
+  closedByParent: boolean;
   // 프로젝트 줄: 계획 금액은 이 반기에 들어올 계약 합계다(서버가 계산, 손으로 고치지 않는다).
   byContract: boolean;
   contracts?: Array<{
@@ -119,6 +122,15 @@ export interface IncomeLine {
   carryAuto?: boolean;
   // 프로젝트 수입 줄('26-2 정규 프로젝트' 꼴).
   projectGroup?: boolean;
+}
+
+// 수입 계획의 대분류. kind: project(계약에서 생긴 줄이 들어가는 곳, 뺄 수 없다), carry(잔금).
+export interface IncomeGroup {
+  id: string;
+  name: string;
+  sortOrder: number;
+  closed: boolean;
+  kind?: string;
 }
 
 // 수입 계획의 더미 프로젝트(아직 이을 계약이 없을 때 숫자만).
@@ -424,6 +436,7 @@ export interface FinanceOverview {
   parameters: BudgetParameter[];
   derivedParameters: DerivedParameter[];
   budgetLines: BudgetLine[];
+  incomeGroups: IncomeGroup[];
   incomeLines: IncomeLine[];
   incomePlaceholders?: IncomePlaceholder[];
   monthlyFlows: MonthlyFlow[];
