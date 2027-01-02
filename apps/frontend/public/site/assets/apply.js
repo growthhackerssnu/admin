@@ -150,22 +150,37 @@
     var code = el("input", { id: "ap-code", type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", pattern: "[0-9]{6}" });
     var error = el("p", { class: "ap-error", role: "alert", text: message || "" });
     var send = el("button", { class: "ap-button", type: "submit", text: "인증 코드 받기" });
+    var sent = el("p", { class: "ap-hint", role: "status" });
+    var other = el("button", { class: "ap-link", type: "button", text: "다른 이메일 쓰기", onclick: function () {
+      codeBox.hidden = true; emailBox.hidden = false; error.textContent = ""; email.value = code.value = ""; email.focus();
+    } });
+    var resend = el("button", { class: "ap-link", type: "button", text: "코드 다시 받기", onclick: function () { sendCode(true); } });
     var codeBox = el("form", { hidden: true, novalidate: true }, [
-      el("label", { class: "ap-label", for: "ap-code", text: DEMO ? "데모: 아무 숫자 6자리나 입력하세요(메일은 가지 않아요)" : "메일로 받은 6자리 코드" }), code,
+      el("label", { class: "ap-label", for: "ap-code", text: DEMO ? "데모: 아무 숫자 6자리나 입력하세요(메일은 가지 않아요)" : "메일로 받은 6자리 코드" }), sent, code,
       el("button", { class: "ap-button", type: "submit", text: "확인" }),
-      el("button", { class: "ap-link", type: "button", text: "다른 이메일 쓰기 · 코드 다시 받기", onclick: function () { codeBox.hidden = true; emailBox.hidden = false; error.textContent = ""; email.focus(); } }),
+      el("div", { class: "ap-auth-links" }, [other, resend]),
     ]);
     var emailBox = el("form", { novalidate: true }, [el("label", { class: "ap-label", for: "ap-email", text: "이메일" }), el("p", { id: "ap-email-hint", class: "ap-hint", text: "같은 이메일로 다시 인증하면 쓰던 지원서를 이어서 쓸 수 있어요." }), email, send]);
     emailBox.addEventListener("submit", function (event) {
       event.preventDefault();
       error.textContent = "";
       if (!email.value.trim() || !email.checkValidity()) { error.textContent = "이메일 주소를 확인해 주세요."; email.focus(); return; }
-      send.disabled = true;
-      request("POST", "/code", { json: { email: email.value } })
-        .then(function () { emailBox.hidden = true; codeBox.hidden = false; code.value = ""; code.focus(); })
-        .catch(function (e) { error.textContent = e.fields && e.fields.email ? e.fields.email : e.message; })
-        .then(function () { send.disabled = false; });
+      sendCode(false);
     });
+    /** 처음 받기와 다시 받기. 다시 받기는 이 화면에 머문 채 같은 주소로 새 코드를 보낸다. */
+    function sendCode(again) {
+      error.textContent = sent.textContent = "";
+      send.disabled = other.disabled = resend.disabled = true;
+      request("POST", "/code", { json: { email: email.value } })
+        .then(function () {
+          emailBox.hidden = true; codeBox.hidden = false; code.value = ""; code.focus();
+          sent.textContent = DEMO
+            ? "데모: " + email.value.trim() + (again ? "로 코드를 다시 보내는 단계예요." : "로 코드를 보내는 단계예요.") + " 실제로는 보내지 않아요."
+            : email.value.trim() + (again ? "로 코드를 다시 보냈어요. 새 코드를 입력해 주세요." : "로 코드를 보냈어요.");
+        })
+        .catch(function (e) { error.textContent = e.fields && e.fields.email ? e.fields.email : e.message; })
+        .then(function () { send.disabled = other.disabled = resend.disabled = false; });
+    }
     var checking = false;
     function check(event) {
       if (event) event.preventDefault();
@@ -290,7 +305,7 @@
     var next = el("button", { class: "ap-button", type: "submit", text: "다음", disabled: !chosen });
     var step = el("form", { novalidate: true }, [
       el("h3", { id: "ap-track-title", tabindex: "-1", text: "전형을 골라 주세요" }),
-      el("p", { text: "리크루팅 퀘스트는 DA(Data Analyst)/DS(Data Scientist) 두 전형으로 구분되며, 하나를 선택해서 지원해주시면 됩니다." }),
+      el("p", { text: "퀘스트는 DA(Data Analyst)와 DS(Data Scientist) 두 전형으로 구분되며, 하나를 선택해서 지원해주시면 됩니다." }),
       el("div", { class: "ap-tracks", role: "radiogroup", "aria-labelledby": "ap-track-title" }, spec.tracks.map(function (track) {
         var input = el("input", { type: "radio", name: "track", value: track.id });
         input.checked = chosen === track.id;

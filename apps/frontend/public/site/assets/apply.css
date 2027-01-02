@@ -46,6 +46,7 @@
 #apply .ap-link:disabled { color: #888; cursor: default; }
 
 #apply .ap-auth { max-width: 420px; }
+#apply .ap-auth-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; }
 #apply .ap-auth .ap-button { width: 100%; margin-top: 8px; }
 #apply #ap-code { font-size: 22px; letter-spacing: 0.3em; }
 
