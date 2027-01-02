@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { fileProblem, formPeriod, renderApplication, submitProblems, type Draft } from "./recruitForm";
-import { slotsFor } from "./recruitFormSpec";
+import { deadlineText, fileProblem, formPeriod, renderApplication, submitProblems, type Draft } from "./recruitForm";
+import { FORM_PERIOD, slotsFor } from "./recruitFormSpec";
 import { gradable } from "./recruitAi";
 
 const draft = (patch: Partial<Draft> = {}) =>
@@ -45,6 +45,8 @@ describe("온라인 지원서", () => {
     expect(submitProblems(draft({ motivation: "가 ".repeat(100) }), files, now)).toEqual({});
     expect(submitProblems(draft({ motivation: "😀".repeat(200) }), files, now)).toEqual({});
     expect(submitProblems(draft({ motivation: "가".repeat(201) }), files, now).motivation).toContain("201자");
+    // 추가 사항은 분량 제한이 없다
+    expect(submitProblems(draft({ courses: "가".repeat(20_000) }), files, now)).toEqual({});
   });
 
   it("빠진 칸과 잘못된 값을 칸마다 알린다", () => {
@@ -70,12 +72,12 @@ describe("온라인 지원서", () => {
     expect(keys({ source: "기타", sourceOther: " " })).toEqual(["source"]);
     expect(keys({ source: "기타", sourceOther: "가".repeat(101) })).toEqual(["source"]);
     expect(keys({ source: "기타", sourceOther: "교수님 추천" })).toEqual([]);
-    expect(keys({ interviewUnavailable: "day1 10:00,day1 21:40" })).toEqual([]);
-    for (const bad of ["day1 09:00", "day9 10:00", "10:00", "day1 10:10"]) expect(keys({ interviewUnavailable: bad })).toEqual(["interviewUnavailable"]);
-    const text = renderApplication("a@snu.ac.kr", draft({ source: "기타", sourceOther: "교수님 추천", interviewUnavailable: "day1 10:00,day1 21:40" }));
+    expect(keys({ interviewUnavailable: "day1 10:00,day2 21:40,day3 18:00" })).toEqual([]);
+    for (const bad of ["day1 9:00", "day3 17:40", "day9 18:00", "10:00", "day1 10:10"]) expect(keys({ interviewUnavailable: bad })).toEqual(["interviewUnavailable"]);
+    const text = renderApplication("a@snu.ac.kr", draft({ source: "기타", sourceOther: "교수님 추천", interviewUnavailable: "day1 10:00,day1 21:40,day3 18:20" }));
     expect(text).toContain("알게 된 경로: 기타 - 교수님 추천");
-    expect(text).toMatch(/면접 불가능 시간: .+ 10:00~10:20, .+ 21:40~22:00/);
-    expect(renderApplication("a@snu.ac.kr", draft())).toContain("면접 불가능 시간: 없음(모두 가능)");
+    expect(text).toContain("면접 불가능 시간:\n3월 6일 토요일 10:00~10:20, 21:40~22:00\n3월 8일 월요일 18:20~18:40\n유의 사항");
+    expect(renderApplication("a@snu.ac.kr", draft())).toContain("면접 불가능 시간:\n없음(모두 가능)");
   });
 
   it("깨진 파일은 받지 않는다", () => {
@@ -91,6 +93,15 @@ describe("온라인 지원서", () => {
   it("기간을 정하기 전에는 운영에서 열리지 않고, 미리보기는 테스트 기수로 간다", () => {
     expect(formPeriod(now, false).open).toBe(false);
     expect(formPeriod(now, true)).toMatchObject({ open: true, cohort: 999 });
+  });
+
+  it("3월 3일 23:59까지 받고 그 뒤에는 닫힌다", () => {
+    const period = { ...FORM_PERIOD, opensAt: "2027-02-01T00:00:00+09:00" };
+    const open = (at: string) => formPeriod(new Date(at), false, period).open;
+    expect(open("2027-01-31T23:59:59+09:00")).toBe(false);
+    expect(open("2027-03-03T23:59:30+09:00")).toBe(true);
+    expect(open("2027-03-04T00:00:00+09:00")).toBe(false);
+    expect(deadlineText(FORM_PERIOD.closesAt!)).toBe("3월 3일 (수) 23:59");
   });
 
   it("사본에 이메일과 답이 모두 들어간다", () => {

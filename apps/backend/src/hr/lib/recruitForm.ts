@@ -6,7 +6,7 @@ import { ApiError } from "./errors";
 import { getStorageAdminClient } from "./profileImage";
 import { parseInput } from "./questDrafts";
 import { RECRUIT_BUCKET, TRACKS, type RecruitAttachment, type Track } from "./recruit";
-import { ALL_FIELDS, ESSAY_FIELDS, EXTRA_FIELDS, FORM_PERIOD, FORM_SLOTS, INTERVIEW_DAYS, INTERVIEW_HOURS, INTERVIEW_PARTS, MAX_FILE_BYTES, PROFILE_FIELDS, QUEST_MATERIALS_URL, SECOND_PAGE, slotsFor, SOURCE_OTHER, SOURCE_OTHER_MAX, TEST_COHORT, TRACK_LABELS } from "./recruitFormSpec";
+import { ALL_FIELDS, ESSAY_FIELDS, EXTRA_FIELDS, FORM_PERIOD, FORM_SLOTS, INTERVIEW_DAYS, INTERVIEW_PARTS, MAX_FILE_BYTES, PROFILE_FIELDS, QUEST_MATERIALS_URL, SECOND_PAGE, slotsFor, SOURCE_OTHER, SOURCE_OTHER_MAX, TEST_COHORT, TRACK_LABELS } from "./recruitFormSpec";
 import { sendApplicantMail } from "./recruitMail";
 
 // 온라인 지원서(ghsnu.com/site/APPLY). 로그인 대신 이메일로 받은 6자리 코드로 본인을 확인하고, 그 주소의 지원서 하나만 연다.
@@ -28,8 +28,8 @@ const length = (s: string) => [...s].length;
 // --- 기간 ---
 
 const isPreview = () => process.env.PREVIEW_REVISION === "1" || process.env.NODE_ENV === "development";
-export function formPeriod(now = new Date(), preview = isPreview()) {
-  const { cohort, opensAt, closesAt } = FORM_PERIOD;
+export function formPeriod(now = new Date(), preview = isPreview(), period = FORM_PERIOD) {
+  const { cohort, opensAt, closesAt } = period;
   if (preview) return { cohort: TEST_COHORT, label: cohort, open: true, preview, opensAt, closesAt };
   const open = !!opensAt && !!closesAt && now >= new Date(opensAt) && now < new Date(closesAt);
   return { cohort, label: cohort, open, preview, opensAt, closesAt };
@@ -162,7 +162,7 @@ const DraftInput = z.object({
     /** 면접 불가능 시간 "day1 10:00,day1 10:20" — 20분 칸의 시작 시각 */
     interviewUnavailable: z.string().max(10_000).optional(),
     noticeConfirmed: z.literal("yes").optional(),
-    ...Object.fromEntries(ALL_FIELDS.map((f) => [f.id, z.string().max(10_000).optional()])),
+    ...Object.fromEntries(ALL_FIELDS.map((f) => [f.id, z.string().max(f.max ? 10_000 : 100_000).optional()])),
   }),
 });
 
@@ -308,7 +308,7 @@ export function submitProblems(draft: Draft, slots: string[], now = new Date()):
   for (const field of ALL_FIELDS) {
     const value = draft[field.id] ?? "";
     if (field.required && !value.trim()) problems[field.id] = "입력해 주세요.";
-    else if (length(value) > field.max) problems[field.id] = `${field.max}자까지 쓸 수 있어요. 지금 ${length(value)}자예요.`;
+    else if (field.max && length(value) > field.max) problems[field.id] = `${field.max}자까지 쓸 수 있어요. 지금 ${length(value)}자예요.`;
     else if (value && field.options && !field.options.includes(value)) problems[field.id] = "목록에서 골라 주세요.";
     else if (value && field.type === "number" && !/^\d+$/.test(value.trim())) problems[field.id] = "숫자로 입력해 주세요.";
   }
@@ -333,17 +333,30 @@ export function submitProblems(draft: Draft, slots: string[], now = new Date()):
   return problems;
 }
 
-/** 저장하는 값 → 읽는 글. "day1 10:40" → "면접일 10:40~11:00" */
-const INTERVIEW_TIMES = new Map<string, string>(
-  INTERVIEW_DAYS.flatMap((day) =>
-    INTERVIEW_HOURS.flatMap((hour) => INTERVIEW_PARTS.map((p) => [`${day.id} ${hour}:${p.start}`, `${day.label} ${hour}:${p.start}~${p.end === "60" ? `${hour + 1}:00` : `${hour}:${p.end}`}`] as const)),
+/** 면접일마다 { 저장하는 값 → 읽는 글 }. "day1 10:40" → "10:40~11:00" */
+const INTERVIEW_GRID = INTERVIEW_DAYS.map((day) => ({
+  label: day.label,
+  times: day.hours.flatMap((hour) =>
+    INTERVIEW_PARTS.map((p) => ({ key: `${day.id} ${hour}:${p.start}`, text: `${hour}:${p.start}~${p.end === "60" ? `${hour + 1}:00` : `${hour}:${p.end}`}` })),
   ),
-);
+}));
+const INTERVIEW_TIMES = new Set(INTERVIEW_GRID.flatMap((day) => day.times.map((t) => t.key)));
+/** 고른 시간이 있는 날마다 한 줄 */
 function unavailableText(value: string | undefined) {
   const picked = new Set((value ?? "").split(","));
-  return [...INTERVIEW_TIMES].filter(([key]) => picked.has(key)).map(([, text]) => text).join(", ") || "없음(모두 가능)";
+  const lines = INTERVIEW_GRID.flatMap((day) => {
+    const times = day.times.filter((t) => picked.has(t.key)).map((t) => t.text);
+    return times.length ? [`${day.label} ${times.join(", ")}`] : [];
+  });
+  return lines.length ? lines : ["없음(모두 가능)"];
 }
 
+/** "3월 3일 (수) 23:59" — 화면 apply.js의 deadline과 같은 모양 */
+export function deadlineText(iso: string) {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600_000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${"일월화수목금토"[d.getUTCDay()]}) ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+}
 const seoul = (d: Date) => d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "long", timeStyle: "short" });
 
 /** 지원자 검토에 보일 글이자 확인 메일에 넣을 사본 */
@@ -362,7 +375,8 @@ export function renderApplication(email: string, draft: Draft) {
     "[추가 질문]",
     `${SECOND_PAGE.source.label}: ${draft.source === SOURCE_OTHER ? `${SOURCE_OTHER} - ${answer("sourceOther")}` : answer("source")}`,
     `대면 면접 확인: ${draft.interviewInPerson === "yes" ? "확인함" : "-"}`,
-    `면접 불가능 시간: ${unavailableText(draft.interviewUnavailable)}`,
+    "면접 불가능 시간:",
+    ...unavailableText(draft.interviewUnavailable),
     `유의 사항 확인: ${draft.noticeConfirmed === "yes" ? "확인함" : "-"}`,
   ]
     .join("\n")
@@ -466,7 +480,7 @@ async function sendReceipt(formId: string) {
       "받은 파일:",
       ...snapshot.files.map((f) => `- ${FORM_SLOTS.find((s) => s.id === f.slot)?.label ?? f.slot}: ${f.name} (${Math.max(1, Math.round(f.size / 1024)).toLocaleString("ko-KR")}KB)`),
       "",
-      `${closesAt ? `${seoul(new Date(closesAt))} 마감 전까지는` : "마감 전까지는"} 같은 이메일로 인증해 고치고 다시 제출할 수 있습니다. 마지막으로 제출한 내용이 심사됩니다.`,
+      `${closesAt ? `${deadlineText(closesAt)} 마감 전까지는` : "마감 전까지는"} 같은 이메일로 인증해 고치고 다시 제출할 수 있습니다. 마지막으로 제출한 내용이 심사됩니다.`,
       "문의: 카카오톡 플러스친구 @ghsnu",
       "",
       "──────── 제출한 내용 ────────",

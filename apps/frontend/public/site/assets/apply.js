@@ -43,6 +43,12 @@
     return new Date(iso).toLocaleString("ko-KR", withDate ? { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" } : { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" });
   }
 
+  /** "3월 3일 (수) 23:59" */
+  function deadline(iso) {
+    var d = new Date(new Date(iso).getTime() + 9 * 3600000);
+    return d.getUTCMonth() + 1 + "월 " + d.getUTCDate() + "일 (" + "일월화수목금토"[d.getUTCDay()] + ") " + ("0" + d.getUTCHours()).slice(-2) + ":" + ("0" + d.getUTCMinutes()).slice(-2);
+  }
+
   function request(method, path, options) {
     options = options || {};
     if (DEMO) return window.applyDemo(method, path, options);
@@ -224,7 +230,7 @@
     var id = "ap-" + field.id, input;
     var value = draft[field.id] || "";
     var props = { id: id, "aria-describedby": (field.hint ? id + "-hint " : "") + id + "-error" };
-    if (field.type === "textarea") input = el("textarea", Object.assign(props, { rows: field.max > 200 ? 9 : 5 }));
+    if (field.type === "textarea") input = el("textarea", Object.assign(props, { rows: !field.max || field.max > 200 ? 9 : 5 }));
     else if (field.type === "select")
       input = el("select", props, [el("option", { value: "", text: "" })].concat(field.options.map(function (o) { return el("option", { value: o, text: o }); })));
     else input = el("input", Object.assign(props, { type: field.type === "number" ? "text" : field.type, inputmode: field.type === "number" ? "numeric" : null, maxlength: field.type === "date" || field.type === "tel" ? null : field.max, autocomplete: { name: "name", phone: "tel", birthdate: "bday" }[field.id] || "off" }));
@@ -233,8 +239,8 @@
     function recount() {
       if (!counter) return;
       var n = count(input.value);
-      counter.textContent = n.toLocaleString() + " / " + field.max.toLocaleString() + "자";
-      counter.classList.toggle("is-over", n > field.max);
+      counter.textContent = n.toLocaleString() + (field.max ? " / " + field.max.toLocaleString() : "") + "자";
+      counter.classList.toggle("is-over", !!field.max && n > field.max);
     }
     recount();
     input.addEventListener("input", function () { if (field.type === "tel") formatPhone(input); draft[field.id] = input.value; recount(); problem(field.id, ""); changed(); });
@@ -409,14 +415,15 @@
   /** 불가능 시간 표(면접일마다 하나). "day1 10:00,day1 10:20"처럼 20분 칸의 시작 시각을 이어 저장한다. */
   function drawTimes(question) {
     var picked = (draft.interviewUnavailable || "").split(",").filter(Boolean);
+    var words = question.label.split(question.emphasis);
     return el("div", { class: "ap-times", "data-field": "interviewUnavailable" }, question.days.map(function (day) {
       var title = "ap-times-" + day.id;
       return el("div", {}, [
-        el("p", { id: title, class: "ap-label" }, [day.label + " " + question.label, el("span", { class: "ap-optional", text: "선택" })]),
+        el("p", { id: title, class: "ap-label" }, [day.label + " " + words[0], el("span", { class: "ap-no", text: question.emphasis }), words[1], el("span", { class: "ap-optional", text: "선택" })]),
         el("p", { class: "ap-hint", text: question.hint }),
         el("table", { "aria-labelledby": title }, [
           el("thead", {}, [el("tr", {}, [el("td", {})].concat(question.parts.map(function (part) { return el("th", { scope: "col", text: part.label }); })))]),
-          el("tbody", {}, question.hours.map(function (hour) {
+          el("tbody", {}, day.hours.map(function (hour) {
             return el("tr", {}, [el("th", { scope: "row", text: hour + "시" })].concat(question.parts.map(function (part) {
               var key = day.id + " " + hour + ":" + part.start;
               var input = el("input", { type: "checkbox", "aria-label": day.label + " " + hour + "시 " + part.label + " 불가능" });
@@ -437,7 +444,7 @@
   }
   function drawSecondPage() {
     var page = spec.secondPage;
-    var due = spec.closesAt ? "(~" + when(spec.closesAt, true) + ")" : "";
+    var due = spec.closesAt ? "(~" + deadline(spec.closesAt) + ")" : "";
     return [
       el("p", { id: "ap-page-2-title", class: "ap-sub", tabindex: "-1", text: "2 / 2 페이지" }),
       section("6. 지원 경로", [drawSource(page.source)]),
@@ -618,7 +625,7 @@
     $("ap-title").textContent = "Growth Hackers " + spec.cohort + "기 지원서";
     $("ap-preview").hidden = !spec.preview;
     if (DEMO) $("ap-preview").textContent = "데모예요. 입력한 내용과 파일은 서버로 보내지 않고 이 탭에만 있다가 탭을 닫으면 사라져요. 메일도 가지 않아요.";
-    if (spec.closesAt) { $("ap-deadline").textContent = when(spec.closesAt, true) + " 마감"; $("ap-deadline").hidden = false; }
+    if (spec.closesAt) { $("ap-deadline").textContent = deadline(spec.closesAt) + " 마감"; $("ap-deadline").hidden = false; }
     if (!spec.open) { $("ap-closed").hidden = false; return; }
     function start(message) { $("ap-auth").appendChild(drawAuth(message)); $("ap-auth").hidden = false; }
     if (!token) return start();

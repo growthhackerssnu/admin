@@ -8,8 +8,8 @@ export type FormField = {
   type: "text" | "select" | "date" | "tel" | "number" | "textarea";
   required: boolean;
   options?: string[];
-  /** 공백 포함 글자 수 */
-  max: number;
+  /** 공백 포함 글자 수. 없으면 분량 제한이 없고 화면에는 글자 수만 보인다 */
+  max?: number;
   hint?: string;
 };
 export type FormSlot = { id: string; label: string; track: Track | null; extensions: string[]; hint?: string };
@@ -18,7 +18,7 @@ export const FORM_PERIOD: { cohort: number; opensAt: string | null; closesAt: st
   cohort: 21,
   // 서울 시각 "2027-03-02T00:00:00+09:00" 형식. 둘 다 정하기 전에는 운영에서 열리지 않는다(미리보기·로컬에서만 열린다).
   opensAt: null,
-  closesAt: null,
+  closesAt: "2027-03-03T23:59:59+09:00",
 };
 // 미리보기에서 낸 지원서는 실제 기수와 섞이지 않게 이 기수로 들어간다.
 export const TEST_COHORT = 999;
@@ -43,7 +43,6 @@ export const EXTRA_FIELDS: FormField[] = [
     label: "학교에서 혹은 개인적으로 수강한 Data Science(통계, 머신러닝, 딥러닝 등) / Business 관련 과목이 있다면 과목명과 수강 일시를 적어주세요.",
     type: "textarea",
     required: false,
-    max: 3000,
   },
   {
     id: "experience",
@@ -51,7 +50,6 @@ export const EXTRA_FIELDS: FormField[] = [
       "Growth Hackers의 주요 역량은 데이터를 분석/해석함으로써 비즈니스적인 관점에서 문제를 정의하고 해결하는 것입니다. 학회 활동에 도움이 될 수 있는 비즈니스 데이터 분석과 관련된 경험이 있다면 자유롭게 작성해 주세요. 예를 들어, 컨설팅 RA, 인턴십, 공모전, 비즈니스 문제 해결 경험 등이 포함될 수 있습니다.",
     type: "textarea",
     required: false,
-    max: 3000,
     hint: "작성 예시) 00공모전 – 00 주제에 대한 분석 진행",
   },
   {
@@ -60,7 +58,6 @@ export const EXTRA_FIELDS: FormField[] = [
       "예정된 학회 기간 중 참여하지 못하는 날이 있다면 사유와 함께 적어주시기 바랍니다. 학회 활동 시간에 중대한 사유가 아닌 불참 및 지각의 경우, 벌금 및 벌점이 부과됩니다.",
     type: "textarea",
     required: false,
-    max: 3000,
   },
 ];
 
@@ -87,9 +84,13 @@ export const ESSAY_FIELDS: FormField[] = [
 // 2페이지의 추가 질문
 export const SOURCE_OTHER = "기타";
 export const SOURCE_OTHER_MAX = 100;
-// 면접일. 날마다 한 줄이고 label은 "3월 6일 토요일"처럼 쓴다. 21기 날짜가 정해지면 지원을 열기 전에 고친다. id는 저장된 답에 쓰이니 연 뒤에는 바꾸지 않는다.
-export const INTERVIEW_DAYS: { id: string; label: string }[] = [{ id: "day1", label: "면접일(날짜 추후 공지)" }];
-export const INTERVIEW_HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+// 면접일. 날마다 표가 하나 나오고 hours가 그 표의 줄이다. id는 저장된 답에 쓰이니 지원을 연 뒤에는 바꾸지 않는다.
+const WEEKEND_HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+export const INTERVIEW_DAYS: { id: string; label: string; hours: number[] }[] = [
+  { id: "day1", label: "3월 6일 토요일", hours: WEEKEND_HOURS },
+  { id: "day2", label: "3월 7일 일요일", hours: WEEKEND_HOURS },
+  { id: "day3", label: "3월 8일 월요일", hours: [18, 19, 20, 21] },
+];
 export const INTERVIEW_PARTS = [
   { start: "00", end: "20", label: "0분~20분" },
   { start: "20", end: "40", label: "20분~40분" },
@@ -104,7 +105,7 @@ export const SECOND_PAGE = {
     otherHint: "어떤 경로인지 적어 주세요.",
   },
   interviewInPerson: { label: `${FORM_PERIOD.cohort}기 면접의 경우, 대면으로 면접을 진행합니다.`, confirm: "확인했습니다." },
-  interviewUnavailable: { label: "면접 '불가능' 시간 모두 체크해주세요", hint: "모두 가능하면 비워 두세요.", days: INTERVIEW_DAYS, hours: INTERVIEW_HOURS, parts: INTERVIEW_PARTS },
+  interviewUnavailable: { label: "면접 '불가능' 시간 모두 체크해주세요", emphasis: "'불가능'", hint: "모두 가능하면 비워 두세요.", days: INTERVIEW_DAYS, parts: INTERVIEW_PARTS },
   // {due}에는 마감이 정해졌을 때 "(~3월 2일 오후 11:59)"이 들어간다
   noticeConfirmed: {
     paragraphs: [

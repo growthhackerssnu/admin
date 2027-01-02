@@ -73,6 +73,8 @@
 #apply .ap-lines { white-space: pre-line; }
 #apply .ap-other { margin: 12px 0 0 30px; }
 #apply .ap-times { margin-top: 28px; }
+#apply .ap-times > div + div:not(.ap-meta) { margin-top: 44px; }
+#apply .ap-no { color: #c62828; }
 #apply .ap-times table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 #apply .ap-times th, #apply .ap-times td { padding: 0; border-bottom: 1px solid #ddd; text-align: center; font-size: 16px; font-weight: 400; color: #222; }
 #apply .ap-times thead th { padding: 8px 0; font-size: 14px; color: #6e6e6e; }

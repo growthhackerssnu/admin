@@ -9,7 +9,7 @@
     "open": true,
     "preview": true,
     "opensAt": null,
-    "closesAt": null,
+    "closesAt": "2027-03-03T23:59:59+09:00",
     "tracks": [
       {
         "id": "DA",
@@ -95,23 +95,20 @@
         "id": "courses",
         "label": "학교에서 혹은 개인적으로 수강한 Data Science(통계, 머신러닝, 딥러닝 등) / Business 관련 과목이 있다면 과목명과 수강 일시를 적어주세요.",
         "type": "textarea",
-        "required": false,
-        "max": 3000
+        "required": false
       },
       {
         "id": "experience",
         "label": "Growth Hackers의 주요 역량은 데이터를 분석/해석함으로써 비즈니스적인 관점에서 문제를 정의하고 해결하는 것입니다. 학회 활동에 도움이 될 수 있는 비즈니스 데이터 분석과 관련된 경험이 있다면 자유롭게 작성해 주세요. 예를 들어, 컨설팅 RA, 인턴십, 공모전, 비즈니스 문제 해결 경험 등이 포함될 수 있습니다.",
         "type": "textarea",
         "required": false,
-        "max": 3000,
         "hint": "작성 예시) 00공모전 – 00 주제에 대한 분석 진행"
       },
       {
         "id": "absences",
         "label": "예정된 학회 기간 중 참여하지 못하는 날이 있다면 사유와 함께 적어주시기 바랍니다. 학회 활동 시간에 중대한 사유가 아닌 불참 및 지각의 경우, 벌금 및 벌점이 부과됩니다.",
         "type": "textarea",
-        "required": false,
-        "max": 3000
+        "required": false
       }
     ],
     "essays": [
@@ -159,26 +156,55 @@
       },
       "interviewUnavailable": {
         "label": "면접 '불가능' 시간 모두 체크해주세요",
+        "emphasis": "'불가능'",
         "hint": "모두 가능하면 비워 두세요.",
         "days": [
           {
             "id": "day1",
-            "label": "면접일(날짜 추후 공지)"
+            "label": "3월 6일 토요일",
+            "hours": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21
+            ]
+          },
+          {
+            "id": "day2",
+            "label": "3월 7일 일요일",
+            "hours": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21
+            ]
+          },
+          {
+            "id": "day3",
+            "label": "3월 8일 월요일",
+            "hours": [
+              18,
+              19,
+              20,
+              21
+            ]
           }
-        ],
-        "hours": [
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16,
-          17,
-          18,
-          19,
-          20,
-          21
         ],
         "parts": [
           {
@@ -293,7 +319,7 @@
     SPEC.profile.concat(SPEC.extra, SPEC.essays).forEach(function (field) {
       var value = draft[field.id] || "", n = Array.from(value).length;
       if (field.required && !value.trim()) out[field.id] = "입력해 주세요.";
-      else if (n > field.max) out[field.id] = field.max + "자까지 쓸 수 있어요. 지금 " + n + "자예요.";
+      else if (field.max && n > field.max) out[field.id] = field.max + "자까지 쓸 수 있어요. 지금 " + n + "자예요.";
       else if (value && field.options && field.options.indexOf(value) < 0) out[field.id] = "목록에서 골라 주세요.";
       else if (value && field.type === "number" && !/^\d+$/.test(value.trim())) out[field.id] = "숫자로 입력해 주세요.";
     });
@@ -311,7 +337,7 @@
     else if (draft.source === second.source.other && Array.from(other).length > second.source.otherMax) out.source = second.source.otherMax + "자까지 쓸 수 있어요. 지금 " + Array.from(other).length + "자예요.";
     if (draft.interviewInPerson !== "yes") out.interviewInPerson = "확인해 주세요.";
     if ((draft.interviewUnavailable || "").split(",").some(function (t) {
-      return t && !times.days.some(function (d) { return times.hours.some(function (h) { return times.parts.some(function (p) { return t === d.id + " " + h + ":" + p.start; }); }); });
+      return t && !times.days.some(function (d) { return d.hours.some(function (h) { return times.parts.some(function (p) { return t === d.id + " " + h + ":" + p.start; }); }); });
     })) out.interviewUnavailable = "시간을 다시 골라 주세요.";
     if (draft.noticeConfirmed !== "yes") out.noticeConfirmed = "확인해 주세요.";
     return out;
