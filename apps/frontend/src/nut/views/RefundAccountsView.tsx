@@ -144,7 +144,7 @@ export default function RefundAccountsView() {
                 )}
               </summary>
               <div className="nut-panel nut-accounts__table-wrap">
-                <table className="nut-accounts__table">
+                <table className="nut-accounts__table nut-accounts__table--people">
                   <thead>
                     <tr>
                       <th scope="col">이름</th>
