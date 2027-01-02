@@ -10,7 +10,7 @@
 .slk-muted { color: var(--ds-gray-700); font-size: var(--ds-type-body-2); }
 
 /* 시작하기: 카드 없이 두 줄 */
-.slk-setup { width: 100%; max-width: 640px; }
+.slk-setup { width: 100%; }
 .slk-steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .slk-steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 64px; padding: var(--ds-space-3) 0; border-top: 1px solid var(--ds-gray-200); }
 .slk-steps li:first-child { border-top: 0; }
