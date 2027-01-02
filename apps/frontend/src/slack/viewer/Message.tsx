@@ -316,6 +316,7 @@ export const MessageView = memo(function MessageView({
   focused,
   onOpenThread,
   onOpenBroadcastThread,
+  newerReplies,
   inThread,
 }: {
   data: ExportData;
@@ -325,7 +326,9 @@ export const MessageView = memo(function MessageView({
   focused?: boolean;
   onOpenThread?: (message: SlackMessage) => void;
   /** 채널에도 보낸 스레드 답글의 "스레드에 답글" 줄을 눌렀을 때(부모 ts) */
-  onOpenBroadcastThread?: (threadTs: string) => void;
+  onOpenBroadcastThread?: (threadTs: string, focusTs: string) => void;
+  /** 채널에도 보낸 답글 뒤로 스레드에 댓글이 더 달렸으면 "최신 댓글 보기"를 보인다 */
+  newerReplies?: boolean;
   /** 스레드 패널 안이면 "채널에도 보냄" 표시 */
   inThread?: boolean;
 }) {
@@ -348,7 +351,7 @@ export const MessageView = memo(function MessageView({
             type="button"
             className="slk-broadcast"
             onClick={() =>
-              message.thread_ts && onOpenBroadcastThread?.(message.thread_ts)
+              message.thread_ts && onOpenBroadcastThread?.(message.thread_ts, message.ts)
             }
           >
             스레드에 댓글을 달았습니다:{" "}
@@ -390,6 +393,11 @@ export const MessageView = memo(function MessageView({
             ))}
           </div>
         )}
+        {newerReplies && message.thread_ts && (
+          <button type="button" className="slk-newer" onClick={() => onOpenBroadcastThread?.(message.thread_ts!, message.ts)}>
+            최신 댓글 보기
+          </button>
+        )}
         {!!message.replies?.length && onOpenThread && (
           <RepliesBar
             data={data}
@@ -401,6 +409,13 @@ export const MessageView = memo(function MessageView({
     </div>
   );
 });
+
+/** 채널에도 보낸 답글보다 뒤에 달린 댓글이 스레드에 있는지. 부모를 읽어 두지 않았으면 백업 때 받은 부모 정보로 본다. */
+export function hasNewerReplies(message: SlackMessage, parent: SlackMessage | undefined) {
+  if (message.subtype !== "thread_broadcast") return false;
+  const latest = parent?.replies?.at(-1)?.ts ?? parent?.latest_reply ?? message.root?.latest_reply;
+  return !!latest && Number(latest) > Number(message.ts);
+}
 
 /** 같은 사람이 5분 안에 이어 쓴 메시지는 이름·사진 없이 붙인다. */
 export const isCompact = (

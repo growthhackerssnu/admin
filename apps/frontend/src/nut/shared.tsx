@@ -901,8 +901,9 @@ export function CopyAccount({ account }: { account: string }) {
     const t = setTimeout(() => setCopied(false), 1500);
     return () => clearTimeout(t);
   }, [copied]);
+  const { bank, rest } = splitBank(account);
   const copy = () =>
-    navigator.clipboard.writeText(account).then(
+    navigator.clipboard.writeText(bank ? `${bank.name} ${rest}` : account).then(
       () => {
         setCopied(true);
         toast.success("계좌번호를 복사했어요.");
@@ -910,7 +911,6 @@ export function CopyAccount({ account }: { account: string }) {
       () => toast.error("복사하지 못했어요. 브라우저 권한을 확인해 주세요."),
     );
   const Icon = copied ? CheckIcon : CopyIcon;
-  const { bank, rest } = splitBank(account);
   return (
     <span className="nut-copy">
       {bank && <img className="nut-bank" src={bank.logo} alt={bank.name} title={bank.name} width={20} height={20} />}

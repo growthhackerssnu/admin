@@ -208,6 +208,8 @@
 .slk-reply-avatars { display: inline-flex; gap: 4px; }
 .slk-reply-count { display: flex; align-items: center; gap: 8px; margin: 8px 16px; color: var(--slk-muted); font-size: 13px; }
 .slk-reply-count::after { content: ""; flex: 1; border-top: 1px solid var(--slk-line); }
+.slk-newer { display: block; padding: 0; border: 0; background: none; color: var(--slk-link); font-size: 13px; line-height: 20px; cursor: pointer; }
+.slk-newer:hover { text-decoration: underline; }
 .slk-broadcast { display: block; max-width: 100%; padding: 0; overflow: hidden; border: 0; background: none; color: var(--slk-muted); font-size: 13px; line-height: 18px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .slk-broadcast span { color: var(--slk-link); }
 

@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import type { SlackConversation, SlackMessage } from "../types";
 import { dayKey, dayLabel, loadMonth, type ExportData } from "./data";
 import { monthKey } from "../exporter";
-import { isCompact, MessageView, useMrkdwnContext } from "./Message";
+import { hasNewerReplies, isCompact, MessageView, useMrkdwnContext } from "./Message";
 
 export type Target = { conversationId: string; ts: string; nonce: number };
 
@@ -16,7 +16,7 @@ export function MessageList({
   data: ExportData;
   conversation: SlackConversation;
   target?: Target;
-  onOpenThread: (message: SlackMessage) => void;
+  onOpenThread: (message: SlackMessage, focusTs?: string) => void;
 }) {
   const ctx = useMrkdwnContext(data);
   const months = data.manifest.conversations[conversation.id]?.months ?? [];
@@ -132,13 +132,13 @@ export function MessageList({
   const latest = useRef({ loaded, onOpenThread });
   latest.current = { loaded, onOpenThread };
   const openThreadByTs = useCallback(
-    async (threadTs: string) => {
+    async (threadTs: string, focusTs: string) => {
       const parent =
         latest.current.loaded.messages.find((m) => m.ts === threadTs) ??
         (await loadMonth(data.folder, conversation.id, monthKey(threadTs))).find(
           (m) => m.ts === threadTs,
         );
-      if (parent) latest.current.onOpenThread(parent);
+      if (parent) latest.current.onOpenThread(parent, focusTs);
     },
     [data.folder, conversation.id],
   );
@@ -179,6 +179,7 @@ export function MessageList({
               focused={focusTs === message.ts}
               onOpenThread={openThread}
               onOpenBroadcastThread={openThreadByTs}
+              newerReplies={hasNewerReplies(message, message.subtype === "thread_broadcast" ? messages.find((m) => m.ts === message.thread_ts) : undefined)}
             />
           </Fragment>
         );
