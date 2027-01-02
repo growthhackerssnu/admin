@@ -488,7 +488,7 @@
     return [
       el("section", {}, [el("h3", { id: "ap-page-3-title", tabindex: "-1", text: "유의 사항" }), el("p", { id: "ap-not-yet", class: "ap-warn" }), el("div", { id: "ap-empty", class: "ap-empty", hidden: true })].concat(
         notice.paragraphs.map(function (p) { return el("p", { class: "ap-lines" }, [el(p.bold ? "b" : "span", { text: p.text.replace("{due}", due) })]); }),
-        el("p", { class: "ap-once", text: "최종 제출한 뒤에는 내용을 고치거나 다시 제출할 수 없어요." }),
+        el("p", { class: "ap-once", text: "최종 제출한 뒤에는 내용을 고치거나 다시 제출할 수 없습니다." }),
         el("div", { "data-field": "noticeConfirmed" }, confirmBox("noticeConfirmed", notice.confirm)),
       )),
     ];
@@ -517,9 +517,9 @@
     var row = el("div", { class: "ap-file" + (file ? " is-filled" : "") }, [
       el("div", { class: "ap-file-name" }, file ? [file.name + " ", el("span", { class: "ap-sub", text: fileSize(file.size) })] : [el("span", { class: "ap-sub", text: accept + " 파일을 끌어다 놓거나 골라 주세요." })]),
       el("div", { class: "ap-file-actions" }, [
-        file && el("button", { class: "ap-link", type: "button", text: "받아 보기", onclick: function () { download(slot); } }),
-        el("label", { class: "ap-pick" }, [input, file ? "바꾸기" : "파일 고르기"]),
-        file && el("button", { class: "ap-link", type: "button", text: "빼기", onclick: function () { remove(slot); } }),
+        file && el("button", { class: "ap-link", type: "button", text: "다운로드", onclick: function () { download(slot); } }),
+        el("label", { class: "ap-pick" }, [input, file ? "변경" : "파일 고르기"]),
+        file && el("button", { class: "ap-link", type: "button", text: "삭제", onclick: function () { remove(slot); } }),
       ]),
     ]);
     ["dragenter", "dragover"].forEach(function (type) { row.addEventListener(type, function (e) { e.preventDefault(); row.classList.add("is-over"); }); });
@@ -559,7 +559,7 @@
     if (file.size > spec.maxFileBytes) return problem(slot.id, "파일이 너무 커요. " + spec.maxFileBytes / 1048576 + "MB까지 올릴 수 있어요.");
     fileStep(slot, file.name + " 올리는 중…", function () { return request("PUT", "/me/files/" + slot.id + "?name=" + encodeURIComponent(file.name), { body: file }); });
   }
-  function remove(slot) { fileStep(slot, "빼는 중…", function () { return request("DELETE", "/me/files/" + slot.id); }); }
+  function remove(slot) { fileStep(slot, "삭제하는 중…", function () { return request("DELETE", "/me/files/" + slot.id); }); }
   function download(slot) {
     request("GET", "/me/files/" + slot.id)
       .then(function (data) { location.href = data.url; })
