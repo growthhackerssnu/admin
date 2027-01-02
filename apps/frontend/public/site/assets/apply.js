@@ -146,7 +146,7 @@
 
   // ---------- 본인 확인 ----------
   function drawAuth(message) {
-    var email = el("input", { id: "ap-email", type: "email", autocomplete: "email", inputmode: "email", maxlength: "200", required: true });
+    var email = el("input", { id: "ap-email", type: "email", autocomplete: "email", inputmode: "email", maxlength: "200", required: true, "aria-describedby": "ap-email-hint" });
     var code = el("input", { id: "ap-code", type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", pattern: "[0-9]{6}" });
     var error = el("p", { class: "ap-error", role: "alert", text: message || "" });
     var send = el("button", { class: "ap-button", type: "submit", text: "인증 코드 받기" });
@@ -155,7 +155,7 @@
       el("button", { class: "ap-button", type: "submit", text: "확인" }),
       el("button", { class: "ap-link", type: "button", text: "다른 이메일 쓰기 · 코드 다시 받기", onclick: function () { codeBox.hidden = true; emailBox.hidden = false; error.textContent = ""; email.focus(); } }),
     ]);
-    var emailBox = el("form", { novalidate: true }, [el("label", { class: "ap-label", for: "ap-email", text: "이메일" }), email, send]);
+    var emailBox = el("form", { novalidate: true }, [el("label", { class: "ap-label", for: "ap-email", text: "이메일" }), el("p", { id: "ap-email-hint", class: "ap-hint", text: "같은 이메일로 다시 인증하면 쓰던 지원서를 이어서 쓸 수 있어요." }), email, send]);
     emailBox.addEventListener("submit", function (event) {
       event.preventDefault();
       error.textContent = "";

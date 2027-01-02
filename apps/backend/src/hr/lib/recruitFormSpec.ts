@@ -16,6 +16,7 @@ export type FormSlot = { id: string; label: string; track: Track | null; extensi
 
 export const FORM_PERIOD: { cohort: number; opensAt: string | null; closesAt: string | null } = {
   cohort: 21,
+  // 첫 화면 "지원 시 유의사항"(APPLY.html)의 마감·기수·이수 학기는 글로 적혀 있으니 함께 고친다.
   // 서울 시각 "2027-03-02T00:00:00+09:00" 형식. 둘 다 정하기 전에는 운영에서 열리지 않는다(미리보기·로컬에서만 열린다).
   opensAt: "2027-02-04T00:00:00+09:00",
   closesAt: "2027-03-03T23:59:59+09:00",

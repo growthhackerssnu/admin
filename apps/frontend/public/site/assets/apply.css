@@ -11,6 +11,8 @@
 #apply a { color: #01397c; text-decoration: underline; text-underline-offset: 3px; }
 #apply section { padding: 44px 0; border-top: 1px solid #ddd; }
 #apply .ap-sub { color: #6e6e6e; }
+#apply .ap-guide { margin: 0; padding-left: 22px; list-style: decimal; }
+#apply .ap-guide li { margin: 0 0 12px; padding-left: 4px; list-style: inherit; }
 #apply ul.ap-notes { margin: 0; padding: 0; list-style: none; }
 #apply .ap-notes li { position: relative; margin: 0 0 8px; padding-left: 16px; }
 #apply .ap-notes li::before { content: ""; position: absolute; left: 2px; top: 0.72em; width: 4px; height: 4px; border-radius: 50%; background: #888; }
