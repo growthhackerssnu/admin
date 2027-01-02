@@ -2,7 +2,7 @@ import { AppButton as Button } from "@/components/ui/app-button";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { CircleAlertIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, SearchIcon, Check, CircleX } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -49,6 +49,7 @@ import {
 import { summarizeDiff, formatSubmittedAt } from "../lib/editRequestDisplay";
 import { useSession } from "../../lib/useSession";
 import { signOut } from "../../lib/supabase";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 
 type StatusFilter = "all" | EditRequestStatus;
@@ -253,7 +254,7 @@ export function AdminQueue({
           <InputGroup>
             <InputGroupInput
               type="search"
-              placeholder="요청자 이름 검색"
+              placeholder="검색"
               aria-label="요청자 이름 검색"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -271,9 +272,7 @@ export function AdminQueue({
           >
             <span>{selectedIds.length}건 선택됨</span>
             <div className="flex gap-2">
-              <Button type="primary" loading={busy} onClick={handleBulkApprove}>
-                선택 일괄 승인
-              </Button>
+              <HeaderIconButton icon={Check} label="선택한 요청 승인" loading={busy} onClick={() => void handleBulkApprove()} />
             </div>
           </div>
         )}
@@ -310,7 +309,6 @@ export function AdminQueue({
                 ),
               },
               { key: "requesterName", label: "요청자" },
-              { key: "requesterCohort", label: "기수" },
               { key: "submittedAt", label: "요청일시" },
               { key: "diff", label: "변경 항목" },
               { key: "status", label: "상태" },
@@ -351,9 +349,6 @@ export function AdminQueue({
                     />
                   </span>
                 </TableCell>
-                <TableCell>
-                  {record.requesterCohort ? `${record.requesterCohort}기` : "-"}
-                </TableCell>
                 <TableCell className="whitespace-nowrap tabular-nums">{formatSubmittedAt(record.submittedAt)}</TableCell>
                 <TableCell>{record.firstRegistration ? `첫 등록 · ${summarizeDiff(record.diff)}` : summarizeDiff(record.diff)}</TableCell>
                 <TableCell>
@@ -376,9 +371,6 @@ export function AdminQueue({
                   : ""}
               </DialogTitle>
             </DialogHeader>
-            {detail?.firstRegistration && (
-              <p className="text-muted-foreground text-sm">승인하면 ghsnu.com 멤버 목록에 처음 보여요.</p>
-            )}
             {detail && (
               <EditRequestDiff
                 diff={detail.diff}
@@ -388,7 +380,7 @@ export function AdminQueue({
             )}
             {detail && detail.status === "rejected" && detail.reviewNote && (
               <Alert style={{ marginTop: 16 }}>
-                <TriangleAlertIcon />
+                <CircleAlertIcon />
                 <AlertTitle>{`반려 사유: ${detail.reviewNote}`}</AlertTitle>
               </Alert>
             )}
@@ -397,20 +389,8 @@ export function AdminQueue({
             )}
             {detail?.status === "pending" && !isOwn(detail) && (
               <DialogFooter>
-                <Button
-                  danger
-                  disabled={busy}
-                  onClick={() => detail && handleReject(detail.id)}
-                >
-                  반려
-                </Button>
-                <Button
-                  type="primary"
-                  loading={busy}
-                  onClick={() => detail && handleApprove(detail.id)}
-                >
-                  승인
-                </Button>
+                <HeaderIconButton danger icon={CircleX} label="반려" disabled={busy} onClick={() => handleReject(detail.id)} />
+                <HeaderIconButton icon={Check} label="승인" loading={busy} onClick={() => void handleApprove(detail.id)} />
               </DialogFooter>
             )}
           </DialogContent>
@@ -422,7 +402,7 @@ export function AdminQueue({
         >
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>반려 사유를 입력하세요</AlertDialogTitle>
+              <AlertDialogTitle>반려 사유</AlertDialogTitle>
             </AlertDialogHeader>
             <Textarea
               rows={3}

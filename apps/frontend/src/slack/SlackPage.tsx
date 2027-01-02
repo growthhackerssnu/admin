@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon, CircleAlertIcon, FolderOpenIcon, PauseIcon, SettingsIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon, FolderOpenIcon, PauseIcon, SettingsIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -75,7 +75,7 @@ export default function SlackPage() {
     return (
       <div className="slk-page">
         <Alert variant="warning">
-          <TriangleAlertIcon />
+          <CircleAlertIcon />
           <AlertTitle className="line-clamp-none">
             이 브라우저는 폴더 저장을 지원하지 않아요.
           </AlertTitle>
@@ -301,7 +301,7 @@ export default function SlackPage() {
 
       {!!failed.length && !running && (
         <Alert variant="warning">
-          <TriangleAlertIcon />
+          <CircleAlertIcon />
           <AlertTitle>{`받지 못한 대화 ${failed.length}개`}</AlertTitle>
           <AlertDescription>
             {failed

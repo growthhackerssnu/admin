@@ -1,5 +1,7 @@
 /* /hr/recruit 지원자 검토 */
 .recruit-page { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+/* 제목과 탭 사이는 모든 화면이 같다(layout.css). 이 화면의 세로 간격이 더해지지 않게 뺀다. */
+.app-shell-content .recruit-page > .page-header { margin-bottom: calc(var(--layout-group-gap) - var(--ds-space-4)); }
 .recruit-actions { display: flex; gap: var(--ds-space-2); align-items: center; }
 .recruit-sub { color: var(--ds-gray-600); font-size: var(--ds-type-caption); }
 .recruit-error { color: var(--ds-danger); }

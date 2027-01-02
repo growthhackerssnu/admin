@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { LiveNumber } from "@/components/ui/live-number";
 import { toast } from "sonner";
-import { ArrowRightLeft, CalendarClock, ExternalLink, GitMerge, Mail, Pencil, Phone, Plus, StickyNote, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  ExternalLink,
+  GitMerge,
+  Mail,
+  Pencil,
+  Phone,
+  Plus,
+  NotebookPen,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -53,7 +64,7 @@ import "./crm.css";
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 const stageTone = (stage: string): WorkspaceTone =>
   stage === "won" || stage === "completed" ? "success" : stage === "closed" ? "danger" : stage === "discussing" ? "info" : "neutral";
-const activityIcons = { note: StickyNote, meeting: CalendarClock, call: Phone, email: Mail, stage_change: ArrowRightLeft };
+const activityIcons = { note: NotebookPen, meeting: CalendarDays, call: Phone, email: Mail, stage_change: ArrowRight };
 const engagementLabel = (e: Engagement) => `${sourceLabels[e.source]} · ${dayLabel(e.startedAt.slice(0, 10))}`;
 
 /**

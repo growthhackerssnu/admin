@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, CopyIcon, InfoIcon, SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, CopyIcon, InfoIcon, SearchIcon, XIcon } from "lucide-react";
 import { cn } from "cn";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -862,7 +862,7 @@ export function Notice({
   action?: ReactNode;
   className?: string;
 }) {
-  const Icon = tone === "error" ? CircleAlertIcon : tone === "warning" ? TriangleAlertIcon : InfoIcon;
+  const Icon = tone === "error" ? CircleAlertIcon : tone === "warning" ? CircleAlertIcon : InfoIcon;
   return (
     <Alert variant={tone === "error" ? "destructive" : tone === "warning" ? "warning" : "default"} className={cn("nut-notice nut-notice--" + tone, className)}>
       <Icon aria-hidden />

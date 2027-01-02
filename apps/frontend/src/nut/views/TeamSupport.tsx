@@ -3,6 +3,7 @@ import { LiveNumber } from "@/components/ui/live-number";
 import { ChevronDown, ChevronRight, Plus, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Input } from "@/components/ui/input";
 import { accountingApi } from "../api";
 import { LabelSelect, Meter, NumberInput, ProjectMeta, money, projectName, useNut } from "../shared";
@@ -36,9 +37,7 @@ export function TeamColumn({
       <header className="nut-term-column__head">
         <h2>{title}</h2>
         {data.viewer.canEdit && addable && !adding && (
-          <Button size="small" icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
-            팀
-          </Button>
+          <HeaderIconButton icon={Plus} label="팀 추가" onClick={() => setAdding(true)} />
         )}
       </header>
       {adding && <TeamForm scope="team" term="" onDone={() => setAdding(false)} />}
@@ -96,7 +95,8 @@ export function TeamSection({
           <strong>{team.name}</strong>
           <span className="nut-team__count">내역 <LiveNumber value={team.entryCount} unit="건" /></span>
         </button>
-        {data.viewer.canEdit && (
+        {/* 고치기는 팀을 펼쳤을 때만 보인다. */}
+        {data.viewer.canEdit && open && (
           <Button
             type="text"
             size="small"
@@ -155,10 +155,10 @@ export function TeamSection({
           const used =
             key === "support" ? team.supportSpent : team.technicalSpent;
           return (
-            <div key={key} className="nut-team__meter">
-              <div className="nut-budget-row__top">
-                <span>{label}</span>
-                <span>
+            <div key={key} className="nut-team__meter" title={`${money(used)} / ${money(budget)}`}>
+                <span className="nut-team__label">{label}</span>
+                <Meter used={used} total={budget} label={`${team.name} ${label}`} />
+                <span className="nut-team__rest">
                   {budget - used < 0 ? (
                     <>
                       <span className="nut-negative"><LiveNumber>{money(used - budget)}</LiveNumber></span> 초과
@@ -169,15 +169,6 @@ export function TeamSection({
                     </>
                   )}
                 </span>
-              </div>
-              <Meter
-                used={used}
-                total={budget}
-                label={`${team.name} ${label}`}
-              />
-              <span className="nut-budget-row__sub">
-                <LiveNumber>{money(used)}</LiveNumber> / {money(budget)}
-              </span>
             </div>
           );
         })}

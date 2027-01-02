@@ -636,7 +636,6 @@ export function ProjectRow({ row, status, readOnly, noName }: { row: Row; status
         <ProjectThumbnail className="nut-proj-row__thumb" project={{ title: row.name, thumbnailUrl: contract?.thumbnailUrl ?? project?.thumbnailUrl ?? null }} />
         <strong>{row.name}</strong>
         <span className="nut-proj-row__chips">
-          <span className="nut-card-chip">{row.quarter.replace(/ Side$/i, "")}</span>
           {type && <span className="nut-card-chip">{typeChip[type]}</span>}
           {personal && !contract?.internal && <span className="nut-card-chip nut-card-chip--personal">개인 계약</span>}
           {contract && contract.periodId !== periodId && <span className="nut-card-chip">지난 반기</span>}

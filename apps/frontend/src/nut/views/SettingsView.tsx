@@ -1,7 +1,6 @@
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
-import { LiveNumber } from "@/components/ui/live-number";
 import { Plus, Trash2 } from "lucide-react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Input } from "@/components/ui/input";
 import { budgetApi } from "../api";
@@ -240,27 +239,16 @@ function SettingRow({
 }) {
   const { data, run } = useNut();
   const uses = usedBy(data, parameter.id);
+  const hint = [
+    parameter.description,
+    uses.length > 0 && `쓰는 곳: ${uses.map((node) => node.name).join(", ")}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
   return (
     <li className="nut-setting">
-      <div className="nut-setting__label">
-        <strong>{parameter.label}</strong>
-        {parameter.description && <span>{parameter.description}</span>}
-        {uses.length > 0 ? (
-          <span className="nut-setting__uses">
-            쓰는 곳:{" "}
-            {uses.map((node, i) => (
-              <Fragment key={node.id}>
-                {i ? " · " : ""}
-                {node.name} (항목 합계 <LiveNumber>{money(node.budget)}</LiveNumber>)
-              </Fragment>
-            ))}
-          </span>
-        ) : (
-          <span className="nut-setting__uses">
-            아직 이 값을 쓰는 예산이 없어요.
-          </span>
-        )}
-      </div>
+      {/* 설명과 쓰는 곳은 줄에 늘어놓지 않고 이름에 마우스를 올리면 뜬다. */}
+      <strong className="nut-setting__label" title={hint || undefined}>{parameter.label}</strong>
       <div className="nut-setting__value">
         <ParameterInput parameter={parameter} canEdit={canEdit} />
         {canEdit && uses.length === 0 && (

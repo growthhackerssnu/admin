@@ -1,5 +1,5 @@
 import { LoadingScreen } from "@/lib/LoadingScreen";
-import {
+import { ChevronRightIcon,
   CircleAlertIcon,
   InfoIcon,
   SaveIcon,
@@ -315,13 +315,8 @@ export default function SiteEditor() {
         {draftPending && (
           <Alert className="flex items-center gap-3">
             <InfoIcon />
-            <AlertTitle className="line-clamp-none flex-1">
-              아직 공개하지 않은 변경이 있어요. 관리자·PR 팀장이 '페이지 변경
-              승인'에서 확인하고 공개해야 ghsnu.com에 보여요.
-            </AlertTitle>
-            <Button size="small" onClick={() => navigate("/pr/publish")}>
-              페이지 변경 승인
-            </Button>
+            <AlertTitle className="flex-1">공개하지 않은 변경이 있어요</AlertTitle>
+            <HeaderIconButton icon={ChevronRightIcon} label="페이지 변경 승인" onClick={() => navigate("/pr/publish")} />
           </Alert>
         )}
         {dialog}

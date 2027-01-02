@@ -79,7 +79,7 @@
 
 .nut-panel__head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--layout-control-gap);
   margin-bottom: var(--ds-space-3);
@@ -432,11 +432,6 @@
   outline: 2px solid var(--ds-focus);
   outline-offset: 1px;
 }
-.nut-entry__link {
-  display: inline-block;
-  padding-bottom: var(--ds-space-2);
-  font-size: var(--ds-type-caption);
-}
 .nut-entry__end {
   display: flex;
   flex-shrink: 0;
@@ -657,7 +652,7 @@
 /* ---------- 예산 ---------- */
 .nut-tree__row {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) repeat(3, 124px) 280px;
+  grid-template-columns: minmax(200px, 1fr) repeat(3, 124px) 200px;
   align-items: center;
   gap: var(--ds-space-3);
   padding: var(--ds-space-2) 0;
@@ -951,11 +946,6 @@ button.nut-tree__toggle:hover {
   gap: var(--ds-space-4) var(--layout-group-gap);
   margin-top: var(--ds-space-3);
 }
-.nut-team__meter {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 .nut-team__body {
   display: flex;
   flex-direction: column;
@@ -968,11 +958,11 @@ button.nut-tree__toggle:hover {
   .nut-overview__grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* 좁은 화면의 예산 표: 한 줄을 카드처럼 — 이름은 한 줄 전체, 아래에 예산·쓴 돈·남은 돈을 이름표와 함께, 그 아래 편집 버튼.
+  /* 좁은 화면의 예산 표: 한 줄을 카드처럼 — 이름은 한 줄 전체, 아래에 예산·쓴 돈·남은 돈을 이름표와 함께, 이름 오른쪽에 ⋯ 메뉴.
      (네 칸을 한 줄에 밀어 넣으면 이름이 한 글자씩 세로로 늘어졌다.) */
   .nut-tree__row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-areas: "name name name" "budget spent rest" "actions actions actions";
+    grid-template-areas: "name name actions" "budget spent rest";
     row-gap: var(--ds-space-1);
   }
   .nut-tree__row--head { display: none; }
@@ -1144,36 +1134,12 @@ button.nut-tree__toggle:hover {
   color: var(--ds-text-strong);
   font-variant-numeric: tabular-nums;
 }
-.nut-setting-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 .nut-setting {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--layout-group-gap);
   padding: var(--ds-space-3) 0;
-}
-.nut-setting + .nut-setting {
-  border-top: 1px solid var(--nut-line);
-}
-.nut-setting__label {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-.nut-setting__label strong {
-  font-weight: 600;
-}
-.nut-setting__label span {
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-}
-.nut-setting__uses {
-  color: var(--ds-gray-800) !important;
 }
 .nut-setting__value {
   display: flex;
@@ -1509,28 +1475,7 @@ button.nut-tree__toggle:hover {
   font-size: var(--ds-type-subtitle-1);
   font-weight: 700;
 }
-.nut-term-column .nut-team__meters {
-  grid-template-columns: minmax(0, 1fr);
-}
 
-/* ---------- 계산식 보기·수입 ---------- */
-.nut-formula-toggle {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ds-link);
-  font: inherit;
-  font-size: var(--ds-type-caption);
-  text-align: left;
-  cursor: pointer;
-}
-.nut-formula-toggle:hover {
-  text-decoration: underline;
-}
-.nut-formula-toggle[aria-expanded="true"] {
-  color: var(--nut-muted);
-}
 
 .nut-quick-add__team {
   width: 160px;
@@ -1603,6 +1548,7 @@ button.nut-tree__toggle:hover {
 }
 .nut-vat__head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   margin-bottom: var(--ds-space-2);
   color: var(--nut-muted);
@@ -1614,27 +1560,6 @@ button.nut-tree__toggle:hover {
 }
 
 /* 세금 탭: 다가오는 기한과 신고 단계 */
-.nut-deadlines {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ds-space-2);
-  margin: 0 0 var(--layout-group-gap);
-  padding: 0;
-  list-style: none;
-}
-.nut-deadlines li {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: var(--ds-space-2);
-  align-items: baseline;
-  padding: var(--ds-space-2) var(--ds-space-3);
-  border: 1px solid var(--nut-line);
-  border-radius: var(--ds-radius-sm);
-  color: var(--nut-muted);
-  font-size: var(--ds-type-caption);
-  /* 줄 수가 다른 카드끼리 높이가 같아져도 내용은 위에 붙인다. */
-  align-content: start;
-}
 .nut-deadlines li small {
   font-size: inherit;
 }
@@ -1649,9 +1574,6 @@ button.nut-tree__toggle:hover {
 .nut-deadlines__dday {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-.nut-deadlines__next {
-  border-color: var(--ds-action-primary);
 }
 .nut-deadlines__next .nut-deadlines__dday {
   color: var(--ds-action-primary);
@@ -2159,8 +2081,14 @@ body.nut-dragging * {
   display: grid;
   gap: var(--ds-space-5, 20px);
 }
+.att-calendar__head {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  margin-bottom: var(--ds-space-2);
+}
 .nut.nut-attendance .att-calendar__month h3 {
-  margin: 0 0 8px;
+  margin: 0 var(--ds-space-2) 0 0;
   font-size: var(--ds-type-subtitle-1);
   font-weight: 600;
 }
@@ -2176,7 +2104,7 @@ body.nut-dragging * {
   padding-bottom: 4px;
 }
 .att-calendar__day {
-  min-height: 72px;
+  min-height: 92px;
   padding: 4px;
   border: 1px solid var(--nut-line, var(--color-border));
   border-radius: var(--ds-radius-sm);
@@ -2207,7 +2135,10 @@ body.nut-dragging * {
 }
 /* 기록은 눌러서 연다(버튼). 글자·색은 칩 그대로. */
 button.att-calendar__chip {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 2px;
   width: 100%;
   border: 0;
   color: inherit;
@@ -2377,4 +2308,74 @@ button.att-calendar__chip:focus-visible { outline: 2px solid var(--ds-action-pri
 .nut-attendance__blank svg { transition: transform 0.2s ease-out; }
 @media (prefers-reduced-motion: no-preference) {
   .nut-attendance__blank button:hover svg { transform: rotate(90deg); }
+}
+
+/* 달력 칩의 이름은 좁으면 말줄임(사진은 그대로). */
+.att-calendar__chip > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 설정: 이름과 값만 두 줄로 나란히. */
+.nut-setting-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 0 var(--layout-section-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nut-settings .nut-setting { align-items: center; padding: var(--ds-space-2) 0; }
+.nut-setting__label { min-width: 0; font-weight: 500; }
+
+/* 환급 계좌: 줄을 누르면 고친다. */
+.nut-accounts__row { cursor: pointer; transition: background 150ms ease-out; }
+.nut-accounts__row:hover { background: var(--ds-surface-canvas); }
+.nut-accounts__row:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+
+/* 거래 줄 오른쪽 끝의 영수증 아이콘. 없는 줄도 금액이 같은 선에 서도록 자리를 비워 둔다. */
+.nut-entry-row { position: relative; padding-right: 36px; }
+.nut-entry__link {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: var(--ds-radius-sm);
+  color: var(--nut-muted) !important;
+  transform: translateY(-50%);
+}
+.nut-entry__link:hover { background: var(--ds-surface-canvas); color: var(--ds-link) !important; }
+
+/* 팀 지원비: 이름 · 막대 · 남은 돈을 한 줄에. */
+.nut-team__meter {
+  display: grid;
+  grid-template-columns: auto minmax(40px, 1fr) auto;
+  align-items: center;
+  gap: var(--ds-space-3);
+  font-variant-numeric: tabular-nums;
+}
+.nut-team__label { color: var(--nut-muted); }
+
+/* 세금 기한: 상자 없이 나란히. 가장 가까운 기한만 색. */
+.nut-deadlines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3) var(--layout-section-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nut-deadlines li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--ds-space-2);
+  align-items: baseline;
+  align-content: start;
+  color: var(--nut-muted);
+  font-size: var(--ds-type-caption);
+}
+
+/* 폰: 환급 계좌 표는 이름과 계좌만(이메일은 줄을 누르면 보인다). */
+@media (max-width: 640px) {
+  .nut-accounts__table :is(th, td):nth-child(2):not([colspan]) { display: none; }
 }

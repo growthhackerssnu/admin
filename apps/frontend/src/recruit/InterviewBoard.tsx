@@ -1,7 +1,7 @@
 import { TrackTag } from "@/components/ui/track-tag";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlusIcon, PlusIcon, SparklesIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { CalendarPlusIcon, PlusIcon, SparklesIcon, Trash2Icon, CircleAlertIcon, XIcon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Input } from "@/components/ui/input";
@@ -326,7 +326,7 @@ function Card({
       )}
       {!compact && issues.length > 0 && (
         <span className="ib-card__issue">
-          <TriangleAlertIcon className="ai-flag__icon" aria-hidden />
+          <CircleAlertIcon className="ai-flag__icon" aria-hidden />
           {issues[0]}
           {issues.length > 1 ? ` 외 ${issues.length - 1}` : ""}
         </span>

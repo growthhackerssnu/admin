@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppTag as Tag } from "@/components/ui/app-tag";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -246,7 +246,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
                 </ul>
                 {uploadedCount > 0 && (
                   <Alert variant="warning">
-                    <TriangleAlertIcon />
+                    <CircleAlertIcon />
                     <AlertTitle className="line-clamp-none">{`드라이브에 올린 ${uploadedCount}개는 드라이브에 그대로 남아요(앱 자료만 지워요).`}</AlertTitle>
                     <AlertDescription>
                       지운 뒤에는 그 파일이 드라이브 자료로 보이고, 이 기수는 지난 기수가 되어 다시 퀘스트를 추가할 수 없어요. 드라이브 파일은 필요하면 직접 지워 주세요.

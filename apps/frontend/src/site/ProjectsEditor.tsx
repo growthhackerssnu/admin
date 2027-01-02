@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown, CircleAlertIcon, Plus, Trash2, TriangleAlertIcon, XIcon } from "lucide-react";
+import { Check, ChevronsUpDown, CircleAlertIcon, Plus, Trash2, XIcon } from "lucide-react";
 import { createContext, Fragment, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -875,7 +875,7 @@ export function PublicProjectFields({
 
       {problems.length > 0 && (
         <Alert variant="warning">
-          <TriangleAlertIcon />
+          <CircleAlertIcon />
           <AlertTitle>아직 채울 곳이 있어요</AlertTitle>
           <AlertDescription>
             <ul className="pi-problems">

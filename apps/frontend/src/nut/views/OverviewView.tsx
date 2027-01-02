@@ -1,6 +1,7 @@
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
-import { AppButton as Button } from "@/components/ui/app-button";
-import { BucketName, Meter, money, overlapLines, shortDate, useNut } from "../shared";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
+import { ChevronRight } from "lucide-react";
+import { BucketName, Meter, money, shortDate, useNut } from "../shared";
 import { LiveNumber } from "@/components/ui/live-number";
 
 type Tab = "claims" | "budget";
@@ -18,13 +19,13 @@ export default function OverviewView({
       ? claim.status === "review" || claim.status === "approved"
       : claim.mine && claim.status !== "paid",
   );
+  const showClaims = !manage || pending.length > 0;
   const majors = data.budgetTree
     .filter((node) => node.parentId === null && node.kind === "expense")
     .sort((a, b) => a.order - b.order);
   const over = majors.filter((node) => node.actual > node.budget);
-  // 예산 탭 '예상 잔액'(서버 projectPeriod)과 같은 숫자: 통장 + 들어올 돈 − 나갈 돈 = 반기 말 예상 잔액.
+  // 예산 탭 '예상 잔액'(서버 projectPeriod)과 같은 숫자. 무엇을 더하고 뺐는지는 예산 탭의 내역에 있다.
   const p = data.projection;
-  const toPay = p.budgetRest + p.scheduled + p.contracts.toPay;
   const started = data.ledger.length > 0 || Boolean(data.overlap);
   const planned = data.openingCash + data.plan.income - data.plan.expense;
 
@@ -53,20 +54,6 @@ export default function OverviewView({
           {started ? (
             <>
               <div>
-                <dt>더 들어올 돈</dt>
-                <dd><LiveNumber>{money(p.incomeToCome)}</LiveNumber></dd>
-              </div>
-              <div>
-                <dt>더 나갈 돈</dt>
-                <dd><LiveNumber>{money(toPay)}</LiveNumber></dd>
-              </div>
-              {overlapLines(data).map((line) => (
-                <div key={line.label}>
-                  <dt>{line.label}</dt>
-                  <dd><LiveNumber>{money(line.amount)}</LiveNumber></dd>
-                </div>
-              ))}
-              <div>
                 <dt>지금 기준 예상 잔액</dt>
                 <dd className={p.closing < 0 ? "nut-negative" : undefined}>
                   <LiveNumber>{money(p.closing)}</LiveNumber>
@@ -84,22 +71,19 @@ export default function OverviewView({
         </dl>
       </div>
 
-      <div className="nut-overview__grid">
-        <section className="nut-panel" aria-labelledby="todo-title">
+      {/* 처리할 청구서가 없으면 그 칸을 비워 두지 않고 예산만 넓게 보여준다. */}
+      <div className={showClaims ? "nut-overview__grid" : undefined}>
+        {showClaims && <section className="nut-panel" aria-labelledby="todo-title">
           <header className="nut-panel__head">
             <h2 id="todo-title">{manage ? "처리할 청구서" : "내 청구서"}</h2>
             {/* 청구서 탭은 총무·admin만 있다. 다른 사람에게는 갈 곳이 없어 링크를 숨긴다. */}
             {manage && (
-              <Button type="link" onClick={() => onOpen("claims")}>
-                청구서로 가기
-              </Button>
+              <HeaderIconButton icon={ChevronRight} label="청구서" onClick={() => onOpen("claims")} />
             )}
           </header>
           {pending.length === 0 ? (
             <p className="nut-empty">
-              {manage
-                ? "처리할 청구서가 없어요."
-                : "진행 중인 청구서가 없어요. 청구는 Slack 청구서 워크플로로 올려요."}
+              진행 중인 청구서가 없어요. 청구는 Slack 청구서 워크플로로 올려요.
             </p>
           ) : (
             <ul className="nut-list">
@@ -135,14 +119,12 @@ export default function OverviewView({
               })}
             </ul>
           )}
-        </section>
+        </section>}
 
         <section className="nut-panel" aria-labelledby="budget-title">
           <header className="nut-panel__head">
             <h2 id="budget-title">예산 사용</h2>
-            <Button type="link" onClick={() => onOpen("budget")}>
-              예산 보기
-            </Button>
+            <HeaderIconButton icon={ChevronRight} label="예산" onClick={() => onOpen("budget")} />
           </header>
           {over.length > 0 && (
             <p className="nut-callout">
@@ -151,7 +133,7 @@ export default function OverviewView({
           )}
           <ul className="nut-list">
             {majors.map((node) => (
-              <li key={node.id} className="nut-budget-row">
+              <li key={node.id} className="nut-budget-row" title={`${money(node.actual)} / ${money(node.budget)}`}>
                 <div className="nut-budget-row__top">
                   <strong>{node.name}</strong>
                   <span>
@@ -171,9 +153,6 @@ export default function OverviewView({
                   total={node.budget}
                   label={`${node.name} 예산 사용`}
                 />
-                <span className="nut-budget-row__sub">
-                  <LiveNumber>{money(node.actual)}</LiveNumber> / <LiveNumber>{money(node.budget)}</LiveNumber>
-                </span>
               </li>
             ))}
           </ul>

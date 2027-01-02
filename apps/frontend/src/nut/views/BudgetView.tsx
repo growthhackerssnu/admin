@@ -1,10 +1,12 @@
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Lock, LockOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Lock, LockOpen, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, useState, type ReactNode, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -178,10 +180,10 @@ export default function BudgetView() {
             </p>
           </div>
           <div className="nut-panel__tools">
-            <Button
-              type="text"
+            <HeaderIconButton
+              icon={Download}
+              label="엑셀로 내보내기"
               loading={exporting}
-              icon={<Download size={14} aria-hidden />}
               onClick={() => {
                 setExporting(true);
                 downloadBudgetExcel(
@@ -194,12 +196,10 @@ export default function BudgetView() {
                   .catch((error: Error) => toast.error(error.message))
                   .finally(() => setExporting(false));
               }}
-            >
-              엑셀로 내보내기
-            </Button>
-            <Button
-              type="text"
-              icon={collapsed.size ? <ChevronsUpDown size={14} aria-hidden /> : <ChevronsDownUp size={14} aria-hidden />}
+            />
+            <HeaderIconButton
+              icon={collapsed.size ? ChevronsUpDown : ChevronsDownUp}
+              label={collapsed.size ? "모두 펼치기" : "대분류만 보기"}
               onClick={() =>
                 setCollapsed(
                   collapsed.size
@@ -211,17 +211,9 @@ export default function BudgetView() {
                       ),
                 )
               }
-            >
-              {collapsed.size ? "모두 펼치기" : "대분류만 보기"}
-            </Button>
+            />
             {data.viewer.canEdit && (
-              <Button
-              type="text"
-                icon={<Plus size={14} aria-hidden />}
-                onClick={() => setAdding({ parent: null })}
-              >
-                대분류
-              </Button>
+              <HeaderIconButton icon={Plus} label="대분류 추가" onClick={() => setAdding({ parent: null })} />
             )}
           </div>
         </header>
@@ -521,7 +513,7 @@ function ComputedRow({
   );
 }
 
-// 지출 예산과 수입 계획이 같이 쓰는 줄 버튼: 위로·아래로 → 추가 → 잠금 → 수정.
+// 지출 예산과 수입 계획이 같이 쓰는 줄 메뉴(⋯): 수정 · 추가 · 위로·아래로 · 잠금.
 function RowActions({
   name,
   index,
@@ -539,39 +531,27 @@ function RowActions({
   onMove?: (offset: number) => void;
   addLabel?: string;
   onAdd?: () => void;
-  lock?: { closed: boolean; hasChildren: boolean; direction: "나갈" | "들어올"; onToggle: () => void };
+  lock?: { closed: boolean; onToggle: () => void };
   onEdit?: () => void;
 }) {
   return (
-    <>
-      {onMove && (
-        <>
-          <Button type="text" size="small" disabled={index! <= 0} aria-label={`${name} 위로`} title="위로" icon={<ArrowUp size={14} aria-hidden />} onClick={() => onMove(-1)} />
-          <Button type="text" size="small" disabled={index! >= count! - 1} aria-label={`${name} 아래로`} title="아래로" icon={<ArrowDown size={14} aria-hidden />} onClick={() => onMove(1)} />
-        </>
-      )}
-      {onAdd && (
-        <Button type="text" size="small" aria-label={`${name} 아래 ${addLabel}`} title={addLabel} icon={<Plus size={14} aria-hidden />} onClick={onAdd} />
-      )}
-      {lock && (
-        <Button
-          type="text"
-          size="small"
-          aria-pressed={lock.closed}
-          aria-label={lock.closed ? `${name} 잠금 풀기` : `${name} 잠그기`}
-          title={
-            lock.closed
-              ? "잠금 풀기"
-              : `잠그기 — 이번 반기에 이 항목${lock.hasChildren ? "과 아래 항목" : ""}으로 더 ${lock.direction} 돈이 없어요.`
-          }
-          icon={lock.closed ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
-          onClick={lock.onToggle}
-        />
-      )}
-      {onEdit && (
-        <Button type="text" size="small" aria-label={`${name} 수정`} title="수정" icon={<Pencil size={14} aria-hidden />} onClick={onEdit} />
-      )}
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="text" size="small" aria-label={`${name} 메뉴`} icon={<MoreHorizontal size={16} aria-hidden />} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {onEdit && <DropdownMenuItem onSelect={onEdit}><Pencil aria-hidden />수정</DropdownMenuItem>}
+        {onAdd && <DropdownMenuItem onSelect={onAdd}><Plus aria-hidden />{addLabel}</DropdownMenuItem>}
+        {onMove && <DropdownMenuItem disabled={index! <= 0} onSelect={() => onMove(-1)}><ArrowUp aria-hidden />위로</DropdownMenuItem>}
+        {onMove && <DropdownMenuItem disabled={index! >= count! - 1} onSelect={() => onMove(1)}><ArrowDown aria-hidden />아래로</DropdownMenuItem>}
+        {lock && (
+          <DropdownMenuItem onSelect={lock.onToggle}>
+            {lock.closed ? <LockOpen aria-hidden /> : <Lock aria-hidden />}
+            {lock.closed ? "잠금 풀기" : "잠그기"}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -654,7 +634,6 @@ function TreeRow({
   const navigate = useNavigate();
   const canEdit = data.viewer.canEdit;
   const [editing, setEditing] = useState(false);
-  const [showFormula, setShowFormula] = useState(false);
   const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
   const toggleGroup = (name: string) =>
     setClosedGroups((current) => {
@@ -772,28 +751,22 @@ function TreeRow({
                 {node.offSeason && ` · 이번 반기 0원 (평소 ${money(node.amount)})`}
               </small>
             )}
-            {node.formulaExpression && (
-              <small>{formulaWithValues(data, node.formulaExpression)}</small>
-            )}
             {!node.projectLines && node.note && <small>{node.note}</small>}
-            {node.formulaExpression && (
-              <button
-                type="button"
-                className="nut-formula-toggle"
-                aria-expanded={showFormula}
-                onClick={() => setShowFormula((value) => !value)}
-              >
-                {showFormula
-                  ? readableFormula(data, node.formulaExpression)
-                  : "계산식 보기"}
-              </button>
-            )}
           </span>
         </span>
         <span role="gridcell" className="nut-tree__num" data-label="예산">
           {/* 하위 합계·계산식·프로젝트 연동 예산은 데이터에서 나오고, 직접 적은 예산은 그대로다. */}
+          {/* 계산식은 줄에 적지 않고 금액에 마우스를 올리면 뜬다(고치는 칸에도 있다). */}
           {hasChildren || node.formulaExpression || node.projectLines ? (
-            <LiveNumber>{money(node.budget)}</LiveNumber>
+            <LiveNumber
+              title={
+                node.formulaExpression
+                  ? `${readableFormula(data, node.formulaExpression)}\n= ${formulaWithValues(data, node.formulaExpression)}`
+                  : undefined
+              }
+            >
+              {money(node.budget)}
+            </LiveNumber>
           ) : (
             money(node.budget)
           )}
@@ -831,8 +804,6 @@ function TreeRow({
                 node.kind === "expense" && !node.closedByParent
                   ? {
                       closed: Boolean(node.closed),
-                      hasChildren,
-                      direction: "나갈",
                       onToggle: () =>
                         void run(
                           () => budgetApi.updateNode(node.id, { closed: !node.closed }),
@@ -1501,8 +1472,6 @@ function IncomePlan() {
       ? undefined
       : {
           closed: Boolean(line?.closed),
-          hasChildren: false,
-          direction: "들어올" as const,
           onToggle: () =>
             void run(
               () =>
@@ -1645,18 +1614,12 @@ function IncomePlan() {
           </p>
         </div>
         <div className="nut-panel__tools">
-          <Button
-              type="text"
-            icon={collapsed.size ? <ChevronsUpDown size={14} aria-hidden /> : <ChevronsDownUp size={14} aria-hidden />}
+          <HeaderIconButton
+            icon={collapsed.size ? ChevronsUpDown : ChevronsDownUp}
+            label={collapsed.size ? "모두 펼치기" : "대분류만 보기"}
             onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(data.incomeGroups.map((group) => group.id)))}
-          >
-            {collapsed.size ? "모두 펼치기" : "대분류만 보기"}
-          </Button>
-          {canEdit && (
-            <Button type="text" icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>
-              대분류
-            </Button>
-          )}
+          />
+          {canEdit && <HeaderIconButton icon={Plus} label="대분류 추가" onClick={() => setAdding(true)} />}
         </div>
       </header>
       {adding && (
@@ -1709,8 +1672,6 @@ function IncomePlan() {
                   }}
                   lock={{
                     closed: group.closed,
-                    hasChildren: isProject || groupLines.length > 0,
-                    direction: "들어올",
                     onToggle: () =>
                       void run(
                         () => incomeGroupApi.update(group.id, { closed: !group.closed }),

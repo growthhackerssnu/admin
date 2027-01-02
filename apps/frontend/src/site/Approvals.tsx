@@ -1,5 +1,5 @@
 import { LoadingScreen } from "@/lib/LoadingScreen";
-import { TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon } from "lucide-react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { useEffect, useState } from "react";
 import { AdminQueue } from "../hr/pages/AdminQueue";
@@ -34,7 +34,7 @@ export function ProjectChanges({ onPendingCount }: { onPendingCount?: (count: nu
   if (error)
     return (
       <Alert variant="warning">
-        <TriangleAlertIcon />
+        <CircleAlertIcon />
         <AlertTitle>{error}</AlertTitle>
       </Alert>
     );
