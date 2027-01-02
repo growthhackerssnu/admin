@@ -28,36 +28,49 @@ import { signOut } from "../../lib/supabase";
 // (예: 마이페이지 타일에 NUT 설명이 붙었다).
 const TILE: Record<
   string,
-  { bg: string; tone: "dark" | "light" }
+  { en: string; bg: string; tone: "dark" | "light" }
 > = {
   mypage: {
+    en: "MY PAGE",
     bg: "var(--ds-brand-200)",
     tone: "dark",
   },
   admin: {
+    en: "ADMIN",
     bg: "var(--ds-brand-800)",
     tone: "light",
   },
   nut: {
+    en: "NUT",
     bg: "var(--ds-brand-300)",
     tone: "dark",
   },
   partnership: {
+    en: "EXTERNAL RELATIONS",
     bg: "var(--ds-brand-700)",
     tone: "light",
   },
   hr: {
+    en: "HR",
     bg: "var(--ds-brand-400)",
     tone: "dark",
   },
   pr: {
+    en: "PR",
     bg: "var(--ds-brand-600)",
     tone: "dark",
   },
   slack: {
+    en: "SLACK BACKUP",
     bg: "var(--ds-brand-500)",
     tone: "dark",
   },
+};
+
+const ROLE_LABEL: Record<Me["role"], string> = {
+  admin: "ADMIN",
+  acting: "ACTING",
+  alumni: "ALUMNI",
 };
 
 function CenteredStage({ children }: { children: React.ReactNode }) {
@@ -121,6 +134,7 @@ export function Index() {
       <div className="index-layout">
         <div className="index-head">
           <div>
+            <span className="index-role-chip">{ROLE_LABEL[me.role]}</span>
             <h1>어디로 가시겠어요?</h1>
             {/* 마스터 계정(master@)은 이름이 없어 "Master"로 부른다(사이드바 계정 메뉴와 같은 판정). 특정 회원으로 보는 중이면 그 사람 이름. */}
             <p>{me.email.startsWith("master@") ? "Master" : me.displayName}님, 안녕하세요.</p>
@@ -134,9 +148,9 @@ export function Index() {
           className={`index-tiles index-tiles-${groups.length}`}
           aria-label="이동할 화면"
         >
-          {groups.map((group) => {
+          {groups.map((group, i) => {
             const app = group.apps[0]!;
-            const tile = TILE[group.key] ?? { bg: "var(--ds-brand-500)", tone: "dark" as const };
+            const tile = TILE[group.key] ?? { en: group.label, bg: "var(--ds-brand-500)", tone: "dark" as const };
             return (
               <Link
                 key={group.key}
@@ -147,6 +161,10 @@ export function Index() {
                   color: tile.tone === "dark" ? "var(--ds-brand-900)" : "var(--ds-brand-100)",
                 }}
               >
+                <div className="index-tile-top">
+                  <span>{String(i + 1).padStart(2, "0")}</span>
+                  <span>{tile.en}</span>
+                </div>
                 <div className="index-tile-bottom">
                   <div className="index-tile-name">{group.label}</div>
                   <span className="index-tile-arrow" aria-hidden="true">
