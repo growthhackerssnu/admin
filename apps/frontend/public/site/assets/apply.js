@@ -37,6 +37,12 @@
     return node;
   }
   function $(id) { return document.getElementById(id); }
+  /** 인증하기 전에는 검은 상자에 "지원하기", 인증한 뒤에는 "지원서". */
+  function gate(on) {
+    $("ap-hero").classList.toggle("is-gate", on);
+    $("ap-title").textContent = "Growth Hackers " + (spec ? spec.cohort + "기 " : "") + (on ? "지원하기" : "지원서");
+  }
+  if (token) gate(false); // 이미 인증한 탭: 새로고침해도 상자가 잠깐 보이지 않게
   function count(text) { return Array.from(text || "").length; }
   function fileSize(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(bytes / 1024)) + "KB"; }
   function when(iso, withDate) {
@@ -147,20 +153,22 @@
   // ---------- 본인 확인 ----------
   function drawAuth(message) {
     var email = el("input", { id: "ap-email", type: "email", autocomplete: "email", inputmode: "email", maxlength: "200", required: true, "aria-describedby": "ap-email-hint" });
+    var cells = [0, 1, 2, 3, 4, 5].map(function () { return el("span"); });
     var code = el("input", { id: "ap-code", type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", pattern: "[0-9]{6}" });
     var error = el("p", { class: "ap-error", role: "alert", text: message || "" });
     var send = el("button", { class: "ap-button", type: "submit", text: "인증 코드 받기" });
     var sent = el("p", { class: "ap-hint", role: "status" });
     var other = el("button", { class: "ap-link", type: "button", text: "다른 이메일 쓰기", onclick: function () {
-      codeBox.hidden = true; emailBox.hidden = false; error.textContent = ""; email.value = code.value = ""; email.focus();
+      codeBox.hidden = true; emailBox.hidden = false; error.textContent = ""; email.value = ""; setCode(""); email.focus();
     } });
     var resend = el("button", { class: "ap-link", type: "button", text: "코드 다시 받기", onclick: function () { sendCode(true); } });
     var codeBox = el("form", { hidden: true, novalidate: true }, [
-      el("label", { class: "ap-label", for: "ap-code", text: DEMO ? "데모: 아무 숫자 6자리나 입력하세요(메일은 가지 않아요)" : "메일로 받은 6자리 코드" }), sent, code,
+      el("label", { class: "ap-label", for: "ap-code", text: DEMO ? "데모: 아무 숫자 6자리나 입력하세요" : "메일로 받은 6자리 코드" }), sent,
+      el("div", { class: "ap-digits" }, [el("div", { class: "ap-cells", "aria-hidden": "true" }, cells), code]),
       el("button", { class: "ap-button", type: "submit", text: "확인" }),
       el("div", { class: "ap-auth-links" }, [other, resend]),
     ]);
-    var emailBox = el("form", { novalidate: true }, [el("label", { class: "ap-label", for: "ap-email", text: "이메일" }), el("p", { id: "ap-email-hint", class: "ap-hint", text: "같은 이메일로 다시 인증하면 쓰던 지원서를 이어서 쓸 수 있어요." }), email, send]);
+    var emailBox = el("form", { novalidate: true }, [el("label", { class: "ap-label", for: "ap-email", text: "이메일" }), email, send, el("p", { id: "ap-email-hint", class: "ap-hint", text: "같은 이메일로 인증하면 지원서를 이어서 작성할 수 있습니다." })]);
     emailBox.addEventListener("submit", function (event) {
       event.preventDefault();
       error.textContent = "";
@@ -173,7 +181,7 @@
       send.disabled = other.disabled = resend.disabled = true;
       request("POST", "/code", { json: { email: email.value } })
         .then(function () {
-          emailBox.hidden = true; codeBox.hidden = false; code.value = ""; code.focus();
+          emailBox.hidden = true; codeBox.hidden = false; setCode(""); code.focus();
           sent.textContent = DEMO
             ? "데모: " + email.value.trim() + (again ? "로 코드를 다시 보내는 단계예요." : "로 코드를 보내는 단계예요.") + " 실제로는 보내지 않아요."
             : email.value.trim() + (again ? "로 코드를 다시 보냈어요. 새 코드를 입력해 주세요." : "로 코드를 보냈어요.");
@@ -181,6 +189,14 @@
         .catch(function (e) { error.textContent = e.fields && e.fields.email ? e.fields.email : e.message; })
         .then(function () { send.disabled = other.disabled = resend.disabled = false; });
     }
+    /** 입력 칸은 하나고, 숫자는 그 뒤의 여섯 칸에 보인다(붙여 넣기와 메일 코드 자동 입력이 그대로 된다). */
+    function drawCode() {
+      cells.forEach(function (cell, i) {
+        cell.textContent = code.value[i] || "";
+        cell.classList.toggle("is-next", i === Math.min(code.value.length, 5));
+      });
+    }
+    function setCode(value) { code.value = value; drawCode(); }
     var checking = false;
     function check(event) {
       if (event) event.preventDefault();
@@ -190,11 +206,12 @@
       checking = true;
       request("POST", "/session", { json: { email: email.value, code: code.value } })
         .then(function (data) { setToken(data.token); opened(data.application); })
-        .catch(function (e) { error.textContent = e.message; code.select(); })
+        .catch(function (e) { error.textContent = e.message; setCode(""); code.focus(); })
         .then(function () { checking = false; });
     }
     codeBox.addEventListener("submit", check);
-    code.addEventListener("input", function () { if (/^\d{6}$/.test(code.value)) check(); });
+    code.addEventListener("input", function () { setCode(code.value.replace(/\D/g, "")); if (/^\d{6}$/.test(code.value)) check(); });
+    drawCode();
     if (app) email.value = app.email;
     return el("div", { class: "ap-auth" }, [emailBox, codeBox, error]);
   }
@@ -206,14 +223,16 @@
     auth.appendChild(el("h3", { text: "다시 인증해 주세요" }));
     auth.appendChild(drawAuth());
     auth.hidden = false;
+    gate(true);
     $("ap-form").hidden = true;
-    auth.scrollIntoView();
+    $("ap-hero").scrollIntoView({ block: "center" });
   }
   function opened(next) {
     if (app && app.email === next.email && edits !== savedEdits && !next.submitted) {
       // 쓰던 글이 남아 있다: 그 사이 다른 곳에서 안 고쳤으면 이어서 저장한다.
       var same = app.version === next.version;
       $("ap-auth").hidden = true;
+      gate(false);
       $("ap-form").hidden = false;
       if (same) { app = next; save().catch(function () {}); }
       else { blocked = new Error("다른 창이나 기기에서 먼저 고쳤어요. 쓰던 글을 복사해 두고 새로고침해 주세요."); state(blocked.message, true); }
@@ -284,6 +303,7 @@
     var form = $("ap-form");
     form.textContent = "";
     $("ap-auth").hidden = true;
+    gate(false);
     $("ap-intro").hidden = true;
     form.hidden = false;
     return form;
@@ -671,7 +691,7 @@
   }
   ready().then(function () { return request("GET", ""); }).then(function (data) {
     spec = data;
-    $("ap-title").textContent = "Growth Hackers " + spec.cohort + "기 지원서";
+    gate(!spec.open || !token);
     $("ap-preview").hidden = !spec.preview;
     if (DEMO) $("ap-preview").textContent = "데모예요. 입력한 내용과 파일은 서버로 보내지 않고 이 탭에만 있다가 탭을 닫으면 사라져요. 메일도 가지 않아요.";
     if (spec.closesAt) { $("ap-deadline").textContent = deadline(spec.closesAt) + " 마감"; $("ap-deadline").hidden = false; }
@@ -685,7 +705,7 @@
     function start(message) { $("ap-auth").appendChild(drawAuth(message)); $("ap-auth").hidden = false; }
     if (!token) return start();
     return request("GET", "/me").then(opened, function (error) {
-      if (error.code === "UNAUTHENTICATED") { setToken(null); start(); }
+      if (error.code === "UNAUTHENTICATED") { setToken(null); gate(true); start(); }
       else throw error;
     });
   }).catch(function (error) {
