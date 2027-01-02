@@ -183,6 +183,20 @@ describe("겹치는 반기 예산", () => {
     await expect(actOnClaim(id, { type: "period", periodId: "p2" }, "reviewer")).rejects.toThrow("거래 내역에서");
   });
 
+  it("지급하면서 지난 반기를 고르면 청구서와 거래가 같이 그 예산으로 간다", async () => {
+    const id = await createClaim("p2", claim);
+    await expect(actOnClaim(id, { type: "pay", date: "2027-01-06", periodId: "p1", budgetNodeId: "slack-next" }, "reviewer")).rejects.toThrow(/같은 반기/);
+    await actOnClaim(id, { type: "pay", date: "2027-01-06", periodId: "p1", budgetNodeId: "etc-a" }, "reviewer");
+    expect(tables.nutClaim![0]).toMatchObject({ status: "paid", periodId: "p1", budgetNodeId: "etc-a" });
+    expect(tables.nutLedgerEntry![0]).toMatchObject({ periodId: "p1", budgetNodeId: "etc-a", transactionDate: new Date("2027-01-06T00:00:00Z") });
+  });
+
+  it("지난 반기로 지급할 때 항목을 안 고르면 같은 이름의 그 반기 항목에 잇는다", async () => {
+    const id = await createClaim("p2", claim);
+    await actOnClaim(id, { type: "pay", date: "2027-01-06", periodId: "p1" }, "reviewer");
+    expect(tables.nutLedgerEntry![0]).toMatchObject({ periodId: "p1", budgetNodeId: "slack" });
+  });
+
   it("그 반기에 같은 항목이 없으면 항목을 비워 다시 고르게 한다", async () => {
     const id = await createClaim("p1", { ...claim, bucket: "Slack" });
     await updateBudgetNode("slack-next", { name: "슬랙 구독" });

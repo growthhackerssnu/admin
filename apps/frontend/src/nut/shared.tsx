@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { contractApi, fetchOverview } from "./api";
-import type { FinanceOverview, PayMethod, ProjectContract, ProjectSuggestion, TaxClass } from "./types";
+import type { Claim, FinanceOverview, PayMethod, ProjectContract, ProjectSuggestion, TaxClass } from "./types";
 
 export function money(value: number) {
   return value.toLocaleString("ko-KR") + "원";
@@ -61,6 +61,22 @@ export function budgetPeriodOptions(data: Pick<FinanceOverview, "periods">, ownI
   return periods
     .filter((period, index) => Math.abs(index - started) <= 1 || period.id === ownId)
     .map((period) => ({ value: period.id, label: `${period.operatingCohort}기 예산` }));
+}
+
+// 청구서를 어느 반기 예산에서 지급할지: 지난 임기를 보고 있으면 그 임기, 아니면 청구서에 정해진 반기.
+// 이 화면에서 예산 칩으로 직접 고른 반기가 있으면 그게 먼저다.
+export const claimBudgetPeriod = (
+  view: { id: string; isPast: boolean },
+  claimPeriodId: string,
+  picked: { view: string; periodId: string } | null,
+) => (picked?.view === view.id ? picked.periodId : view.isPast ? view.id : claimPeriodId);
+
+// 청구서에 정해진 항목을 지급할 반기의 항목으로. 반기가 다르면 같은 이름의 항목, 없거나 여럿이면 비워서 고르게 한다.
+export function claimCategory(data: FinanceOverview, claim: Pick<Claim, "periodId" | "bucket" | "budgetNodeId">) {
+  if (claim.periodId === data.period.id)
+    return { bucket: claim.bucket === "미분류" ? "" : claim.bucket, budgetNodeId: claim.budgetNodeId };
+  const same = expenseCategories(data).filter((node) => node.name === claim.bucket);
+  return same.length === 1 ? { bucket: same[0]!.name, budgetNodeId: same[0]!.id } : { bucket: "", budgetNodeId: undefined };
 }
 
 // 통장 잔액에 섞인 지난 반기 몫: "19기 예산에서 더 나갈 돈"·"19기 예산에 더 들어올 돈". 0원인 줄은 뺀다.

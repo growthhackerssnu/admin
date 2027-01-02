@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input";
 import { claimApi } from "../api";
 import {
   budgetPeriodOptions,
+  claimBudgetPeriod,
+  claimCategory,
   NutContext,
   today,
   usePeriodOverview,
@@ -60,13 +62,16 @@ export default function ClaimsView() {
 }
 
 function ClaimRow({ claim }: { claim: Claim }) {
-  const { data, run } = useNut();
+  const { data, run, isPastPeriod } = useNut();
   const manage = data.viewer.canEdit;
   const uncategorized = claim.bucket === "미분류";
   // 지급 양식은 팝오버 대신 행 아래에 펼친다. 휴대폰에서 키보드·드롭다운이 떠도 양식이 화면 밖으로 밀리지 않는다.
   const [form, setForm] = useState<"pay" | null>(null);
   const toggle = (next: "pay") =>
     setForm((current) => (current === next ? null : next));
+  // 지난 임기를 보고 있으면 지급 양식도 그 임기 예산으로 연다. 양식이 열린 동안 칩도 같은 예산을 보여 준다.
+  const [picked, setPicked] = useState<{ view: string; periodId: string } | null>(null);
+  const payPeriodId = claimBudgetPeriod({ id: data.period.id, isPast: isPastPeriod }, claim.periodId, picked);
   return (
     <li className="nut-claim">
       <div className="nut-claim__main">
@@ -76,7 +81,11 @@ function ClaimRow({ claim }: { claim: Claim }) {
             {statusLabel[claim.status]}
           </WorkspaceStatus>
           <CardChip claim={claim} />
-          <PeriodChip claim={claim} />
+          <PeriodChip
+            claim={claim}
+            value={form === "pay" ? payPeriodId : claim.periodId}
+            onPick={(periodId) => setPicked({ view: data.period.id, periodId })}
+          />
         </div>
         <span className="nut-claim__meta">
           <PersonLink
@@ -145,7 +154,7 @@ function ClaimRow({ claim }: { claim: Claim }) {
             )}
         </div>
       </div>
-      {form === "pay" && <PayFormFor key={claim.periodId} claim={claim} onDone={() => setForm(null)} />}
+      {form === "pay" && <PayFormFor key={payPeriodId} claim={claim} periodId={payPeriodId} onDone={() => setForm(null)} />}
     </li>
   );
 }
@@ -245,10 +254,10 @@ function CardChip({ claim }: { claim: Claim }) {
 }
 
 // 어느 반기 예산에서 나갈 돈인지. 처음엔 사용일의 반기이고, 지난 기수 예산으로 쓴 돈이면 총무가 바꾼다.
-function PeriodChip({ claim }: { claim: Claim }) {
+function PeriodChip({ claim, value, onPick }: { claim: Claim; value: string; onPick: (periodId: string) => void }) {
   const { data, run } = useNut();
-  const options = budgetPeriodOptions(data, claim.periodId);
-  const label = options.find((option) => option.value === claim.periodId)?.label;
+  const options = budgetPeriodOptions(data, value);
+  const label = options.find((option) => option.value === value)?.label;
   if (options.length < 2) return null;
   if (!data.viewer.canEdit) return <span className="nut-card-chip">{label}</span>;
   return (
@@ -260,8 +269,9 @@ function PeriodChip({ claim }: { claim: Claim }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuRadioGroup
-          value={claim.periodId}
+          value={value}
           onValueChange={(next) => {
+            onPick(next);
             if (next !== claim.periodId)
               void run(
                 () => claimApi.setPeriod(data.period.id, claim.id, next),
@@ -280,12 +290,12 @@ function PeriodChip({ claim }: { claim: Claim }) {
   );
 }
 
-type FormProps = { claim: Claim; onDone: () => void };
+type FormProps = { claim: Claim; periodId: string; onDone: () => void };
 
-// 지급 양식은 청구서가 속한 반기의 항목·팀·프로젝트에서 고르고, 저장하면 보던 반기 화면으로 돌아온다.
+// 지급 양식은 지급할 반기(periodId)의 항목·팀·프로젝트에서 고르고, 저장하면 보던 반기 화면으로 돌아온다.
 function PayFormFor(props: FormProps) {
   const context = useNut();
-  const data = usePeriodOverview(props.claim.periodId);
+  const data = usePeriodOverview(props.periodId);
   if (!data) return <LoadingScreen inline />;
   return (
     <NutContext.Provider value={{ ...context, data }}>
@@ -294,14 +304,13 @@ function PayFormFor(props: FormProps) {
   );
 }
 
-function PayForm({ claim, onDone, view }: FormProps & { view: string }) {
+function PayForm({ claim, periodId, onDone, view }: FormProps & { view: string }) {
   const { data, run } = useNut();
   const [date, setDate] = useState(today());
   // 예산 항목은 id로 고른다. 아직 못 이은 청구서(이름만 있음)는 그 이름을 보여주고, 안 바꾸면 그 이름으로 지급한다.
-  const [bucket, setBucket] = useState(
-    claim.bucket === "미분류" ? "" : claim.bucket,
-  );
-  const [budgetNodeId, setBudgetNodeId] = useState(claim.budgetNodeId);
+  const initial = claimCategory(data, claim);
+  const [bucket, setBucket] = useState(initial.bucket);
+  const [budgetNodeId, setBudgetNodeId] = useState(initial.budgetNodeId);
   // 인건비(원천징수세·부가세 포함) 항목이면 어느 프로젝트 돈인지 고른다 — 거래 내역 입력과 같다.
   const [contractId, setContractId] = useState<string | null>(null);
   // 팀은 항목 이름으로 정해지면 그 팀, 아니면 추천 1순위를 미리 골라 둔다.
@@ -309,7 +318,7 @@ function PayForm({ claim, onDone, view }: FormProps & { view: string }) {
     defaultTeamId(data, bucket) ??
     suggestTeams(data, bucket, claim.detail, { personId: claim.claimantPersonId, name: claim.claimant })[0]?.value;
   const [teamId, setTeamId] = useState<string | undefined>(
-    guessTeam(claim.bucket),
+    guessTeam(initial.bucket),
   );
   // 청구서 내용으로 고른 추천 항목(suggest.ts) — 거래 내역 빠른 입력과 같다.
   const suggested = useMemo(
@@ -402,7 +411,7 @@ function PayForm({ claim, onDone, view }: FormProps & { view: string }) {
           onClick={async () => {
             if (
               await run(
-                () => claimApi.pay(view, claim.id, date, budgetNodeId, teamId, contracts.length ? contractId : null),
+                () => claimApi.pay(view, claim.id, date, periodId, budgetNodeId, teamId, contracts.length ? contractId : null),
                 claim.prepaid
                   ? `${claim.claimant}님에게 ${money(claim.amount)} 지급을 기록했어요.`
                   : `${payMethodLabel[claim.payMethod]} ${money(claim.amount)} 결제를 기록했어요.`,

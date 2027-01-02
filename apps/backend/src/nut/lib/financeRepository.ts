@@ -1802,21 +1802,21 @@ export async function actOnClaim(
     | { type: "taxInvoice"; value: boolean }
     | { type: "overseas"; value: boolean }
     | { type: "period"; periodId: string }
-    | { type: "pay"; date: string; bucket?: string; budgetNodeId?: string; teamId?: string | null; contractId?: string | null },
+    | { type: "pay"; date: string; periodId?: string; bucket?: string; budgetNodeId?: string; teamId?: string | null; contractId?: string | null },
   reviewerMemberId: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const claim = await tx.nutClaim.findUniqueOrThrow({ where: { id } });
     // 승인·지급하면서 예산 항목을 정할 수 있다(Slack 청구서는 '미분류'로 들어온다). 화면은 항목 id를 보낸다.
     // 안 고르면 이미 이은 항목(지금 이름) 또는 적힌 이름 그대로.
-    const pickLink = () => {
+    const pickLink = async (periodId = claim.periodId) => {
       const picked: { bucket?: string; budgetNodeId?: string } = action.type === "approve" || action.type === "pay" ? action : {};
-      return resolveBudgetNode(tx, claim.periodId, {
-        type: "expense",
-        ...(picked.budgetNodeId || picked.bucket
-          ? { budgetNodeId: picked.budgetNodeId, bucket: picked.bucket }
-          : { budgetNodeId: claim.budgetNodeId, bucket: claim.bucket }),
-      });
+      if (picked.budgetNodeId || picked.bucket)
+        return resolveBudgetNode(tx, periodId, { type: "expense", budgetNodeId: picked.budgetNodeId, bucket: picked.bucket });
+      // 다른 반기 예산으로 지급하면 이은 항목 id는 못 쓰니 지금 이름으로 그 반기 항목을 찾는다.
+      return resolveBudgetNode(tx, periodId, periodId === claim.periodId
+        ? { type: "expense", budgetNodeId: claim.budgetNodeId, bucket: claim.bucket }
+        : { type: "expense", bucket: await currentClaimBucket(tx, claim) });
     };
     const reviewed = { reviewedByMemberId: reviewerMemberId, reviewedAt: new Date() };
     if (action.type === "card") {
@@ -1842,9 +1842,12 @@ export async function actOnClaim(
     } else {
       if (claim.status !== "review" && claim.status !== "approved")
         throw new ClaimStateError("검토 중이거나 승인된 청구서만 지급할 수 있습니다.");
-      const { bucket, budgetNodeId, node } = await pickLink();
+      // 지난 임기 화면에서 지급하면 그 반기 예산으로 옮기면서 기록한다.
+      const periodId = action.periodId ? await resolvePeriodId(action.periodId, tx) : claim.periodId;
+      const { bucket, budgetNodeId, node } = await pickLink(periodId);
+      if (periodId !== claim.periodId && !budgetNodeId) throw new ClaimStateError("지급하기 전에 예산 항목을 정하세요.");
       if (!budgetNodeId && bucket === "미분류") throw new ClaimStateError("지급하기 전에 예산 항목을 정하세요.");
-      const entry = await insertLedgerEntry(tx, claim.periodId, {
+      const entry = await insertLedgerEntry(tx, periodId, {
         date: action.date,
         type: "expense",
         bucket,
@@ -1861,7 +1864,7 @@ export async function actOnClaim(
       });
       await tx.nutClaim.update({
         where: { id },
-        data: { status: "paid", bucket, budgetNodeId, paidAt: new Date(), ledgerEntryId: entry.id, ...reviewed },
+        data: { status: "paid", periodId, bucket, budgetNodeId, paidAt: new Date(), ledgerEntryId: entry.id, ...reviewed },
       });
     }
     return claim.periodId;
