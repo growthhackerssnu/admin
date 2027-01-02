@@ -1,14 +1,14 @@
 import type { ComponentProps } from "react";
-import { Menu, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Search, X } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Menu, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const icons = {
   menu: Menu,
   search: Search,
-  leftOpen: PanelLeftOpen,
-  leftClose: PanelLeftClose,
-  rightOpen: PanelRightOpen,
-  rightClose: PanelRightClose,
+  leftOpen: ChevronsRight,
+  leftClose: ChevronsLeft,
+  rightOpen: ChevronsLeft,
+  rightClose: ChevronsRight,
   close: X,
 } as const;
 

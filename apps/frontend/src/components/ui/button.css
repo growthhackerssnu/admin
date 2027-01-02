@@ -28,3 +28,27 @@
   background: var(--ds-gray-100);
   color: var(--ds-danger-foreground);
 }
+
+/* 아이콘만 있는 버튼: 올리면 브랜드 색이 옅게 차고, 아이콘이 하는 일에 맞게 살짝 움직인다.
+   버튼 크기와 자리는 그대로다. 글자가 있는 버튼은 aria-label이 없어 걸리지 않는다. */
+.ds-button[aria-label]:has(> svg:only-child) > svg:not(.animate-spin) {
+  transition: transform 0.2s ease-out;
+}
+.ds-button[aria-label]:has(> svg:only-child):is([data-variant="ghost"], [data-variant="outline"]):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--icon-fill, var(--ds-brand-300)) 16%, transparent);
+  color: var(--icon-fill, var(--ds-brand-300));
+}
+.ds-button[aria-label].ds-button.ds-danger-outline { --icon-fill: var(--ds-danger-foreground); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ds-button[aria-label]:has(> svg:only-child):hover:not(:disabled) > svg:not(.animate-spin) { transform: var(--icon-move, scale(1.12)); }
+}
+.ds-button > .lucide-plus { --icon-move: rotate(90deg); }
+.ds-button:is([aria-expanded="true"], [data-state="open"]) > .lucide-plus { --icon-move: rotate(45deg); transform: rotate(45deg); }
+.ds-button > .lucide-x { --icon-move: rotate(90deg); }
+.ds-button > .lucide-settings { --icon-move: rotate(60deg); }
+.ds-button > :is(.lucide-pencil, .lucide-trash-2) { --icon-move: rotate(-12deg); }
+.ds-button > :is(.lucide-refresh-cw, .lucide-history) { --icon-move: rotate(-45deg); }
+.ds-button > :is(.lucide-arrow-up, .lucide-cloud-upload) { --icon-move: translateY(-2px); }
+.ds-button > :is(.lucide-arrow-down, .lucide-download) { --icon-move: translateY(2px); }
+.ds-button > :is(.lucide-arrow-left, .lucide-chevron-left, .lucide-chevrons-left) { --icon-move: translateX(-2px); }
+.ds-button > :is(.lucide-arrow-right, .lucide-chevron-right, .lucide-chevrons-right) { --icon-move: translateX(2px); }

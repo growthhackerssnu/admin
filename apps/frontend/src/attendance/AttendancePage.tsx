@@ -4,13 +4,14 @@ import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { toast } from "sonner";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, Pencil, Plus, Settings, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Plus, Settings, Trash2, X } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -65,7 +66,8 @@ export default function AttendancePage() {
   );
   const [data, setData] = useState<AttendanceData | null>(() => attendanceCache.get(quarter) ?? null);
   const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  // 목록에서 새 줄을 끼워 넣는 자리: "top"(맨 위), 기록 id(그 줄 아래), "end"(맨 아래).
+  const [insertAt, setInsertAt] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [newQuarterOpen, setNewQuarterOpen] = useState(false);
 
@@ -132,6 +134,17 @@ export default function AttendancePage() {
   const missing = data.records.filter(
     (record) => record.penalty.needsMinutes,
   ).length;
+  const draftRow = (date: string) => (
+    <DraftRow
+      key={`draft-${insertAt}`}
+      date={date}
+      roster={data.roster}
+      onSave={(input) =>
+        save(() => attendanceApi.save(data.quarter.key, input), `${input.name} 기록을 저장했어요.`)
+      }
+      onDone={() => setInsertAt(null)}
+    />
+  );
   return (
     <div className="nut nut-attendance">
       <PageHeader
@@ -153,7 +166,6 @@ export default function AttendancePage() {
               <NewQuarter
                 open={newQuarterOpen}
                 onOpenChange={setNewQuarterOpen}
-                current={data.quarters[0]!}
                 onStart={async (start) => {
                   let opened = "";
                   const ok = await save(async () => {
@@ -231,27 +243,7 @@ export default function AttendancePage() {
       {tab !== "summary" && (
       // 탭 이름(캘린더·목록)이 곧 제목이라 구역 제목을 다시 쓰지 않는다.
       <section className="nut-panel" aria-label={recordView === "calendar" ? "캘린더" : "출석 목록"}>
-        <header className="nut-panel__head">
-          <span className="nut-spacer" />
-          {canEdit && (
-            <Button icon={<Plus size={14} aria-hidden />} onClick={() => setAdding(true)}>기록</Button>
-          )}
-        </header>
-        {adding && (
-          <RecordForm
-            period={data.quarter}
-            roster={data.roster}
-            rules={data.rules}
-            onSave={(input) =>
-              save(
-                () => attendanceApi.save(data.quarter.key, input),
-                `${input.name} 기록을 저장했어요.`,
-              )
-            }
-            onDone={() => setAdding(false)}
-          />
-        )}
-        {/* 캘린더에서 기록을 누르면 그 기록을 모달로 연다. 편집 권한이 있으면 바로 고치거나 지운다. */}
+        {/* 캘린더·목록에서 기록을 누르면 그 기록을 모달로 연다. 편집 권한이 있으면 바로 고치거나 지운다. */}
         <Dialog open={openRecord !== null} onOpenChange={(open) => open || setOpenRecord(null)}>
           <DialogContent>
             <DialogHeader>
@@ -314,7 +306,7 @@ export default function AttendancePage() {
             onAdd={canEdit ? setAddingOn : undefined}
             onOpen={setOpenRecord}
           />
-        ) : data.records.length === 0 ? (
+        ) : data.records.length === 0 && !canEdit ? (
           <p className="nut-empty">이 쿼터의 출석 기록이 없어요.</p>
         ) : (
           // 줄마다 열 너비가 같도록 표로 그린다. 좁은 화면에서는 표만 옆으로 넘긴다.
@@ -328,7 +320,6 @@ export default function AttendancePage() {
                 <col className="nut-attendance__col-num" />
                 <col className="nut-attendance__col-fine" />
                 <col />
-                <col className="nut-attendance__col-action" />
               </colgroup>
               <thead>
                 <tr>
@@ -343,37 +334,32 @@ export default function AttendancePage() {
                     벌금
                   </th>
                   <th scope="col">메모</th>
-                  <th scope="col">
-                    <span className="sr-only">작업</span>
-                  </th>
                 </tr>
               </thead>
               <tbody>
-                {data.records.map((record) => (
-                  <RecordRow
-                    key={record.id}
-                    record={record}
-                    person={
-                      record.email ? personOf.get(record.email) : undefined
-                    }
-                    period={data.quarter}
-                    canEdit={canEdit}
-                    roster={data.roster}
-                    rules={data.rules}
-                    onSave={(input) =>
-                      save(
-                        () => attendanceApi.save(data.quarter.key, input),
-                        `${input.name} 기록을 고쳤어요.`,
-                      )
-                    }
-                    onRemove={() =>
-                      save(
-                        () => attendanceApi.remove(data.quarter.key, record.id),
-                        "기록을 삭제했어요.",
-                      )
-                    }
-                  />
+                {insertAt === "top" && draftRow(defaultDate(data.quarter))}
+                {data.records.map((record, index) => (
+                  <Fragment key={record.id}>
+                    <RecordRow
+                      record={record}
+                      person={record.email ? personOf.get(record.email) : undefined}
+                      onOpen={() => setOpenRecord(record)}
+                      onInsertAbove={canEdit && index === 0 ? () => setInsertAt("top") : undefined}
+                      onInsertBelow={canEdit ? () => setInsertAt(record.id) : undefined}
+                    />
+                    {insertAt === record.id && draftRow(record.date)}
+                  </Fragment>
                 ))}
+                {insertAt === "end" && draftRow(data.records.at(-1)?.date ?? defaultDate(data.quarter))}
+                {canEdit && insertAt !== "end" && (
+                  <tr className="nut-attendance__blank">
+                    <td colSpan={7}>
+                      <button type="button" aria-label="새 기록" onClick={() => setInsertAt("end")}>
+                        <Plus size={14} aria-hidden />
+                      </button>
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -391,12 +377,10 @@ const NEW_QUARTER = "__new";
 function NewQuarter({
   open,
   onOpenChange,
-  current,
   onStart,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  current: string;
   onStart: (start: string) => Promise<boolean>;
 }) {
   const [start, setStart] = useState(today);
@@ -407,9 +391,6 @@ function NewQuarter({
         <DialogHeader>
           <DialogTitle>새 쿼터 시작</DialogTitle>
         </DialogHeader>
-        <p className="nut-panel__sub" style={{ margin: 0 }}>
-          고른 날부터 새 쿼터가 시작하고, {current}는 그 전날 끝나요. 앞날을 고르면 미리 열어 둬요. 벌점·벌금은 새 쿼터부터 다시 쌓여요.
-        </p>
         <Input type="date" aria-label="새 쿼터 시작일" value={start} onChange={(event) => setStart(event.target.value)} />
         <Button
           type="primary"
@@ -461,11 +442,6 @@ function QuarterDates({
     );
   return (
     <section aria-label="쿼터 기간" style={{ marginBottom: 24 }}>
-      <p className="nut-panel__sub">
-        {quarter.key}의 출석·벌금 기간이에요. 방학 쿼터(1Q·3Q)는 학기 초
-        에듀세션이 끝나는 날까지예요. 시작을 바꾸면 앞 쿼터 끝이, 끝을
-        바꾸면 다음 쿼터 시작이 같이 바뀌어요.
-      </p>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         {field("start", "시작일")}
         <span aria-hidden>–</span>
@@ -487,16 +463,6 @@ function Rules({
 }) {
   return (
     <section aria-label="벌점·벌금 기준">
-      <p className="nut-panel__sub">
-        {data.period
-          ? `${data.period.label} 반기(이 쿼터가 속한 반기)에 적용돼요.`
-          : "이 쿼터가 속한 NUT 반기가 없어 기본값을 써요. 바꿀 수 없어요."}{" "}
-        사유(전부 인정)는 벌점이 없어요. 지각 비율은 지각 분 ÷ 세션
-        길이예요.
-        {canEdit || !data.period
-          ? ""
-          : " 수정은 회장단·총무·관리자만 할 수 있어요."}
-      </p>
       <table className="nut-headcount nut-attendance__table">
         <thead>
           <tr>
@@ -505,8 +471,10 @@ function Rules({
             <th scope="col">벌금</th>
           </tr>
         </thead>
-        <tbody>
-          {data.rules.map((rule) => (
+        {/* 지각·결석·퀘스트 묶음 사이를 띄운다. */}
+        {["late", "absent", "quest"].map((kind) => (
+        <tbody key={kind} className="nut-attendance__rules">
+          {data.rules.filter((rule) => rule.id.startsWith(`${kind}-`)).map((rule) => (
             <tr key={rule.id}>
               <th scope="row">{rule.label}</th>
               <td>
@@ -534,6 +502,7 @@ function Rules({
             </tr>
           ))}
         </tbody>
+        ))}
         <tfoot>
           <tr>
             <th scope="row">세션 길이</th>
@@ -901,42 +870,109 @@ function Breakdown({ records }: { records: AttendanceRecord[] }) {
   );
 }
 
+// 줄 사이를 누르면 그 자리에 생기는 새 줄. 칸에서 바로 적고 Enter로 저장, Esc로 그만둔다.
+// 날짜는 바로 위 줄과 같게 시작한다. 지각 구간처럼 드문 값은 저장한 뒤 줄을 눌러 고친다.
+function DraftRow({
+  date,
+  roster,
+  onSave,
+  onDone,
+}: {
+  date: string;
+  roster: AttendanceData["roster"];
+  onSave: (input: AttendanceInput) => Promise<boolean>;
+  onDone: () => void;
+}) {
+  const [value, setValue] = useState<AttendanceInput>({
+    date, name: "", email: null, project: "", type: "late", excuse: "unexcused", minutesLate: null, tier: null, note: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const ready = Boolean(value.name && value.date) && !busy;
+  const submit = async () => {
+    if (!ready) return;
+    setBusy(true);
+    if (await onSave(value)) onDone();
+    else setBusy(false);
+  };
+  return (
+    <tr
+      className="nut-attendance__draft"
+      onKeyDown={(event) => {
+        // 한글 조합 중 Enter는 글자를 정하는 것이고, 고르기 칸의 Enter·Esc는 그 칸의 것이다.
+        if (event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement) || !event.currentTarget.contains(event.target)) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          void submit();
+        } else if (event.key === "Escape") onDone();
+      }}
+    >
+      <td>
+        <Input type="date" aria-label="날짜" value={value.date} onChange={(event) => setValue({ ...value, date: event.target.value })} />
+      </td>
+      <td>
+        <PersonSelect
+          placeholder="이름"
+          value={value.email ?? null}
+          people={roster.map((person) => ({ id: person.email, name: person.name, photo: person.photo, hint: person.cohort ?? undefined }))}
+          onChange={(key) => {
+            const person = roster.find((other) => other.email === key);
+            setValue({ ...value, name: person?.name ?? "", email: person?.email ?? null });
+          }}
+        />
+      </td>
+      <td>
+        <PlainSelect<AttendanceType>
+          aria-label="유형"
+          value={value.type}
+          options={(Object.keys(TYPE_LABEL) as AttendanceType[]).map((type) => ({ value: type, label: TYPE_LABEL[type] }))}
+          onChange={(type) => setValue({ ...value, type, minutesLate: type === "late" ? value.minutesLate : null })}
+        />
+      </td>
+      <td>
+        <PlainSelect<Excuse>
+          aria-label="사유·인정"
+          value={value.excuse}
+          options={(Object.keys(EXCUSE_LABEL) as Excuse[]).map((excuse) => ({ value: excuse, label: EXCUSE_LABEL[excuse] }))}
+          onChange={(excuse) => setValue({ ...value, excuse })}
+        />
+      </td>
+      <td colSpan={2}>
+        {value.type === "late" && (
+          <NumberInput
+            integer
+            min={0}
+            aria-label="지각 시간"
+            placeholder="지각 시간"
+            suffix="분"
+            value={value.minutesLate ?? null}
+            onChange={(minutesLate) => setValue({ ...value, minutesLate })}
+          />
+        )}
+      </td>
+      <td>
+        <span className="nut-attendance__draft-end">
+          <Input aria-label="메모" placeholder="메모" value={value.note ?? ""} onChange={(event) => setValue({ ...value, note: event.target.value })} />
+          <Button type="text" size="small" disabled={!ready} aria-label="저장" title="저장" icon={<Check size={14} aria-hidden />} onClick={() => void submit()} />
+          <Button type="text" size="small" aria-label="취소" title="취소" icon={<X size={14} aria-hidden />} onClick={onDone} />
+        </span>
+      </td>
+    </tr>
+  );
+}
+
 function RecordRow({
   record,
   person,
-  period,
-  canEdit,
-  roster,
-  rules,
-  onSave,
-  onRemove,
+  onOpen,
+  onInsertAbove,
+  onInsertBelow,
 }: {
   record: AttendanceRecord;
   person?: AttendanceData["roster"][number];
-  period: AttendanceData["quarter"];
-  canEdit: boolean;
-  roster: AttendanceData["roster"];
-  rules: AttendanceData["rules"];
-  onSave: (input: AttendanceInput) => Promise<boolean>;
-  onRemove: () => Promise<boolean>;
+  onOpen: () => void;
+  onInsertAbove?: () => void;
+  onInsertBelow?: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  if (editing)
-    return (
-      <tr>
-        <td colSpan={8}>
-          <RecordForm
-            record={record}
-            period={period}
-            roster={roster}
-            rules={rules}
-            onSave={onSave}
-            onRemove={onRemove}
-            onDone={() => setEditing(false)}
-          />
-        </td>
-      </tr>
-    );
   const { penalty } = record;
   const memo = [
     record.cleared ? "초기화됨" : null,
@@ -946,8 +982,20 @@ function RecordRow({
     .filter(Boolean)
     .join(" · ");
   return (
-    <tr className={record.cleared ? "nut-attendance__cleared" : undefined}>
-      <td className="nut-attendance__date">{dateLabel(record.date)}</td>
+    <tr
+      className={`nut-attendance__row${record.cleared ? " nut-attendance__cleared" : ""}`}
+      tabIndex={0}
+      aria-label={`${record.name} ${dateLabel(record.date)} 기록 열기`}
+      // 이름은 그핵드인 링크라 그대로 두고, 나머지 자리를 누르면 기록을 연다.
+      onClick={(event) => !(event.target as HTMLElement).closest("a, button") && onOpen()}
+      onKeyDown={(event) => event.key === "Enter" && event.target === event.currentTarget && onOpen()}
+    >
+      <td className="nut-attendance__date">
+        {dateLabel(record.date)}
+        {/* 줄 경계: 올리면 선이 뜨고, 누르면 그 자리에 새 줄. 키보드로는 맨 아래 빈 줄을 쓴다. */}
+        {onInsertAbove && <InsertLine edge="top" onClick={onInsertAbove} />}
+        {onInsertBelow && <InsertLine edge="bottom" onClick={onInsertBelow} />}
+      </td>
       <td>
         <Person
           name={record.name}
@@ -981,24 +1029,19 @@ function RecordRow({
       <td className="nut-attendance__memo" title={memo || undefined}>
         {memo}
       </td>
-      <td className="nut-attendance__action">
-        {/* 이름이 그핵드인 링크라서 줄 전체를 버튼으로 만들지 않고 '수정' 버튼을 따로 둔다. */}
-        {canEdit && (
-          <Button
-            type="text"
-            size="small"
-            onClick={() => setEditing(true)}
-            aria-label={`${record.name} 기록 수정`}
-            title="수정"
-            icon={<Pencil size={14} aria-hidden />}
-          />
-        )}
-      </td>
     </tr>
   );
 }
 
-// 편집 권한이 없을 때 캘린더에서 연 기록.
+function InsertLine({ edge, onClick }: { edge: "top" | "bottom"; onClick: () => void }) {
+  return (
+    <button type="button" tabIndex={-1} aria-label="여기에 새 기록" className={`nut-attendance__insert nut-attendance__insert--${edge}`} onClick={onClick}>
+      <Plus size={12} aria-hidden />
+    </button>
+  );
+}
+
+// 편집 권한이 없을 때 연 기록.
 function RecordDetail({ record }: { record: AttendanceRecord }) {
   const { penalty } = record;
   return (

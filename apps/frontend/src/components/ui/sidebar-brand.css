@@ -23,3 +23,7 @@
 .ds-sidebar-brand__expand:is(:hover, :focus-visible) { background: var(--sidebar-accent); }
 .ds-sidebar-brand__expand:is(:hover, :focus-visible) .ds-sidebar-brand__icon { opacity: 0; transform: scale(0.85); }
 .ds-sidebar-brand__expand:is(:hover, :focus-visible) .ds-sidebar-brand__expand-icon { opacity: 1; transform: none; color: var(--sidebar-foreground); }
+.ds-sidebar-brand__toggle svg { transition: transform 0.2s var(--ds-ease); }
+@media (prefers-reduced-motion: no-preference) {
+  .ds-sidebar-brand__toggle:hover svg { transform: translateX(-2px); }
+}
