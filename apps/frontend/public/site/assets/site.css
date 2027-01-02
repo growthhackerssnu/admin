@@ -263,3 +263,8 @@ html::-webkit-scrollbar-thumb { background-color: rgba(128, 128, 128, 0.45); bor
 .element[data-linked="recent"] .ghs-recent__headline { margin: 18px 0; font-size: 13px; line-height: 1.5; color: #000; }
 .element[data-linked="recent"] .ghs-recent__text { margin: 0; font-size: 13px; line-height: 1.5; color: #6e6e6e; }
 @media (min-width: 768px) and (max-width: 991px) { .element[data-linked="recent"] .grid { margin-bottom: 30px; } }
+/* 카드가 두 장씩 나란한 폭에서는 글이 짧은 카드도 옆 카드 높이에 맞추고, 로고는 그 높이의 가운데에 둔다. */
+@media (min-width: 992px) {
+  .element[data-linked="recent"] .row { display: flex; }
+  .element[data-linked="recent"] .img-box { display: flex; align-items: center; background: #fff; }
+}
