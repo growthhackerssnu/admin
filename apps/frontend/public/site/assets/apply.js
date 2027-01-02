@@ -482,7 +482,7 @@
   /** "제출"을 누르면 나오는 마지막 화면. 페이지 수에는 넣지 않는다. */
   function drawNotice() {
     var notice = spec.questions.noticeConfirmed;
-    var due = spec.closesAt ? "(~" + deadline(spec.closesAt) + ")" : "";
+    var due = spec.closesAt ? "(" + deadline(spec.closesAt).replace(/\((.)\)/, "$1요일") + ")" : "";
     return [
       el("section", {}, [el("h3", { id: "ap-page-3-title", tabindex: "-1", text: "유의 사항" }), el("p", { id: "ap-not-yet", class: "ap-warn" }), el("div", { id: "ap-empty", class: "ap-empty", hidden: true })].concat(
         notice.paragraphs.map(function (p) { return el("p", { class: "ap-lines" }, [el(p.bold ? "b" : "span", { text: p.text.replace("{due}", due) })]); }),
