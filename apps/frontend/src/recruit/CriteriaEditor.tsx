@@ -76,7 +76,7 @@ export function CriteriaEditor({
             <header className="crit__cat-head">
               <Input
                 className="crit__cat-name"
-                placeholder="대분류 (예: Part 3 대기실 퀘스트)"
+                placeholder="대분류"
                 value={cat.category}
                 onChange={(e) => rename((c) => c.category === cat.category, { category: e.target.value })}
               />
@@ -87,7 +87,7 @@ export function CriteriaEditor({
                 <div className="crit__grp-head">
                   <Input
                     className="crit__grp-name"
-                    placeholder="중분류 (예: 문제 1 헤드라이너 조합)"
+                    placeholder="중분류"
                     value={grp.group}
                     onChange={(e) => rename((c) => c.category === cat.category && c.group === grp.group, { group: e.target.value })}
                   />
@@ -106,7 +106,7 @@ export function CriteriaEditor({
                           <SelectItem value="DS">DS</SelectItem>
                         </SelectContent>
                       </Select>
-                      <Input placeholder="항목 (예: 시간대별 트래픽 기반 설명)" value={c.name} onChange={(e) => update(c.id, { name: e.target.value })} />
+                      <Input placeholder="항목" value={c.name} onChange={(e) => update(c.id, { name: e.target.value })} />
                       <Input
                         className="crit__max"
                         type="text"

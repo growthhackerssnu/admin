@@ -210,7 +210,7 @@ function CriteriaPane({ token, setting, stage, onSaved }: { token: string; setti
         label={stage === "document" ? "서류" : "면접"}
         value={draft}
         onChange={setDraft}
-        ruleHint={stage === "document" ? "채점 규칙" : "채점 규칙 (예: ~까지 말하면 3점, 재질문으로 보충하면 -1)"}
+        ruleHint="채점 규칙"
       />
     </div>
   );

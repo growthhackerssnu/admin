@@ -315,7 +315,7 @@ export function CompanyForm({
         <FieldLabel htmlFor="crm-company-aliases">별칭</FieldLabel>
         <Input
           id="crm-company-aliases"
-          placeholder="쉼표로 구분 (예: 에쓰오일, S-Oil)"
+          placeholder="쉼표로 구분"
           disabled={pending}
           value={aliases}
           onChange={(e) => setAliases(e.target.value)}
@@ -325,7 +325,7 @@ export function CompanyForm({
         <FieldLabel htmlFor="crm-company-domains">메일 도메인</FieldLabel>
         <Input
           id="crm-company-domains"
-          placeholder="쉼표로 구분 (예: infocz.co.kr)"
+          placeholder="쉼표로 구분"
           disabled={pending}
           value={domains}
           onChange={(e) => setDomains(e.target.value)}
@@ -715,7 +715,7 @@ export function ActivityForm({
         {type === "meeting" && (
           <Field>
             <FieldLabel htmlFor="crm-act-loc">장소·링크</FieldLabel>
-            <Input id="crm-act-loc" maxLength={500} placeholder="예: 판교 본사 / Zoom 링크" disabled={pending} value={location} onChange={(e) => setLocation(e.target.value)} />
+            <Input id="crm-act-loc" maxLength={500} disabled={pending} value={location} onChange={(e) => setLocation(e.target.value)} />
           </Field>
         )}
       </div>

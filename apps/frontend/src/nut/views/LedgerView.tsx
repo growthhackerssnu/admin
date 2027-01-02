@@ -266,7 +266,7 @@ export default function LedgerView() {
             aria-label="항목"
             className="nut-quick-add__category"
             placeholder={
-              draft.type === "expense" ? "어느 예산에서?" : "어떤 수입?"
+              draft.type === "expense" ? "예산 항목" : "수입 항목"
             }
             value={draft.budgetNodeId ?? (draft.bucket || undefined)}
             options={withSuggested(rankedCategories(data, draft.type), suggested)}
@@ -276,7 +276,7 @@ export default function LedgerView() {
             <PlainSelect
               aria-label="팀"
               className="nut-quick-add__team"
-              placeholder="어느 팀?"
+              placeholder="팀"
               value={draft.teamId ?? undefined}
               options={teamsFor(data, draft.bucket).map((team) => ({
                 value: team.id,
@@ -289,7 +289,7 @@ export default function LedgerView() {
             <PlainSelect
               aria-label="프로젝트"
               className="nut-quick-add__team"
-              placeholder={draft.type === "income" ? "어느 프로젝트 돈?" : "어느 프로젝트 용역비?"}
+              placeholder="프로젝트"
               value={draft.contractId ?? undefined}
               options={contractOptions(draftContracts, draft.type)}
               onChange={(contractId) => setDraft({ ...draft, contractId })}
@@ -309,7 +309,7 @@ export default function LedgerView() {
           <Input
             aria-label="내용"
             className="nut-quick-add__detail"
-            placeholder="내용 (예: 9월 MT 숙소 예약금)"
+            placeholder="내용"
             value={draft.detail}
             onChange={(event) =>
               setDraft({ ...draft, detail: event.target.value })

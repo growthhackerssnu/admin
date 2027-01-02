@@ -364,7 +364,6 @@ function NewSetting({ onDone }: { onDone: () => void }) {
         이름
         <Input
           autoFocus
-          placeholder="예: 홈커밍 1인당 지원"
           value={draft.label}
           onChange={(event) =>
             setDraft({ ...draft, label: event.target.value })
@@ -374,7 +373,6 @@ function NewSetting({ onDone }: { onDone: () => void }) {
       <label>
         계산식에 쓸 영문 이름
         <Input
-          placeholder="예: homecoming-per-person"
           value={draft.id}
           aria-invalid={draft.id && !validId ? true : undefined}
           onChange={(event) =>

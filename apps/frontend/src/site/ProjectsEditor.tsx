@@ -39,7 +39,6 @@ import {
   SECTION_ITEMS,
   splitLabel,
   splitSection,
-  stripNumber,
   textToBody,
   toSections,
   withTemplate,
@@ -261,7 +260,7 @@ function ThumbnailPicker({ record, onChange, canUpload }: { record: PublicProjec
         )}
         {mode === "url" && (
           <Input
-            placeholder="예: https://…/thevc-logo.png"
+            placeholder="이미지 주소"
             value={record.thumbnailUrl ?? ""}
             onChange={(e) => setUrl(e.target.value.trim() || null)}
           />
@@ -456,15 +455,7 @@ function SectionCard({
           <Input
             data-item-key={item.key}
             aria-label={`${spec.noun} ${i + 1} ${spec.title === "quote" ? "질문" : "제목"}`}
-            placeholder={
-              shape.numbering && item.level === 0
-                ? "예: [추가 분석]"
-                : !shape.numbering
-                ? spec.titlePlaceholder
-                : item.level === 2 && spec.subPlaceholder
-                  ? spec.subPlaceholder
-                  : `예: ${stripNumber(spec.titlePlaceholder.replace(/^예: /, ""))}`
-            }
+            placeholder={item.level === 2 && spec.subNoun ? `${spec.subNoun} 제목` : shape.numbering && item.level === 0 ? "제목" : `${spec.noun} 제목`}
             value={item.title}
             onChange={(e) => {
               const title = e.target.value;
@@ -582,7 +573,7 @@ function SectionCard({
           ) : (
             <Input
               className="pi-card__title"
-              placeholder="구역 이름 (예: 참고 자료)"
+              placeholder="구역 이름"
               value={section.title}
               onChange={(e) => onChange({ ...section, title: e.target.value })}
             />
@@ -755,7 +746,6 @@ export function PublicProjectFields({
           <label className="pr-field">
             <span>기업명 (한글)</span>
             <Input
-              placeholder="예: 더브이씨"
               value={record.nameKo ?? ""}
               onChange={(e) => {
                 const nameKo = e.target.value;
@@ -769,7 +759,6 @@ export function PublicProjectFields({
           <label className="pr-field">
             <span>기업명 (영문)</span>
             <Input
-              placeholder="예: THE VC"
               value={record.nameEn ?? ""}
               onChange={(e) => setAll(sections, linked, { ...record, nameEn: e.target.value || null })}
             />
@@ -778,7 +767,7 @@ export function PublicProjectFields({
             <span>분기</span>
             <div className="pi-row">
               <SearchSelect
-                placeholder="예: 26-3Q"
+                placeholder="분기"
                 className="pi-quarter"
                 options={QUARTERS}
                 value={label.quarter}
@@ -793,7 +782,6 @@ export function PublicProjectFields({
           <label className="pr-field">
             <span>목록 이름</span>
             <Input
-              placeholder="예: 26-2Q | 더브이씨"
               value={record.label}
               onChange={(e) => onChange({ ...record, label: e.target.value })}
             />
@@ -803,7 +791,6 @@ export function PublicProjectFields({
             <Textarea
               rows={1}
               className="min-h-9"
-              placeholder="예: LLM 기반 R&D 과제 및 기업 정보 요약 파이프라인 구축"
               value={record.headline.join("\n")}
               onChange={(e) => onChange({ ...record, headline: e.target.value.split("\n") })}
             />

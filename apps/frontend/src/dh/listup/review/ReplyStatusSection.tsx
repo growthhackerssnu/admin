@@ -238,7 +238,6 @@ export function ReplyStatusSection({
                     maxLength={revisitConditionMax}
                     value={revisit}
                     readOnly={pending}
-                    placeholder="예: 내년 1분기에 다시 논의하기로 함"
                     onChange={(event) => setRevisit(event.target.value)}
                   />
                 </Field>
