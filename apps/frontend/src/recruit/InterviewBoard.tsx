@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CalendarPlusIcon, PlusIcon, SparklesIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Input } from "@/components/ui/input";
 import { PersonName, RoundAvatar } from "@/components/ui/person-avatar";
 import { PersonSelect, type PersonOption } from "@/components/ui/person-select";
@@ -117,9 +118,7 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> 내 면접만
           </label>
           {editable && (
-            <Button type="primary" onClick={() => void runAuto(false)} disabled={busy || !days.length}>
-              <SparklesIcon className="size-4" aria-hidden /> 자동 배정
-            </Button>
+            <HeaderIconButton primary icon={SparklesIcon} label="자동 배정" onClick={() => void runAuto(false)} disabled={busy || !days.length} />
           )}
         </span>
       </div>

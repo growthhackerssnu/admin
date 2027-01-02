@@ -3,6 +3,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, CircleAlertIcon, FileText, ImagePlus, Pl
 import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -220,9 +221,7 @@ export function AnnouncementsEditor({
   return (
     <div className="pr-posts">
       <div className="pr-posts__head">
-        <Button type="primary" icon={<Plus size={14} />} onClick={() => setEditing({ id: newId(), title: "", date: today(), thumbnail: null, html: "" })}>
-          공지
-        </Button>
+        <HeaderIconButton primary icon={Plus} label="공지 추가" onClick={() => setEditing({ id: newId(), title: "", date: today(), thumbnail: null, html: "" })} />
       </div>
       {!boards.announcements.length ? (
         <p className="pr-hint">공지가 없어요.</p>
@@ -309,9 +308,7 @@ export function FaqEditor({
   return (
     <div className="pr-posts">
       <div className="pr-posts__head">
-        <Button type="primary" icon={<Plus size={14} />} onClick={() => setEditing({ id: newId(), question: "", html: "" })}>
-          질문
-        </Button>
+        <HeaderIconButton primary icon={Plus} label="질문 추가" onClick={() => setEditing({ id: newId(), question: "", html: "" })} />
       </div>
       {!boards.faq.length ? (
         <p className="pr-hint">질문이 없어요.</p>

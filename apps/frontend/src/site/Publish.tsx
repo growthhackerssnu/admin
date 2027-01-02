@@ -1,7 +1,7 @@
 import { LoadingScreen } from "@/lib/LoadingScreen";
 import { ConfirmDialog } from "@/components/ui/confirmation-dialog";
 import { useCallback, useEffect, useState } from "react";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, GlobeIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -12,6 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ProfileChanges, ProjectChanges } from "./Approvals";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { useSession } from "../lib/useSession";
 import {
@@ -129,9 +130,7 @@ export default function Publish() {
                 okText="공개"
                 onConfirm={() => run(publishAll, "공개했어요.")}
               >
-                <Button type="primary" loading={busy} disabled={!pending}>
-                  공개
-                </Button>
+                <HeaderIconButton primary icon={GlobeIcon} label="공개" loading={busy} disabled={!pending} />
               </ConfirmDialog>
             ) : undefined
           }

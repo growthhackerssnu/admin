@@ -5,7 +5,7 @@ import { LiveNumber } from "@/components/ui/live-number";
 import { PersonName } from "@/components/ui/person-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Download, FolderPlus, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ListFilter } from "@/components/ui/list-filter";
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/workspace-status";
 import { WorkspaceIconButton } from "@/components/ui/workspace-icon-button";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PrioritySelect, SalesTabs, SalesToolbar } from "../../sales/SalesParts";
 import { sharedFiltersOf } from "../../sales/salesRoutes";
@@ -614,27 +615,23 @@ export function HistoryWorkspace({
           actions={
             <div className="sales-actions">
               {repository.crm && data && (
-                <Button variant="ghost" onClick={() => setAddingDeal(true)}>
-                  <Plus size={15} /> 컨택 추가
-                </Button>
+                <HeaderIconButton icon={Plus} label="컨택 추가" onClick={() => setAddingDeal(true)} />
               )}
               {data?.canManage && repository.crm && (
-                <Button variant="ghost" disabled={importingNotion} onClick={() => void importFromNotion()}>
-                  {importingNotion ? "노션에서 가져오는 중…" : "노션에서 가져오기"}
-                </Button>
+                <HeaderIconButton icon={Download} label="노션에서 가져오기" loading={importingNotion} onClick={() => void importFromNotion()} />
               )}
               {data?.canManage && (
-                <Button
+                <HeaderIconButton
+                  primary
+                  icon={FolderPlus}
+                  label="협업 추가"
                   onClick={() => {
                     onSelect(null);
                     setAddingProject(true);
                     setMode("project");
                     setProject(undefined);
                   }}
-                >
-                  <Plus size={15} />
-                  협업 추가
-                </Button>
+                />
               )}
             </div>
           }
