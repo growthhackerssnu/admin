@@ -70,6 +70,16 @@
 #apply .ap-consent { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0; font-weight: 400; color: #000; cursor: pointer; }
 #apply .ap-consent input { flex: 0 0 auto; width: 20px; height: 20px; margin: 3px 0 0; accent-color: #01397c; }
 
+#apply .ap-lines { white-space: pre-line; }
+#apply .ap-other { margin: 12px 0 0 30px; }
+#apply .ap-times { margin-top: 28px; }
+#apply .ap-times table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+#apply .ap-times th, #apply .ap-times td { padding: 0; border-bottom: 1px solid #ddd; text-align: center; font-size: 16px; font-weight: 400; color: #222; }
+#apply .ap-times thead th { padding: 8px 0; font-size: 14px; color: #6e6e6e; }
+#apply .ap-times tbody th { text-align: left; }
+#apply .ap-times label { display: flex; align-items: center; justify-content: center; height: 44px; margin: 0; cursor: pointer; }
+#apply .ap-times input { width: 20px; height: 20px; margin: 0; accent-color: #01397c; }
+
 #apply .ap-done { margin: 0 0 40px; padding: 28px; border-radius: 12px; background: #f3f7fc; }
 #apply .ap-done h3 { margin-bottom: 8px; }
 #apply .ap-receipt { margin: 0 0 8px; font-size: 24px; font-weight: 700; color: #01397c; letter-spacing: 0.02em; }
@@ -84,6 +94,10 @@
 #apply .ap-state.is-bad { color: #c62828; font-weight: 600; }
 
 @media (max-width: 767px) {
+  #apply .ap-pages { flex-wrap: wrap; gap: 8px 10px; }
+  #apply .ap-pages .ap-state { order: -1; flex-basis: 100%; }
+  #apply .ap-pages .ap-button { padding: 10px 16px; }
+  #apply .ap-pages #ap-next, #apply .ap-pages #ap-save { margin-left: auto; }
   #apply { padding-top: 36px; }
   #apply h2 { font-size: 30px; }
   #apply h3 { font-size: 21px; }

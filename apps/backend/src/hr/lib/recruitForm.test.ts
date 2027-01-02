@@ -21,6 +21,9 @@ const draft = (patch: Partial<Draft> = {}) =>
     motivation: "가".repeat(200),
     project: "나".repeat(500),
     passion: "다",
+    source: "에브리타임 게시글",
+    interviewInPerson: "yes",
+    noticeConfirmed: "yes",
     ...patch,
   }) as Draft;
 const now = new Date("2027-01-02T00:00:00Z");
@@ -57,6 +60,22 @@ describe("온라인 지원서", () => {
     for (const gender of ["여성", "남성"]) expect(submitProblems(draft({ gender }), files, now)).toEqual({});
     expect(Object.keys(submitProblems(draft({ gender: "기타·응답하지 않음" }), files, now))).toEqual(["gender"]);
     expect(Object.keys(submitProblems(draft({ admissionYear: "22" }), files, now))).toEqual(["admissionYear"]);
+  });
+
+  it("2페이지: 경로·대면 면접·유의 사항은 꼭, 불가능 시간은 없어도 된다", () => {
+    const files = ["quest1", "quest2-ds"];
+    const keys = (patch: Partial<Draft>) => Object.keys(submitProblems(draft(patch), files, now));
+    expect(keys({ source: undefined, interviewInPerson: undefined, noticeConfirmed: undefined })).toEqual(["source", "interviewInPerson", "noticeConfirmed"]);
+    expect(keys({ source: "없는 경로" })).toEqual(["source"]);
+    expect(keys({ source: "기타", sourceOther: " " })).toEqual(["source"]);
+    expect(keys({ source: "기타", sourceOther: "가".repeat(101) })).toEqual(["source"]);
+    expect(keys({ source: "기타", sourceOther: "교수님 추천" })).toEqual([]);
+    expect(keys({ interviewUnavailable: "day1 10:00,day1 21:40" })).toEqual([]);
+    for (const bad of ["day1 09:00", "day9 10:00", "10:00", "day1 10:10"]) expect(keys({ interviewUnavailable: bad })).toEqual(["interviewUnavailable"]);
+    const text = renderApplication("a@snu.ac.kr", draft({ source: "기타", sourceOther: "교수님 추천", interviewUnavailable: "day1 10:00,day1 21:40" }));
+    expect(text).toContain("알게 된 경로: 기타 - 교수님 추천");
+    expect(text).toMatch(/면접 불가능 시간: .+ 10:00~10:20, .+ 21:40~22:00/);
+    expect(renderApplication("a@snu.ac.kr", draft())).toContain("면접 불가능 시간: 없음(모두 가능)");
   });
 
   it("깨진 파일은 받지 않는다", () => {

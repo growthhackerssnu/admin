@@ -6,7 +6,7 @@ import { ApiError } from "./errors";
 import { getStorageAdminClient } from "./profileImage";
 import { parseInput } from "./questDrafts";
 import { RECRUIT_BUCKET, TRACKS, type RecruitAttachment, type Track } from "./recruit";
-import { ALL_FIELDS, ESSAY_FIELDS, EXTRA_FIELDS, FORM_PERIOD, FORM_SLOTS, MAX_FILE_BYTES, PROFILE_FIELDS, QUEST_MATERIALS_URL, slotsFor, TEST_COHORT, TRACK_LABELS } from "./recruitFormSpec";
+import { ALL_FIELDS, ESSAY_FIELDS, EXTRA_FIELDS, FORM_PERIOD, FORM_SLOTS, INTERVIEW_DAYS, INTERVIEW_HOURS, INTERVIEW_PARTS, MAX_FILE_BYTES, PROFILE_FIELDS, QUEST_MATERIALS_URL, SECOND_PAGE, slotsFor, SOURCE_OTHER, SOURCE_OTHER_MAX, TEST_COHORT, TRACK_LABELS } from "./recruitFormSpec";
 import { sendApplicantMail } from "./recruitMail";
 
 // 온라인 지원서(ghsnu.com/site/APPLY). 로그인 대신 이메일로 받은 6자리 코드로 본인을 확인하고, 그 주소의 지원서 하나만 연다.
@@ -53,6 +53,7 @@ export function formSpec() {
     profile: PROFILE_FIELDS,
     extra: EXTRA_FIELDS,
     essays: ESSAY_FIELDS,
+    secondPage: SECOND_PAGE,
     slots: FORM_SLOTS,
     materialsUrl: QUEST_MATERIALS_URL,
     maxFileBytes: MAX_FILE_BYTES,
@@ -155,6 +156,12 @@ const DraftInput = z.object({
   draft: z.object({
     track: z.enum(TRACKS).optional(),
     consent: z.enum(["yes", "no"]).optional(),
+    source: z.string().max(200).optional(),
+    sourceOther: z.string().max(10_000).optional(),
+    interviewInPerson: z.literal("yes").optional(),
+    /** 면접 불가능 시간 "day1 10:00,day1 10:20" — 20분 칸의 시작 시각 */
+    interviewUnavailable: z.string().max(10_000).optional(),
+    noticeConfirmed: z.literal("yes").optional(),
     ...Object.fromEntries(ALL_FIELDS.map((f) => [f.id, z.string().max(10_000).optional()])),
   }),
 });
@@ -314,7 +321,27 @@ export function submitProblems(draft: Draft, slots: string[], now = new Date()):
   if (draft.phone?.trim() && !/^010-\d{4}-\d{4}$/.test(draft.phone)) problems.phone = "010-1234-5678 형식으로 입력해 주세요.";
   for (const slot of draft.track ? slotsFor(draft.track) : []) if (!slots.includes(slot.id)) problems[slot.id] = "파일을 올려 주세요.";
   if (draft.consent !== "yes") problems.consent = draft.consent === "no" ? "개인정보 수집·이용에 동의해야 지원할 수 있어요." : "동의 여부를 골라 주세요.";
+  if (!SECOND_PAGE.source.options.includes(draft.source ?? "")) problems.source = "하나를 골라 주세요.";
+  else if (draft.source === SOURCE_OTHER) {
+    const other = (draft.sourceOther ?? "").trim();
+    if (!other) problems.source = "어떤 경로인지 적어 주세요.";
+    else if (length(other) > SOURCE_OTHER_MAX) problems.source = `${SOURCE_OTHER_MAX}자까지 쓸 수 있어요. 지금 ${length(other)}자예요.`;
+  }
+  if (draft.interviewInPerson !== "yes") problems.interviewInPerson = "확인해 주세요.";
+  if (draft.interviewUnavailable?.split(",").some((t) => t && !INTERVIEW_TIMES.has(t))) problems.interviewUnavailable = "시간을 다시 골라 주세요.";
+  if (draft.noticeConfirmed !== "yes") problems.noticeConfirmed = "확인해 주세요.";
   return problems;
+}
+
+/** 저장하는 값 → 읽는 글. "day1 10:40" → "면접일 10:40~11:00" */
+const INTERVIEW_TIMES = new Map<string, string>(
+  INTERVIEW_DAYS.flatMap((day) =>
+    INTERVIEW_HOURS.flatMap((hour) => INTERVIEW_PARTS.map((p) => [`${day.id} ${hour}:${p.start}`, `${day.label} ${hour}:${p.start}~${p.end === "60" ? `${hour + 1}:00` : `${hour}:${p.end}`}`] as const)),
+  ),
+);
+function unavailableText(value: string | undefined) {
+  const picked = new Set((value ?? "").split(","));
+  return [...INTERVIEW_TIMES].filter(([key]) => picked.has(key)).map(([, text]) => text).join(", ") || "없음(모두 가능)";
 }
 
 const seoul = (d: Date) => d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "long", timeStyle: "short" });
@@ -332,6 +359,11 @@ export function renderApplication(email: string, draft: Draft) {
     ...EXTRA_FIELDS.flatMap((f) => [`Q. ${f.label}`, answer(f.id), ""]),
     "[자기소개서]",
     ...ESSAY_FIELDS.flatMap((f, i) => [`${i + 1}. ${f.label}`, answer(f.id), ""]),
+    "[추가 질문]",
+    `${SECOND_PAGE.source.label}: ${draft.source === SOURCE_OTHER ? `${SOURCE_OTHER} - ${answer("sourceOther")}` : answer("source")}`,
+    `대면 면접 확인: ${draft.interviewInPerson === "yes" ? "확인함" : "-"}`,
+    `면접 불가능 시간: ${unavailableText(draft.interviewUnavailable)}`,
+    `유의 사항 확인: ${draft.noticeConfirmed === "yes" ? "확인함" : "-"}`,
   ]
     .join("\n")
     .trim();

@@ -314,6 +314,8 @@
     [
       el("div", { id: "ap-done", class: "ap-done", hidden: true, tabindex: "-1" }),
       account(),
+      el("div", { id: "ap-page-1" }, [
+      el("p", { id: "ap-page-1-title", class: "ap-sub", tabindex: "-1", text: "1 / 2 페이지" }),
       el("p", { class: "ap-form-track" }, [
         el("span", { id: "ap-form-track", tabindex: "-1", text: "전형: " + track.id + " · " + track.label }),
         el("button", { class: "ap-link", type: "button", text: "전형 바꾸기", onclick: changeTrack }),
@@ -328,7 +330,7 @@
       section("5. 개인정보 수집·이용 동의", [
         el("ul", { class: "ap-notes" }, [
           el("li", { text: "수집 항목: 지원서에 적은 인적 사항과 답변, 퀘스트 파일" }),
-          el("li", { text: "이용 목적: 서류·면접 전형 진행, 합격 여부 안내 및 학회 활동 운영" }),
+          el("li", { text: "이용 목적: 서류·면접 전형 진행, 합격 여부 안내" }),
           el("li", { text: "보유 기간: 작성하신 지원서와 퀘스트 결과물 등은 모든 선발 절차가 완료될 때까지만 보유하며, 선발 절차가 완료되면 즉시 폐기됩니다." }),
         ]),
         el("p", { class: "ap-refuse", text: "※ 지원자는 개인정보 수집·이용에 동의하지 않을 권리가 있으며, 동의 거부 시 학회 지원 및 선발 전형(서류·면접) 참여가 제한됩니다." }),
@@ -343,15 +345,110 @@
           el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", id: "ap-consent-error" })]),
         ]),
       ]),
-      el("div", { class: "ap-bar" }, [
+      ]),
+      el("div", { id: "ap-page-2", hidden: true }, drawSecondPage()),
+      el("div", { class: "ap-bar ap-pages" }, [
+        el("button", { id: "ap-prev", class: "ap-button is-plain", type: "button", text: "이전 페이지", onclick: function () { turnPage(1); } }),
         el("span", { id: "ap-state", class: "ap-state", role: "status" }),
+        el("button", { id: "ap-next", class: "ap-button", type: "button", text: "다음 페이지", onclick: function () { turnPage(2); } }),
+        el("button", { id: "ap-save", class: "ap-button is-plain", type: "button", text: "저장", onclick: saveNow }),
         el("button", { id: "ap-submit", class: "ap-button", type: "button", onclick: submit }),
       ]),
     ].forEach(function (node) { form.appendChild(node); });
     drawDone();
+    showPage(1);
     drawFiles();
     checkConsent();
     showSaved();
+  }
+
+  // 두 페이지를 모두 그려 두고 하나만 보인다. 넘겨도 쓰던 내용과 올리던 파일이 그대로다.
+  function showPage(page) {
+    $("ap-page-1").hidden = page !== 1;
+    $("ap-page-2").hidden = page !== 2;
+    $("ap-next").hidden = page !== 1;
+    ["ap-prev", "ap-save", "ap-submit"].forEach(function (id) { $(id).hidden = page !== 2; });
+  }
+  function turnPage(page) {
+    showPage(page);
+    focusTop("ap-page-" + page + "-title");
+    save().catch(function () {});
+  }
+  function saveNow() {
+    save().then(function () { state("저장됨 " + when(app.savedAt)); }, function () { /* 상태 줄에 이유가 보인다 */ });
+  }
+
+  function confirmBox(id, text) {
+    var input = el("input", { type: "checkbox", "aria-describedby": "ap-" + id + "-error" });
+    input.checked = draft[id] === "yes";
+    input.addEventListener("change", function () { if (input.checked) draft[id] = "yes"; else delete draft[id]; problem(id, ""); changed(); });
+    return [el("label", { class: "ap-consent" }, [input, text]), el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", id: "ap-" + id + "-error" })])];
+  }
+  function drawSource(question) {
+    var other = el("input", { type: "text", maxlength: question.otherMax, "aria-label": question.otherHint, "aria-describedby": "ap-source-error", placeholder: question.otherHint });
+    other.value = draft.sourceOther || "";
+    other.hidden = draft.source !== question.other;
+    other.addEventListener("input", function () { draft.sourceOther = other.value; problem("source", ""); changed(); });
+    return el("div", { "data-field": "source" }, [
+      el("p", { id: "ap-source-title", class: "ap-label", text: question.label }),
+      el("div", { role: "radiogroup", "aria-labelledby": "ap-source-title", "aria-describedby": "ap-source-error" }, question.options.map(function (option) {
+        var input = el("input", { type: "radio", name: "source", value: option });
+        input.checked = draft.source === option;
+        input.addEventListener("change", function () {
+          draft.source = option;
+          other.hidden = option !== question.other;
+          problem("source", "");
+          changed();
+        });
+        return el("label", { class: "ap-consent" }, [input, option]);
+      })),
+      el("div", { class: "ap-other" }, [other]),
+      el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", id: "ap-source-error" })]),
+    ]);
+  }
+  /** 불가능 시간 표(면접일마다 하나). "day1 10:00,day1 10:20"처럼 20분 칸의 시작 시각을 이어 저장한다. */
+  function drawTimes(question) {
+    var picked = (draft.interviewUnavailable || "").split(",").filter(Boolean);
+    return el("div", { class: "ap-times", "data-field": "interviewUnavailable" }, question.days.map(function (day) {
+      var title = "ap-times-" + day.id;
+      return el("div", {}, [
+        el("p", { id: title, class: "ap-label" }, [day.label + " " + question.label, el("span", { class: "ap-optional", text: "선택" })]),
+        el("p", { class: "ap-hint", text: question.hint }),
+        el("table", { "aria-labelledby": title }, [
+          el("thead", {}, [el("tr", {}, [el("td", {})].concat(question.parts.map(function (part) { return el("th", { scope: "col", text: part.label }); })))]),
+          el("tbody", {}, question.hours.map(function (hour) {
+            return el("tr", {}, [el("th", { scope: "row", text: hour + "시" })].concat(question.parts.map(function (part) {
+              var key = day.id + " " + hour + ":" + part.start;
+              var input = el("input", { type: "checkbox", "aria-label": day.label + " " + hour + "시 " + part.label + " 불가능" });
+              input.checked = picked.indexOf(key) >= 0;
+              input.addEventListener("change", function () {
+                picked = picked.filter(function (k) { return k !== key; });
+                if (input.checked) picked.push(key);
+                draft.interviewUnavailable = picked.sort().join(",");
+                problem("interviewUnavailable", "");
+                changed();
+              });
+              return el("td", {}, [el("label", {}, [input])]);
+            })));
+          })),
+        ]),
+      ]);
+    }).concat(el("div", { class: "ap-meta" }, [el("span", { class: "ap-error" })])));
+  }
+  function drawSecondPage() {
+    var page = spec.secondPage;
+    var due = spec.closesAt ? "(~" + when(spec.closesAt, true) + ")" : "";
+    return [
+      el("p", { id: "ap-page-2-title", class: "ap-sub", tabindex: "-1", text: "2 / 2 페이지" }),
+      section("6. 지원 경로", [drawSource(page.source)]),
+      section("7. 면접", [
+        el("div", { "data-field": "interviewInPerson" }, [el("p", { class: "ap-label", text: page.interviewInPerson.label })].concat(confirmBox("interviewInPerson", page.interviewInPerson.confirm))),
+        drawTimes(page.interviewUnavailable),
+      ]),
+      section("8. 유의 사항", page.noticeConfirmed.paragraphs.map(function (p) {
+        return el("p", { class: "ap-lines" }, [el(p.bold ? "b" : "span", { text: p.text.replace("{due}", due) })]);
+      }).concat(el("div", { "data-field": "noticeConfirmed" }, confirmBox("noticeConfirmed", page.noticeConfirmed.confirm)))),
+    ];
   }
 
   // ---------- 파일 ----------
@@ -396,7 +493,7 @@
     problem(slot.id, "");
     var name = root.querySelector('[data-field="' + slot.id + '"] .ap-file-name');
     if (name) name.textContent = text;
-    $("ap-submit").disabled = true;
+    $("ap-submit").disabled = $("ap-next").disabled = true;
     var failed = null;
     work()
       .then(function (next) {
@@ -408,7 +505,7 @@
         uploading = 0;
         drawFiles();
         drawDone();
-        $("ap-submit").disabled = false;
+        $("ap-next").disabled = false;
         if (failed && failed.code === "UNAUTHENTICATED") signedOut();
         else if (failed) problem(slot.id, failed.code === "NETWORK" ? "올리지 못했어요. 인터넷 연결을 확인하고 다시 올려 주세요." : failed.message);
       });
@@ -431,7 +528,7 @@
     var box = $("ap-done");
     if (!box) return;
     var done = app.submitted;
-    $("ap-submit").textContent = done ? "다시 제출하기" : "제출하기";
+    $("ap-submit").textContent = done ? "다시 제출하기" : "최종 제출";
     $("ap-submit").disabled = !!(uploading || submitting || (done && !done.changed));
     box.hidden = !done;
     if (!done) return;
@@ -481,13 +578,16 @@
           submitting = false;
           button.disabled = false;
           if (error.code === "UNAUTHENTICATED") { if (token) signedOut(); return; }
-          if (error.code === "NETWORK") { state("제출됐는지 확인하지 못했어요. 제출하기를 다시 눌러 주세요.", true); return; }
+          if (error.code === "NETWORK") { state("제출됐는지 확인하지 못했어요. 버튼을 다시 눌러 주세요.", true); return; }
           state(error.message, true);
           var ids = Object.keys(error.fields || {});
           ids.forEach(function (id) { problem(id, error.fields[id]); });
           // 화면에서 가장 위에 있는 칸으로
           var first = root.querySelector(".is-invalid");
           if (first) {
+            var page = $("ap-page-1").contains(first) ? 1 : 2;
+            showPage(page);
+            if (page === 1) state("1페이지에 채우지 않았거나 고칠 칸이 있어요.", true);
             first.scrollIntoView({ block: "center" });
             var input = first.querySelector("input, select, textarea");
             if (input) input.focus({ preventScroll: true });

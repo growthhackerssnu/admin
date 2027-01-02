@@ -137,6 +137,89 @@
         "max": 500
       }
     ],
+    "secondPage": {
+      "source": {
+        "label": "Growth Hackers를 알게 된 경로",
+        "options": [
+          "Growth Hackers 공식 홈페이지",
+          "Growth Hackers 인스타그램 계정",
+          "에브리타임 게시글",
+          "카카오톡 단톡방 홍보물",
+          "교내에 부착된 포스터",
+          "지인 소개 및 추천",
+          "기타"
+        ],
+        "other": "기타",
+        "otherMax": 100,
+        "otherHint": "어떤 경로인지 적어 주세요."
+      },
+      "interviewInPerson": {
+        "label": "21기 면접의 경우, 대면으로 면접을 진행합니다.",
+        "confirm": "확인했습니다."
+      },
+      "interviewUnavailable": {
+        "label": "면접 '불가능' 시간 모두 체크해주세요",
+        "hint": "모두 가능하면 비워 두세요.",
+        "days": [
+          {
+            "id": "day1",
+            "label": "면접일(날짜 추후 공지)"
+          }
+        ],
+        "hours": [
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21
+        ],
+        "parts": [
+          {
+            "start": "00",
+            "end": "20",
+            "label": "0분~20분"
+          },
+          {
+            "start": "20",
+            "end": "40",
+            "label": "20분~40분"
+          },
+          {
+            "start": "40",
+            "end": "60",
+            "label": "40분~"
+          }
+        ]
+      },
+      "noticeConfirmed": {
+        "paragraphs": [
+          {
+            "text": "Growth Hackers에 보내주신 지원자님의 큰 관심과 애정에 깊은 감사의 말씀을 드립니다."
+          },
+          {
+            "text": "※ 마지막으로 유의 사항 전달 드립니다. 가장 중요한 부분이니 꼼꼼히 읽고 확인 부탁드립니다!",
+            "bold": true
+          },
+          {
+            "text": "1. 지원서와 퀘스트 (1페이지)\n2. 추가 질문 (2페이지)"
+          },
+          {
+            "text": "1, 2번 모두 기한{due} 내에 작성하고 '최종 제출'까지 눌러주셔야 지원이 성공적으로 마무리됩니다. 매년 실수로 안타깝게 떨어지는 분들이 계시니 제출 전에 꼭 한 번씩 파일은 제대로 첨부되었는지, 답변은 제대로 작성되었는지 확인해주시기 바랍니다!"
+          },
+          {
+            "text": "최종 제출하시면 화면에 접수번호가 나오고, 인증하신 이메일로 <지원 완료> 확인 메일을 보내 드립니다. 혹시 제출 후 확인 메일을 받지 못하셨다면 제출 여부를 재확인해주시고, 문제가 있다면 카카오톡 플러스 친구 Growth Hackers(@ghsnu)를 통하여 문의해주시기 바랍니다."
+          }
+        ],
+        "confirm": "유의사항을 100% 이해하고 확인했습니다."
+      }
+    },
     "slots": [
       {
         "id": "quest1",
@@ -222,6 +305,15 @@
     if (draft.phone && draft.phone.trim() && !/^010-\d{4}-\d{4}$/.test(draft.phone)) out.phone = "010-1234-5678 형식으로 입력해 주세요.";
     if (draft.track) slotsFor(draft.track).forEach(function (slot) { if (!form.files.some(function (f) { return f.slot === slot.id; })) out[slot.id] = "파일을 올려 주세요."; });
     if (draft.consent !== "yes") out.consent = draft.consent === "no" ? "개인정보 수집·이용에 동의해야 지원할 수 있어요." : "동의 여부를 골라 주세요.";
+    var second = SPEC.secondPage, other = (draft.sourceOther || "").trim(), times = second.interviewUnavailable;
+    if (second.source.options.indexOf(draft.source) < 0) out.source = "하나를 골라 주세요.";
+    else if (draft.source === second.source.other && !other) out.source = "어떤 경로인지 적어 주세요.";
+    else if (draft.source === second.source.other && Array.from(other).length > second.source.otherMax) out.source = second.source.otherMax + "자까지 쓸 수 있어요. 지금 " + Array.from(other).length + "자예요.";
+    if (draft.interviewInPerson !== "yes") out.interviewInPerson = "확인해 주세요.";
+    if ((draft.interviewUnavailable || "").split(",").some(function (t) {
+      return t && !times.days.some(function (d) { return times.hours.some(function (h) { return times.parts.some(function (p) { return t === d.id + " " + h + ":" + p.start; }); }); });
+    })) out.interviewUnavailable = "시간을 다시 골라 주세요.";
+    if (draft.noticeConfirmed !== "yes") out.noticeConfirmed = "확인해 주세요.";
     return out;
   }
 

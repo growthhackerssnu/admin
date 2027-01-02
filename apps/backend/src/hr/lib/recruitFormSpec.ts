@@ -84,6 +84,44 @@ export const ESSAY_FIELDS: FormField[] = [
   },
 ];
 
+// 2페이지의 추가 질문
+export const SOURCE_OTHER = "기타";
+export const SOURCE_OTHER_MAX = 100;
+// 면접일. 날마다 한 줄이고 label은 "3월 6일 토요일"처럼 쓴다. 21기 날짜가 정해지면 지원을 열기 전에 고친다. id는 저장된 답에 쓰이니 연 뒤에는 바꾸지 않는다.
+export const INTERVIEW_DAYS: { id: string; label: string }[] = [{ id: "day1", label: "면접일(날짜 추후 공지)" }];
+export const INTERVIEW_HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+export const INTERVIEW_PARTS = [
+  { start: "00", end: "20", label: "0분~20분" },
+  { start: "20", end: "40", label: "20분~40분" },
+  { start: "40", end: "60", label: "40분~" },
+];
+export const SECOND_PAGE = {
+  source: {
+    label: "Growth Hackers를 알게 된 경로",
+    options: ["Growth Hackers 공식 홈페이지", "Growth Hackers 인스타그램 계정", "에브리타임 게시글", "카카오톡 단톡방 홍보물", "교내에 부착된 포스터", "지인 소개 및 추천", SOURCE_OTHER],
+    other: SOURCE_OTHER,
+    otherMax: SOURCE_OTHER_MAX,
+    otherHint: "어떤 경로인지 적어 주세요.",
+  },
+  interviewInPerson: { label: `${FORM_PERIOD.cohort}기 면접의 경우, 대면으로 면접을 진행합니다.`, confirm: "확인했습니다." },
+  interviewUnavailable: { label: "면접 '불가능' 시간 모두 체크해주세요", hint: "모두 가능하면 비워 두세요.", days: INTERVIEW_DAYS, hours: INTERVIEW_HOURS, parts: INTERVIEW_PARTS },
+  // {due}에는 마감이 정해졌을 때 "(~3월 2일 오후 11:59)"이 들어간다
+  noticeConfirmed: {
+    paragraphs: [
+      { text: "Growth Hackers에 보내주신 지원자님의 큰 관심과 애정에 깊은 감사의 말씀을 드립니다." },
+      { text: "※ 마지막으로 유의 사항 전달 드립니다. 가장 중요한 부분이니 꼼꼼히 읽고 확인 부탁드립니다!", bold: true },
+      { text: "1. 지원서와 퀘스트 (1페이지)\n2. 추가 질문 (2페이지)" },
+      {
+        text: "1, 2번 모두 기한{due} 내에 작성하고 '최종 제출'까지 눌러주셔야 지원이 성공적으로 마무리됩니다. 매년 실수로 안타깝게 떨어지는 분들이 계시니 제출 전에 꼭 한 번씩 파일은 제대로 첨부되었는지, 답변은 제대로 작성되었는지 확인해주시기 바랍니다!",
+      },
+      {
+        text: "최종 제출하시면 화면에 접수번호가 나오고, 인증하신 이메일로 <지원 완료> 확인 메일을 보내 드립니다. 혹시 제출 후 확인 메일을 받지 못하셨다면 제출 여부를 재확인해주시고, 문제가 있다면 카카오톡 플러스 친구 Growth Hackers(@ghsnu)를 통하여 문의해주시기 바랍니다.",
+      },
+    ],
+    confirm: "유의사항을 100% 이해하고 확인했습니다.",
+  },
+};
+
 export const ALL_FIELDS = [...PROFILE_FIELDS, ...EXTRA_FIELDS, ...ESSAY_FIELDS];
 
 // 공통 퀘스트 + 고른 전형의 퀘스트. DA는 Quest 2에 코드와 PDF 답안을 둘 다 낸다(파일 셋), DS는 코드만(파일 둘).
