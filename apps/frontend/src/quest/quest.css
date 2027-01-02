@@ -34,7 +34,6 @@
 }
 .quest-cohort.is-active {
   background: var(--ds-surface-selected);
-  box-shadow: inset 3px 0 0 var(--ds-surface-selected-border);
 }
 .quest-cohort-name {
   font-size: var(--ds-type-body-1);
@@ -75,8 +74,6 @@
 }
 .app-shell-layout .quest-stage-title {
   margin: 0 0 var(--ds-space-4);
-  padding-bottom: var(--ds-space-2);
-  border-bottom: 2px solid var(--ds-text-strong);
   font-size: var(--ds-type-subtitle-1);
   font-weight: 700;
   color: var(--ds-text-strong);
@@ -183,8 +180,9 @@
 }
 .quest-row-format {
   flex-shrink: 0;
-  width: 44px;
+  min-width: 44px;
   text-align: right;
+  white-space: nowrap;
   font-size: var(--ds-type-caption);
   color: var(--ds-gray-700);
 }
@@ -260,7 +258,6 @@
 /* 앱에서 작성한 퀘스트 */
 .quest-cohort-new {
   margin-bottom: var(--ds-space-2);
-  border: 1px dashed var(--ds-gray-200);
 }
 .quest-past-hint,
 .quest-new-cohort-hint {

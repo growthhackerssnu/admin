@@ -1,3 +1,4 @@
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import {
   PlusIcon,
@@ -19,7 +20,7 @@ import { STAGES, TYPE_ORDER, cohortsOf, isShownByDefault, nextCohort, pastCohort
 // 퀘스트 보관함 본문: 왼쪽 기수 목록 → 고른 기수의 서류·면접 → 그 안에서 공통 / DA | DS → 유형.
 // "이번 기수에 지원자에게 무엇을 줬고 답은 뭐였나"를 한 화면에서 보게 한다.
 // 기본은 서버가 고른 최종본(final)만, "전체 파일 보기"를 켜면 작업본·초안·테스트케이스까지 보인다.
-// 앱에서 작성한 퀘스트(drafts.ts)도 같은 칸에 "앱에서 작성" 표시로 섞인다. 작성할 수 있는 사람(canEdit)에게는
+// 앱에서 작성한 퀘스트(drafts.ts)도 같은 칸에 섞이고, 형식 자리에 "앱 문서"라고 보인다. 작성할 수 있는 사람(canEdit)에게는
 // "새 기수 추가"가 보이고, 새 기수(드라이브에 원래 자료가 없는 기수)에서만 칸마다 "새 퀘스트" 버튼과 빈 칸을 그린다.
 // 지난 기수에는 퀘스트를 더하지 않는다(서버도 막는다 — questDrafts.ts pastCohorts).
 // 새 기수는 "기수 삭제"로 그 기수의 앱 작성 퀘스트·첨부를 통째로 지울 수 있다(드라이브에 올린 파일은 남는다).
@@ -107,7 +108,6 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             <span className="quest-row-title">{item.title}</span>
             {showAll && item.path && <span className="quest-row-path">{item.path}</span>}
           </span>
-          {item.draft && <WorkspaceStatus tone="info">앱에서 작성</WorkspaceStatus>}
           {item.draft && item.draft.status === "draft" && <WorkspaceStatus tone="warning">작성 중</WorkspaceStatus>}
           {showAll && !item.final && !item.draft && <WorkspaceStatus>작업본</WorkspaceStatus>}
           <span className="quest-row-format">{formatLabel(item)}</span>
@@ -122,9 +122,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
         <div className="quest-track-head">
           <Tag color={TRACK_COLOR[track]}>{track}</Tag>
           {editable && onNew && (
-            <Button size="small" type="text" icon={<PlusIcon size="1em" />} onClick={() => onNew({ cohort, stage, track, type: problemType(stage) })}>
-              새 퀘스트
-            </Button>
+            <HeaderIconButton icon={PlusIcon} label={`${track} 새 퀘스트`} onClick={() => onNew({ cohort, stage, track, type: problemType(stage) })} />
           )}
         </div>
         {items.length === 0 ? (
@@ -162,7 +160,6 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
             <span className="quest-cohort-name">
               <PlusIcon size="1em" /> 새 기수 추가
             </span>
-            <span className="quest-cohort-count">예: {upcoming}기 퀘스트 작성</span>
           </button>
         )}
         {cohorts.map((c) => (
@@ -216,9 +213,7 @@ export function QuestBrowser({ groups, activeId, canEdit = false, onOpen, onPref
           <div className="quest-cohort-title">
             <h2>{cohort}기 퀘스트</h2>
             {editable && onDeleteCohort && (
-              <Button size="small" type="text" danger icon={<Trash2 size={14} aria-hidden />} onClick={() => setDeleting("confirm")}>
-                기수 삭제
-              </Button>
+              <HeaderIconButton danger icon={Trash2} label="기수 삭제" onClick={() => setDeleting("confirm")} />
             )}
           </div>
           <label className="quest-all-toggle">

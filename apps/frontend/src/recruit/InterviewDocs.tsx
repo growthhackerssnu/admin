@@ -1,7 +1,8 @@
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { TrackTag } from "@/components/ui/track-tag";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { FileTextIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import { FileTextIcon, Pencil, Trash2, Upload, X } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -46,12 +47,11 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
   return (
     <section className="idocs">
       <div className="idocs__head">
+        <h2>면접 대본·자료</h2>
         {canEdit && (
           <>
             <input ref={input} type="file" accept=".docx,.pdf,.png,.jpg,.jpeg" multiple hidden onChange={(e) => void upload(e.target.files)} />
-            <Button onClick={() => input.current?.click()} disabled={busy}>
-              <UploadIcon className="size-4" aria-hidden /> {busy ? "올리는 중…" : "파일 올리기"}
-            </Button>
+            <HeaderIconButton icon={Upload} label="파일 올리기" loading={busy} onClick={() => input.current?.click()} />
           </>
         )}
       </div>
@@ -60,9 +60,7 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
           <FileTextIcon className="size-4" aria-hidden /> 면접 대본{" "}
           <span className="recruit-sub">{board.setting.interviewScript.trim() ? `${board.setting.interviewScript.length.toLocaleString()}자` : "없음"}</span>
           {canEdit && (
-            <Button type="text" onClick={() => (setScript(board.setting.interviewScript), setEditing(!editing))}>
-              {editing ? "닫기" : "직접 고치기"}
-            </Button>
+            <HeaderIconButton icon={editing ? X : Pencil} label={editing ? "닫기" : "대본 고치기"} onClick={() => (setScript(board.setting.interviewScript), setEditing(!editing))} />
           )}
         </li>
         {board.materials.map((m) => (
@@ -76,9 +74,11 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
               m.name
             )}
             {canEdit && (
-              <Button
-                type="text"
-                aria-label={`${m.name} 지우기`}
+              <HeaderIconButton
+                danger
+                className="idocs__remove"
+                icon={Trash2}
+                label={`${m.name} 삭제`}
                 onClick={async () => {
                   try {
                     await removeRecruitMaterial(m.path, token);
@@ -87,9 +87,7 @@ export function InterviewDocs({ board, token, canEdit, onSaved }: { board: Recru
                     toast.error(errorText(e, "지우지 못했어요."));
                   }
                 }}
-              >
-                <Trash2Icon className="size-4" aria-hidden />
-              </Button>
+              />
             )}
           </li>
         ))}
@@ -141,6 +139,7 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
   return (
     <section className="idocs">
       <div className="idocs__head">
+        <h2>퀘스트 데이터</h2>
         {canEdit && (
           <span className="idocs__actions">
             <Select value={track || "common"} onValueChange={(v) => setTrack(v === "common" ? "" : (v as "DA" | "DS"))}>
@@ -154,9 +153,7 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
               </SelectContent>
             </Select>
             <input ref={input} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} />
-            <Button onClick={() => input.current?.click()} disabled={busy}>
-              <UploadIcon className="size-4" aria-hidden /> {busy ? "올리는 중…" : "파일 올리기"}
-            </Button>
+            <HeaderIconButton icon={Upload} label="파일 올리기" loading={busy} onClick={() => input.current?.click()} />
           </span>
         )}
       </div>
@@ -164,13 +161,15 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
         {board.questData.map((d) => (
           <li key={d.path}>
             <FileTextIcon className="size-4" aria-hidden />
-            <TrackTag className="ml-2">{d.track ?? "공통"}</TrackTag>
+            <TrackTag>{d.track ?? "공통"}</TrackTag>
             {d.name}
             <span className="recruit-sub">{d.size > 1024 * 1024 ? `${(d.size / 1024 / 1024).toFixed(1)}MB` : `${Math.ceil(d.size / 1024)}KB`}</span>
             {canEdit && (
-              <Button
-                type="text"
-                aria-label={`${d.name} 지우기`}
+              <HeaderIconButton
+                danger
+                className="idocs__remove"
+                icon={Trash2}
+                label={`${d.name} 삭제`}
                 onClick={async () => {
                   try {
                     await removeRecruitQuestData(d.path, token);
@@ -179,9 +178,7 @@ export function QuestData({ board, token, canEdit, onSaved }: { board: RecruitBo
                     toast.error(errorText(e, "지우지 못했어요."));
                   }
                 }}
-              >
-                <Trash2Icon className="size-4" aria-hidden />
-              </Button>
+              />
             )}
           </li>
         ))}

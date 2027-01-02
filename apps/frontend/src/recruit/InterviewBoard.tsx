@@ -1,7 +1,7 @@
 import { TrackTag } from "@/components/ui/track-tag";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlusIcon, PlusIcon, SparklesIcon, Trash2Icon, CircleAlertIcon, XIcon } from "lucide-react";
+import { Pencil, PlusIcon, SparklesIcon, Trash2Icon, CircleAlertIcon, XIcon } from "lucide-react";
 import { AppButton as Button } from "@/components/ui/app-button";
 import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,7 @@ const TRACKS = ["DA", "DS"] as const;
 export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard; token: string; onSaved: () => void }) {
   const editable = board.canEditSettings;
   const days = board.setting.interviewDays;
+  const [planOpen, setPlanOpen] = useState(!days.length);
   const pool = board.setting.interviewerPool;
   const people = useMemo(() => new Map(board.interviewers.map((m) => [m.id, m])), [board.interviewers]);
   const name = (id: string) => people.get(id)?.displayName ?? "?";
@@ -110,7 +111,6 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
 
   return (
     <div className="ib">
-      {editable && <PlanEditor days={days} token={token} onSaved={onSaved} />}
       <div className="ib__bar">
         <span />
         <span className="ib__bar-actions">
@@ -118,10 +118,14 @@ export function InterviewBoard({ board, token, onSaved }: { board: RecruitBoard;
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> 내 면접만
           </label>
           {editable && (
-            <HeaderIconButton icon={SparklesIcon} label="자동 배정" onClick={() => void runAuto(false)} disabled={busy || !days.length} />
+            <>
+              <HeaderIconButton icon={Pencil} label="면접 날짜 고치기" onClick={() => setPlanOpen(true)} disabled={planOpen} />
+              <HeaderIconButton icon={SparklesIcon} label="자동 배정" onClick={() => void runAuto(false)} disabled={busy || !days.length} />
+            </>
           )}
         </span>
       </div>
+      {editable && planOpen && <PlanEditor days={days} token={token} onClose={() => setPlanOpen(false)} onSaved={onSaved} />}
 
       {editable && (
         <div
@@ -480,36 +484,19 @@ function CardDetail({
 }
 
 /** 면접 날짜·시간대(최대 7일). */
-function PlanEditor({ days, token, onSaved }: { days: RecruitDay[]; token: string; onSaved: () => void }) {
+function PlanEditor({ days, token, onClose, onSaved }: { days: RecruitDay[]; token: string; onClose: () => void; onSaved: () => void }) {
   const [draft, setDraft] = useState<RecruitDay[]>(days);
-  const [open, setOpen] = useState(!days.length);
   const changed = JSON.stringify(draft) !== JSON.stringify(days);
   async function save() {
     try {
       await saveRecruitPlan(draft, token);
       toast.success("면접 날짜를 저장했어요.");
-      setOpen(false);
+      onClose();
       onSaved();
     } catch (e) {
       toast.error(errorText(e, "면접 날짜를 저장하지 못했어요."));
     }
   }
-  if (!open)
-    return (
-      <div className="ib-plan is-closed">
-        <span>
-          면접 날짜:{" "}
-          {days.map((d) => (
-            <span key={d.date} className="ib-plan__chip">
-              {dayLabel(d.date)} {d.from}~{d.to}
-            </span>
-          ))}
-        </span>
-        <Button type="text" onClick={() => setOpen(true)}>
-          <CalendarPlusIcon className="size-4" aria-hidden /> 날짜 고치기
-        </Button>
-      </div>
-    );
   return (
     <div className="ib-plan">
       <strong>면접 날짜·시간대</strong>
@@ -537,7 +524,7 @@ function PlanEditor({ days, token, onSaved }: { days: RecruitDay[]; token: strin
           <PlusIcon className="size-4" aria-hidden /> 날 추가
         </Button>
         {days.length > 0 && (
-          <Button type="text" onClick={() => (setDraft(days), setOpen(false))}>
+          <Button type="text" onClick={onClose}>
             취소
           </Button>
         )}
