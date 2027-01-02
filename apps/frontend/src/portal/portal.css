@@ -183,6 +183,17 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   justify-content: space-between;
   gap: var(--layout-field-gap);
 }
+.index-role-chip {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--ds-brand-800);
+  color: var(--ds-brand-100);
+  font-size: var(--ds-type-overline);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
 .index-head h1 {
   margin: 0 0 8px;
   font-size: clamp(30px, 4vw, 46px);
@@ -238,7 +249,7 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: space-between;
   min-height: 200px;
   min-width: 0;
   padding: 28px 30px;
@@ -249,6 +260,15 @@ body.portal-theme-active:has(.auth-stage-vivid) {
   transition:
     transform 0.25s ease,
     box-shadow 0.25s ease;
+}
+.index-tile-top {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--ds-type-caption);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  opacity: 0.8;
 }
 .index-tile-bottom {
   position: relative;
