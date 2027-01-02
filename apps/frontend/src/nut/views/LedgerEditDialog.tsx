@@ -29,7 +29,7 @@ import {
   useNut,
   usePeriodOverview,
 } from "../shared";
-import { rankedCategories, suggestCategories, withSuggested } from "../suggest";
+import { groupedCategories, suggestCategories, withSuggested } from "../suggest";
 import type { LedgerEntry, PayMethod, TaxClass } from "../types";
 import { ClaimantSelect } from "./LedgerView";
 
@@ -169,7 +169,7 @@ export function LedgerEditDialog({ entry, onDone }: { entry: LedgerEntry; onDone
                 placeholder={expense ? "예산 항목" : "수입 항목"}
                 disabled={!target}
                 value={value.budgetNodeId ?? (value.bucket || undefined)}
-                options={withSuggested(rankedCategories(data, entry.type), suggestCategories(data, entry.type, value.detail))}
+                options={withSuggested(groupedCategories(data, entry.type), suggestCategories(data, entry.type, value.detail))}
                 onChange={(picked) => {
                   const next = pickCategory(data, picked);
                   change({ ...next, teamId: defaultTeamId(data, next.bucket) ?? null, contractId: null });

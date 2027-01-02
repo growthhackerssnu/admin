@@ -129,14 +129,35 @@ export function expenseCategories(data: FinanceOverview) {
   const parents = new Set(
     data.budgetTree.map((node) => node.parentId).filter(Boolean),
   );
-  return data.budgetTree.filter(
+  return inBudgetOrder(data.budgetTree).filter(
     (node) => node.kind === "expense" && !parents.has(node.id),
   );
 }
 
+// 예산안 화면과 같은 순서. order는 같은 부모 안에서의 순서라, 전체를 order로만 줄 세우면 묶음이 뒤섞인다.
+export function inBudgetOrder<T extends { id: string; parentId?: string | null; order: number }>(nodes: T[]): T[] {
+  const ids = new Set(nodes.map((node) => node.id));
+  const children = new Map<string, T[]>();
+  nodes.forEach((node) => {
+    const parent = node.parentId && ids.has(node.parentId) ? node.parentId : "";
+    children.set(parent, [...(children.get(parent) ?? []), node]);
+  });
+  const walk = (parent: string): T[] =>
+    (children.get(parent) ?? []).sort((a, b) => a.order - b.order).flatMap((node) => [node, ...walk(node.id)]);
+  return walk("");
+}
+
+// 수입 계획의 대분류 순서(예산안 화면과 같다): 잔금, 프로젝트 수입, 벌금, 이자, 기타.
+function incomeRank(line: { name: string; projectGroup?: unknown }) {
+  if (line.name.includes("잔금")) return 0;
+  if (line.projectGroup || line.name.includes("인턴 학회비")) return 1;
+  if (line.name.includes("벌금")) return 2;
+  return line.name.includes("이자") ? 3 : 4;
+}
+
 export function incomeCategories(data: FinanceOverview) {
   // 지난 반기와 자동으로 이어진 잔금은 따로 기록하지 않는다.
-  const names = new Set<string>(data.incomeLines.filter((line) => !line.carryAuto).map((line) => line.name));
+  const names = new Set<string>([...data.incomeLines].filter((line) => !line.carryAuto).sort((a, b) => incomeRank(a) - incomeRank(b)).map((line) => line.name));
   data.ledger
     .filter((entry) => entry.type === "income")
     .forEach((entry) => names.add(entry.bucket));
