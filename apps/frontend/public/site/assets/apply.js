@@ -305,6 +305,8 @@
     focusTop("ap-track-title");
   }
 
+  function checkConsent() { problem("consent", draft.consent === "no" ? "개인정보 수집·이용에 동의해야 지원할 수 있어요." : ""); }
+
   function drawForm() {
     if (!draft.track) { drawTrack(); focusTop("ap-track-title"); return; }
     var form = clearForm();
@@ -325,17 +327,21 @@
       ]),
       section("5. 개인정보 수집·이용 동의", [
         el("ul", { class: "ap-notes" }, [
-          el("li", { text: "수집 항목: 이 지원서에 적은 인적 사항과 답변, 퀘스트 파일" }),
-          el("li", { text: "이용 목적: 신입 학회원 선발과 지원 관련 연락" }),
-          el("li", { text: "보유 기간: 모든 선발 절차가 끝날 때까지. 끝나면 즉시 폐기합니다." }),
-          el("li", { text: "동의하지 않을 수 있지만, 그러면 지원할 수 없습니다." }),
+          el("li", { text: "수집 항목: 지원서에 적은 인적 사항과 답변, 퀘스트 파일" }),
+          el("li", { text: "이용 목적: 서류·면접 전형 진행, 합격 여부 안내 및 학회 활동 운영" }),
+          el("li", { text: "보유 기간: 작성하신 지원서와 퀘스트 결과물 등은 모든 선발 절차가 완료될 때까지만 보유하며, 선발 절차가 완료되면 즉시 폐기됩니다." }),
         ]),
-        (function () {
-          var input = el("input", { type: "checkbox" });
-          input.checked = draft.consent === "yes";
-          input.addEventListener("change", function () { if (input.checked) draft.consent = "yes"; else delete draft.consent; problem("consent", ""); changed(); });
-          return el("div", { "data-field": "consent" }, [el("label", { class: "ap-consent" }, [input, "동의합니다"]), el("div", { class: "ap-meta" }, [el("span", { class: "ap-error" })])]);
-        })(),
+        el("p", { class: "ap-refuse", text: "※ 지원자는 개인정보 수집·이용에 동의하지 않을 권리가 있으며, 동의 거부 시 학회 지원 및 선발 전형(서류·면접) 참여가 제한됩니다." }),
+        el("div", { "data-field": "consent" }, [
+          el("p", { id: "ap-consent-title", class: "ap-label", text: "위 내용을 확인하였으며, 개인정보 수집·이용에 동의하십니까?" }),
+          el("div", { role: "radiogroup", "aria-labelledby": "ap-consent-title", "aria-describedby": "ap-consent-error" }, [["yes", "동의합니다"], ["no", "동의하지 않습니다"]].map(function (choice) {
+            var input = el("input", { type: "radio", name: "consent", value: choice[0] });
+            input.checked = draft.consent === choice[0];
+            input.addEventListener("change", function () { draft.consent = choice[0]; checkConsent(); changed(); });
+            return el("label", { class: "ap-consent" }, [input, choice[1]]);
+          })),
+          el("div", { class: "ap-meta" }, [el("span", { class: "ap-error", id: "ap-consent-error" })]),
+        ]),
       ]),
       el("div", { class: "ap-bar" }, [
         el("span", { id: "ap-state", class: "ap-state", role: "status" }),
@@ -344,6 +350,7 @@
     ].forEach(function (node) { form.appendChild(node); });
     drawDone();
     drawFiles();
+    checkConsent();
     showSaved();
   }
 

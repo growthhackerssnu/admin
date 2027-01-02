@@ -154,7 +154,7 @@ const DraftInput = z.object({
   version: z.number().int().min(0),
   draft: z.object({
     track: z.enum(TRACKS).optional(),
-    consent: z.literal("yes").optional(),
+    consent: z.enum(["yes", "no"]).optional(),
     ...Object.fromEntries(ALL_FIELDS.map((f) => [f.id, z.string().max(10_000).optional()])),
   }),
 });
@@ -313,7 +313,7 @@ export function submitProblems(draft: Draft, slots: string[], now = new Date()):
   if (draft.admissionYear && !problems.admissionYear && !/^(19[5-9]\d|20\d\d)$/.test(draft.admissionYear.trim())) problems.admissionYear = "네 자리 연도로 입력해 주세요.";
   if (draft.phone?.trim() && !/^010-\d{4}-\d{4}$/.test(draft.phone)) problems.phone = "010-1234-5678 형식으로 입력해 주세요.";
   for (const slot of draft.track ? slotsFor(draft.track) : []) if (!slots.includes(slot.id)) problems[slot.id] = "파일을 올려 주세요.";
-  if (draft.consent !== "yes") problems.consent = "개인정보 수집·이용에 동의해 주세요.";
+  if (draft.consent !== "yes") problems.consent = draft.consent === "no" ? "개인정보 수집·이용에 동의해야 지원할 수 있어요." : "동의 여부를 골라 주세요.";
   return problems;
 }
 

@@ -52,6 +52,8 @@ describe("온라인 지원서", () => {
     expect(Object.keys(submitProblems(draft({ birthdate: "2003-02-30" }), files, now))).toEqual(["birthdate"]);
     for (const phone of ["1234", "01012345678", "010 1234 5678", "011-1234-5678", "010-123-4567", "010-1234-56789"])
       expect(submitProblems(draft({ phone }), files, now)).toEqual({ phone: "010-1234-5678 형식으로 입력해 주세요." });
+    expect(submitProblems(draft({ consent: "no" }), files, now)).toEqual({ consent: "개인정보 수집·이용에 동의해야 지원할 수 있어요." });
+    expect(Object.keys(submitProblems(draft({ consent: undefined }), files, now))).toEqual(["consent"]);
     for (const gender of ["여성", "남성"]) expect(submitProblems(draft({ gender }), files, now)).toEqual({});
     expect(Object.keys(submitProblems(draft({ gender: "기타·응답하지 않음" }), files, now))).toEqual(["gender"]);
     expect(Object.keys(submitProblems(draft({ admissionYear: "22" }), files, now))).toEqual(["admissionYear"]);

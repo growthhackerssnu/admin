@@ -221,7 +221,7 @@
     if (draft.admissionYear && !out.admissionYear && !/^(19[5-9]\d|20\d\d)$/.test(draft.admissionYear.trim())) out.admissionYear = "네 자리 연도로 입력해 주세요.";
     if (draft.phone && draft.phone.trim() && !/^010-\d{4}-\d{4}$/.test(draft.phone)) out.phone = "010-1234-5678 형식으로 입력해 주세요.";
     if (draft.track) slotsFor(draft.track).forEach(function (slot) { if (!form.files.some(function (f) { return f.slot === slot.id; })) out[slot.id] = "파일을 올려 주세요."; });
-    if (draft.consent !== "yes") out.consent = "개인정보 수집·이용에 동의해 주세요.";
+    if (draft.consent !== "yes") out.consent = draft.consent === "no" ? "개인정보 수집·이용에 동의해야 지원할 수 있어요." : "동의 여부를 골라 주세요.";
     return out;
   }
 
