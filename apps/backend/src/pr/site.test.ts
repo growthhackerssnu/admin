@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publicTeams, publicTitle, settingsFrom, recentProjects, siteEditAccess, siteStats, toSiteLeaders, toSiteProjects, toSitePeople, loadOperatingCohort, loadSiteCohort } from "./site";
+import { publicTeams, publicTitle, settingsFrom, siteProjectName, recentProjects, siteEditAccess, siteStats, toSiteLeaders, toSiteProjects, toSitePeople, loadOperatingCohort, loadSiteCohort } from "./site";
 
 const person = (name: string, cohort: number, position: string | null = null) => ({
   notionPageId: name, name, cohort, department: [], studentId: null, jobField: [], team: [], position,
@@ -67,7 +67,18 @@ describe("site people", () => {
     });
     const projects = toSiteProjects([record("25-3Q Side | A"), record("26-1Q | B")], settingsFrom(null));
     expect(projects.map((p) => p.title)).toEqual(["26-1Q | B", "25-3Q Side | A"]);
-    expect(Object.keys(projects[0]!).sort()).toEqual(["blocks", "headline", "hidden", "id", "thumbnailUrl", "title"]);
+    expect(Object.keys(projects[0]!).sort()).toEqual(["blocks", "headline", "hidden", "id", "nameEn", "thumbnailUrl", "title"]);
+  });
+
+  it("shows English labels by their Korean name, keeping 365mc, S-OIL and custom labels", () => {
+    const name = (label: string, nameKo: string | null, nameEn: string | null) => siteProjectName({ label, nameKo, nameEn });
+    expect(name("25-2Q | BalanceHero", "밸런스히어로", "BalanceHero")).toEqual({ title: "25-2Q | 밸런스히어로", nameEn: "BalanceHero" });
+    expect(name("25-3Q Side | 1SelfWorld", "원셀프월드", "1SelfWorld").title).toBe("25-3Q Side | 원셀프월드");
+    expect(name("26-2Q | 코인원", "코인원", "Coinone")).toEqual({ title: "26-2Q | 코인원", nameEn: "Coinone" });
+    expect(name("25-4Q | 365mc", "삼육오엠씨", "365mc")).toEqual({ title: "25-4Q | 365mc", nameEn: null });
+    expect(name("25-2Q | S-OIL", "에쓰-오일", "S-OIL")).toEqual({ title: "25-2Q | S-OIL", nameEn: null });
+    expect(name("26-3Q Side | GH X GH", "그로스해커스", "Growth Hackers")).toEqual({ title: "26-3Q Side | GH X GH", nameEn: null });
+    expect(name("25-2Q | Foo", null, "Foo").title).toBe("25-2Q | Foo");
   });
 
   it("reads the term cohort set in /pr, ignoring junk", () => {

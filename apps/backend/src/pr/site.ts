@@ -21,7 +21,8 @@ const norm = (id: string) => id.replace(/-/g, "");
 
 export type SiteProject = {
   id: string;
-  title: string;
+  title: string; // "25-2Q | 밸런스히어로"
+  nameEn: string | null; // 상세 제목에서 한글명 뒤에 붙는 영문명. 라벨을 그대로 쓰면 null
   headline: string;
   thumbnailUrl: string | null;
   blocks: PublicBlock[];
@@ -196,12 +197,25 @@ async function getSiteLeaders(people: PersonSummary[], acting: Set<string>, sett
 
 // 라벨 "26-3Q | 워프스페이스", "25-3Q Side | 1SelfWorld"의 분기로 최신순, 같은 분기에선 정규 먼저·사이드 뒤.
 const isSide = (label: string) => /\bSide\b/i.test(label.split("|")[0] ?? "");
+// 25-4Q까지의 라벨은 옛 홈페이지에서 영문명으로 가져왔다("25-2Q | BalanceHero"). 홈페이지에는 한글명으로 보인다.
+// 영문 표기가 공식 이름처럼 쓰이는 기업은 라벨 그대로 둔다. 프론트 src/site/content.ts와 같은 규칙.
+const KEEP_LABEL = new Set(["365mc", "s-oil"]);
+export function siteProjectName(p: Pick<PublicProjectRecord, "label" | "nameKo" | "nameEn">): { title: string; nameEn: string | null } {
+  const bar = p.label.indexOf("|");
+  const name = p.label.slice(bar + 1).trim();
+  const ko = p.nameKo?.trim();
+  const en = p.nameEn?.trim();
+  if (!ko || KEEP_LABEL.has(name.toLowerCase())) return { title: p.label, nameEn: null };
+  const korean = name === ko || name.toLowerCase() === en?.toLowerCase();
+  if (!korean) return { title: p.label, nameEn: null };
+  return { title: bar < 0 ? ko : `${p.label.slice(0, bar).trim()} | ${ko}`, nameEn: en && en !== ko ? en : null };
+}
 export function toSiteProjects(records: PublicProjectRecord[], settings: SiteSettings): SiteProject[] {
   return [...records]
     .sort((a, b) => quarterKey(b.label) - quarterKey(a.label) || Number(isSide(a.label)) - Number(isSide(b.label)))
     .map((p) => ({
       id: p.notionPageId,
-      title: p.label,
+      ...siteProjectName(p),
       headline: p.headline.join(" "),
       thumbnailUrl: p.thumbnailUrl,
       blocks: p.blocks,

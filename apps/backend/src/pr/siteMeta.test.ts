@@ -32,6 +32,7 @@ describe("site detail meta", () => {
     const project: SiteProject = {
       id: "p-1",
       title: "26-2Q | 코인원",
+      nameEn: "Coinone",
       headline: "거래 데이터로 이탈 예측",
       thumbnailUrl: null,
       blocks: [{ type: "heading", text: "프로젝트 소개" }, { type: "text", text: "  코인원과   함께 " }],
