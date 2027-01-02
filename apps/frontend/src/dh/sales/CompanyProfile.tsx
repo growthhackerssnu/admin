@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { LoadingScreen } from "@/lib/LoadingScreen";
 import type { CompanyProfileData } from "./salesApi";
@@ -36,13 +37,19 @@ export function CompanyProfile({
   profile,
   loading = false,
   detail,
-  hasDetail = false,
+  actions,
+  description,
+  site = true,
 }: {
   profile: CompanyProfileData | null | undefined;
   loading?: boolean;
-  /** "상세 보기"로 펼치는 상세 사전조사(컨택 상세만). */
+  /** 제목 옆 화살표로 펼치는 상세 사전조사(컨택 상세만). */
   detail?: ReactNode;
-  hasDetail?: boolean;
+  actions?: ReactNode;
+  /** 대협봇 소개가 없을 때 쓰는 기업 설명. */
+  description?: string | null;
+  /** 홈페이지 링크를 제목 줄에 둘지(컨택 상세는 기업 정보에 있다). */
+  site?: boolean;
 }) {
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState(false);
@@ -54,10 +61,10 @@ export function CompanyProfile({
       </section>
     );
   const p = profile;
-  const empty = !p || (!p.summary && !p.claims.length && !p.website);
+  const empty = !description && (!p || (!p.summary && !p.claims.length));
   // 한 줄 소개가 없으면 "무엇을 파나" 주장을 첫 문장으로 쓴다(아래 목록에서는 빼서 두 번 보이지 않게).
-  const leadClaim = p && !p.summary ? p.claims.find((c) => c.category === "product_service") : undefined;
-  const lead = p?.summary ?? leadClaim?.content ?? null;
+  const leadClaim = p && !p.summary && !description ? p.claims.find((c) => c.category === "product_service") : undefined;
+  const lead = p?.summary ?? description ?? leadClaim?.content ?? null;
   const claims = (p?.claims ?? []).filter((c) => c !== leadClaim);
   const shown = all ? claims : claims.slice(0, SHOW);
   const others = (p?.sources ?? []).filter((s) => !s.cited);
@@ -65,24 +72,29 @@ export function CompanyProfile({
     <section className="cp" aria-label="사전조사">
       <header className="cp-head">
         <h2 className="cp-title">사전조사</h2>
-        {p?.researchedAt && <span className="sales-muted">대협봇 사전조사 · {dayOf(p.researchedAt)}</span>}
-        {p?.website && (
+        {p?.researchedAt && <span className="sales-muted">{dayOf(p.researchedAt)}</span>}
+        {site && p?.website && (
           <a className="cp-site" href={p.website} target="_blank" rel="noreferrer" title={p.website}>
             {hostOf(p.website)}
             <ArrowUpRight size={13} aria-hidden />
           </a>
         )}
+        {(actions || detail) && (
+          <div className="sales-head-actions">
+            {actions}
+            {detail && (
+              <HeaderIconButton icon={ChevronDown} label={open ? "상세 접기" : "상세 보기"} aria-expanded={open} className="cp-toggle" onClick={() => setOpen(!open)} />
+            )}
+          </div>
+        )}
       </header>
       {empty ? (
-        <p className="cp-empty">
-          아직 이 기업을 설명하는 정보가 없어요. 신규 기업 발굴에서 대협봇이 조사하면 여기에 무엇을 하는 회사인지 채워져요.
-          미팅 전이라면 아래 상세 보기에서 사전조사봇을 돌려 보세요.
-        </p>
+        <p className="cp-empty">아직 조사한 내용이 없어요.</p>
       ) : (
         <>
           {lead && <p className="cp-lead">{lead}</p>}
           {/* 산업 태그: 서버가 도메인과 TIPS 산업분류를 한국어 이름으로, 대소문자 중복 없이 묶어 준다. */}
-          {p!.industries.length > 0 && (
+          {(p?.industries.length ?? 0) > 0 && (
             <div className="cp-tags">
               {p!.industries.map((i) => <WorkspaceStatus key={i}>{i}</WorkspaceStatus>)}
             </div>
@@ -110,7 +122,7 @@ export function CompanyProfile({
               {all ? "접기" : `${claims.length - SHOW}개 더 보기`}
             </button>
           )}
-          {(others.length > 0 || p!.missing.length > 0) && (
+          {p && (others.length > 0 || p.missing.length > 0) && (
             <div className="cp-foot">
               {others.length > 0 && (
                 <span>
@@ -128,14 +140,7 @@ export function CompanyProfile({
           )}
         </>
       )}
-      {detail && (
-        <>
-          <button type="button" className="cp-more cp-detail-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? "상세 접기" : hasDetail ? "상세 보기" : "상세 사전조사 보기"}
-          </button>
-          {open && <div className="cp-detail">{detail}</div>}
-        </>
-      )}
+      {detail && open && <div className="cp-detail">{detail}</div>}
     </section>
   );
 }

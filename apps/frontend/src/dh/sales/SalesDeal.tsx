@@ -5,7 +5,10 @@ import "@/design-system/globals.css";
 import "../listup/review/crm.css";
 import "./sales.css";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import {
+  ArrowRight, BellPlus, BellRing, CalendarDays, CircleX, ExternalLink, Mail, MessageSquareText, NotebookPen,
+  Pencil, Phone, PhoneCall, Search, Send, Trash2, UserRound, type LucideIcon,
+} from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
@@ -17,16 +20,17 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkspaceError } from "@/components/ui/workspace-error";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonName } from "@/components/ui/person-avatar";
 import { CompanyName } from "@/components/ui/company-logo";
 import { activityLabels, localDate, localDateTime, sourceLabels, type Activity, type CompanyCrm } from "../listup/review/crm";
 import type { Actor } from "../listup/review/contracts";
 import { AssignDialog, MoveDialog, RecontactDialog } from "./SalesDialogs";
-import { PreResearchDetail } from "./PreResearchCard";
+import { PreResearchButton, PreResearchDetail } from "./PreResearchCard";
 import { PrioritySelect } from "./SalesParts";
 import { CompanyProfile } from "./CompanyProfile";
-import { CompanyInfoCard, CounterpartPicker, EngagementsCard } from "./CompanyCards";
+import { CompanyInfoCard, CounterpartPicker, EngagementsCard, InfoRow } from "./CompanyCards";
 import { ActivityForm } from "../listup/review/CompanyCrmPanel";
 import {
   SalesApi,
@@ -65,7 +69,7 @@ const day = (iso: string) => {
 const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 
 // ③ 컨택 상세 — 한 컨택의 단계·사전조사·타임라인·담당자·상대 담당자·기업 이력.
-// 기업 정보·다른 컨택·활동 기록 고치기·기업 합치기는 수주 관리 기업 탭의 기업 상세에서 한다(링크로 연다).
+// 같은 내용은 한 번만 보인다: 소개는 사전조사, 사람·연락처·홈페이지는 기업 정보. 값은 눌러서 바로 고친다(따로 '바꾸기' 버튼 없음).
 export function SalesDeal() {
   const navigate = useNavigate();
   const role = useAppRole();
@@ -124,6 +128,8 @@ export function SalesDeal() {
   const today = board?.today ?? new Date().toISOString().slice(0, 10);
   const contact = crm?.contacts.find((c) => c.id === engagement?.counterpart?.id) ?? null;
   const lastTouch = deal?.lastTouchAt ?? engagement?.startedAt;
+  const recontactSet = Boolean(engagement?.recontactOn && engagement.recontactOn >= localDate());
+  const website = profile?.website ?? crm?.company.websiteUrl ?? null;
   const companyDomain = crm?.company.websiteUrl ?? profile?.website ?? crm?.company.emailDomains?.[0];
   const suggestion = deal?.suggestion ?? board?.moveDefaults[column] ?? { action: "", dueDate: addDays(today, 4) };
 
@@ -152,22 +158,11 @@ export function SalesDeal() {
             <PageHeader eyebrow={<Link to={salesPath.home()} className="sales-back">← 수주 관리</Link>} title={<CompanyName className="company-name--title" name={crm.company.name} domain={companyDomain} size={32} />} />
             <div className="sales-columns">
               <div className="sales-main">
-                <section className="sales-card sales-side-card" aria-label="기업 이력">
-                  <h2>기업 이력</h2>
-                  {projects.length ? (
-                    projects.map((p) => (
-                      <span key={p.id} className="sales-muted">
-                        {p.notionPageId ? <Link to={`/dh/projects/${p.notionPageId}`}>{p.title}</Link> : p.title}
-                        {p.year ? ` · ${String(p.year).slice(2)}-${p.quarter}Q` : ""}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="sales-muted">지난 프로젝트 없음</span>
-                  )}
-                </section>
+                <CompanyProfile profile={profile} loading={profile === undefined} description={crm.company.description} site={false} />
               </div>
               <aside className="sales-side">
-                <CompanyInfoCard api={api} crm={crm} onChanged={reload} />
+                <CompanyInfoCard api={api} crm={crm} website={website} onChanged={reload} />
+                <PastProjects projects={projects} />
                 <EngagementsCard api={api} crm={crm} currentId={null} actor={people?.me ?? null} members={people?.members ?? []} />
               </aside>
             </div>
@@ -181,7 +176,6 @@ export function SalesDeal() {
               subtitle={
                 <div className="sales-deal-meta-line">
                   {engagement.targetQuarter && <WorkspaceStatus tone="info">{seasonOfQuarter(engagement.targetQuarter)}</WorkspaceStatus>}
-                  <WorkspaceStatus>출처: {sourceLabels[engagement.source]}</WorkspaceStatus>
                   <PrioritySelect
                     label="우선순위"
                     value={engagement.priority}
@@ -191,25 +185,22 @@ export function SalesDeal() {
                     }}
                   />
                   {column === "lost" && <WorkspaceStatus tone="danger">무산</WorkspaceStatus>}
-                  <span>
-                    {lastTouch ? `마지막 연락 ${daysAgo(lastTouch)}일 전` : ""}
-                    {engagement.notionUrl ? <> · <a href={engagement.notionUrl} target="_blank" rel="noreferrer">노션 수주 현황과 연결됨</a></> : ""}
-                  </span>
+                  {lastTouch && <span>마지막 연락 {daysAgo(lastTouch)}일 전</span>}
                 </div>
               }
               actions={
                 <>
-                  <Button variant="ghost" onClick={() => setDialog("note")}>메모</Button>
-                  <Button variant="ghost" onClick={() => setDialog("log")}>통화·메일 기록</Button>
-                  <Button variant="ghost" onClick={() => setDialog("recontact")}>
-                    {engagement.recontactOn && engagement.recontactOn >= localDate() ? `재연락 ${shortDay(engagement.recontactOn)}` : "재연락 알림"}
-                  </Button>
-                  {column !== "lost" && <Button variant="ghost" className="sales-danger-button" onClick={() => setDialog("lost")}>무산 처리</Button>}
+                  {engagement.notionUrl && (
+                    <HeaderIconButton icon={ExternalLink} label="노션에서 열기" onClick={() => window.open(engagement.notionUrl!, "_blank", "noopener,noreferrer")} />
+                  )}
+                  {!recontactSet && <HeaderIconButton icon={BellPlus} label="재연락 알림" onClick={() => setDialog("recontact")} />}
+                  {column !== "lost" && <HeaderIconButton danger icon={CircleX} label="무산 처리" onClick={() => setDialog("lost")} />}
                   {/* 실수로 만든 컨택(기록·노션 행 없음)은 무산 대신 지운다. */}
                   {!engagement.notionUrl && engagement.source !== "outbound_bot" && activities.every((a) => a.type === "stage_change") && (
-                    <Button
-                      variant="ghost"
-                      className="sales-danger-button"
+                    <HeaderIconButton
+                      danger
+                      icon={Trash2}
+                      label="컨택 지우기"
                       onClick={async () => {
                         if (!(await confirm({ title: `${crm.company.name} 컨택을 지울까요?`, description: "실수로 만든 컨택일 때만 쓰세요.", okText: "지우기", danger: true }))) return;
                         try {
@@ -220,9 +211,7 @@ export function SalesDeal() {
                           toast.error(e instanceof Error ? e.message : "지우지 못했어요.");
                         }
                       }}
-                    >
-                      컨택 지우기
-                    </Button>
+                    />
                   )}
                 </>
               }
@@ -249,7 +238,7 @@ export function SalesDeal() {
                       <strong>{s.label}</strong>
                       <span>
                         {state === "todo" || !at
-                          ? state === "current" ? "지금" : "—"
+                          ? state === "current" ? "지금" : ""
                           : state === "current"
                             ? `지금 · ${s.key === "meeting" ? meetingLabel(at) : `${span}일째`}`
                             : `${day(at)}${span !== null ? ` · ${span}일` : ""}`}
@@ -262,18 +251,24 @@ export function SalesDeal() {
 
             <div className="sales-columns">
               <div className="sales-main">
-                <div className="sales-card">
-                  <CompanyProfile
-                    profile={profile}
-                    loading={profile === undefined}
-                    detail={<PreResearchDetail api={api} engagementId={id} value={engagement.preResearch ?? null} at={engagement.preResearchAt ?? null} onDone={() => void reload()} />}
-                    hasDetail={Boolean(engagement.preResearch)}
-                  />
-                </div>
-                <section className="sales-card sales-timeline" aria-label="타임라인">
-                  <h2>타임라인</h2>
-                  {engagement.latestStatus && <TimelineItem tone="muted" title="메모 · 최근 상태" body={engagement.latestStatus} />}
-                  {engagement.notes && <TimelineItem tone="muted" title="주제 및 특이사항" body={engagement.notes} />}
+                <CompanyProfile
+                  profile={profile}
+                  loading={profile === undefined}
+                  description={crm.company.description}
+                  site={false}
+                  actions={<PreResearchButton api={api} engagementId={id} done={Boolean(engagement.preResearch)} onDone={() => void reload()} />}
+                  detail={engagement.preResearch && <PreResearchDetail value={engagement.preResearch} at={engagement.preResearchAt ?? null} />}
+                />
+                <section className="sales-timeline" aria-label="타임라인">
+                  <div className="sales-side-head">
+                    <h2>타임라인</h2>
+                    <div className="sales-head-actions">
+                      <HeaderIconButton icon={NotebookPen} label="메모" onClick={() => setDialog("note")} />
+                      <HeaderIconButton icon={PhoneCall} label="통화·메일 기록" onClick={() => setDialog("log")} />
+                    </div>
+                  </div>
+                  {engagement.latestStatus && <TimelineItem icon={MessageSquareText} title="최근 상태" body={engagement.latestStatus} />}
+                  {engagement.notes && <TimelineItem icon={NotebookPen} title="주제 및 특이사항" body={engagement.notes} />}
                   {[...activities].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).map((a) =>
                     editingActivity === a.id ? (
                       <ActivityForm
@@ -305,69 +300,34 @@ export function SalesDeal() {
                       />
                     ),
                   )}
-                  <TimelineItem tone="muted" title={`첫 연락 · ${day(engagement.startedAt)}`} body={sourceLabels[engagement.source]} />
+                  <TimelineItem icon={Send} title={`첫 연락 · ${day(engagement.startedAt)}`} body={sourceLabels[engagement.source]} />
                 </section>
               </div>
 
               <aside className="sales-side">
-                <CompanyInfoCard api={api} crm={crm} onChanged={reload} />
-                <section className="sales-card sales-side-card" aria-label="담당자">
-                  <h2>담당자</h2>
-                  {ownersOf(engagement).map((o) => (
-                    <PersonName key={o.id} name={o.name} photo={photoOf(o.id)} />
-                  ))}
-                  <Button variant="outline" size="sm" disabled={!people} onClick={() => setDialog("owner")}>바꾸기</Button>
-                </section>
-                <section className="sales-card sales-side-card" aria-label="상대 담당자">
-                  <h2>상대 담당자</h2>
-                  {contact ? (
-                    <>
-                      <span>{contact.name}{contact.title ? ` · ${contact.title}` : ""}{contact.phone ? ` · ${contact.phone}` : ""}</span>
-                      {contact.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}
-                      {contact.phone && <a href={`tel:${contact.phone}`}>전화 걸기</a>}
-                    </>
-                  ) : (
-                    <span className="sales-muted">아직 없어요.</span>
-                  )}
+                <CompanyInfoCard api={api} crm={crm} website={website} onChanged={reload}>
+                  <InfoRow icon={UserRound} label="담당자" disabled={!people} onClick={() => setDialog("owner")}>
+                    {ownersOf(engagement).map((o) => <PersonName key={o.id} name={o.name} photo={photoOf(o.id)} size={20} />)}
+                  </InfoRow>
+                  <InfoRow icon={Search} label="사전조사" disabled={!people} onClick={() => setDialog("researcher")}>
+                    {engagement.researcher ? (
+                      <PersonName name={engagement.researcher.name} photo={photoOf(engagement.researcher.id)} size={20} />
+                    ) : (
+                      <span className="sales-info-empty" data-tone={column === "meeting" ? "danger" : undefined}>비어 있음</span>
+                    )}
+                  </InfoRow>
                   <CounterpartPicker api={api} crm={crm} engagement={engagement} onChanged={reload} />
-                </section>
-                <section className="sales-card sales-side-card" aria-label="사전조사">
-                  <h2>사전조사 담당자</h2>
-                  {engagement.researcher ? (
-                    <PersonName name={engagement.researcher.name} photo={photoOf(engagement.researcher.id)} />
-                  ) : (
-                    <span className="sales-when" data-tone={column === "meeting" ? "danger" : "muted"}>미배정</span>
+                  {contact?.email && <InfoRow icon={Mail} label="메일"><a href={`mailto:${contact.email}`}>{contact.email}</a></InfoRow>}
+                  {contact?.phone && <InfoRow icon={Phone} label="전화"><a href={`tel:${contact.phone}`}>{contact.phone}</a></InfoRow>}
+                  {recontactSet && (
+                    <InfoRow icon={BellRing} label="재연락" onClick={() => setDialog("recontact")}>{shortDay(engagement.recontactOn!)}</InfoRow>
                   )}
-                  <Button variant="outline" size="sm" disabled={!people} onClick={() => setDialog("researcher")}>{engagement.researcher ? "바꾸기" : "배정하기"}</Button>
-                </section>
-                <section className="sales-card sales-side-card" aria-label="기업 이력">
-                  <h2>기업 이력</h2>
-                  {projects.length ? (
-                    projects.map((p) => (
-                      <span key={p.id} className="sales-muted">
-                        {p.notionPageId ? <Link to={`/dh/projects/${p.notionPageId}`}>{p.title}</Link> : p.title}
-                        {p.year ? ` · ${String(p.year).slice(2)}-${p.quarter}Q` : ""}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="sales-muted">지난 프로젝트 없음 · 이번이 첫 컨택</span>
+                  {column === "lost" && (
+                    <InfoRow icon={CircleX} label="무산 사유">{engagement.lostReason ? lostReasonLabels[engagement.lostReason as LostReason] : "미기록"}</InfoRow>
                   )}
-                </section>
+                </CompanyInfoCard>
+                <PastProjects projects={projects} />
                 <EngagementsCard api={api} crm={crm} currentId={id} actor={people?.me ?? null} members={people?.members ?? []} />
-                <section className="sales-card sales-side-card" aria-label="무산될 때">
-                  {column === "lost" ? (
-                    <>
-                      <h2>무산</h2>
-                      <span>사유: {engagement.lostReason ? lostReasonLabels[engagement.lostReason as LostReason] : "미기록"}</span>
-                      <span className="sales-muted">재연락 {engagement.recontactOn ?? "시점 미정"}</span>
-                    </>
-                  ) : (
-                    <>
-                      <h2>무산될 때</h2>
-                      <span className="sales-muted">사유(비용 · 데이터 미적재 · 사측 사정 · 답 없음)와 재연락 시점을 꼭 남겨요. 다음 기수의 "재연락할 곳" 목록으로 넘어가요.</span>
-                    </>
-                  )}
-                </section>
               </aside>
             </div>
           </>
@@ -434,10 +394,37 @@ export function SalesDeal() {
   );
 }
 
-function TimelineItem({ tone, title, body, actions }: { tone: "info" | "muted"; title: string; body?: string | null; actions?: ReactNode }) {
+/** 이 기업과 한 지난 프로젝트. 없으면 구역째 숨긴다. */
+function PastProjects({ projects }: { projects: Project[] }) {
+  if (!projects.length) return null;
+  return (
+    <section className="sales-side-card" aria-label="지난 프로젝트">
+      <h2>지난 프로젝트</h2>
+      <div className="sales-info">
+        {projects.map((p) => {
+          const body = (
+            <>
+              <span>{p.title}</span>
+              {p.year && <span className="sales-info-value">{String(p.year).slice(2)}-{p.quarter}Q</span>}
+            </>
+          );
+          return p.notionPageId ? (
+            <Link key={p.id} className="sales-info-row" to={`/dh/projects/${p.notionPageId}`}>{body}</Link>
+          ) : (
+            <div key={p.id} className="sales-info-row">{body}</div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+const activityIcons: Record<Activity["type"], LucideIcon> = { note: NotebookPen, meeting: CalendarDays, call: Phone, email: Mail, stage_change: ArrowRight };
+
+function TimelineItem({ icon: Icon, tone, title, body, actions }: { icon: LucideIcon; tone?: "info"; title: string; body?: string | null; actions?: ReactNode }) {
   return (
     <div className="sales-tl">
-      <span className="sales-tl-dot" data-tone={tone} aria-hidden />
+      <Icon className="sales-tl-icon" data-tone={tone} aria-hidden />
       <div>
         <strong>
           {title}
@@ -474,7 +461,8 @@ function ActivityRow({
         : `${a.body ?? ""}${a.author ? ` — ${a.author.name}` : ""}`;
   return (
     <TimelineItem
-      tone={a.type === "meeting" ? "info" : "muted"}
+      icon={activityIcons[a.type]}
+      tone={a.type === "meeting" ? "info" : undefined}
       title={title}
       body={body}
       actions={

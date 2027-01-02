@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { LiveNumber } from "@/components/ui/live-number";
+import { forwardRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { GitMerge, Pencil, Plus } from "lucide-react";
+import { Contact, GitMerge, Globe, Pencil, Plus, Tag, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -27,20 +27,40 @@ import { salesPath, type SalesApi } from "./salesApi";
 // 컨택 상세(기업 페이지) 오른쪽 칸: 예전 '기업 상세'에 있던 기업 정보 수정·기업 합치기·다른 컨택·컨택 추가·상대 담당자 추가.
 // 기업 페이지는 이 화면 하나다(SalesDeal).
 
-export function CompanyInfoCard({ api, crm, onChanged }: { api: SalesApi; crm: CompanyCrm; onChanged: () => Promise<void> }) {
+/**
+ * 오른쪽 정보 한 줄(노션 속성처럼 아이콘 + 이름 + 값). onClick이 있으면 값을 눌러 바로 고친다 — 옆에 '바꾸기' 버튼을 따로 두지 않는다.
+ */
+export const InfoRow = forwardRef<HTMLButtonElement, Omit<ComponentProps<"button">, "ref"> & { icon: LucideIcon; label: string }>(function InfoRow(
+  { icon: Icon, label, children, className, ...props },
+  ref,
+) {
+  const body = (
+    <>
+      <span className="sales-info-label"><Icon aria-hidden /> {label}</span>
+      <span className="sales-info-value">{children}</span>
+    </>
+  );
+  return props.onClick || props["aria-haspopup"] ? (
+    <button ref={ref} type="button" className="sales-info-row" {...props}>{body}</button>
+  ) : (
+    <div className="sales-info-row">{body}</div>
+  );
+});
+
+/** 기업 정보: 연필로 기업명·별칭·메일 도메인·설명을 고치고, 아래에 이 기업·컨택의 속성(children)을 모은다. */
+export function CompanyInfoCard({ api, crm, website, onChanged, children }: { api: SalesApi; crm: CompanyCrm; website?: string | null; onChanged: () => Promise<void>; children?: ReactNode }) {
   const [editing, setEditing] = useState(false);
   const [merging, setMerging] = useState(false);
   return (
-    <section className="sales-card sales-side-card" aria-label="기업 정보">
+    <section className="sales-side-card" aria-label="기업 정보">
       <div className="sales-side-head">
         <h2>기업 정보</h2>
-        {!editing && (
-          <Button variant="ghost" size="icon" aria-label="기업 정보 수정" title="수정" onClick={() => setEditing(true)}>
-            <Pencil size={14} aria-hidden />
-          </Button>
-        )}
+        <div className="sales-head-actions">
+          {crm.canManage && <HeaderIconButton icon={GitMerge} label="기업 합치기" onClick={() => setMerging(true)} />}
+          {!editing && <HeaderIconButton icon={Pencil} label="기업 정보 수정" onClick={() => setEditing(true)} />}
+        </div>
       </div>
-      {editing ? (
+      {editing && (
         <CompanyForm
           crm={crm}
           onCancel={() => setEditing(false)}
@@ -52,29 +72,25 @@ export function CompanyInfoCard({ api, crm, onChanged }: { api: SalesApi; crm: C
             await onChanged();
           }}
         />
-      ) : (
-        <>
-          <span>
-            <strong>{crm.company.name}</strong>
-            {crm.company.aliases.length > 0 && <span className="sales-muted"> · {crm.company.aliases.join(", ")}</span>}
-          </span>
-          {crm.company.description && <span className="sales-muted">{crm.company.description}</span>}
-        </>
       )}
+      <div className="sales-info">
+        {children}
+        {website && (
+          <InfoRow icon={Globe} label="홈페이지">
+            <a href={website} target="_blank" rel="noreferrer">{website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a>
+          </InfoRow>
+        )}
+        {crm.company.aliases.length > 0 && <InfoRow icon={Tag} label="별칭">{crm.company.aliases.join(", ")}</InfoRow>}
+      </div>
       {crm.canManage && (
-        <>
-          <Button variant="outline" size="sm" onClick={() => setMerging(true)}>
-            <GitMerge size={14} aria-hidden /> 기업 합치기
-          </Button>
-          <MergeDialog
-            open={merging}
-            onOpenChange={setMerging}
-            api={api.crm}
-            target={{ id: crm.company.id, name: crm.company.name }}
-            searchCompanies={(query) => api.searchCompanies(query)}
-            onMerged={() => void onChanged()}
-          />
-        </>
+        <MergeDialog
+          open={merging}
+          onOpenChange={setMerging}
+          api={api.crm}
+          target={{ id: crm.company.id, name: crm.company.name }}
+          searchCompanies={(query) => api.searchCompanies(query)}
+          onMerged={() => void onChanged()}
+        />
       )}
     </section>
   );
@@ -98,27 +114,21 @@ export function EngagementsCard({
 }) {
   const [adding, setAdding] = useState(false);
   return (
-    <section className="sales-card sales-side-card" aria-label="이 기업의 컨택">
+    <section className="sales-side-card" aria-label="이 기업의 컨택">
       <div className="sales-side-head">
-        <h2>컨택 <LiveNumber value={crm.engagements.length} unit="건" /></h2>
-        {actor && (
-          <Button variant="ghost" size="icon" aria-label="컨택 추가" title="컨택 추가" onClick={() => setAdding(true)}>
-            <Plus size={15} aria-hidden />
-          </Button>
-        )}
+        <h2>컨택</h2>
+        <div className="sales-head-actions">
+          {actor && <HeaderIconButton icon={Plus} label="컨택 추가" onClick={() => setAdding(true)} />}
+        </div>
       </div>
-      {!crm.engagements.length && <span className="sales-muted">아직 컨택이 없어요.</span>}
-      {crm.engagements.map((e) =>
-        e.id === currentId ? (
-          <span key={e.id}>
-            <strong>{engagementTitle(e)}</strong> <span className="sales-muted">· 지금 보는 컨택</span>
-          </span>
-        ) : (
-          <Link key={e.id} to={salesPath.deal(crm.company.id, e.id)}>
-            {engagementTitle(e)} <span className="sales-muted">· {ownersLabel(e)}</span>
+      <div className="sales-info">
+        {crm.engagements.map((e) => (
+          <Link key={e.id} className="sales-info-row" aria-current={e.id === currentId ? "page" : undefined} to={salesPath.deal(crm.company.id, e.id)}>
+            <span>{engagementTitle(e)}</span>
+            <span className="sales-info-value">{ownersLabel(e)}</span>
           </Link>
-        ),
-      )}
+        ))}
+      </div>
       {actor && (
         <EngagementDialog
           open={adding}
@@ -171,12 +181,16 @@ export function CounterpartPicker({
   return (
     <>
       {!adding && (
-        // 노션처럼: '바꾸기'를 누르면 이 기업 관계자 목록이 뜨고, 맨 아래에서 새로 추가한다.
+        // 노션처럼: 이름을 누르면 이 기업 관계자 목록이 뜨고, 맨 아래에서 새로 추가한다.
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" disabled={pending} className="sales-side-action">
-              {engagement.counterpart ? "바꾸기" : "정하기"}
-            </Button>
+            <InfoRow icon={Contact} label="상대 담당자" disabled={pending} aria-haspopup="menu">
+              {engagement.counterpart ? (
+                <>{engagement.counterpart.name}{engagement.counterpart.title && <small>{engagement.counterpart.title}</small>}</>
+              ) : (
+                <span className="sales-info-empty">비어 있음</span>
+              )}
+            </InfoRow>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="sales-counterpart-menu">
             {crm.contacts.length > 0 && (
