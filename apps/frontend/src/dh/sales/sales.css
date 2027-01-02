@@ -116,7 +116,7 @@
 .sales-filter { height: 30px; padding: 0 10px; border: 1px solid var(--ds-gray-200); border-radius: var(--radius-md); background: var(--background); color: var(--ds-gray-700); font: inherit; font-size: var(--ds-type-caption); cursor: pointer; }
 .sales-filter[aria-pressed="true"] { border-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); color: var(--ds-text-strong); font-weight: 600; }
 .sales-pipeline-page > .sales-muted { margin: 0; }
-.sales-board { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)) minmax(176px, 196px); gap: var(--ds-space-4); overflow-x: auto; padding-bottom: var(--ds-space-1); align-items: stretch; }
+.sales-board { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)) auto; gap: var(--ds-space-3); overflow-x: auto; padding-bottom: var(--ds-space-1); align-items: stretch; }
 /* 칸은 상자를 그리지 않는다(카드가 이미 상자다). 끌어다 놓을 때만 자리가 점선으로 보인다. */
 .sales-column { display: flex; flex-direction: column; gap: var(--layout-label-gap); min-width: 0; border-radius: var(--radius-md); outline: 2px dashed transparent; outline-offset: -2px; transition: outline-color 120ms ease, background 120ms ease; }
 .sales-column[data-drop] { outline-color: var(--ds-surface-selected-border); background: var(--ds-surface-selected); }
@@ -124,14 +124,7 @@
 .sales-column-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .sales-column-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sales-column-head > span { white-space: nowrap; }
-.sales-avg { margin-left: auto; }
 .sales-count { margin-left: 2px; color: var(--ds-gray-700); font-weight: 500; font-variant-numeric: tabular-nums; }
-.sales-guide-dot {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
-  border: 0; border-radius: var(--radius-sm); background: none; color: var(--ds-gray-600); cursor: help;
-}
-.sales-guide-dot:hover { color: var(--ds-text-strong); background: var(--ds-gray-100); }
-.sales-guide-dot:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 1px; }
 .sales-guide-tip { max-width: 260px; line-height: 1.5; }
 .sales-column h2 { margin: 0; font-size: var(--ds-type-body-2); font-weight: 600; color: var(--ds-text-strong); }
 .sales-guide { margin: 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); line-height: 1.5; }
@@ -159,7 +152,7 @@
 .sales-deal-next { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sales-deal-meta { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); white-space: nowrap; }
 .sales-deal-meta > :first-child { flex: none; }
-.sales-deal-meta > .sales-owners { flex: 0 1 auto; color: var(--ds-gray-800); }
+.sales-deal-meta > .sales-owners { flex: 0 0 auto; max-width: 75%; color: var(--ds-gray-800); }
 .sales-deal-meta-rest { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sales-deal-meta-rest::before { content: "·"; margin-right: 6px; }
 .sales-deal-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
@@ -350,8 +343,14 @@ a.sales-info-row .sales-info-value, .sales-info-row > :first-child:not(.sales-in
 .sales-counterpart-form { display: flex; flex-direction: column; gap: 6px; padding: 4px 8px 8px; }
 
 /* 시즌 목표 바꾸기(GoalCard) */
-.sales-goal-edit { margin-left: auto; }
-.sales-goal-editor { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ds-space-3); margin-top: var(--ds-space-2); }
+.sales-goal-open { margin: 0 -6px; padding: 0 6px; border: 0; border-radius: var(--radius-md); background: none; font-family: inherit; cursor: pointer; }
+.sales-goal-open:hover { background: var(--ds-gray-100); }
+.sales-goal-open:focus-visible, .sales-lost-toggle:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.sales-lost-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--ds-gray-700); font: inherit; font-size: var(--ds-type-body-2); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sales-lost-toggle svg { transition: transform 150ms ease-out; }
+.sales-lost-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.sales-column-lost[data-open] { width: 200px; }
+.sales-goal-editor { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ds-space-3); margin-block: var(--ds-space-3) var(--ds-space-4); }
 .sales-goal-editor label { display: flex; flex-direction: column; gap: 4px; font-size: var(--ds-type-caption); color: var(--ds-gray-700); }
 .sales-goal-editor label input { width: 120px; }
 .sales-goal-editor__actions { display: flex; gap: var(--ds-space-1); }

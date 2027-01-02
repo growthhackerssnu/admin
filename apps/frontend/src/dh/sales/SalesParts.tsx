@@ -1,3 +1,4 @@
+import { FacetButton } from "@/components/ui/facet-filter";
 import { TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { useDhParams } from "@/dh/dhRoutes";
 import { LiveNumber } from "@/components/ui/live-number";
@@ -114,13 +115,14 @@ export function GoalCard({ board, onSaveSettings, compact }: { board: SalesBoard
       <div className="sales-goal-meter">
         <div className="sales-goal-line">
           <span className="sales-muted">{board.season} 수주 목표</span>
-          <strong className="sales-goal-number"><LiveNumber value={goal.won} /> / {goal.target}건</strong>
-          <span className="sales-muted">{goal.ended ? `킥오프 ${goal.kickoff.slice(5).replace("-", "/")} 지남` : `킥오프까지 ${goal.weeksLeft}주`}</span>
-          {onSaveSettings && !editing && (
-            <Button variant="ghost" size="sm" className="sales-goal-edit" onClick={() => setEditing(true)}>
-              목표 바꾸기
-            </Button>
+          {onSaveSettings ? (
+            <button type="button" className="sales-goal-number sales-goal-open" aria-expanded={editing} aria-label={`확정 ${goal.won}건, 목표 ${goal.target}건. 눌러서 목표 바꾸기`} title="눌러서 목표 바꾸기" onClick={() => setEditing(!editing)}>
+              <LiveNumber value={goal.won} /> / {goal.target}건
+            </button>
+          ) : (
+            <strong className="sales-goal-number"><LiveNumber value={goal.won} /> / {goal.target}건</strong>
           )}
+          <span className="sales-muted">{goal.ended ? `킥오프 ${goal.kickoff.slice(5).replace("-", "/")} 지남` : `킥오프까지 ${goal.weeksLeft}주`}</span>
         </div>
         {editing && onSaveSettings && <GoalEditor settings={board.settings} onSave={onSaveSettings} onClose={() => setEditing(false)} />}
         <div
@@ -172,7 +174,14 @@ export function SalesLensSwitch({ current }: { current: SalesLens }) {
  * 두 보기 공통 도구 줄 앞부분: 보기 전환 · 검색 · 담당자 · 우선순위 1–2. 자리를 같게 둬서 보기를 바꿔도 손이 같은 곳으로 간다.
  * 값은 주소(q·owner·prio)에 쓰고 읽는다. children은 그 보기에만 있는 필터.
  */
-export function SalesToolbar({ lens, owners, children }: { lens: SalesLens; owners: Actor[]; children?: ReactNode }) {
+export function SalesToolbar({ lens, owners, filters, onFilters, children }: {
+  lens: SalesLens;
+  owners: Actor[];
+  /** 이 보기에만 있는 켜고 끄는 필터. 우선순위와 함께 '필터' 버튼 하나로 묶는다. */
+  filters?: { value: string; label: string; on: boolean }[];
+  onFilters?: (on: string[]) => void;
+  children?: ReactNode;
+}) {
   const [params, setParams] = useDhParams();
   const f = sharedFiltersOf(params);
   // 검색어는 입력 중에 주소를 매번 바꾸지 않도록 화면 값으로 먼저 받고 잠깐 뒤에 쓴다.
@@ -199,7 +208,7 @@ export function SalesToolbar({ lens, owners, children }: { lens: SalesLens; owne
       <SalesLensSwitch current={lens} />
       <InputGroup className="sales-search">
         <InputGroupAddon><Search size={16} /></InputGroupAddon>
-        <InputGroupInput aria-label="기업명 검색" placeholder="기업명 검색" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <InputGroupInput aria-label="기업명 검색" placeholder="검색" value={query} onChange={(e) => setQuery(e.target.value)} />
       </InputGroup>
       <ListFilter
         label="담당자 필터"
@@ -210,9 +219,15 @@ export function SalesToolbar({ lens, owners, children }: { lens: SalesLens; owne
         ]}
         onChange={(v) => write("owner", v === "all" ? null : v)}
       />
-      <button type="button" className="sales-filter" aria-pressed={f.top} onClick={() => write("prio", f.top ? null : "top")}>
-        우선순위 1–2
-      </button>
+      <FacetButton
+        label="필터"
+        options={[{ value: "top", label: "우선순위 1–2" }, ...(filters ?? [])]}
+        selected={[...(f.top ? ["top"] : []), ...(filters ?? []).filter((x) => x.on).map((x) => x.value)]}
+        onChange={(next) => {
+          if (next.includes("top") !== f.top) write("prio", next.includes("top") ? "top" : null);
+          onFilters?.(next.filter((value) => value !== "top"));
+        }}
+      />
       {children && <div className="sales-toolbar-own">{children}</div>}
     </div>
   );

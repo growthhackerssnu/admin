@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import "./facet-filter.css";
 
 // 필터 버튼 하나: 누르면 체크박스 목록(항목 · 개수)이 뜬다. 그핵드인 디렉토리의 필터 버튼과 같은 모양(프로젝트 목록이 쓴다).
-export type FacetOption = { value: string; label: string; count: number };
+export type FacetOption = { value: string; label: string; count?: number };
 
 export function FacetButton({
   label,
@@ -43,7 +43,7 @@ export function FacetButton({
                 }
               />
               <span>
-                {opt.label} <span className="text-muted-foreground">({opt.count})</span>
+                {opt.label}{opt.count !== undefined && <span className="text-muted-foreground"> ({opt.count})</span>}
               </span>
             </label>
           ))}

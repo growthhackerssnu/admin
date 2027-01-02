@@ -3,7 +3,7 @@ import { PersonName } from "@/components/ui/person-avatar";
 import { CompanyName } from "@/components/ui/company-logo";
 import { LiveNumber } from "@/components/ui/live-number";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, Plus, UserRound, Pencil } from "lucide-react";
+import { MoreHorizontal, Search, Plus, Pencil } from "lucide-react";
 import { WorkspaceStatus } from "@/components/ui/workspace-status";
 import { ShellToolbar } from "@/components/ui/app-shell";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,7 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAlignedScroll } from "@/design-system/use-aligned-scroll";
 import "@/design-system/workspace.css";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -93,7 +94,10 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
   const messageMode = candidate.reviewStatus === "approved" || candidate.sent.length > 0;
   const contactControls = <div className={messageMode ? "uw-message-recipient" : undefined}>
             {(!decided || candidate.recipient) && <div className="uw-section-heading"><h2>{messageMode ? "수신자" : "연락할 관계자"}</h2>
-              {!decided && owned && <a href={`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(candidate.name)}`} target="_blank" rel="noopener noreferrer">LinkedIn에서 찾기</a>}
+              {!decided && owned && <div className="uw-head-tools">
+                <HeaderIconButton icon={Search} label="LinkedIn에서 찾기" onClick={() => window.open(`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(candidate.name)}`, "_blank", "noopener,noreferrer")} />
+                {!editing && !candidate.sent.length && <HeaderIconButton icon={Plus} label="관계자 추가" disabled={!canAct} onClick={() => { setContact(blankContact); setMode("add"); }} />}
+              </div>}
             </div>}
             {candidate.resend && !decided && <p className="uw-resend-note" role="note">
               재전송 · 지난번 {candidate.resend.recipientName ? `${candidate.resend.recipientName}님께 ` : ""}{new Date(candidate.resend.sentAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}에 보냈고 답이 없었어요. 다른 담당자를 골라 주세요.
@@ -106,12 +110,9 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
               <div><strong>{candidate.recipient.name}</strong><span>{candidate.recipient.title || "직함 미입력"} · {candidate.recipient.channel === "linkedin" ? "LinkedIn" : "이메일"}</span>
                 {candidate.recipient.channel === "linkedin" && safeUrl(candidate.recipient.address) ? <a href={safeUrl(candidate.recipient.address)} target="_blank" rel="noopener noreferrer">프로필 열기</a> : <span>{candidate.recipient.address}</span>}</div>
               {owned && !candidate.sent.length && !candidate.reviewStatus.startsWith("rejected") && <div className="uw-contact-actions"><Button disabled={!canAct} variant="ghost" size="sm" onClick={() => { setContact(candidate.recipient!); setMode("edit"); }} aria-label="관계자 수정" title="수정"><Pencil size={14} aria-hidden /></Button>
-                <Button disabled={!canAct} variant="ghost" size="sm" onClick={() => { setContact(blankContact); setMode("add"); }}><Plus size={14} /> 추가</Button></div>}
+                {decided && <Button disabled={!canAct} variant="ghost" size="sm" aria-label="관계자 추가" title="추가" onClick={() => { setContact(blankContact); setMode("add"); }}><Plus size={14} aria-hidden /></Button>}</div>}
             </div>}
-            {!candidate.recipient && !editing && !decided && <Empty className="uw-contact-empty">
-              <EmptyHeader><EmptyMedia variant="icon"><UserRound aria-hidden="true" /></EmptyMedia><EmptyTitle>관계자 정보 없음</EmptyTitle></EmptyHeader>
-              {canAct && !decided && <EmptyContent><Button variant="outline" onClick={() => { setContact(blankContact); setMode("add"); }}><Plus size={14} />관계자 추가</Button></EmptyContent>}
-            </Empty>}
+            {!candidate.recipient && !editing && !decided && <p className="uw-contact-empty">아직 없어요</p>}
             {editing && <FieldGroup className="uw-field-group">
               <div className="uw-field-row"><Field><FieldLabel htmlFor="uw-contact-name" required>이름</FieldLabel><Input id="uw-contact-name" aria-invalid={Boolean(error) && !contact.name.trim()} aria-describedby={error ? "uw-contact-error" : undefined} aria-required="true" value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} /></Field>
                 <Field><FieldLabel htmlFor="uw-contact-title">직함</FieldLabel><Input id="uw-contact-title" value={contact.title} onChange={(e) => setContact({ ...contact, title: e.target.value })} /></Field></div>
@@ -130,8 +131,10 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
         {unassignDialog}
         {/* 보내기 전이면 미배정 큐로 돌려놓을 수 있다(제외로 끝낸 기업 빼고). 준비한 메시지는 그대로 다음 담당자에게 가고, 다음 배정 때 가장 먼저 나간다. */}
         {owned && !candidate.sent.length && (!decided || candidate.reviewStatus === "approved") && (
-          <Button variant="ghost" size="sm" disabled={pending}
-            onClick={async () => {
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="기업 메뉴" disabled={pending}><MoreHorizontal aria-hidden /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end"><DropdownMenuItem
+            onSelect={async () => {
               const prepared = decided || Boolean(candidate.outreachId);
               const text = prepared
                 ? "이 기업을 미배정으로 돌려놓을까요? 준비한 수신자·메시지는 그대로 남고, 다음 배정 때 가장 먼저 다른 팀원에게 넘어가요. 예약 발송이 있으면 취소돼요."
@@ -139,7 +142,7 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
               if (await askUnassign(text, "미배정으로 돌리기", "돌려놓기")) void change(candidate, { type: "unassign" });
             }}>
             미배정으로 돌리기
-          </Button>
+          </DropdownMenuItem></DropdownMenuContent></DropdownMenu>
         )}
       </header>
       {messageMode ? <MessageComposer candidate={candidate} actor={actor} currentRound={currentRound} roundError={roundError} retryRound={retryRound} canManageOps={canManageOps} change={change} pending={pending || Boolean(mode)}
@@ -157,13 +160,13 @@ function ContactWork({ candidate, actor, pending, change, onDirty, currentRound,
             {decided && <div className="uw-decision"><div className="uw-decision-row"><StatusBadge candidate={candidate} />
               {canAct && <Button variant="ghost" size="sm" onClick={() => void change(candidate, { type: "reopen" })}>판단 변경</Button>}</div>
               {candidate.decisions.at(-1)?.note && <p>{candidate.decisions.at(-1)?.note}</p>}</div>}
-            {!decided && owned && <Field className="uw-note"><FieldLabel htmlFor="uw-decision-note">판단 메모 <small>부적합이면 필수</small></FieldLabel><Textarea id="uw-decision-note" aria-invalid={Boolean(noteError)} aria-describedby={noteError ? "uw-decision-note-error" : undefined} value={note} onChange={(e) => { setNote(e.target.value); if (noteError) setNoteError(""); }} rows={2} />
+            {!decided && owned && <Field className="uw-note"><FieldLabel htmlFor="uw-decision-note">판단 메모</FieldLabel><Textarea id="uw-decision-note" aria-invalid={Boolean(noteError)} aria-describedby={noteError ? "uw-decision-note-error" : undefined} value={note} onChange={(e) => { setNote(e.target.value); if (noteError) setNoteError(""); }} rows={2} />
               {noteError && <FieldError id="uw-decision-note-error">{noteError}</FieldError>}</Field>}
           </div>
         )}
       </div>
       {owned && candidate.researchStatus === "ready" && !decided && <footer className="uw-focus-footer">
-        <Button variant="destructive" disabled={pending} onClick={() => void decide("rejected_fit")}>부적합</Button>
+        <Button variant="outline" className="uw-reject" disabled={pending} onClick={() => void decide("rejected_fit")}>부적합</Button>
         <Button variant="outline" disabled={pending} onClick={() => void decide("rejected_contact")}>연락처 없음</Button>
         <Button className="uw-approve" disabled={pending || Boolean(mode) || !candidate.recipient} onClick={() => void decide("approved")}>{pending && <Spinner />}승인</Button>
       </footer>}
@@ -266,7 +269,7 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
               <ListFilter label="상태 필터" value={status} options={statusOptions} onChange={changeStatus} />
               {compact && <WorkspaceIconButton icon="close" label="목록 닫기" onClick={() => setQueueOpen(false)} />}
             </div></div>
-              {searchOpen && <InputGroup className="uw-search"><InputGroupAddon><Search size={15} /></InputGroupAddon><InputGroupInput autoFocus aria-label="기업명 또는 설명 검색" placeholder="기업명 또는 설명 검색" value={query} onChange={(e) => { setStickyId(null); setQuery(e.target.value); }} /></InputGroup>}</div>
+              {searchOpen && <InputGroup className="uw-search"><InputGroupAddon><Search size={15} /></InputGroupAddon><InputGroupInput autoFocus aria-label="기업명 또는 설명 검색" placeholder="검색" value={query} onChange={(e) => { setStickyId(null); setQuery(e.target.value); }} /></InputGroup>}</div>
             <div ref={queueScrollRef} className="uw-items">{visible.map((candidate) => <button className="uw-item" data-nav-row type="button" key={candidate.id} aria-current={focused?.id === candidate.id} onClick={() => { onSelect(candidate.id); if (compact) setQueueOpen(false); }}>
               <span className="uw-item-head"><strong><CompanyName name={candidate.name} domain={candidate.website} /></strong>{candidate.resend && <WorkspaceStatus>재전송</WorkspaceStatus>}<StatusBadge candidate={candidate} /></span>
               <span className="uw-item-meta"><span className="uw-item-summary" title={candidate.summary}>{candidate.summary}</span>
@@ -292,18 +295,18 @@ export function UnifiedReviewPanel({ candidates, loadingRest = false, actor, can
       <div className="uw-workspace-body">
         {queueOpen && !compact && <div className="uw-fixed-queue">{queueContent}</div>}
       <ResizablePanelGroup orientation="horizontal" className="uw-panels">
-        {<ResizablePanel defaultSize={compact || !detailsOpen ? "100%" : "70%"} minSize={compact ? "100%" : "55%"}>
+        {<ResizablePanel defaultSize={compact || !detailsOpen ? "100%" : "54%"} minSize={compact ? "100%" : "40%"}>
           <div aria-hidden={compact && (queueOpen || detailsOpen) ? true : undefined} {...(compact && (queueOpen || detailsOpen) ? { inert: "" } : {})} className="uw-center">{focused ? <ContactWork key={`${focused.id}-${editorEpoch}`} candidate={focused} actor={actor} pending={pending} change={change} onDirty={reportDirty} currentRound={currentRound} roundError={roundError} retryRound={retryRound} canManageOps={canManageOps} /> : <div className="uw-empty-main">기업을 선택하세요.</div>}
             <div className="uw-pane-controls"><WorkspaceIconButton icon={queueOpen ? "leftClose" : "leftOpen"} label={queueOpen ? "목록 닫기" : "목록 열기"} onClick={() => { setQueueOpen(!queueOpen); if (compact) setDetailsOpen(false); }} />
-              <WorkspaceIconButton icon={detailsOpen ? "rightClose" : "rightOpen"} label={detailsOpen ? "기업 정보 닫기" : "기업 정보 열기"} onClick={() => setDetailsOpen(!detailsOpen)} />
+              {!detailsOpen && <WorkspaceIconButton icon="rightOpen" label="기업 정보 열기" onClick={() => setDetailsOpen(true)} />}
               </div>
           </div>
         </ResizablePanel>}
-        {detailsOpen && !compact && <><ResizableHandle withHandle className="uw-handle" /><ResizablePanel defaultSize="30%" minSize="22%" maxSize="45%">{focused ? <Details candidate={focused} onClose={() => setDetailsOpen(false)} /> : <aside className="uw-details" />}</ResizablePanel></>}
+        {detailsOpen && !compact && <><ResizableHandle withHandle className="uw-handle" /><ResizablePanel defaultSize="46%" minSize="30%" maxSize="60%">{focused ? <Details candidate={focused} onClose={() => setDetailsOpen(false)} /> : <aside className="uw-details" />}</ResizablePanel></>}
       </ResizablePanelGroup>
-      </div>
       {compact && queueOpen && <div className="uw-mobile-queue">{queueContent}</div>}
       {compact && detailsOpen && !queueOpen && focused && <div className="uw-mobile-details"><Details candidate={focused} onClose={() => setDetailsOpen(false)} /></div>}
+      </div>
     </SidebarInset>
   </div></AppShell>;
 }

@@ -46,7 +46,6 @@ export function PipelineValves({
   const limitValid = limit.trim() !== "" && Number.isInteger(parsed) && parsed >= 0;
 
   const step = (opts: {
-    no: number;
     title: string;
     paused: boolean;
     detail: ReactNode;
@@ -56,12 +55,10 @@ export function PipelineValves({
   }) => (
     <li className="uw-valve" data-paused={opts.paused || undefined}>
       <div className="uw-valve-head">
-        <span className="uw-valve-no">{opts.no}</span>
         <strong>{opts.title}</strong>
         {/* 진행/보류는 머리 오른쪽 스위치 하나로(배지와 버튼을 따로 두지 않는다). 못 바꾸는 사람에겐 배지만. */}
         {canManage && opts.onToggle ? (
           <label className="uw-valve-switch">
-            <span>{opts.paused ? "보류" : "진행"}</span>
             <Switch checked={!opts.paused} disabled={busy} onCheckedChange={opts.onToggle} aria-label={`${opts.title} 진행`} />
           </label>
         ) : (
@@ -85,7 +82,6 @@ export function PipelineValves({
       </div>
       <ol className="uw-valves">
         {step({
-          no: 1,
           title: "수집",
           paused: summary.intakePaused,
           detail: (
@@ -96,26 +92,24 @@ export function PipelineValves({
           onToggle: () => void change({ paused: !summary.intakePaused }),
         })}
         {step({
-          no: 2,
           title: "자동 제외",
           paused: false,
           detail: <span>지금까지 제외 <LiveNumber value={summary.autoExcluded} unit="곳" /></span>,
         })}
         {step({
-          no: 3,
           title: "조사",
           paused: summary.researchPaused === true,
           detail: (
             <span>
-              조사 큐 <LiveNumber value={queued} unit="건" /> · 진행 중 <LiveNumber value={summary.researching} unit="곳" /> · 하루 최대{" "}
-              {daily.toLocaleString("ko-KR")}건{!summary.researchDailyLimitSet && " (서버 기본값)"}
+              조사 큐 <LiveNumber value={queued} unit="건" /> · 진행 중 <LiveNumber value={summary.researching} unit="곳" />
+              {!canManage && ` · 하루 ${daily.toLocaleString("ko-KR")}건`}
             </span>
           ),
           onToggle: () => void change({ researchPaused: !summary.researchPaused }),
           extra: canManage && (
             // 한도는 칸을 벗어나거나 Enter로 바로 저장(저장 버튼 없음).
             <div className="uw-valve-limit">
-              <label htmlFor="uw-research-limit">하루 조사 한도</label>
+              <label htmlFor="uw-research-limit">하루 한도</label>
               <Input
                 id="uw-research-limit"
                 type="number"

@@ -4,9 +4,9 @@ import "@/design-system/workspace.css";
 import "@/design-system/globals.css";
 import "../listup/review/crm.css";
 import "./sales.css";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Info, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronRight, MoreHorizontal, Plus } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { AppShell, useAppRole } from "@/components/ui/app-shell";
@@ -36,7 +36,6 @@ import {
   cardChip,
   columnGuides,
   columnLabels,
-  dueLabel,
   lostReasonLabels,
   salesPath,
   shortSource,
@@ -75,13 +74,6 @@ export function SalesPipeline() {
   const shared = sharedFiltersOf(params);
   const [adding, setAdding] = useState(false);
 
-  const toggle = (f: Filter) =>
-    setFilters((old) => {
-      const next = new Set(old);
-      if (next.has(f)) next.delete(f);
-      else next.add(f);
-      return next;
-    });
   const needle = shared.query.trim().toLocaleLowerCase();
   const visible = (board?.deals ?? []).filter(
     (d) =>
@@ -219,11 +211,12 @@ export function SalesPipeline() {
           }
         />
         <SalesTabs current="pipeline" season={season} />
-        <SalesToolbar lens="board" owners={people?.members ?? []}>
-          {(Object.keys(filterLabels) as Filter[]).map((f) => (
-            <button key={f} type="button" className="sales-filter" aria-pressed={filters.has(f)} onClick={() => toggle(f)}>{filterLabels[f]}</button>
-          ))}
-        </SalesToolbar>
+        <SalesToolbar
+          lens="board"
+          owners={people?.members ?? []}
+          filters={(Object.keys(filterLabels) as Filter[]).map((f) => ({ value: f, label: filterLabels[f], on: filters.has(f) }))}
+          onFilters={(on) => setFilters(new Set(on as Filter[]))}
+        />
         {error && <WorkspaceError message={error} onRetry={() => void reload()} />}
         {!board && !error && <LoadingScreen inline />}
         {board && (
@@ -235,9 +228,9 @@ export function SalesPipeline() {
               return (
                 <section key={column} className="sales-column" aria-label={`${columnLabels[column]} ${deals.length}곳`} {...dropProps(column)}>
                   <header className="sales-column-head">
-                    <h2>{columnLabels[column]} <span className="sales-count">{deals.length}</span></h2>
-                    <ColumnGuide text={columnGuides(board.settings.followUpDays)[column]} label={columnLabels[column]} />
-                    {avg !== null && <span className="sales-muted sales-avg" title="이 칸에 머문 평균 날수">평균 {avg}일</span>}
+                    <ColumnGuide text={`${columnGuides(board.settings.followUpDays)[column]}${avg !== null ? ` 평균 ${avg}일 머물러요.` : ""}`}>
+                      <h2 tabIndex={0}>{columnLabels[column]} <span className="sales-count">{deals.length}</span></h2>
+                    </ColumnGuide>
                   </header>
                   {shown.map(card)}
                   {!deals.length && <p className="sales-empty">비어 있어요</p>}
@@ -251,10 +244,12 @@ export function SalesPipeline() {
             })}
             <section className="sales-column sales-column-lost" aria-label={`무산 ${lost.length}곳`} data-open={lostOpen || undefined} {...dropProps("lost")}>
               <header className="sales-column-head">
-                <h2>무산 <span className="sales-count">{lost.length}</span></h2>
-                <ColumnGuide text={columnGuides(board.settings.followUpDays).lost} label="무산" />
+                <ColumnGuide text={columnGuides(board.settings.followUpDays).lost}>
+                  <button type="button" className="sales-lost-toggle" aria-expanded={lostOpen} onClick={() => setLostOpen(!lostOpen)}>
+                    무산 <span className="sales-count">{lost.length}</span> <ChevronRight size={14} aria-hidden />
+                  </button>
+                </ColumnGuide>
               </header>
-              <Button variant="outline" size="sm" onClick={() => setLostOpen(!lostOpen)}>{lostOpen ? "접기" : "펼치기"}</Button>
               {lostOpen && lost.map(card)}
             </section>
           </div>
@@ -316,15 +311,11 @@ export function SalesPipeline() {
   );
 }
 
-/** 칸 이름 옆 (i): 이 단계에서 할 일. 칸 머리를 한 줄로 두고, 설명은 마우스·포커스로 본다. */
-function ColumnGuide({ text, label }: { text: string; label: string }) {
+/** 칸 이름에 마우스를 올리면 이 단계에서 할 일과 머문 평균 날수. 따로 아이콘을 두지 않는다. */
+function ColumnGuide({ text, children }: { text: string; children: ReactNode }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" className="sales-guide-dot" aria-label={`${label}에서 할 일: ${text}`}>
-          <Info size={14} aria-hidden />
-        </button>
-      </TooltipTrigger>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent side="bottom" className="sales-guide-tip">{text}</TooltipContent>
     </Tooltip>
   );

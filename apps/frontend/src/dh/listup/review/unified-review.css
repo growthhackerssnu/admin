@@ -4,7 +4,7 @@
 .uw-shell button:disabled { cursor: not-allowed; }
 .uw-inset { position: relative; display: flex; flex-direction: column; min-width: 0; max-width: none; height: 100dvh; margin: 0; padding: 0; overflow: hidden; background: var(--ds-surface-canvas); }
 .uw-workspace-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
-.uw-fixed-queue { width: var(--layout-company-list-width); flex: 0 0 var(--layout-company-list-width); min-height: 0; border-right: 1px solid var(--ds-gray-200); }
+.uw-fixed-queue { width: clamp(260px, 24vw, var(--layout-company-list-width)); flex: 0 0 auto; min-height: 0; border-right: 1px solid var(--ds-gray-200); }
 .uw-panels { min-width: 0; min-height: 0; flex: 1; }
 .uw-panels > [data-slot="resizable-panel"] { min-width: 0; }
 .uw-handle { background: var(--ds-gray-200); }
@@ -16,6 +16,7 @@
 .uw-pane-head { height: var(--layout-header-height); min-height: var(--layout-header-height); padding: 0 var(--uw-pane-gutter); border-bottom: 1px solid var(--ds-gray-200); display: flex; align-items: center; gap: var(--layout-control-gap); }
 .uw-pane-head h1, .uw-pane-head h2 { margin: 0; color: var(--ds-text-strong); font-size: var(--workspace-title-size, var(--ds-type-headline-6)); font-weight: 600; line-height: 1.4; }
 .uw-head-copy { min-width: 0; flex: 1; }
+.uw-pane-head h2 { white-space: nowrap; }
 .uw-head-copy p { margin: 3px 0 0; color: var(--ds-gray-700); font-size: var(--ds-type-caption); line-height: 1.55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .uw-readonly { flex: 0 0 auto; font-size: var(--ds-type-caption); color: var(--ds-gray-700); background: var(--ds-gray-100); border-radius: var(--radius-md); padding: 5px 7px; }
@@ -43,6 +44,7 @@
 .uw-center { position: relative; container-type: inline-size; }
 .uw-focus { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .uw-focus > .uw-pane-head { padding-right: calc(98px + var(--layout-scrollbar-size, 0px) / 2); }
+.uw-shell:has(.uw-details) .uw-focus > .uw-pane-head { padding-right: calc(62px + var(--layout-scrollbar-size, 0px) / 2); }
 .uw-focus-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges; }
 .uw-contact-area { width: 100%; padding: var(--layout-section-gap) var(--layout-inset); }
 .uw-section-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--layout-field-gap); }
@@ -55,14 +57,15 @@
 .uw-contact-summary strong { font-size: var(--workspace-section-size, var(--ds-type-subtitle-1)); }
 .uw-contact-summary span { color: var(--ds-gray-700); overflow-wrap: anywhere; }
 .uw-contact-actions, .uw-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex: 0 0 auto; }
-.uw-contact-empty { min-height: 236px; padding: 32px 12px; }
+.uw-contact-empty { margin: var(--ds-space-4) 0 0; color: var(--ds-gray-700); font-size: var(--ds-type-body-2); }
+.uw-head-tools { display: flex; align-items: center; gap: var(--ds-space-1); }
+.uw-reject { color: var(--ds-danger-foreground); }
 .uw-field-group { margin-top: var(--layout-group-gap); gap: var(--layout-field-gap); }
 .uw-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--layout-field-gap); }
 .uw-field-group [data-slot="field"], .uw-note { gap: var(--layout-label-gap); }
 .uw-field-group label, .uw-note label { font-size: var(--ds-type-caption); }
 .uw-note { margin-top: var(--layout-group-gap); }
 .uw-note textarea { display: block; resize: vertical; }
-.uw-note small { color: var(--ds-gray-600); font-weight: 400; }
 .uw-decision { margin-top: var(--layout-group-gap); }
 .uw-contact-area > .uw-decision:first-child { margin-top: 0; }
 .uw-decision-row { display: flex; align-items: center; gap: 10px; }
@@ -96,7 +99,8 @@
 .uw-form-actions { gap: var(--layout-control-gap); }
 
 /* 맨 위 줄(사이드바 접기 버튼·제목)은 가리지 않는다. */
-.uw-mobile-details, .uw-mobile-queue { position: absolute; inset: var(--layout-header-height) 0 0; z-index: 10; background: var(--background); }
+.uw-workspace-body { position: relative; }
+.uw-mobile-details, .uw-mobile-queue { position: absolute; inset: 0; z-index: 10; background: var(--background); }
 
 /* 머리는 다른 화면(PageHeader)과 같은 크기·여백: 위 작은 글씨 + 큰 제목. 세 칸 작업 화면이라 테두리로 아래와 나눈다. */
 .uw-shell .app-shell-toolbar { height: auto; min-height: var(--layout-header-height); padding: var(--layout-group-gap) var(--layout-inset) var(--ds-space-4); align-items: flex-end; }

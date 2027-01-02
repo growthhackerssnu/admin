@@ -11,6 +11,8 @@
 }
 /* 무산 처리: 머리 줄 오른쪽 끝. */
 .project-hero .project-hero-action {
+  display: flex;
+  gap: var(--ds-space-1);
   margin-left: auto;
   align-self: flex-start;
 }
