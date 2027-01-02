@@ -9,7 +9,7 @@ function requireInviter(member: MemberWithOpsRoles) {
   if (!canInviteMembers(member)) throw new ApiError("FORBIDDEN", "관리자와 HR 팀장만 초대할 수 있습니다.");
 }
 
-// GET /api/v1/admin/workspace-invite?cohort=21 — 그 기수(생략하면 가장 최근) 회원들이 Slack·구드에 들어와 있는지.
+// GET /api/v1/admin/workspace-invite?cohort=21 — 그 기수(생략하면 가장 최근) 회원들이 Slack·드라이브에 들어와 있는지.
 export const GET = withApiHandler(async (req, { member, requestId }) => {
   requireInviter(member);
   const cohort = Number(new URL(req.url).searchParams.get("cohort")) || null;

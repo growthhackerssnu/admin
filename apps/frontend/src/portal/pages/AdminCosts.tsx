@@ -24,6 +24,7 @@ import {
 import { useIsAdmin } from "../lib/useIsAdmin";
 import { useSession } from "../../lib/useSession";
 import { LoadingScreen } from "../../lib/LoadingScreen";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 import "./AdminCosts.css";
 
@@ -137,17 +138,15 @@ export function AdminCosts() {
           title="비용"
           actions={summary && (
             <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  aria-label="지난 달"
-                  title="지난 달"
-                  icon={<ChevronLeftIcon size="1em" />}
+                <HeaderIconButton
+                  icon={ChevronLeftIcon}
+                  label="지난 달"
                   onClick={() => setMonth(shiftMonth(summary!.period.month, -1))}
                 />
                 <strong className="tabular-nums">{summary!.period.month.replace("-", "년 ")}월</strong>
-                <Button
-                  aria-label="다음 달"
-                  title="다음 달"
-                  icon={<ChevronRightIcon size="1em" />}
+                <HeaderIconButton
+                  icon={ChevronRightIcon}
+                  label="다음 달"
                   disabled={summary!.period.current}
                   onClick={() => setMonth(shiftMonth(summary!.period.month, 1))}
                 />

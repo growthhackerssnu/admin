@@ -36,13 +36,13 @@ beforeEach(() => {
   });
 });
 
-it("구드: 폴더에 없는 사람만 추가하고 메일은 보내지 않는다", async () => {
+it("드라이브: 폴더에 없는 사람만 추가하고 메일은 보내지 않는다", async () => {
   expect((await inviteToWorkspace("drive", ["a", "b"])).map((r) => r.result)).toEqual(["sent", "in"]);
   expect(posted).toEqual(["a@g.com"]);
   expect(h.sendMail).not.toHaveBeenCalled();
 });
 
-it("Slack: 안 들어온 사람에게만 보내고 기록을 남긴다. 구드는 건드리지 않는다", async () => {
+it("Slack: 안 들어온 사람에게만 보내고 기록을 남긴다. 드라이브는 건드리지 않는다", async () => {
   expect((await inviteToWorkspace("slack", ["a", "b"], link)).map((r) => r.result)).toEqual(["in", "sent"]);
   expect(posted).toEqual([]);
   expect(h.sendMail).toHaveBeenCalledTimes(1);

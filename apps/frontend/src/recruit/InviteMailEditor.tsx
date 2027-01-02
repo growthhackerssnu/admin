@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { getInviteMail, saveInviteMail, type InviteMail } from "../portal/lib/api";
 
-// 새 회원에게 보내는 Slack 초대 메일 문구. 'Slack·구드 초대' 창(portal/components/WorkspaceInvite.tsx)이 이 문구로 보낸다.
+// 새 회원에게 보내는 Slack 초대 메일 문구. 'Slack·드라이브 초대' 창(portal/components/WorkspaceInvite.tsx)이 이 문구로 보낸다.
 export function InviteMailEditor({ token }: { token: string }) {
   const [saved, setSaved] = useState<InviteMail>();
   const [draft, setDraft] = useState({ subject: "", body: "" });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { opsRolesFromNotion, opsRolesToNotion, sameOpsRoles } from "./notionOpsRoles";
+import { opsRolesFromNotion, opsRolesToNotion, pastOpsRoles, sameOpsRoles } from "./notionOpsRoles";
 
 describe("노션 직책·소속팀 ↔ 운영팀 직책", () => {
   it("노션 값을 옮긴다(짝 없는 NUT는 무시)", () => {
@@ -37,5 +37,15 @@ describe("노션 직책·소속팀 ↔ 운영팀 직책", () => {
   it("순서와 무관하게 비교한다", () => {
     expect(sameOpsRoles(["pr_member", "president"], ["president", "pr_member"])).toBe(true);
     expect(sameOpsRoles(["pr_member"], ["pr_member", "hr_member"])).toBe(false);
+  });
+});
+
+describe("노션 직책 이력", () => {
+  it("회원의 이력을 찾고, 이력이 있는 미가입자만 따로 준다", () => {
+    const person = (id: string, position: string | null, team: string[] = []) => ({ notionPageId: id, name: id, cohort: 3, position, team, profileImageUrl: null });
+    const past = pastOpsRoles([person("a-1", "회장"), person("b-2", "회장", ["PR"]), person("c-3", null)], ["a1"]);
+    expect(past.of("a1")).toEqual(["president"]);
+    expect(past.of("x")).toEqual([]);
+    expect(past.unregistered).toEqual([{ personId: "b-2", displayName: "b-2", cohort: "3", photo: null, pastRoles: ["president", "pr_member"] }]);
   });
 });

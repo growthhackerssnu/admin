@@ -5,7 +5,9 @@ import { ApiError, successBody } from "@/portal/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { sortOpsRoles } from "@/portal/lib/opsRoles";
 import { inviteMembers } from "@/portal/lib/registerMember";
-import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
+import { photoFinder } from "@/hr/lib/memberPhotos";
+import { getPeopleList } from "@/hr/lib/peopleCache";
+import { pastOpsRoles } from "@/portal/lib/notionOpsRoles";
 
 // GET /api/v1/admin/members — 회원 명단(admin 전용). 관리 화면용으로
 // role·운영팀 직책·활성여부·가입일·최근 접속일·기수(있으면)를 내려준다.
@@ -13,6 +15,9 @@ import { loadPhotoFinder } from "@/hr/lib/memberPhotos";
 // opsRoles는 acting에게만 있다(직책 하나까지 + 팀원 여럿, 표시 순서대로). 직책의 cohort는
 // 그 직책의 운영팀 기수이고, 옛 데이터라 모르면 null이다. acting인데 빈 배열이면 아직
 // 직책을 지정하지 않은 회원이다 — 화면에서 "미지정"으로 보인다.
+//
+// pastRoles는 노션 명단의 직책·소속팀 이력이다(알럼나이도 있다. 권한과는 상관없다). unregistered는 이력이 있지만
+// 아직 회원이 아닌 사람으로, 전체 보기에서 직책으로 거를 때 같이 보인다.
 export const GET = withApiHandler(async (req, { member, requestId }) => {
   requireAdmin(member);
 
@@ -20,7 +25,7 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
   const limit = Math.min(Number(searchParams.get("limit") ?? 100), 200);
   const cursor = searchParams.get("cursor");
 
-  const [rows, photo] = await Promise.all([
+  const [rows, people, claimed] = await Promise.all([
     prisma.member.findMany({
       // 마스터 계정은 명단에 보이지 않는다.
       where: { master: false },
@@ -29,8 +34,12 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
       orderBy: { createdAt: "desc" },
       include: { claimedPersonEntry: { select: { cohort: true, notionPageId: true } }, opsRoles: true },
     }),
-    loadPhotoFinder(),
+    // 그핵드인 명단을 못 읽어도 회원은 보인다(사진·이력만 빠진다).
+    getPeopleList().catch(() => []),
+    prisma.peopleDirectory.findMany({ where: { claimedByMemberId: { not: null } }, select: { notionPageId: true } }),
   ]);
+  const photo = photoFinder(people);
+  const past = pastOpsRoles(people, claimed.map((row) => row.notionPageId));
 
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
@@ -52,10 +61,12 @@ export const GET = withApiHandler(async (req, { member, requestId }) => {
           // 본인 행 — 삭제(비활성화) API가 본인을 막으므로 화면에서 고르지 못하게 한다.
           self: m.id === member.id,
           opsRoles: sortOpsRoles(m.opsRoles).map((r) => ({ opsRole: r.opsRole, cohort: r.cohort })),
+          pastRoles: m.claimedPersonEntry ? past.of(m.claimedPersonEntry.notionPageId) : [],
           active: m.active,
           createdAt: m.createdAt.toISOString(),
           lastLoginAt: m.lastLoginAt?.toISOString() ?? null,
         })),
+        unregistered: past.unregistered,
         nextCursor: hasMore ? page[page.length - 1]!.id : null,
         // 관리자로 올리기(POST /admin/members/promote)는 마스터만.
         canPromote: member.master,

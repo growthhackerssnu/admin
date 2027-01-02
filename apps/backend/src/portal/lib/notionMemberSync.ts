@@ -19,7 +19,7 @@ export async function syncNotionMembers({ dryRun = false } = {}) {
         console.error("[person-icons] 실패", err);
         return 0;
       });
-  // 구드 초대가 되는 상태인지(폴더 공유가 끊기면 여기 기록으로 안다).
+  // 드라이브 초대가 되는 상태인지(폴더 공유가 끊기면 여기 기록으로 안다).
   const driveFolder = await readDriveFolder().then(
     (f) => ({ canShare: f.canShare, people: f.emails.size }),
     (err) => ({ error: err instanceof Error ? err.message : String(err) }),

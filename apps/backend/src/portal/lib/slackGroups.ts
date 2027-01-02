@@ -34,7 +34,7 @@ const isReserved = (handle: string) => handle in TEAM_GROUPS || handle === ALL_G
 export const groupHandle = (nameEn: string) => nameEn.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 21);
 
 export type SlackUser = { id: string; email: string; name: string };
-/** otherEmail: 가입 이메일과 다른, NUT 명단에 적힌 이메일(대개 Slack·구드에 쓰는 학교 메일). */
+/** otherEmail: 가입 이메일과 다른, NUT 명단에 적힌 이메일(대개 Slack·드라이브에 쓰는 학교 메일). */
 export type GroupMember = { id: string; email: string; otherEmail?: string | null; name: string; personId: string | null; cohort: number | null; acting: boolean; roles: OpsRole[] };
 export type SlackGroup = { id: string; handle: string; name: string; enabled: boolean; users: string[] };
 /** quarter: 연*4+분기. nameEn이 없으면 이미 있는 그룹만 맞춘다. */

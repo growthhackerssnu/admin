@@ -1,6 +1,6 @@
-// 새 회원을 Slack이나 구글 드라이브에 초대한다(회원 관리·그핵드인의 'Slack·구드 초대' 창).
-// 시점이 달라 따로 보낸다: Slack은 신입기수 OT 때(준회원), 구드는 루키 발표 뒤(정회원).
-//   구드: 공유 폴더에 편집자로 바로 추가한다. 초대 메일은 구글이 보낸다.
+// 새 회원을 Slack이나 구글 드라이브에 초대한다(회원 관리·그핵드인의 'Slack·드라이브 초대' 창).
+// 시점이 달라 따로 보낸다: Slack은 신입기수 OT 때(준회원), 드라이브는 루키 발표 뒤(정회원).
+//   드라이브: 공유 폴더에 편집자로 바로 추가한다. 초대 메일은 구글이 보낸다.
 //   Slack: 이메일로 초대하는 API는 Enterprise 전용이라, 워크스페이스 초대 링크(최대 30일)를 admin@ghsnu.com 메일로 보낸다.
 //     들어온 뒤 그룹(@gh, @gh-기수, 팀)은 slackGroups.ts가, 기본 채널은 Slack 설정(Default Channels)이 넣는다.
 // 메일 문구·초대 링크·보낸 기록은 hr.people_cache "invite-mail"·"slack-invite-link"·"invite-sent"에 둔다.
@@ -113,7 +113,7 @@ const members = () =>
     include: { opsRoles: true, claimedPersonEntry: { select: { cohortNormalized: true, notionPageId: true, nutRefundAccount: { select: { email: true } } } } },
   });
 
-/** 그 기수(없으면 가장 최근 기수) 회원들이 Slack·구드에 들어와 있는지. 어느 쪽을 못 읽으면 null. */
+/** 그 기수(없으면 가장 최근 기수) 회원들이 Slack·드라이브에 들어와 있는지. 어느 쪽을 못 읽으면 null. */
 export async function inviteStatus(cohort: number | null) {
   const all = (await members()).map(toGroupMember);
   const cohorts = [...new Set(all.flatMap((m) => m.cohort ?? []))].sort((a, b) => b - a);
@@ -199,7 +199,7 @@ async function driveInviter(): Promise<Inviter> {
     console.error("[invite] 드라이브 폴더를 읽지 못했습니다", err);
     return null;
   });
-  if (!folder?.canShare) throw new ApiError("VALIDATION_ERROR", "구드 폴더에 초대할 권한이 없습니다. 폴더 공유 설정을 확인하세요.");
+  if (!folder?.canShare) throw new ApiError("VALIDATION_ERROR", "드라이브 폴더에 초대할 권한이 없습니다. 폴더 공유 설정을 확인하세요.");
   return async (m) => {
     if (emailsOf(m).some((email) => folder.emails.has(email))) return "in";
     await addToDrive(m.email);

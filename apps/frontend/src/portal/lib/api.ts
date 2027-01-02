@@ -160,6 +160,8 @@ export interface AdminMember {
   role: "admin" | "acting" | "alumni";
   /** acting에게만 있다(직책 → 팀원 순). acting인데 비어 있으면 아직 직책을 지정하지 않은 회원. */
   opsRoles: OpsRoleAssignment[];
+  /** 노션 명단의 직책·소속팀 이력(역대). 권한과는 상관없다. */
+  pastRoles: OpsRole[];
   active: boolean;
   createdAt: string;
   lastLoginAt: string | null;
@@ -167,7 +169,10 @@ export interface AdminMember {
   locked: boolean;
   /** 로그인한 본인 — 삭제(비활성화)할 수 없어 고르지 못한다. */
   self?: boolean;
+  /** 노션 명단에만 있고 아직 가입하지 않은 사람(unregisteredRow). */
+  unregistered?: boolean;
 }
+export type UnregisteredPerson = { personId: string; displayName: string; cohort: string; photo: string | null; pastRoles: OpsRole[] };
 
 // role과 운영팀 직책은 같이 바뀐다 — alumni가 되면 직책은 사라진다.
 // 직책의 기수는 보내지 않는다 — 서버가 그 사람의 기수로 채운다(19기는 19기 회장만).
@@ -197,7 +202,7 @@ export function listMemberActivity(token: string, memberId: string, before?: str
 }
 
 export function listAdminMembers(token: string) {
-  return request<{ items: AdminMember[]; nextCursor: string | null; canPromote?: boolean; canViewActivity?: boolean }>(
+  return request<{ items: AdminMember[]; unregistered?: UnregisteredPerson[]; nextCursor: string | null; canPromote?: boolean; canViewActivity?: boolean }>(
     "/api/v1/admin/members?limit=200",
     { token },
   );

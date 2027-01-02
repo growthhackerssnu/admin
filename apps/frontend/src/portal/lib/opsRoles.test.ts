@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft } from "./opsRoles";
+import { compareByOpsRank, compareMembersDefault, opsRolesFromDraft, shownRoles } from "./opsRoles";
 
 describe("opsRolesFromDraft", () => {
   it("직책은 그 사람 기수로, 팀원은 기수 없이, 표시 순서대로", () => {
@@ -69,5 +69,13 @@ describe("compareMembersDefault", () => {
       "19기 회장",
       "기수없음",
     ]);
+  });
+});
+
+describe("shownRoles", () => {
+  it("uses live roles for acting members and Notion history for everyone else", () => {
+    const base = { cohort: "15", opsRoles: [{ opsRole: "pr_member" as const, cohort: null }], pastRoles: ["president" as const, "pr_member" as const] };
+    expect(shownRoles({ ...base, role: "acting" })).toEqual(base.opsRoles);
+    expect(shownRoles({ ...base, role: "alumni" })).toEqual([{ opsRole: "president", cohort: 15 }, { opsRole: "pr_member", cohort: null }]);
   });
 });

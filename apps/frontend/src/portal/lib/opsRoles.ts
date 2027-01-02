@@ -1,4 +1,4 @@
-import type { OpsRole, OpsRoleAssignment } from "./api";
+import type { AdminMember, OpsRole, OpsRoleAssignment, UnregisteredPerson } from "./api";
 
 // 운영팀 직책의 표시·정렬 순서(임원 → 팀장 → 팀원). 백엔드 src/portal/lib/opsRoles.ts의 OPS_ROLES와 같다.
 export const OPS_ROLE_ORDER: OpsRole[] = [
@@ -55,6 +55,17 @@ export function compareMembersDefault(
     a.displayName.localeCompare(b.displayName, "ko")
   );
 }
+
+// 표에 보이고 거르는 직책. acting은 지금 권한, 그 밖의 사람은 노션 직책·소속팀 이력(직책의 기수는 그 사람의 기수).
+export function shownRoles(m: Pick<AdminMember, "role" | "opsRoles" | "pastRoles" | "cohort">): OpsRoleAssignment[] {
+  if (m.role === "acting") return m.opsRoles;
+  return (m.pastRoles ?? []).map((opsRole) => ({ opsRole, cohort: opsRole.endsWith("_member") ? null : Number(m.cohort) || null }));
+}
+
+/** 가입하지 않은 사람을 회원 표의 한 줄로. 고르거나 고칠 수 없다(locked). */
+export const unregisteredRow = (p: UnregisteredPerson): AdminMember => ({
+  ...p, id: `person:${p.personId}`, email: "", role: "alumni", opsRoles: [], active: true, createdAt: "", lastLoginAt: null, locked: true, unregistered: true,
+});
 
 // 편집기에서 고른 값을 저장된 모양으로 — 서버 응답이 오기 전에 표에 바로 보여주려고(낙관적 갱신).
 // 직책의 기수는 그 사람의 기수다(서버와 같은 규칙).
