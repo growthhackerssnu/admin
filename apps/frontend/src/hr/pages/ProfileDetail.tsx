@@ -279,8 +279,8 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
         <dl className="hr-descriptions section-gap">
           <dt>학과/학번</dt>
           <dd>
-            {/* 두 칸 사이는 올렸을 때의 바탕(좌우 6px씩)이 서로 닿지 않을 만큼 띄운다. */}
-            <span className="profile-pair">
+            {/* 고칠 수 있으면 올렸을 때의 바탕(좌우 6px씩)이 서로 닿지 않을 만큼, 보기만 하면 글자 한 칸 띄운다. */}
+            <span className={editable ? "profile-pair" : undefined}>
             <InlineField
               editable={editable}
               label="학과"
@@ -298,6 +298,7 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
             >
               {shown.department.join(", ") || "-"}
             </InlineField>
+            {" "}
             <InlineField
               editable={editable}
               label="학번"
@@ -451,17 +452,17 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
         </dl>
 
         <ProfileSection
-          title="경력"
+          title="Careers"
           text={shown.careersText}
           edit={editable ? { pending: isPending("careersText"), placeholder: "- 회사 | 직무 | 기간", onSave: (careersText) => saveField({ careersText }) } : undefined}
         />
         <ProfileSection
-          title="활동"
+          title="Activities"
           text={shown.activitiesText}
           edit={editable ? { pending: isPending("activitiesText"), onSave: (activitiesText) => saveField({ activitiesText }) } : undefined}
         />
         <ProfileSection
-          title="프로젝트"
+          title="Projects"
           text={shown.projectsText}
           edit={editable ? { pending: isPending("projectsText"), onSave: (projectsText) => saveField({ projectsText }) } : undefined}
         >
