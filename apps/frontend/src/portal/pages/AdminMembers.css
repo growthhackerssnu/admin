@@ -43,3 +43,8 @@
 .member-activity__what > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-activity__what .meta { font-size: var(--ds-type-caption); color: var(--ds-gray-600); }
 .member-activity__day .meta { font-weight: 400; font-size: var(--ds-type-caption); color: var(--ds-gray-600); margin-left: var(--ds-space-2); }
+
+/* 이메일은 한 줄. 길면 줄이고 올리면 전체가 뜬다. */
+.member-email { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 좁으면 줄을 바꾸지 않고 옆으로 민다. */
+[data-slot="table-row"]:has(.member-email) [data-slot="table-cell"] { white-space: nowrap; }

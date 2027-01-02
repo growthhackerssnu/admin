@@ -60,9 +60,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { LiveNumber } from "@/components/ui/live-number";
 
 const ROLE_LABEL: Record<AdminMember["role"], string> = {
-  admin: "admin",
-  acting: "acting",
-  alumni: "alumni",
+  admin: "관리자",
+  acting: "액팅",
+  alumni: "알럼나이",
 };
 const ROLE_COLOR: Record<AdminMember["role"], string> = {
   admin: "gold",
@@ -580,20 +580,20 @@ export function AdminMembers() {
         ),
       allSelectedActing
         ? "운영팀 직책을 변경했어요."
-        : "acting으로 변경했어요.",
+        : "액팅으로 변경했어요.",
     );
   }
 
   function confirmToAlumni() {
     confirm({
-      title: `${selectedIds.length}명을 alumni로 변경할까요?`,
+      title: `${selectedIds.length}명을 알럼나이로 변경할까요?`,
       description:
-        "alumni에게는 운영팀 직책이 없어요 — 지금 지정된 직책과 NUT 환급 계좌는 지워져요. 다시 acting으로 올릴 때 새로 지정하면 돼요.",
-      okText: "alumni로 변경",
+        "알럼나이에게는 운영팀 직책이 없어요 — 지금 지정된 직책과 NUT 환급 계좌는 지워져요. 다시 액팅으로 올릴 때 새로 지정하면 돼요.",
+      okText: "알럼나이로 변경",
       onConfirm: () =>
         withBusyReload(
           () => changeMemberRole(token!, selectedIds, { role: "alumni" }),
-          "alumni로 변경했어요.",
+          "알럼나이로 변경했어요.",
         ),
     });
   }
@@ -636,14 +636,14 @@ export function AdminMembers() {
       return;
     }
     confirm({
-      title: `${m.displayName} 님을 alumni로 변경할까요?`,
+      title: `${m.displayName} 님을 알럼나이로 변경할까요?`,
       description:
-        "alumni에게는 운영팀 직책이 없어요 — 지금 지정된 직책과 팀은 지워져요.",
-      okText: "alumni로 변경",
+        "알럼나이에게는 운영팀 직책이 없어요 — 지금 지정된 직책과 팀은 지워져요.",
+      okText: "알럼나이로 변경",
       onConfirm: () =>
         withBusyReload(
           () => changeMemberRole(token!, [m.id], { role: "alumni" }),
-          `${m.displayName} 님을 alumni로 변경했어요.`,
+          `${m.displayName} 님을 알럼나이로 변경했어요.`,
           { keepSelection: true },
         ),
     });
@@ -675,7 +675,7 @@ export function AdminMembers() {
         toast.success(
           m.role === "acting"
             ? `${m.displayName} 님의 운영팀 직책을 저장했어요.`
-            : `${m.displayName} 님을 acting으로 변경했어요.`,
+            : `${m.displayName} 님을 액팅으로 변경했어요.`,
           { id: `ops-${m.id}` },
         );
       } catch (e) {
@@ -757,7 +757,7 @@ export function AdminMembers() {
                 />
               )}
             </div>
-            <div className="meta">{m.unregistered ? "미가입" : m.email}</div>
+            <div className="meta member-email" title={m.unregistered ? undefined : m.email}>{m.unregistered ? "미가입" : m.email}</div>
           </div>
         </TableCell>
         <TableCell className="w-[110px]">
@@ -787,7 +787,7 @@ export function AdminMembers() {
               <div className="inline-ops-editor">
                 {m.role !== "acting" && (
                   <span className="text-muted-foreground">
-                    고르는 즉시 {m.displayName} 님이 acting으로 바뀌어요.
+                    고르는 즉시 {m.displayName} 님이 액팅으로 바뀌어요.
                   </span>
                 )}
                 <OpsRoleFields
@@ -798,7 +798,7 @@ export function AdminMembers() {
                 {!inlineDraft.office && inlineDraft.teams.length === 0 && (
                   <span className="text-[var(--ds-warning-foreground)]">
                     acting 회원에게는 직책이나 팀이 하나 이상 있어야 해요.
-                    운영팀에서 빠지는 거라면 권한을 alumni로 바꾸세요.
+                    운영팀에서 빠지는 거라면 권한을 알럼나이로 바꾸세요.
                   </span>
                 )}
               </div>
@@ -903,7 +903,7 @@ export function AdminMembers() {
               <ToggleGroupItem value="alumni">알럼나이 <LiveNumber value={viewCounts.alumni} /></ToggleGroupItem>
             </ToggleGroup>
             {/* 기수·운영팀은 휴대폰에서도 한 줄에 반씩. */}
-            <div className="flex min-w-0 flex-1 gap-2 sm:flex-none">
+            <div className="flex min-w-0 basis-full gap-2 sm:basis-auto">
             <MultiFilter
               className="min-w-0 flex-1 sm:min-w-[180px] sm:flex-none"
               placeholder="기수 전체"
@@ -944,13 +944,13 @@ export function AdminMembers() {
                   disabled={busy || hasAdminSelected}
                   onClick={openOpsRoleModal}
                 >
-                  {allSelectedActing ? "운영팀 직책 변경" : "acting으로 변경"}
+                  {allSelectedActing ? "운영팀 직책 변경" : "액팅으로 변경"}
                 </Button>
                 <Button
                   disabled={busy || hasAdminSelected}
                   onClick={confirmToAlumni}
                 >
-                  alumni로 변경
+                  알럼나이로 변경
                 </Button>
                 {selectedIds.length > 0 && (
                   <Button
@@ -1009,14 +1009,14 @@ export function AdminMembers() {
                 <Alert variant="destructive">
                   <CircleAlertIcon />
                   <AlertTitle className="line-clamp-none">
-                    {`${alumniCohort}기가 지금 유일한 acting 기수라 통째로 alumni로 내릴 수 없어요.`}
+                    {`${alumniCohort}기가 지금 유일한 액팅 기수라 통째로 알럼나이로 내릴 수 없어요.`}
                   </AlertTitle>
-                  <AlertDescription>다음 기수를 먼저 등록하거나 acting으로 올리세요.</AlertDescription>
+                  <AlertDescription>다음 기수를 먼저 등록하거나 액팅으로 올리세요.</AlertDescription>
                 </Alert>
               ) : (
                 <>
                   <span>
-                    {alumniCohort}기 acting {alumniTargets.length}명을 alumni로
+                    {alumniCohort}기 액팅 {alumniTargets.length}명을 알럼나이로
                     변경해요. {alumniCohort}기 NUT 환급 계좌도 함께 지워져요.
                   </span>
                   <ul className="alumni-targets">
@@ -1061,12 +1061,12 @@ export function AdminMembers() {
                   const cohort = alumniCohort!;
                   await withBusyReload(
                     () => cohortToAlumni(token!, cohort),
-                    `${cohort}기 acting을 alumni로 변경했어요.`,
+                    `${cohort}기 액팅을 알럼나이로 변경했어요.`,
                   );
                   setAlumniCohort(undefined);
                 }}
               >
-                {`${alumniTargets.length}명 alumni로 변경`}
+                {`${alumniTargets.length}명 알럼나이로 변경`}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1075,7 +1075,7 @@ export function AdminMembers() {
         <Dialog open={opsRoleModalOpen} onOpenChange={setOpsRoleModalOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{allSelectedActing ? "운영팀 직책 변경" : "acting으로 변경"}</DialogTitle>
+              <DialogTitle>{allSelectedActing ? "운영팀 직책 변경" : "액팅으로 변경"}</DialogTitle>
             </DialogHeader>
             <div className="flex w-full flex-col gap-4">
               {!singleSelected && (
@@ -1093,7 +1093,7 @@ export function AdminMembers() {
               {draftLeavesSomeoneEmpty && (
                 <span className="text-[var(--ds-warning-foreground)]">
                   acting 회원에게는 직책이나 팀이 하나 이상 있어야 해요.
-                  운영팀에서 빠지는 거라면 권한을 alumni로 바꾸세요.
+                  운영팀에서 빠지는 거라면 권한을 알럼나이로 바꾸세요.
                 </span>
               )}
             </div>

@@ -1,5 +1,6 @@
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon, CircleAlertIcon, FolderOpenIcon, PauseIcon, SettingsIcon, XIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon, FolderOpenIcon, PauseIcon, RefreshCw, SettingsIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppButton as Button } from "@/components/ui/app-button";
@@ -164,7 +165,7 @@ export default function SlackPage() {
   const status = !folder
     ? null
     : !manifest
-      ? { tone: "muted", text: "이 폴더에는 아직 백업이 없어요." }
+      ? null
       : manifest.finishedAt === null
         ? {
             tone: "warning",
@@ -181,20 +182,16 @@ export default function SlackPage() {
   return (
     <div className="slk-page">
       {!folder ? (
-        <section className="slk-card slk-setup" aria-label="시작하기">
+        <section className="slk-setup" aria-label="시작하기">
           <ol className="slk-steps">
             <li>
-              <span className="slk-step-num">1</span>
-              <div>
-                <b>백업 폴더</b>
-                <p>내 컴퓨터에 백업을 저장할 폴더예요. 예전 백업을 보기만 할 때는 이것만 있으면 돼요.</p>
-              </div>
+              <b>백업 폴더</b>
               {remembered ? (
                 <div className="slk-step-actions">
                   <Button type="primary" onClick={reopen}>
                     {remembered.name} 다시 열기
                   </Button>
-                  <Button onClick={openFolder}>다른 폴더</Button>
+                  <HeaderIconButton icon={FolderOpenIcon} label="다른 폴더" onClick={openFolder} />
                 </div>
               ) : (
                 <Button type="primary" icon={<FolderOpenIcon size={16} />} onClick={openFolder}>
@@ -203,15 +200,11 @@ export default function SlackPage() {
               )}
             </li>
             <li>
-              <span className="slk-step-num">2</span>
-              <div>
-                <b>슬랙 로그인</b>
-                <p>새로 받거나 새 메시지를 받을 때만 필요해요. 한 번 로그인하면 이 기기에 기억해 둬요.</p>
-              </div>
+              <b>슬랙 로그인</b>
               {session ? (
                 <span className="slk-done"><CheckIcon size={16} /> {session.teamName}</span>
               ) : (
-                <Button loading={signingIn} onClick={signIn}>슬랙으로 로그인</Button>
+                <Button loading={signingIn} onClick={signIn}>로그인</Button>
               )}
             </li>
           </ol>
@@ -219,7 +212,7 @@ export default function SlackPage() {
       ) : (
         <section className="slk-bar" aria-label="백업 상태">
           <div className="slk-bar-info">
-            <span className="slk-folder"><FolderOpenIcon size={16} /> {handle?.name}</span>
+            <button type="button" className="slk-folder" disabled={running} title="다른 폴더 열기" onClick={openFolder}><FolderOpenIcon size={16} aria-hidden /> {handle?.name}</button>
             {manifest && <span className="slk-team-name">{manifest.team.name}</span>}
             {status && <span className={`slk-status slk-status--${status.tone}`}>{status.text}</span>}
           </div>
@@ -234,15 +227,13 @@ export default function SlackPage() {
                   {primary.label}
                 </Button>
                 {manifest?.finishedAt && (
-                  <Button disabled={running} onClick={() => start(true)} title="30일 넘은 스레드의 새 답글까지 받으려면 전체를 다시 받아요.">
-                    전체 다시 받기
-                  </Button>
+                  <HeaderIconButton icon={RefreshCw} label="전체 다시 받기(30일 넘은 스레드의 새 답글까지)" disabled={running} onClick={() => start(true)} />
                 )}
               </>
             )}
             <Popover>
               <PopoverTrigger asChild>
-                <Button icon={<SettingsIcon size={16} />} aria-label="받을 파일 설정">받을 파일</Button>
+                <HeaderIconButton icon={SettingsIcon} label="받을 파일" />
               </PopoverTrigger>
               <PopoverContent align="end" className="slk-file-options">
                 <b>받을 파일</b>
@@ -264,9 +255,8 @@ export default function SlackPage() {
                     disabled={running || !fileOptions.photos}
                     onCheckedChange={(checked) => toggle("compressPhotos", checked === true)}
                   />
-                  사진 압축 <small>(WebP, 최대 2048px)</small>
+                  사진 압축
                 </label>
-                <small>바꾼 설정은 이후에 받는 메시지부터 적용돼요.</small>
                 {session && (
                   <Button size="small" disabled={running} onClick={() => backup.setSession(undefined)}>
                     슬랙 연결 끊기({session.teamName})
@@ -274,7 +264,6 @@ export default function SlackPage() {
                 )}
               </PopoverContent>
             </Popover>
-            <Button disabled={running} onClick={openFolder}>다른 폴더</Button>
           </div>
         </section>
       )}
@@ -316,7 +305,7 @@ export default function SlackPage() {
 
       {folder && (data ? <Viewer data={data} /> : !running && (
         <div className="slk-empty">
-          <p>이 폴더에는 백업이 없어요. 슬랙으로 로그인한 뒤 백업 시작을 누르세요.</p>
+          <p>이 폴더에는 백업이 없어요.</p>
         </div>
       ))}
     </div>

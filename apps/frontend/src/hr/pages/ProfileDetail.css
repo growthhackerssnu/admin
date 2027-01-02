@@ -94,15 +94,10 @@
   background: var(--ds-gray-200);
 }
 .profile-section .profile-section-title {
-  display: inline-block;
-  margin: 0 0 var(--ds-space-2);
-  padding-left: var(--ds-space-2);
-  border-left: 3px solid var(--hr-accent, var(--ds-brand-700));
-  font-size: var(--ds-type-caption);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--hr-ink-soft, var(--ds-action-primary));
+  margin: 0 0 var(--ds-space-3);
+  font-size: var(--ds-type-subtitle-1);
+  font-weight: 700;
+  color: var(--ds-text-strong);
 }
 
 .profile-section-text {

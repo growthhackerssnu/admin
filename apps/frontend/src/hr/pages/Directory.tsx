@@ -283,7 +283,7 @@ export function Directory() {
               <InputGroup className="directory-search">
                 <InputGroupInput
                   type="search"
-                  placeholder="이름·경력으로 검색"
+                  placeholder="검색"
                   aria-label="이름·경력으로 검색"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}

@@ -15,8 +15,9 @@
 .uw-ops-error { margin: var(--layout-field-gap) 0 0; color: var(--destructive); }
 
 /* 수주 분기 */
-.uw-ops-current-quarter { margin-block: var(--layout-field-gap); color: var(--ds-text-strong); }
-.uw-ops-quarter-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--layout-control-gap); margin-block: var(--layout-field-gap); }
+.uw-ops-quarter-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--layout-control-gap); margin-block: var(--layout-field-gap); }
+.uw-ops-quarter-controls .uw-ops-quarter-select { width: 200px; }
+.uw-ops-quarter-controls:has(> [data-slot="field"]) { align-items: flex-end; }
 .uw-ops-quarter-controls > [data-slot="field"] { flex: 1 1 160px; max-width: 280px; }
 
 /* 검토 큐와 배정 */
@@ -128,7 +129,7 @@
 .uw-ops-assign [data-slot="field"] { width: auto; align-items: center; }
 .uw-ops-assign input[type="number"] { width: 80px; }
 .uw-ops-assign > span { color: var(--ds-gray-700); font-size: var(--ds-type-caption); }
-.uw-brochure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.uw-brochure { margin-top: var(--ds-space-2); min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 .uw-brochure__file { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 
 

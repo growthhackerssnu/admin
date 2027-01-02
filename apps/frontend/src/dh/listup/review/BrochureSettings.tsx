@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { FileText, Upload } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { FileText, Trash2, Upload } from "lucide-react";
+import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Spinner } from "@/components/ui/spinner";
 import type { AcquisitionQuarterApi, Brochure } from "./acquisitionQuarter";
 
@@ -38,16 +38,11 @@ export function BrochureSettings({ api }: { api: AcquisitionQuarterApi }) {
             {brochure.name}
           </a>
         ) : (
-          brochure ? <span className="hw-muted">아직 없어요.</span> : <Spinner aria-label="불러오는 중" />
+          brochure ? <span className="hw-muted">아직 없어요.</span> : !error && <Spinner aria-label="불러오는 중" />
         )}
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
-          <Upload size={14} aria-hidden />
-          {brochure?.url ? "바꾸기" : "올리기"}
-        </Button>
+        <HeaderIconButton icon={Upload} label={brochure?.url ? "바꾸기" : "올리기"} loading={busy} onClick={() => input.current?.click()} />
         {brochure?.url && (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => api.removeBrochure())}>
-            빼기
-          </Button>
+          <HeaderIconButton danger icon={Trash2} label="학회소개서 빼기" disabled={busy} onClick={() => void run(() => api.removeBrochure())} />
         )}
         <input
           ref={input}
