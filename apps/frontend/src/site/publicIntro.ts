@@ -244,9 +244,6 @@ export type ItemsSpec = {
   title: "bold" | "quote";
   /** 항목 이름(버튼·칸 머리): "세부 목표", "주제", "질문" */
   noun: string;
-  titlePlaceholder: string;
-  /** 하위 번호(1-1.) 항목 제목 예시 */
-  subPlaceholder?: string;
   /** 하위 항목 이름("하위 목표", "하위 주제"). 있으면 번호 붙는 항목 아래에 하위 항목을 더할 수 있다. */
   subNoun?: string;
   /** 항목을 구역 카드와 따로 된 필수 카드로 보인다(프로젝트 소개 → "세부 목표"). 저장은 구역 본문 안 그대로. */
@@ -274,8 +271,6 @@ export type NumberStyle = { word: string; gap: string };
 const TOPIC: Omit<ItemsSpec, "bodyPlaceholder"> = {
   title: "bold",
   noun: "주제",
-  titlePlaceholder: "예: 주제 1. 국가 R&D 과제 요약",
-  subPlaceholder: "예: 뉴스 데이터 전처리",
   subNoun: "하위 주제",
   number: { word: "주제", gap: " " },
 };
@@ -283,8 +278,6 @@ export const SECTION_ITEMS: Record<string, ItemsSpec> = {
   "프로젝트 소개": {
     title: "bold",
     noun: "세부 목표",
-    titlePlaceholder: "예: 1. 국가 R&D 과제 요약",
-    subPlaceholder: "예: 기술·산업 분류 체계 재설계",
     subNoun: "하위 목표",
     itemsCard: {
       title: "세부 목표",
@@ -308,7 +301,6 @@ export const SECTION_ITEMS: Record<string, ItemsSpec> = {
   },
   "주제별 세부 프로세스": {
     ...TOPIC,
-    titlePlaceholder: "예: 주제 2-1. 뉴스 데이터 전처리",
     bodyPlaceholder: "한 일을 목록으로",
   },
   "성과 및 인사이트": {
@@ -319,7 +311,6 @@ export const SECTION_ITEMS: Record<string, ItemsSpec> = {
   "PM 소회": {
     title: "quote",
     noun: "질문",
-    titlePlaceholder: "",
     bodyPlaceholder: "답변",
     fixed: true,
   },

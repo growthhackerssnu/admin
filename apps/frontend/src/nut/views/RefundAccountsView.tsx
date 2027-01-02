@@ -212,7 +212,6 @@ function PlaceholderRow({
         <Input
           className="h-8"
           aria-label={`${placeholder.name} 환급 계좌`}
-          placeholder="예: 토스뱅크 1000-0000-0000"
           maxLength={100}
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -346,7 +345,6 @@ function AccountForm({
       <label className="nut-inline-form__wide">
         환급 계좌
         <Input
-          placeholder="예: 토스뱅크 1000-0000-0000"
           value={value.bankAccount}
           onChange={(event) =>
             setValue({ ...value, bankAccount: event.target.value })

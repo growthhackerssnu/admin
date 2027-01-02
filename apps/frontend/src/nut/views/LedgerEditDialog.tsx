@@ -166,7 +166,7 @@ export function LedgerEditDialog({ entry, onDone }: { entry: LedgerEntry; onDone
             >
               {moved ? `${data.period.operatingCohort}기 예산 항목` : "항목"}
               <LabelSelect
-                placeholder={expense ? "어느 예산에서?" : "어떤 수입?"}
+                placeholder={expense ? "예산 항목" : "수입 항목"}
                 disabled={!target}
                 value={value.budgetNodeId ?? (value.bucket || undefined)}
                 options={withSuggested(rankedCategories(data, entry.type), suggestCategories(data, entry.type, value.detail))}
@@ -180,7 +180,7 @@ export function LedgerEditDialog({ entry, onDone }: { entry: LedgerEntry; onDone
               <label>
                 팀
                 <PlainSelect
-                  placeholder="어느 팀?"
+                  placeholder="팀"
                   value={value.teamId ?? undefined}
                   options={teams.map((team) => ({ value: team.id, label: team.name }))}
                   onChange={(teamId) => change({ teamId })}
@@ -191,7 +191,7 @@ export function LedgerEditDialog({ entry, onDone }: { entry: LedgerEntry; onDone
               <label>
                 {expense ? "프로젝트 용역비" : "프로젝트 수입"}
                 <PlainSelect
-                  placeholder="어느 프로젝트?"
+                  placeholder="프로젝트"
                   value={value.contractId ?? undefined}
                   options={contractOptions(contracts, entry.type)}
                   onChange={(contractId) => change({ contractId })}

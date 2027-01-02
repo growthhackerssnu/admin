@@ -316,7 +316,6 @@ export function Login() {
                       setCohort(e.target.value);
                       clearListed();
                     }}
-                    placeholder="예: 19"
                     disabled={busy}
                   />
                 </Field>
@@ -328,7 +327,6 @@ export function Login() {
                       setName(e.target.value);
                       clearListed();
                     }}
-                    placeholder="예: 박지윤"
                     disabled={busy}
                   />
                 </Field>

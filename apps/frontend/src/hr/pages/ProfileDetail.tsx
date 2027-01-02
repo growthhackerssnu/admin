@@ -238,7 +238,6 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
                   editor={(close) => (
                     <TextEditor
                       initial={shown.currentCareerOneLine ?? ""}
-                      placeholder="예: 회사 · 직무"
                       onSave={(v) => saveField({ currentCareerOneLine: v })}
                       onClose={close}
                     />
@@ -306,7 +305,6 @@ export function ProfileDetail({ mine = false, tabs }: { mine?: boolean; tabs?: (
               editor={(close) => (
                 <TextEditor
                   initial={shown.studentId != null ? String(shown.studentId).padStart(2, "0") : ""}
-                  placeholder="예: 21"
                   onSave={async (v) => {
                     const studentId = parseStudentId(v);
                     return studentId === undefined ? "학번은 두 자리 숫자로 적어 주세요(예: 21)." : saveField({ studentId });

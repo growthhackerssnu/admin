@@ -369,7 +369,7 @@ function PayForm({ claim, periodId, onDone, view }: FormProps & { view: string }
       <label>
         예산 항목
         <LabelSelect
-          placeholder="어느 예산에서?"
+          placeholder="예산 항목"
           value={budgetNodeId ?? (bucket || undefined)}
           options={withSuggested(categoryOptions(data, "expense"), suggested)}
           onChange={pick}
@@ -382,7 +382,7 @@ function PayForm({ claim, periodId, onDone, view }: FormProps & { view: string }
       </label>
       {teams.length > 0 && (
         <label>
-          어느 팀 돈인가요?
+          팀
           <PlainSelect
             placeholder="팀 고르기"
             value={teamId}
@@ -399,7 +399,7 @@ function PayForm({ claim, periodId, onDone, view }: FormProps & { view: string }
       )}
       {contracts.length > 0 && (
         <label>
-          어느 프로젝트 돈인가요?
+          프로젝트
           <PlainSelect
             placeholder="프로젝트 고르기"
             value={contractId ?? undefined}

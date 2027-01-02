@@ -388,7 +388,7 @@ export function EngagementDialog({
           </div>
           <Field>
             <FieldLabel htmlFor="crm-next">다음 할 일</FieldLabel>
-            <Input id="crm-next" maxLength={500} placeholder="예: 미팅 일정 회신하기" disabled={pending} value={form.nextAction} onChange={(e) => patch({ nextAction: e.target.value })} />
+            <Input id="crm-next" maxLength={500} disabled={pending} value={form.nextAction} onChange={(e) => patch({ nextAction: e.target.value })} />
           </Field>
           <Field>
             <FieldLabel htmlFor="crm-memo">메모</FieldLabel>

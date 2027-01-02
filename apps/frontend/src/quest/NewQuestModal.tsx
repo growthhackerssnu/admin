@@ -128,7 +128,7 @@ export function NewQuestModal({ slot, board, token, onClose, onCreated }: Props)
             <Input
               id="quest-new-title"
               value={title}
-              placeholder={source?.title ?? `예: ${track} ${type}`}
+              placeholder={source?.title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={200}
             />
